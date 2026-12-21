@@ -4,22 +4,25 @@
 //
 // Every shard asks Nx for the same affected list (NX_BASE/NX_HEAD from nrwl/nx-set-shas) and runs
 // the same deterministic plan, so the shards agree without a separate planning job. Writes
-// `projects` (comma-separated, may be empty) and `browsers` (for .github/actions/setup) to
-// $GITHUB_OUTPUT, and the whole plan to the job summary.
+// `projects` (comma-separated, may be empty), `split` and `part` (a project whose test files this
+// shard runs one part of with `vitest --shard=<part>`, both empty when none) and `browsers` (for
+// .github/actions/setup) to $GITHUB_OUTPUT, and the whole plan to the job summary.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 
 // docs:test-integration is the docs dogfood scan, which dogfood.yml runs on every change.
 const EXCLUDE = new Set(['docs']);
 
-// Run alone in a shard when affected: engine-at's integration file takes about 19 minutes, longer
-// than everything else in a shard put together.
-const SOLO = new Set(['@clear-a11y/engine-at']);
+// Projects whose integration tests are split over this many shards of their own when affected,
+// each shard running one part with `vitest --shard=<i>/<parts>`. engine-at's files took about 38
+// minutes one after another in December 2026, longer than everything else together; its
+// vitest.integration.config.mts says which files land in which part.
+const SPLIT = { '@clear-a11y/engine-at': 2 };
 
 // Rough seconds per project on a GitHub-hosted runner, from CI logs (December 2026). Only the
 // order matters: they balance the shards. Unknown projects count as DEFAULT_WEIGHT.
 const WEIGHTS = {
-  '@clear-a11y/engine-at': 1200,
+  '@clear-a11y/engine-at': 2300,
   cli: 600,
   desktop: 330,
   extension: 200,
@@ -50,19 +53,31 @@ const EXTRA_BROWSERS = { '@clear-a11y/reporter': ['firefox', 'webkit'] };
 
 const weight = (p) => WEIGHTS[p] ?? DEFAULT_WEIGHT;
 
-/** Solo projects first, one shard each; the rest longest-first onto the least-loaded shard. */
+/**
+ * Split projects first, one shard per part; then the rest longest-first onto the least-loaded
+ * shard. A split project that would leave no shard for the rest runs whole, like any other.
+ */
 function plan(projects, total) {
-  const shards = Array.from({ length: total }, () => ({ projects: [], load: 0, solo: false }));
+  const shards = Array.from({ length: total }, () => ({ projects: [], load: 0, split: null }));
   const sorted = [...new Set(projects)].sort((a, b) => weight(b) - weight(a) || a.localeCompare(b));
+  const split = new Set();
   let next = 0;
-  for (const p of sorted.filter((p) => SOLO.has(p))) {
-    if (next >= total - 1) break; // keep at least one shard for everything else
-    shards[next] = { projects: [p], load: weight(p), solo: true };
-    next++;
+  for (const p of sorted.filter((p) => SPLIT[p])) {
+    const parts = SPLIT[p];
+    if (next + parts > total - 1) continue; // keep at least one shard for everything else
+    for (let i = 1; i <= parts; i++) {
+      shards[next] = {
+        projects: [],
+        load: weight(p) / parts,
+        split: { project: p, part: `${i}/${parts}` },
+      };
+      next++;
+    }
+    split.add(p);
   }
   for (const p of sorted) {
-    if (shards.some((s) => s.solo && s.projects.includes(p))) continue;
-    const open = shards.filter((s) => !s.solo);
+    if (split.has(p)) continue;
+    const open = shards.filter((s) => !s.split);
     const target = open.reduce((min, s) => (s.load < min.load ? s : min), open[0]);
     target.projects.push(p);
     target.load += weight(p);
@@ -88,13 +103,19 @@ function main() {
     (p) => !EXCLUDE.has(p),
   );
   const shards = plan(projects, total);
-  const mine = shards[shard - 1].projects;
-  const browsers = ['chromium', ...new Set(mine.flatMap((p) => EXTRA_BROWSERS[p] ?? []))];
+  const mine = shards[shard - 1];
+  const all = mine.split ? [mine.split.project, ...mine.projects] : mine.projects;
+  const browsers = ['chromium', ...new Set(all.flatMap((p) => EXTRA_BROWSERS[p] ?? []))];
 
+  const describe = (s) => {
+    const names = s.projects.map((p) => `\`${p}\``);
+    if (s.split) names.unshift(`\`${s.split.project}\` (test files part ${s.split.part})`);
+    return names.length ? names.join(', ') : 'nothing affected';
+  };
   const lines = shards.map(
     (s, i) =>
       `- Shard ${i + 1}/${total} (estimated ${Math.round(s.load / 60)} min if run one at a time): ` +
-      (s.projects.length ? s.projects.map((p) => `\`${p}\``).join(', ') : 'nothing affected'),
+      describe(s),
   );
   const summary = `### Integration shards\n\n${lines.join('\n')}\n\nThis is shard ${shard}.\n`;
   console.log(summary);
@@ -102,7 +123,9 @@ function main() {
   if (process.env.GITHUB_OUTPUT) {
     appendFileSync(
       process.env.GITHUB_OUTPUT,
-      `projects=${mine.join(',')}\nbrowsers=${browsers.join(' ')}\n`,
+      `projects=${mine.projects.join(',')}\n` +
+        `split=${mine.split?.project ?? ''}\npart=${mine.split?.part ?? ''}\n` +
+        `browsers=${browsers.join(' ')}\n`,
     );
   }
 }

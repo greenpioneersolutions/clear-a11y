@@ -1,0 +1,109 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import {
+  benchmarkToMarkdown,
+  nativeBenchmarkToMarkdown,
+  pdfBenchmarkToMarkdown,
+  repoBenchmarkToMarkdown,
+  type BenchmarkGaps,
+  type BenchmarkResult,
+  type NativeBenchmarkResult,
+  type PdfBenchmarkResult,
+  type RepoBenchmarkResult,
+} from '@clear-a11y/runner';
+
+/** Everything a seeded run reports: the site result and the layers scored on their own. */
+export interface SeededRun {
+  result: BenchmarkResult;
+  repo?: RepoBenchmarkResult;
+  pdf?: PdfBenchmarkResult;
+  native?: NativeBenchmarkResult;
+  /** True when the AI layer ran with the mock provider (`--ai=mock`). */
+  ai?: boolean;
+}
+
+/** One console line for the gap tally (ADR 0026, decision 54). */
+export const gapsLine = (g: BenchmarkGaps) =>
+  `Gaps: ${g.pageViewsWithGap}/${g.pageViews} page views had a gap · ` +
+  `${g.pageViewsPartial} page views in ${g.scansPartial}/${g.scans} scans would make a run partial`;
+
+export const pct = (n: number | null) => (n === null ? 'n/a' : (n * 100).toFixed(1) + '%');
+
+export async function writeResults(
+  dir: string,
+  label: string | undefined,
+  json: string,
+  md: string,
+) {
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'latest.json'), json);
+  await writeFile(join(dir, 'latest.md'), md);
+  if (label) {
+    await writeFile(join(dir, `${label}.json`), json);
+    await writeFile(join(dir, `${label}.md`), md);
+  }
+}
+
+/** `latest.json` and `latest.md` of a seeded run. A sharded run writes these from `bench:merge`. */
+export function seededFiles(run: SeededRun): { json: string; md: string } {
+  const { result, repo, pdf, native } = run;
+  const json =
+    JSON.stringify(
+      {
+        ...result,
+        ...(repo ? { repo } : {}),
+        ...(pdf ? { pdf } : {}),
+        ...(native ? { native } : {}),
+      },
+      null,
+      2,
+    ) + '\n';
+  const aiNote = run.ai
+    ? '\n> AI layer: mock provider answering from the synthetic recordings in `packages/test-utils/recordings/ai/`. This measures the plumbing (candidate selection, mapping, hardening), not model quality.\n'
+    : '';
+  const md =
+    benchmarkToMarkdown(result).replace(/\n\n/, `\n${aiNote}\n`) +
+    (repo ? `\n${repoBenchmarkToMarkdown(repo)}` : '') +
+    (pdf ? `\n${pdfBenchmarkToMarkdown(pdf)}` : '') +
+    (native ? `\n${nativeBenchmarkToMarkdown(native)}` : '');
+  return { json, md };
+}
+
+/** The headline numbers of a seeded run, on the console. */
+export function logSeededSummary(run: SeededRun, outDir: string): void {
+  const { result, repo, pdf, native } = run;
+  const p = result.violation.precision;
+  console.log(
+    `\nRecall ${(result.recall * 100).toFixed(1)}% (${result.matchedIssues}/${result.expectedIssues}) · ` +
+      `violation precision ${pct(p)} (${result.violation.truePositive}/${result.violation.total}) · ` +
+      `noise on correct pages ${result.correctPatternNoise.length}`,
+  );
+  if (result.gaps) console.log(gapsLine(result.gaps));
+  if (repo) {
+    console.log(
+      `Repo layer: recall ${(repo.recall * 100).toFixed(1)}% (${repo.matchedIssues}/${repo.expectedIssues}) · ` +
+        `violation precision ${pct(repo.violation.precision)} (${repo.violation.truePositive}/${repo.violation.total}) · ` +
+        `noise in correct files ${repo.correctFileNoise.length}`,
+    );
+  }
+  if (pdf?.skipped) console.log(`PDF layer: skipped (${pdf.skipped})`);
+  else if (pdf) {
+    console.log(
+      `PDF layer: recall ${(pdf.recall * 100).toFixed(1)}% (${pdf.matchedIssues}/${pdf.expectedIssues}) · ` +
+        `violation precision ${pct(pdf.violation.precision)} (${pdf.violation.truePositive}/${pdf.violation.total}) · ` +
+        `noise in correct PDFs ${pdf.correctPatternNoise.length}`,
+    );
+  }
+  if (native?.skipped) console.log(`Native layer: skipped (${native.skipped})`);
+  else if (native) {
+    for (const [platform, np] of Object.entries(native.platforms)) {
+      if (!np) continue;
+      console.log(
+        `Native layer (${platform}): recall ${(np.recall * 100).toFixed(1)}% (${np.matchedIssues}/${np.expectedIssues}) · ` +
+          `violation precision ${pct(np.violation.precision)} (${np.violation.truePositive}/${np.violation.total}) · ` +
+          `noise on correct screens ${np.correctPatternNoise.length}`,
+      );
+    }
+  }
+  console.log(`Report: ${join(outDir, 'latest.md')}`);
+}
