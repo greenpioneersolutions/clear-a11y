@@ -26,6 +26,12 @@ When a repo depends on `react-native`, three more rules check the accessibility 
 
 They are never `violation`: a label or role can still arrive through props. To check the running app, scan it on a device: see [Native apps](../../native.md) and the [native rules](../native/index.md).
 
+## Route titles (2.4.2)
+
+One repo-wide check of our own reads the routes of Next.js (App and Pages Router), React Router, Angular and Vue Router apps. Before it reports a route, it follows the route's component and its imports, parent routes and layouts, the router file and the files around it, and app-wide title code. See [Route titles in source](page-title.md).
+
+- `repo/page-title/route-title-missing` (2.4.2, `needs-review`): a route that nothing in source gives a title, or a Vue Router `meta.title` that nothing copies into `document.title`. The finding's fix is written for the route's framework.
+
 ## Input purpose (1.3.5)
 
 Three rules of our own read form fields in JSX, Vue and Angular templates and decide with the same functions as the runtime check [`at/autocomplete-missing`](../at/autocomplete-missing.md): what the field asks for (from its label, fieldset, type and name) and whether its `autocomplete` token says so. See [Input purpose in source](input-purpose.md).
@@ -40,5 +46,5 @@ Lint sees the markup you write, not what renders: props passed in by callers, CS
 
 ## Fixtures
 
-- Barriers and correct patterns: `fixtures/repos/react-sample/`, `fixtures/repos/vue-sample/`, `fixtures/repos/react-native-sample/` (`*Ok.*` files must produce nothing)
+- Barriers and correct patterns: `fixtures/repos/react-sample/`, `fixtures/repos/vue-sample/`, `fixtures/repos/react-native-sample/`, `fixtures/repos/route-titles-sample/` (`*Ok.*` files and the other files in `correctFiles` must produce nothing)
 - Expected findings: `fixtures/repos/<name>/expected.json`

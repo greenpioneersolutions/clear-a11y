@@ -1,0 +1,7 @@
+{
+  "name": "route-titles-sample",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Clear A11Y fixture: Next.js, React Router, Vue Router and Angular apps whose routes do or don't set a page title. Never installed or built.",
+  "workspaces": ["apps/*"]
+}
