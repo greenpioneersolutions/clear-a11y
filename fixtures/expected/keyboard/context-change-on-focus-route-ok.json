@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/context-change-on-focus-route-ok.html",
+  "title": "Dashboard: routes change only when a link is activated",
+  "correctPattern": true,
+  "issues": []
+}

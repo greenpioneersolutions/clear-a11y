@@ -1,5 +1,11 @@
 import type { Page } from '@clear-a11y/browser';
-import type { FocusPressInput } from '../rules/context-change-on-focus.js';
+import {
+  isRouteChange,
+  type FocusPressInput,
+  type LateEvent,
+  type PressWindow,
+  type RouteChange,
+} from '../rules/context-change-on-focus.js';
 
 /**
  * Watches for changes of context during the focus walk (SC 3.2.1).
@@ -16,14 +22,51 @@ import type { FocusPressInput } from '../rules/context-change-on-focus.js';
  * Outside the page, a route answers every main-frame navigation with a local `204 No Content`,
  * so the browser stays on the page, the walk can continue and the request never reaches the
  * server. The Navigation API `navigate` event tells which press started it and where it went.
+ *
+ * History API URL changes (`pushState`, `replaceState`, Back and Forward) are logged with each
+ * press too, and popups (Playwright's `popup` event: a `target="_blank"` link clicked by a script)
+ * are closed as soon as they open. A navigation, new window or route change is logged with the
+ * press only when it happens while the focus event is being handled; one made at any other time
+ * (a timer, a slow response) may belong to an earlier press, and popups are reported late, so
+ * those are kept with their time instead (the settle window, `SETTLE_MS`). Neither a route change
+ * nor a late change is reported from the walk alone: after the walk the engine focuses each
+ * candidate by itself (`confirm`) and compares it with a wait in which nothing new has focus
+ * (`background`), so a page's own timers are never blamed on whatever had focus.
  */
 export interface ContextWatch {
   /** Reads and clears the log of the press that just happened. */
   take(): Promise<FocusPressInput | null>;
   /** Clears the log without reading it: what the engine itself did between presses. */
   discard(): Promise<void>;
+  /**
+   * The presses of the walk and the changes kept with their time (made outside a focus event, or
+   * popups). Ends that log: call it once, after the walk.
+   */
+  late(): Promise<{ presses: PressWindow[]; events: LateEvent[] }>;
+  /**
+   * With nothing newly focused, what the page does by itself within `waitMs` (blurs the focused
+   * element first).
+   */
+  background(waitMs: number): Promise<FocusPressInput | null>;
+  /**
+   * Focuses `selector` by script, without scrolling, and returns what happened within `waitMs`.
+   * Null when the element is gone.
+   */
+  confirm(selector: string, waitMs: number): Promise<FocusPressInput | null>;
+  /** Puts back the address the watch started on when a route change moved it (path or query). */
+  restoreUrl(): Promise<void>;
   stop(): Promise<void>;
 }
+
+/** How long after a press a navigation, new window or route change still counts as its own. */
+export const SETTLE_MS = 300;
+/**
+ * Extra time for popups: Playwright reports one once its first response arrives, so the event
+ * comes later than the click that opened it.
+ */
+const POPUP_LATENCY_MS = 500;
+/** Most late changes kept per walk. */
+const MAX_LATE = 100;
 
 /** Raw log returned by the in-page recorder. */
 interface RecorderLog {
@@ -36,12 +79,30 @@ interface RecorderLog {
   modalsOpened: string[];
   /** Cross-document navigations the page started (Navigation API `navigate` event). */
   navigated: string[];
+  /** Same-document URL changes (history API). */
+  routes: RouteChange[];
   unload: boolean;
+  /** When the press started (the Tab keydown or `arm`), epoch milliseconds. */
+  pressAt: number;
+}
+
+/** A navigation, new window or route change the page made outside a focus event. */
+interface RecordedLate {
+  kind: 'navigation' | 'new-window' | 'route-change';
+  at: number;
 }
 
 interface RecorderApi {
   take(): RecorderLog;
+  /** Clears the log, keeping the press timing (the engine's own focus changes). */
   reset(): void;
+  /**
+   * Starts a press of the engine's own (a confirmation): clears the log and the timing, and logs
+   * changes made outside a focus event too, until the next Tab keydown.
+   */
+  arm(): void;
+  /** Reads the changes made outside focus events, and stops keeping them. */
+  takeLate(): RecordedLate[];
 }
 
 declare global {
@@ -51,10 +112,14 @@ declare global {
 }
 
 /** Installs the in-page recorder. Self-contained: serialized with `toString` by `page.evaluate`. */
-export function installContextRecorder(): void {
+export function installContextRecorder(maxLate: number): void {
   if (window.__ca11yContextWatch) return;
   const h = window.__clearA11y;
   if (!h) throw new Error('helpers not installed');
+  // The page may fake `Date` (test clocks); the performance clock is harder to replace.
+  const perf = window.performance;
+  const origin = perf.timeOrigin;
+  const now = (): number => origin + perf.now();
   const isTiny = (el: Element): boolean => {
     const r = el.getBoundingClientRect();
     return !h.isVisible(el) || r.width < 4 || r.height < 4;
@@ -66,24 +131,51 @@ export function installContextRecorder(): void {
         return h.isVisible(d);
       }),
     );
+  const strip = (href: string): string => href.split('#')[0] ?? href;
   let focused: Element[] = [];
   let opened: string[] = [];
   let submitted: string[] = [];
   let navigated: string[] = [];
+  let routes: RouteChange[] = [];
   let unload = false;
   let modalsBefore = modals();
-  const reset = () => {
+  let pressAt = now();
+  // True while a focus event is being dispatched (from the capturing `focus` listener on window
+  // to the bubbling `focusin` one, or the next task): a navigation, new window or route change
+  // then comes from the focus itself. One made at any other time (a timer, a slow response, the
+  // page's own clock) may belong to an earlier press, so it is kept with its time instead and
+  // confirmed after the walk.
+  let inFocus = false;
+  // A confirmation of the engine's own: everything counts, whenever it happens.
+  let engineArmed = false;
+  let lateOpen = true;
+  const late: RecordedLate[] = [];
+  /** Logs a change now, or keeps it with its time for the settle window. */
+  const record = (kind: RecordedLate['kind'], log: () => void) => {
+    if (inFocus || engineArmed) {
+      log();
+      return;
+    }
+    if (lateOpen && late.length < maxLate) late.push({ kind, at: now() });
+  };
+  const clear = () => {
     focused = [];
     opened = [];
     submitted = [];
     navigated = [];
+    routes = [];
     unload = false;
     modalsBefore = modals();
+  };
+  const arm = (engine: boolean) => {
+    clear();
+    pressAt = now();
+    engineArmed = engine;
   };
   window.addEventListener(
     'keydown',
     (e) => {
-      if (e.key === 'Tab') reset();
+      if (e.key === 'Tab') arm(false);
     },
     true,
   );
@@ -95,7 +187,24 @@ export function installContextRecorder(): void {
   document.addEventListener('focusin', onFocus, true);
   // `focus` too, captured on window so it runs before the page's own handler: when a `focus`
   // handler moves or removes focus, Chromium never fires `focusin` for the element Tab reached.
-  window.addEventListener('focus', onFocus, true);
+  window.addEventListener(
+    'focus',
+    (e) => {
+      if (e.target instanceof Element) {
+        inFocus = true;
+        // `focusin` is skipped when a handler moves focus away: end it with the next task.
+        setTimeout(() => {
+          inFocus = false;
+        }, 0);
+      }
+      onFocus(e);
+    },
+    true,
+  );
+  // `focusin` bubbles to window after the page's `focus` and `focusin` handlers have run.
+  window.addEventListener('focusin', () => {
+    inFocus = false;
+  });
   document.addEventListener(
     'submit',
     (e) => {
@@ -103,24 +212,66 @@ export function installContextRecorder(): void {
     },
     true,
   );
-  window.addEventListener('beforeunload', () => {
-    unload = true;
-  });
+  const recordRoute = (from: string, to: string, via: RouteChange['via']) => {
+    // A change of only the #hash is in-page navigation: not kept at all.
+    if (strip(from) === strip(to)) return;
+    record('route-change', () => routes.push({ from, to, via }));
+  };
   // The Navigation API reports where a navigation goes, synchronously, while the press is still
-  // being handled (Chromium). Same-document navigations (#hash, history API) are ignored here.
+  // being handled (Chromium). Same-document ones are the history API: pushState, replaceState,
+  // Back and Forward.
   const nav = (window as { navigation?: EventTarget }).navigation;
   nav?.addEventListener('navigate', (e) => {
-    const dest = (e as Event & { destination?: { url: string; sameDocument: boolean } })
-      .destination;
-    if (dest && !dest.sameDocument) navigated.push(dest.url);
+    const event = e as Event & {
+      destination?: { url: string; sameDocument: boolean };
+      navigationType?: string;
+    };
+    const dest = event.destination;
+    if (!dest) return;
+    if (!dest.sameDocument) {
+      record('navigation', () => navigated.push(dest.url));
+      return;
+    }
+    const type = event.navigationType;
+    const via =
+      type === 'replace' || type === 'traverse' || type === 'reload' ? type : ('push' as const);
+    recordRoute(location.href, dest.url, via);
   });
+  if (!nav) {
+    // No Navigation API: a navigation is known from `beforeunload` (and the route sees where it
+    // went), whenever it starts.
+    window.addEventListener('beforeunload', () => {
+      unload = true;
+    });
+    // Wrap the history methods and listen for Back and Forward.
+    let last = location.href;
+    for (const method of ['pushState', 'replaceState'] as const) {
+      const original = history[method];
+      history[method] = function (this: History, ...args: Parameters<History['pushState']>) {
+        const from = location.href;
+        original.apply(this, args);
+        last = location.href;
+        recordRoute(from, location.href, method === 'pushState' ? 'push' : 'replace');
+      };
+    }
+    window.addEventListener('popstate', () => {
+      const from = last;
+      last = location.href;
+      recordRoute(from, location.href, 'traverse');
+    });
+  }
   // Record instead of opening: no real window, no request to the site.
   window.open = function (url?: string | URL): WindowProxy | null {
-    opened.push(url === undefined ? '' : String(url));
+    record('new-window', () => opened.push(url === undefined ? '' : String(url)));
     return null;
   };
   window.__ca11yContextWatch = {
-    reset,
+    reset: clear,
+    arm: () => arm(true),
+    takeLate() {
+      lateOpen = false;
+      return late.splice(0, late.length);
+    },
     take() {
       const active = h.deepActive();
       const final = !active;
@@ -135,13 +286,15 @@ export function installContextRecorder(): void {
       };
       const related =
         !!first && !!active && !final && (within(first, active) || within(active, first));
-      const now = modals();
+      const current = modals();
       // A focus trap that listens for `focus` itself (no sentinels) pulls focus back into a modal
       // that was already open when Tab left it: the trap working, not a change of context.
       const heldByModal =
         !!first &&
         !!active &&
-        Array.from(now).some((d) => modalsBefore.has(d) && within(d, active) && !within(d, first));
+        Array.from(current).some(
+          (d) => modalsBefore.has(d) && within(d, active) && !within(d, first),
+        );
       const log: RecorderLog = {
         focused: focused.map((el) => ({ selector: h.deepSelector(el), tiny: isTiny(el) })),
         finalSelector: final || !active ? null : h.deepSelector(active),
@@ -149,13 +302,15 @@ export function installContextRecorder(): void {
         finalHeldByModal: heldByModal,
         windowsOpened: opened,
         submitted,
-        modalsOpened: Array.from(now)
+        modalsOpened: Array.from(current)
           .filter((d) => !modalsBefore.has(d))
           .map((d) => h.selector(d)),
         navigated,
+        routes,
         unload,
+        pressAt,
       };
-      reset();
+      clear();
       return log;
     },
   };
@@ -169,11 +324,40 @@ function resetLog(): void {
   window.__ca11yContextWatch?.reset();
 }
 
+function armLog(): void {
+  window.__ca11yContextWatch?.arm();
+}
+
+function takeLateLog(): RecordedLate[] {
+  return window.__ca11yContextWatch?.takeLate() ?? [];
+}
+
+function blurActive(): void {
+  const active = window.__clearA11y?.deepActive() ?? document.activeElement;
+  if (active instanceof HTMLElement || active instanceof SVGElement) active.blur();
+}
+
+function focusBySelector(selector: string): boolean {
+  const el = window.__clearA11y?.query(selector);
+  if (!(el instanceof HTMLElement || el instanceof SVGElement)) return false;
+  el.focus({ preventScroll: true });
+  return true;
+}
+
+function putBackUrl(url: string): void {
+  const strip = (href: string): string => href.split('#')[0] ?? href;
+  if (strip(location.href) === strip(url)) return;
+  history.replaceState(history.state, '', url);
+}
+
 /** Most time spent waiting for the route to report a navigation the page announced. */
 const NAV_WAIT_MS = 300;
 
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 /** Starts watching. Call after the page (and any state) is loaded, right before the walk. */
 export async function startContextWatch(page: Page): Promise<ContextWatch> {
+  const startUrl = page.url();
   const navigations: string[] = [];
   const handler: Parameters<Page['route']>[1] = async (route) => {
     const req = route.request();
@@ -192,42 +376,111 @@ export async function startContextWatch(page: Page): Promise<ContextWatch> {
     }
     await route.fallback().catch(() => undefined);
   };
+  // A window opened another way than `window.open()` (a `target="_blank"` link or form a script
+  // clicks or submits) is real: close it at once. Popups are timed here, so they are confirmed
+  // like other late changes and never blamed on the press being read when the event arrives.
+  const popupsNow: string[] = [];
+  const popupEvents: LateEvent[] = [];
+  let lateOpen = true;
+  const onPopup = (popup: Page) => {
+    popupsNow.push(popup.url());
+    if (lateOpen && popupEvents.length < MAX_LATE) {
+      popupEvents.push({
+        kind: 'new-window',
+        at: Date.now(),
+        windowMs: SETTLE_MS + POPUP_LATENCY_MS,
+      });
+    }
+    void popup.close().catch(() => undefined);
+  };
+  const presses: PressWindow[] = [];
   await page.route('**/*', handler);
-  await page.evaluate(installContextRecorder);
+  page.on('popup', onPopup);
+  await page.evaluate(installContextRecorder, MAX_LATE);
+
+  const toPress = async (log: RecorderLog, popups: string[]): Promise<FocusPressInput> => {
+    let navs = log.navigated;
+    if (!navs.length && log.unload) {
+      // No Navigation API: fall back to what the route saw. The page announced a navigation
+      // (beforeunload); the request may not have reached the route yet.
+      const until = Date.now() + NAV_WAIT_MS;
+      while (navigations.length === 0 && Date.now() < until) await sleep(20);
+      navs = navigations.slice(-1);
+    }
+    // Requests seen by the route are only a fallback; ones started by the engine's own refocus
+    // between presses (focus-indicator check) must never be blamed on the next stop.
+    navigations.length = 0;
+    return {
+      focused: log.focused,
+      finalSelector: log.finalSelector,
+      finalRelated: log.finalRelated,
+      finalHeldByModal: log.finalHeldByModal,
+      navigations: navs,
+      windowsOpened: [...log.windowsOpened, ...popups],
+      submitted: log.submitted,
+      modalsOpened: log.modalsOpened,
+      routeChanges: log.routes,
+    };
+  };
+
+  /** Starts a press of the engine's own: nothing from before it counts. */
+  const arm = async () => {
+    await page.evaluate(armLog).catch(() => undefined);
+    navigations.length = 0;
+    popupsNow.length = 0;
+  };
 
   return {
     async take() {
       const log = await page.evaluate(takeLog).catch(() => null);
       if (!log) return null;
-      let navs = log.navigated;
-      if (!navs.length && log.unload) {
-        // No Navigation API: fall back to what the route saw. The page announced a navigation
-        // (beforeunload); the request may not have reached the route yet.
-        const until = Date.now() + NAV_WAIT_MS;
-        while (navigations.length === 0 && Date.now() < until) {
-          await new Promise((r) => setTimeout(r, 20));
-        }
-        navs = navigations.slice(-1);
+      const first = log.focused[0];
+      if (first) {
+        presses.push({
+          trigger: first.selector,
+          pressAt: log.pressAt,
+          ...(log.routes.some(isRouteChange) ? { routeChanged: true } : {}),
+        });
       }
-      // Requests seen by the route are only a fallback; ones started by the engine's own refocus
-      // between presses (focus-indicator check) must never be blamed on the next stop.
-      navigations.length = 0;
-      return {
-        focused: log.focused,
-        finalSelector: log.finalSelector,
-        finalRelated: log.finalRelated,
-        finalHeldByModal: log.finalHeldByModal,
-        navigations: navs,
-        windowsOpened: log.windowsOpened,
-        submitted: log.submitted,
-        modalsOpened: log.modalsOpened,
-      };
+      // Popups from the walk are confirmed later: the event may come after the next press.
+      popupsNow.length = 0;
+      return toPress(log, []);
     },
     async discard() {
       await page.evaluate(resetLog).catch(() => undefined);
       navigations.length = 0;
     },
+    async late() {
+      lateOpen = false;
+      const recorded = await page.evaluate(takeLateLog).catch(() => []);
+      const events: LateEvent[] = [
+        ...recorded.map((e) => ({ kind: e.kind, at: e.at, windowMs: SETTLE_MS })),
+        ...popupEvents,
+      ];
+      return { presses: presses.slice(), events };
+    },
+    async background(waitMs) {
+      await page.evaluate(blurActive).catch(() => undefined);
+      await arm();
+      await sleep(waitMs);
+      const log = await page.evaluate(takeLog).catch(() => null);
+      return log ? toPress(log, popupsNow.splice(0)) : null;
+    },
+    async confirm(selector, waitMs) {
+      await page.evaluate(blurActive).catch(() => undefined);
+      await arm();
+      const found = await page.evaluate(focusBySelector, selector).catch(() => false);
+      if (!found) return null;
+      await sleep(waitMs);
+      const log = await page.evaluate(takeLog).catch(() => null);
+      return log ? toPress(log, popupsNow.splice(0)) : null;
+    },
+    async restoreUrl() {
+      await page.evaluate(putBackUrl, startUrl).catch(() => undefined);
+    },
     async stop() {
+      await page.evaluate(putBackUrl, startUrl).catch(() => undefined);
+      page.off('popup', onPopup);
       await page.unroute('**/*', handler).catch(() => undefined);
     },
   };

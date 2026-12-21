@@ -87,6 +87,8 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/skip-link-missing-hamburger-ok.html',
       'keyboard/context-change-on-focus-ok.html',
       'keyboard/context-change-on-focus-moved-ok.html',
+      'keyboard/context-change-on-focus-route-ok.html',
+      'keyboard/window-opened-on-load-ok.html',
       'keyboard/focus-removed-ok.html',
       'keyboard/keyboard-trap-refocus-ok.html',
       'keyboard/iframe-excluded-from-tab-order-ok.html',
@@ -219,6 +221,68 @@ describe('engine-keyboard (integration)', () => {
       expect(f.tier).toBe('likely');
       expect(f.evidence.data).toMatchObject({ change: 'focus-moved', detail: '#postcode' });
       expect(summary(findings)).toEqual(['keyboard/context-change-on-focus [likely] #country']);
+    });
+
+    it('confirms a single-page app route change on focus and puts the address back (#231)', async () => {
+      const fx = await harness.open('keyboard/context-change-on-focus-route.html');
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/context-change-on-focus',
+        selector: '#reports-link',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ change: 'route-change', confirmed: true });
+      expect(String(f.evidence.data?.['detail'])).toMatch(/view=reports$/);
+      expect(summary(findings)).toEqual([
+        'keyboard/context-change-on-focus [likely] #reports-link',
+      ]);
+      expect(fx.page.url()).toBe(fx.url);
+    });
+
+    it('catches windows opened on a timer after focus and through a script-clicked link (#231)', async () => {
+      const fx = await harness.open('keyboard/context-change-on-focus-late.html');
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      expect(summary(findings)).toEqual([
+        'keyboard/context-change-on-focus [violation] #help-link',
+        'keyboard/context-change-on-focus [violation] #guide-link',
+      ]);
+      const help = expectFinding(findings, {
+        ruleId: 'keyboard/context-change-on-focus',
+        selector: '#help-link',
+      });
+      expect(help.evidence.data).toMatchObject({
+        change: 'new-window',
+        detail: '../index.html',
+        confirmed: true,
+      });
+      const guide = expectFinding(findings, {
+        ruleId: 'keyboard/context-change-on-focus',
+        selector: '#guide-link',
+      });
+      expect(guide.evidence.data).toMatchObject({ change: 'new-window', confirmed: true });
+      expect(String(guide.evidence.data?.['detail'])).toMatch(/guide=sizes$/);
+      // Popups that really opened were closed.
+      await expect.poll(() => fx.page.context().pages().length).toBe(1);
+    });
+  });
+
+  describe('window opened on page load (F52, #231)', () => {
+    it('reports a window the page asks for while it loads, without opening it', async () => {
+      const fx = await harness.open('keyboard/window-opened-on-load.html');
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/window-opened-on-load',
+        selector: 'html',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.wcag).toEqual(['3.2.1']);
+      expect(f.evidence.data).toMatchObject({
+        failure: 'F52',
+        windows: ['../index.html'],
+        via: ['window.open'],
+        blocked: true,
+      });
+      expect(summary(findings)).toEqual(['keyboard/window-opened-on-load [likely] html']);
     });
   });
 

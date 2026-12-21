@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail shop: the sale opens only when asked</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      a { color: #1a4f9c; }
+      .sale { border: 1px solid #595959; padding: 8px 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Trail running shoes</h1>
+      <p>Grippy, light shoes for mud, rock and long days out.</p>
+      <!-- Correct pattern: the sale is shown in the page, and its details open in a new window only
+           when the user activates a link that says so. Nothing opens while the page loads. -->
+      <p class="sale">
+        Spring sale: 20% off all trail shoes.
+        <a href="../index.html" target="_blank" rel="noopener">Sale details (opens in a new window)</a>
+      </p>
+    </main>
+  </body>
+</html>

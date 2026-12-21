@@ -1,0 +1,23 @@
+{
+  "page": "keyboard/context-change-on-focus-late.html",
+  "title": "Checkout: windows open a moment after focus",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/context-change-on-focus-late#1",
+      "wcag": ["3.2.1"],
+      "selector": "#help-link",
+      "layer": "keyboard",
+      "description": "Tabbing onto Delivery help opens a window 200 ms later, although the user activated nothing.",
+      "ruleId": "keyboard/context-change-on-focus"
+    },
+    {
+      "id": "keyboard/context-change-on-focus-late#2",
+      "wcag": ["3.2.1"],
+      "selector": "#guide-link",
+      "layer": "keyboard",
+      "description": "Tabbing onto Size guide opens a new window: its focus handler clicks a hidden link that opens in a new window.",
+      "ruleId": "keyboard/context-change-on-focus"
+    }
+  ]
+}
