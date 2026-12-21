@@ -1,0 +1,23 @@
+{
+  "page": "states/chart-color-only.html",
+  "title": "Shop report: chart series told apart only by colour",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/chart-color-only#1",
+      "wcag": ["1.4.1"],
+      "selector": "#visits-chart",
+      "layer": "states",
+      "description": "The line chart draws three solid lines (red, green, blue) of about the same lightness, with no markers and no labels on the lines. The legend keys them only by coloured squares, so people who can't tell the colours apart can't tell which line is search, social or email.",
+      "ruleId": "states/chart-color-only"
+    },
+    {
+      "id": "states/chart-color-only#2",
+      "wcag": ["1.4.1"],
+      "selector": "#orders-chart",
+      "layer": "states",
+      "description": "The grouped bar chart tells online and in-store orders apart only by purple and orange bars, keyed by coloured squares. A data table sits under the chart.",
+      "ruleId": "states/chart-color-only"
+    }
+  ]
+}

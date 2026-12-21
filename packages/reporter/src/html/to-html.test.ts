@@ -107,6 +107,21 @@ describe('toHtml', () => {
     expect(capped).toContain('this report embeds at most 0 screenshots');
   });
 
+  it('says when a crop has a grayscale copy next to it (1.4.1 evidence)', () => {
+    const findings = sampleFindings().map((f) =>
+      f.evidence.screenshot
+        ? {
+            ...f,
+            evidence: { ...f.evidence, data: { ...f.evidence.data, screenshotGrayscale: true } },
+          }
+        : f,
+    );
+    const out = toHtml(sampleResult(findings), { artifactsDir: dir });
+    expect(out).toContain('Left: in colour. Right: the same crop in grayscale.');
+    expect(out).toContain('in colour on the left and in grayscale on the right');
+    expect(html).not.toContain('in grayscale');
+  });
+
   it('draws the focus path with a text alternative', () => {
     expect(html).toContain('Focus path: 4 stops, 1 backward jump.');
     expect(html).toContain('backward jump</strong> from 2. Country (combobox)');

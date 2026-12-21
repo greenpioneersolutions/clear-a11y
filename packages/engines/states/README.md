@@ -97,10 +97,13 @@ When a limit is reached, the remaining candidates are logged as not explored.
 | [`states/selected-color-only`](../../../docs/rules/states/selected-color-only.md)         | 1.4.1        | `likely` / `needs-review` |
 | [`states/required-color-only`](../../../docs/rules/states/required-color-only.md)         | 1.4.1        | `likely`                  |
 | [`states/color-coded-content`](../../../docs/rules/states/color-coded-content.md)         | 1.4.1, 1.3.3 | `needs-review`            |
+| [`states/chart-color-only`](../../../docs/rules/states/chart-color-only.md)               | 1.4.1        | `likely` / `needs-review` |
 | [`states/expanded-state-mismatch`](../../../docs/rules/states/expanded-state-mismatch.md) | 4.1.2        | `violation` / `likely`    |
 | [`states/context-change-on-input`](../../../docs/rules/states/context-change-on-input.md) | 3.2.2        | `likely` / `needs-review` |
 
 The engine reports these from the default state only; in replayed states it returns nothing (the states were explored from the default page).
+
+The 1.4.1 findings that are `likely` or `needs-review` (`error-color-only`, `valid-color-only`, `selected-color-only`, `required-color-only`, `color-coded-content`, `chart-color-only`) carry grayscale evidence: a screenshot crop of the element in colour with the same crop in grayscale to its right, computed from the pixels (each becomes the grey with its relative luminance), and `evidence.data.screenshotGrayscale: true`. Up to 8 crops per page, none for findings dropped as duplicates. Where the finding compares two colours, `evidence.data.grayscale` has the greys they become and whether they stay 3:1 apart, the lightness difference Understanding 1.4.1 counts as a cue besides colour. See [grayscale evidence](../../../docs/rules/states/chart-color-only.md#grayscale-evidence).
 
 ## Development
 

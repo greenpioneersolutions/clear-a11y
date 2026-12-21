@@ -58,6 +58,8 @@ An asterisk works too, when the page explains it above the form ("Fields marked 
 
 `evidence.html` is the label. `evidence.data` has the form's selector, the colour `channels` that differ (`text`, `background`), the label's `color` and the `optionalColor` of the optional labels.
 
+`evidence.screenshot` is a crop of the label in colour, with the same crop in grayscale to its right, so a reviewer sees what a person who sees no colour sees (`evidence.data.screenshotGrayscale` is `true`). See [grayscale evidence](chart-color-only.md#grayscale-evidence). `evidence.data.grayscale` has the two colours and the greys they become (`grays`), their contrast (`ratio`) and whether they stay 3:1 apart (`survives`). The rule has no lightness exemption, so a label is reported even when `survives` is `true`: "red means required" needs the colour to be known.
+
 ## Examples
 
 - Barrier: [`fixtures/site/states/required-color-only.html`](../../../fixtures/site/states/required-color-only.html)

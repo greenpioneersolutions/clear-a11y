@@ -68,7 +68,7 @@ export type {
 } from './recorder.js';
 export { consoleLogger, silentLogger } from './logger.js';
 export { fileArtifactSink, memoryArtifactSink, nullArtifactSink } from './artifacts.js';
-export { captureElement, padRect, toPlaywrightSelector } from './screenshot.js';
+export { captureElement, captureElementPng, padRect, toPlaywrightSelector } from './screenshot.js';
 export { startStaticServer, resolveInside } from './server.js';
 export type { StaticServer } from './server.js';
 export type { Page, BrowserContext, CDPSession, Locator, ElementHandle } from 'playwright';

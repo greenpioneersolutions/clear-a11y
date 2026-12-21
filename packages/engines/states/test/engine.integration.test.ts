@@ -8,6 +8,7 @@ import {
   seededExpectedFiles,
 } from '@clear-a11y/test-utils';
 import { createStatesEngine } from '../src/index.js';
+import { decodePng } from '../src/lib/png.js';
 
 const harness = fixtureHarness();
 afterAll(() => harness.close());
@@ -157,6 +158,65 @@ describe('engine-states (integration)', () => {
         .evidence.data?.['mark'],
     ).toBe('class');
     expect(findings.filter((f) => f.ruleId === 'states/selected-color-only')).toHaveLength(4);
+  });
+
+  it('finds chart series told apart only by colour, with grayscale evidence (#200, G111)', async () => {
+    const fx = await harness.open('states/chart-color-only.html');
+    const findings = await createStatesEngine().run(fx.ctx);
+    const visits = expectFinding(findings, {
+      ruleId: 'states/chart-color-only',
+      selector: '#visits-chart',
+    });
+    expect(visits.tier).toBe('likely');
+    expect(visits.wcag).toEqual(['1.4.1']);
+    expect(visits.evidence.data).toMatchObject({
+      kind: 'line',
+      legend: 'swatch-only',
+      keys: ['Search', 'Social', 'Email'],
+      labelled: 0,
+      table: false,
+      grayscale: { survives: false },
+    });
+    const orders = expectFinding(findings, {
+      ruleId: 'states/chart-color-only',
+      selector: '#orders-chart',
+    });
+    expect(orders.tier).toBe('needs-review');
+    expect(orders.question).toMatch(/\?$/);
+    expect(orders.evidence.data).toMatchObject({ kind: 'bar', legend: 'swatch-only', table: true });
+    expect(findings.filter((f) => f.ruleId === 'states/chart-color-only')).toHaveLength(2);
+    // The crop shows the chart in colour with a grayscale copy to its right.
+    expect(visits.evidence.data?.['screenshotGrayscale']).toBe(true);
+    const crop = fx.artifacts.files.get(visits.evidence.screenshot ?? '');
+    expect(crop).toBeDefined();
+    const img = decodePng(crop!);
+    const half = (img.width - 8) / 2;
+    expect(Number.isInteger(half)).toBe(true);
+    let colored = 0;
+    let coloredOnRight = 0;
+    for (let y = 0; y < img.height; y++) {
+      for (let x = 0; x < img.width; x++) {
+        const o = (y * img.width + x) * 4;
+        const grey = img.data[o] === img.data[o + 1] && img.data[o + 1] === img.data[o + 2];
+        if (x >= half + 8 && !grey) coloredOnRight++;
+        else if (x < half && !grey) colored++;
+      }
+    }
+    expect(colored).toBeGreaterThan(0);
+    expect(coloredOnRight).toBe(0);
+  });
+
+  it('adds a grayscale crop to colour-only findings (#200)', async () => {
+    const findings = await run('states/selected-color-only.html');
+    const f = expectFinding(findings, {
+      ruleId: 'states/selected-color-only',
+      selector: '#page-2',
+    });
+    expect(f.evidence.screenshot).toBeTruthy();
+    expect(f.evidence.data).toMatchObject({
+      screenshotGrayscale: true,
+      grayscale: { survives: false },
+    });
   });
 
   it('finds required fields marked only by a red label (#200, F81)', async () => {
