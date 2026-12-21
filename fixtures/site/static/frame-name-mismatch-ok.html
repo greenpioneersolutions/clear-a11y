@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Find us: map frames named after what they show</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      iframe { max-width: 100%; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Find us</h1>
+      <!-- Correct pattern (4.1.2, #189): each frame's name uses words from the page it shows
+           ("Map: our shop at 12 Market Street", "Map: pickup point at 4 Dock Road"), so a
+           screen reader user who lists the frames knows which is which. -->
+      <h2>The shop</h2>
+      <iframe
+        id="shop-frame"
+        src="shop-map.html"
+        title="Shop location"
+        width="280"
+        height="180"
+      ></iframe>
+      <h2>Pickup point</h2>
+      <iframe
+        id="pickup-frame"
+        src="pickup-map.html"
+        title="Where to collect your order: Dock Road"
+        width="280"
+        height="180"
+      ></iframe>
+    </main>
+  </body>
+</html>

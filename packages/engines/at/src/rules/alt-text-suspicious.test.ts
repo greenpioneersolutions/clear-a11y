@@ -1,14 +1,21 @@
 import {
   altTextSuspicion,
   altTextSuspiciousRule,
+  altTextSuspiciousWcag,
   detectAltTextSuspicious,
 } from './alt-text-suspicious.js';
 
 describe('at/alt-text-suspicious', () => {
   it('has rule metadata', () => {
     expect(altTextSuspiciousRule.id).toBe('at/alt-text-suspicious');
-    expect(altTextSuspiciousRule.wcag).toEqual(['1.1.1']);
+    expect(altTextSuspiciousRule.wcag).toEqual(['1.1.1', '4.1.2']);
     expect(altTextSuspiciousRule.tier).toBe('likely');
+  });
+
+  it("cites 4.1.2 only when the alt text is a link's or button's name", () => {
+    expect(altTextSuspiciousWcag(null)).toEqual(['1.1.1']);
+    expect(altTextSuspiciousWcag('link')).toEqual(['1.1.1', '4.1.2']);
+    expect(altTextSuspiciousWcag('button')).toEqual(['1.1.1', '4.1.2']);
   });
 
   it('detects file names, URLs and placeholder words', () => {

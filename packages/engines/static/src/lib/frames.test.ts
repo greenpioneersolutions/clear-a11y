@@ -1,6 +1,11 @@
 import { createFinding, type Finding } from '@clear-a11y/core';
 import type { FrameInfo } from '../rules/frame-same-name-different-content.js';
-import { FRAME_TITLE_UNIQUE, frameTitleUniqueSelectors, refineFrameFindings } from './frames.js';
+import {
+  FRAME_TITLE_UNIQUE,
+  frameNameMismatchFindings,
+  frameTitleUniqueSelectors,
+  refineFrameFindings,
+} from './frames.js';
 
 const page = { url: 'http://localhost/', state: 'default', viewport: 'desktop' };
 
@@ -123,5 +128,51 @@ describe('refineFrameFindings', () => {
     expect(frameTitleUniqueSelectors([axe('#a'), axe('#a'), axe('#b', 'static/x')])).toEqual([
       '#a',
     ]);
+  });
+});
+
+describe('frameNameMismatchFindings', () => {
+  const gds = frame('body > main > iframe', {
+    name: 'Facebook',
+    url: 'http://localhost/example-pages/demo.html',
+    src: 'http://localhost/example-pages/demo.html',
+    title: 'Sandbox for testing fails',
+    heading: 'Demo page',
+    text: 'Demo page This is a basic page to use as a demo page for iframes and webchat etc',
+  });
+
+  it('asks about a frame whose name names something else (GDS "Facebook")', () => {
+    const [f, ...rest] = frameNameMismatchFindings([gds], page);
+    expect(rest).toEqual([]);
+    expect(f).toMatchObject({
+      ruleId: 'static/frame-name-mismatch',
+      wcag: ['4.1.2'],
+      tier: 'needs-review',
+      target: { selector: 'body > main > iframe', role: 'iframe', name: 'Facebook' },
+    });
+    expect(f!.message).toContain('"Sandbox for testing fails"');
+    expect(f!.message).toContain('"Demo page"');
+    expect(f!.question).toMatch(/\?$/);
+    expect(f!.evidence.data).toMatchObject({
+      title: 'Sandbox for testing fails',
+      heading: 'Demo page',
+    });
+  });
+
+  it('leaves frames whose name matches, and frames that share a name, alone', () => {
+    expect(frameNameMismatchFindings([frame('#a')], page)).toEqual([]);
+    // Two frames named "Facebook": the shared name is frame-same-name-different-content's question.
+    expect(frameNameMismatchFindings([gds, { ...gds, selector: '#second' }], page)).toEqual([]);
+    // A hidden twin doesn't count as sharing the name.
+    expect(
+      frameNameMismatchFindings([gds, { ...gds, selector: '#hidden', rendered: false }], page),
+    ).toHaveLength(1);
+  });
+
+  it('asks about five frames at most per page', () => {
+    const many = Array.from({ length: 8 }, (_, i) =>
+      frame(`#f${i}`, { name: `Weather widget ${i}`, title: 'Opening hours', text: '' }),
+    );
+    expect(frameNameMismatchFindings(many, page)).toHaveLength(5);
   });
 });

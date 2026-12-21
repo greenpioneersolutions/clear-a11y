@@ -29,10 +29,10 @@
     },
     {
       "id": "at/alt-text-suspicious#4",
-      "wcag": ["1.1.1"],
+      "wcag": ["1.1.1", "4.1.2"],
       "selector": "#search-submit",
       "layer": "at",
-      "description": "The search image button's alt text is \"click\", which says nothing about what the button does.",
+      "description": "The search image button's alt text is \"click\", which says nothing about what the button does. The alt text is the button's name, so the button has no name that says what it does either.",
       "ruleId": "at/alt-text-suspicious"
     }
   ]

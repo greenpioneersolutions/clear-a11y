@@ -7,7 +7,12 @@ import {
   labelMismatchSelectors,
   refineLabelMismatches,
 } from './lib/label-mismatch.js';
-import { collectFrames, frameTitleUniqueSelectors, refineFrameFindings } from './lib/frames.js';
+import {
+  collectFrames,
+  frameNameMismatchFindings,
+  frameTitleUniqueSelectors,
+  refineFrameFindings,
+} from './lib/frames.js';
 import { AXE_TAGS, mapAxeResults } from './lib/map-axe.js';
 import { collectMetaViewports, metaViewportFindings } from './lib/meta-viewport.js';
 import { applySharedSelectors, collectSharedSelectors } from './lib/shared-selectors.js';
@@ -54,8 +59,8 @@ export async function scanDocument(page: {
   );
   const frameSelectors = frameTitleUniqueSelectors(refined);
   const frames = collectFrames(frameSelectors);
-  const settled =
-    frames.frames.length < 2
+  const settled = [
+    ...(frames.frames.length < 2
       ? refined
       : refineFrameFindings(
           refined,
@@ -64,7 +69,9 @@ export async function scanDocument(page: {
             targets: new Map(frameSelectors.map((s, i) => [s, frames.targets[i] ?? null])),
           },
           ref,
-        );
+        )),
+    ...frameNameMismatchFindings(frames.frames, ref),
+  ];
   const covered = popupOverlapSelectors(settled, ref.state);
   const uncovered = covered.length
     ? settlePopupOverlaps(

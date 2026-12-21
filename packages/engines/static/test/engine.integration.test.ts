@@ -92,6 +92,27 @@ describe('engine-static (integration)', () => {
     expect(await scan('static/frame-same-name-different-content-ok.html')).toEqual([]);
   });
 
+  it('asks about a frame whose name names something other than the page in it (#189)', async () => {
+    const f = expectFinding(await scan('static/frame-name-mismatch.html'), {
+      ruleId: 'static/frame-name-mismatch',
+      selector: '#shop-frame',
+    });
+    expect(f.tier).toBe('needs-review');
+    expect(f.wcag).toEqual(['4.1.2']);
+    expect(f.evidence.data?.['title']).toBe('Map: our shop at 12 Market Street');
+    expect(f.question).toMatch(/\?$/);
+    expect(await scan('static/frame-name-mismatch-ok.html')).toEqual([]);
+    // Frames named after their maps, and frames that share a name, get no such question.
+    for (const path of [
+      'static/frame-title-ok.html',
+      'static/frame-title-unique-ok.html',
+      'static/frame-title-duplicate.html',
+      'static/frame-same-name-different-content.html',
+    ]) {
+      expectNoFinding(await scan(path), { ruleId: 'static/frame-name-mismatch' });
+    }
+  });
+
   it('produces no violations on the correct-pattern page', async () => {
     expectNoFinding(await scan('static/ok.html'), { tier: 'violation' });
   });
