@@ -1,8 +1,10 @@
 import type { Tier } from '@clear-a11y/core';
 import { routeTitleFix, routeTitleParts } from './page-title/message.js';
+import { defaultTitleParts } from './page-title/template.js';
 import type { ElementInfo } from './element.js';
 import { expectedToken } from './input-purpose/plugin.js';
 import { suggestedLang, writtenLang } from './page-language/html-lang.js';
+import { hardCodedParts } from './page-language/message.js';
 
 /** Lint plugins we run. The key is the plugin prefix used in lint rule ids. */
 export const LINT_PLUGINS = [
@@ -185,8 +187,12 @@ const htmlHasLang: RepoRuleEntry = {
 const plainHtmlElement = (ctx: TierContext): boolean =>
   plainDomElement(ctx) && ctx.element?.tag === 'html';
 
-/** "<html>" or "<Html>", as the source writes the element. */
-const htmlTag = (ctx: TierContext) => `<${ctx.element?.tag ?? 'html'}>`;
+/**
+ * Where `lang` is written, for a fix: "on <html>" or "on <Html>", as the source writes the element,
+ * or "in htmlAttrs" for a head config (`nuxt.config`, `useHead`).
+ */
+const langPlace = (ctx: TierContext) =>
+  ctx.lintMessage.startsWith('htmlAttrs ') ? 'in htmlAttrs' : `on <${ctx.element?.tag ?? 'html'}>`;
 
 const htmlLangMissing: RepoRuleEntry = {
   wcag: ['3.1.1'],
@@ -200,7 +206,42 @@ const htmlLangMissing: RepoRuleEntry = {
       ? 'Add lang to <Html> in pages/_document, for example <Html lang="en">, or set i18n in next.config.js so Next.js sets lang from the active locale.'
       : ctx.lintMessage.startsWith('The page has no <html> start tag')
         ? 'Add an <html> start tag with lang after the doctype, for example <html lang="en">, with the code of the language the page is written in.'
-        : undefined,
+        : ctx.lintMessage.includes('app.head.htmlAttrs')
+          ? "Add app: { head: { htmlAttrs: { lang: 'en' } } } to nuxt.config with the code of the language the app is written in, or call useHead({ htmlAttrs: { lang: 'en' } }) in app.vue. For a translated app, use useLocaleHead() from @nuxtjs/i18n to set lang from the active locale."
+          : undefined,
+};
+
+/**
+ * A multi-locale app whose `<html lang>` is written in as one language (./page-language/sources.ts,
+ * a repo-wide pass: the i18n config and the document shell are in different files).
+ */
+const htmlLangHardCoded: RepoRuleEntry = {
+  wcag: ['3.1.1'],
+  title: 'Translated app has a fixed page language',
+  message:
+    'The app is set up for several languages, but the page language is written in as one of them. Pages shown in the other languages may keep it, so screen readers read them with the wrong voice and pronunciation, and translation tools and spell checkers guess wrong.',
+  fix: 'Set lang from the active locale wherever the app switches language, for example <html lang={locale}>, and keep it in step when the user changes language.',
+  tier: 'needs-review',
+  question:
+    'The app is set up for several languages, but this file writes one fixed lang for the page, and the scan found no code that changes it. When you switch the app to another of its languages, does the lang attribute on <html> change to match?',
+  fixFor: (ctx) => {
+    const { where, lang } = hardCodedParts(ctx.lintMessage);
+    if (where === '<Html>')
+      return `Remove lang="${lang ?? 'en'}" from <Html> in pages/_document: with i18n in next.config, Next.js sets lang from the active locale, but a lang you pass yourself wins.`;
+    if (where === 'htmlAttrs')
+      return 'Set htmlAttrs.lang from the active locale: with @nuxtjs/i18n, call useLocaleHead() in app.vue or a layout and pass its htmlAttrs to useHead, or use computed(() => locale.value) for lang.';
+    if (ctx.element?.syntax === 'jsx')
+      return `Replace lang="${lang ?? 'en'}" with the active locale, for example <html lang={locale}> in app/[locale]/layout, where the locale comes from the route.`;
+    return `Keep lang="${lang ?? 'en'}" as the default, and set document.documentElement.lang to the new locale whenever the app changes language (for example in your i18n library's language-changed handler), so each page names the language it shows.`;
+  },
+  dataFor: (ctx): Record<string, string> => {
+    const { lang, locales, source } = hardCodedParts(ctx.lintMessage);
+    return {
+      ...(lang !== undefined ? { lang } : {}),
+      ...(locales !== undefined ? { locales } : {}),
+      ...(source !== undefined ? { localeSource: source } : {}),
+    };
+  },
 };
 
 const htmlLangEmpty: RepoRuleEntry = {
@@ -212,7 +253,7 @@ const htmlLangEmpty: RepoRuleEntry = {
   tier: 'likely',
   violationWhen: plainHtmlElement,
   fixFor: (ctx) =>
-    `Replace lang="" on ${htmlTag(ctx)} with the code of the language the page is written in, for example lang="en".`,
+    `Replace lang="" ${langPlace(ctx)} with the code of the language the page is written in, for example lang="en".`,
 };
 
 const htmlLangInvalid: RepoRuleEntry = {
@@ -228,8 +269,8 @@ const htmlLangInvalid: RepoRuleEntry = {
     const suggested = suggestedLang(ctx.lintMessage);
     if (written === undefined) return undefined;
     return suggested
-      ? `Replace lang="${written}" on ${htmlTag(ctx)} with lang="${suggested}".`
-      : `Replace lang="${written}" on ${htmlTag(ctx)} with a valid language tag (BCP 47) for the page's language, for example lang="en" or lang="pt-BR".`;
+      ? `Replace lang="${written}" ${langPlace(ctx)} with lang="${suggested}".`
+      : `Replace lang="${written}" ${langPlace(ctx)} with a valid language tag (BCP 47) for the page's language, for example lang="en" or lang="pt-BR".`;
   },
   dataFor: (ctx): Record<string, string> => {
     const written = writtenLang(ctx.lintMessage);
@@ -517,6 +558,26 @@ const routeTitleMissing: RepoRuleEntry = {
   },
 };
 
+/** An HTML template that keeps a default <title> (./page-title/template.ts), in an app that sets none. */
+const defaultTitle: RepoRuleEntry = {
+  wcag: ['2.4.2'],
+  title: "Page keeps a template's default title",
+  message:
+    "The page's title is still the default its template or editor wrote, and no code in the app replaces it, so every page shows a title that doesn't name the app or the page. People who use screen readers hear it first, and people with many tabs open can't tell which tab is which.",
+  fix: 'Replace the default <title> with one that names the page and the app, for example <title>Orders | Shop</title>, and give each route its own title as it changes.',
+  tier: 'likely',
+  fixFor: (ctx) => {
+    const { title } = defaultTitleParts(ctx.lintMessage);
+    return title
+      ? `Replace <title>${title}</title> with a title that names the page and the app, for example <title>Orders | Shop</title>, and give each route its own title as it changes.`
+      : undefined;
+  },
+  dataFor: (ctx): Record<string, string> => {
+    const { title, source } = defaultTitleParts(ctx.lintMessage);
+    return { ...(title !== undefined ? { title } : {}), ...(source ? { template: source } : {}) };
+  },
+};
+
 /**
  * The maintained lint-rule -> WCAG map. Keys are lint rule ids exactly as the plugin reports them
  * (`<plugin>/<rule>`). Only rules listed here are enabled: a recommended rule without a defensible
@@ -590,6 +651,8 @@ export const RULE_MAP: Readonly<Record<string, RepoRuleEntry>> = {
 
   // Our route-title check (./page-title/check.ts): route files that never set a page title
   'page-title/route-title-missing': routeTitleMissing,
+  // HTML templates that keep a default <title> (./page-title/template.ts, same pass)
+  'page-title/default-title': defaultTitle,
 
   // Our React Native plugin (./react-native/plugin.ts), run when a repo depends on react-native
   'react-native/pressable-role': rnPressableRole,
@@ -606,6 +669,8 @@ export const RULE_MAP: Readonly<Record<string, RepoRuleEntry>> = {
   'page-language/html-lang-missing': htmlLangMissing,
   'page-language/html-lang-empty': htmlLangEmpty,
   'page-language/html-lang-invalid': htmlLangInvalid,
+  // A multi-locale app with one lang written in (./page-language/sources.ts, a repo-wide pass)
+  'page-language/html-lang-hard-coded': htmlLangHardCoded,
 };
 
 /**
