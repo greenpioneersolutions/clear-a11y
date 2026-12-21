@@ -144,6 +144,7 @@ import {
 import { checkWindowsOnLoad } from './load-windows.js';
 import { sameRow } from './geometry.js';
 import { checkHoverOnlyContent } from './hover-content.js';
+import { checkTitleOnlyContent } from './title-content.js';
 import {
   collectClickCandidates,
   type ClickCandidateInfo,
@@ -571,6 +572,17 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   await reportInvisibleRuns(walk, measures, out);
   // Default state only, like the skip links: the frames are the same in every state.
   if (!meta || meta.kind === 'default') await checkFramesOutOfTabOrder(ctx, walk, out);
+  // Default state only: text kept in title tooltips on elements the keyboard can't reach (#193).
+  // A page read, nothing is hovered.
+  if (!meta || meta.kind === 'default') {
+    const drafts = await checkTitleOnlyContent(ctx, options.maxFindingsPerRule).catch(
+      (err: unknown) => {
+        ctx.log.debug('title tooltip check failed', { error: String(err) });
+        return [];
+      },
+    );
+    for (const draft of drafts) await out.add(draft, undefined);
+  }
   // Default state only: clicking and hovering are tried on fresh loads at the end.
   const probing = (!meta || meta.kind === 'default') && options.maxPointerProbes > 0;
   const clickable = await checkClickable(ctx, walk, options, out, { probe: probing });
