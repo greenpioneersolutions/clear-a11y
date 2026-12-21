@@ -1,6 +1,6 @@
 import { KNOWLEDGE } from './data.js';
 import { NOT_CONFORMANCE, scRefs, type ScRef } from './sc.js';
-import type { KnowledgeIndex, PatternCheck } from './types.js';
+import type { KnowledgeIndex, PatternCheck, PatternRelationship } from './types.js';
 
 export interface PatternExplanation {
   kind: string;
@@ -11,6 +11,12 @@ export interface PatternExplanation {
   apg: string;
   /** What Clear A11Y presses and expects (its own keyboard contract, not the APG text). */
   checks: PatternCheck[];
+  /**
+   * What each relationship attribute of the widget's parts must point at (aria-controls,
+   * aria-haspopup, aria-activedescendant), as widgets/widget-relationships checks it. Empty when
+   * the widget's parts point at nothing.
+   */
+  relationships: PatternRelationship[];
   rules: { id: string; title: string; tier: string; docUrl: string }[];
   wcag: ScRef[];
   /** Other patterns worth reading for this name ("menu" -> menubar). */
@@ -71,6 +77,7 @@ export function ariaPattern(
     roles: p.roles,
     apg: p.apg,
     checks: p.checks,
+    relationships: p.relationships,
     rules: p.ruleIds.flatMap((id) => {
       const r = byId.get(id);
       return r ? [{ id, title: r.title, tier: r.tier, docUrl: r.doc.url }] : [];

@@ -56,7 +56,20 @@ export interface ContractInput {
   apg: string;
   ruleIds: readonly string[];
   checks: readonly { keys: readonly string[]; expect: string }[];
+  /** What widgets/widget-relationships checks for this widget (engine-widgets RELATIONSHIP_REQUIREMENTS). */
+  relationships?: readonly {
+    kind: string;
+    attributes: readonly string[];
+    on: string;
+    pointsAt: readonly string[];
+    expect: string;
+    tier: 'violation' | 'likely';
+    example: string;
+  }[];
 }
+
+/** The rule that checks a widget contract's relationships. */
+const RELATIONSHIP_RULE = 'widgets/widget-relationships';
 
 /** The parts of bench-results/latest.json the index keeps. */
 export interface BenchInput {
@@ -694,6 +707,10 @@ export function buildIndex(input: BuildInput): BuildOutput {
   const patterns: PatternEntry[] = input.contracts.map((c) => {
     for (const id of c.ruleIds)
       if (!byId.has(id)) errors.push(`Keyboard contract ${c.kind} names unknown rule ${id}.`);
+    if (c.relationships?.length && !c.ruleIds.includes(RELATIONSHIP_RULE))
+      errors.push(
+        `Keyboard contract ${c.kind} lists relationships but not ${RELATIONSHIP_RULE}, the rule that checks them.`,
+      );
     return {
       kind: c.kind,
       title: c.title,
@@ -702,6 +719,15 @@ export function buildIndex(input: BuildInput): BuildOutput {
       ruleIds: [...c.ruleIds],
       wcag: sortedSc(c.ruleIds.flatMap((id) => byId.get(id)?.wcag ?? [])),
       checks: c.checks.map((k) => ({ keys: [...k.keys], expect: k.expect })),
+      relationships: (c.relationships ?? []).map((r) => ({
+        attributes: [...r.attributes],
+        on: r.on,
+        pointsAt: [...r.pointsAt],
+        expect: r.expect,
+        tier: r.tier,
+        kind: r.kind,
+        example: r.example,
+      })),
     };
   });
 

@@ -179,6 +179,44 @@ describe('ariaPattern', () => {
     }
   });
 
+  it('lists what each relationship attribute must point at, for every pattern', () => {
+    for (const { kind } of listPatterns()) {
+      const p = ariaPattern(kind);
+      if (!p) throw new Error(`no pattern ${kind}`);
+      const text = renderPattern(p);
+      expect(text).toContain('## What each relationship must point at');
+      for (const r of p.relationships) {
+        expect(text, kind).toContain(r.example);
+        expect(text, kind).toContain(r.expect);
+      }
+      if (p.relationships.length)
+        expect(p.rules.map((r) => r.id)).toContain('widgets/widget-relationships');
+      else expect(text).toMatch(/checks no relationship attributes/);
+    }
+    const combobox = ariaPattern('combobox')!;
+    expect(combobox.relationships.map((r) => [r.kind, r.tier])).toEqual([
+      ['combobox-popup-role', 'violation'],
+      ['popup-role-mismatch', 'violation'],
+      ['activedescendant-outside', 'violation'],
+      ['activedescendant-role', 'likely'],
+    ]);
+    expect(combobox.relationships[0]?.pointsAt).toEqual(['listbox', 'tree', 'grid', 'dialog']);
+    const menu = ariaPattern('menu button')!;
+    expect(menu.relationships[0]).toMatchObject({
+      attributes: ['aria-haspopup', 'aria-controls'],
+      pointsAt: ['menu'],
+      tier: 'violation',
+    });
+    expect(renderPattern(menu)).toMatch(
+      /`aria-haspopup` with `aria-controls` on a button with aria-haspopup="menu" \(or "true"\) \(`menu`\), `violation` when wrong/,
+    );
+    expect(ariaPattern('tabs')!.relationships.map((r) => r.pointsAt)).toEqual([
+      ['tabpanel'],
+      [],
+      ['tab'],
+    ]);
+  });
+
   it('accepts common names for widgets', () => {
     expect(ariaPattern('Tab list')).toBeUndefined();
     expect(ariaPattern('tablist')?.kind).toBe('tabs');
