@@ -1,4 +1,10 @@
-import { effectiveGrowth, median, pageTextGrowth, type FontMeasure } from './text-size.js';
+import {
+  effectiveGrowth,
+  median,
+  pageTextGrowth,
+  scaledLineHeight,
+  type FontMeasure,
+} from './text-size.js';
 
 const f = (id: number, fontSize: number, control?: true): FontMeasure => ({
   id,
@@ -34,5 +40,25 @@ describe('text size helpers', () => {
 
   it('sees a page whose text is all in px as not growing', () => {
     expect(pageTextGrowth([f(1, 16), f(2, 24)], [f(1, 16), f(2, 24)])).toBe(1);
+  });
+
+  describe('scaledLineHeight (forced font sizes, #198)', () => {
+    it('scales a line height in px with the font', () => {
+      // `font: 12px/12px`: 24px letters get 24px lines, as zoom or Firefox's text zoom gives them.
+      expect(scaledLineHeight('12px', 2)).toBe(24);
+      expect(scaledLineHeight('22.5px', 2)).toBe(45);
+    });
+
+    it('leaves a line height that follows the font alone', () => {
+      expect(scaledLineHeight('normal', 2)).toBeUndefined();
+      expect(scaledLineHeight('1.5', 2)).toBeUndefined();
+    });
+
+    it('ignores values that are not a positive length', () => {
+      expect(scaledLineHeight('0px', 2)).toBeUndefined();
+      expect(scaledLineHeight('px', 2)).toBeUndefined();
+      expect(scaledLineHeight('calc(1px)px', 2)).toBeUndefined();
+      expect(scaledLineHeight(`${'9'.repeat(5000)}px`, 2)).toBeUndefined();
+    });
   });
 });

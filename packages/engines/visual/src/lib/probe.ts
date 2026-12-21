@@ -2793,12 +2793,22 @@ export function installVisualProbe(): void {
     const els = [document.documentElement, document.body, ...all()].filter(
       (e): e is HTMLElement => e instanceof HTMLElement,
     );
-    const sizes = els.map((e) => parseFloat(getComputedStyle(e).fontSize));
+    const styles = els.map((e) => getComputedStyle(e));
+    const sizes = styles.map((cs) => parseFloat(cs.fontSize));
+    // Mirrors `scaledLineHeight` (text-size.ts), which the page can't import: a line height in px
+    // doesn't follow a forced font size, so it is scaled too ("normal" follows the font).
+    const lines = styles.map((cs) => {
+      if (!cs.lineHeight.endsWith('px')) return undefined;
+      const px = Number(cs.lineHeight.slice(0, -2));
+      return Number.isFinite(px) && px > 0 ? px * factor : undefined;
+    });
     els.forEach((e, i) => {
       const size = sizes[i];
       if (!size) return;
       if (!savedFonts.has(e)) savedFonts.set(e, e.getAttribute('style'));
       e.style.setProperty('font-size', `${size * factor}px`, 'important');
+      const line = lines[i];
+      if (line) e.style.setProperty('line-height', `${line}px`, 'important');
     });
   };
   const restoreFonts = () => {
