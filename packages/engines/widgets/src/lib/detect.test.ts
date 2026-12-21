@@ -118,4 +118,37 @@ describe('classifyWidgets', () => {
       { kind: 'tree', selector: '#files' },
     ]);
   });
+
+  it('drives menubar items that open a submenu as menu buttons, and only those', () => {
+    const d = classifyWidgets([
+      el({ selector: '#bar', tag: 'ul', role: 'menubar' }),
+      el({
+        selector: '#menu-file',
+        tag: 'span',
+        role: 'menuitem',
+        hasPopup: 'menu',
+        expanded: 'false',
+        composite: 'menubar',
+      }),
+      el({ selector: '#menu-help', tag: 'a', role: 'menuitem', composite: 'menubar' }),
+      el({
+        selector: '#menu-recent',
+        tag: 'span',
+        role: 'menuitem',
+        hasPopup: 'true',
+        composite: 'menu',
+      }),
+      el({
+        selector: '#menu-share',
+        tag: 'span',
+        role: 'menuitem',
+        hasPopup: 'dialog',
+        composite: 'menubar',
+      }),
+    ]);
+    expect(d.widgets).toEqual([
+      { kind: 'menubar', selector: '#bar' },
+      { kind: 'menu-button', selector: '#menu-file' },
+    ]);
+  });
 });

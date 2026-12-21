@@ -9,6 +9,7 @@ import { detectSpacedWord, spacedLettersRule } from '../rules/spaced-letters.js'
 import { detectWhitespaceColumns, whitespaceLayoutRule } from '../rules/whitespace-layout.js';
 import { readingOrderRule } from '../rules/reading-order.js';
 import { atFinding, quote } from './findings.js';
+import { itemBoxesOf } from './order-shots.js';
 import { findFloatColumnBreaks, type FloatCell } from './float-columns.js';
 import { runPlacementChecks } from './placement-checks.js';
 
@@ -153,6 +154,12 @@ export async function runSequenceChecks(ctx: PageContext): Promise<Finding[]> {
                 text: clean(c.innerText).slice(0, 400),
                 colspan: Math.max(1, c.colSpan || 1),
                 rowspan: Math.max(1, c.rowSpan || 1),
+                rect: (({ x, y, width, height }) => ({
+                  x: x + scrollX,
+                  y: y + scrollY,
+                  width,
+                  height,
+                }))(c.getBoundingClientRect()),
               })),
           ),
         });
@@ -284,6 +291,7 @@ export async function runSequenceChecks(ctx: PageContext): Promise<Finding[]> {
     const found = findLinearizationBreak(t.rows);
     if (!found) continue;
     const linear = found.linear.slice(0, 8).map((s) => quote(s, 40));
+    const itemBoxes = found.boxes ? itemBoxesOf(found.boxes) : undefined;
     const message =
       found.kind === 'sentence'
         ? `Read row by row, as a screen reader reads a table, the text ${quote(found.from ?? '', 50)} is followed by ${quote(found.between ?? '', 40)} before it goes on in the cell below (${quote(found.to ?? '', 40)}).`
@@ -307,6 +315,8 @@ export async function runSequenceChecks(ctx: PageContext): Promise<Finding[]> {
             kind: found.kind,
             linearReading: found.linear.slice(0, 30),
             ...(found.columnOrder ? { columnOrder: found.columnOrder } : {}),
+            // Each cell's box in row-by-row order, for the numbers the report draws on the crop.
+            ...(itemBoxes ? { itemBoxes } : {}),
           },
         },
       }),
@@ -320,6 +330,7 @@ export async function runSequenceChecks(ctx: PageContext): Promise<Finding[]> {
     const next = b.between[0]!;
     const reading = g.cells.map((c) => c.text.slice(0, 120));
     const columns = g.columns.flat().map((c) => c.text.slice(0, 120));
+    const floatBoxes = itemBoxesOf(g.cells.map((c) => c.rect));
     findings.push(
       atFinding(ctx, readingOrderRule, {
         selector: g.selector,
@@ -334,6 +345,7 @@ export async function runSequenceChecks(ctx: PageContext): Promise<Finding[]> {
             direction: g.cells[0]?.direction ?? 'ltr',
             spokenOrder: reading.slice(0, 30),
             visualOrder: columns.slice(0, 30),
+            ...(floatBoxes ? { itemBoxes: floatBoxes } : {}),
             columns: g.columns.length,
             headingsSplit: g.breaks.slice(0, 10).map((x) => ({
               heading: x.heading.text.slice(0, 120),

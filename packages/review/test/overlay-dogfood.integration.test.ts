@@ -18,6 +18,8 @@ import {
   carryVerdicts,
   createManualFinding,
   createSession,
+  markSamplePage,
+  parseSampleFile,
   recordRun,
   writeSessionOutputs,
   OVERLAY_GLOBAL,
@@ -26,6 +28,7 @@ import {
   reviewOverlay,
   type LoggedEvidence,
   type OverlayItem,
+  type OverlayPageStop,
 } from '../src/index.js';
 
 /** An item with a focus path through the elements of `blank.html`. */
@@ -220,9 +223,43 @@ const SPEECH_ITEM: OverlayItem = {
   },
 };
 
-type View = 'item' | 'manual' | 'group' | 'carried' | 'titles' | 'outline' | 'labels' | 'speech';
+/**
+ * A page stop of a WCAG-EM sample walk (#183 item 4), with an earlier mark, a page that did not
+ * load, and the sample list open, with more pages than shown.
+ */
+const PAGE_STOP: OverlayPageStop = {
+  url: 'http://127.0.0.1:4173/products/garden-fork-with-a-long-name-that-has-to-wrap?colour=green',
+  page: '/products/garden-fork-with-a-long-name-that-has-to-wrap?colour=green',
+  position: 7,
+  total: 12,
+  pending: 5,
+  n: 3,
+  of: 8,
+  why: 'In the sample as the example of its template and a random pick.',
+  template: 'Template t2: 40 pages found with this layout.',
+  found: 'You decided 3 of its 4 findings. You logged 1 issue here.',
+  review: { status: 'skipped', note: 'Come back after the cart.' },
+  stateNote: 'The page did not load (timeout).',
+  notice: 'Agreed for 2 other instances of this problem.',
+  sample: {
+    rows: [
+      { page: '/', template: 't1', status: 'Reviewed', current: false },
+      { page: '/contact-us', template: 't3', status: 'Not reviewed (moved on)', current: false },
+      {
+        page: '/products/garden-fork-with-a-long-name-that-has-to-wrap?colour=green',
+        template: 't2',
+        status: 'Not reviewed yet',
+        current: true,
+      },
+    ],
+    more: 5,
+  },
+};
 
-const ITEMS: Record<View, OverlayItem> = {
+type View =
+  'item' | 'manual' | 'group' | 'carried' | 'titles' | 'outline' | 'labels' | 'speech' | 'page';
+
+const ITEMS: Record<Exclude<View, 'page'>, OverlayItem> = {
   item: ITEM,
   manual: ITEM,
   group: GROUP_ITEM,
@@ -235,11 +272,24 @@ const ITEMS: Record<View, OverlayItem> = {
 
 async function showOverlay(page: Page, view: View) {
   await page.evaluate(reviewOverlay, overlayConfig('dogfood-token'));
-  await page.evaluate(
-    ([g, item]) =>
-      (window as unknown as Record<string, { show(i: unknown): void }>)[g as string]?.show(item),
-    [OVERLAY_GLOBAL, ITEMS[view]] as const,
-  );
+  if (view === 'page') {
+    await page.evaluate(
+      ([g, stop]) =>
+        (window as unknown as Record<string, { showPage(s: unknown): void }>)[
+          g as string
+        ]?.showPage(stop),
+      [OVERLAY_GLOBAL, PAGE_STOP] as const,
+    );
+    // The sample list open, as a tester would open it.
+    await page.locator(`${OVERLAY_TAG} .sample-sum`).click();
+    await page.locator(`${OVERLAY_TAG} .sample-rows`).waitFor({ state: 'visible' });
+  } else {
+    await page.evaluate(
+      ([g, item]) =>
+        (window as unknown as Record<string, { show(i: unknown): void }>)[g as string]?.show(item),
+      [OVERLAY_GLOBAL, ITEMS[view]] as const,
+    );
+  }
   if (view === 'manual') {
     // A real (trusted) click, like a tester's.
     await page.locator(OVERLAY_TAG).getByRole('button', { name: 'New issue' }).click();
@@ -324,6 +374,7 @@ describe('review overlay dogfood (integration)', () => {
     'outline',
     'labels',
     'speech',
+    'page',
   ] as const) {
     it(`the overlay passes every engine with zero findings (${view} view)`, async () => {
       const findings = await scanWith(fixtures.url('blank.html'), view);
@@ -373,7 +424,44 @@ describe('review overlay dogfood (integration)', () => {
       findings: [...scanned.findings, spoken],
       summary: summarize([...scanned.findings, spoken]),
     };
-    let session = createSession({ result, reportPath: 'report.json', tester: 'Demo Tester' });
+    // A WCAG-EM sample (#183 item 4): both scanned pages and one the scan didn't load, so the
+    // report has the sample section with every status.
+    const sampled = [...pages.map((p) => fixtures.url(p)), fixtures.url('keyboard/ok.html')];
+    const sample = parseSampleFile({
+      site: fixtures.url(''),
+      seed: 'dogfood',
+      perTemplate: 1,
+      randomShare: 0.1,
+      pages: 12,
+      templates: [
+        {
+          id: 't1',
+          patterns: ['/keyboard/:slug'],
+          members: Array.from({ length: 11 }, (_, i) => ({
+            url: sampled[i] ?? fixtures.url(`keyboard/page-${i}.html`),
+          })),
+        },
+        { id: 't2', patterns: ['/'], members: [{ url: fixtures.url('') }] },
+      ],
+      sample: [
+        { url: sampled[0], template: 't1', reasons: ['template'] },
+        { url: sampled[1], template: 't1', reasons: ['essential'] },
+        { url: sampled[2], template: 't1', reasons: ['random'] },
+      ],
+    });
+    let session = createSession({
+      result,
+      reportPath: 'report.json',
+      tester: 'Demo Tester',
+      sample,
+    });
+    session = markSamplePage(session, {
+      url: sampled[0] as string,
+      status: 'reviewed',
+      note: 'Checked with the keyboard.',
+      timeSpentMs: 30_000,
+    });
+    session = markSamplePage(session, { url: sampled[1] as string, status: 'skipped' });
     const [first, second, third, fourth] = session.findings;
     if (fourth) {
       // A verdict carried from an earlier review of the same pages (#178).
@@ -446,6 +534,8 @@ describe('review overlay dogfood (integration)', () => {
     expect(auditHtml).toContain('<dt>Screen reader</dt>');
     // The page-title table (#203): every scanned page's title next to its main heading.
     expect(auditHtml).toContain('<h2 id="titles-h">Page titles</h2>');
+    // The sample and its coverage (#183 item 4).
+    expect(auditHtml).toContain('<h2 id="sample-h">Page sample (WCAG-EM)</h2>');
     const server = await startStaticServer({ root: dir });
     try {
       const audit = await scan({ targets: [server.url('audit.html')], session: browser });

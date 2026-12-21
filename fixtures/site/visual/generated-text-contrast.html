@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail shoes: faint labels added with CSS</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      ul { list-style: none; margin: 0; padding: 0; }
+      li { margin-bottom: 16px; }
+      h2 { margin: 0; font-size: 1.25rem; }
+      p { margin: 4px 0 0; }
+      .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+      /* The labels are drawn with CSS for sighted readers; the HTML has a visually hidden copy for
+         everyone else, so the CSS text has an empty alternative (`/ ""`). */
+      /* Seeded barrier (#188): a "New" label drawn by ::after from the data attribute, light gray
+         (#c4c4c4) on white: about 1.7:1 (1.4.3). */
+      [data-badge]::after { content: " " attr(data-badge) / ""; color: #c4c4c4; font-size: 0.875rem; font-weight: 600; }
+      /* Seeded barrier (#188): a "Sale" tag drawn by an absolutely positioned ::before, white on
+         yellow: about 1.7:1 (1.4.3). */
+      .card { position: relative; padding: 40px 16px 16px; border: 1px solid #595959; border-radius: 6px; }
+      .card::before { content: attr(data-tag) / ""; position: absolute; top: 8px; left: 16px; padding: 0 6px; background: #f4c430; color: #fff; font-size: 0.875rem; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Trail shoes</h1>
+      <ul>
+        <li>
+          <h2 id="ridge-runner" data-badge="New">Ridge Runner<span class="visually-hidden"> (new)</span></h2>
+          <p>Grippy outsole for wet rock.</p>
+        </li>
+        <li>
+          <h2>Dune Glide</h2>
+          <p>Light and quick on sand and gravel.</p>
+        </li>
+      </ul>
+      <article class="card" id="fell-card" data-tag="Sale">
+        <h2>Fell Pro<span class="visually-hidden"> (on sale)</span></h2>
+        <p>Now 25 percent off.</p>
+      </article>
+    </main>
+  </body>
+</html>

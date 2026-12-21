@@ -1,6 +1,8 @@
 import type { RuleMeta } from '@clear-a11y/core';
 import { reflowVerticalTextRule } from './reflow-vertical-text.js';
 import { reflowFixedTooTallRule } from './reflow-fixed-too-tall.js';
+import { generatedTextContrastRule } from './generated-text-contrast.js';
+import { placeholderContrastRule } from './placeholder-contrast.js';
 import { stateChangeContrastRule } from './state-change-contrast.js';
 import { resizeContentLostRule } from './resize-content-lost.js';
 import { zoomShortcutBlockedRule } from './zoom-shortcut-blocked.js';
@@ -32,6 +34,8 @@ import { reflowHorizontalScrollRule } from './reflow-horizontal-scroll.js';
 export const rules: RuleMeta[] = [
   reflowVerticalTextRule,
   reflowFixedTooTallRule,
+  generatedTextContrastRule,
+  placeholderContrastRule,
   stateChangeContrastRule,
   resizeContentLostRule,
   zoomShortcutBlockedRule,

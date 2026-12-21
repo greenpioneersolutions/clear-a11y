@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: player and price filter sliders that report their value</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .track { position: relative; width: 240px; max-width: 100%; height: 8px; margin: 1.5rem 0; background: #767676; border-radius: 4px; }
+      .thumb { position: absolute; top: -8px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: #1a5fb4; border: 2px solid #fff; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Player settings</h1>
+      <!-- Correct pattern: ARIA Authoring Practices slider. The arrow keys, Home and End change the
+           value; aria-valuenow follows the thumb, and the price slider's aria-valuetext follows
+           aria-valuenow. -->
+      <p id="volume-label">Volume</p>
+      <div class="track">
+        <div id="volume" class="thumb" role="slider" tabindex="0" aria-labelledby="volume-label" aria-valuemin="0" aria-valuemax="10" aria-valuenow="5" style="left: 50%"></div>
+      </div>
+      <h2>Shop filters</h2>
+      <p id="price-label">Maximum price</p>
+      <div class="track">
+        <div id="price-max" class="thumb" role="slider" tabindex="0" aria-labelledby="price-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" aria-valuetext="£50" style="left: 50%"></div>
+      </div>
+      <p>Showing products up to <span id="price-shown">£50</span>.</p>
+    </main>
+    <script>
+      function slider(el, max, step, onSet) {
+        const track = el.parentElement;
+        let value = Number(el.getAttribute('aria-valuenow'));
+        function set(v) {
+          value = Math.min(max, Math.max(0, v));
+          el.style.left = (value / max) * 100 + '%';
+          onSet(value);
+        }
+        track.addEventListener('click', (event) => {
+          const r = track.getBoundingClientRect();
+          set(Math.round(((event.clientX - r.left) / r.width) * (max / step)) * step);
+        });
+        el.addEventListener('keydown', (event) => {
+          const delta = { ArrowRight: step, ArrowUp: step, ArrowLeft: -step, ArrowDown: -step }[event.key];
+          if (delta !== undefined) set(value + delta);
+          else if (event.key === 'Home') set(0);
+          else if (event.key === 'End') set(max);
+          else return;
+          event.preventDefault();
+        });
+      }
+      const volume = document.getElementById('volume');
+      slider(volume, 10, 1, (v) => volume.setAttribute('aria-valuenow', String(v)));
+      const price = document.getElementById('price-max');
+      slider(price, 100, 10, (v) => {
+        price.setAttribute('aria-valuenow', String(v));
+        price.setAttribute('aria-valuetext', `£${v}`);
+        document.getElementById('price-shown').textContent = `£${v}`;
+      });
+    </script>
+  </body>
+</html>

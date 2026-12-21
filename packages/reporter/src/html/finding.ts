@@ -4,7 +4,12 @@ import type { RuleInfo } from '../rules.js';
 import { whoItAffects } from './affects.js';
 import { escapeHtml, linkOrText, safeHttpUrl } from './escape.js';
 import { renderFocusPath } from './focus-path.js';
-import { renderOrderComparison } from './reading-order.js';
+import {
+  renderOrderComparison,
+  orderBadgesOf,
+  orderBadgeText,
+  renderOrderBadges,
+} from './reading-order.js';
 import { tabPressesOf, tabPressesText } from './tab-presses.js';
 import {
   reachedHtml,
@@ -80,7 +85,10 @@ function screenshotAlt(f: Finding): string {
   const panels = withFocusPanels(f)
     ? ' Left: without keyboard focus. Middle: with keyboard focus. Right: the pixels that changed, in red.'
     : '';
-  return `Screenshot crop of ${what} on ${shortUrl(f.page.url)}${f.page.state !== 'default' ? ` (state: ${f.page.state})` : ''}, the element this finding is about.${gray}${panels}`;
+  const numbered = badgesFor(f)
+    ? ` ${orderBadgeText(f)} The lists that follow give the same order as text.`
+    : '';
+  return `Screenshot crop of ${what} on ${shortUrl(f.page.url)}${f.page.state !== 'default' ? ` (state: ${f.page.state})` : ''}, the element this finding is about.${gray}${panels}${numbered}`;
 }
 
 /** The crop has a grayscale copy to its right (engine-states' colour-only findings, 1.4.1). */
@@ -96,8 +104,18 @@ function screenshotCaption(f: Finding): string {
   if (withFocusPanels(f)) {
     return 'Screenshots of the element without keyboard focus (left) and with it (middle), and the pixels that changed between them in red (right).';
   }
+  if (badgesFor(f)) {
+    return `Screenshot of the items as they appeared during the scan. ${orderBadgeText(f)} Follow the numbers from 1 to see the screen reader order on the page.`;
+  }
   return 'Screenshot of the element as it appeared during the scan.';
 }
+
+/**
+ * The numbers drawn on a reading-order finding's crop (#199 item 6). Not on a crop with a
+ * grayscale copy or focus panels: those show other things side by side.
+ */
+const badgesFor = (f: Finding) =>
+  withGrayscale(f) || withFocusPanels(f) ? undefined : orderBadgesOf(f);
 
 function evidenceDetails(f: Finding, voice: VoiceCommand | undefined): string {
   const parts: string[] = [];
@@ -231,8 +249,12 @@ export function renderFinding(item: RenderedFinding): string {
       : '',
   ].join('');
 
+  const badges = item.screenshot ? badgesFor(f) : undefined;
+  const img = `<img src="${item.screenshot}" alt="${escapeHtml(screenshotAlt(f))}">`;
   const shot = item.screenshot
-    ? `<figure class="shot"><img src="${item.screenshot}" alt="${escapeHtml(screenshotAlt(f))}"><figcaption>${screenshotCaption(f)}</figcaption></figure>`
+    ? badges
+      ? `<figure class="shot order-shot"><div class="ob-canvas">${img}${renderOrderBadges(badges)}</div><figcaption>${escapeHtml(screenshotCaption(f))}</figcaption></figure>`
+      : `<figure class="shot">${img}<figcaption>${screenshotCaption(f)}</figcaption></figure>`
     : item.screenshotNote
       ? `<p class="note">${escapeHtml(item.screenshotNote)}</p>`
       : '';

@@ -34,6 +34,14 @@
       "layer": "widgets",
       "description": "The floor plan can only be added by dropping a file on the upload area; there is no file field or Choose file button.",
       "ruleId": "widgets/drag-keyboard"
+    },
+    {
+      "id": "widgets/drag-keyboard#5",
+      "wcag": ["4.1.2"],
+      "selector": "#volume-thumb",
+      "layer": "voice",
+      "description": "The volume dot reacts to the pointer but has no role or name, so it is exposed as a plain element, not a slider. Screen readers don't announce it as a control, and voice control's \"show numbers\" doesn't number it.",
+      "ruleId": "voice/hidden-from-numbers"
     }
   ]
 }

@@ -9,6 +9,7 @@ import {
 import type { Finding } from '@clear-a11y/core';
 import { CONTENT_NAMED_ROLES, detectLabelInName, labelInNameRule } from '../rules/label-in-name.js';
 import { detectFieldNoLabel, fieldNoLabelRule } from '../rules/field-no-label.js';
+import { instructionRemovalFix } from '../rules/name-instructions.js';
 import {
   detectPlaceholderOnlyLabel,
   detectSelectOptionOnlyLabel,
@@ -323,7 +324,11 @@ export async function runTreeChecks(ctx: PageContext, cdp: Cdp): Promise<Finding
     const labelFromContent = read?.fromContent ?? false;
     const lang = read?.lang || undefined;
     if (!detectLabelInName({ ...node, visibleLabel, hiddenText, labelFromContent, lang })) continue;
-    const suggested = suggestName(visibleLabel, node.name);
+    // A name written for an AI is removed, not merged with the label (#205).
+    const instruction = instructionRemovalFix(node.name);
+    const suggested = instruction
+      ? visibleLabel.replace(/\s+/g, ' ').trim()
+      : suggestName(visibleLabel, node.name);
     const why =
       node.nameSource === 'contents'
         ? `its accessible name, built from its content including text that is hidden on screen, is ${quote(node.name)}`
@@ -335,10 +340,15 @@ export async function runTreeChecks(ctx: PageContext, cdp: Cdp): Promise<Finding
         name: node.name,
         confidence: node.nameSource === 'contents' ? 0.75 : 0.8,
         message: `The ${node.role} shows ${quote(visibleLabel)} on screen but ${why}. Speech-input users who say what they see cannot activate it.`,
-        fix: `${labelInNameRule.fix} Suggested name: ${quote(suggested, 120)}.`,
+        fix: `${instruction ? `${instruction.fix} ` : ''}${labelInNameRule.fix} Suggested name: ${quote(suggested, 120)}.`,
         evidence: {
           axTree: axSnippet(model, node, [`name from ${node.nameSource}`]),
-          data: { visibleLabel, accessibleName: node.name, suggestedName: suggested },
+          data: {
+            visibleLabel,
+            accessibleName: node.name,
+            suggestedName: suggested,
+            ...(instruction ? { instruction: instruction.instruction } : {}),
+          },
         },
       }),
     );

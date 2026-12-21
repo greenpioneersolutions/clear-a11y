@@ -327,6 +327,15 @@ textarea {
   max-width: 100%;
 }
 
+/*
+ * visual/placeholder-contrast (WCAG 1.4.3): placeholders use the muted text color in both themes.
+ * The browser's default placeholder gray is under 4.5:1 against the dark theme's fields.
+ */
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
 input[type='checkbox'] {
   width: 1.5rem;
   height: 1.5rem;

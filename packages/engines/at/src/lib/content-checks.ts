@@ -27,6 +27,7 @@ import {
   type RawLinks,
 } from '../rules/link-text-generic.js';
 import { atFinding, quote } from './findings.js';
+import { runInstructionNameChecks } from './instruction-names.js';
 
 /** Max elements read per check, so huge pages stay fast. */
 const MAX_ELEMENTS = 300;
@@ -567,5 +568,8 @@ export async function runContentChecks(ctx: PageContext): Promise<Finding[]> {
       }),
     );
   }
+
+  // at/name-instructions: control names and descriptions written for an AI (#189, #205).
+  findings.push(...(await runInstructionNameChecks(ctx)));
   return findings;
 }

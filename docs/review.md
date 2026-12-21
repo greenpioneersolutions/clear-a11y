@@ -27,6 +27,8 @@ clear-a11y review .clear-a11y/review/20261204-101500-1a2b3c4d
 
 The tester name defaults to `$CLEAR_A11Y_TESTER`, then your user name. It appears on the audit report.
 
+To review a WCAG-EM page sample from `clear-a11y sample`, page by page, see [walk a page sample](#walk-a-page-sample-wcag-em).
+
 In the desktop app, open **Review questions** and press **Review live** for the chosen scan. It opens the same window and keeps one session per scan in the app's data folder. A new scan's session carries verdicts from earlier sessions of the same pages in that folder, as below. See [the desktop app](desktop.md).
 
 ## What you see
@@ -148,12 +150,39 @@ In the audit report, a carried decision says where it came from ("Carried: ... c
 
 Single-letter keys only work while focus is in the panel and not in a text field, so they never clash with the page (WCAG 2.1.4). With focus on the page, Alt+Shift shortcuts leave focus where it is, so you can keep testing with the keyboard; the panel announces the next item in a live region.
 
+## Walk a page sample (WCAG-EM)
+
+A real audit tests a sample of pages, not every page. [`clear-a11y sample`](coverage-map.md#choose-a-sample-first-wcag-em) proposes one the way the W3C's WCAG-EM method does: the common pages, the pages of essential flows, one or two pages of each template (pages that share a layout) and a few random pages. Scan the sample, then review it with `--sample`:
+
+```sh
+clear-a11y sample https://example.com/ --essential /cart,/checkout
+clear-a11y scan $(cat .clear-a11y/sample/sample.txt) --format json,html
+clear-a11y review .clear-a11y/report.json --sample .clear-a11y/sample/sample.json
+```
+
+The review then walks the sampled pages in the sample's order, one page at a time. On each page you judge its findings first, as usual. Then the panel shows the **page stop**:
+
+- **Sampled page 3 of 8**, the page's address, why it is in the sample ("the example of its template", "a common page (the contact page)", "a page of an essential flow", "a random pick"), its template and how many of the pages found share it, and how many of its findings you decided.
+- **The sample**: every sampled page with its template and status, the page on screen marked "This page" (up to 30 rows; the audit report lists them all).
+- A reminder to check what the scan can't judge on this page: read it, use it with the keyboard and zoom in. Log each barrier you find with **New issue**.
+- **Page reviewed** (Alt+Shift+A, or A in the panel) when you are done with the page, or **Not now** (Alt+Shift+S, or S) to move on without reviewing it. An optional note is saved with the page.
+
+Pages with no findings are in the walk too: you still open and check them. A sampled page the scan didn't load has no findings to judge, and its stop says so. **Previous** goes back from a page stop to the page's last finding; choosing again changes a page's mark.
+
+The sample sets the pages of the session, so `--sample` and `--page` can't be combined. Findings on pages outside the sample stay in the session but aren't shown. The sample is read when a session starts; a resumed session keeps its own.
+
+The audit report then has a **Page sample (WCAG-EM)** section: the site, the seed and the sample file, how many sampled pages you marked reviewed, how many templates have a reviewed page and how many of the pages found belong to those templates, then a table of the sampled pages (template, why each is in the sample, findings decided, issues you logged, status and note) and a table of the templates. A page counts as reviewed only when you marked it so. A reviewed template page stands for its layout, not for the content of the pages left out: their images, headings and link text still need their own check.
+
+Marking a page never creates, changes or clears a finding.
+
 ## Order of the queue
 
 1. Pages with `needs-review` findings first, then pages whose least certain finding is `likely`, then pages with only violations.
 2. Within a page: the default state first, then each hidden state. Each page and state is loaded once.
 3. Within a page state: `needs-review`, then `likely`, then `violation` (a quick confirm).
 4. A problem repeated on several pages is shown once, on the first page in this order. Its spot-checks open right after you decide it; then the queue goes on where it was.
+
+With `--sample`, pages come in the sample's order instead of point 1, each followed by its page stop (see [walk a page sample](#walk-a-page-sample-wcag-em)).
 
 ## Log an issue the scan missed
 
@@ -251,7 +280,7 @@ See [a sample review](review-demo/) on the fixture pages: overlay screenshots an
 
 `clear-a11y issues` reads the session too: findings you disagreed with are not filed as tickets, the tickets of findings you agreed with say a reviewer confirmed them, and the issues you logged are filed with their evidence. See [verdicts from guided review](tickets.md#verdicts-from-guided-review).
 
-The audit report lists confirmed findings, issues you logged, rejected findings, and anything skipped or not reviewed yet, grouped by page. It has the success criteria covered (every criterion you decided at least one finding for), the tester, the dates and the total review time with the average per item. Its **Page titles** section has the same table as the panel, with every page: address, title, main heading and how many other pages share the title.
+The audit report lists confirmed findings, issues you logged, rejected findings, and anything skipped or not reviewed yet, grouped by page. It has the success criteria covered (every criterion you decided at least one finding for), the tester, the dates and the total review time with the average per item. Its **Page titles** section has the same table as the panel, with every page: address, title, main heading and how many other pages share the title. A review of a page sample adds the **Page sample (WCAG-EM)** section with the sample and how much of it was reviewed.
 
 ## Calibration format
 
@@ -270,6 +299,7 @@ In `session.json`, a verdict copied from a group decision has `group: { key, app
 | `-c, --config <file>`       | Config file, for scanning URLs and loading pages.                                                                |
 | `--storage-state <file>`    | Playwright storage state for logged-in sites.                                                                    |
 | `--page <list>`             | Only review findings on these page URLs.                                                                         |
+| `--sample <file>`           | Walk the pages of a `sample.json` from `clear-a11y sample` in order, and report the sample and its coverage.     |
 | `--import-answers <file>`   | Merge the answers downloaded from the HTML report.                                                               |
 | `--no-browser`              | Do not open a browser: only import answers and write the audit report.                                           |
 | `--export-missed <dir>`     | Write fixture drafts for the issues logged in a session (local only).                                            |

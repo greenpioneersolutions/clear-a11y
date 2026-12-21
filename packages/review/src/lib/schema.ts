@@ -1,5 +1,6 @@
 import { FindingSchema, type Finding } from '@clear-a11y/core';
 import { z } from 'zod';
+import { ReviewSampleSchema } from './sample.js';
 import { PageTitleRowSchema } from './titles.js';
 
 /**
@@ -151,6 +152,12 @@ export const ReviewSessionSchema = z.object({
    * before it still load.
    */
   titles: z.array(PageTitleRowSchema).optional(),
+  /**
+   * The WCAG-EM page sample this session walks (#183 item 4), from `clear-a11y sample`, with what
+   * the tester did at each sampled page. Its pages are the scope, in the sample's order. Optional:
+   * sessions without a sample still load.
+   */
+  sample: ReviewSampleSchema.optional(),
   runs: z.array(ReviewRunSchema),
   /** The item shown last, so a resumed session starts there. */
   cursor: z.string().optional(),

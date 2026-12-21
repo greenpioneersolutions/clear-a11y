@@ -13,9 +13,12 @@ import {
   comparisonSummary,
   MAX_ITEMS,
   MAX_TEXT,
+  orderBadgesOf,
+  orderBadgeText,
   orderComparisonOf,
   ordinal,
   positionsIn,
+  renderOrderBadges,
   renderOrderComparison,
 } from './reading-order.js';
 import { toHtml } from './to-html.js';
@@ -243,7 +246,153 @@ describe('renderOrderComparison', () => {
   });
 });
 
+// Column-reverse steps: read 3, 2, 1, shown 1, 2, 3 top to bottom, on a 400 x 200 crop.
+const CLIP = { x: 100, y: 50, width: 400, height: 200 };
+const BOXES = [
+  { x: 116, y: 166, width: 300, height: 40 }, // Step 3, read 1st, shown last
+  { x: 116, y: 116, width: 300, height: 40 },
+  { x: 116, y: 66, width: 300, height: 40 }, // Step 1, read 3rd, shown first
+];
+
+describe('orderBadgesOf', () => {
+  it('numbers each item in reading order at its top left corner, listed in on-screen order', () => {
+    expect(orderBadgesOf(readingOrder({ itemBoxes: BOXES, screenshotClip: CLIP }))).toEqual([
+      { n: 3, left: 4, top: 8 },
+      { n: 2, left: 4, top: 33 },
+      { n: 1, left: 4, top: 58 },
+    ]);
+  });
+
+  it('numbers the pieces of a name and the cells of a table too', () => {
+    const name = finding('at/announcement-order', {
+      data: {
+        spokenParts: ['Desk lamp', 'Save 20%'],
+        visualParts: ['Save 20%', 'Desk lamp'],
+        itemBoxes: [
+          { x: 200, y: 60, width: 80, height: 20 },
+          { x: 116, y: 60, width: 80, height: 20 },
+        ],
+        screenshotClip: CLIP,
+      },
+    });
+    expect(orderBadgesOf(name)?.map((b) => b.n)).toEqual([2, 1]);
+    const table = finding('at/layout-table-reading-order', {
+      data: {
+        linearReading: ['a', 'b', 'c'],
+        itemBoxes: BOXES,
+        screenshotClip: CLIP,
+      },
+    });
+    expect(orderBadgesOf(table)).toHaveLength(3);
+    expect(orderBadgeText(table)).toMatch(/row by row\.$/);
+  });
+
+  it('leaves out boxes outside the crop and keeps the rest inside it', () => {
+    const badges = orderBadgesOf(
+      readingOrder({
+        itemBoxes: [
+          { x: 900, y: 900, width: 10, height: 10 },
+          BOXES[1],
+          { x: 0, y: 0, width: 150, height: 80 },
+        ],
+        screenshotClip: CLIP,
+      }),
+    );
+    expect(badges).toEqual([
+      { n: 3, left: 0, top: 0 },
+      { n: 2, left: 4, top: 33 },
+    ]);
+  });
+
+  it('gives nothing without a crop area, with boxes that do not line up, or with no orders', () => {
+    expect(orderBadgesOf(readingOrder({ itemBoxes: BOXES }))).toBeUndefined();
+    expect(orderBadgesOf(readingOrder({ screenshotClip: CLIP }))).toBeUndefined();
+    expect(
+      orderBadgesOf(readingOrder({ itemBoxes: [BOXES[0], null, BOXES[2]], screenshotClip: CLIP })),
+    ).toBeUndefined();
+    expect(
+      orderBadgesOf(readingOrder({ itemBoxes: BOXES, screenshotClip: { ...CLIP, width: 0 } })),
+    ).toBeUndefined();
+    expect(
+      orderBadgesOf(
+        readingOrder({ itemBoxes: [{ x: '1', y: 0, width: 1, height: 1 }], screenshotClip: CLIP }),
+      ),
+    ).toBeUndefined();
+    expect(
+      orderBadgesOf(
+        finding('static/image-alt', { data: { itemBoxes: BOXES, screenshotClip: CLIP } }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it('draws no more numbers than the reading order has items', () => {
+    const many = Array.from({ length: 60 }, (_, i) => ({ x: 100, y: 50 + i, width: 5, height: 1 }));
+    expect(orderBadgesOf(readingOrder({ itemBoxes: many, screenshotClip: CLIP }))?.length).toBe(
+      READ.length,
+    );
+  });
+});
+
+describe('renderOrderBadges', () => {
+  it('draws hidden numbers that stay inside the crop', () => {
+    const html = renderOrderBadges([{ n: 2, left: 99.5, top: 0 }]);
+    expect(html).toBe(
+      '<span class="ob-num" data-n="2" aria-hidden="true" style="left:clamp(0px, 99.5%, calc(100% - 26px));top:clamp(0px, 0%, calc(100% - 26px))"></span>',
+    );
+  });
+});
+
 describe('in the report', () => {
+  it('draws the numbers on the screenshot crop, and says what they mean in its alt text', () => {
+    const html = renderFinding({
+      finding: readingOrder({ itemBoxes: BOXES, screenshotClip: CLIP }),
+      n: 7,
+      rule: undefined,
+      screenshot: 'data:image/png;base64,AAAA',
+    });
+    expect(html).toContain(
+      '<figure class="shot order-shot"><div class="ob-canvas"><img src="data:image/png;base64,AAAA" alt="Screenshot crop of',
+    );
+    expect(html).toContain(
+      'Each item is numbered in the order a screen reader reads it. The lists that follow give the same order as text.">',
+    );
+    expect(html.match(/class="ob-num"/g)).toHaveLength(3);
+    // The numbers come before the lists that give the same order as text.
+    expect(html.indexOf('ob-num')).toBeLessThan(html.indexOf('order-compare'));
+  });
+
+  it('draws no numbers without a screenshot, or on findings without boxes', () => {
+    expect(
+      renderFinding({
+        finding: readingOrder({ itemBoxes: BOXES, screenshotClip: CLIP }),
+        n: 7,
+        rule: undefined,
+      }),
+    ).not.toContain('ob-num');
+    const plainShot = renderFinding({
+      finding: readingOrder(),
+      n: 7,
+      rule: undefined,
+      screenshot: 'data:image/png;base64,AAAA',
+    });
+    expect(plainShot).toContain('<figure class="shot"><img');
+    expect(plainShot).not.toContain('ob-num');
+  });
+
+  it('keeps page text in the evidence out of the numbers', () => {
+    const html = renderFinding({
+      finding: readingOrder({
+        spokenOrder: [XSS.script, 'b', 'c'],
+        itemBoxes: BOXES,
+        screenshotClip: CLIP,
+      }),
+      n: 7,
+      rule: undefined,
+      screenshot: 'data:image/png;base64,AAAA',
+    });
+    expect(html).not.toContain('<script');
+  });
+
   it('appears inside the finding article', () => {
     const html = renderFinding({ finding: readingOrder(), n: 7, rule: undefined });
     expect(html).toContain('<figure class="order-compare">');

@@ -98,16 +98,48 @@ export interface ContrastCandidate {
    * visible content of its link, button, cell, list item or parent.
    */
   symbols?: { alone: boolean };
+  /**
+   * What is measured when it isn't the element's own text (#188): its `placeholder` (shown while
+   * the field is empty), the text of its `::before` or `::after`, or its own text painted as
+   * `gradient` text (a background image clipped to the glyphs, with a transparent fill). Each
+   * kind is captured with only that part hidden in the second shot.
+   */
+  part?: 'placeholder' | 'before' | 'after' | 'gradient';
+  /** Gradient text: the background image the glyphs are filled with (`color` is then empty). */
+  fill?: string;
+  /**
+   * The color pair, for the measuring order: the text color and the element that paints the
+   * background behind it (`planContrast` measures one of each pair first).
+   */
+  pair?: string;
+  /**
+   * Set when the background is one solid color fully determined by CSS (no image, overlap,
+   * filter or blending on the way): candidates with the same key have the same contrast, so one
+   * measurement stands for all of them.
+   */
+  sameAs?: string;
+  /**
+   * Generated text (#188) drawn on a box that paints its own opaque background color with no
+   * image: the element's, for a `::before`/`::after` in its flow, or the pseudo-element's own,
+   * when it is positioned. A numbered badge over a screenshot is the usual case. Only glyph
+   * pixels on that color are measured, so the box's anti-aliased edge and the image around it
+   * (pixels the two shots can render a level apart) don't count as glyphs.
+   */
+  ownFill?: string;
 }
+
+/** What `setHidden` hides: the element's own text by default, or one part of it (#188). */
+export type HidePart = NonNullable<ContrastCandidate['part']> | 'unclip' | 'mask';
 
 /** The text-contrast candidates of a page view, and what the probe could not hand over. */
 export interface ContrastCandidates {
   candidates: ContrastCandidate[];
-  /** More candidates were left after `max` (ADR 0026 `cap`). */
+  /** More candidates were left after `limit` of one kind (ADR 0026 `cap`). */
   truncated: boolean;
   /**
-   * Visible text the two-shot measurement can't handle yet: gradient text (`background-clip:
-   * text`) and a transparent text fill. Counted so the page view is marked incomplete.
+   * Visible text the measurement can't handle: a transparent text fill without a background
+   * clipped to the text (outlined text), or a fill drawn over a background clipped to the text.
+   * Counted so the page view is marked incomplete.
    */
   unmeasured: number;
 }
@@ -290,10 +322,12 @@ export interface VisualProbe {
   pinnedBars(): PinnedBar[];
   targets(equivalentSelectors: string[]): TargetInfo[];
   /**
-   * Up to `max` text elements whose background is not one solid color, then, in the slots left,
-   * elements whose own text is only symbols. Walks open shadow roots and same-origin frames.
+   * In page order, up to `limit` of each kind: text elements whose background is not one solid
+   * color; placeholders, `::before`/`::after` text and gradient text on any background; elements
+   * whose own text is only symbols. Walks open shadow roots and same-origin frames. `planContrast`
+   * picks the measuring order.
    */
-  contrastCandidates(max: number): ContrastCandidates;
+  contrastCandidates(limit: number): ContrastCandidates;
   nonTextCandidates(max: number): NonTextCandidate[];
   /**
    * Hover and focus triggers, at most `max`: the shared ones (`findHoverTriggers`, resolved from
@@ -351,7 +385,7 @@ export interface VisualProbe {
    * coordinates (the top viewport, for text in a frame). Undefined when it is gone or has no
    * rendered text.
    */
-  textViewportBox(id: number): Box | undefined;
+  textViewportBox(id: number, part?: ContrastCandidate['part']): Box | undefined;
   /**
    * For an element in a same-origin frame: the part of the top viewport where that frame shows
    * its content. Undefined for an element of the top document.
@@ -383,7 +417,13 @@ export interface VisualProbe {
   saveScroll(): void;
   /** Puts back what `saveScroll` remembered, at once (whatever `scroll-behavior` says). */
   restoreScroll(): void;
-  setHidden(id: number, hidden: boolean): void;
+  /**
+   * Hides the element's text for the second contrast shot (`part` picks the placeholder, the
+   * `::before`/`::after` text, or the background of gradient text), or shows it again. For
+   * gradient text, `mask` draws the glyphs in magenta without the background (where they are) and
+   * `unclip` paints the background over the element's whole box (the color of each glyph pixel).
+   */
+  setHidden(id: number, hidden: boolean, part?: HidePart): void;
   scaleFonts(factor: number): void;
   restoreFonts(): void;
   /**
@@ -1585,33 +1625,297 @@ export function installVisualProbe(): void {
     return isSymbols(shown);
   };
 
-  const contrastCandidates = (max: number): ContrastCandidates => {
+  /**
+   * Mirrors `generatedContentText` (generated-text.ts), which the page can't import: the text a
+   * `content` value draws, from its quoted strings and `attr()` values, up to the ` / ` that starts
+   * its alternative text. Counters, images and quotes keywords add nothing. Parsed by hand: the
+   * value is page CSS (untrusted), so no backtracking pattern runs over it.
+   */
+  const generatedText = (content: string, attr: (name: string) => string | null): string => {
+    let out = '';
+    const v = content.slice(0, 2_000);
+    let i = 0;
+    while (i < v.length) {
+      const ch = v[i] as string;
+      if (ch === '"' || ch === "'") {
+        let j = i + 1;
+        while (j < v.length && v[j] !== ch) {
+          if (v[j] === '\\' && j + 1 < v.length) j++;
+          out += v[j];
+          j++;
+        }
+        i = j + 1;
+      } else if (ch === '/') {
+        break;
+      } else if (v.startsWith('attr(', i)) {
+        const close = v.indexOf(')', i);
+        if (close < 0) break;
+        const name = (
+          v
+            .slice(i + 5, close)
+            .trim()
+            .split(/\s/)[0] ?? ''
+        ).trim();
+        if (name) out += attr(name) ?? '';
+        i = close + 1;
+      } else i++;
+    }
+    return out;
+  };
+  /** True when the text has a letter or a digit in any script (not only symbols or spaces). */
+  const hasWords = (text: string): boolean => /[\p{L}\p{N}]/u.test(text);
+  /** Mirrors `isLargeText` (color.ts). */
+  const largeText = (size: number, weight: number) =>
+    size >= 24 || (size >= 18.66 && weight >= 700);
+  const opacityOf = (el: Element): number => {
+    let opacity = 1;
+    for (let n: Element | null = el; n; n = C.parent(n)) opacity *= Number(C.style(n).opacity);
+    return opacity;
+  };
+  /**
+   * The background behind an element when CSS alone decides it: every translucent background
+   * color from the element up to the first opaque one, as a key. Undefined when an image or
+   * gradient, a filter, a blend mode or a mask is on the way, or no opaque background is found
+   * (the canvas color then depends on the color scheme).
+   */
+  const solidBackground = (el: Element): string | undefined => {
+    const chain: string[] = [];
+    for (let n: Element | null = el; n; n = C.parent(n)) {
+      const cs = C.style(n);
+      if (hasBgImage(cs)) return undefined;
+      if (
+        (cs.filter && cs.filter !== 'none') ||
+        (cs.backdropFilter && cs.backdropFilter !== 'none') ||
+        (cs.mixBlendMode && cs.mixBlendMode !== 'normal') ||
+        (cs.maskImage && cs.maskImage !== 'none')
+      )
+        return undefined;
+      const a = alphaOf(cs.backgroundColor);
+      if (a > 0) chain.push(cs.backgroundColor);
+      if (a >= 1) return chain.join('>');
+    }
+    return undefined;
+  };
+  /** The element that paints the background behind `el`'s text: an image, or an opaque color. */
+  const backgroundOwner = (el: Element): number => {
+    for (let n: Element | null = el; n; n = C.parent(n)) {
+      const cs = C.style(n);
+      if (hasBgImage(cs) || alphaOf(cs.backgroundColor) >= 1) return idOf(n);
+    }
+    return 0;
+  };
+  /** True when another element covers one of the viewport points over `el`. */
+  const coveredAt = (el: Element, points: { x: number; y: number }[]): boolean => {
+    const root = C.root(el);
+    const view = C.view(el);
+    return points.some(({ x, y }) => {
+      if (!inViewport(x, y, view)) return false;
+      const top = root.elementFromPoint(x, y);
+      return !!top && top !== el && !C.contains(el, top);
+    });
+  };
+  /** The content box of a field, in its own viewport: where its placeholder is drawn. */
+  const contentBox = (el: Element): Box => {
+    const r = el.getBoundingClientRect();
+    const cs = C.style(el);
+    const h = el as HTMLElement;
+    const left = h.clientLeft + (parseFloat(cs.paddingLeft) || 0);
+    const top = h.clientTop + (parseFloat(cs.paddingTop) || 0);
+    const right =
+      r.width -
+      left -
+      (parseFloat(cs.paddingRight) || 0) -
+      (r.width - h.clientLeft - h.clientWidth);
+    const bottom =
+      r.height -
+      top -
+      (parseFloat(cs.paddingBottom) || 0) -
+      (r.height - h.clientTop - h.clientHeight);
+    return { x: r.x + left, y: r.y + top, width: Math.max(0, right), height: Math.max(0, bottom) };
+  };
+  /**
+   * Where a `::before`/`::after`'s text is drawn, in the element's own viewport: the element's
+   * border box for generated content in its flow, or the pseudo-element's own box when it is
+   * positioned with the element as its containing block. Undefined for a positioned
+   * pseudo-element whose place the computed style doesn't give exactly.
+   */
+  const generatedBox = (el: Element, which: '::before' | '::after'): Box | undefined => {
+    const r = el.getBoundingClientRect();
+    const pcs = C.view(el).getComputedStyle(el, which);
+    if (pcs.position !== 'absolute' && pcs.position !== 'fixed')
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    const p = pseudoBox(el, which)?.pseudo;
+    return p ? { x: r.x + p.x, y: r.y + p.y, width: p.width, height: p.height } : undefined;
+  };
+  /** A field's placeholder while it is shown, as a candidate. */
+  const placeholderCandidate = (el: Element): ContrastCandidate | undefined => {
+    if (!el.matches('input, textarea') || !el.matches(':placeholder-shown')) return undefined;
+    const text = (el.getAttribute('placeholder') ?? '').trim();
+    // A disabled field is an inactive component: SC 1.4.3 exempts its text.
+    if (!text || el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true')
+      return undefined;
+    if (!H.isVisible(el) || !isRendered(el)) return undefined;
+    const pcs = C.view(el).getComputedStyle(el, '::placeholder');
+    const color = pcs.webkitTextFillColor || pcs.color;
+    const opacity = opacityOf(el) * (Number(pcs.opacity) || 0);
+    if (alphaOf(color) === 0 || opacity === 0 || pcs.visibility === 'hidden') return undefined;
+    const selector = C.selector(el);
+    if (!selector) return undefined;
+    el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    const box = contentBox(el);
+    if (box.width < 2 || box.height < 2) return undefined;
+    const mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const reason =
+      nonSolidReason(el, mid) ??
+      (coveredAt(el, [mid, { x: box.x + 4, y: mid.y }]) ? 'obscured' : undefined) ??
+      'solid';
+    const fontSize = parseFloat(pcs.fontSize);
+    const fontWeight = Number(pcs.fontWeight) || 400;
+    const shift = C.frame(el);
+    const bg = reason === 'solid' && pcs.textShadow === 'none' ? solidBackground(el) : undefined;
+    return {
+      id: idOf(el),
+      selector,
+      clip: {
+        x: box.x + shift.x + window.scrollX,
+        y: box.y + shift.y + window.scrollY,
+        width: box.width,
+        height: box.height,
+      },
+      color,
+      opacity,
+      fontSize,
+      fontWeight,
+      reason,
+      text: text.slice(0, 80),
+      part: 'placeholder',
+      pair: `${color}|${backgroundOwner(el)}`,
+      ...(bg
+        ? { sameAs: `placeholder|${color}|${opacity}|${largeText(fontSize, fontWeight)}|${bg}` }
+        : {}),
+    };
+  };
+  /** The text of an element's `::before` or `::after`, when it has words, as a candidate. */
+  const generatedCandidate = (
+    el: Element,
+    which: '::before' | '::after',
+  ): ContrastCandidate | undefined => {
+    const pcs = C.view(el).getComputedStyle(el, which);
+    const content = pcs.content;
+    if (!content || content === 'none' || content === 'normal') return undefined;
+    if (pcs.display === 'none' || pcs.visibility !== 'visible') return undefined;
+    const text = generatedText(content, (n) => el.getAttribute(n)).trim();
+    // Symbols, punctuation and spaces only (an icon font glyph, a separator): not text.
+    if (!text || !hasWords(text)) return undefined;
+    const color = pcs.webkitTextFillColor || pcs.color;
+    const opacity = opacityOf(el) * (Number(pcs.opacity) || 0);
+    if (alphaOf(color) === 0 || opacity === 0 || parseFloat(pcs.fontSize) < 1) return undefined;
+    // Gradient generated text has no one color: not measured.
+    if (pcs.backgroundClip === 'text' || pcs.webkitBackgroundClip === 'text') return undefined;
+    if (!H.isVisible(el) || !isRendered(el)) return undefined;
+    const selector = C.selector(el);
+    if (!selector) return undefined;
+    el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    const box = generatedBox(el, which);
+    if (!box || box.width < 2 || box.height < 2) return undefined;
+    const mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const inFlow = pcs.position !== 'absolute' && pcs.position !== 'fixed';
+    const reason =
+      nonSolidReason(el, mid) ?? (drawnOverContent(el) ? 'overlap' : undefined) ?? 'solid';
+    const fontSize = parseFloat(pcs.fontSize);
+    const fontWeight = Number(pcs.fontWeight) || 400;
+    const part = which === '::before' ? 'before' : 'after';
+    const shift = C.frame(el);
+    // The box the glyphs sit on: the pseudo-element's own when it paints one, else (in the flow,
+    // with nothing painted by the pseudo-element) the element's.
+    const opaqueColor = (cs: CSSStyleDeclaration) =>
+      !hasBgImage(cs) && alphaOf(cs.backgroundColor) >= 1 ? cs.backgroundColor : undefined;
+    const ownFill =
+      opaqueColor(pcs) ??
+      (inFlow && !hasBgImage(pcs) && alphaOf(pcs.backgroundColor) === 0
+        ? opaqueColor(C.style(el))
+        : undefined);
+    const bg =
+      reason === 'solid' &&
+      inFlow &&
+      pcs.textShadow === 'none' &&
+      !hasBgImage(pcs) &&
+      alphaOf(pcs.backgroundColor) === 0
+        ? solidBackground(el)
+        : undefined;
+    return {
+      id: idOf(el),
+      selector,
+      clip: {
+        x: box.x + shift.x + window.scrollX,
+        y: box.y + shift.y + window.scrollY,
+        width: box.width,
+        height: box.height,
+      },
+      color,
+      opacity,
+      fontSize,
+      fontWeight,
+      reason,
+      text: text.slice(0, 80),
+      part,
+      pair: `${color}|${backgroundOwner(el)}`,
+      ...(ownFill ? { ownFill } : {}),
+      ...(bg
+        ? { sameAs: `${part}|${color}|${opacity}|${largeText(fontSize, fontWeight)}|${bg}` }
+        : {}),
+    };
+  };
+
+  const contrastCandidates = (limit: number): ContrastCandidates => {
     // `0` switches the check off (the run is then narrowed, not capped).
-    if (max <= 0) return { candidates: [], truncated: false, unmeasured: 0 };
+    if (limit <= 0) return { candidates: [], truncated: false, unmeasured: 0 };
     renderCache.clear();
-    const out: ContrastCandidate[] = [];
+    const text: ContrastCandidate[] = [];
+    const extra: ContrastCandidate[] = [];
     const symbols: ContrastCandidate[] = [];
     let truncated = false;
     let unmeasured = 0;
+    /** Adds a candidate; false once the list is full (the cap then left one out). */
+    const add = (list: ContrastCandidate[], c: ContrastCandidate | undefined): boolean => {
+      if (!c) return true;
+      if (list.length < limit) {
+        list.push(c);
+        return true;
+      }
+      truncated = true;
+      return false;
+    };
+    let extraFull = false;
     const sx = window.scrollX;
     const sy = window.scrollY;
     // Text in open shadow roots and same-origin frames too (#188): C.elements() walks into them.
     for (const el of C.elements()) {
       if (SKIP_TEXT.has(el.tagName) || el.closest('svg')) continue;
+      // Text no rules scanner measures, on any background (#188).
+      if (!extraFull) {
+        extraFull =
+          !add(extra, placeholderCandidate(el)) ||
+          !add(extra, generatedCandidate(el, '::before')) ||
+          !add(extra, generatedCandidate(el, '::after'));
+      }
       const texts = ownText(el);
       if (!texts.length || !H.isVisible(el) || !isRendered(el)) continue;
       const cs = C.style(el);
-      if (alphaOf(cs.color) === 0) continue;
-      // Gradient text and a transparent fill have no one text color to compare: not measured
-      // yet, so the page view is marked incomplete instead of passing silently (#188).
-      if (
-        alphaOf(cs.webkitTextFillColor || cs.color) === 0 ||
-        cs.backgroundClip === 'text' ||
-        cs.webkitBackgroundClip === 'text'
-      ) {
-        unmeasured++;
+      if (alphaOf(cs.color) === 0 && alphaOf(cs.webkitTextFillColor) === 0 && !hasBgImage(cs))
+        continue;
+      const clipped = cs.backgroundClip === 'text' || cs.webkitBackgroundClip === 'text';
+      const transparentFill = alphaOf(cs.webkitTextFillColor || cs.color) === 0;
+      // Gradient text: the glyphs show the element's background, clipped to the text, through a
+      // transparent fill. Measured from that background (#188). Outlined text (a transparent fill
+      // without it) and a fill painted over a clipped background have no measurable color: the
+      // page view is marked incomplete instead of passing silently.
+      const gradient = clipped && transparentFill;
+      if (!gradient && (clipped || transparentFill)) {
+        if (alphaOf(cs.color) > 0 || clipped) unmeasured++;
         continue;
       }
+      if (gradient && !(hasBgImage(cs) || alphaOf(cs.backgroundColor) > 0)) continue;
       const selector = C.selector(el);
       if (!selector) continue;
       // Ranges and rects of text in a frame are in the frame's viewport: shift them to the top's.
@@ -1642,6 +1946,31 @@ export function installVisualProbe(): void {
       if (!fr) continue;
       el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
       const fr2 = first.getClientRects()[0] ?? fr;
+      const fontSize = parseFloat(cs.fontSize);
+      const fontWeight = Number(cs.fontWeight) || 400;
+      if (gradient) {
+        // The element's own background is the fill: what is behind starts at its parent.
+        const parent = C.parent(el);
+        add(extra, {
+          id: idOf(el),
+          selector,
+          clip: union,
+          color: '',
+          fill:
+            cs.backgroundImage !== 'none' ? cs.backgroundImage.slice(0, 200) : cs.backgroundColor,
+          opacity: opacityOf(el),
+          fontSize,
+          fontWeight,
+          reason:
+            (parent &&
+              nonSolidReason(parent, { x: fr2.x + fr2.width / 2, y: fr2.y + fr2.height / 2 })) ??
+            'solid',
+          text: (el.textContent ?? '').trim().slice(0, 80),
+          part: 'gradient',
+          pair: `${cs.backgroundImage}|${parent ? backgroundOwner(parent) : 0}`,
+        });
+        continue;
+      }
       // axe-core leaves text that is only symbols open on any background (#188).
       const symbolOnly = isSymbols(texts.map((t) => t.textContent ?? '').join(''));
       const reason =
@@ -1649,33 +1978,30 @@ export function installVisualProbe(): void {
         (textObscured(el, texts) ? 'obscured' : drawnOverContent(el) ? 'overlap' : undefined) ??
         (symbolOnly ? 'solid' : undefined);
       if (!reason) continue;
-      // Every slot is taken and one more candidate was found: the cap left text unmeasured.
-      if (out.length >= max) {
-        truncated = true;
-        break;
-      }
-      let opacity = 1;
-      for (let n: Element | null = el; n; n = C.parent(n)) opacity *= Number(C.style(n).opacity);
+      const color = cs.webkitTextFillColor || cs.color;
+      const opacity = opacityOf(el);
       const candidate: ContrastCandidate = {
         id: idOf(el),
         selector,
         clip: union,
-        color: cs.webkitTextFillColor || cs.color,
+        color,
         opacity,
-        fontSize: parseFloat(cs.fontSize),
-        fontWeight: Number(cs.fontWeight) || 400,
+        fontSize,
+        fontWeight,
         reason,
         text: (el.textContent ?? '').trim().slice(0, 80),
-        ...(symbolOnly ? { symbols: { alone: symbolAlone(el) } } : {}),
+        pair: `${color}|${backgroundOwner(el)}`,
       };
-      // Symbols take only the slots text on images, gradients and overlaps leaves free.
-      if (!symbolOnly) out.push(candidate);
-      else if (symbols.length <= max) symbols.push(candidate);
+      if (symbolOnly) {
+        const alone = symbolAlone(el);
+        candidate.symbols = { alone };
+        const bg = reason === 'solid' && cs.textShadow === 'none' ? solidBackground(el) : undefined;
+        if (bg) candidate.sameAs = `symbols|${alone}|${color}|${opacity}|${bg}`;
+        add(symbols, candidate);
+      } else add(text, candidate);
     }
     window.scrollTo(sx, sy);
-    const room = Math.max(0, max - out.length);
-    if (symbols.length > room) truncated = true;
-    return { candidates: [...out, ...symbols.slice(0, room)], truncated, unmeasured };
+    return { candidates: [...text, ...extra, ...symbols], truncated, unmeasured };
   };
 
   // --- SC 1.4.11: non-text contrast candidates (#194) --------------------------------------------
@@ -2233,12 +2559,21 @@ export function installVisualProbe(): void {
     return { x: r.x, y: r.y, width: r.width, height: r.height };
   };
 
-  const textViewportBox = (id: number): Box | undefined => {
+  const textViewportBox = (id: number, part?: ContrastCandidate['part']): Box | undefined => {
     const el = byId.get(id);
     if (!el || !el.isConnected) return undefined;
     el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
     // Scrolling moves the frames too, so their offset is read after it.
     const shift = C.frame(el);
+    if (part === 'placeholder' || part === 'before' || part === 'after') {
+      const b =
+        part === 'placeholder'
+          ? contentBox(el)
+          : generatedBox(el, part === 'before' ? '::before' : '::after');
+      return b && b.width >= 1 && b.height >= 1
+        ? { x: b.x + shift.x, y: b.y + shift.y, width: b.width, height: b.height }
+        : undefined;
+    }
     let union: Box | undefined;
     for (const t of ownText(el)) {
       const range = el.ownerDocument.createRange();
@@ -2394,9 +2729,23 @@ export function installVisualProbe(): void {
   };
 
   const HIDE_STYLE_ID = 'ca11y-visual-hide';
-  const HIDE_CSS =
-    '[data-ca11y-hide]{color:transparent!important;-webkit-text-fill-color:transparent!important;' +
+  const GLYPHS_OFF =
+    '{color:transparent!important;-webkit-text-fill-color:transparent!important;' +
     'text-decoration-color:transparent!important;transition:none!important}';
+  // One attribute per part (#188): only that part's glyphs change between the two shots.
+  const HIDE_CSS =
+    `[data-ca11y-hide]${GLYPHS_OFF}` +
+    `[data-ca11y-hide-placeholder]::placeholder${GLYPHS_OFF}` +
+    `[data-ca11y-hide-before]::before${GLYPHS_OFF}` +
+    `[data-ca11y-hide-after]::after${GLYPHS_OFF}` +
+    // Gradient text: without its background nothing is painted in the glyphs; with a magenta fill
+    // instead, the glyphs show wherever they are, even where the gradient matches the page.
+    '[data-ca11y-hide-gradient]{background:none!important;transition:none!important}' +
+    '[data-ca11y-hide-mask]{background:none!important;-webkit-text-fill-color:#f0f!important;' +
+    'transition:none!important}' +
+    // Gradient text's background over the whole box: the color each glyph pixel is filled with.
+    '[data-ca11y-hide-unclip]{-webkit-background-clip:border-box!important;' +
+    'background-clip:border-box!important;text-shadow:none!important;transition:none!important}';
   /** Shadow roots and frame documents that already have the hide rule. */
   const hideRoots = new WeakSet<Node>();
   /**
@@ -2420,7 +2769,7 @@ export function installVisualProbe(): void {
       (root.nodeType === 9 ? (doc.head ?? doc.documentElement) : root).appendChild(s);
     }
   };
-  const setHidden = (id: number, hidden: boolean) => {
+  const setHidden = (id: number, hidden: boolean, part?: HidePart) => {
     if (!document.getElementById(HIDE_STYLE_ID)) {
       const s = document.createElement('style');
       s.id = HIDE_STYLE_ID;
@@ -2431,8 +2780,9 @@ export function installVisualProbe(): void {
     if (!el) return;
     const root = C.root(el);
     if (root !== document) addHideRule(root);
-    if (hidden) el.setAttribute('data-ca11y-hide', '');
-    else el.removeAttribute('data-ca11y-hide');
+    const attr = part ? `data-ca11y-hide-${part}` : 'data-ca11y-hide';
+    if (hidden) el.setAttribute(attr, '');
+    else el.removeAttribute(attr);
   };
 
   // The raw style attribute (null when there was none), so restoring puts back the exact text:

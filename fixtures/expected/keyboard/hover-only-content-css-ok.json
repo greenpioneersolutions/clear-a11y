@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/hover-only-content-css-ok.html",
+  "title": "Your drafts: CSS tooltips shown on hover and on focus",
+  "correctPattern": true,
+  "issues": []
+}

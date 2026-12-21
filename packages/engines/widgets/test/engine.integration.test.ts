@@ -390,6 +390,69 @@ describe('engine-widgets (integration)', () => {
     });
   });
 
+  describe('4.1.2 state seeds (#189 item 4)', () => {
+    const byTarget = (findings: Finding[]) =>
+      Object.fromEntries(findings.map((f) => [f.target.selector, f]));
+
+    it('finds stale aria-expanded on a menubar item and a menu button, and a stale check mark', async () => {
+      const f = byTarget(await scan('widgets/menu-state.html'));
+      expect(f['#menu-file']).toMatchObject({
+        ruleId: 'widgets/menu-keyboard',
+        tier: 'violation',
+        wcag: ['4.1.2'],
+      });
+      expect(f['#sort-button']).toMatchObject({ tier: 'violation', wcag: ['4.1.2'] });
+      expect(f['#view-grid']).toMatchObject({
+        ruleId: 'widgets/menu-keyboard',
+        tier: 'violation',
+        wcag: ['4.1.2'],
+      });
+      expect(f['#view-grid']?.message).toContain('aria-checked stays "false"');
+      expect(f['#menu-view']).toBeUndefined();
+    });
+
+    it('accepts the correct menubar, menu button and checkable items', async () => {
+      expect(await scan('widgets/menu-state-ok.html')).toEqual([]);
+    });
+
+    it('finds a stale aria-expanded, an unnamed item and a stale aria-selected in a tree', async () => {
+      const f = byTarget(await scan('widgets/tree-state.html'));
+      expect(f['#folder-src']).toMatchObject({
+        ruleId: 'widgets/tree-keyboard',
+        tier: 'violation',
+        wcag: ['4.1.2'],
+      });
+      expect(f['#item-starred']).toMatchObject({ tier: 'violation', wcag: ['4.1.2'] });
+      expect(f['#item-license']).toMatchObject({ tier: 'likely', wcag: ['4.1.2'] });
+      expect(f['#item-license']?.message).toContain('#item-readme');
+    });
+
+    it('accepts the correct tree', async () => {
+      expect(await scan('widgets/tree-state-ok.html')).toEqual([]);
+    });
+
+    it('finds a stale aria-valuenow and a stale aria-valuetext', async () => {
+      const f = byTarget(await scan('widgets/slider-state.html'));
+      expect(f['#volume']).toMatchObject({ tier: 'violation', wcag: ['4.1.2'] });
+      expect(f['#price-max']).toMatchObject({ tier: 'violation', wcag: ['4.1.2'] });
+      expect(f['#price-max']?.message).toContain('aria-valuetext stays "£50"');
+    });
+
+    it('accepts the correct sliders', async () => {
+      expect(await scan('widgets/slider-state-ok.html')).toEqual([]);
+    });
+
+    it('finds a stale aria-checked and a group with no Tab stop', async () => {
+      const f = byTarget(await scan('widgets/radio-group-state.html'));
+      expect(f['#delivery']).toMatchObject({ tier: 'violation', wcag: ['4.1.2'] });
+      expect(f['#gift']).toMatchObject({ tier: 'violation', wcag: ['2.1.1'] });
+    });
+
+    it('accepts the correct radio groups', async () => {
+      expect(await scan('widgets/radio-group-state-ok.html')).toEqual([]);
+    });
+  });
+
   // One test per page (like engine-at's sweep), so a slow page can't time out the whole sweep.
   describe('reports nothing (any tier) on every correct-pattern page', () => {
     const okPages = expectedPages().filter((p) => p.correctPattern);

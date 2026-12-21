@@ -521,7 +521,7 @@ describe('program', () => {
       selector: '#site-header a',
       sc: '2.4.4',
       note: 'The link text "More" does not say where it goes.',
-      tester: 'Sam',
+      tester: 'Robin Quist',
       evidence: {
         focusPath: [
           { index: 0, selector: '#site-nav a', name: 'Shoes' },
@@ -531,7 +531,12 @@ describe('program', () => {
       },
       now: new Date('2026-01-02T09:00:00.000Z'),
     });
-    let session = createSession({ result, reportPath: reportFile, tester: 'Sam', id: 'rev-2' });
+    let session = createSession({
+      result,
+      reportPath: reportFile,
+      tester: 'Robin Quist',
+      id: 'rev-2',
+    });
     session = addManualFinding(session, logged);
     await saveSession(join(dir, 'review', 'rev-2'), session);
 
@@ -557,6 +562,9 @@ describe('program', () => {
     expect(rows).toContain('Logged by a tester in guided review (session');
     expect(rows).toContain('#site-nav a');
     expect(rows).toContain('link ""More""');
+    // Tickets name the review session, not the tester who logged the issue.
+    expect(rows).toContain('rev-2');
+    expect(rows).not.toContain('Robin Quist');
 
     // Tracked by its key: a second run files nothing again.
     const again = io();

@@ -36,7 +36,7 @@ function readSlider(selector: string): SliderRead | null {
     tabbable: el.tabIndex >= 0 && h.isVisible(el),
     min: num('aria-valuemin'),
     max: num('aria-valuemax'),
-    step: { valueNow: num('aria-valuenow'), look },
+    step: { valueNow: num('aria-valuenow'), look, valueText: el.getAttribute('aria-valuetext') },
   };
 }
 
@@ -79,7 +79,7 @@ export const SLIDER_CONTRACT: KeyboardContract = {
     {
       keys: [...SLIDER_KEYS],
       expect:
-        'Right and Up Arrow change the value, and aria-valuenow follows what is shown. Home and End go to aria-valuemin and aria-valuemax. A slider no key moves, or whose aria-valuenow stays the same while it moves on screen, is a violation; missing Home and End is reported for review.',
+        'Right and Up Arrow change the value, and aria-valuenow follows what is shown. Home and End go to aria-valuemin and aria-valuemax. A slider no key moves, whose aria-valuenow stays the same while it moves on screen, or whose aria-valuetext keeps the same words from the minimum to the maximum, is a violation; missing Home and End is reported for review.',
     },
   ],
 };
