@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Drawing editor: menus that misreport their state</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      section { min-height: 9rem; }
+      ul[role='menubar'] { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+      ul[role='menubar'] > li { position: relative; }
+      [role='menubar'] > li > [role='menuitem'] { display: inline-block; padding: 6px 12px; border: 1px solid #555; cursor: pointer; }
+      .menu-wrap { position: relative; display: inline-block; }
+      [role='menu'] { position: absolute; z-index: 1; margin: 4px 0 0; padding: 4px 0; list-style: none; background: #fff; border: 1px solid #555; min-width: 180px; }
+      [role='menu'] > li { padding: 6px 12px; cursor: pointer; }
+      [role='menu'] > li:focus { background: #e8eef7; }
+      [role='menuitemcheckbox'] { display: flex; align-items: center; gap: 0.5rem; }
+      [role='menuitemcheckbox']::before { content: ''; width: 10px; height: 10px; border: 2px solid #1a1a1a; }
+      /* The check mark follows a class, not aria-checked. */
+      [role='menuitemcheckbox'].is-on::before { background: #1a5fb4; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Drawing editor</h1>
+      <!-- Seeded barriers (4.1.2):
+           1. The menubar's File item opens its submenu with Enter, Space, Down Arrow or a click,
+              but aria-expanded stays "false".
+           2. The View submenu's "Show grid" and "Show rulers" items toggle a check mark with Space
+              or Enter, but aria-checked stays "false".
+           3. The Sort by menu button opens its menu, but aria-expanded stays "false".
+           Everything else follows the ARIA Authoring Practices menubar and menu button patterns. -->
+      <section aria-labelledby="editor-heading">
+        <h2 id="editor-heading">Canvas</h2>
+        <ul id="editor-menubar" role="menubar" aria-label="Editor">
+          <li role="none">
+            <span id="menu-file" role="menuitem" tabindex="0" aria-haspopup="menu" aria-expanded="false">File</span>
+            <ul role="menu" id="file-menu" aria-label="File" hidden>
+              <li role="menuitem" id="file-new" tabindex="-1">New drawing</li>
+              <li role="menuitem" id="file-export" tabindex="-1">Export as PNG</li>
+            </ul>
+          </li>
+          <li role="none">
+            <span id="menu-view" role="menuitem" tabindex="-1" aria-haspopup="menu" aria-expanded="false">View</span>
+            <ul role="menu" id="view-menu" aria-label="View" hidden>
+              <li role="menuitemcheckbox" id="view-grid" tabindex="-1" aria-checked="false">Show grid</li>
+              <li role="menuitemcheckbox" id="view-rulers" tabindex="-1" aria-checked="false">Show rulers</li>
+            </ul>
+          </li>
+        </ul>
+      </section>
+      <section aria-labelledby="layers-heading">
+        <h2 id="layers-heading">Layers</h2>
+        <div class="menu-wrap">
+          <button type="button" id="sort-button" aria-haspopup="menu" aria-expanded="false">Sort by</button>
+          <ul role="menu" id="sort-menu" aria-labelledby="sort-button" hidden>
+            <li role="menuitem" id="sort-name" tabindex="-1">Name</li>
+            <li role="menuitem" id="sort-date" tabindex="-1">Date changed</li>
+          </ul>
+        </div>
+      </section>
+      <p id="last-action" role="status"></p>
+    </main>
+    <script>
+      const status = document.getElementById('last-action');
+
+      /** One menu and the control that opens it. `syncExpanded` is false for the seeded barriers. */
+      function menuFor(opener, menu, syncExpanded) {
+        const items = () => [...menu.children];
+        const api = {
+          open(index) {
+            menu.hidden = false;
+            if (syncExpanded) opener.setAttribute('aria-expanded', 'true');
+            const list = items();
+            list[(index + list.length) % list.length].focus();
+          },
+          close(returnFocus) {
+            menu.hidden = true;
+            if (syncExpanded) opener.setAttribute('aria-expanded', 'false');
+            if (returnFocus) opener.focus();
+          },
+        };
+        opener.addEventListener('click', () => (menu.hidden ? api.open(0) : api.close(true)));
+        menu.addEventListener('keydown', (event) => {
+          const list = items();
+          const i = list.indexOf(event.target);
+          const next = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: list.length - 1 }[event.key];
+          if (next !== undefined) list[(next + list.length) % list.length].focus();
+          else if (event.key === 'Escape') api.close(true);
+          else if (event.key === 'Enter' || event.key === ' ') choose(event.target, event.key === 'Enter');
+          else if (event.key === 'Tab') { api.close(false); return; }
+          else return;
+          event.preventDefault();
+        });
+        for (const item of items()) item.addEventListener('click', () => choose(item, true));
+        menu.addEventListener('focusout', (event) => {
+          if (!menu.contains(event.relatedTarget) && event.relatedTarget !== opener) api.close(false);
+        });
+        function choose(item, closeAfter) {
+          if (item.getAttribute('role') === 'menuitemcheckbox') {
+            // Seeded barrier 2: only the look changes; aria-checked is never updated.
+            item.classList.toggle('is-on');
+            status.textContent = `${item.textContent} ${item.classList.contains('is-on') ? 'on' : 'off'}.`;
+          } else {
+            status.textContent = `${item.textContent} chosen.`;
+          }
+          if (closeAfter) api.close(true);
+        }
+        return api;
+      }
+
+      // Menubar: File (seeded barrier 1: aria-expanded never changes) and View.
+      const tops = [...document.querySelectorAll('#editor-menubar > li > [role=menuitem]')];
+      const menus = tops.map((top) => menuFor(top, top.nextElementSibling, top.id !== 'menu-file'));
+      function focusTop(index) {
+        const i = (index + tops.length) % tops.length;
+        tops.forEach((t, j) => (t.tabIndex = j === i ? 0 : -1));
+        tops[i].focus();
+      }
+      tops.forEach((top, i) => {
+        top.addEventListener('keydown', (event) => {
+          if (event.key === 'ArrowRight') focusTop(i + 1);
+          else if (event.key === 'ArrowLeft') focusTop(i - 1);
+          else if (event.key === 'Home') focusTop(0);
+          else if (event.key === 'End') focusTop(tops.length - 1);
+          else if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') menus[i].open(0);
+          else if (event.key === 'ArrowUp') menus[i].open(-1);
+          else return;
+          event.preventDefault();
+        });
+      });
+
+      // Menu button (seeded barrier 3: aria-expanded never changes).
+      const sortButton = document.getElementById('sort-button');
+      const sortMenu = menuFor(sortButton, document.getElementById('sort-menu'), false);
+      sortButton.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowDown') { event.preventDefault(); sortMenu.open(0); }
+        if (event.key === 'ArrowUp') { event.preventDefault(); sortMenu.open(-1); }
+      });
+    </script>
+  </body>
+</html>
