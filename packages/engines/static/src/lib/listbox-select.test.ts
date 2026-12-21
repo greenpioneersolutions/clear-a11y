@@ -60,7 +60,9 @@ describe('listboxSelectContrast', () => {
   });
 
   it('needs 3:1 for large text and blends a translucent text colour', () => {
-    expect(listboxSelectContrast({ plain: true, options: [option({ fontSizePx: 24 })] })?.required).toBe(3);
+    expect(
+      listboxSelectContrast({ plain: true, options: [option({ fontSizePx: 24 })] })?.required,
+    ).toBe(3);
     const half = listboxSelectContrast({
       plain: true,
       options: [option({ color: 'rgba(0, 0, 0, 0.5)' })],
