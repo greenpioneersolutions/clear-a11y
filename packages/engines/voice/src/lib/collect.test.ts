@@ -64,6 +64,16 @@ describe('readControls', () => {
     expect(controls.map((c) => c.selector)).toEqual(['#c2']);
     expect(truncated).toBe(false);
   });
+
+  it("keeps the size of a control's only picture, for voice/no-visible-label", async () => {
+    const { controls } = await readControls(ax(2), 3, async (id) =>
+      id === 0
+        ? { ...facts(id), visibleLabel: '', picture: { width: 131, height: 41 } }
+        : facts(id),
+    );
+    expect(controls[0]!.picture).toEqual({ width: 131, height: 41 });
+    expect(controls[1]!.picture).toBeUndefined();
+  });
 });
 
 const drawn = (text: string, extra: Partial<Extract<LabelPiece, { kind: 'text' }>> = {}) =>

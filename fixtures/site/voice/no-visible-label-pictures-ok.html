@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: logo links whose pictures show their names</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      img { max-width: 100%; height: auto; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      header { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 8px 0; }
+      .partners { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; margin: 0; padding: 0; }
+      .partners a { display: inline-block; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Correct pattern: the logo is a picture of the shop's name, linked home. A voice
+           control user reads "Trail Shop" in the picture and says "click Trail Shop". -->
+      <a href="/"><img src="/_assets/trail-shop-logo.svg" alt="Trail Shop" width="120" height="32" /></a>
+    </header>
+    <main>
+      <h1>Our partners</h1>
+      <p>We work with these brands on repairs and recycling.</p>
+      <!-- Correct pattern: a partner's logo shows its name, and the alt text is that name, so
+           the words a voice user reads are the words that reach the link. A wide picture of
+           words is not an icon to guess at. -->
+      <ul class="partners">
+        <li>
+          <a href="https://example.org/northwind"><img src="/_assets/northwind-logo.svg" alt="Northwind" width="140" height="36" /></a>
+        </li>
+      </ul>
+    </main>
+  </body>
+</html>
