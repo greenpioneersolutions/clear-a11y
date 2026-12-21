@@ -79,6 +79,23 @@ export interface Observation {
   trigger?: { selector: string; action: 'press' | 'submit' | 'replay' | 'input' | 'change' };
 }
 
+/**
+ * What the server said about the page's document: the main frame's last navigation response,
+ * after redirects. Only facts engines use are kept. Untrusted, like page content.
+ */
+export interface DocumentResponse {
+  /** The response's URL (after redirects). */
+  url: string;
+  /** HTTP status. */
+  status: number;
+  /**
+   * The `Content-Language` response header as sent (trimmed, at most 200 characters), when there
+   * was one. It may list several languages (`"de, en"`): the header describes the audience, and
+   * `<html lang>` wins over it (W3C, "HTTP headers, meta elements and language information").
+   */
+  contentLanguage?: string;
+}
+
 /** Everything an engine needs to analyze one page in one state at one viewport. */
 export interface PageContext {
   /** Live page, already loaded and in the target state. */
@@ -89,6 +106,13 @@ export interface PageContext {
   stateMeta?: StateMeta;
   viewport: Viewport;
   config: ClearA11yConfig;
+  /**
+   * The main document's HTTP response, when the page was loaded by a navigation the browser layer
+   * saw (`gotoAndSettle`, or a later navigation of the same page). Optional: absent for pages
+   * scanned in place (the extension's live mode) and in unit tests. It describes the document as
+   * the server sent it, not what script changed afterwards.
+   */
+  documentResponse?: DocumentResponse;
   artifacts: ArtifactSink;
   log: Logger;
   /**

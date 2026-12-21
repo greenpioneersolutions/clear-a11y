@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/focus-visible-patterns-ok.html",
+  "title": "Correct pattern: focus rings drawn with ::after, box-shadow and an inset outline",
+  "correctPattern": true,
+  "issues": []
+}
