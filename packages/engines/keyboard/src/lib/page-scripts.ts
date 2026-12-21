@@ -1120,6 +1120,62 @@ export function orderCauseFacts([from, to]: readonly [string, string]): OrderCau
   return hits;
 }
 
+/**
+ * Facts for `classifyColumnRevisit` (#196): the two column boxes are the children of the nearest
+ * element that holds both `prev` and `next` (a table row's cells, a grid's columns). Reports
+ * whether `rowStop` sits in the same column as `prev`, and whether either column is a group of
+ * its own (`fieldset`, list, `section`, a grouping role, or a box that holds a heading). Null when
+ * a stop is gone.
+ */
+export function columnRevisitFacts([rowStop, prev, next]: readonly [string, string, string]): {
+  sameColumn: boolean;
+  grouped: boolean;
+  column: string;
+  otherColumn: string;
+} | null {
+  const h = window.__clearA11y;
+  if (!h) return null;
+  const k = h.query(rowStop);
+  const a = h.query(prev);
+  const b = h.query(next);
+  if (!k || !a || !b) return null;
+  const depth = 30;
+  const parentOf = (el: Element): Element | null =>
+    el.parentElement ?? ((el.getRootNode() as ShadowRoot).host || null);
+  const above = new Set<Element>();
+  for (let n: Element | null = a, i = 0; n && i <= depth; n = parentOf(n), i++) above.add(n);
+  let common: Element | null = null;
+  for (let n: Element | null = b, i = 0; n && i <= depth; n = parentOf(n), i++) {
+    if (above.has(n)) {
+      common = n;
+      break;
+    }
+  }
+  if (!common) return null;
+  const columnOf = (el: Element): Element | null => {
+    let n: Element | null = el;
+    for (let i = 0; n && i <= depth; i++) {
+      const p = parentOf(n);
+      if (p === common) return n;
+      n = p;
+    }
+    return null;
+  };
+  const colA = columnOf(a);
+  const colB = columnOf(b);
+  if (!colA || !colB || colA === a || colB === b) return null;
+  const GROUP =
+    'fieldset, li, ul, ol, dl, article, section, aside, nav, form, details, dialog, figure, table, [role=group], [role=region], [role=list], [role=listitem], [role=article], [role=tabpanel], [role=radiogroup], [role=dialog], [role=navigation], [role=grid], [role=row], [role=toolbar], [role=menu], [role=menubar], [role=tablist]';
+  const HEADING = 'h1, h2, h3, h4, h5, h6, [role=heading]';
+  const grouped = (col: Element) => col.matches(GROUP) || !!col.querySelector(HEADING);
+  return {
+    sameColumn: colA.contains(k),
+    grouped: grouped(colA) || grouped(colB),
+    column: h.deepSelector(colA),
+    otherColumn: h.deepSelector(colB),
+  };
+}
+
 /** What the focused element says about arrow-key focus inside a composite widget (#192). */
 export interface CompositeFacts {
   /** Lowercase tag of the focused element. */

@@ -1,5 +1,6 @@
-import type { RuleMeta } from '@clear-a11y/core';
+import type { RuleMeta, Tier } from '@clear-a11y/core';
 import {
+  columnRevisitStart,
   isBackwardJump,
   isReturnFromNested,
   type BackwardJumpOptions,
@@ -37,6 +38,55 @@ export function detectFocusOrderBackward(
     }
   }
   return out;
+}
+
+/** A column wrap back to a row that focus had already started (`columnRevisitStart`). */
+export interface ColumnRevisit {
+  /** Index of the stop reached by the jump up. */
+  index: number;
+  /** Index of the earlier stop on the same row, before it in the reading direction. */
+  rowStop: number;
+}
+
+/**
+ * Pure: the column wraps in a Tab walk that go back up to a row focus had already started (#196,
+ * failure F85 as the W3C "Before and After" survey reports it). A return from nested content is
+ * left out, as in `detectFocusOrderBackward`.
+ */
+export function detectColumnRevisits(
+  stops: readonly StopGeometry[],
+  options: BackwardJumpOptions = {},
+): ColumnRevisit[] {
+  const out: ColumnRevisit[] = [];
+  for (let i = 2; i < stops.length; i++) {
+    const rowStop = columnRevisitStart(stops, i, options);
+    if (rowStop === null || isReturnFromNested(stops, i, options)) continue;
+    out.push({ index: i, rowStop });
+  }
+  return out;
+}
+
+/** What the page's structure says about a column revisit (read by `columnRevisitFacts`). */
+export interface ColumnRevisitFacts {
+  /** The stop that started the row sits in the same column box as the stop before the jump. */
+  sameColumn: boolean;
+  /**
+   * One of the two column boxes (the children of the nearest element that holds both stops) is
+   * a group of its own: a `fieldset`, list or list item, `section`, `article`, `aside`, `nav`,
+   * `form`, table, a grouping role, or a box that holds a heading.
+   */
+  grouped: boolean;
+}
+
+/**
+ * Pure: the tier for a column revisit. Two titled or grouped columns (billing and delivery
+ * fieldsets, cards with headings) are read column by column, so the wrap is the expected order.
+ * Columns with nothing to set them apart, such as two cells of a layout table, may be rows that
+ * focus crosses down and back up: `needs-review`, since only a person can tell which way the
+ * content reads (2.4.3 Understanding: "an order that preserves meaning and operability").
+ */
+export function classifyColumnRevisit(f: ColumnRevisitFacts): Tier | null {
+  return f.sameColumn && !f.grouped ? 'needs-review' : null;
 }
 
 /**
