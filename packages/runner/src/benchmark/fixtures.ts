@@ -36,7 +36,8 @@ export async function runFixtureBenchmark(
   const expected = (await loadExpected(options.expectedDir)).filter(
     (p) => !options.filter || p.page.startsWith(options.filter),
   );
-  const server = await startStaticServer({ root: options.siteDir });
+  // Seeded barriers can include response headers (`<page>.headers.json`, #209).
+  const server = await startStaticServer({ root: options.siteDir, headerFiles: true });
   const scanner = await createScanner({
     ...options,
     config: {
