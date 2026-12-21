@@ -45,17 +45,20 @@ export function detectErrorNotInText(input: ErrorNotInTextInput): boolean {
 
 /**
  * Pure: a green as `isSuccessColor` reads it, or a pale green tint too light for it: green the
- * largest channel, at least 8 above the smallest, hue 75° to 165°, nearly opaque. Success
- * backgrounds such as Tailwind's green-50 (rgb(240, 253, 244), channels 13 apart) are tints like
- * that. Only used to recognise a success look, never to report one.
+ * largest channel, at least 8 above the smallest, hue 75° to 165°, pale (lightness 0.85 or
+ * more) and nearly opaque. Success backgrounds such as Tailwind's green-50 (rgb(240, 253, 244),
+ * channels 13 apart) are tints like that. Only used to recognise a success look, never to report
+ * one. engine-at keeps the same test (engines can't import each other; a candidate for `core`).
  */
 export function isGreenTint(color: string): boolean {
   if (isSuccessColor(color)) return true;
   const c = parseColor(color);
   if (!c || c.a < 0.3) return false;
   const max = Math.max(c.r, c.g, c.b);
-  const chroma = max - Math.min(c.r, c.g, c.b);
-  if (max !== c.g || chroma < 8) return false;
+  const min = Math.min(c.r, c.g, c.b);
+  const chroma = max - min;
+  // Pale (lightness 0.85 or more): a mid sage grey is not a success tint.
+  if (max !== c.g || chroma < 8 || (max + min) / 2 / 255 < 0.85) return false;
   const hue = 60 * ((c.b - c.r) / chroma) + 120;
   return hue >= 75 && hue <= 165;
 }
