@@ -192,6 +192,15 @@ describe('live review (integration)', () => {
     }
 
     const s = out.session;
+    // The page-title table (#203): each scanned page's title, replaced by what the live page
+    // showed for every page the review opened.
+    for (const p of PAGES) {
+      const rows = (s.titles ?? []).filter((r) => r.url === fixtures.url(p));
+      expect(
+        rows.some((r) => r.source === 'review'),
+        p,
+      ).toBe(true);
+    }
     const by = (sel: string) => s.findings.find((f) => f.target.selector === sel)?.id ?? 'missing';
     // Shown in queue order (other engines may add findings to these pages), with the one scripted
     // step back: from #last-name-field to the skipped #country-field and forward again.

@@ -7,6 +7,7 @@ import {
   type Verdict,
   type VerdictValue,
 } from './schema.js';
+import { titleRowsFromScan, type TitleViewLike } from './titles.js';
 
 export interface CreateSessionInput {
   result: ScanResult;
@@ -17,6 +18,11 @@ export interface CreateSessionInput {
   pages?: readonly string[];
   now?: Date;
   id?: string;
+  /**
+   * Title views recorded for the scan, when the caller has them (the runner's `PageTitleView`s or
+   * the crawler's `TitleStep`s): they add each page's main heading to the page-title table.
+   */
+  titleViews?: readonly TitleViewLike[];
 }
 
 /** Sortable, filesystem-safe session id: `20261204-101500-1a2b3c4d`. */
@@ -46,6 +52,7 @@ export function createSession(input: CreateSessionInput): ReviewSession {
       `none of the pages in scope have findings in this report: ${unknown.join(', ')}`,
     );
   }
+  const titles = titleRowsFromScan(input.result, input.titleViews);
   return ReviewSessionSchema.parse({
     format: REVIEW_SESSION_FORMAT,
     version: 1,
@@ -63,6 +70,7 @@ export function createSession(input: CreateSessionInput): ReviewSession {
     findings: input.result.findings,
     verdicts: {},
     manual: [],
+    ...(titles.length ? { titles } : {}),
     runs: [],
   });
 }

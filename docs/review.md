@@ -37,11 +37,22 @@ For each finding the overlay:
 - shows the finding's message, WCAG success criterion, tier and, for `needs-review` items, the yes/no question,
 - for keyboard findings, draws the focus path on the page as numbered stops, with backward jumps dashed in red,
 - offers **Agree**, **Disagree** and **Skip**, an optional note, **Previous**, **New issue**, **Move panel** and **Finish**,
-- for a problem repeated on other pages or in other components, says how often it appears and lets you apply your verdict to all of them (see [the next section](#the-same-problem-on-many-pages)).
+- for a problem repeated on other pages or in other components, says how often it appears and lets you apply your verdict to all of them (see [the next section](#the-same-problem-on-many-pages)),
+- for page title, heading and label questions, shows what you need to answer them in one place (see [titles, headings and labels](#titles-headings-and-labels)).
 
 The panel sits in the corner farthest from the element. When you move keyboard focus on the page to something the panel covers, the panel moves to another corner so it never hides focus. Use **Move panel** (Alt+Shift+O) or **Hide** (Alt+Shift+H) if it covers something else you need to see.
 
 When a finding was seen in a hidden state (an open menu, a dialog, a form after submitting), the page is put back in that state first, using the same state explorer the scan used. If the state can't be reopened, the panel says so and you can open it yourself.
+
+## Titles, headings and labels
+
+Some questions are about a whole page or a whole site, not one element. The panel shows the context for them under the question. Each block can be collapsed.
+
+- **Page titles (2.4.2 Page Titled).** Every finding on 2.4.2 (a title shared by several pages, a title that is only the site name, a single-page app route that keeps the old title, a default title) shows **Page titles**: a table of every scanned page, with its address, its title and its main heading. The page on screen is marked "This page", and a title used by other pages says "Same title as 2 other pages". The table asks one question for the site: "Does each title say what its page is about, and can you tell the pages apart?" Titles come from the scan. When the review opens a page, or a state of it, the table shows what that page showed then, with its main heading (the first visible `<h1>` in `<main>`, else the first visible `<h1>`). A heading that says "Not read yet" belongs to a page the review hasn't opened. The panel lists up to 30 rows; the audit report lists them all.
+- **Heading outline (2.4.6 Headings and Labels, 1.3.1).** The outline question (`at/heading-outline`, one per page) shows the page's headings, indented by level, with the first sentence of each section and what the scan noticed about a heading ("Skips from h2 to h4", "Gives a number, not a topic", "Same heading more than once in this section"). Answer whether each heading says what its section is about.
+- **Labels (2.4.6).** Label questions (`at/label-duplicate`, `at/label-no-text`, `at/label-purpose-mismatch`) show **Labels in this form**: each field of the form with its label text, its type and the fieldset it is in, read from the live page. The fields the question is about are marked. The label text is what the page wires to the field (`aria-labelledby`, then `aria-label`, then `<label>`); the finding's evidence has the accessible name the scan computed.
+
+This context is for reading only: it never creates, changes or clears a finding. You still give one verdict per finding, and a title question repeated on several pages is already one finding ([titles across pages](rules/at/page-title-duplicate.md)).
 
 ## The same problem on many pages
 
@@ -216,18 +227,18 @@ The page is untrusted. The overlay only acts on real key presses and clicks, and
 
 Everything goes to `<out>/review/<session id>/` (default `.clear-a11y/review/...`):
 
-| File               | What it is                                                                                                                                                                                           |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `session.json`     | The session: tester, source report, scope, findings snapshot, verdicts (and where carried ones came from), group decisions, time per item, new issues (with their evidence and sanitized page copy). |
-| `audit.html`       | The audit report to hand to a product team. Self-contained, no scripts, accessible.                                                                                                                  |
-| `audit.json`       | The same audit report as JSON (`format: "clear-a11y-audit"`).                                                                                                                                        |
-| `calibration.json` | Every verdict in the desktop app's calibration format, for tuning tiers later.                                                                                                                       |
+| File               | What it is                                                                                                                                                                                                                                               |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session.json`     | The session: tester, source report, scope, findings snapshot, verdicts (and where carried ones came from), group decisions, time per item, new issues (with their evidence and sanitized page copy), and every page's title and main heading (`titles`). |
+| `audit.html`       | The audit report to hand to a product team. Self-contained, no scripts, accessible.                                                                                                                                                                      |
+| `audit.json`       | The same audit report as JSON (`format: "clear-a11y-audit"`).                                                                                                                                                                                            |
+| `calibration.json` | Every verdict in the desktop app's calibration format, for tuning tiers later.                                                                                                                                                                           |
 
 See [a sample review](review-demo/) on the fixture pages: overlay screenshots and an exported audit report.
 
 `clear-a11y issues` reads the session too: findings you disagreed with are not filed as tickets, and the tickets of findings you agreed with say a reviewer confirmed them. See [verdicts from guided review](tickets.md#verdicts-from-guided-review).
 
-The audit report lists confirmed findings, issues you logged, rejected findings, and anything skipped or not reviewed yet, grouped by page. It has the success criteria covered (every criterion you decided at least one finding for), the tester, the dates and the total review time with the average per item.
+The audit report lists confirmed findings, issues you logged, rejected findings, and anything skipped or not reviewed yet, grouped by page. It has the success criteria covered (every criterion you decided at least one finding for), the tester, the dates and the total review time with the average per item. Its **Page titles** section has the same table as the panel, with every page: address, title, main heading and how many other pages share the title.
 
 ## Calibration format
 

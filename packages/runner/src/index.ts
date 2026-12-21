@@ -34,9 +34,12 @@ export { allRules } from './rules.js';
 export {
   collapseTitleQuestions,
   duplicateTitleGroups,
+  normalizeTitle,
+  pageKey,
   pageTitleDuplicateRule,
   pageTitleRouteUnchangedRule,
   RUNNER_ENGINE,
+  shortPath,
   siteTitlePass,
   type PageTitleView,
 } from './page-titles.js';

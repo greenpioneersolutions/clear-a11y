@@ -15,10 +15,19 @@ import {
   type ClearA11yConfigInput,
   type Finding,
 } from '@clear-a11y/core';
+import { readTitleSnapshot } from '@clear-a11y/crawler';
 import { installRouteGuard, sameDocument } from '@clear-a11y/engine-states';
 import { z } from 'zod';
 import { captureLoggedEvidence } from './evidence-capture.js';
 import { createManualFinding } from './manual.js';
+import {
+  headingOutline,
+  isLabelQuestion,
+  labelQuestionFields,
+  MAX_LABEL_FIELDS,
+  readFormLabels,
+  type LabelList,
+} from './outline.js';
 import { captureElementSnapshot } from './snapshot-capture.js';
 import { reviewOverlay } from './overlay/page.js';
 import {
@@ -41,6 +50,7 @@ import {
 } from './schema.js';
 import { addManualFinding, recordRun, setCursor, sessionStats } from './session.js';
 import { createStateRestorer, viewportFor, type StateRestorer } from './states.js';
+import { isTitleQuestion, recordTitleRow, titleTable, type TitleTable } from './titles.js';
 
 const TIER_LABEL = { violation: 'Violation', likely: 'Likely', 'needs-review': 'Needs review' };
 
@@ -62,6 +72,9 @@ const MessageSchema = z.discriminatedUnion('type', [
     note: z.string().min(1).max(4000),
   }),
 ]);
+
+/** Page-title rows shown in the overlay; the audit report lists them all. */
+export const OVERLAY_TITLE_ROWS = 30;
 
 /** Most elements copied around a logged issue (the sanitizer keeps at most 300). */
 const SNAPSHOT_CAPTURE_LIMIT = 200;
@@ -106,6 +119,10 @@ export interface OverlayItemExtras {
   mode?: GroupMode;
   /** What the last verdict did to other instances. */
   notice?: string;
+  /** 2.4.2 questions: the site's page-title table (`titleTable`). */
+  titles?: TitleTable;
+  /** Label questions: the form's labels, read on the live page (`readFormLabels`). */
+  labels?: LabelList;
 }
 
 /** What the overlay shows for a queued finding. Pure. */
@@ -119,6 +136,7 @@ export function toOverlayItem(
 ): OverlayItem {
   const f = item.finding;
   const group = overlayGroup(item, extras.mode ?? 'all');
+  const outline = headingOutline(f);
   const carried = item.verdict ? describeCarried(item.verdict) : undefined;
   const criteria = f.wcag.length
     ? f.wcag
@@ -166,7 +184,31 @@ export function toOverlayItem(
     ...(stateNote ? { stateNote } : {}),
     ...(group ? { group } : {}),
     ...(extras.notice ? { notice: extras.notice } : {}),
+    ...(extras.titles?.rows.length && isTitleQuestion(f) ? { titles: extras.titles } : {}),
+    ...(outline ? { outline } : {}),
+    ...(extras.labels?.fields.length && isLabelQuestion(f) ? { labels: extras.labels } : {}),
   };
+}
+
+/** The page-title table for a 2.4.2 item, with the page and state on screen marked. Pure. */
+export function overlayTitles(session: ReviewSession, f: Finding): TitleTable | undefined {
+  if (!isTitleQuestion(f) || !session.titles?.length) return undefined;
+  return titleTable(session.titles, {
+    current: { url: f.page.url, state: f.page.state },
+    limit: OVERLAY_TITLE_ROWS,
+  });
+}
+
+/** The labels of the form a label question's field is in, read on the live page. */
+async function overlayLabels(page: Page, f: Finding): Promise<LabelList | undefined> {
+  if (!isLabelQuestion(f)) return undefined;
+  return page
+    .evaluate(readFormLabels, {
+      selector: f.target.selector,
+      flagged: labelQuestionFields(f),
+      max: MAX_LABEL_FIELDS,
+    })
+    .catch(() => undefined);
 }
 
 /**
@@ -357,6 +399,20 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
           await gotoAndSettle(page, group.url, config.timeoutMs);
           const restored = await restore(page, { url: group.url, state: group.state, viewport });
           if (!restored.ok) stateNote = restored.note;
+          else {
+            // The title and main heading the reviewer sees, for the page-title table (#203).
+            const read = await readTitleSnapshot(page).catch(() => undefined);
+            if (read) {
+              session = recordTitleRow(session, {
+                url: group.url,
+                state: group.state,
+                viewport: group.viewport,
+                title: read.title.replace(/\s+/g, ' ').trim(),
+                ...(read.heading ? { heading: read.heading } : {}),
+                source: 'review',
+              });
+            }
+          }
         } catch (err) {
           if (page.isClosed()) return 'closed';
           stateNote = `The page did not load (${(err as Error).message}).`;
@@ -364,11 +420,15 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
         loaded = group.key;
       }
       const pending = queue.filter((q) => !q.verdict).length;
+      const titles = overlayTitles(session, f);
+      const labels = await overlayLabels(page, f);
       await showInOverlay(
         page,
         toOverlayItem(item, index + 1, queue.length, pending, stateNote, {
           mode: lastMode,
           ...(notice ? { notice } : {}),
+          ...(titles ? { titles } : {}),
+          ...(labels ? { labels } : {}),
         }),
         token,
       );

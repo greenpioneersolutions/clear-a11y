@@ -76,13 +76,131 @@ const CARRIED_ITEM: OverlayItem = {
     'Earlier verdict by Sam on 2026-12-04: Agreed. Asked again because the HTML and the measured values changed.',
 };
 
-type View = 'item' | 'manual' | 'group' | 'carried';
+/** The item without its focus path, for the views below. */
+const { focusPath: _path, ...NO_PATH } = ITEM;
+
+/** A 2.4.2 question with the site's page-title table (#203 item 5). */
+const TITLES_ITEM: OverlayItem = {
+  ...NO_PATH,
+  criteria: '2.4.2 Page Titled (A)',
+  rule: 'at/page-title-duplicate',
+  message:
+    '3 different pages have the same title, "Help": /help/delivery, /help/returns, /help/contact.',
+  question: '3 pages are all titled "Help". Does that title say what each of them is?',
+  selector: 'title',
+  titles: {
+    question: 'Does each title say what its page is about, and can you tell the pages apart?',
+    rows: [
+      {
+        url: 'http://127.0.0.1:4173/',
+        page: '/',
+        state: 'default',
+        title: 'Northwind Gardens',
+        heading: 'Welcome to Northwind Gardens',
+        sharedWith: 0,
+        current: false,
+        source: 'scan',
+      },
+      {
+        url: 'http://127.0.0.1:4173/help/delivery',
+        page: '/help/delivery',
+        state: 'default',
+        title: 'Help',
+        heading: 'Delivery',
+        sharedWith: 2,
+        current: true,
+        source: 'review',
+      },
+      {
+        url: 'http://127.0.0.1:4173/help/delivery',
+        page: '/help/delivery',
+        state: 'dialog:open#map',
+        title: 'Help',
+        sharedWith: 2,
+        current: false,
+        source: 'review',
+      },
+      {
+        url: 'http://127.0.0.1:4173/help/returns?ref=footer-navigation-link',
+        page: '/help/returns?ref=footer-navigation-link',
+        state: 'default',
+        title: 'Help',
+        sharedWith: 2,
+        current: false,
+        source: 'scan',
+      },
+      {
+        url: 'http://127.0.0.1:4173/untitled',
+        page: '/untitled',
+        state: 'default',
+        title: '',
+        sharedWith: 0,
+        current: false,
+        source: 'scan',
+      },
+    ],
+    more: 12,
+  },
+};
+
+/** The heading outline question (#202 item 4), with notes and the start of each section. */
+const OUTLINE_ITEM: OverlayItem = {
+  ...NO_PATH,
+  criteria: '1.3.1 Info and Relationships (A), 2.4.6 Headings and Labels (AA)',
+  rule: 'at/heading-outline',
+  message: "Heading navigation reveals 3 problems in this page's outline.",
+  question:
+    'Read the outline in the evidence, with the start of each section. Does each heading say what its section is about, with a level that matches how the sections nest?',
+  outline: {
+    sections: [
+      { level: 1, heading: 'Garden centre', notes: [] },
+      {
+        level: 2,
+        heading: 'Section 1',
+        lead: 'We sell plants, seeds and tools for every season.',
+        notes: ['Gives a number, not a topic'],
+      },
+      {
+        level: 4,
+        heading: 'Opening hours',
+        lead: 'Open daily from 9 to 5.',
+        notes: ['Skips from h2 to h4'],
+      },
+      { level: 3, heading: 'Details', notes: ['Same heading more than once in this section'] },
+    ],
+    more: 0,
+  },
+};
+
+/** A label question (#202 item 4) with the labels of the form. */
+const LABELS_ITEM: OverlayItem = {
+  ...NO_PATH,
+  criteria: '2.4.6 Headings and Labels (AA)',
+  rule: 'at/label-duplicate',
+  message: 'Two fields in this form are both labelled "Street".',
+  question: 'Can someone tell these fields apart by their labels?',
+  labels: {
+    scope: 'form',
+    fields: [
+      { label: 'Street', kind: 'text', group: 'Billing address', flagged: true },
+      { label: 'Street', kind: 'text', flagged: true },
+      { label: '', kind: 'email', flagged: false },
+      { label: 'Country', kind: 'menu', flagged: false },
+    ],
+    more: 3,
+  },
+};
+
+type View = 'item' | 'manual' | 'group' | 'carried' | 'titles' | 'outline' | 'labels';
 
 const ITEMS: Record<View, OverlayItem> = {
   item: ITEM,
   manual: ITEM,
   group: GROUP_ITEM,
   carried: CARRIED_ITEM,
+  titles: TITLES_ITEM,
+  outline: OUTLINE_ITEM,
+  labels: LABELS_ITEM,
 };
 
 async function showOverlay(page: Page, view: View) {
@@ -113,7 +231,9 @@ const isOverlay = (f: Finding) => f.target.selector.includes(OVERLAY_TAG);
  *    `blank.html` (a page that has no findings of its own) with the overlay showing, in the item
  *    view with a focus path, in the new-issue form, and for a repeated problem (group count,
  *    the "apply your verdict to" radio group and the notice about the last group verdict), and
- *    with a verdict carried from an earlier review and an earlier verdict asked again.
+ *    with a verdict carried from an earlier review and an earlier verdict asked again, and with
+ *    the context shown next to title and heading questions: the page-title table (#203), the
+ *    heading outline and the form's labels (#202).
  * 2. The overlay doesn't change the results being judged: on real fixture pages, the page's own
  *    findings with the overlay showing equal the findings without it.
  *
@@ -165,7 +285,15 @@ describe('review overlay dogfood (integration)', () => {
     expect(describeAll(await scanWith(fixtures.url('blank.html')))).toEqual([]);
   }, 240_000);
 
-  for (const view of ['item', 'manual', 'group', 'carried'] as const) {
+  for (const view of [
+    'item',
+    'manual',
+    'group',
+    'carried',
+    'titles',
+    'outline',
+    'labels',
+  ] as const) {
     it(`the overlay passes every engine with zero findings (${view} view)`, async () => {
       const findings = await scanWith(fixtures.url('blank.html'), view);
       expect(describeAll(findings)).toEqual([]);
@@ -255,6 +383,8 @@ describe('review overlay dogfood (integration)', () => {
     expect(auditHtml).toContain('<img class="shot"');
     expect(auditHtml).toContain('<img class="thumb"');
     expect(auditHtml).toContain('<pre class="ax">');
+    // The page-title table (#203): every scanned page's title next to its main heading.
+    expect(auditHtml).toContain('<h2 id="titles-h">Page titles</h2>');
     const server = await startStaticServer({ root: dir });
     try {
       const audit = await scan({ targets: [server.url('audit.html')], session: browser });

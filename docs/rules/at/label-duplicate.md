@@ -37,6 +37,8 @@ A heading moved off screen, or hidden with a screen-reader-only class, does not 
 
 `evidence.data.fields` lists the selectors of every field with the label; `groups` and `heading` say the context they share. When the fields sit under different headings that are not shown, `hiddenHeadings` lists them.
 
+In [guided review](../../review.md#titles-headings-and-labels), the panel lists every field of the form with its label, type and fieldset, read from the live page, and marks the fields with the shared label.
+
 ## How to fix
 
 Name what sets the fields apart. The finding's fix uses the page: when headings moved off screen already say it, it quotes them.

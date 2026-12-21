@@ -35,6 +35,8 @@ An empty heading can't describe its section (2.4.6) and still claims a heading r
 
 `evidence.announcement` is what heading navigation says at the heading the finding sits on. `evidence.data.outline` is the whole outline it heard, indented by level; `evidence.data.problems` lists each problem (kind, heading, level, selector); `evidence.data.sections` lists every heading with `lead`, the first sentence the reader read under it.
 
+In [guided review](../../review.md#titles-headings-and-labels), the panel on the live page shows this outline under the question, indented by level, with the start of each section and a note on each heading the check is asking about.
+
 ## How to fix
 
 Give every heading text that names its section, and pick levels for structure, not for size. The finding's fix quotes the first sentence of each vague section as a starting point for a better heading.

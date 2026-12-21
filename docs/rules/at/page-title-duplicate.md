@@ -49,6 +49,8 @@ A screen reader announces the title first when a page opens, and the title is wh
 
 `evidence.data` has the shared `title`, `pageCount`, and `pages`: each page's address and main heading (at most 50 pages).
 
+In [guided review](../../review.md#titles-headings-and-labels), every 2.4.2 question shows a table of every scanned page's address, title and main heading, so the titles can be compared in one place.
+
 ## How to fix
 
 Give each page a title that starts with what that page is, then the site name. The page's main heading is usually the right start:

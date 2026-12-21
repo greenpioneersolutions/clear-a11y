@@ -5,6 +5,7 @@ import { byPage } from './audit.js';
 import { describeCarried } from './carry.js';
 import { isEvidenceImage } from './evidence.js';
 import { formatDuration } from './session.js';
+import { titleTable } from './titles.js';
 
 export function escapeHtml(value: unknown): string {
   return String(value ?? '')
@@ -238,6 +239,22 @@ export function renderAuditHtml(report: AuditReport): string {
       `</tbody></table></div>`
     : '<p>No decisions were made in this review yet.</p>';
 
+  const titles = report.titles?.length ? titleTable(report.titles) : undefined;
+  const titlesTable = titles
+    ? `<div class="table-wrap"><table><caption>Title and main heading of each page</caption>` +
+      `<thead><tr><th scope="col">Page</th><th scope="col">Title</th><th scope="col">Main heading</th><th scope="col" class="num">Other pages with this title</th></tr></thead><tbody>` +
+      titles.rows
+        .map(
+          (r) =>
+            `<tr><th scope="row"><span class="url">${escapeHtml(r.url)}</span>${r.state !== 'default' ? `<br>State: ${escapeHtml(r.state)}` : ''}</th>` +
+            `<td>${r.title ? escapeHtml(r.title) : '(no title)'}</td>` +
+            `<td>${r.heading ? escapeHtml(r.heading) : r.source === 'review' ? 'No main heading' : 'Not read'}</td>` +
+            `<td class="num">${r.sharedWith}</td></tr>`,
+        )
+        .join('') +
+      `</tbody></table></div>`
+    : '';
+
   const manual = report.manual.map((finding) => ({ finding }));
   const section = (
     id: string,
@@ -269,7 +286,7 @@ export function renderAuditHtml(report: AuditReport): string {
 <li><a href="#manual">Issues logged by the tester (${s.manual})</a></li>
 <li><a href="#rejected">Rejected findings (${s.rejected})</a></li>
 <li><a href="#open">Skipped and not reviewed (${s.skipped + s.notReviewed})</a></li>
-</ul></nav>
+${titles ? '<li><a href="#titles">Page titles</a></li>\n' : ''}</ul></nav>
 <section id="summary" aria-labelledby="summary-h"><h2 id="summary-h">Summary</h2>
 <ul class="stats">${stat(s.issues, 'issues to fix')}${stat(s.confirmed, 'confirmed findings')}${stat(s.manual, 'logged by the tester')}${stat(s.rejected, 'rejected as not a barrier')}${stat(s.skipped, 'skipped')}${stat(s.notReviewed, 'not reviewed')}${s.carried ? stat(s.carried, 'carried from an earlier review') : ''}</ul>
 <p class="note">Rejected findings stay in this report as feedback on the automated checks. A tester's decision never changes a finding's tier.${s.carried ? ` ${s.carried} decisions were carried from an earlier review because nothing they depend on had changed; each one says so.` : ''}${s.notReviewed ? ` ${s.notReviewed} of ${s.inScope} findings were not reviewed yet; they are listed at the end.` : ''}</p>
@@ -282,7 +299,15 @@ ${section('issues', 'Confirmed issues', 'Findings from the automated scan that t
 ${section('manual', 'Issues logged by the tester', 'Barriers the tester found that the automated scan did not report.', pageSections(manual, 'manual'), 'The tester logged no issues of their own.')}
 ${section('rejected', 'Rejected findings', 'Automated findings the tester judged not to be barriers (false positives). Kept as feedback for the checks.', pageSections(report.rejected, 'rejected'), 'The tester rejected no findings.', 'rejected')}
 ${section('open', 'Skipped and not reviewed', 'Findings without a decision. Review them before treating this audit as complete.', pageSections([...report.skipped, ...report.notReviewed], 'other'), 'Every finding has a decision.', 'other')}
-<p><small>Generated ${date(report.generatedAt)} by ${escapeHtml(report.tool.name)} ${escapeHtml(report.tool.version)}.</small></p>
+${
+  titles
+    ? `<section id="titles" aria-labelledby="titles-h"><h2 id="titles-h">Page titles</h2>
+<p>Each page's title next to its main heading, for the 2.4.2 Page Titled questions: ${escapeHtml(titles.question)} Titles are as the scan read them, or as the page showed them when the tester opened it.</p>
+${titlesTable}
+</section>
+`
+    : ''
+}<p><small>Generated ${date(report.generatedAt)} by ${escapeHtml(report.tool.name)} ${escapeHtml(report.tool.version)}.</small></p>
 </main>
 </body>
 </html>
