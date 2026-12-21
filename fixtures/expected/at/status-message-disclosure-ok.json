@@ -1,0 +1,6 @@
+{
+  "page": "at/status-message-disclosure-ok.html",
+  "title": "Correct pattern: a checkbox, radio buttons and a select that show content in place",
+  "correctPattern": true,
+  "issues": []
+}

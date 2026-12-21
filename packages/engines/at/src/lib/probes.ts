@@ -1,7 +1,11 @@
 import { gotoAndSettle, installHelpers, type Page, type PageContext } from '@clear-a11y/browser';
 import { installCanvasTextRecorder } from './canvas-text.js';
 import type { Finding } from '@clear-a11y/core';
-import { errorNotAnnouncedRule, detectErrorNotAnnounced } from '../rules/error-not-announced.js';
+import {
+  errorMessageText,
+  errorNotAnnouncedRule,
+  detectErrorNotAnnounced,
+} from '../rules/error-not-announced.js';
 import { detectErrorNotAssociated, errorNotAssociatedRule } from '../rules/error-not-associated.js';
 import {
   detectErrorNotIdentified,
@@ -28,6 +32,7 @@ import { actionLeftPage } from './left-page.js';
 import { installAtRecorder, type ChangedElement, type ProbeReport } from './recorder.js';
 import { settleStatus } from './status-check.js';
 import { judgePoliteness, judgeStatusMessages, type StatusObservation } from './status-messages.js';
+import { UNSAFE_CONTROL_NAME } from './safe-controls.js';
 import { probeStatusFields, type StatusFieldDriver } from './status-triggers.js';
 import { judgeStaleName, judgeToggleState } from './toggle-probes.js';
 import { installTransientWatcher } from './transient-messages.js';
@@ -259,31 +264,42 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
     return obs;
   }
 
-  /** Buttons worth pressing: plain buttons outside composite widgets and dialogs, not submit/reset. */
+  /**
+   * Buttons worth pressing: plain buttons outside composite widgets and dialogs, not submit/reset,
+   * and never one whose name says it may delete, buy, send or sign out (`isSafeToProbe`).
+   */
   private async buttons(max: number): Promise<ButtonInfo[]> {
-    const found = await this.page.evaluate((limit) => {
-      const h = window.__clearA11y!;
-      const composite =
-        'dialog, [role=dialog], [role=alertdialog], [role=menu], [role=menubar], [role=listbox], [role=tablist], [role=tree], [role=grid], [role=combobox]';
-      return Array.from(document.querySelectorAll('button, [role=button], input[type=button]'))
-        .filter((el) => {
-          const role = el.getAttribute('role');
-          if (role && role !== 'button') return false;
-          if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true')
-            return false;
-          if (el instanceof HTMLButtonElement && el.type !== 'button' && el.form) return false;
-          if ((el.getAttribute('aria-haspopup') ?? 'false') !== 'false') return false;
-          if (el.closest(composite)) return false;
-          return h.isVisible(el);
-        })
-        .slice(0, limit)
-        .map((el) => ({
-          selector: h.selector(el),
-          name: (el.getAttribute('aria-label') ?? (el as HTMLElement).innerText ?? '').trim(),
-          attributes: el.getAttributeNames(),
-          controls: el.hasAttribute('aria-controls'),
-        }));
-    }, max);
+    const found = await this.page.evaluate(
+      ([limit, unsafeSource]) => {
+        const h = window.__clearA11y!;
+        const unsafe = new RegExp(unsafeSource, 'i');
+        const composite =
+          'dialog, [role=dialog], [role=alertdialog], [role=menu], [role=menubar], [role=listbox], [role=tablist], [role=tree], [role=grid], [role=combobox]';
+        return Array.from(document.querySelectorAll('button, [role=button], input[type=button]'))
+          .filter((el) => {
+            const role = el.getAttribute('role');
+            if (role && role !== 'button') return false;
+            if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true')
+              return false;
+            if (el instanceof HTMLButtonElement && el.type !== 'button' && el.form) return false;
+            if ((el.getAttribute('aria-haspopup') ?? 'false') !== 'false') return false;
+            if (el.closest(composite)) return false;
+            // The name may come from aria-label, the text or an input's value: test them all,
+            // bounded (names are short and the pattern runs on page text).
+            const said = `${el.getAttribute('aria-label') ?? ''} ${(el as HTMLElement).innerText ?? ''} ${(el as HTMLInputElement).value ?? ''}`;
+            if (unsafe.test(said.slice(0, 300))) return false;
+            return h.isVisible(el);
+          })
+          .slice(0, limit)
+          .map((el) => ({
+            selector: h.selector(el),
+            name: (el.getAttribute('aria-label') ?? (el as HTMLElement).innerText ?? '').trim(),
+            attributes: el.getAttributeNames(),
+            controls: el.hasAttribute('aria-controls'),
+          }));
+      },
+      [max, UNSAFE_CONTROL_NAME.source] as const,
+    );
     return found.map(({ attributes, ...button }) => ({
       ...button,
       declaresState: declaresExpandedState(attributes),
@@ -638,29 +654,24 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
       messages.map((m) => m.selector),
     );
 
-    // at/error-not-announced
-    if (
-      detectErrorNotAnnounced({
-        errors: silent,
-        announcements: report.announcements,
-        focus: report.focus,
-        knownTrigger,
-      })
-    ) {
-      const first = silent[0]!;
+    // at/error-not-announced: one finding per error message, so each message is its own
+    // finding (and its own entry in a report), as status messages are.
+    const unannounced = detectErrorNotAnnounced({
+      errors: silent,
+      announcements: report.announcements,
+      focus: report.focus,
+      knownTrigger,
+    });
+    for (const msg of unannounced) {
       out.push(
         atFinding(this.ctx, errorNotAnnouncedRule, {
-          selector: first.selector,
+          selector: msg.selector,
           confidence: 0.8,
-          message: `After submitting, ${silent.length} error message${silent.length > 1 ? 's' : ''} appeared (${silent
-            .slice(0, 3)
-            .map((m) => quote(m.text, 40))
-            .join(
-              ', ',
-            )}) without a live region or a focus move, so screen reader users are not told the form was rejected.`,
+          message: errorMessageText(msg.text, silent.length),
           evidence: {
             announcement: formatAnnouncements(report.announcements),
             data: {
+              text: msg.text,
               errors: silent.map((m) => ({ selector: m.selector, text: m.text })),
               focusAfter: report.focus.after,
             },

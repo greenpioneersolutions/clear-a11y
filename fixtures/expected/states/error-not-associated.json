@@ -10,6 +10,14 @@
       "layer": "states",
       "description": "After submitting (empty, or with a malformed phone number) the error text appears under the field, but the field has no aria-invalid and the message is not linked with aria-describedby or aria-errormessage.",
       "ruleId": "states/error-not-associated"
+    },
+    {
+      "id": "states/error-not-associated#2",
+      "wcag": ["4.1.3"],
+      "selector": "#news-email-msg | #news-phone-msg",
+      "layer": "at",
+      "description": "The error messages appear silently: they are not in a live region and focus stays on the Subscribe button, so screen reader users are not told the form was rejected.",
+      "ruleId": "at/error-not-announced"
     }
   ]
 }

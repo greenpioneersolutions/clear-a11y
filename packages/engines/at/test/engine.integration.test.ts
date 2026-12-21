@@ -548,6 +548,10 @@ describe('engine-at (integration)', () => {
       expect(await scan('at/status-message-triggers-ok.html')).toEqual([]);
     });
 
+    it('takes content a checkbox, radio or select reveals in its aria-controls target as a disclosure', async () => {
+      expect(await scan('at/status-message-disclosure-ok.html')).toEqual([]);
+    });
+
     it('turns the field probe off with at.probeFields: 0', async () => {
       expectNoFinding(
         await scan('at/status-message-triggers.html', { config: { at: { probeFields: 0 } } }),
@@ -680,6 +684,8 @@ describe('engine-at (integration)', () => {
         selector: '#email-error',
       });
       expect(announced.evidence.announcement).toBe('nothing announced');
+      // One finding per error message.
+      expectFinding(findings, { ruleId: 'at/error-not-announced', selector: '#password-error' });
       expectFinding(findings, { ruleId: 'at/error-not-associated', selector: '#email' });
       expectFinding(findings, { ruleId: 'at/error-not-associated', selector: '#password' });
       expectNoFinding(findings, { ruleId: 'at/error-not-identified' });
