@@ -84,6 +84,12 @@ describe('engine-states (integration)', () => {
     expectNoFinding(findings, { ruleId: 'states/error-not-associated' });
   });
 
+  it('does not report a saved field that only takes a pale green tint as an error (#200)', async () => {
+    const findings = await run('states/error-not-in-text-green-ok.html');
+    expectNoFinding(findings, { ruleId: 'states/error-not-in-text' });
+    expectNoFinding(findings, { ruleId: 'states/error-color-only' });
+  });
+
   it('finds errors marked only in red when the message at the top names no field', async () => {
     const findings = await run('states/error-color-only.html');
     for (const selector of ['#card-name', '#card-street']) {
@@ -234,6 +240,15 @@ describe('engine-states (integration)', () => {
     expect(orders.tier).toBe('needs-review');
     expect(orders.evidence.data).toMatchObject({ drawing: 'canvas', legend: 'none', keys: [] });
     expect(findings.filter((f) => f.ruleId === 'states/chart-color-only')).toHaveLength(2);
+    // The page drew every line solid and 3 px wide: the recorded line styles don't clear them.
+    expect(visits.evidence.data?.['lineStyles']).toBe('same');
+    expect(orders.evidence.data?.['lineStyles']).toBe('same');
+  });
+
+  it('leaves a canvas chart alone when its second series is drawn dashed (#200, G111)', async () => {
+    expectNoFinding(await run('states/chart-color-only-canvas-dashed-ok.html'), {
+      ruleId: 'states/chart-color-only',
+    });
   });
 
   it('finds an HTML bar chart told apart only by colour (#200)', async () => {
@@ -277,6 +292,16 @@ describe('engine-states (integration)', () => {
     expectNoFinding(findings, {
       ruleId: 'states/required-color-only',
       selector: '#register-phone-label',
+    });
+  });
+
+  it('finds required fields marked only in red on a German page, and reads "Pflichtfeld" (#200)', async () => {
+    const findings = await run('states/required-color-only-de.html');
+    for (const selector of ['#konto-name-label', '#konto-email-label']) {
+      expectFinding(findings, { ruleId: 'states/required-color-only', selector });
+    }
+    expectNoFinding(await run('states/required-color-only-de-ok.html'), {
+      ruleId: 'states/required-color-only',
     });
   });
 

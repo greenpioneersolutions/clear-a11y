@@ -64,6 +64,9 @@ const OK_PAGES = [
   'visual/text-spacing-inline-important-ok.html',
   'visual/text-spacing-clipped-shadow-ok.html',
   'visual/text-overlap-ok.html',
+  // #198: px fonts with line heights as tight as the text (W3C BAD's tickets page): with font
+  // sizes forced to double, the line heights double too, and touching line boxes aren't overlap.
+  'visual/text-overlap-line-height-ok.html',
   'visual/contrast-over-background-ok.html',
   // #188: text in a modern color syntax, in an open shadow root and in a same-origin frame.
   'visual/contrast-modern-color-ok.html',

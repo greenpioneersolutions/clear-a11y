@@ -16,6 +16,7 @@ export {
   newOverlaps,
   overlappingPairs,
   overlaps,
+  textBoxesOverlap,
   type Box,
   type TextBox,
 } from './lib/geometry.js';
@@ -34,7 +35,12 @@ export {
   detectTextSpacingInlineImportant,
   type InlineSpacingMeasure,
 } from './rules/text-spacing-inline-important.js';
-export { effectiveGrowth, type FontMeasure, type TextSizeSample } from './lib/text-size.js';
+export {
+  effectiveGrowth,
+  scaledLineHeight,
+  type FontMeasure,
+  type TextSizeSample,
+} from './lib/text-size.js';
 export { zoomLayouts, type ZoomLayout } from './lib/resize.js';
 export {
   diffMask,

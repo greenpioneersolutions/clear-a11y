@@ -17,7 +17,9 @@ import {
  *   opens a window or submits a form (the "jump menu", F36 and F37);
  * - `on-focus`: any element whose focus handler does one of those (F52-like popups on focus).
  * A handler passed in from outside (`onChange={props.onChange}`) can't be read and is skipped.
- * Rule ids are `context-change/<rule>`; findings use `repo/context-change/<rule>`.
+ * Rule ids are `context-change/<rule>`; findings use `repo/context-change/<rule>`. Angular
+ * templates get the same two rules from a repo-wide pass (`angular.ts`), since their handlers live
+ * in the component class, in another file.
  */
 
 type Which = 'on-input' | 'on-focus';
@@ -129,11 +131,17 @@ const DOES: Record<ContextChangeKind, string> = {
  * The lint messages end with ``Change: <kind>, `<code>`.`` so the rule map can put the change and
  * the code that starts it into the finding's evidence (`contextChangeParts`).
  */
-function messageOf(hit: Hit): string {
-  const subject =
-    hit.rule === 'on-input' ? `Changing this ${hit.what}` : `Focusing this ${hit.what}`;
-  return `${subject} runs ${hit.event} code that ${DOES[hit.action.kind]}. Change: ${hit.action.kind}, \`${hit.action.code}\`.`;
+export function contextChangeMessage(
+  rule: 'on-input' | 'on-focus',
+  what: string,
+  event: string,
+  action: ContextChangeAction,
+): string {
+  const subject = rule === 'on-input' ? `Changing this ${what}` : `Focusing this ${what}`;
+  return `${subject} runs ${event} code that ${DOES[action.kind]}. Change: ${action.kind}, \`${action.code}\`.`;
 }
+
+const messageOf = (hit: Hit) => contextChangeMessage(hit.rule, hit.what, hit.event, hit.action);
 
 function ruleFor(which: Which, description: string): Rule.RuleModule {
   return {

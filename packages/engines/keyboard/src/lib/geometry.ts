@@ -94,12 +94,9 @@ export function isBackwardJump(
   next: StopGeometry,
   options: BackwardJumpOptions = {},
 ): boolean {
-  if (prev.visible === false || next.visible === false) return false;
-  if (prev.fixed || next.fixed) return false;
-  if ((prev.region ?? '') !== (next.region ?? '')) return false;
+  if (!comparable(prev, next)) return false;
   const a = prev.rect;
   const b = next.rect;
-  if (a.width <= 0 || a.height <= 0 || b.width <= 0 || b.height <= 0) return false;
   const prevRtl = prev.rtl ?? options.rtl ?? false;
   const nextRtl = next.rtl ?? options.rtl ?? false;
   const rtl = nextRtl;
@@ -112,8 +109,66 @@ export function isBackwardJump(
   }
   if (centerY(b) > centerY(a)) return false; // moved down: forward
   // Moved up. A column wrap lands entirely after the previous box in the reading direction.
-  const columnWrap = rtl ? b.x + b.width <= a.x + threshold : b.x >= a.x + a.width - threshold;
-  return !columnWrap;
+  return !isColumnWrap(prev, next, options);
+}
+
+/** Both stops have a visible box in the same layout region and neither is fixed. */
+function comparable(a: StopGeometry, b: StopGeometry): boolean {
+  if (a.visible === false || b.visible === false) return false;
+  if (a.fixed || b.fixed) return false;
+  if ((a.region ?? '') !== (b.region ?? '')) return false;
+  return a.rect.width > 0 && a.rect.height > 0 && b.rect.width > 0 && b.rect.height > 0;
+}
+
+/** `box` lies entirely before `ref` on its row, in the reading direction (within `threshold`). */
+function entirelyBefore(box: Rect, ref: Rect, rtl: boolean, threshold: number): boolean {
+  return rtl ? box.x >= ref.x + ref.width - threshold : box.x + box.width <= ref.x + threshold;
+}
+
+/**
+ * True when focus moves up a row to a box that lies entirely after the previous one in the
+ * reading direction: the top of the next column in a two-column form. `isBackwardJump` lets it
+ * pass. Pure.
+ */
+export function isColumnWrap(
+  prev: StopGeometry,
+  next: StopGeometry,
+  options: BackwardJumpOptions = {},
+): boolean {
+  if (!comparable(prev, next)) return false;
+  const a = prev.rect;
+  const b = next.rect;
+  if (sameRow(a, b) || centerY(b) > centerY(a)) return false;
+  const rtl = next.rtl ?? options.rtl ?? false;
+  return entirelyBefore(a, b, rtl, options.horizontalThreshold ?? 8);
+}
+
+/**
+ * For a column wrap to `stops[i]` (`isColumnWrap`), the index of the stop that started the row it
+ * wraps back to, or null. That is the latest stop before the previous one that shares the row of
+ * `stops[i]` and lies before it in the reading direction, with every stop after it lower on the
+ * page. Like the W3C "Before and After" survey (#196): Mrs. (row 1), then eMail (row 2), then back
+ * up to Name, drawn to the right of Mrs. on row 1. A real two-column form has the same shape, so
+ * the caller decides with the page's structure (`classifyColumnRevisit`). Pure.
+ */
+export function columnRevisitStart(
+  stops: readonly StopGeometry[],
+  i: number,
+  options: BackwardJumpOptions = {},
+): number | null {
+  const prev = stops[i - 1];
+  const next = stops[i];
+  if (!prev || !next || !isColumnWrap(prev, next, options)) return null;
+  const rtl = next.rtl ?? options.rtl ?? false;
+  for (let j = i - 2; j >= 0; j--) {
+    const s = stops[j] as StopGeometry;
+    if (!comparable(s, next)) return null;
+    if (sameRow(s.rect, next.rect)) {
+      return entirelyBefore(s.rect, next.rect, rtl, options.horizontalThreshold ?? 8) ? j : null;
+    }
+    if (centerY(s.rect) < centerY(next.rect)) return null; // came from above the row: no revisit
+  }
+  return null;
 }
 
 /**

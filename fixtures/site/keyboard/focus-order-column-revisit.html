@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Newsletter sign-up: Tab goes down the left column before the name beside the title</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      table.layout { table-layout: fixed; width: 100%; max-width: 640px; border-collapse: collapse; }
+      table.layout td { vertical-align: top; padding: 0 8px 0 0; }
+      .row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 48px; }
+      .choices { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+      .choices label { display: inline-flex; align-items: center; gap: 4px; }
+      input[type='text'], input[type='email'] { width: 12rem; max-width: 100%; box-sizing: border-box; font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Newsletter sign-up</h1>
+      <p>Get the parks newsletter once a month.</p>
+      <!-- Seeded barrier (F85 as the W3C "Before and After" survey logs it, 2.4.3): the layout table
+           has one row with two cells. The left cell holds Title and, below it, Email; the right cell
+           holds Name and, below it, Confirm email. On screen the form reads in rows (Title and Name,
+           then Email and Confirm email), but Tab follows the cells: Title, Email, then back up to
+           Name beside Title, then Confirm email. -->
+      <form action="#">
+        <table class="layout" role="presentation">
+          <tr>
+            <td>
+              <div class="row">
+                <span id="title-label">Title:</span>
+                <div class="choices" role="radiogroup" aria-labelledby="title-label">
+                  <label><input type="radio" name="title" id="title-mr" value="mr" /> Mr</label>
+                  <label><input type="radio" name="title" id="title-ms" value="ms" /> Ms</label>
+                </div>
+              </div>
+              <div class="row">
+                <label for="email">Email:</label>
+                <input type="email" id="email" name="email" autocomplete="email" />
+              </div>
+            </td>
+            <td>
+              <div class="row">
+                <label for="name">Name:</label>
+                <input type="text" id="name" name="name" autocomplete="name" />
+              </div>
+              <div class="row">
+                <label for="confirm-email">Confirm email:</label>
+                <input type="email" id="confirm-email" name="confirm-email" autocomplete="email" />
+              </div>
+            </td>
+          </tr>
+        </table>
+        <p><button type="submit">Sign up</button></p>
+      </form>
+    </main>
+  </body>
+</html>

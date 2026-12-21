@@ -144,5 +144,16 @@ export const ITEM_ROLES: Readonly<Record<string, readonly string[]>> = {
   radiogroup: ['radio'],
 };
 
+/** The roles a combobox popup may have (ARIA 1.2 combobox: listbox, tree, grid or dialog). */
+export const COMBOBOX_POPUP_ROLES: readonly string[] = ['listbox', 'tree', 'grid', 'dialog'];
+
+/** The role a tab's aria-controls should point at (ARIA 1.2 tab and tabpanel). */
+export const TAB_PANEL_ROLE = 'tabpanel';
+
+/** The popup roles an aria-haspopup value announces ("menu" -> menu; "dialog" -> dialog, alertdialog). */
+export function popupRolesFor(value: string): string[] {
+  return Object.keys(POPUP_ROLES).filter((role) => POPUP_ROLES[role] === value);
+}
+
 /** Roles that may point aria-activedescendant into a popup they control (ARIA 1.2). */
 export const CONTROLLING_ROLES: ReadonlySet<string> = new Set(['combobox', 'textbox', 'searchbox']);

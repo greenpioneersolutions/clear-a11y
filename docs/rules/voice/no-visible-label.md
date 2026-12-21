@@ -18,6 +18,12 @@ Names that use a conventional icon word are not reported, because people say tho
 
 Controls with no accessible name are left to axe-core's `button-name` and `link-name`.
 
+Text a voice user can read and say is not an icon, even when it is one character or a picture:
+
+- **A digit**, such as a page number ("click 2") or a calendar day.
+- **A letter the name says**, such as the "B" link of an A to Z index named "B". A letter the name doesn't say (an "i" named "Pricing details") reads as a symbol, so it is still asked about.
+- **A picture shaped like a line of words**: the control's only content is one image at least twice as wide as tall, 12 to 100 CSS px tall and at least 40 px wide, such as a "Submit" image button, a navigation link drawn as a graphic, or a logo. Icons are about square. The person reads the words in the picture and says them. Whether the name matches those words is a 2.5.3 question (`voice/no-match` and `at/label-in-name` when the words are known), and whether the words should be real text is a 1.4.5 question ([`at/image-of-text`](../at/image-of-text.md)). The engine reads the picture's shape, not its pixels, so a wide picture with no words in it (a decorative strip) is not asked about either.
+
 A control hidden as a whole until it takes focus, such as a skip link moved above the page or clipped by its own `clip`, is not icon-only: it shows its text once it is on screen, and that text is its label.
 
 The browser's own controls inside native elements (the buttons of `<video controls>`, the picker button of a date or time input) are not reported: they live in the browser's own shadow root, so the page can't change them.
@@ -49,4 +55,6 @@ Show a short text label next to the icon and let it be the accessible name:
 
 - Barrier: [`fixtures/site/voice/no-visible-label.html`](../../../fixtures/site/voice/no-visible-label.html)
 - Correct pattern (a labelled icon, a conventional icon, a skip link hidden until it takes focus): [`fixtures/site/voice/no-visible-label-ok.html`](../../../fixtures/site/voice/no-visible-label-ok.html)
+- Correct pattern (an A to Z index of single-letter links, and page numbers): [`fixtures/site/voice/no-visible-label-letters-ok.html`](../../../fixtures/site/voice/no-visible-label-letters-ok.html)
+- Correct pattern (logo links whose pictures show their names): [`fixtures/site/voice/no-visible-label-pictures-ok.html`](../../../fixtures/site/voice/no-visible-label-pictures-ok.html)
 - Correct pattern (native date and time inputs): [`fixtures/site/at/native-date-time-inputs-ok.html`](../../../fixtures/site/at/native-date-time-inputs-ok.html)

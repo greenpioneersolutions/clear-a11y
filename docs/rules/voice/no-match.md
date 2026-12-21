@@ -92,5 +92,7 @@ For a menu item, leave the shortcut out of the name and give it in `aria-keyshor
 - Barrier (a placeholder the name leaves out, `needs-review`): [`fixtures/site/voice/no-match-placeholder.html`](../../../fixtures/site/voice/no-match-placeholder.html)
 - Correct pattern (text beside fields, a heading above one, a placeholder in the name): [`fixtures/site/voice/no-match-unwired-ok.html`](../../../fixtures/site/voice/no-match-unwired-ok.html)
 - Correct pattern (menu items that show a keyboard shortcut): [`fixtures/site/voice/no-match-menu-shortcut-ok.html`](../../../fixtures/site/voice/no-match-menu-shortcut-ok.html)
+- Correct pattern (links named by their words, one with a file type added after them): [`fixtures/site/voice/no-match-url-name-ok.html`](../../../fixtures/site/voice/no-match-url-name-ok.html)
+- Correct pattern (a field named by its `<label>`, and an `aria-label` that starts with the label): [`fixtures/site/voice/no-match-field-label-ok.html`](../../../fixtures/site/voice/no-match-field-label-ok.html)
 - Correct pattern (Japanese, Chinese and Thai labels inside longer names): [`fixtures/site/voice/no-match-cjk-ok.html`](../../../fixtures/site/voice/no-match-cjk-ok.html)
 - Barrier (a Thai label the name leaves out): [`fixtures/site/voice/no-match-thai.html`](../../../fixtures/site/voice/no-match-thai.html)

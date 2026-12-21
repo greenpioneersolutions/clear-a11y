@@ -6,6 +6,7 @@ import {
   newOverlaps,
   overlappingPairs,
   overlaps,
+  textBoxesOverlap,
   type TextBox,
 } from './geometry.js';
 
@@ -51,6 +52,29 @@ describe('geometry', () => {
   });
 
   describe('text overlap', () => {
+    it('counts side-by-side text that runs into other text along the line', () => {
+      // A word that no longer fits its box runs 10px into the next word on the same line.
+      expect(textBoxesOverlap(box(0, 0, 80, 38), box(70, 0, 100, 38))).toBe(true);
+    });
+
+    it('counts stacked lines whose boxes overlap past the empty band above the letters', () => {
+      // A heading's 46px line box spills 18px into the paragraph's 38px line box.
+      expect(textBoxesOverlap(box(0, 0, 200, 46), box(0, 28, 200, 38))).toBe(true);
+    });
+
+    it('ignores stacked lines whose boxes only share the band above the letters (#198)', () => {
+      // Table rows at `font: 24px/24px` with 1px cell padding: each 28px content area reaches
+      // 2-3px into the next row's, above its tallest letters.
+      expect(textBoxesOverlap(box(0, 0, 120, 28), box(0, 26, 120, 28))).toBe(false);
+      expect(textBoxesOverlap(box(0, 0, 120, 28), box(0, 25, 120, 28))).toBe(false);
+      expect(overlaps(box(0, 0, 120, 28), box(0, 25, 120, 28))).toBe(true);
+    });
+
+    it('needs more than 2px in both directions, however short the boxes', () => {
+      expect(textBoxesOverlap(box(0, 0, 10, 4), box(0, 2, 10, 4))).toBe(false);
+      expect(textBoxesOverlap(box(0, 0, 10, 40), box(8, 0, 10, 40))).toBe(false);
+    });
+
     const tb = (
       id: number,
       rects: ReturnType<typeof box>[],

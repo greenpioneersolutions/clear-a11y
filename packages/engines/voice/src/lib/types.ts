@@ -27,6 +27,11 @@ export interface VoiceControl extends SpeechTarget {
   otherLabels?: string[];
   /** The control's language (the nearest `lang`), for splitting words of scripts without spaces. */
   lang?: string;
+  /**
+   * For a button or link: the rendered size (CSS px) of the one image that is its content (an
+   * `<img>`, or the `<input type="image">` itself). Its shape says whether it shows words.
+   */
+  picture?: { width: number; height: number };
   /** Resolved link destination, for links. */
   href?: string;
   tag: string;

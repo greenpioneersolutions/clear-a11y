@@ -69,7 +69,7 @@ export async function runStructureChecks(ctx: PageContext): Promise<Finding[]> {
     const h = window.__clearA11y!;
     const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
     const SKIP =
-      'h1, h2, h3, h4, h5, h6, [role=heading], label, legend, caption, figcaption, table, [role=table], [role=grid], ul, ol, dl, menu, [role=list], [role=listitem], button, a, summary, select, textarea, pre, code, nav, header, footer, [role=navigation], [role=banner], [role=contentinfo], [role=button], [role=link], [role=tab], [role=menuitem], [role=option], [aria-hidden=true], [inert], script, style, template, noscript';
+      'h1, h2, h3, h4, h5, h6, [role=heading], label, legend, caption, figcaption, [role=table], [role=grid], [role=treegrid], ul, ol, dl, menu, [role=list], [role=listitem], button, a, summary, select, textarea, pre, code, nav, header, footer, [role=navigation], [role=banner], [role=contentinfo], [role=button], [role=link], [role=tab], [role=menuitem], [role=option], [aria-hidden=true], [inert], script, style, template, noscript';
     const INTERACTIVE =
       'a[href], button, input, select, textarea, [tabindex], [role=link], [role=button]';
     /** Form controls and groups of them: text they name through aria-labelledby is a form label. */
@@ -83,6 +83,31 @@ export async function runStructureChecks(ctx: PageContext): Promise<Finding[]> {
     const isBlock = (el: Element) => {
       const d = getComputedStyle(el).display;
       return d !== 'none' && d !== 'contents' && !d.startsWith('inline');
+    };
+    /** Table cells: the table rules read them. Text in a block inside a layout table's cell is read. */
+    const CELL = 'td, th, [role=cell], [role=gridcell], [role=rowheader], [role=columnheader]';
+    /** The tables around an element, innermost first, and what their markup says. */
+    const tablesOf = (el: Element) => {
+      const out: Array<{ presentation: boolean; dataRole: boolean; headers: boolean }> = [];
+      for (
+        let t = el.closest('table');
+        t && out.length < 10;
+        t = t.parentElement?.closest('table') ?? null
+      ) {
+        const role = t.getAttribute('role') ?? '';
+        out.push({
+          presentation: /^\s*(presentation|none)\b/.test(role),
+          dataRole: /^\s*(table|grid|treegrid)\b/.test(role),
+          headers:
+            !!t.tHead ||
+            !!clean(t.caption?.textContent) ||
+            !!clean(t.getAttribute('summary')) ||
+            Array.from(t.rows).some((r) =>
+              Array.from(r.cells).some((c) => c.tagName === 'TH' || c.hasAttribute('scope')),
+            ),
+        });
+      }
+      return out;
     };
     /** Text style of an element: lightest weight and smallest size over its visible text nodes. */
     const styleOf = (el: Element) => {
@@ -137,7 +162,7 @@ export async function runStructureChecks(ctx: PageContext): Promise<Finding[]> {
     const out: RawFakeHeading[] = [];
     for (let i = 0; i < leaves.length && out.length < 50; i++) {
       const el = leaves[i]!;
-      if (el.closest(SKIP)) continue;
+      if (el.closest(SKIP) || el.matches(CELL)) continue;
       // Moved off screen or shrunk to a pixel (skip-link targets, screen-reader-only text).
       const r = el.getBoundingClientRect();
       if (r.width < 4 || r.height < 4 || r.right + scrollX <= 0 || r.bottom + scrollY <= 0)
@@ -166,6 +191,8 @@ export async function runStructureChecks(ctx: PageContext): Promise<Finding[]> {
         ...own,
         interactive: !!el.querySelector(INTERACTIVE) || el.matches(INTERACTIVE),
         labelsControl: labelsControl(el),
+        inCell: el.matches(CELL),
+        tables: tablesOf(el),
         bodySize,
         next,
       });

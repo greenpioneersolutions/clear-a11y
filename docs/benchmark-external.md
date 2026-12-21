@@ -166,6 +166,15 @@ Sometimes a source lists a barrier that WCAG itself accepts as met. We don't cha
 
 - **GDS "Placeholder no label"** (`tests/forms-placeholder-no-label.html`). The search field has only a placeholder, but it sits next to a submit button labelled "Search". [Technique G167: Using an adjacent button to label the purpose of a field](https://www.w3.org/WAI/WCAG22/Techniques/general/G167) is a sufficient technique for [3.3.2 Labels or Instructions](https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html), so `at/placeholder-only-label` deliberately doesn't report a single field shown next to a button that names its purpose. GDS lists the page as a failure. Reason recorded: "G167: the adjacent Search button labels the field".
 
+### Rows that can't be matched offline: W3C BAD 1.4.1 on Tickets and Survey
+
+Two of the eight 1.4.1 rows can't be matched by any engine against the mirrored pages, so they stay in the misses (#200):
+
+- **Tickets** (`w3c-bad/before-tickets/1.4.1`). BAD's report fails 1.4.1 and cites only [F73](https://www.w3.org/WAI/WCAG22/Techniques/failures/F73) (links not visually evident without colour vision). Neither the report nor BAD's annotated Tickets page names an element, and the mirrored page has no link in a block of text that relies on colour: its navigation links are images, and its only text links, in the copyright line at the bottom, keep the browser's underline. With nothing on the page to find, no 1.4.1 finding can match the row.
+- **Survey** (`w3c-bad/before-survey/1.4.1`). The report cites F73, as on Tickets, and [F81](https://www.w3.org/WAI/WCAG22/Techniques/failures/F81) (required or error fields identified only by colour). The F81 barrier is on the page W3C's server returns when the survey is sent with questions unanswered ("Citylights Survey - Submission Failed"): the unanswered questions' headings are wrapped in `<font color="red">` and nothing else marks them. The form posts to `survey.php` on w3.org. The offline mirror has no server, so submitting the form leads to a page the mirror doesn't have, and the states engine never sees the error page. The survey page as it first loads marks no field by colour.
+
+The Home and News rows are F73 on links whose underline is removed (Home's "Read More..." links, the links in News's main column), which `visual/link-color-only` reads; the last run matched both.
+
 ## Noise on passing pages
 
 The 340 passing pages (ACT passed examples and the four BAD "after" pages) drew 119 findings: 99 `needs-review`, 16 `likely` and 4 `violation` (those 4 are in the table above).

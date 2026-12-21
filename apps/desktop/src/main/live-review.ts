@@ -53,14 +53,17 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 /** What carrying verdicts forward did, for the progress line. Empty when nothing was carried. */
 export function carryMessage(summary: CarrySummary | undefined): string {
-  if (!summary || (!summary.carried && !summary.askedAgain)) return '';
+  if (!summary || (!summary.carried && !summary.askedAgain && !summary.groups)) return '';
   const carried = summary.carried
     ? `${plural(summary.carried, 'verdict')} carried from an earlier review of these pages: nothing ${summary.carried === 1 ? 'it depends' : 'they depend'} on has changed. Go back with Previous in the review window to see or change ${summary.carried === 1 ? 'it' : 'them'}.`
+    : '';
+  const groups = summary.groups
+    ? `${plural(summary.groups, 'group answer')} carried for problems repeated across pages, filling in ${plural(summary.groupApplied, 'more verdict')}. Use Ask the group again on the group's item to undo one.`
     : '';
   const again = summary.askedAgain
     ? `${plural(summary.askedAgain, 'question')} asked again because the evidence changed; the earlier verdict is shown with each.`
     : '';
-  return [carried, again].filter(Boolean).join(' ');
+  return [carried, groups, again].filter(Boolean).join(' ');
 }
 
 /**

@@ -7,7 +7,7 @@ import { contextChangeParts } from './context-change/plugin.js';
 import { imageOfTextParts } from './images-of-text/plugin.js';
 import { expectedToken } from './input-purpose/plugin.js';
 import { suggestedLang, writtenLang } from './page-language/html-lang.js';
-import { hardCodedParts } from './page-language/message.js';
+import { hardCodedFramework, hardCodedParts } from './page-language/message.js';
 
 /** Lint plugins we run. The key is the plugin prefix used in lint rule ids. */
 export const LINT_PLUGINS = [
@@ -231,6 +231,11 @@ const htmlLangHardCoded: RepoRuleEntry = {
     'The app is set up for several languages, but this file writes one fixed lang for the page, and the scan found no code that changes it. When you switch the app to another of its languages, does the lang attribute on <html> change to match?',
   fixFor: (ctx) => {
     const { where, lang } = hardCodedParts(ctx.lintMessage);
+    const framework = hardCodedFramework(ctx.lintMessage);
+    if (framework === 'sveltekit')
+      return `Write lang="%lang%" in src/app.html instead of lang="${lang ?? 'en'}", and fill it in from the request's locale in src/hooks.server.ts: resolve(event, { transformPageChunk: ({ html }) => html.replace('%lang%', locale) }).`;
+    if (framework === 'astro')
+      return `Replace lang="${lang ?? 'en'}" with the page's locale, for example <html lang={Astro.currentLocale}> with Astro's i18n routing, or pass the locale to the layout as a prop.`;
     if (where === '<Html>')
       return `Remove lang="${lang ?? 'en'}" from <Html> in pages/_document: with i18n in next.config, Next.js sets lang from the active locale, but a lang you pass yourself wins.`;
     if (where === 'htmlAttrs')

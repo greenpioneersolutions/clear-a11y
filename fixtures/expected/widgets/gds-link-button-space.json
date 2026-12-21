@@ -1,0 +1,15 @@
+{
+  "page": "widgets/gds-link-button-space.html",
+  "title": "Checkout: a link with role=button that Space does not follow",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "widgets/gds-link-button-space#1",
+      "wcag": ["2.1.1", "4.1.2"],
+      "selector": "#continue",
+      "layer": "widgets",
+      "description": "Seeded copy of the GDS audit row \"Keyboard Access: Link with a role=button does not work with space bar\": Continue to delivery is a link with role=\"button\", so screen readers announce a button, but Space does nothing (only Enter follows the link).",
+      "ruleId": "widgets/custom-control-keyboard"
+    }
+  ]
+}

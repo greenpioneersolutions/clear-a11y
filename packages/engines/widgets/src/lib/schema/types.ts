@@ -50,3 +50,28 @@ export type SchemaProblemKind =
   | 'activedescendant-outside'
   | 'activedescendant-role'
   | 'tab-controls-not-tabpanel';
+
+/**
+ * One relationship a widget pattern's parts must have, as checked by widgets/widget-relationships:
+ * which attribute, on which element, must point at what. Built from the same role tables the check
+ * uses (roles.ts), and each one carries markup the check is tested against, so the rule list that
+ * `aria_pattern` shows can't drift from what the engine reports.
+ */
+export interface RelationshipRequirement {
+  /** The problem widgets/widget-relationships reports when this relationship is wrong. */
+  kind: SchemaProblemKind;
+  /** The attributes involved, the one that points first ("aria-controls"). */
+  attributes: readonly string[];
+  /** The element that carries them, in words ('role="tab"', 'a button with aria-haspopup="menu"'). */
+  on: string;
+  /** Roles the attribute must point at. Empty when the rule is about where, not which role. */
+  pointsAt: readonly string[];
+  /** What the relationship must point at, in our own words. */
+  expect: string;
+  /** Tier of the finding when the markup proves the relationship wrong. */
+  tier: 'violation' | 'likely';
+  /** Minimal markup with the relationship right: the check reports nothing. */
+  example: string;
+  /** Minimal markup with the relationship wrong: the check reports `kind` at `tier`. */
+  counterexample: string;
+}

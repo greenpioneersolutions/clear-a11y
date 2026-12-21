@@ -60,6 +60,8 @@ export interface ControlFacts {
   tag: string;
   /** The nearest `lang` ('' when there is none). */
   lang?: string;
+  /** See `VoiceControl.picture`. */
+  picture?: { width: number; height: number };
 }
 
 /** A place the visible label of a control may come from, with its rendered text. */
@@ -187,7 +189,16 @@ function controlFacts(this: Element): RawControlFacts | null {
   );
   if (!isField) {
     candidates.push({ source: 'content', pieces: h.labelPieces(el, { whenShown: true }) });
-    return facts();
+    // The one picture that is the control's content, for its shape (a picture of words is wide).
+    const pictures = el.matches('input[type=image]')
+      ? [el]
+      : Array.from(el.querySelectorAll('img')).filter(shown).slice(0, 2);
+    const out = facts();
+    if (pictures.length === 1) {
+      const b = pictures[0]!.getBoundingClientRect();
+      out.picture = { width: Math.round(b.width), height: Math.round(b.height) };
+    }
+    return out;
   }
 
   if (el.labels && el.labels.length > 0) {
@@ -528,6 +539,7 @@ export async function readControls(
       ...(f.labelAmbiguous !== undefined ? { labelAmbiguous: f.labelAmbiguous } : {}),
       ...(f.otherLabels ? { otherLabels: f.otherLabels } : {}),
       ...(f.lang ? { lang: f.lang } : {}),
+      ...(f.picture ? { picture: f.picture } : {}),
       ...(f.href ? { href: f.href } : {}),
       tag: f.tag,
     });

@@ -1,5 +1,6 @@
 import type { RuleMeta, Tier } from '@clear-a11y/core';
 import { opaque } from '../lib/color-cues.js';
+import { linesTellApart, type CanvasStroke } from '../lib/canvas-strokes.js';
 import { grayscaleTest, type GrayscaleTest } from '../lib/grayscale.js';
 
 export const chartColorOnlyRule: RuleMeta = {
@@ -9,7 +10,7 @@ export const chartColorOnlyRule: RuleMeta = {
   tier: 'likely',
   title: 'Chart series told apart only by colour',
   description:
-    'A chart draws two or more series (lines, bars, points or slices) that look the same except for their colour: same shape, same line style, same markers, no pattern and no label on the series. In grayscale their colours look alike (under 3:1 apart), and a legend, if there is one, keys them only by coloured swatches. People who cannot tell the colours apart cannot tell which series is which. SVG charts and bar charts built from HTML elements are read from their markup; charts drawn on a canvas are read from their pixels and always left to a person.',
+    'A chart draws two or more series (lines, bars, points or slices) that look the same except for their colour: same shape, same line style, same markers, no pattern and no label on the series. In grayscale their colours look alike (under 3:1 apart), and a legend, if there is one, keys them only by coloured swatches. People who cannot tell the colours apart cannot tell which series is which. SVG charts and bar charts built from HTML elements are read from their markup; charts drawn on a canvas are read from their pixels and the line styles the page drew with, and always left to a person.',
   fix: 'Give each series a cue besides colour (WCAG technique G111): a different line style (solid, dashed, dotted), a different marker shape on the points, or a pattern fill on bars and slices, and use the same cue in the legend. Or label each series directly, at the end of its line or on its bars. Colours 3:1 or more apart in lightness also count as a cue.',
 };
 
@@ -159,6 +160,11 @@ export interface CanvasChartInput {
   table: boolean;
   /** The canvas's name, class, id or caption says it is a chart. */
   chartLike: boolean;
+  /**
+   * The line styles the page stroked on the canvas (see `installCanvasStrokeRecorder`), when they
+   * were recorded. Absent: line styles are unknown.
+   */
+  strokes?: CanvasStroke[];
 }
 
 export interface CanvasChartHit {
@@ -169,6 +175,12 @@ export interface CanvasChartHit {
   legend: 'swatch-only' | 'none';
   keys: string[];
   table: boolean;
+  /**
+   * What the recorded strokes say about the line styles of those colours: `same` when the page
+   * stroked them with the same dash pattern and width, `unknown` when it wasn't recorded or the
+   * colours weren't stroked (bars, areas).
+   */
+  lineStyles: 'same' | 'unknown';
 }
 
 /** More colours than this on one canvas is a picture, a heat map or a gradient, not series. */
@@ -184,13 +196,19 @@ const MAX_CANVAS_COLORS = 8;
  * - there is no such legend and the canvas says it is a chart (its name, class, id or caption).
  *
  * Not reported when the legend's keys for those colours differ in shape or line style: the legend
- * shows a cue besides colour, and the chart most likely draws it too.
+ * shows a cue besides colour, and the chart most likely draws it too. Not reported either when the
+ * recorded strokes (`strokes`) show that every pair of look-alike colours was drawn with different
+ * line styles (solid and dashed, or one line at least twice as wide): G111's cue besides colour,
+ * drawn on the canvas itself.
  */
 export function detectCanvasChartColorOnly(input: CanvasChartInput): CanvasChartHit | undefined {
   if (input.colors.length < 2 || input.colors.length > MAX_CANVAS_COLORS) return undefined;
   const test = grayscaleTest(input.colors);
   if (!test || test.survives) return undefined;
-  const colors = [...new Set(test.collapsed.flatMap((p) => [p.a, p.b]))];
+  const strokes = input.strokes ?? [];
+  const pairs = test.collapsed.filter((p) => !linesTellApart(p.a, p.b, strokes, sameColor));
+  if (pairs.length === 0) return undefined;
+  const colors = [...new Set(pairs.flatMap((p) => [p.a, p.b]))];
   const matched = colors.flatMap((c) => {
     const key = input.legend.find((k) => sameColor(k.color, c));
     return key ? [key] : [];
@@ -201,9 +219,13 @@ export function detectCanvasChartColorOnly(input: CanvasChartInput): CanvasChart
   return {
     tier: 'needs-review',
     colors,
-    grayscale: test,
+    // Only the pairs no line style tells apart.
+    grayscale: { ...test, collapsed: pairs },
     legend,
     keys: legend === 'swatch-only' ? matched.map((k) => k.text) : [],
     table: input.table,
+    lineStyles: colors.every((c) => strokes.some((st) => st.color && sameColor(st.color, c)))
+      ? 'same'
+      : 'unknown',
   };
 }

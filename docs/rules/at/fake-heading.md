@@ -20,7 +20,9 @@ A short line of text that looks like a heading but is a `<div>`, `<p>` or `<span
 - it doesn't end like a sentence or a form label (`.` `,` `;` `:` `!`), and holds no link, button or field;
 - it isn't mostly digits, and isn't an amount with a currency (`12 euros a month`, `From $9`): a phone number or a price shown large is not a section title;
 - it doesn't label a form control or a group of them through `aria-labelledby` (the label of a custom combobox, the legend of an ARIA radio group): that is a form label;
-- it isn't already a heading, a label, a legend, a caption, a list item, a table cell, or inside navigation, a page header or a page footer.
+- it isn't already a heading, a label, a legend, a caption, a list item, a table cell, or inside a data table, navigation, a page header or a page footer.
+
+A paragraph or `<div>` inside a table used only for layout is checked like any other text: older sites lay out the whole page in tables, and their headings are often styled paragraphs (`<p class="headline">` on the W3C Before and After Demonstration pages). A table counts as layout when it has `role="presentation"` (or `none`), or none of a data table's markup: no table or grid role, no `<th>` or `scope`, no `<thead>`, caption or summary.
 
 Up to 10 per page. Navigation, page headers and footers aren't read, and the check stops after the first 3,000 other elements on very large pages.
 

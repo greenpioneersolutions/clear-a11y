@@ -360,6 +360,7 @@ export function collectColorCandidates(args: {
         control.hasAttribute('required') || control.getAttribute('aria-required') === 'true',
       invalid: control.getAttribute('aria-invalid') === 'true',
       text: clean([label.innerText, ...pseudo, ...hints].join(' ')).slice(0, 300),
+      lang: (label.closest('[lang]')?.getAttribute('lang') ?? '').trim(),
       style: readStyle(label),
       html: H.snippet(label),
     });

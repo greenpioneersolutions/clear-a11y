@@ -271,6 +271,88 @@ describe('states/chart-color-only', () => {
       ).toBeUndefined();
     });
 
+    describe('line styles the page stroked (#200)', () => {
+      const stroke = (color: string, dash: number[] = [], width = 3) => ({ color, dash, width });
+      const axis = stroke('rgb(68, 68, 68)', [], 1);
+
+      it('leaves a canvas alone when a dashed line sits next to a solid one (G111)', () => {
+        expect(
+          detectCanvasChartColorOnly(
+            canvas({
+              colors: [RED, GREEN],
+              legend: [swatch(RED, 'Search'), swatch(GREEN, 'Social')],
+              strokes: [axis, stroke(RED), stroke(GREEN, [8, 4])],
+            }),
+          ),
+        ).toBeUndefined();
+      });
+
+      it('leaves a canvas alone when one line is at least twice as wide', () => {
+        expect(
+          detectCanvasChartColorOnly(
+            canvas({
+              colors: [RED, GREEN],
+              legend: [],
+              chartLike: true,
+              strokes: [stroke(RED, [], 1.5), stroke(GREEN, [], 4)],
+            }),
+          ),
+        ).toBeUndefined();
+      });
+
+      it('matches the stroke colour to the colour the pixels show', () => {
+        expect(
+          detectCanvasChartColorOnly(
+            canvas({
+              colors: ['rgb(201, 31, 29)', 'rgb(1, 121, 2)'],
+              strokes: [stroke(RED), stroke(GREEN, [2, 3])],
+            }),
+          ),
+        ).toBeUndefined();
+      });
+
+      it('still asks when the lines share a line style, and says the page drew them alike', () => {
+        const hit = detectCanvasChartColorOnly(
+          canvas({ strokes: [axis, stroke(RED), stroke(GREEN), stroke(BLUE, [], 4)] }),
+        );
+        expect(hit?.tier).toBe('needs-review');
+        expect(hit?.lineStyles).toBe('same');
+        expect(hit?.colors.sort()).toEqual([BLUE, GREEN, RED].sort());
+      });
+
+      it('asks only about the pairs no line style tells apart', () => {
+        // Red is dashed: red-green and red-blue are told apart, green-blue is not.
+        const hit = detectCanvasChartColorOnly(
+          canvas({ strokes: [stroke(RED, [6, 3]), stroke(GREEN), stroke(BLUE)] }),
+        );
+        expect(hit?.colors.sort()).toEqual([BLUE, GREEN].sort());
+        expect(hit?.grayscale.collapsed).toHaveLength(1);
+      });
+
+      it('does not count a series drawn partly solid and partly dashed as told apart', () => {
+        const hit = detectCanvasChartColorOnly(
+          canvas({
+            colors: [RED, GREEN],
+            legend: [swatch(RED, 'Actual'), swatch(GREEN, 'Plan')],
+            strokes: [stroke(RED), stroke(RED, [4, 4]), stroke(GREEN)],
+          }),
+        );
+        expect(hit).toBeDefined();
+      });
+
+      it('keeps line styles unknown when a colour was never stroked (bars, areas)', () => {
+        const hit = detectCanvasChartColorOnly(
+          canvas({
+            colors: [RED, GREEN],
+            legend: [swatch(RED, 'Search'), swatch(GREEN, 'Social')],
+            strokes: [axis, stroke(RED)],
+          }),
+        );
+        expect(hit?.lineStyles).toBe('unknown');
+        expect(detectCanvasChartColorOnly(canvas())?.lineStyles).toBe('unknown');
+      });
+    });
+
     it('leaves a canvas of one colour or of many colours (a picture or heat map) alone', () => {
       expect(detectCanvasChartColorOnly(canvas({ colors: [RED] }))).toBeUndefined();
       const many = Array.from({ length: 9 }, (_, i) => `rgb(${200 - i * 5}, ${30 + i * 10}, 30)`);

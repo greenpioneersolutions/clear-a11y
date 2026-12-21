@@ -21,16 +21,18 @@ The page's language is set once, in the template or layout that renders `<html>`
 
 Where they look:
 
-- HTML documents: each package's `index.html` (Vite, Vue, Angular), `public/index.html` (Create React App, Vue CLI) and `src/index.html`, and `.html` and `.htm` files in the source folders that are whole documents. They are read as text, never run, in every repo. Fragments, such as an Angular component's template, are skipped.
+- HTML documents: each package's `index.html` (Vite, Vue, Angular), `public/index.html` (Create React App, Vue CLI), `src/index.html` and SvelteKit's `src/app.html` (the shell SvelteKit serves every page in), and `.html` and `.htm` files in the source folders that are whole documents. They are read as text, never run, in every repo. Fragments, such as an Angular component's template, are skipped.
+- Astro layouts: `.astro` files in the source folders whose template has the `<html>` start tag. The frontmatter (the `---` fenced script at the top) is skipped, and the template is read like an HTML document: `lang={Astro.currentLocale}` is computed and left alone. Components without an `<html>` tag are skipped.
 - JSX: `<html>` in a root layout (Next.js App Router `app/layout.tsx`, a server-rendered shell) for invalid values, and `<Html>` from `next/document`. JSX `<html>` with no `lang` or `lang=""` is [`repo/jsx-a11y/html-has-lang`](index.md).
 - Nuxt: `app.head.htmlAttrs.lang` in `nuxt.config` (and Nuxt 2's `head.htmlAttrs.lang`), and `htmlAttrs` in `useHead` and `useServerHead` calls in the app's `.vue` and script files (unhead in a plain Vue app too).
 
 How `html-lang-hard-coded` knows the app is translated, per package:
 
 - Next.js: `i18n.locales` in `next.config.*`.
-- An i18n library in the package's dependencies (next-intl, next-i18next, react-intl, react-i18next, i18next, vue-i18n, @nuxtjs/i18n, ngx-translate, Transloco, Lingui, svelte-i18n, typesafe-i18n) and either a locale list in its code (`locales: [...]` in next-intl's `defineRouting`, Nuxt i18n or Lingui, i18next `supportedLngs`, Transloco `availableLangs`, ngx-translate `addLangs([...])`, the message keys of vue-i18n's `createI18n({ messages })`, or a constant such as `const LOCALES = [...]`), or one message file or folder per language in a `messages`, `locales`, `lang`, `i18n` or `translations` folder (`src/lang/en.json` and `src/lang/ja.json`; `public/locales/en/` and `public/locales/de/`).
+- Astro: `i18n.locales` in `astro.config.*`.
+- An i18n library in the package's dependencies (next-intl, next-i18next, react-intl, react-i18next, i18next, vue-i18n, @nuxtjs/i18n, ngx-translate, Transloco, Lingui, svelte-i18n, sveltekit-i18n, typesafe-i18n, Paraglide, astro-i18next, @astrolicious/i18n) and either a locale list in its code (`locales: [...]` in next-intl's `defineRouting`, Nuxt i18n or Lingui, i18next `supportedLngs`, Transloco `availableLangs`, ngx-translate `addLangs([...])`, the message keys of vue-i18n's `createI18n({ messages })`, or a constant such as `const LOCALES = [...]`), or one message file or folder per language in a `messages`, `locales`, `lang`, `i18n` or `translations` folder (`src/lang/en.json` and `src/lang/ja.json`; `public/locales/en/` and `public/locales/de/`).
 
-It then reports each literal `lang` in the package: JSX `<html lang="en">`, `<Html lang="en">` from `next/document` (a `lang` you pass wins over the one Next.js sets from the active locale), `htmlAttrs: { lang: 'en' }`, and `lang="en"` in the package's `index.html`. It stays quiet when the package sets `lang` from data anywhere (`<html lang={locale}>`, `htmlAttrs: { lang: locale }`, spread props), or sets it while the app runs: `document.documentElement.lang = …`, `setAttribute('lang', …)` on the root element, @nuxtjs/i18n's `useLocaleHead()`, or react-helmet's `htmlAttributes`. Angular apps that use Angular's own i18n (`i18n` or `localize` in `angular.json`) are skipped too: `ng build --localize` writes each locale's `lang`.
+It then reports each literal `lang` in the package: JSX `<html lang="en">`, `<Html lang="en">` from `next/document` (a `lang` you pass wins over the one Next.js sets from the active locale), `htmlAttrs: { lang: 'en' }`, `lang="en"` in the package's `index.html` or SvelteKit `src/app.html`, and `<html lang="en">` in an Astro layout. It stays quiet when the package sets `lang` from data anywhere (`<html lang={locale}>`, `htmlAttrs: { lang: locale }`, `<html lang={Astro.currentLocale}>`, `lang="%lang%"` in `app.html`, spread props), or sets it while the app runs or on the server: `document.documentElement.lang = …` (in scripts and in `.svelte` and `.astro` files), `setAttribute('lang', …)` on the root element, @nuxtjs/i18n's `useLocaleHead()`, react-helmet's `htmlAttributes`, or a SvelteKit hook whose `transformPageChunk` rewrites `lang`. Angular apps that use Angular's own i18n (`i18n` or `localize` in `angular.json`) are skipped too: `ng build --localize` writes each locale's `lang`.
 
 What source can't settle is left alone:
 
@@ -89,7 +91,15 @@ export default defineNuxtConfig({
 });
 ```
 
-For an app in several languages, set `lang` from the active locale. A `html-lang-hard-coded` finding's `fix` is written for where the fixed `lang` is: remove it from `<Html>` so Next.js sets it, use `<html lang={locale}>` in `app/[locale]/layout`, call `useLocaleHead()` in Nuxt, or set `document.documentElement.lang` when a single-page app changes language. `evidence.data` has the fixed `lang`, the `locales` found and the `localeSource` they came from.
+For an app in several languages, set `lang` from the active locale. A `html-lang-hard-coded` finding's `fix` is written for where the fixed `lang` is: remove it from `<Html>` so Next.js sets it, use `<html lang={locale}>` in `app/[locale]/layout`, call `useLocaleHead()` in Nuxt, write `lang="%lang%"` in SvelteKit's `app.html` and fill it in from a hook, use `<html lang={Astro.currentLocale}>` in an Astro layout, or set `document.documentElement.lang` when a single-page app changes language. The message of a SvelteKit or Astro finding ends with a sentence naming the framework, so the fix can name its API. `evidence.data` has the fixed `lang`, the `locales` found and the `localeSource` they came from.
+
+```ts
+// SvelteKit: src/app.html has <html lang="%lang%">; src/hooks.server.ts fills it in
+export const handle: Handle = ({ event, resolve }) =>
+  resolve(event, {
+    transformPageChunk: ({ html }) => html.replace('%lang%', event.locals.locale ?? 'en'),
+  });
+```
 
 ```ts
 // vue-i18n: keep <html lang> in step with the active locale
@@ -118,5 +128,7 @@ More framework examples: see [Set `lang` from the active locale](../at/page-lang
 - Barrier: [`fixtures/repos/i18n-sample/apps/nuxt-shop/nuxt.config.ts`](../../../fixtures/repos/i18n-sample/apps/nuxt-shop/nuxt.config.ts) (Nuxt i18n with `htmlAttrs: { lang: 'en' }`), with its correct pattern [`apps/nuxt-ok/app.vue`](../../../fixtures/repos/i18n-sample/apps/nuxt-ok/app.vue) (`useLocaleHead()`)
 - Barrier: [`fixtures/repos/i18n-sample/apps/nuxt-blog/nuxt.config.ts`](../../../fixtures/repos/i18n-sample/apps/nuxt-blog/nuxt.config.ts) (`lang: 'en_GB'`) and [`layouts/default.vue`](../../../fixtures/repos/i18n-sample/apps/nuxt-blog/layouts/default.vue) (`useHead` with `lang: ''`)
 - Barrier: [`fixtures/repos/i18n-sample/apps/nuxt-docs/nuxt.config.ts`](../../../fixtures/repos/i18n-sample/apps/nuxt-docs/nuxt.config.ts) (no `lang` anywhere)
+- Barrier: [`fixtures/repos/i18n-sample/apps/svelte-intl/src/app.html`](../../../fixtures/repos/i18n-sample/apps/svelte-intl/src/app.html) (`lang="en"` with Paraglide messages in English, German and French), with its correct pattern [`apps/svelte-intl-ok/src/hooks.server.ts`](../../../fixtures/repos/i18n-sample/apps/svelte-intl-ok/src/hooks.server.ts) (`lang="%lang%"`, filled in by `transformPageChunk`)
+- Barrier: [`fixtures/repos/i18n-sample/apps/astro-intl/src/layouts/Base.astro`](../../../fixtures/repos/i18n-sample/apps/astro-intl/src/layouts/Base.astro) (`lang="en"` with three locales in `astro.config.mjs`) and [`Plain.astro`](../../../fixtures/repos/i18n-sample/apps/astro-intl/src/layouts/Plain.astro) (no `lang`), with the correct pattern [`apps/astro-intl-ok/src/layouts/Base.astro`](../../../fixtures/repos/i18n-sample/apps/astro-intl-ok/src/layouts/Base.astro) (`lang={Astro.currentLocale}`)
 
 How the repo layer works and its limits: [Repo scanning](../../repo-scanning.md).

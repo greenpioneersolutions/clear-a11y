@@ -17,8 +17,14 @@ import {
   type LangSetting,
   type LocaleList,
 } from './locales.js';
-import { HARD_CODED_RULE, hardCodedMessage, nuxtMissingMessage } from './message.js';
 import {
+  HARD_CODED_RULE,
+  hardCodedMessage,
+  nuxtMissingMessage,
+  type ShellFramework,
+} from './message.js';
+import {
+  astroTemplate,
   ENTRY_DOCUMENTS,
   findDocumentShell,
   langInputOf,
@@ -39,12 +45,16 @@ import {
  *   `useHead` calls joins the existing `html-lang-empty` and `html-lang-invalid` checks, and a Nuxt
  *   app that sets no `lang` anywhere gets `html-lang-missing`. These stay `likely`: a module or
  *   layer the scan can't see may set `lang`.
+ * - SvelteKit and Astro: the `lang` written in SvelteKit's `src/app.html` (the shell of every page)
+ *   and in Astro layouts (`.astro` files with an `<html>` tag) joins the hard-coded check, and Astro's
+ *   own `i18n.locales` in `astro.config` counts as a locale list.
  *
  * Reads files as text and parses them in memory; never runs repo code.
  */
 
 const NEXT_CONFIG = /^next\.config\.(js|mjs|cjs|ts|mts)$/;
 const NUXT_CONFIG = /^nuxt\.config\.(js|mjs|ts|mts)$/;
+const ASTRO_CONFIG = /^astro\.config\.(js|mjs|cjs|ts|mts)$/;
 
 /** Text that hints a file holds a locale list, so only those files are parsed for one. */
 const LIST_HINTS = ['locales', 'Lngs', 'Langs', 'Locales', 'LOCALES', 'createI18n', 'addLangs'];
@@ -76,6 +86,8 @@ export interface PageLanguageResult {
 type Placed = LangSetting & {
   file: string;
   /** In an HTML document, not JSX. */ document?: boolean;
+  /** A document shell that serves every locale (SvelteKit's app.html, an Astro layout). */
+  framework?: ShellFramework;
 };
 
 const extension = (file: string) => file.slice(file.lastIndexOf('.') + 1).toLowerCase();
@@ -155,11 +167,36 @@ export async function analyzePageLanguageSources(
     let nuxtConfig: { file: string; code: string } | undefined;
 
     for (const file of files) {
+      const ext = extension(file);
+      if (ext === 'svelte' || ext === 'astro') {
+        // Components the script parser can't read: look for runtime setters, and for an Astro
+        // layout's <html lang>.
+        const code = await read(file);
+        if (code === undefined) continue;
+        if (setsLangAtRuntime(code)) runtime = true;
+        if (ext === 'astro') {
+          const template = astroTemplate(code);
+          const shell = findDocumentShell(template);
+          if (!shell?.hasTag) continue;
+          const { lang } = langInputOf(shell);
+          if (lang !== undefined)
+            settings.push({
+              where: '<html>',
+              value: lang,
+              ...positionAt(template, shell.offset),
+              snippet: shell.snippet,
+              file,
+              document: true,
+              framework: 'astro',
+            });
+        }
+        continue;
+      }
       if (!isScript(file)) continue;
       const code = await read(file);
       if (code === undefined) continue;
       const rel = relTo(pkg.dir, file);
-      const config = NEXT_CONFIG.test(rel) || NUXT_CONFIG.test(rel);
+      const config = NEXT_CONFIG.test(rel) || NUXT_CONFIG.test(rel) || ASTRO_CONFIG.test(rel);
       if (NUXT_CONFIG.test(rel) && !nuxtConfig) nuxtConfig = { file, code };
       if (setsLangAtRuntime(code)) runtime = true;
       // Nuxt's <Html lang> component in a template.
@@ -184,6 +221,7 @@ export async function analyzePageLanguageSources(
       if (setsLangAtRuntime(code)) runtime = true;
       const { lang } = langInputOf(shell);
       if (lang === undefined) continue;
+      const kit = relTo(pkg.dir, file) === 'src/app.html' && deps.has('@sveltejs/kit');
       settings.push({
         where: '<html>',
         value: lang,
@@ -191,6 +229,7 @@ export async function analyzePageLanguageSources(
         snippet: shell.snippet,
         file,
         document: true,
+        ...(kit ? { framework: 'sveltekit' as const } : {}),
       });
     }
 
@@ -241,7 +280,7 @@ export async function analyzePageLanguageSources(
         lintRuleId: HARD_CODED_RULE,
         line: s.line,
         column: s.column,
-        message: hardCodedMessage(s.where, s.value, best),
+        message: hardCodedMessage(s.where, s.value, best, s.framework),
         element: elementFor(s),
         snippet: s.snippet,
       });
@@ -291,6 +330,10 @@ const ROOT_FILES = [
   'next-i18next.config.mjs',
   'lingui.config.js',
   'lingui.config.ts',
+  'astro.config.mjs',
+  'astro.config.ts',
+  'astro.config.js',
+  'astro.config.mts',
   ...ENTRY_DOCUMENTS,
 ];
 
@@ -317,7 +360,7 @@ export async function checkPageLanguageSources(
     ]),
   ];
   const listed = await listSourceFiles(root, dirs, {
-    extensions: [...SCRIPT_EXTENSIONS, 'json', 'yml', 'yaml', 'po'],
+    extensions: [...SCRIPT_EXTENSIONS, 'svelte', 'astro', 'json', 'yml', 'yaml', 'po'],
     exclude: config.exclude,
     maxFiles: config.maxFiles,
     // Locale message files are only listed, never read: their size doesn't matter.

@@ -633,6 +633,17 @@ export const ariaPatternOutput = {
   roles: z.array(z.string()),
   apg: z.string(),
   checks: z.array(z.object({ keys: z.array(z.string()), expect: z.string() })),
+  relationships: z.array(
+    z.object({
+      attributes: z.array(z.string()),
+      on: z.string(),
+      pointsAt: z.array(z.string()),
+      expect: z.string(),
+      tier: z.enum(['violation', 'likely']),
+      kind: z.string(),
+      example: z.string(),
+    }),
+  ),
   rules: z.array(
     z.object({ id: z.string(), title: z.string(), tier: z.string(), docUrl: z.string() }),
   ),
