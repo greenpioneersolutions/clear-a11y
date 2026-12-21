@@ -1,0 +1,11 @@
+{
+  "name": "react-intl-app",
+  "private": true,
+  "version": "0.0.0",
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-intl": "^7.1.0",
+    "react-scripts": "5.0.1"
+  }
+}

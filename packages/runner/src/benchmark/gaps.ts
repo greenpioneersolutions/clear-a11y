@@ -26,6 +26,9 @@ export function createGapTally(options: GapTallyOptions = {}): GapTally {
   let pageViews = 0;
   let pageViewsWithGap = 0;
   let pageViewsPartial = 0;
+  let pageViewsPartialRuleOnly = 0;
+  const partialByReason: Partial<Record<IncompletePageReason, number>> = {};
+  const partialByEngine: Record<string, number> = {};
   const rows = new Map<string, BenchmarkGapEntry & { views: BenchmarkGapView[] }>();
 
   return {
@@ -33,13 +36,28 @@ export function createGapTally(options: GapTallyOptions = {}): GapTally {
       scans++;
       for (const page of result.pages) if (!page.error) pageViews += page.states.length;
       const withGap = new Set<string>();
-      const partial = new Set<string>();
+      // Each partial page view with the reasons and engines of its default-engine gaps, and
+      // whether one of them was engine-wide.
+      const partial = new Map<
+        string,
+        { reasons: Set<IncompletePageReason>; engines: Set<string>; engineWide: boolean }
+      >();
       const counted = new Set<string>();
       for (const e of result.incompletePages ?? []) {
         const view = viewKey(e);
         withGap.add(view);
         // Opt-in engines (pdf, ai, persona) don't make a run partial.
-        if (familyOfEngine(e.engine) === undefined) partial.add(view);
+        if (familyOfEngine(e.engine) === undefined) {
+          const p = partial.get(view) ?? {
+            reasons: new Set(),
+            engines: new Set(),
+            engineWide: false,
+          };
+          p.reasons.add(e.reason);
+          p.engines.add(e.engine);
+          if (!e.ruleId) p.engineWide = true;
+          partial.set(view, p);
+        }
         const key = JSON.stringify([view, e.engine, e.reason, e.ruleId ?? '']);
         if (counted.has(key)) continue;
         counted.add(key);
@@ -61,6 +79,11 @@ export function createGapTally(options: GapTallyOptions = {}): GapTally {
       pageViewsWithGap += withGap.size;
       pageViewsPartial += partial.size;
       if (partial.size) scansPartial++;
+      for (const p of partial.values()) {
+        for (const r of p.reasons) partialByReason[r] = (partialByReason[r] ?? 0) + 1;
+        for (const en of p.engines) partialByEngine[en] = (partialByEngine[en] ?? 0) + 1;
+        if (!p.engineWide) pageViewsPartialRuleOnly++;
+      }
     },
     summary() {
       return {
@@ -69,10 +92,31 @@ export function createGapTally(options: GapTallyOptions = {}): GapTally {
         pageViews,
         pageViewsWithGap,
         pageViewsPartial,
+        partialByReason: sortCounts(partialByReason),
+        partialByEngine: sortCounts(partialByEngine),
+        pageViewsPartialRuleOnly,
         entries: sortEntries([...rows.values()]),
       };
     },
   };
+}
+
+/** A count map with the biggest count first, then by key, so reports and JSON are stable. */
+function sortCounts<T extends Partial<Record<string, number>>>(m: T): T {
+  return Object.fromEntries(
+    Object.entries(m).sort(([a, x = 0], [b, y = 0]) => y - x || a.localeCompare(b)),
+  ) as T;
+}
+
+/** Adds up count maps; undefined when every part lacks the map (results recorded before it). */
+function sumCounts<T extends Partial<Record<string, number>>>(
+  maps: ReadonlyArray<T | undefined>,
+): T | undefined {
+  if (maps.every((m) => m === undefined)) return undefined;
+  const out: Record<string, number> = {};
+  for (const m of maps)
+    for (const [k, n = 0] of Object.entries(m ?? {})) out[k] = (out[k] ?? 0) + n;
+  return sortCounts(out) as T;
 }
 
 /** Most page views first, then engine, reason and rule id; each row's views by page, state, viewport. */
@@ -112,13 +156,23 @@ export function mergeGaps(parts: readonly BenchmarkGaps[]): BenchmarkGaps {
         row.views = [...(row.views ?? []), ...(e.views ?? [])];
       } else rows.set(key, { ...e, views: [...(e.views ?? [])] });
     }
-  const sum = (k: Exclude<keyof BenchmarkGaps, 'entries'>) => parts.reduce((n, p) => n + p[k], 0);
+  const sum = (
+    k: 'scans' | 'scansPartial' | 'pageViews' | 'pageViewsWithGap' | 'pageViewsPartial',
+  ) => parts.reduce((n, p) => n + p[k], 0);
+  const partialByReason = sumCounts(parts.map((p) => p.partialByReason));
+  const partialByEngine = sumCounts(parts.map((p) => p.partialByEngine));
+  const ruleOnly = parts.some((p) => p.pageViewsPartialRuleOnly !== undefined)
+    ? parts.reduce((n, p) => n + (p.pageViewsPartialRuleOnly ?? 0), 0)
+    : undefined;
   return {
     scans: sum('scans'),
     scansPartial: sum('scansPartial'),
     pageViews: sum('pageViews'),
     pageViewsWithGap: sum('pageViewsWithGap'),
     pageViewsPartial: sum('pageViewsPartial'),
+    ...(partialByReason ? { partialByReason } : {}),
+    ...(partialByEngine ? { partialByEngine } : {}),
+    ...(ruleOnly !== undefined ? { pageViewsPartialRuleOnly: ruleOnly } : {}),
     entries: sortEntries([...rows.values()]),
   };
 }
@@ -140,6 +194,31 @@ function viewsCell(views: BenchmarkGapView[]): string {
   return names.join(', ') + (more > 0 ? ` +${more} more` : '');
 }
 
+const countsCell = (m: Partial<Record<string, number>>) =>
+  Object.entries(m)
+    .map(([k, n]) => `${mdEscape(k)} ${n}`)
+    .join(', ');
+
+/**
+ * What makes the partial page views partial: by reason, by engine, and how many left only named
+ * rules unchecked. Empty when nothing is partial or the result predates the breakdown.
+ */
+function partialBreakdown(g: BenchmarkGaps): string[] {
+  if (!g.pageViewsPartial || !g.partialByReason || !g.partialByEngine) return [];
+  const lines = [
+    '',
+    `Page views that would make a run partial, by reason: ${countsCell(g.partialByReason)}; by engine: ${countsCell(g.partialByEngine)}. A page view with gaps of two reasons or engines counts under each.`,
+  ];
+  if (g.pageViewsPartialRuleOnly !== undefined) {
+    const engineWide = g.pageViewsPartial - g.pageViewsPartialRuleOnly;
+    lines.push(
+      '',
+      `${g.pageViewsPartialRuleOnly} of the ${g.pageViewsPartial} left only named rules unchecked (every other check finished); ${engineWide} left a whole engine's checks unchecked.`,
+    );
+  }
+  return lines;
+}
+
 /** The "Gaps (ADR 0026)" markdown section, as lines. Top 10 entries. */
 export function gapsToMarkdown(g: BenchmarkGaps, heading = '##'): string[] {
   const lines = [
@@ -147,6 +226,7 @@ export function gapsToMarkdown(g: BenchmarkGaps, heading = '##'): string[] {
     `${heading} Gaps (ADR 0026)`,
     '',
     `${g.pageViewsWithGap} of ${g.pageViews} page views (${pct(g.pageViewsWithGap, g.pageViews)}) had a gap; ${g.pageViewsPartial} page views in ${g.scansPartial} of ${g.scans} scans would make a run partial.`,
+    ...partialBreakdown(g),
   ];
   if (g.entries.length) {
     lines.push('', '| Engine | Reason | Rule | Page views | Examples |', '|---|---|---|---|---|');

@@ -1,0 +1,6 @@
+{
+  "page": "at/page-title-unlike-links-ok/delivery.html",
+  "title": "Delivery page titled with what links call it",
+  "correctPattern": true,
+  "issues": []
+}

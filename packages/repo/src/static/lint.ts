@@ -20,6 +20,7 @@ import {
   vueConfig,
   type AngularPlugin,
 } from './eslint-config.js';
+import { checkPageLanguageSources } from './page-language/sources.js';
 import { checkHtmlTemplates, nextSetsLang } from './page-language/templates.js';
 
 /** One accessibility lint hit, before it becomes a Finding. */
@@ -286,7 +287,11 @@ export async function lintRepo(
   // every repo: no lint plugin reads plain HTML (#209).
   const templates = await checkHtmlTemplates(root, detection, config);
   messages.push(...templates.messages);
-  const files = [...new Set([...listed.files, ...templates.documents])].sort();
+  // The page language across files: a multi-locale app with one lang written in, and Nuxt's
+  // htmlAttrs.lang (#209 item 4).
+  const sources = await checkPageLanguageSources(root, detection, config);
+  messages.push(...sources.messages);
+  const files = [...new Set([...listed.files, ...templates.documents, ...sources.files])].sort();
   const truncated = listed.truncated || listed.tooLarge.length > 0;
   return { messages, errors, files, notices, truncated, angularSkipped };
 }

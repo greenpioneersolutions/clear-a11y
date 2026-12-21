@@ -28,9 +28,10 @@ They are never `violation`: a label or role can still arrive through props. To c
 
 ## Route titles (2.4.2)
 
-One repo-wide check of our own reads the routes of Next.js (App and Pages Router), React Router, Angular and Vue Router apps. Before it reports a route, it follows the route's component and its imports, parent routes and layouts, the router file and the files around it, and app-wide title code. See [Route titles in source](page-title.md).
+One repo-wide check of our own reads the routes of Next.js (App and Pages Router), React Router, Angular and Vue Router apps, and the app's HTML templates. Before it reports a route, it follows the route's component and its imports, parent routes and layouts, the router file and the files around it, and app-wide title code. See [Route titles in source](page-title.md).
 
 - `repo/page-title/route-title-missing` (2.4.2, `needs-review`): a route that nothing in source gives a title, or a Vue Router `meta.title` that nothing copies into `document.title`. The finding's fix is written for the route's framework.
+- `repo/page-title/default-title` (2.4.2, `likely`): an HTML template that keeps its starter's or editor's default title (`Vite App`, `Vite + React + TS`, `React App`, `Document`) when no code in the app sets another title.
 
 ## Input purpose (1.3.5)
 
@@ -42,11 +43,12 @@ Three rules of our own read form fields in JSX, Vue and Angular templates and de
 
 ## Page language (3.1.1)
 
-Three rules of our own check the `lang` of the page's root element where it is set in source: HTML documents read as text (`index.html`, `public/index.html` and whole documents in the source folders, in every repo), Next.js's `<Html>` from `next/document`, and JSX `<html>`. See [Page language in source](page-language.md).
+Four rules of our own check the `lang` of the page's root element where it is set in source: HTML documents read as text (`index.html`, `public/index.html` and whole documents in the source folders, in every repo), Next.js's `<Html>` from `next/document`, JSX `<html>`, and Nuxt's `htmlAttrs` (in `nuxt.config` and `useHead`). See [Page language in source](page-language.md).
 
-- `repo/page-language/html-lang-missing` (3.1.1, `likely`): an HTML document's `<html>`, or `<Html>`, with no `lang` (jsx-a11y's `html-has-lang` covers JSX `<html>`).
+- `repo/page-language/html-lang-missing` (3.1.1, `likely`): an HTML document's `<html>`, or `<Html>`, with no `lang` (jsx-a11y's `html-has-lang` covers JSX `<html>`), and a Nuxt app that sets `lang` nowhere.
 - `repo/page-language/html-lang-empty` (3.1.1, `likely`, `violation` on a literal `<html>`): `lang=""`.
 - `repo/page-language/html-lang-invalid` (3.1.1, `likely`, `violation` on a literal `<html>`): a value that isn't a valid language tag, such as `en_US` or `english`. The finding's fix names the tag to use when it can tell (`lang="en-US"`).
+- `repo/page-language/html-lang-hard-coded` (3.1.1, `needs-review`): an app set up for two or more languages (its i18n config or its message files) whose `lang` is written in as one of them, with no code that sets it from the active locale.
 
 ## Why lint isn't enough on its own
 
@@ -54,5 +56,5 @@ Lint sees the markup you write, not what renders: props passed in by callers, CS
 
 ## Fixtures
 
-- Barriers and correct patterns: `fixtures/repos/react-sample/`, `fixtures/repos/vue-sample/`, `fixtures/repos/react-native-sample/`, `fixtures/repos/route-titles-sample/` (`*Ok.*` files and the other files in `correctFiles` must produce nothing)
+- Barriers and correct patterns: `fixtures/repos/react-sample/`, `fixtures/repos/vue-sample/`, `fixtures/repos/react-native-sample/`, `fixtures/repos/route-titles-sample/`, `fixtures/repos/i18n-sample/` (`*Ok.*` files and the other files in `correctFiles` must produce nothing)
 - Expected findings: `fixtures/repos/<name>/expected.json`

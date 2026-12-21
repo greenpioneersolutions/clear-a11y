@@ -36,7 +36,7 @@ import {
   type ScanResult,
   type Viewport,
 } from '@clear-a11y/core';
-import { browserLinkSource, browserTextSource, crawl } from '@clear-a11y/crawler';
+import { browserLinkSource, browserTextSource, crawl, readPageLinks } from '@clear-a11y/crawler';
 import { dropStateDuplicates, finalizeFindings, mergeOverlappingRules } from './dedupe.js';
 import { settleScrollRegions } from './scroll-regions.js';
 import { assertLandedOnTarget } from './egress.js';
@@ -59,6 +59,7 @@ import { expandStatesIncomplete } from './states-incomplete.js';
 import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
 import { runEngine, takeDocuments } from './run-engine.js';
 import { siteTitlePass, type PageTitleView } from './page-titles.js';
+import { incomingLinkTitlePass, type PageLinksView } from './incoming-link-titles.js';
 import { createRouteTitleCheck, readTitleView, routeTitleCheckEnabled } from './route-titles.js';
 import {
   readControlNamesView,
@@ -127,6 +128,12 @@ export interface PageScanResult {
    * viewport when engine-at runs. `collectScan` compares them across pages (`siteTitlePass`).
    */
   titleViews?: PageTitleView[];
+  /**
+   * The page's links with their text, read once with `titleViews`. `collectScan` gives each page
+   * the text of links on other scanned pages that point at it, as evidence for its title
+   * (`incomingLinkTitlePass`, #203).
+   */
+  pageLinks?: PageLinksView[];
   /**
    * The names of the page's links and controls, read once in the default state of the first
    * viewport when engine-keyboard runs. `collectScan` compares repeated blocks across pages
@@ -245,6 +252,8 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     if (titleChecks && viewport === config.viewports[0]) {
       const view = await readTitleView(base.page, viewport.name).catch(() => undefined);
       if (view) (out.titleViews ??= []).push({ ...view, url });
+      const links = await readPageLinks(base.page).catch(() => undefined);
+      if (links) (out.pageLinks ??= []).push({ url, links });
     }
     if (blockChecks && viewport === config.viewports[0]) {
       const names = await readControlNamesView(base.page).catch(() => undefined);
@@ -436,6 +445,7 @@ export async function collectScan(
   const all: CollectedScan = { findings: [], pages: [], errors: [], resolved: [], checked: [] };
   const incompletePages: IncompletePage[] = [];
   const titleViews: PageTitleView[] = [];
+  const pageLinks: PageLinksView[] = [];
   const controlNames: PageControlNames[] = [];
   const progress = (p: ScanProgress) => {
     try {
@@ -454,6 +464,7 @@ export async function collectScan(
     all.errors.push(...r.errors);
     all.resolved.push(...(r.resolved ?? []));
     titleViews.push(...(r.titleViews ?? []));
+    pageLinks.push(...(r.pageLinks ?? []));
     controlNames.push(...(r.controlNames ?? []));
     all.checked?.push(...checkedRecords(r.passes ?? []));
     incompletePages.push(...(r.incompletePages ?? []));
@@ -464,9 +475,10 @@ export async function collectScan(
     errors: all.errors,
     incompletePages,
   });
-  // Titles compared across pages: shared titles, and one question per shared title (#203).
+  // Titles compared across pages: shared titles, and one question per shared title (#203), then
+  // what links on other scanned pages call each page, as evidence for its title (#203 lead 2).
   const titled = routeTitleCheckEnabled(scanner.engines)
-    ? siteTitlePass(all.findings, titleViews)
+    ? incomingLinkTitlePass(siteTitlePass(all.findings, titleViews), titleViews, pageLinks)
     : all.findings;
   // Blocks of links repeated across pages: raise or settle the bypass questions (#206).
   const bypass = repeatedBlockCheckEnabled(scanner.engines)

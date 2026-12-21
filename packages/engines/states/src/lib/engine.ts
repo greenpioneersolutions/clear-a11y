@@ -2,6 +2,7 @@ import {
   captureElement,
   captureElementPng,
   ensureHelpers,
+  toPlaywrightSelector,
   type Engine,
   type Page,
   type PageContext,
@@ -76,10 +77,13 @@ import {
 import { collectColorCandidates, type ColorCandidates } from './color-in-page.js';
 import { collectCharts, type ChartRaw } from './chart-in-page.js';
 import { besideGrayscale, grayscaleTest } from './grayscale.js';
-import { decodePng, encodePng } from './png.js';
+import { decodePng, encodePng, type RgbaImage } from './png.js';
+import { dominantColors } from './canvas-colors.js';
 import {
   chartColorOnlyRule,
+  detectCanvasChartColorOnly,
   detectChartColorOnly,
+  type CanvasChartHit,
   type MarkKind,
 } from '../rules/chart-color-only.js';
 import {
@@ -635,7 +639,11 @@ async function checkColorCues(ex: Explorer): Promise<void> {
     }
   }
   for (const list of found.lists) {
-    const hit = detectColorCodedList({ items: list.items, nearbyText: list.nearbyText });
+    const hit = detectColorCodedList({
+      items: list.items,
+      nearbyText: list.nearbyText,
+      lang: list.lang,
+    });
     if (!hit) continue;
     const groups = hit.groups
       .map((g) => `${g.count} in ${g.hue} ("${g.samples.join('", "')}")`)
@@ -654,12 +662,13 @@ async function checkColorCues(ex: Explorer): Promise<void> {
           named: hit.named,
           groups: hit.groups,
           nearbyText: list.nearbyText.slice(0, 300),
+          ...(list.lang ? { lang: list.lang } : {}),
         },
       }),
     );
   }
   for (const block of found.texts) {
-    for (const instruction of findColorInstructions(block.text)) {
+    for (const instruction of findColorInstructions(block.text, block.lang)) {
       const targets = matchColorInstruction(instruction, block.text, found.controls);
       if (targets.length === 0) continue;
       const names = targets
@@ -679,6 +688,7 @@ async function checkColorCues(ex: Explorer): Promise<void> {
             kind: 'instruction',
             phrase: instruction.phrase,
             hues: instruction.hues,
+            ...(block.lang ? { lang: block.lang } : {}),
             controls: targets.slice(0, 5).map((t) => ({
               selector: t.selector,
               name: t.name,
@@ -725,9 +735,99 @@ function chartWords(chart: ChartRaw, hit: NonNullable<ReturnType<typeof detectCh
   };
 }
 
+/** The message and question of a states/chart-color-only finding on a canvas. */
+function canvasChartWords(chart: ChartRaw, hit: CanvasChartHit) {
+  const pair = hit.grayscale.collapsed[0]!;
+  const names = hit.keys.length === hit.colors.length ? hit.keys : hit.colors.map(colorName);
+  const legend =
+    hit.legend === 'swatch-only'
+      ? ` The legend next to it keys them only by coloured swatches (${hit.keys.map((k) => `"${k}"`).join(', ')}).`
+      : '';
+  const table = hit.table ? ' A data table next to the chart may carry the same values.' : '';
+  const title = chart.name ? `The chart "${chart.name}"` : 'This chart';
+  return {
+    message: `${title} is drawn on a canvas in ${hit.colors.length} colours (${names.join(', ')}) that look alike in grayscale: ${colorName(pair.a)} and ${colorName(pair.b)} are ${pair.ratio}:1 apart in lightness, under 3:1.${legend}${table} The engine can't read line styles, markers, patterns or labels drawn on a canvas. If only colour tells the series apart, people who can't tell the colours apart can't tell which series is which.`,
+    question: `This chart is drawn on a canvas, and its colours look alike in grayscale. Can someone who doesn't see colour tell its series apart, from line styles, markers, patterns or labels on the chart, a table or text next to it?`,
+  };
+}
+
+/** Largest canvas (in pixels) whose colours are read. */
+const MAX_CANVAS_PIXELS = 2_000_000;
+
 /**
- * On the default page: SVG charts whose series only colour tells apart, with colours that look
- * alike in grayscale (states/chart-color-only, SC 1.4.1, G111).
+ * The pixels of a canvas as the page shows it: a screenshot of its box, without scrolling the
+ * page. Undefined when it isn't visible or is too big. Taken whether or not screenshots are kept
+ * as evidence: it is only read, never saved.
+ */
+async function canvasPixels(ex: Explorer, selector: string): Promise<RgbaImage | undefined> {
+  const box = await ex.page
+    .locator(toPlaywrightSelector(selector))
+    .first()
+    .boundingBox({ timeout: 1_000 })
+    .catch(() => null);
+  if (!box || box.width < 1 || box.height < 1) return undefined;
+  if (box.width * box.height > MAX_CANVAS_PIXELS) return undefined;
+  const scroll = await ex.page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
+  const png = await ex.page.screenshot({
+    clip: { x: box.x + scroll.x, y: box.y + scroll.y, width: box.width, height: box.height },
+    fullPage: true,
+    animations: 'disabled',
+    caret: 'initial',
+  });
+  return decodePng(png);
+}
+
+/** States/chart-color-only on a canvas chart: its colours read from a screenshot. */
+async function checkCanvasChart(ex: Explorer, chart: ChartRaw): Promise<void> {
+  let colors: string[];
+  try {
+    const img = await canvasPixels(ex, chart.selector);
+    if (!img) return;
+    colors = dominantColors(img).map((c) => c.color);
+  } catch (err) {
+    ex.ctx.log.debug('states: could not read a canvas chart', { error: String(err) });
+    return;
+  }
+  const hit = detectCanvasChartColorOnly({
+    colors,
+    legend: chart.legend,
+    table: chart.table,
+    chartLike: chart.chartLike,
+  });
+  if (!hit) return;
+  const words = canvasChartWords(chart, hit);
+  await keepColor(
+    ex,
+    finding(ex, chartColorOnlyRule, {
+      tier: hit.tier,
+      state: 'default',
+      selector: chart.selector,
+      ...(chart.name ? { name: chart.name } : {}),
+      message: words.message,
+      html: chart.html,
+      question: words.question,
+      data: {
+        drawing: 'canvas',
+        colors: hit.colors,
+        legend: hit.legend,
+        keys: hit.keys,
+        table: hit.table,
+        canvasColors: colors,
+        grayscale: {
+          grays: hit.grayscale.grays,
+          ratio: hit.grayscale.minRatio,
+          survives: hit.grayscale.survives,
+          collapsed: hit.grayscale.collapsed,
+        },
+      },
+    }),
+  );
+}
+
+/**
+ * On the default page: charts whose series only colour tells apart, with colours that look alike
+ * in grayscale (states/chart-color-only, SC 1.4.1, G111). SVG charts and HTML bar charts are read
+ * from their markup, canvas charts from their pixels.
  */
 async function checkCharts(ex: Explorer): Promise<void> {
   if (outOfTime(ex)) return;
@@ -739,6 +839,10 @@ async function checkCharts(ex: Explorer): Promise<void> {
     return;
   }
   for (const chart of charts) {
+    if (chart.drawing === 'canvas') {
+      if (!outOfTime(ex)) await checkCanvasChart(ex, chart);
+      continue;
+    }
     const hit = detectChartColorOnly(chart);
     if (!hit) continue;
     const words = chartWords(chart, hit);
@@ -753,6 +857,7 @@ async function checkCharts(ex: Explorer): Promise<void> {
         html: chart.html,
         ...(hit.tier === 'needs-review' ? { question: words.question } : {}),
         data: {
+          drawing: chart.drawing,
           kind: hit.kind,
           colors: hit.colors,
           legend: hit.legend,

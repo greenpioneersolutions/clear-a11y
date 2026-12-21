@@ -1,4 +1,5 @@
 import { contrastRatio, parseColor, type HueName, type Rgb } from '@clear-a11y/core';
+import { colorWord } from './color-words.js';
 
 /**
  * How one item (a tab, a nav link, a label, a list item) looks, as far as telling it apart from
@@ -150,43 +151,17 @@ export function lookKey(s: ItemStyle): string {
   return JSON.stringify(s);
 }
 
-/** English colour words and the hue names they can mean. */
-const COLOR_WORDS: Record<string, readonly HueName[]> = {
-  red: ['red'],
-  crimson: ['red'],
-  scarlet: ['red'],
-  orange: ['orange'],
-  amber: ['orange', 'yellow'],
-  yellow: ['yellow'],
-  gold: ['yellow', 'orange'],
-  golden: ['yellow', 'orange'],
-  green: ['green'],
-  blue: ['blue'],
-  teal: ['blue', 'green'],
-  turquoise: ['blue', 'green'],
-  cyan: ['blue'],
-  navy: ['blue'],
-  purple: ['purple'],
-  violet: ['purple'],
-  magenta: ['purple', 'pink'],
-  pink: ['pink'],
-  brown: ['brown', 'orange'],
-  reds: ['red'],
-  greens: ['green'],
-  blues: ['blue'],
-  reddish: ['red'],
-  greenish: ['green'],
-  bluish: ['blue'],
-};
-
 /** Longest text the word scanners read; longer text is cut, so the work stays linear and small. */
 const MAX_TEXT = 2000;
 
-/** Pure: lower-case words of `text` (letters only), at most `MAX_TEXT` characters read. */
+/**
+ * Pure: lower-case words of `text` (letters only, composed: "grün" typed as "u" plus a combining
+ * diaeresis reads as one word), at most `MAX_TEXT` characters read.
+ */
 export function words(text: string): string[] {
   const out: string[] = [];
   let cur = '';
-  const src = text.slice(0, MAX_TEXT).toLowerCase();
+  const src = text.slice(0, MAX_TEXT).normalize('NFC').toLowerCase();
   for (const ch of src) {
     if (/\p{L}/u.test(ch)) cur += ch;
     else if (cur) {
@@ -198,14 +173,13 @@ export function words(text: string): string[] {
   return out;
 }
 
-/** Pure: the hue names `word` can mean, or undefined when it isn't a colour word. */
-export function colorWord(word: string): readonly HueName[] | undefined {
-  return Object.prototype.hasOwnProperty.call(COLOR_WORDS, word) ? COLOR_WORDS[word] : undefined;
-}
-
-/** Pure: the hue names that colour words in `text` mean (English; other languages are planned). */
-export function colorWordsIn(text: string): Set<HueName> {
+/**
+ * Pure: the hue names that colour words in `text` mean, in language `lang` (a `lang` attribute
+ * value; see `colorWordLanguage` for which word lists count). English, French, German, Dutch,
+ * Spanish, Portuguese and Italian.
+ */
+export function colorWordsIn(text: string, lang?: string): Set<HueName> {
   const out = new Set<HueName>();
-  for (const w of words(text)) for (const h of colorWord(w) ?? []) out.add(h);
+  for (const w of words(text)) for (const h of colorWord(w, lang) ?? []) out.add(h);
   return out;
 }

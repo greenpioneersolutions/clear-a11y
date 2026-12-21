@@ -98,6 +98,20 @@ titles.steps();
 - The same view read twice in a row is one step, a read that fails (the page navigated or closed) records nothing, and a recorder keeps at most 500 steps.
 - The checks are not here: `@clear-a11y/runner`'s `staleTitleFindings(steps)` reports `at/page-title-route-unchanged`, and `titleViewsOfSteps(steps)` feeds `siteTitlePass`. `@clear-a11y/playwright` records one recorder per page of a test. `readTitleSnapshot`, `titleLoadOf` and `mayBeUnsettled` are exported for other callers.
 
+## Link text
+
+What other pages call a page is evidence for its title (2.4.2). `readPageLinks(page)` reads every `a[href]` and `area[href]` to an `http:` or `https:` address on a page that is already loaded, with its text: the `aria-labelledby` text, else `aria-label`, else the link's text (image `alt` and SVG `<title>` included, `aria-hidden` content left out), else `title`.
+
+```ts
+import { readPageLinks } from '@clear-a11y/crawler';
+
+const links = await readPageLinks(page);
+// [{ href: 'https://shop.test/help/returns', text: 'Returns and refunds' }, ...]
+```
+
+- It only reads: nothing is clicked or fetched. Links without text are left out, the same address and text twice on one page is kept once, and a read keeps at most 500 links of at most 150 characters each (`PAGE_LINK_LIMITS`).
+- The check is not here: `@clear-a11y/runner` reads the links of each scanned page and its `incomingLinkTitlePass` compares each page's title with the texts of links on other scanned pages that point at it ([`at/page-title-unlike-links`](../../docs/rules/at/page-title-unlike-links.md)).
+
 ## Documentation
 
 - Docs site: https://greenpioneersolutions.github.io/clear-a11y/ (CLI guide, configuration reference)

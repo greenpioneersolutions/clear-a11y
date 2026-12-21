@@ -2,11 +2,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Finding } from '@clear-a11y/core';
-import { decidedVerdicts } from './decided.js';
+import { decidedVerdicts, loggedIssues, reviewsScan } from './decided.js';
 import { applyGroupVerdict, applySpotCheck } from './groups.js';
 import { reviewGroups } from './queue.js';
 import type { ReviewSession } from './schema.js';
-import { applyVerdict, createSession } from './session.js';
+import { addManualFinding, applyVerdict, createSession } from './session.js';
+import { createManualFinding } from './manual.js';
 import { findReportSessions, saveSession } from './store.js';
 import { finding, scanResult } from '../../test/data.js';
 
@@ -165,5 +166,55 @@ describe('findReportSessions', () => {
     expect(found.sessions.map((s) => s.session.id)).toEqual(['newer', 'older']);
     expect(found.sessions[0]?.dir).toBe(join(root, 'newer'));
     expect(found.unreadable).toEqual([]);
+  });
+});
+
+describe('loggedIssues (#182: ticket export files them)', () => {
+  const f = finding({ url: page(1) });
+  const withIssue = () =>
+    addManualFinding(
+      sessionOf([f]),
+      createManualFinding({
+        page: { url: page(1), state: 'default', viewport: 'desktop' },
+        selector: '#more',
+        sc: '2.4.4',
+        note: 'The link text "More" does not say where it goes.',
+        tester: 'Sam',
+        now: NOW,
+      }),
+    );
+
+  it('returns the issues a tester logged when the session reviewed the scan', () => {
+    const session = withIssue();
+    const scan = scanResult([f]);
+    expect(reviewsScan(session, scan)).toBe(true);
+    // The order of the targets does not matter.
+    expect(reviewsScan(session, { ...scan, targets: [...scan.targets].reverse() })).toBe(true);
+    const out = loggedIssues(session, scan);
+    expect(out.session).toBe('s1');
+    expect(out.otherScan).toBe(0);
+    expect(out.findings.map((x) => [x.ruleId, x.target.selector, x.message])).toEqual([
+      ['human/manual', '#more', 'The link text "More" does not say where it goes.'],
+    ]);
+    // A copy: the session is never changed.
+    out.findings.pop();
+    expect(session.manual).toHaveLength(1);
+  });
+
+  it('leaves them out for another scan, and counts them', () => {
+    const session = withIssue();
+    const later = { ...scanResult([f]), finishedAt: '2026-12-21T00:00:00.000Z' };
+    expect(reviewsScan(session, later)).toBe(false);
+    expect(loggedIssues(session, later)).toEqual({ session: 's1', findings: [], otherScan: 1 });
+    const moreTargets = { ...scanResult([f]), targets: [page(1), page(2)] };
+    expect(reviewsScan(session, moreTargets)).toBe(false);
+  });
+
+  it('has nothing for a session without logged issues', () => {
+    expect(loggedIssues(sessionOf([f]), scanResult([f]))).toEqual({
+      session: 's1',
+      findings: [],
+      otherScan: 0,
+    });
   });
 });

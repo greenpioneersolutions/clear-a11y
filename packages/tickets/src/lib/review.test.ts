@@ -5,7 +5,7 @@ import type { Finding } from '@clear-a11y/core';
 import { exportTickets, planToText } from './export.js';
 import { parseTicketInput } from './input.js';
 import { toPlainText } from './render.js';
-import type { TicketReview, TicketVerdict } from './review.js';
+import { isLogged, withLoggedIssues, type TicketReview, type TicketVerdict } from './review.js';
 import { planTickets } from './sync.js';
 import { buildTickets, selectFindings, ticketKey } from './ticket.js';
 import type { ExistingTicket, TrackerAdapter } from './trackers/types.js';
@@ -290,5 +290,139 @@ describe('exportTickets with a review session', () => {
     expect(planToText(result, { inputName: 'report.json' })).toContain(
       'Review session 20261220-100000-1a2b3c4d: 1 finding(s) a reviewer marked not a problem are not filed; 1 filed finding(s) were confirmed by a reviewer.',
     );
+  });
+});
+
+describe('issues a tester logged in the review session (#182)', () => {
+  /** A `human/manual` finding as guided review stores it, with captured evidence. */
+  const logged = finding({
+    ruleId: 'human/manual',
+    engine: 'human',
+    wcag: ['2.4.4'],
+    confidence: 1,
+    target: { selector: '#more', name: 'More' },
+    message: 'The link text "More" does not say where it goes.',
+    evidence: {
+      focusPath: [
+        { index: 0, selector: '#nav a', name: 'Shoes' },
+        { index: 1, selector: '#more', name: 'More' },
+      ],
+      axTree: '- link "More":\n  - /url: "/more"',
+      data: { tester: 'Sam', loggedAt: '2026-12-19T09:30:00.000Z' },
+    },
+  });
+  const withLogged = (over: Partial<TicketReview> = {}): TicketReview => ({
+    ...reviewOf([]),
+    logged: [logged],
+    ...over,
+  });
+
+  it('adds logged issues to the findings and to the findings still present, once', () => {
+    const input = inputOf([a]);
+    const out = withLoggedIssues(input, withLogged());
+    expect(out.findings.map((f) => f.id)).toEqual([a.id, logged.id]);
+    expect(out.current.map((f) => f.id)).toEqual([a.id, logged.id]);
+    // The input itself is not changed.
+    expect(input.findings.map((f) => f.id)).toEqual([a.id]);
+    // Already in the input, or given twice: added once.
+    const twice = withLoggedIssues(inputOf([a, logged]), withLogged({ logged: [logged, logged] }));
+    expect(twice.findings.map((f) => f.id)).toEqual([a.id, logged.id]);
+    expect(withLoggedIssues(input, undefined)).toBe(input);
+    expect(withLoggedIssues(input, reviewOf([]))).toBe(input);
+  });
+
+  it('says in the ticket that a tester logged it, with the session and the day', () => {
+    const review = withLogged();
+    expect(isLogged(review, logged)).toBe(true);
+    expect(isLogged(review, a)).toBe(false);
+    expect(isLogged(undefined, logged)).toBe(false);
+    const [ticket] = buildTickets(withLoggedIssues(inputOf([]), review), {
+      config: config(),
+      attachScreenshots: false,
+      review,
+    });
+    expect(ticket?.key).toBe(logged.id);
+    const body = toPlainText(ticket!.doc);
+    expect(body).toContain(
+      'Review: Logged by a tester in guided review (session 20261220-100000-1a2b3c4d, 2026-12-19): the automated scan did not report it.',
+    );
+    expect(body).toContain('The link text "More" does not say where it goes.');
+    expect(body).toContain('#nav a');
+    expect(body).toContain('- link "More":');
+  });
+
+  it('leaves the day out when the logged time is not a date', () => {
+    const odd = finding({
+      ruleId: 'human/manual',
+      engine: 'human',
+      wcag: ['2.4.4'],
+      target: { selector: '#odd' },
+      message: 'The icon has no name.',
+      evidence: { data: { loggedAt: 'yesterday' } },
+    });
+    const review = withLogged({ logged: [odd] });
+    const [ticket] = buildTickets(withLoggedIssues(inputOf([]), review), {
+      config: config(),
+      attachScreenshots: false,
+      review,
+    });
+    expect(toPlainText(ticket!.doc)).toContain(
+      '(session 20261220-100000-1a2b3c4d): the automated scan did not report it.',
+    );
+  });
+
+  it('files them with the findings, never twice, and never closes them', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tickets-logged-'));
+    const first = await exportTickets({
+      json: JSON.stringify(report([a])),
+      inputPath: 'report.json',
+      config: { tracker: 'csv', csv: { file: join(dir, 'tickets.csv') } },
+      cwd: dir,
+      env: {},
+      review: () => withLogged(),
+    });
+    // Sorted by tier, page and rule, like every ticket: human/manual before keyboard/...
+    expect(first.plan.actions.map((x) => [x.kind, x.key])).toEqual([
+      ['create', logged.id],
+      ['create', a.id],
+    ]);
+    expect(first.plan.review).toEqual({
+      session: '20261220-100000-1a2b3c4d',
+      rejected: 0,
+      confirmed: 0,
+      logged: 1,
+    });
+    expect(planToText(first, { inputName: 'report.json' })).toContain(
+      '1 issue(s) the tester logged are filed with the findings.',
+    );
+
+    // Already tracked under its key: skipped, and kept open with --close-resolved.
+    const input = withLoggedIssues(inputOf([a]), withLogged());
+    const tracked = await planTickets({
+      input,
+      tickets: buildTickets(input, {
+        config: config(),
+        attachScreenshots: false,
+        review: withLogged(),
+      }),
+      adapter: memoryTracker([{ key: logged.id, id: '#7', open: true, project: 'acme/web' }]),
+      config: config(),
+      review: withLogged(),
+      closeResolved: true,
+    });
+    expect(tracked.actions.map((x) => [x.kind, x.key])).toEqual([
+      ['skip', logged.id],
+      ['create', a.id],
+    ]);
+  });
+
+  it('follows the tier filter like any finding', () => {
+    const review = withLogged();
+    const tickets = buildTickets(withLoggedIssues(inputOf([]), review), {
+      config: config({ tiers: ['likely'] }),
+      attachScreenshots: false,
+      review,
+    });
+    expect(tickets).toEqual([]);
   });
 });
