@@ -17,7 +17,8 @@
       "selector": "#news-email-msg | #news-phone-msg",
       "layer": "at",
       "description": "The error messages appear silently: they are not in a live region and focus stays on the Subscribe button, so screen reader users are not told the form was rejected.",
-      "ruleId": "at/error-not-announced"
+      "ruleId": "at/error-not-announced",
+      "kind": "submit"
     }
   ]
 }
