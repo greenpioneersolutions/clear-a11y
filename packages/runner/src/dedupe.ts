@@ -179,6 +179,100 @@ export function settleOverlapsWithPasses(
   return { findings: kept, resolved };
 }
 
+/** Rule whose default-size questions are asked once per page view (`groupDefaultSizeTargets`). */
+const TARGET_SIZE_RULE = 'visual/target-size';
+/** Most targets listed in a grouped default-size question's `evidence.data.targets`. */
+export const DEFAULT_SIZE_TARGETS_LISTED = 20;
+/** Most target selectors named in a grouped finding's message. */
+const DEFAULT_SIZE_TARGETS_NAMED = 5;
+
+const isDefaultSizeQuestion = (f: Finding): boolean =>
+  f.ruleId === TARGET_SIZE_RULE &&
+  f.tier === 'needs-review' &&
+  !isAiEngine(f.engine) &&
+  f.evidence.data?.['reason'] === 'default-size';
+
+/** The fields of a default-size finding kept in the grouped finding's list of targets. */
+function listedTarget(f: Finding): Record<string, unknown> {
+  const data = f.evidence.data ?? {};
+  const keep = ['width', 'height', 'neighbor', 'viewportWidth', 'viewportHeight'] as const;
+  const out: Record<string, unknown> = { selector: f.target.selector };
+  if (f.target.name) out['name'] = f.target.name;
+  for (const k of keep) if (data[k] !== undefined) out[k] = data[k];
+  return out;
+}
+
+/**
+ * One question per page view for plain links and buttons at the browser's default size (#207):
+ * `visual/target-size` `needs-review` findings whose `evidence.data.reason` is `default-size`, on
+ * the same page URL, state and viewport, become one finding. A page of default-size links (a
+ * GOV.UK page had 26) has one cause, the browser's default text size, and one answer: whether
+ * the page made them small or crowded some other way. The first finding (in the order given) is
+ * kept, with its id, selector, screenshot and markup. Its message and question count the targets,
+ * `evidence.data.targetCount` gives the total, and `evidence.data.targets` lists the first
+ * `DEFAULT_SIZE_TARGETS_LISTED` (selector, size, neighbor). Author-sized `violation`s and the
+ * equivalent-control questions stay one per target.
+ *
+ * Run it after `mergeOverlappingRules`, `settleOverlapsWithPasses` and `resolveWithPasses`: they
+ * match axe's `static/target-size` findings and the passes by selector, so grouping first would
+ * leave axe's findings on the other targets unsettled. Pure.
+ */
+export function groupDefaultSizeTargets(
+  findings: readonly Finding[],
+  max: number = DEFAULT_SIZE_TARGETS_LISTED,
+): Finding[] {
+  const groups = new Map<string, Finding[]>();
+  for (const f of findings) {
+    if (!isDefaultSizeQuestion(f)) continue;
+    const k = JSON.stringify([f.page.url, f.page.state, f.page.viewport]);
+    groups.set(k, [...(groups.get(k) ?? []), f]);
+  }
+  const replaced = new Map<Finding, Finding | null>();
+  for (const members of groups.values()) {
+    // One entry per selector: the phone-width pass can report a target the full width also did.
+    const bySelector = new Map<string, Finding>();
+    for (const f of members)
+      if (!bySelector.has(f.target.selector)) bySelector.set(f.target.selector, f);
+    const [rep] = members;
+    if (!rep || bySelector.size < 2) continue;
+    const unique = [...bySelector.values()];
+    const total = unique.length;
+    const named = unique.slice(0, DEFAULT_SIZE_TARGETS_NAMED).map((f) => f.target.selector);
+    const more = total - named.length;
+    const list = `${named.join(', ')}${more > 0 ? ` and ${more} more` : ''}`;
+    const alsoReportedBy = [
+      ...new Set(
+        members.flatMap((f) => {
+          const also = f.evidence.data?.['alsoReportedBy'];
+          return Array.isArray(also) ? also.filter((r): r is string => typeof r === 'string') : [];
+        }),
+      ),
+    ];
+    const merged: Finding = {
+      ...rep,
+      wcag: [...new Set(members.flatMap((f) => f.wcag))],
+      confidence: Math.max(...members.map((f) => f.confidence)),
+      message: `${total} plain links or buttons on this page are smaller than 24 x 24 CSS px, and a 24px circle centered on each touches another target: ${list}. People with limited dexterity may activate the wrong one. Their size is the browser's default for their text and the page's CSS doesn't change it, so whether the user-agent exception applies needs a person.`,
+      question: `${total} plain links or buttons on this page (listed in the evidence) are drawn at the browser's default size for their text, and the page's CSS doesn't change that size. Did the page make them this small or this crowded some other way (its font, or packing targets together outside a sentence), so the user-agent exception of 2.5.8 doesn't apply?`,
+      evidence: {
+        ...rep.evidence,
+        data: {
+          ...rep.evidence.data,
+          targetCount: total,
+          targets: unique.slice(0, Math.max(0, max)).map(listedTarget),
+          ...(alsoReportedBy.length ? { alsoReportedBy } : {}),
+        },
+      },
+    };
+    for (const f of members) replaced.set(f, f === rep ? merged : null);
+  }
+  if (!replaced.size) return [...findings];
+  return findings.flatMap((f) => {
+    const r = replaced.get(f);
+    return r === undefined ? [f] : r === null ? [] : [r];
+  });
+}
+
 /**
  * Drops findings from replayed states that the default state of the same page and viewport already
  * reported for the same rule and selector: a barrier visible in every state is one issue, not one

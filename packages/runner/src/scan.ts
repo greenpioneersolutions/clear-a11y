@@ -40,6 +40,7 @@ import { browserLinkSource, browserTextSource, crawl, readPageLinks } from '@cle
 import {
   dropStateDuplicates,
   finalizeFindings,
+  groupDefaultSizeTargets,
   mergeOverlappingRules,
   settleOverlapsWithPasses,
 } from './dedupe.js';
@@ -119,6 +120,12 @@ export interface ScannerOptions {
    * renders late (a Storybook story inside #storybook-root). Errors are ignored.
    */
   prepare?: (page: Page) => Promise<void>;
+  /**
+   * Set to false to keep one `visual/target-size` default-size question per target instead of one
+   * per page view (`groupDefaultSizeTargets`). For callers that merge the findings with other
+   * engines' findings afterwards (`scanLivePage`) and group them themselves.
+   */
+  groupDefaultSizeTargets?: boolean;
 }
 
 export interface PageScanResult {
@@ -402,11 +409,15 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       // finding on the same target.
       const settled = settleOverlapsWithPasses(scroll.findings, scroll.passes);
       const { findings, resolved } = resolveWithPasses(settled.findings, scroll.passes);
+      // One default-size target question per page view (#207), after everything that matches
+      // findings and passes by selector.
       return {
         ...out,
         passes,
         resolved: [...settled.resolved, ...resolved],
-        findings: finalizeFindings(findings),
+        findings: finalizeFindings(
+          options.groupDefaultSizeTargets === false ? findings : groupDefaultSizeTargets(findings),
+        ),
       };
     },
     async close() {

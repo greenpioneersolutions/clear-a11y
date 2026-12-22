@@ -1,7 +1,8 @@
-import { createFinding, resolveConfig } from '@clear-a11y/core';
+import { createFinding, resolveConfig, resolveWithPasses, type Finding } from '@clear-a11y/core';
 import {
   dropStateDuplicates,
   finalizeFindings,
+  groupDefaultSizeTargets,
   mergeOverlappingRules,
   settleOverlapsWithPasses,
 } from './dedupe.js';
@@ -484,5 +485,177 @@ describe('withTimeout', () => {
       /slow timed out/,
     );
     await expect(withTimeout(Promise.resolve(1), 10, 'fast')).resolves.toBe(1);
+  });
+});
+
+describe('groupDefaultSizeTargets (one default-size question per page view, #207)', () => {
+  const question =
+    "This plain link or button is drawn at the browser's default size for its text. Did the page make it this small some other way?";
+  const visual = (
+    selector: string,
+    opts: {
+      tier?: 'violation' | 'needs-review';
+      reason?: string;
+      state?: string;
+      url?: string;
+      data?: Record<string, unknown>;
+    } = {},
+  ): Finding => {
+    const tier = opts.tier ?? 'needs-review';
+    return createFinding({
+      ruleId: 'visual/target-size',
+      wcag: ['2.5.8'],
+      tier,
+      confidence: tier === 'violation' ? 0.95 : 0.5,
+      engine: 'engine-visual',
+      page: { url: opts.url ?? 'u', state: opts.state ?? 'default' },
+      target: { selector },
+      message: `This target ${selector} is 40 x 18 CSS px`,
+      evidence: {
+        html: `<a id="${selector.slice(1)}">`,
+        data: {
+          width: 40,
+          height: 18,
+          neighbor: '#next',
+          authorSized: tier === 'violation',
+          reason: opts.reason ?? (tier === 'violation' ? 'measured' : 'default-size'),
+          ...opts.data,
+        },
+      },
+      ...(tier === 'needs-review' ? { question } : {}),
+    });
+  };
+  const axe = (selector: string): Finding =>
+    createFinding({
+      ruleId: 'static/target-size',
+      wcag: ['2.5.8'],
+      tier: 'violation',
+      confidence: 0.95,
+      engine: 'engine-static',
+      page: { url: 'u', state: 'default' },
+      target: { selector },
+      message: 'All touch targets must be 24px large, or leave sufficient space',
+      evidence: { data: { axeRule: 'target-size' } },
+    });
+
+  it('folds default-size questions on one page view into one finding on the first target', () => {
+    const links = ['#a', '#b', '#c'].map((s) => visual(s));
+    const out = groupDefaultSizeTargets(links);
+    expect(out).toHaveLength(1);
+    const [one] = out;
+    expect(one!.id).toBe(links[0]!.id);
+    expect(one!.target.selector).toBe('#a');
+    expect(one!.tier).toBe('needs-review');
+    expect(one!.evidence.html).toBe('<a id="a">');
+    expect(one!.evidence.data).toMatchObject({
+      reason: 'default-size',
+      targetCount: 3,
+      targets: [
+        { selector: '#a', width: 40, height: 18, neighbor: '#next' },
+        { selector: '#b', width: 40, height: 18, neighbor: '#next' },
+        { selector: '#c', width: 40, height: 18, neighbor: '#next' },
+      ],
+    });
+    expect(one!.message).toContain('3 plain links or buttons');
+    expect(one!.message).toContain('#a, #b, #c');
+    expect(one!.question).toMatch(/^3 plain links or buttons on this page/);
+    expect(one!.question!.endsWith('?')).toBe(true);
+  });
+
+  it('caps the listed targets and gives the total', () => {
+    const links = Array.from({ length: 26 }, (_, i) => visual(`#link-${i}`));
+    const [one, ...rest] = groupDefaultSizeTargets(links, 20);
+    expect(rest).toEqual([]);
+    expect(one!.evidence.data?.['targetCount']).toBe(26);
+    expect(one!.evidence.data?.['targets']).toHaveLength(20);
+    expect(one!.message).toContain('#link-0, #link-1, #link-2, #link-3, #link-4 and 21 more');
+    expect(one!.question).toMatch(/^26 plain links/);
+  });
+
+  it('keeps author-sized violations and equivalent-control questions one per target', () => {
+    const findings = [
+      visual('#a'),
+      visual('#b'),
+      visual('#icon-1', { tier: 'violation' }),
+      visual('#icon-2', { tier: 'violation' }),
+      visual('#arrow', { reason: 'equivalent-name' }),
+    ];
+    const out = groupDefaultSizeTargets(findings);
+    expect(out.map((f) => `${f.target.selector} ${f.tier} ${f.evidence.data?.['reason']}`)).toEqual(
+      [
+        '#a needs-review default-size',
+        '#icon-1 violation measured',
+        '#icon-2 violation measured',
+        '#arrow needs-review equivalent-name',
+      ],
+    );
+  });
+
+  it('groups per page URL, state and viewport', () => {
+    const findings = [
+      visual('#a'),
+      visual('#b'),
+      visual('#a', { state: 'menu-open' }),
+      visual('#a', { url: 'v' }),
+      visual('#b', { url: 'v' }),
+    ];
+    const out = groupDefaultSizeTargets(findings);
+    expect(out.map((f) => [f.page.url, f.page.state, f.evidence.data?.['targetCount']])).toEqual([
+      ['u', 'default', 2],
+      ['u', 'menu-open', undefined],
+      ['v', 'default', 2],
+    ]);
+  });
+
+  it('leaves a lone question alone and is idempotent', () => {
+    const lone = [visual('#a')];
+    expect(groupDefaultSizeTargets(lone)).toEqual(lone);
+    const once = groupDefaultSizeTargets([visual('#a'), visual('#b')]);
+    expect(groupDefaultSizeTargets(once)).toEqual(once);
+  });
+
+  it('counts a target the phone-width pass reported again once', () => {
+    const out = groupDefaultSizeTargets([
+      visual('#a'),
+      visual('#b'),
+      visual('#a', { data: { viewportWidth: 375 } }),
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0]!.evidence.data?.['targetCount']).toBe(2);
+  });
+
+  it('runs after the overlap merge and settle, so axe findings on every grouped target stay settled', () => {
+    const pass = {
+      ruleId: 'visual/target-size',
+      wcag: ['2.5.8'],
+      engine: 'engine-visual',
+      page: { url: 'u', state: 'default', viewport: 'desktop' },
+      selector: '#inline',
+      evidence: { data: { reason: 'inline' } },
+    };
+    const findings = [
+      axe('#a'),
+      visual('#a'),
+      axe('#b'),
+      visual('#b'),
+      axe('#c'),
+      visual('#c'),
+      axe('#inline'),
+    ];
+    const merged = mergeOverlappingRules(findings);
+    const settled = settleOverlapsWithPasses(merged, [pass]);
+    const { findings: kept } = resolveWithPasses(settled.findings, [pass]);
+    const out = groupDefaultSizeTargets(kept);
+    expect(settled.resolved.map((r) => r.finding.target.selector)).toEqual(['#inline']);
+    expect(out.map((f) => `${f.ruleId} ${f.tier}`)).toEqual(['visual/target-size needs-review']);
+    expect(out[0]!.evidence.data).toMatchObject({
+      targetCount: 3,
+      alsoReportedBy: ['static/target-size'],
+    });
+  });
+
+  it('never folds a finding from an AI engine', () => {
+    const ai = { ...visual('#b'), engine: 'ai-judge' };
+    expect(groupDefaultSizeTargets([visual('#a'), ai])).toHaveLength(2);
   });
 });

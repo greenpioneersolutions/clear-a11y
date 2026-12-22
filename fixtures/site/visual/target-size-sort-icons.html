@@ -11,9 +11,10 @@
       th, td { border: 1px solid #1a1a1a; padding: 4px 8px; text-align: left; }
       .sort { display: inline-flex; flex-direction: column; vertical-align: middle; margin-left: 4px; }
       /* Seeded barrier (#207 item 6): two 10px sort buttons stacked with no space between them
-         (2.5.8). */
+         (2.5.8). min-width and min-height, not width and height, let them grow with their text
+         when text is enlarged (1.4.4), so the arrows don't overlap then. */
       .sort button {
-        width: 12px; height: 10px; padding: 0; border: 0; background: none; color: #1a1a1a;
+        min-width: 12px; min-height: 10px; padding: 0; border: 0; background: none; color: #1a1a1a;
         font-size: 8px; line-height: 10px;
       }
     </style>

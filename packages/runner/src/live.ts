@@ -23,6 +23,7 @@ import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
 import {
   dropStateDuplicates,
   finalizeFindings,
+  groupDefaultSizeTargets,
   mergeOverlappingRules,
   settleOverlapsWithPasses,
 } from './dedupe.js';
@@ -229,6 +230,8 @@ export async function scanLivePage(
       }),
       engines: interactive,
       states: interactive.some((e) => e.name === STATES_ENGINE),
+      // Grouped below, once axe's in-place findings are merged and settled by selector.
+      groupDefaultSizeTargets: false,
       artifacts,
       log,
     });
@@ -258,7 +261,7 @@ export async function scanLivePage(
     ...out,
     passes,
     resolved: [...(out.resolved ?? []), ...settled.resolved, ...resolved],
-    findings: finalizeFindings(findings),
+    findings: finalizeFindings(groupDefaultSizeTargets(findings)),
     url,
     state,
     viewport,

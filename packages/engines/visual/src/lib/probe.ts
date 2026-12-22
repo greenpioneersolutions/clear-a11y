@@ -301,12 +301,6 @@ export interface VisualProbe {
    */
   fontSizes(max: number): FontMeasure[];
   /**
-   * The browser's default text sizes in px: `standard` (`font-size: medium`), `fixed` (medium
-   * monospace) and `control` (its own form-control font, `-webkit-small-control` in Chromium;
-   * NaN when the browser doesn't know that keyword).
-   */
-  defaultFontSizes(): { standard: number; fixed: number; control: number };
-  /**
    * Line boxes of text elements and controls, in page coordinates, for the overlap checks. Walks
    * open shadow roots and same-origin frames (`__ca11yComposed`); text in a frame is placed in the
    * top page and cut to where the frame shows it.
@@ -722,27 +716,6 @@ export function installVisualProbe(): void {
       });
     }
     return out;
-  };
-
-  const defaultFontSizes = (): { standard: number; fixed: number; control: number } => {
-    /** NaN when the browser drops the declaration (then the div would only inherit a size). */
-    const read = (css: string): number => {
-      const d = document.createElement('div');
-      d.style.cssText = css;
-      if (!d.style.fontSize && !d.style.font) return NaN;
-      d.style.position = 'absolute';
-      d.style.visibility = 'hidden';
-      d.textContent = 'x';
-      document.documentElement.appendChild(d);
-      const size = parseFloat(getComputedStyle(d).fontSize);
-      d.remove();
-      return size;
-    };
-    return {
-      standard: read('font-family:serif;font-size:medium'),
-      fixed: read('font-family:monospace;font-size:medium'),
-      control: read('font:-webkit-small-control'),
-    };
   };
 
   const intersect = (a: Box, b: Box): Box | undefined => {
@@ -3454,7 +3427,6 @@ export function installVisualProbe(): void {
     clipping,
     renderedTextIds,
     fontSizes,
-    defaultFontSizes,
     textBoxes,
     inlineSpacing,
     element,

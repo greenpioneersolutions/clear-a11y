@@ -13,9 +13,10 @@
       }
       /* Seeded barrier (#207 item 3): the real checkboxes are hidden and each label draws a 14px
          box before its text. The labels are the targets; they are 16px tall and stacked with no
-         gap, so the 24px circles around them overlap (2.5.8). */
+         gap, so the 24px circles around them overlap (2.5.8). min-height, not height, lets a label
+         grow with its text when text is enlarged (1.4.4), so the labels don't overlap then. */
       .rows { list-style: none; margin: 0; padding: 0; }
-      .rows label { display: flex; align-items: center; gap: 12px; height: 16px; line-height: 16px; }
+      .rows label { display: flex; align-items: center; gap: 12px; min-height: 16px; line-height: 16px; }
       .rows label::before {
         content: ''; width: 14px; height: 14px; box-sizing: border-box;
         border: 2px solid #1a1a1a; border-radius: 2px; background: #fff;
