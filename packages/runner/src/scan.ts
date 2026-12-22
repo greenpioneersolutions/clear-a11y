@@ -84,6 +84,8 @@ import { multipleWaysPass } from './multiple-ways.js';
 import { withTimeout } from './timeout.js';
 import { createZoomWalkCheck, foldTabWalkLosses, zoomWalkCheckEnabled } from './tab-walk-zoom.js';
 import { zoomWalkPageDeps } from './tab-walk-zoom-page.js';
+import { reflowMenuCheckEnabled, reflowMenuPass } from './reflow-menu.js';
+import { reflowMenuPageDeps } from './reflow-menu-page.js';
 
 export const VERSION: string = (
   createRequire(import.meta.url)('../package.json') as { version: string }
@@ -221,6 +223,8 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
   const blockChecks = repeatedBlockCheckEnabled(engines);
   // Navigation, names and help compared across pages after the scan (siteConsistencyPass, #119).
   const consistencyChecks = consistencyCheckEnabled(engines);
+  // Menus opened at 320 px with engine-states to settle or raise visual's lost-content questions (#197).
+  const reflowMenus = reflowMenuCheckEnabled(engines, statesEnabled);
   const crossEngine: CrossEngineStep[] = [
     ...(hoverLinkCheckEnabled(engines, statesEnabled) ? [createHoverLinkCheck()] : []),
     ...(titleChecks ? [createRouteTitleCheck()] : []),
@@ -403,8 +407,17 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       const passes = out.passes ?? [];
       // A control the 320 px Tab walk lost that engine-visual already reports as gone (F102)
       // becomes evidence on visual's finding instead of a second finding.
+      const folded = foldTabWalkLosses(out.findings);
+      // Then the menus engine-states opens at 320 px settle or raise visual's question (#197).
+      const menus = reflowMenus
+        ? await reflowMenuPass(
+            folded,
+            reflowMenuPageDeps({ load: (u, v) => open(u, v), config, log }),
+            { timeoutMs: config.timeoutMs, log },
+          )
+        : { findings: folded, resolved: [] };
       const scroll = settleScrollRegions(
-        mergeOverlappingRules(dropStateDuplicates(foldTabWalkLosses(out.findings))),
+        mergeOverlappingRules(dropStateDuplicates(menus.findings)),
         passes,
       );
       // A deterministic pass from a settling rule (ADR 0034) resolves an overlapping rule's
@@ -416,7 +429,7 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       return {
         ...out,
         passes,
-        resolved: [...settled.resolved, ...resolved],
+        resolved: [...menus.resolved, ...settled.resolved, ...resolved],
         findings: finalizeFindings(
           options.groupDefaultSizeTargets === false ? findings : groupDefaultSizeTargets(findings),
         ),
