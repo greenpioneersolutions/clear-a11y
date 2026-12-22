@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-12-22T17:26:00.198Z",
+  "generatedAt": "2026-12-22T22:48:12.171Z",
   "rows": [
     {
       "ruleId": "3e12e1",
       "mechanism": "A control that hides the block (collapsible block)",
       "passed": {
         "flagged": 0,
-        "asked": 3,
-        "verified": 1,
+        "asked": 0,
+        "verified": 4,
         "silent": 0
       },
       "failed": {
@@ -83,33 +83,33 @@
       "title": "Passed Example 2",
       "expected": "passed",
       "page": "WAI/content-assets/wcag-act-rules/testcases/3e12e1/01ade7567b9b4be243f4b693e30071596c2f515f.html",
-      "outcome": "asked",
-      "ruleIds": [
-        "static/bypass"
-      ],
-      "mechanisms": []
+      "outcome": "verified",
+      "ruleIds": [],
+      "mechanisms": [
+        "toggle"
+      ]
     },
     {
       "ruleId": "3e12e1",
       "title": "Passed Example 3",
       "expected": "passed",
       "page": "WAI/content-assets/wcag-act-rules/testcases/3e12e1/be05e4899572cc95d2a56d058ef873f90a979fe2.html",
-      "outcome": "asked",
-      "ruleIds": [
-        "static/bypass"
-      ],
-      "mechanisms": []
+      "outcome": "verified",
+      "ruleIds": [],
+      "mechanisms": [
+        "toggle"
+      ]
     },
     {
       "ruleId": "3e12e1",
       "title": "Passed Example 4",
       "expected": "passed",
       "page": "WAI/content-assets/wcag-act-rules/testcases/3e12e1/61c51eb3361b472d8bd7cecd205db7bf895f484f.html",
-      "outcome": "asked",
-      "ruleIds": [
-        "static/bypass"
-      ],
-      "mechanisms": []
+      "outcome": "verified",
+      "ruleIds": [],
+      "mechanisms": [
+        "toggle"
+      ]
     },
     {
       "ruleId": "3e12e1",

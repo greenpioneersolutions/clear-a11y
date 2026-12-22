@@ -1,13 +1,13 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-22T17:19:43.110Z",
+  "generatedAt": "2026-12-22T22:41:52.727Z",
   "overall": {
-    "generatedAt": "2026-12-22T17:19:43.110Z",
+    "generatedAt": "2026-12-22T22:41:52.727Z",
     "pages": 710,
     "correctPatternPages": 344,
     "expectedIssues": 445,
-    "matchedIssues": 396,
-    "recall": 0.89,
+    "matchedIssues": 399,
+    "recall": 0.897,
     "violation": {
       "total": 421,
       "truePositive": 421,
@@ -15,10 +15,10 @@
       "precision": 1
     },
     "findings": {
-      "total": 670,
+      "total": 673,
       "byTier": {
         "violation": 421,
-        "likely": 84,
+        "likely": 87,
         "needs-review": 165
       }
     },
@@ -31,11 +31,11 @@
         "precision": 1
       },
       "likely": {
-        "total": 84,
-        "matched": 79,
+        "total": 87,
+        "matched": 82,
         "unmatched": 4,
         "onCorrectPatternPages": 1,
-        "precision": 0.94
+        "precision": 0.943
       },
       "needs-review": {
         "total": 165,
@@ -153,9 +153,9 @@
           "precision": 1
         },
         "likely": {
-          "total": 21,
-          "matched": 16,
-          "precision": 0.762
+          "total": 24,
+          "matched": 19,
+          "precision": 0.792
         }
       },
       "1.4.1": {
@@ -518,14 +518,14 @@
     },
     "instanceRecall": {
       "expected": 19,
-      "matched": 16,
-      "recall": 0.842,
+      "matched": 19,
+      "recall": 1,
       "pageLevel": 426
     },
     "issueTypeRecall": {
       "expected": 438,
-      "matched": 389,
-      "recall": 0.888
+      "matched": 392,
+      "recall": 0.895
     },
     "recallByKind": {
       "1.3.5": {
@@ -536,10 +536,10 @@
         },
         "wrong": {
           "expected": 7,
-          "matched": 4,
-          "recall": 0.571
+          "matched": 7,
+          "recall": 1
         },
-        "other": {
+        "invalid": {
           "expected": 10,
           "matched": 10,
           "recall": 1
@@ -868,8 +868,8 @@
       },
       "1.3.5": {
         "expected": 29,
-        "matched": 26,
-        "recall": 0.897
+        "matched": 29,
+        "recall": 1
       },
       "1.4.1": {
         "expected": 8,
@@ -1035,8 +1035,8 @@
       },
       "at": {
         "expected": 164,
-        "matched": 153,
-        "recall": 0.933
+        "matched": 156,
+        "recall": 0.951
       },
       "keyboard": {
         "expected": 39,
@@ -1065,7 +1065,7 @@
       }
     },
     "foundBy": {
-      "at": 117,
+      "at": 120,
       "keyboard": 35,
       "runner": 4,
       "states": 9,
@@ -5168,6 +5168,42 @@
         ]
       },
       {
+        "page": "govuk-patterns/token-wrong/patterns/addresses/textarea/index.html",
+        "id": "govuk-patterns/token-wrong-patterns-addresses-textarea/address",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Addresses: textarea, \"What is your address?\": GOV.UK's guidance gives autocomplete=\"street-address\" (\"To do this, set the autocomplete attribute to street-address as shown in the HTML and Nunjucks tabs in the textarea example above.\"); this copy has autocomplete=\"address-line1\". The textarea takes the whole address; address-line1 is only its first line (street-address is the whole street address, over several lines).",
+        "rules": [
+          "at/autocomplete-wrong-purpose"
+        ]
+      },
+      {
+        "page": "govuk-patterns/token-wrong/patterns/names/default/index.html",
+        "id": "govuk-patterns/token-wrong-patterns-names-default/full-name",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Names, \"Full name\": GOV.UK's guidance gives autocomplete=\"name\" (\"If you are asking for a user's full name in a single field, set the autocomplete attribute to name.\"); this copy has autocomplete=\"given-name\". The field asks for the full name; given-name is only the first name.",
+        "rules": [
+          "at/autocomplete-wrong-purpose"
+        ]
+      },
+      {
+        "page": "govuk-patterns/token-wrong/patterns/phone-numbers/international/index.html",
+        "id": "govuk-patterns/token-wrong-patterns-phone-numbers-international/phone-number",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Phone numbers: international, \"Phone number\": GOV.UK's guidance gives autocomplete=\"tel\" (\"To do this, set the autocomplete attribute to tel, as shown in the HTML and Nunjucks tabs in the examples on this page.\"); this copy has autocomplete=\"tel-national\". The hint asks for the country code; tel-national is the number without the country code (tel is the full number).",
+        "rules": [
+          "at/autocomplete-wrong-purpose"
+        ]
+      },
+      {
         "page": "w3c-bad/WAI/demos/bad/before/home.html",
         "id": "w3c-bad/before-home/1.1.1",
         "wcag": [
@@ -6278,33 +6314,6 @@
         "description": "Tables: Table has an empty table header"
       },
       {
-        "page": "govuk-patterns/token-wrong/patterns/addresses/textarea/index.html",
-        "id": "govuk-patterns/token-wrong-patterns-addresses-textarea/address",
-        "wcag": [
-          "1.3.5"
-        ],
-        "layer": "at",
-        "description": "Addresses: textarea, \"What is your address?\": GOV.UK's guidance gives autocomplete=\"street-address\" (\"To do this, set the autocomplete attribute to street-address as shown in the HTML and Nunjucks tabs in the textarea example above.\"); this copy has autocomplete=\"address-line1\". The textarea takes the whole address; address-line1 is only its first line (street-address is the whole street address, over several lines)."
-      },
-      {
-        "page": "govuk-patterns/token-wrong/patterns/names/default/index.html",
-        "id": "govuk-patterns/token-wrong-patterns-names-default/full-name",
-        "wcag": [
-          "1.3.5"
-        ],
-        "layer": "at",
-        "description": "Names, \"Full name\": GOV.UK's guidance gives autocomplete=\"name\" (\"If you are asking for a user's full name in a single field, set the autocomplete attribute to name.\"); this copy has autocomplete=\"given-name\". The field asks for the full name; given-name is only the first name."
-      },
-      {
-        "page": "govuk-patterns/token-wrong/patterns/phone-numbers/international/index.html",
-        "id": "govuk-patterns/token-wrong-patterns-phone-numbers-international/phone-number",
-        "wcag": [
-          "1.3.5"
-        ],
-        "layer": "at",
-        "description": "Phone numbers: international, \"Phone number\": GOV.UK's guidance gives autocomplete=\"tel\" (\"To do this, set the autocomplete attribute to tel, as shown in the HTML and Nunjucks tabs in the examples on this page.\"); this copy has autocomplete=\"tel-national\". The hint asks for the country code; tel-national is the number without the country code (tel is the full number)."
-      },
-      {
         "page": "w3c-bad/WAI/demos/bad/before/home.html",
         "id": "w3c-bad/before-home/2.4.2",
         "wcag": [
@@ -6534,21 +6543,22 @@
       }
     ],
     "correctPatternPagesWithNoise": 12,
-    "outsideScope": 598,
+    "outsideScope": 603,
     "gaps": {
       "scans": 710,
-      "scansPartial": 9,
+      "scansPartial": 16,
       "pageViews": 717,
-      "pageViewsWithGap": 9,
-      "pageViewsPartial": 9,
+      "pageViewsWithGap": 16,
+      "pageViewsPartial": 16,
       "partialByReason": {
-        "incomplete": 8,
-        "cap": 1
+        "cap": 8,
+        "incomplete": 8
       },
       "partialByEngine": {
-        "engine-keyboard": 9
+        "engine-keyboard": 9,
+        "engine-visual": 8
       },
-      "pageViewsPartialRuleOnly": 1,
+      "pageViewsPartialRuleOnly": 8,
       "pageViewsTooLittleText": 106,
       "tooLittleTextByRule": {
         "at/page-language-mismatch": 106
@@ -6602,6 +6612,54 @@
           ]
         },
         {
+          "engine": "engine-visual",
+          "reason": "cap",
+          "ruleId": "visual/hover-focus-text-contrast",
+          "pageViews": 8,
+          "views": [
+            {
+              "page": "w3c-bad/WAI/demos/bad/after/home.html",
+              "state": "default",
+              "viewport": "desktop"
+            },
+            {
+              "page": "w3c-bad/WAI/demos/bad/after/news.html",
+              "state": "default",
+              "viewport": "desktop"
+            },
+            {
+              "page": "w3c-bad/WAI/demos/bad/after/survey.html",
+              "state": "default",
+              "viewport": "desktop"
+            },
+            {
+              "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
+              "state": "default",
+              "viewport": "desktop"
+            },
+            {
+              "page": "w3c-bad/WAI/demos/bad/before/home.html",
+              "state": "default",
+              "viewport": "desktop"
+            },
+            {
+              "page": "w3c-bad/WAI/demos/bad/before/news.html",
+              "state": "default",
+              "viewport": "desktop"
+            },
+            {
+              "page": "w3c-bad/WAI/demos/bad/before/survey.html",
+              "state": "default",
+              "viewport": "desktop"
+            },
+            {
+              "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
+              "state": "default",
+              "viewport": "desktop"
+            }
+          ]
+        },
+        {
           "engine": "engine-keyboard",
           "reason": "cap",
           "ruleId": "keyboard/focus-removed",
@@ -6633,7 +6691,7 @@
       },
       "excluded": 33,
       "result": {
-        "generatedAt": "2026-12-22T17:19:43.110Z",
+        "generatedAt": "2026-12-22T22:41:52.727Z",
         "pages": 605,
         "correctPatternPages": 333,
         "expectedIssues": 272,
@@ -7017,6 +7075,15 @@
           "expected": 272,
           "matched": 242,
           "recall": 0.89
+        },
+        "recallByKind": {
+          "1.3.5": {
+            "invalid": {
+              "expected": 10,
+              "matched": 10,
+              "recall": 1
+            }
+          }
         },
         "byGroup": {
           "objective": {
@@ -10779,7 +10846,7 @@
           }
         ],
         "correctPatternPagesWithNoise": 11,
-        "outsideScope": 513,
+        "outsideScope": 516,
         "gaps": {
           "scans": 605,
           "scansPartial": 7,
@@ -10859,7 +10926,7 @@
       },
       "excluded": 61,
       "result": {
-        "generatedAt": "2026-12-22T17:19:43.110Z",
+        "generatedAt": "2026-12-22T22:41:52.727Z",
         "pages": 78,
         "correctPatternPages": 0,
         "expectedIssues": 81,
@@ -12489,7 +12556,7 @@
         ],
         "correctPatternNoise": [],
         "correctPatternPagesWithNoise": 0,
-        "outsideScope": 23,
+        "outsideScope": 25,
         "gaps": {
           "scans": 78,
           "scansPartial": 1,
@@ -12537,12 +12604,12 @@
       },
       "excluded": 0,
       "result": {
-        "generatedAt": "2026-12-22T17:19:43.110Z",
+        "generatedAt": "2026-12-22T22:41:52.727Z",
         "pages": 19,
         "correctPatternPages": 7,
         "expectedIssues": 19,
-        "matchedIssues": 16,
-        "recall": 0.842,
+        "matchedIssues": 19,
+        "recall": 1,
         "violation": {
           "total": 0,
           "truePositive": 0,
@@ -12550,10 +12617,10 @@
           "precision": null
         },
         "findings": {
-          "total": 19,
+          "total": 22,
           "byTier": {
             "violation": 0,
-            "likely": 19,
+            "likely": 22,
             "needs-review": 0
           }
         },
@@ -12566,11 +12633,11 @@
             "precision": null
           },
           "likely": {
-            "total": 19,
-            "matched": 16,
+            "total": 22,
+            "matched": 19,
             "unmatched": 2,
             "onCorrectPatternPages": 1,
-            "precision": 0.842
+            "precision": 0.864
           },
           "needs-review": {
             "total": 0,
@@ -12583,9 +12650,9 @@
         "precisionBySc": {
           "1.3.5": {
             "likely": {
-              "total": 19,
-              "matched": 16,
-              "precision": 0.842
+              "total": 22,
+              "matched": 19,
+              "precision": 0.864
             }
           }
         },
@@ -12599,14 +12666,14 @@
         },
         "instanceRecall": {
           "expected": 19,
-          "matched": 16,
-          "recall": 0.842,
+          "matched": 19,
+          "recall": 1,
           "pageLevel": 0
         },
         "issueTypeRecall": {
           "expected": 12,
-          "matched": 9,
-          "recall": 0.75
+          "matched": 12,
+          "recall": 1
         },
         "recallByKind": {
           "1.3.5": {
@@ -12617,27 +12684,27 @@
             },
             "wrong": {
               "expected": 7,
-              "matched": 4,
-              "recall": 0.571
+              "matched": 7,
+              "recall": 1
             }
           }
         },
         "bySc": {
           "1.3.5": {
             "expected": 19,
-            "matched": 16,
-            "recall": 0.842
+            "matched": 19,
+            "recall": 1
           }
         },
         "byLayer": {
           "at": {
             "expected": 19,
-            "matched": 16,
-            "recall": 0.842
+            "matched": 19,
+            "recall": 1
           }
         },
         "foundBy": {
-          "at": 16
+          "at": 19
         },
         "matched": [
           {
@@ -12831,9 +12898,7 @@
             "rules": [
               "at/autocomplete-wrong-purpose"
             ]
-          }
-        ],
-        "missed": [
+          },
           {
             "page": "govuk-patterns/token-wrong/patterns/addresses/textarea/index.html",
             "id": "govuk-patterns/token-wrong-patterns-addresses-textarea/address",
@@ -12841,7 +12906,10 @@
               "1.3.5"
             ],
             "layer": "at",
-            "description": "Addresses: textarea, \"What is your address?\": GOV.UK's guidance gives autocomplete=\"street-address\" (\"To do this, set the autocomplete attribute to street-address as shown in the HTML and Nunjucks tabs in the textarea example above.\"); this copy has autocomplete=\"address-line1\". The textarea takes the whole address; address-line1 is only its first line (street-address is the whole street address, over several lines)."
+            "description": "Addresses: textarea, \"What is your address?\": GOV.UK's guidance gives autocomplete=\"street-address\" (\"To do this, set the autocomplete attribute to street-address as shown in the HTML and Nunjucks tabs in the textarea example above.\"); this copy has autocomplete=\"address-line1\". The textarea takes the whole address; address-line1 is only its first line (street-address is the whole street address, over several lines).",
+            "rules": [
+              "at/autocomplete-wrong-purpose"
+            ]
           },
           {
             "page": "govuk-patterns/token-wrong/patterns/names/default/index.html",
@@ -12850,7 +12918,10 @@
               "1.3.5"
             ],
             "layer": "at",
-            "description": "Names, \"Full name\": GOV.UK's guidance gives autocomplete=\"name\" (\"If you are asking for a user's full name in a single field, set the autocomplete attribute to name.\"); this copy has autocomplete=\"given-name\". The field asks for the full name; given-name is only the first name."
+            "description": "Names, \"Full name\": GOV.UK's guidance gives autocomplete=\"name\" (\"If you are asking for a user's full name in a single field, set the autocomplete attribute to name.\"); this copy has autocomplete=\"given-name\". The field asks for the full name; given-name is only the first name.",
+            "rules": [
+              "at/autocomplete-wrong-purpose"
+            ]
           },
           {
             "page": "govuk-patterns/token-wrong/patterns/phone-numbers/international/index.html",
@@ -12859,9 +12930,13 @@
               "1.3.5"
             ],
             "layer": "at",
-            "description": "Phone numbers: international, \"Phone number\": GOV.UK's guidance gives autocomplete=\"tel\" (\"To do this, set the autocomplete attribute to tel, as shown in the HTML and Nunjucks tabs in the examples on this page.\"); this copy has autocomplete=\"tel-national\". The hint asks for the country code; tel-national is the number without the country code (tel is the full number)."
+            "description": "Phone numbers: international, \"Phone number\": GOV.UK's guidance gives autocomplete=\"tel\" (\"To do this, set the autocomplete attribute to tel, as shown in the HTML and Nunjucks tabs in the examples on this page.\"); this copy has autocomplete=\"tel-national\". The hint asks for the country code; tel-national is the number without the country code (tel is the full number).",
+            "rules": [
+              "at/autocomplete-wrong-purpose"
+            ]
           }
         ],
+        "missed": [],
         "falsePositives": [],
         "unmatchedFindings": [
           {
@@ -12929,7 +13004,7 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-22T17:19:43.110Z",
+        "generatedAt": "2026-12-22T22:41:52.727Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,
@@ -14166,20 +14241,69 @@
         "outsideScope": 56,
         "gaps": {
           "scans": 8,
-          "scansPartial": 1,
+          "scansPartial": 8,
           "pageViews": 8,
-          "pageViewsWithGap": 1,
-          "pageViewsPartial": 1,
+          "pageViewsWithGap": 8,
+          "pageViewsPartial": 8,
           "partialByReason": {
-            "cap": 1
+            "cap": 8
           },
           "partialByEngine": {
+            "engine-visual": 8,
             "engine-keyboard": 1
           },
-          "pageViewsPartialRuleOnly": 1,
+          "pageViewsPartialRuleOnly": 8,
           "pageViewsTooLittleText": 0,
           "tooLittleTextByRule": {},
           "entries": [
+            {
+              "engine": "engine-visual",
+              "reason": "cap",
+              "ruleId": "visual/hover-focus-text-contrast",
+              "pageViews": 8,
+              "views": [
+                {
+                  "page": "WAI/demos/bad/after/home.html",
+                  "state": "default",
+                  "viewport": "desktop"
+                },
+                {
+                  "page": "WAI/demos/bad/after/news.html",
+                  "state": "default",
+                  "viewport": "desktop"
+                },
+                {
+                  "page": "WAI/demos/bad/after/survey.html",
+                  "state": "default",
+                  "viewport": "desktop"
+                },
+                {
+                  "page": "WAI/demos/bad/after/tickets.html",
+                  "state": "default",
+                  "viewport": "desktop"
+                },
+                {
+                  "page": "WAI/demos/bad/before/home.html",
+                  "state": "default",
+                  "viewport": "desktop"
+                },
+                {
+                  "page": "WAI/demos/bad/before/news.html",
+                  "state": "default",
+                  "viewport": "desktop"
+                },
+                {
+                  "page": "WAI/demos/bad/before/survey.html",
+                  "state": "default",
+                  "viewport": "desktop"
+                },
+                {
+                  "page": "WAI/demos/bad/before/tickets.html",
+                  "state": "default",
+                  "viewport": "desktop"
+                }
+              ]
+            },
             {
               "engine": "engine-keyboard",
               "reason": "cap",

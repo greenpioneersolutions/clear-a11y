@@ -1,23 +1,23 @@
 # Clear A11Y external benchmark
 
-Generated 2026-12-22T17:19:43.110Z. Test material we did not write: 4 source(s), 710 scored pages (344 passing examples), 445 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
+Generated 2026-12-22T22:41:52.727Z. Test material we did not write: 4 source(s), 710 scored pages (344 passing examples), 445 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
 
 | Source | Pages (passing) | Recall (any tier) | Precision of `violation` | Noise on passing pages | Findings outside the source's scope | Excluded list items |
 |---|---|---|---|---|---|---|
-| [W3C ACT Rules test cases](https://www.w3.org/WAI/standards-guidelines/act/rules/) | 605 (333) | 89.0% (242/272) | 100.0% (193/193) | 11 of 333 pages (12 findings) | 513 | 33 |
-| [GDS accessibility tool audit test pages](https://github.com/alphagov/accessibility-tool-audit) | 78 (0) | 92.6% (75/81) | 100.0% (34/34) | n/a (no passing pages) | 23 | 61 |
-| [GOV.UK Design System patterns (input purpose)](https://design-system.service.gov.uk/) | 19 (7) | 84.2% (16/19) | n/a (0/0) | 1 of 7 pages (1 findings) | 6 | 0 |
+| [W3C ACT Rules test cases](https://www.w3.org/WAI/standards-guidelines/act/rules/) | 605 (333) | 89.0% (242/272) | 100.0% (193/193) | 11 of 333 pages (12 findings) | 516 | 33 |
+| [GDS accessibility tool audit test pages](https://github.com/alphagov/accessibility-tool-audit) | 78 (0) | 92.6% (75/81) | 100.0% (34/34) | n/a (no passing pages) | 25 | 61 |
+| [GOV.UK Design System patterns (input purpose)](https://design-system.service.gov.uk/) | 19 (7) | 100.0% (19/19) | n/a (0/0) | 1 of 7 pages (1 findings) | 6 | 0 |
 | [W3C WAI Before and After Demonstration (BAD)](https://www.w3.org/WAI/demos/bad/) | 8 (4) | 86.3% (63/73) | 100.0% (194/194) | 0 of 4 pages (0 findings) | 56 | 37 |
-| **All external sources** | 710 (344) | 89.0% (396/445) | 100.0% (421/421) | 12 of 344 pages (13 findings) | 598 | 131 |
+| **All external sources** | 710 (344) | 89.7% (399/445) | 100.0% (421/421) | 12 of 344 pages (13 findings) | 603 | 131 |
 
-Findings: 670 counted (violation 421, likely 84, needs-review 165).
+Findings: 673 counted (violation 421, likely 87, needs-review 165).
 
 ## Recall by expected layer
 
 | Layer | Recall | Matched / expected |
 |---|---|---|
 | ai | 73.9% | 51/69 |
-| at | 93.3% | 153/164 |
+| at | 95.1% | 156/164 |
 | keyboard | 100.0% | 39/39 |
 | states | 63.6% | 7/11 |
 | static | 82.2% | 74/90 |
@@ -28,7 +28,7 @@ Findings: 670 counted (violation 421, likely 84, needs-review 165).
 
 | Layer | Issues |
 |---|---|
-| at | 117 |
+| at | 120 |
 | keyboard | 35 |
 | runner | 4 |
 | states | 9 |
@@ -52,7 +52,7 @@ An issue counts under every success criterion it lists, and as matched under a c
 | 1.3.2 | Meaningful Sequence | 100.0% (5/5) | – | 1/1 | – | 4/4 |
 | 1.3.3 | Sensory Characteristics | 0.0% (0/5) | 0/4 | 0/1 | – | – |
 | 1.3.4 | Orientation | 100.0% (4/4) | 4/4 | – | – | – |
-| 1.3.5 | Identify Input Purpose | 89.7% (26/29) | 10/10 | – | 16/19 | – |
+| 1.3.5 | Identify Input Purpose | 100.0% (29/29) | 10/10 | – | 19/19 | – |
 | 1.4.1 | Use of Color | 75.0% (6/8) | – | 4/4 | – | 2/4 |
 | 1.4.2 | Audio Control | 100.0% (2/2) | 2/2 | – | – | – |
 | 1.4.3 | Contrast (Minimum) | 100.0% (18/18) | 11/11 | 3/3 | – | 4/4 |
@@ -141,18 +141,18 @@ Recall of a criterion split by the `kind` its expected entries are tagged with i
 | SC | Title | Kind | Recall | Matched / expected |
 |---|---|---|---|---|
 | 1.3.5 | Identify Input Purpose | Missing token (`missing`) | 100.0% | 12/12 |
-| 1.3.5 | Identify Input Purpose | Valid token, wrong purpose (`wrong`) | 57.1% | 4/7 |
-| 1.3.5 | Identify Input Purpose | Other (no kind given) (`other`) | 100.0% | 10/10 |
+| 1.3.5 | Identify Input Purpose | Valid token, wrong purpose (`wrong`) | 100.0% | 7/7 |
+| 1.3.5 | Identify Input Purpose | Invalid token (`invalid`) | 100.0% | 10/10 |
 
 ## Reporting-only metrics (all sources)
 
 | Metric | Value |
 |---|---|
-| Precision of `likely` (reporting only) | 94.0% (79/84) |
+| Precision of `likely` (reporting only) | 94.3% (82/87) |
 | Precision of `needs-review` (reporting only) | 92.1% (152/165) |
 | Review questions per page | mean 0.57, max 16 (`w3c-bad/WAI/demos/bad/before/home.html`); 404 on 238 of 710 pages |
-| Instance recall | 84.2% (16/19); 426 page-level issues left out |
-| Recall by issue type | 88.8% (389/438) |
+| Instance recall | 100.0% (19/19); 426 page-level issues left out |
+| Recall by issue type | 89.5% (392/438) |
 
 ## Precision by tier
 
@@ -161,7 +161,7 @@ Precision of a tier = findings of that tier that match an expected issue ÷ all 
 | Tier | Precision | Matched / findings | Unmatched on barrier pages | On correct-pattern pages |
 |---|---|---|---|---|
 | violation | 100.0% | 421/421 | 0 | 0 |
-| likely | 94.0% | 79/84 | 4 | 1 |
+| likely | 94.3% | 82/87 | 4 | 1 |
 | needs-review | 92.1% | 152/165 | 1 | 12 |
 
 ### Precision by WCAG success criterion
@@ -180,7 +180,7 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 | 1.3.2 | Meaningful Sequence | – | – | 100.0% (5/5) |
 | 1.3.3 | Sensory Characteristics | – | – | 100.0% (1/1) |
 | 1.3.4 | Orientation | – | 100.0% (4/4) | – |
-| 1.3.5 | Identify Input Purpose | 100.0% (10/10) | 76.2% (16/21) | – |
+| 1.3.5 | Identify Input Purpose | 100.0% (10/10) | 79.2% (19/24) | – |
 | 1.4.1 | Use of Color | – | 100.0% (2/2) | 100.0% (9/9) |
 | 1.4.2 | Audio Control | – | 100.0% (2/2) | 100.0% (2/2) |
 | 1.4.3 | Contrast (Minimum) | 100.0% (25/25) | – | 87.5% (7/8) |
@@ -238,12 +238,11 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 | 7 | 3.3.1 | Error Identification | 4/7 | act-rules 4 | act-rules: Error message describes invalid form field value: Failed Example 2<br>act-rules: Error message describes invalid form field value: Failed Example 5<br>act-rules: Error message describes invalid form field value: Failed Example 4 |
 | 8 | 1.2.1 | Audio-only and Video-only (Prerecorded) | 3/8 | act-rules 3 | act-rules: Video element visual-only content has accessible alternative: Failed Example 1<br>act-rules: Video element visual-only content has accessible alternative: Failed Example 4<br>act-rules: Audio element content has text alternative: Failed Example 1 |
 | 9 | 1.2.3 | Audio Description or Media Alternative (Prerecorded) | 3/5 | act-rules 3 | act-rules: Video element visual content has accessible alternative: Failed Example 2<br>act-rules: Video element visual content has accessible alternative: Failed Example 3<br>act-rules: Video element visual content has accessible alternative: Failed Example 4 |
-| 10 | 1.3.5 | Identify Input Purpose | 3/29 | govuk-patterns 3 | govuk-patterns: Addresses: textarea, "What is your address?": GOV.UK's guidance gives autocomplete="street-address" ("To do this, set the...<br>govuk-patterns: Names, "Full name": GOV.UK's guidance gives autocomplete="name" ("If you are asking for a user's full name in a single fi...<br>govuk-patterns: Phone numbers: international, "Phone number": GOV.UK's guidance gives autocomplete="tel" ("To do this, set the autocomple... |
-| 11 | 2.4.4 | Link Purpose (In Context) | 3/34 | act-rules 3 | act-rules: Link in context is descriptive: Failed Example 5<br>act-rules: Link in context is descriptive: Failed Example 6<br>act-rules: Link in context is descriptive: Failed Example 4 |
-| 12 | 1.4.1 | Use of Color | 2/8 | w3c-bad 2 | w3c-bad: 1.4.1 Use of Color: fail<br>w3c-bad: 1.4.1 Use of Color: Failure F73 - Failure of Success Criterion 1.4.1 due to creating links that are not visually evident without... |
-| 13 | 3.1.1 | Language of Page | 2/21 | act-rules 2 | act-rules: HTML page language subtag matches default language: Failed Example 5<br>act-rules: HTML page language subtag matches default language: Failed Example 4 |
-| 14 | 1.2.5 | Audio Description (Prerecorded) | 1/4 | act-rules 1 | act-rules: Video element visual content has strict accessible alternative: Failed Example 3 |
-| 15 | 3.3.3 | Error Suggestion | 1/1 | alphagov 1 | alphagov: Forms: Error messages - no suggestion for corrections given, e.g. required format |
+| 10 | 2.4.4 | Link Purpose (In Context) | 3/34 | act-rules 3 | act-rules: Link in context is descriptive: Failed Example 5<br>act-rules: Link in context is descriptive: Failed Example 6<br>act-rules: Link in context is descriptive: Failed Example 4 |
+| 11 | 1.4.1 | Use of Color | 2/8 | w3c-bad 2 | w3c-bad: 1.4.1 Use of Color: fail<br>w3c-bad: 1.4.1 Use of Color: Failure F73 - Failure of Success Criterion 1.4.1 due to creating links that are not visually evident without... |
+| 12 | 3.1.1 | Language of Page | 2/21 | act-rules 2 | act-rules: HTML page language subtag matches default language: Failed Example 5<br>act-rules: HTML page language subtag matches default language: Failed Example 4 |
+| 13 | 1.2.5 | Audio Description (Prerecorded) | 1/4 | act-rules 1 | act-rules: Video element visual content has strict accessible alternative: Failed Example 3 |
+| 14 | 3.3.3 | Error Suggestion | 1/1 | alphagov 1 | alphagov: Forms: Error messages - no suggestion for corrections given, e.g. required format |
 
 ## Results by page
 
@@ -610,9 +609,9 @@ Pages with expected issues. "Not cited" lists criteria of a found issue that no 
 | `govuk-patterns/token-removed/patterns/phone-numbers/international/index.html` | 1/1 | at/autocomplete-missing | – | – |
 | `govuk-patterns/token-wrong/components/date-input/date-of-birth/index.html` | 2/2 | at/autocomplete-wrong-purpose | – | – |
 | `govuk-patterns/token-wrong/patterns/addresses/multiple/index.html` | 2/2 | at/autocomplete-wrong-purpose | – | – |
-| `govuk-patterns/token-wrong/patterns/addresses/textarea/index.html` | 0/1 | – | 1.3.5 | – |
-| `govuk-patterns/token-wrong/patterns/names/default/index.html` | 0/1 | – | 1.3.5 | – |
-| `govuk-patterns/token-wrong/patterns/phone-numbers/international/index.html` | 0/1 | – | 1.3.5 | – |
+| `govuk-patterns/token-wrong/patterns/addresses/textarea/index.html` | 1/1 | at/autocomplete-wrong-purpose | – | – |
+| `govuk-patterns/token-wrong/patterns/names/default/index.html` | 1/1 | at/autocomplete-wrong-purpose | – | – |
+| `govuk-patterns/token-wrong/patterns/phone-numbers/international/index.html` | 1/1 | at/autocomplete-wrong-purpose | – | – |
 | `w3c-bad/WAI/demos/bad/before/home.html` | 16/18 | at/announcement-redundant, at/fake-heading, at/image-of-text, at/placeholder-only-label, at/reading-order, at/repeated-control-unnamed, keyboard/focus-removed, keyboard/skip-link-missing, keyboard/title-only-content, states/context-change-on-input, static/color-contrast, static/color-without-background, static/html-has-lang, static/image-alt, static/link-name, static/select-name, visual/link-color-only | 2.4.2, 2.4.6 | – |
 | `w3c-bad/WAI/demos/bad/before/news.html` | 16/18 | at/announcement-redundant, at/fake-heading, at/image-of-text, at/placeholder-only-label, at/reading-order, at/repeated-control-unnamed, keyboard/focus-removed, keyboard/skip-link-missing, states/context-change-on-input, static/color-without-background, static/html-has-lang, static/image-alt, static/link-name, static/select-name, visual/link-color-only | 2.4.2, 2.4.6 | – |
 | `w3c-bad/WAI/demos/bad/before/survey.html` | 16/19 | at/announcement-redundant, at/fake-heading, at/field-no-label, at/group-not-labelled, at/image-of-text, at/layout-table-header-markup, at/layout-table-reading-order, at/placeholder-only-label, at/repeated-control-unnamed, at/table-header-not-marked, keyboard/focus-order-backward, keyboard/focus-removed, keyboard/skip-link-missing, keyboard/title-only-content, states/context-change-on-input, static/color-without-background, static/html-has-lang, static/image-alt, static/label, static/link-name, static/select-name | 1.4.1, 2.4.2, 2.4.6 | – |
@@ -620,15 +619,16 @@ Pages with expected issues. "Not cited" lists criteria of a found issue that no 
 
 ## Gaps (ADR 0026)
 
-9 of 717 page views (1.3%) had a gap; 9 page views in 9 of 710 scans would make a run partial.
+16 of 717 page views (2.2%) had a gap; 16 page views in 16 of 710 scans would make a run partial.
 
-Page views that would make a run partial, by reason: incomplete 8, cap 1; by engine: engine-keyboard 9. A page view with gaps of two reasons or engines counts under each.
+Page views that would make a run partial, by reason: cap 8, incomplete 8; by engine: engine-keyboard 9, engine-visual 8. A page view with gaps of two reasons or engines counts under each.
 
-1 of the 9 left only named rules unchecked (every other check finished); 8 left a whole engine's checks unchecked.
+8 of the 16 left only named rules unchecked (every other check finished); 8 left a whole engine's checks unchecked.
 
 Too little text: 106 page views had too little text for a rule to judge (by rule: at/page-language-mismatch 106). Not counted as gaps: they don't make a run partial.
 
 | Engine | Reason | Rule | Page views | Examples |
 |---|---|---|---|---|
 | engine-keyboard | incomplete | (engine-wide) | 8 | `act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/0ec0e93e7f8ffca39e1eb58a4a8503f1bd4cb145.html`, `act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/62fd24e73ea55f55ad45de392128a816a6f03526.html`, `act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/7dcc4ae00712889d448ecbcba200e032dca59bf0.html` +5 more |
+| engine-visual | cap | visual/hover-focus-text-contrast | 8 | `w3c-bad/WAI/demos/bad/after/home.html`, `w3c-bad/WAI/demos/bad/after/news.html`, `w3c-bad/WAI/demos/bad/after/survey.html` +5 more |
 | engine-keyboard | cap | keyboard/focus-removed | 1 | `w3c-bad/WAI/demos/bad/before/home.html` |

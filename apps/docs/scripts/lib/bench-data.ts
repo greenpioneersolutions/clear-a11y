@@ -565,9 +565,7 @@ const listNames = (names: string[]): string =>
 function externalPrecisionText(sources: BenchExternalSource[]): string {
   const measured = sources.filter((s) => s.run.precision.value !== null);
   const none = sources.filter((s) => s.run.precision.value === null);
-  const below = measured.filter(
-    (s) => (s.run.precision.value ?? 1) < VIOLATION_PRECISION_TARGET,
-  );
+  const below = measured.filter((s) => (s.run.precision.value ?? 1) < VIOLATION_PRECISION_TARGET);
   const target = `our ${VIOLATION_PRECISION_TARGET} target`;
   let text: string;
   if (measured.length === 0) text = 'No source has `violation` findings.';
