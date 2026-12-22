@@ -102,16 +102,17 @@ describe('attribute convention', () => {
     expect(attributesFromHtml('<a title=">" id=b c>')).toEqual({ title: '>', id: 'b', c: '' });
   });
 
-  it('reads attributes from long adversarial snippets quickly', () => {
-    const started = Date.now();
+  // No wall-clock budget (AGENTS.md: tests don't depend on time): the scan reads at most
+  // MAX_SNIPPET_CHARS, and the test's own timeout catches a hang.
+  it('reads attributes from long adversarial snippets', () => {
     for (const html of [
       '<A\t'.repeat(50_000),
       `=<A\t${'!\t'.repeat(50_000)}`,
       `<a ${'"\t!="'.repeat(50_000)}`,
       '<'.repeat(100_000),
     ])
-      attributesFromHtml(html);
-    expect(Date.now() - started).toBeLessThan(1_000);
+      expect(attributesFromHtml(html)).toEqual({});
+    expect(attributesFromHtml(`${'<'.repeat(100_000)}<input id="q">`)).toEqual({});
   });
 
   it('sourceAttributesProbe returns the nearest ancestor-or-self with source attributes', () => {
@@ -230,15 +231,15 @@ describe('literal search', () => {
     expect(stripTags('<a<b>x')).toBe(' x');
   });
 
-  it('extracts clues from long adversarial selectors and snippets quickly', () => {
-    const started = Date.now();
+  // No wall-clock budget (AGENTS.md: tests don't depend on time); the test's own timeout catches
+  // a hang.
+  it('extracts clues from long adversarial selectors and snippets', () => {
     for (const selector of [
       `a${'\t'.repeat(100_000)}b`,
       '[data-cy=!'.repeat(20_000),
       `${'[a'.repeat(50_000)}=`,
     ])
-      cluesFromFinding(runtime(selector, '<'.repeat(100_000)));
-    expect(Date.now() - started).toBeLessThan(1_000);
+      expect(cluesFromFinding(runtime(selector, '<'.repeat(100_000)))).toBeDefined();
   });
 
   it('scores a unique id high enough to map, and ambiguous clues low', () => {
