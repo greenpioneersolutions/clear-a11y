@@ -1,0 +1,15 @@
+{
+  "page": "visual/target-size-custom-checkbox.html",
+  "title": "Invoices: custom checkboxes drawn by their labels",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/target-size-custom-checkbox#1",
+      "wcag": ["2.5.8"],
+      "selector": "#pick-1 | #pick-2 | #pick-3",
+      "layer": "visual",
+      "description": "The checkboxes are hidden and drawn by their labels, which are 16px tall and stacked with no gap, below the 24px minimum with no spacing.",
+      "ruleId": "visual/target-size"
+    }
+  ]
+}

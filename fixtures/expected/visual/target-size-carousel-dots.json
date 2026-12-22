@@ -1,0 +1,15 @@
+{
+  "page": "visual/target-size-carousel-dots.html",
+  "title": "Featured trips: tiny carousel dots",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/target-size-carousel-dots#1",
+      "wcag": ["2.5.8"],
+      "selector": "#dot-1 | #dot-2 | #dot-3 | #dot-4",
+      "layer": "visual",
+      "description": "The slide dots are 10px buttons 6px apart, below the 24px minimum with no spacing.",
+      "ruleId": "visual/target-size"
+    }
+  ]
+}

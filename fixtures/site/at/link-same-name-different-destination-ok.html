@@ -8,6 +8,7 @@
       body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
       a { color: #1a4f8b; }
       td, th { padding: 4px 12px; text-align: left; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
     </style>
   </head>
   <body>
@@ -44,6 +45,18 @@
       <p>
         Learn about the team (<a href="#ghent">Visit us</a>) or plan a trip to the north office
         (<a href="#leeds">Visit us</a>).
+      </p>
+      <!-- The same in a <div> written as a paragraph, to two pages (ACT fd3a94 Passed 2): the words
+           next to each link tell them apart. -->
+      <div>
+        Read about the team (<a href="#ghent-map">Find us</a>) or plan a trip to the north office
+        (<a href="#leeds-map">Find us</a>).
+      </div>
+      <!-- Side by side in one paragraph, but to one place (ACT fd3a94 Passed 8). -->
+      <p>
+        Help:
+        <a href="#help">Help centre</a>
+        <a href="#help">Help centre</a>
       </p>
 
       <h2>Price lists</h2>

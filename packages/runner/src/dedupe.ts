@@ -1,4 +1,11 @@
-import { applyTierPolicy, compareTiers, type Finding } from '@clear-a11y/core';
+import {
+  applyTierPolicy,
+  compareTiers,
+  isAiEngine,
+  type Finding,
+  type PassRecord,
+  type ResolvedFinding,
+} from '@clear-a11y/core';
 
 /** Removes exact duplicates (same stable id), applies the tier policy and sorts by severity. */
 export function finalizeFindings(findings: readonly Finding[]): Finding[] {
@@ -34,16 +41,20 @@ export function finalizeFindings(findings: readonly Finding[]): Finding[] {
  * - axe-core's `target-size` (run by default, tagged wcag22aa) and engine-visual's
  *   `visual/target-size` both report a pointer target under 24 by 24 CSS px that fails the 2.5.8
  *   spacing test. Both use the shared selector helper, so they land on the same selector.
- *   engine-visual comes first: when both are `violation` (both at 0.95) its finding is kept,
- *   because its evidence carries the measured width and height. When axe is unsure
- *   (`needs-review`), the visual `violation` wins on tier. When the target is listed in
- *   `visual.targetSizeEquivalent`, the visual finding is `needs-review` and an axe `violation`
- *   on the same target wins on tier: the merge never lowers a tier (#207).
+ *   engine-visual comes first, and it settles the group (`SETTLING_RULES`, ADR 0034): it
+ *   measures the area that takes the click and applies the exceptions axe can't see (who set the
+ *   size, equivalent controls), so its tier stands when both report the target (#207).
  * - axe-core's `avoid-inline-spacing` and engine-visual's `visual/text-spacing-inline-important`
  *   both report a style attribute that locks letter or word spacing with `!important` (1.4.12).
  *   engine-visual also measures line height and `normal` values, which axe can pass. axe's rule
  *   comes first so its finding id stays the same when both agree; the merged finding keeps the
  *   visual layer's measured values in `evidence.data`.
+ * - engine-visual's `visual/symbol-contrast` and axe-core's `static/color-contrast` question
+ *   ("Element content contains only non-text characters") are about the same symbol-only
+ *   element, such as an arrow link. When the symbol reaches 3:1 the visual pass settles the
+ *   question (ADR 0003); when it doesn't, the measured finding takes the question in, so the
+ *   reader gets one finding with the measurement instead of a second, open question (#188).
+ *   engine-visual comes first: a measured `needs-review` is kept over axe's `needs-review`.
  */
 export const OVERLAPPING_RULES: readonly (readonly string[])[] = [
   ['static/label-content-name-mismatch', 'at/label-in-name', 'voice/no-match'],
@@ -51,17 +62,32 @@ export const OVERLAPPING_RULES: readonly (readonly string[])[] = [
   ['static/link-in-text-block', 'visual/link-color-only'],
   ['visual/target-size', 'static/target-size'],
   ['static/avoid-inline-spacing', 'visual/text-spacing-inline-important'],
+  ['visual/symbol-contrast', 'static/color-contrast'],
 ];
 
 /**
+ * Rules that settle their overlap group (ADR 0034): deterministic rules that measure the whole
+ * requirement, exceptions included, on every element their peers check. When one reports an
+ * element, its tier is the group's tier for it; when it recorded a verified pass for the element,
+ * its peers' findings there are resolved by that pass.
+ *
+ * - `visual/target-size` measures the area that takes the click (`::before`/`::after` hit areas,
+ *   labels of checkboxes and radios), finds equivalent controls and tells a size the author set
+ *   from the browser's default. axe-core's `target-size` measures the element's box only.
+ */
+export const SETTLING_RULES: readonly string[] = ['visual/target-size'];
+
+/**
  * Collapses findings from overlapping rules (see `OVERLAPPING_RULES`) on the same element into
- * the strongest one: the most severe tier, then the highest confidence, then the group's order.
+ * one: the settling rule's finding when one is present (`SETTLING_RULES`), otherwise the
+ * strongest: the most severe tier, then the highest confidence, then the group's order.
  * The kept finding takes the evidence fields it lacks from the others, the union of their WCAG
  * criteria, and lists the dropped rule ids in `evidence.data.alsoReportedBy`.
  */
 export function mergeOverlappingRules(
   findings: readonly Finding[],
   groups: readonly (readonly string[])[] = OVERLAPPING_RULES,
+  settling: readonly string[] = SETTLING_RULES,
 ): Finding[] {
   const groupOf = new Map<string, { group: number; rank: number }>();
   groups.forEach((rules, group) => rules.forEach((r, rank) => groupOf.set(r, { group, rank })));
@@ -78,8 +104,13 @@ export function mergeOverlappingRules(
   const replaced = new Map<Finding, Finding | null>();
   for (const bucket of buckets.values()) {
     if (new Set(bucket.map((f) => f.ruleId)).size < 2) continue;
+    const settles = (f: Finding) => (settling.includes(f.ruleId) && !isAiEngine(f.engine) ? 0 : 1);
     const [best, ...rest] = [...bucket].sort(
-      (a, b) => compareTiers(a.tier, b.tier) || b.confidence - a.confidence || rank(a) - rank(b),
+      (a, b) =>
+        settles(a) - settles(b) ||
+        compareTiers(a.tier, b.tier) ||
+        b.confidence - a.confidence ||
+        rank(a) - rank(b),
     ) as [Finding, ...Finding[]];
     const others = rest.filter((f) => f.ruleId !== best.ruleId);
     const evidence = { ...best.evidence };
@@ -97,6 +128,143 @@ export function mergeOverlappingRules(
       evidence: { ...evidence, data },
     };
     for (const f of bucket) replaced.set(f, f === best ? merged : null);
+  }
+  if (!replaced.size) return [...findings];
+  return findings.flatMap((f) => {
+    const r = replaced.get(f);
+    return r === undefined ? [f] : r === null ? [] : [r];
+  });
+}
+
+/**
+ * Resolves findings of an overlap group on an element that the group's settling rule measured
+ * and found compliant (ADR 0034): a verified pass recorded by that rule, by a deterministic
+ * engine, on the same selector, page URL, state and viewport. Every tier is resolved, because the
+ * settling rule measured what the peer can't (the area that takes the click, an exception), and
+ * each resolved finding is returned with the pass that settled it, so the decision is auditable.
+ * Run it after `mergeOverlappingRules` and before `resolveWithPasses`.
+ */
+export function settleOverlapsWithPasses(
+  findings: readonly Finding[],
+  passes: readonly PassRecord[],
+  groups: readonly (readonly string[])[] = OVERLAPPING_RULES,
+  settling: readonly string[] = SETTLING_RULES,
+): { findings: Finding[]; resolved: ResolvedFinding[] } {
+  const settledBy = new Map<string, string[]>();
+  for (const group of groups) {
+    const rules = group.filter((r) => settling.includes(r));
+    if (!rules.length) continue;
+    for (const r of group) if (!rules.includes(r)) settledBy.set(r, rules);
+  }
+  const usable = passes.filter((p) => settling.includes(p.ruleId) && !isAiEngine(p.engine));
+  if (!settledBy.size || !usable.length) return { findings: [...findings], resolved: [] };
+  const kept: Finding[] = [];
+  const resolved: ResolvedFinding[] = [];
+  for (const finding of findings) {
+    const rules = settledBy.get(finding.ruleId);
+    const pass = rules
+      ? usable.find(
+          (p) =>
+            rules.includes(p.ruleId) &&
+            p.engine !== finding.engine &&
+            p.selector === finding.target.selector &&
+            p.page.url === finding.page.url &&
+            p.page.state === finding.page.state &&
+            p.page.viewport === finding.page.viewport,
+        )
+      : undefined;
+    if (pass) resolved.push({ finding, resolvedBy: pass });
+    else kept.push(finding);
+  }
+  return { findings: kept, resolved };
+}
+
+/** Rule whose default-size questions are asked once per page view (`groupDefaultSizeTargets`). */
+const TARGET_SIZE_RULE = 'visual/target-size';
+/** Most targets listed in a grouped default-size question's `evidence.data.targets`. */
+export const DEFAULT_SIZE_TARGETS_LISTED = 20;
+/** Most target selectors named in a grouped finding's message. */
+const DEFAULT_SIZE_TARGETS_NAMED = 5;
+
+const isDefaultSizeQuestion = (f: Finding): boolean =>
+  f.ruleId === TARGET_SIZE_RULE &&
+  f.tier === 'needs-review' &&
+  !isAiEngine(f.engine) &&
+  f.evidence.data?.['reason'] === 'default-size';
+
+/** The fields of a default-size finding kept in the grouped finding's list of targets. */
+function listedTarget(f: Finding): Record<string, unknown> {
+  const data = f.evidence.data ?? {};
+  const keep = ['width', 'height', 'neighbor', 'viewportWidth', 'viewportHeight'] as const;
+  const out: Record<string, unknown> = { selector: f.target.selector };
+  if (f.target.name) out['name'] = f.target.name;
+  for (const k of keep) if (data[k] !== undefined) out[k] = data[k];
+  return out;
+}
+
+/**
+ * One question per page view for plain links and buttons at the browser's default size (#207):
+ * `visual/target-size` `needs-review` findings whose `evidence.data.reason` is `default-size`, on
+ * the same page URL, state and viewport, become one finding. A page of default-size links (a
+ * GOV.UK page had 26) has one cause, the browser's default text size, and one answer: whether
+ * the page made them small or crowded some other way. The first finding (in the order given) is
+ * kept, with its id, selector, screenshot and markup. Its message and question count the targets,
+ * `evidence.data.targetCount` gives the total, and `evidence.data.targets` lists the first
+ * `DEFAULT_SIZE_TARGETS_LISTED` (selector, size, neighbor). Author-sized `violation`s and the
+ * equivalent-control questions stay one per target.
+ *
+ * Run it after `mergeOverlappingRules`, `settleOverlapsWithPasses` and `resolveWithPasses`: they
+ * match axe's `static/target-size` findings and the passes by selector, so grouping first would
+ * leave axe's findings on the other targets unsettled. Pure.
+ */
+export function groupDefaultSizeTargets(
+  findings: readonly Finding[],
+  max: number = DEFAULT_SIZE_TARGETS_LISTED,
+): Finding[] {
+  const groups = new Map<string, Finding[]>();
+  for (const f of findings) {
+    if (!isDefaultSizeQuestion(f)) continue;
+    const k = JSON.stringify([f.page.url, f.page.state, f.page.viewport]);
+    groups.set(k, [...(groups.get(k) ?? []), f]);
+  }
+  const replaced = new Map<Finding, Finding | null>();
+  for (const members of groups.values()) {
+    // One entry per selector: the phone-width pass can report a target the full width also did.
+    const bySelector = new Map<string, Finding>();
+    for (const f of members)
+      if (!bySelector.has(f.target.selector)) bySelector.set(f.target.selector, f);
+    const [rep] = members;
+    if (!rep || bySelector.size < 2) continue;
+    const unique = [...bySelector.values()];
+    const total = unique.length;
+    const named = unique.slice(0, DEFAULT_SIZE_TARGETS_NAMED).map((f) => f.target.selector);
+    const more = total - named.length;
+    const list = `${named.join(', ')}${more > 0 ? ` and ${more} more` : ''}`;
+    const alsoReportedBy = [
+      ...new Set(
+        members.flatMap((f) => {
+          const also = f.evidence.data?.['alsoReportedBy'];
+          return Array.isArray(also) ? also.filter((r): r is string => typeof r === 'string') : [];
+        }),
+      ),
+    ];
+    const merged: Finding = {
+      ...rep,
+      wcag: [...new Set(members.flatMap((f) => f.wcag))],
+      confidence: Math.max(...members.map((f) => f.confidence)),
+      message: `${total} plain links or buttons on this page are smaller than 24 x 24 CSS px, and a 24px circle centered on each touches another target: ${list}. People with limited dexterity may activate the wrong one. Their size is the browser's default for their text and the page's CSS doesn't change it, so whether the user-agent exception applies needs a person.`,
+      question: `${total} plain links or buttons on this page (listed in the evidence) are drawn at the browser's default size for their text, and the page's CSS doesn't change that size. Did the page make them this small or this crowded some other way (its font, or packing targets together outside a sentence), so the user-agent exception of 2.5.8 doesn't apply?`,
+      evidence: {
+        ...rep.evidence,
+        data: {
+          ...rep.evidence.data,
+          targetCount: total,
+          targets: unique.slice(0, Math.max(0, max)).map(listedTarget),
+          ...(alsoReportedBy.length ? { alsoReportedBy } : {}),
+        },
+      },
+    };
+    for (const f of members) replaced.set(f, f === rep ? merged : null);
   }
   if (!replaced.size) return [...findings];
   return findings.flatMap((f) => {

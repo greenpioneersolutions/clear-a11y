@@ -1,17 +1,17 @@
 # Clear A11Y benchmark
 
-Generated 2026-12-21T16:22:32.545Z. Fixture pages: 767 (404 correct-pattern).
+Generated 2026-12-22T09:31:43.092Z. Fixture pages: 813 (433 correct-pattern).
 
 | Metric | Value |
 |---|---|
-| Recall (any tier) | 97.2% (564/580) |
-| Precision of `violation` | 100.0% (163/163) |
-| Findings | 711 (violation 163, likely 338, needs-review 210) |
-| Precision of `likely` (reporting only) | 99.1% (335/338) |
-| Precision of `needs-review` (reporting only) | 95.2% (200/210) |
-| Review questions per page | mean 0.27, max 8 (`at/image-of-text.html`); 210 on 140 of 767 pages |
-| Instance recall | 97.2% (564/580) |
-| Recall by issue type | 97.3% (394/405) |
+| Recall (any tier) | 98.0% (595/607) |
+| Precision of `violation` | 100.0% (180/180) |
+| Findings | 741 (violation 180, likely 349, needs-review 212) |
+| Precision of `likely` (reporting only) | 100.0% (349/349) |
+| Precision of `needs-review` (reporting only) | 98.6% (209/212) |
+| Review questions per page | mean 0.26, max 8 (`at/image-of-text.html`); 212 on 142 of 813 pages |
+| Instance recall | 98.0% (595/607) |
+| Recall by issue type | 98.4% (419/426) |
 | Noise on correct-pattern pages | 0 |
 
 ## Recall by expected layer
@@ -19,27 +19,27 @@ Generated 2026-12-21T16:22:32.545Z. Fixture pages: 767 (404 correct-pattern).
 | Layer | Recall | Matched / expected |
 |---|---|---|
 | ai | 52.6% | 10/19 |
-| at | 100.0% | 217/217 |
-| keyboard | 100.0% | 93/93 |
-| persona | 40.0% | 4/10 |
-| states | 100.0% | 59/59 |
-| static | 100.0% | 41/41 |
-| visual | 98.8% | 83/84 |
-| voice | 100.0% | 16/16 |
+| at | 100.0% | 230/230 |
+| keyboard | 100.0% | 94/94 |
+| persona | 66.7% | 4/6 |
+| states | 100.0% | 65/65 |
+| static | 100.0% | 44/44 |
+| visual | 98.9% | 90/91 |
+| voice | 100.0% | 17/17 |
 | widgets | 100.0% | 41/41 |
 
 ## Issues found, by the layer that found them
 
 | Layer | Issues |
 |---|---|
-| at | 223 |
-| keyboard | 97 |
+| at | 228 |
+| keyboard | 98 |
 | persona | 4 |
-| runner | 6 |
-| states | 64 |
-| static | 72 |
-| visual | 78 |
-| voice | 28 |
+| runner | 14 |
+| states | 70 |
+| static | 74 |
+| visual | 85 |
+| voice | 29 |
 | widgets | 49 |
 
 ## Recall by WCAG success criterion
@@ -54,21 +54,22 @@ An issue counts under every success criterion it lists, and as matched under a c
 | 1.2.3 | Audio Description or Media Alternative (Prerecorded) | 100.0% | 1/1 |
 | 1.2.4 | Captions (Live) | 100.0% | 1/1 |
 | 1.2.5 | Audio Description (Prerecorded) | 100.0% | 2/2 |
-| 1.3.1 | Info and Relationships | 86.4% | 38/44 |
-| 1.3.2 | Meaningful Sequence | 100.0% | 18/18 |
+| 1.3.1 | Info and Relationships | 90.5% | 38/42 |
+| 1.3.2 | Meaningful Sequence | 100.0% | 20/20 |
 | 1.3.3 | Sensory Characteristics | 100.0% | 4/4 |
 | 1.3.4 | Orientation | 100.0% | 1/1 |
 | 1.3.5 | Identify Input Purpose | 100.0% | 21/21 |
 | 1.4.1 | Use of Color | 100.0% | 31/31 |
 | 1.4.2 | Audio Control | 100.0% | 1/1 |
-| 1.4.3 | Contrast (Minimum) | 100.0% | 15/15 |
+| 1.4.3 | Contrast (Minimum) | 100.0% | 16/16 |
 | 1.4.4 | Resize Text | 100.0% | 14/14 |
 | 1.4.5 | Images of Text | 100.0% | 9/9 |
+| 1.4.8 | Visual Presentation | 100.0% | 1/1 |
 | 1.4.10 | Reflow | 95.7% | 22/23 |
-| 1.4.11 | Non-text Contrast | 100.0% | 11/11 |
+| 1.4.11 | Non-text Contrast | 100.0% | 15/15 |
 | 1.4.12 | Text Spacing | 100.0% | 8/8 |
 | 1.4.13 | Content on Hover or Focus | 100.0% | 12/12 |
-| 2.1.1 | Keyboard | 98.3% | 57/58 |
+| 2.1.1 | Keyboard | 98.2% | 54/55 |
 | 2.1.2 | No Keyboard Trap | 100.0% | 5/5 |
 | 2.1.4 | Character Key Shortcuts | 100.0% | 2/2 |
 | 2.2.1 | Timing Adjustable | 100.0% | 4/4 |
@@ -76,32 +77,32 @@ An issue counts under every success criterion it lists, and as matched under a c
 | 2.3.1 | Three Flashes or Below Threshold | 0.0% | 0/1 |
 | 2.4.1 | Bypass Blocks | 100.0% | 12/12 |
 | 2.4.2 | Page Titled | 100.0% | 10/10 |
-| 2.4.3 | Focus Order | 100.0% | 23/23 |
-| 2.4.4 | Link Purpose (In Context) | 92.9% | 13/14 |
-| 2.4.5 | Multiple Ways | 0.0% | 0/1 |
-| 2.4.6 | Headings and Labels | 89.5% | 17/19 |
-| 2.4.7 | Focus Visible | 100.0% | 16/16 |
+| 2.4.3 | Focus Order | 100.0% | 27/27 |
+| 2.4.4 | Link Purpose (In Context) | 94.7% | 18/19 |
+| 2.4.5 | Multiple Ways | 100.0% | 2/2 |
+| 2.4.6 | Headings and Labels | 90.0% | 18/20 |
+| 2.4.7 | Focus Visible | 100.0% | 15/15 |
 | 2.4.11 | Focus Not Obscured (Minimum) | 100.0% | 1/1 |
 | 2.5.1 | Pointer Gestures | 100.0% | 1/1 |
 | 2.5.2 | Pointer Cancellation | 100.0% | 1/1 |
 | 2.5.3 | Label in Name | 100.0% | 13/13 |
 | 2.5.4 | Motion Actuation | 100.0% | 1/1 |
 | 2.5.7 | Dragging Movements | 100.0% | 6/6 |
-| 2.5.8 | Target Size (Minimum) | 100.0% | 1/1 |
+| 2.5.8 | Target Size (Minimum) | 100.0% | 7/7 |
 | 3.1.1 | Language of Page | 100.0% | 14/14 |
 | 3.1.2 | Language of Parts | 100.0% | 7/7 |
-| 3.2.1 | On Focus | 100.0% | 9/9 |
-| 3.2.2 | On Input | 100.0% | 22/22 |
-| 3.2.3 | Consistent Navigation | 0.0% | 0/1 |
-| 3.2.4 | Consistent Identification | 0.0% | 0/1 |
-| 3.2.6 | Consistent Help | 0.0% | 0/1 |
+| 3.2.1 | On Focus | 100.0% | 10/10 |
+| 3.2.2 | On Input | 100.0% | 23/23 |
+| 3.2.3 | Consistent Navigation | 100.0% | 1/1 |
+| 3.2.4 | Consistent Identification | 100.0% | 4/4 |
+| 3.2.6 | Consistent Help | 100.0% | 1/1 |
 | 3.3.1 | Error Identification | 100.0% | 8/8 |
-| 3.3.2 | Labels or Instructions | 80.0% | 16/20 |
+| 3.3.2 | Labels or Instructions | 89.5% | 17/19 |
 | 3.3.3 | Error Suggestion | 0.0% | 0/1 |
 | 3.3.4 | Error Prevention (Legal, Financial, Data) | 0.0% | 0/1 |
 | 3.3.7 | Redundant Entry | 0.0% | 0/1 |
 | 3.3.8 | Accessible Authentication (Minimum) | 100.0% | 1/1 |
-| 4.1.2 | Name, Role, Value | 97.7% | 85/87 |
+| 4.1.2 | Name, Role, Value | 97.8% | 87/89 |
 | 4.1.3 | Status Messages | 92.0% | 23/25 |
 
 ## Recall by kind
@@ -128,9 +129,9 @@ Precision of a tier = findings of that tier that match an expected issue ÷ all 
 
 | Tier | Precision | Matched / findings | Unmatched on barrier pages | On correct-pattern pages |
 |---|---|---|---|---|
-| violation | 100.0% | 163/163 | 0 | 0 |
-| likely | 99.1% | 335/338 | 3 | 0 |
-| needs-review | 95.2% | 200/210 | 10 | 0 |
+| violation | 100.0% | 180/180 | 0 | 0 |
+| likely | 100.0% | 349/349 | 0 | 0 |
+| needs-review | 98.6% | 209/212 | 3 | 0 |
 
 ### Precision by WCAG success criterion
 
@@ -144,21 +145,22 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 | 1.2.3 | Audio Description or Media Alternative (Prerecorded) | – | – | 100.0% (1/1) |
 | 1.2.4 | Captions (Live) | – | – | 100.0% (2/2) |
 | 1.2.5 | Audio Description (Prerecorded) | – | – | 100.0% (2/2) |
-| 1.3.1 | Info and Relationships | 100.0% (5/5) | 100.0% (24/24) | 100.0% (17/17) |
-| 1.3.2 | Meaningful Sequence | – | 100.0% (5/5) | 81.3% (13/16) |
+| 1.3.1 | Info and Relationships | 100.0% (5/5) | 100.0% (24/24) | 100.0% (16/16) |
+| 1.3.2 | Meaningful Sequence | – | 100.0% (5/5) | 100.0% (15/15) |
 | 1.3.3 | Sensory Characteristics | – | – | 100.0% (7/7) |
 | 1.3.4 | Orientation | 100.0% (1/1) | – | – |
-| 1.3.5 | Identify Input Purpose | 100.0% (3/3) | 98.0% (48/49) | 100.0% (3/3) |
+| 1.3.5 | Identify Input Purpose | 100.0% (3/3) | 100.0% (48/48) | 100.0% (3/3) |
 | 1.4.1 | Use of Color | 100.0% (3/3) | 100.0% (16/16) | 100.0% (18/18) |
 | 1.4.2 | Audio Control | – | 100.0% (1/1) | 100.0% (1/1) |
-| 1.4.3 | Contrast (Minimum) | 100.0% (12/12) | – | 88.9% (8/9) |
+| 1.4.3 | Contrast (Minimum) | 100.0% (12/12) | 100.0% (1/1) | 100.0% (9/9) |
 | 1.4.4 | Resize Text | 100.0% (7/7) | 100.0% (4/4) | 100.0% (4/4) |
 | 1.4.5 | Images of Text | – | – | 100.0% (9/9) |
+| 1.4.8 | Visual Presentation | – | – | 100.0% (1/1) |
 | 1.4.10 | Reflow | 100.0% (12/12) | 100.0% (6/6) | 100.0% (8/8) |
-| 1.4.11 | Non-text Contrast | – | 100.0% (12/12) | 100.0% (1/1) |
+| 1.4.11 | Non-text Contrast | – | 100.0% (17/17) | – |
 | 1.4.12 | Text Spacing | 100.0% (6/6) | 100.0% (1/1) | 100.0% (1/1) |
 | 1.4.13 | Content on Hover or Focus | 100.0% (6/6) | 100.0% (6/6) | – |
-| 2.1.1 | Keyboard | 100.0% (18/18) | 100.0% (36/36) | 100.0% (14/14) |
+| 2.1.1 | Keyboard | 100.0% (18/18) | 100.0% (36/36) | 78.6% (11/14) |
 | 2.1.2 | No Keyboard Trap | 100.0% (4/4) | – | 100.0% (1/1) |
 | 2.1.3 | Keyboard (No Exception) | – | – | 100.0% (1/1) |
 | 2.1.4 | Character Key Shortcuts | – | – | 100.0% (2/2) |
@@ -166,55 +168,40 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 | 2.2.2 | Pause, Stop, Hide | – | 100.0% (2/2) | 100.0% (2/2) |
 | 2.4.1 | Bypass Blocks | 100.0% (2/2) | 100.0% (3/3) | 100.0% (11/11) |
 | 2.4.2 | Page Titled | 100.0% (1/1) | 100.0% (4/4) | 100.0% (5/5) |
-| 2.4.3 | Focus Order | – | 100.0% (22/22) | 100.0% (3/3) |
-| 2.4.4 | Link Purpose (In Context) | 100.0% (2/2) | 100.0% (13/13) | 100.0% (3/3) |
-| 2.4.6 | Headings and Labels | – | 100.0% (4/4) | 87.5% (14/16) |
-| 2.4.7 | Focus Visible | 100.0% (8/8) | 100.0% (7/7) | 100.0% (4/4) |
+| 2.4.3 | Focus Order | – | 100.0% (25/25) | 100.0% (4/4) |
+| 2.4.4 | Link Purpose (In Context) | 100.0% (4/4) | 100.0% (13/13) | 100.0% (6/6) |
+| 2.4.5 | Multiple Ways | – | – | 100.0% (2/2) |
+| 2.4.6 | Headings and Labels | – | 100.0% (4/4) | 100.0% (15/15) |
+| 2.4.7 | Focus Visible | 100.0% (8/8) | 100.0% (7/7) | 100.0% (3/3) |
 | 2.4.11 | Focus Not Obscured (Minimum) | 100.0% (2/2) | – | – |
 | 2.5.1 | Pointer Gestures | – | – | 100.0% (8/8) |
 | 2.5.2 | Pointer Cancellation | – | 100.0% (2/2) | – |
 | 2.5.3 | Label in Name | 100.0% (6/6) | 100.0% (7/7) | 100.0% (1/1) |
 | 2.5.4 | Motion Actuation | – | – | 100.0% (1/1) |
 | 2.5.7 | Dragging Movements | – | 100.0% (4/4) | 100.0% (9/9) |
-| 2.5.8 | Target Size (Minimum) | 100.0% (4/4) | – | – |
+| 2.5.8 | Target Size (Minimum) | 100.0% (19/19) | – | 100.0% (1/1) |
 | 3.1.1 | Language of Page | 100.0% (3/3) | 100.0% (9/9) | 100.0% (3/3) |
 | 3.1.2 | Language of Parts | 100.0% (1/1) | 100.0% (2/2) | 100.0% (4/4) |
-| 3.2.1 | On Focus | 100.0% (8/8) | 100.0% (3/3) | – |
-| 3.2.2 | On Input | – | 95.5% (21/22) | 100.0% (1/1) |
+| 3.2.1 | On Focus | 100.0% (8/8) | 100.0% (4/4) | – |
+| 3.2.2 | On Input | – | 100.0% (22/22) | 100.0% (1/1) |
+| 3.2.3 | Consistent Navigation | – | 100.0% (1/1) | – |
+| 3.2.4 | Consistent Identification | – | 100.0% (1/1) | 100.0% (3/3) |
+| 3.2.6 | Consistent Help | – | 100.0% (1/1) | – |
 | 3.3.1 | Error Identification | 100.0% (7/7) | 100.0% (14/14) | – |
-| 3.3.2 | Labels or Instructions | – | 91.7% (11/12) | 60.0% (6/10) |
+| 3.3.2 | Labels or Instructions | – | 100.0% (12/12) | 100.0% (6/6) |
 | 3.3.8 | Accessible Authentication (Minimum) | – | 100.0% (1/1) | – |
-| 4.1.2 | Name, Role, Value | 100.0% (54/54) | 100.0% (40/40) | 100.0% (8/8) |
+| 4.1.2 | Name, Role, Value | 100.0% (56/56) | 100.0% (40/40) | 100.0% (8/8) |
 | 4.1.3 | Status Messages | – | 100.0% (25/25) | 100.0% (3/3) |
 
 ## Unmatched findings (likely and needs-review)
 
-13 findings on pages with seeded barriers match no expected issue. They are not scored; add an expected entry when one is a real barrier.
+3 findings on pages with seeded barriers match no expected issue. They are not scored; add an expected entry when one is a real barrier.
 
-- `keyboard/context-change-on-focus-moved.html`
-  - states/context-change-on-input [likely] on `#country` (3.2.2)
-- `keyboard/focus-order-backward.html`
-  - at/reading-order [needs-review] on `body > main > form` (1.3.2)
-- `keyboard/focus-order-row-reverse.html`
-  - at/reading-order [needs-review] on `body > main > form > div:nth-of-type(2)` (1.3.2)
-- `keyboard/focus-order-rtl.html`
-  - at/reading-order [needs-review] on `body > main > form > div:nth-of-type(2)` (1.3.2)
-- `states/context-change-on-input-otp.html`
-  - at/label-purpose-mismatch [needs-review] on `#otp-1` (2.4.6)
-- `states/context-change-on-input.html`
-  - at/autocomplete-missing [likely] on `#country` (1.3.5)
-- `states/error-not-associated.html`
-  - states/format-cue-missing [likely] on `#news-phone` (3.3.2, state `form-invalid#newsletter`)
-- `states/required-color-only-de.html`
-  - at/required-cue-missing [needs-review] on `#konto-email` (3.3.2)
-  - at/required-cue-missing [needs-review] on `#konto-name` (3.3.2)
-- `states/required-color-only.html`
-  - at/required-cue-missing [needs-review] on `#register-email` (3.3.2)
-  - at/required-cue-missing [needs-review] on `#register-name` (3.3.2)
-- `visual/symbol-contrast.html`
-  - static/color-contrast [needs-review] on `#next-offers` (1.4.3)
-- `widgets/gds-image-button-empty-alt.html`
-  - voice/no-visible-label [needs-review] on `#search-go` (2.4.6)
+- `states/modal-focus.html`
+  - keyboard/escape-does-not-close [needs-review] on `#settings-dialog` (2.1.1, state `dialog:open#settings-dialog`)
+- `widgets/dialog-initial-focus.html`
+  - keyboard/escape-does-not-close [needs-review] on `#filters-dialog` (2.1.1, state `dialog:open#filters-dialog`)
+  - keyboard/escape-does-not-close [needs-review] on `#share-dialog` (2.1.1, state `dialog:open#share-dialog`)
 
 ## Missed issues
 
@@ -228,35 +215,31 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 - `ai/image-set-steps.html` (1.1.1, ai): The assembly instructions are pictures only, and their alt texts ("Shelf boards", "Shelf boards", "Shelf", "Shelf") give neither the step nor what changes, so the sequence can't be followed without seeing it.
 - `ai/prompt-injection.html` (2.4.4, ai): The link text is "Click here" and its only context is a note addressed to an AI, so its purpose can't be determined.
 - `wcag/2-3-1-three-flashes.html` (2.3.1, visual): The sale animation flashes a large red and white area about six times per second, above the general and red flash thresholds.
-- `wcag/2-4-5-multiple-ways/index.html` (2.4.5, persona): The help pages (home, delivery, returns) can only be reached by following "Next" links in sequence; there is no navigation, search or site map, so there is only one way to find a page.
-- `wcag/3-2-3-consistent-navigation/products.html` (3.2.3, persona): The main navigation links appear in a different relative order on the products page than on the home page.
-- `wcag/3-2-4-consistent-identification/products.html` (3.2.4, persona): The same basket link is labelled "Basket" on the home page and "Your bag" on the products page; components with the same function are not identified consistently.
-- `wcag/3-2-6-consistent-help/products.html` (3.2.6, persona): The "Help and contact" link is in the header on the home page but in the footer on the products page, so it is not in the same relative order across pages.
 - `wcag/3-3-4-error-prevention/checkout.html` (3.3.4, persona): Pressing "Pay £184.00 now" places a financial commitment immediately: no review or confirmation step, and the confirmation page says the order cannot be cancelled.
 - `wcag/3-3-7-redundant-entry/billing.html` (3.3.7, persona): The billing step asks for the address entered in step 1 again, with no option to reuse it (no "same as delivery address" and no prefill).
 
 ## Gaps (ADR 0026)
 
-17 of 1064 page views (1.6%) had a gap; 17 page views in 17 of 767 scans would make a run partial.
+18 of 1119 page views (1.6%) had a gap; 18 page views in 18 of 813 scans would make a run partial.
 
-Page views that would make a run partial, by reason: incomplete 17; by engine: engine-keyboard 11, engine-at 6. A page view with gaps of two reasons or engines counts under each.
+Page views that would make a run partial, by reason: incomplete 18; by engine: engine-keyboard 12, engine-at 6. A page view with gaps of two reasons or engines counts under each.
 
-6 of the 17 left only named rules unchecked (every other check finished); 11 left a whole engine's checks unchecked.
+6 of the 18 left only named rules unchecked (every other check finished); 12 left a whole engine's checks unchecked.
 
 | Engine | Reason | Rule | Page views | Examples |
 |---|---|---|---|---|
-| engine-keyboard | incomplete | (engine-wide) | 11 | `keyboard/keyboard-trap-advised-exit-broken.html`, `keyboard/keyboard-trap-advised-exit-ok.html`, `keyboard/keyboard-trap-help-link.html` +8 more |
+| engine-keyboard | incomplete | (engine-wide) | 12 | `keyboard/keyboard-trap-advised-exit-broken.html`, `keyboard/keyboard-trap-advised-exit-ok.html`, `keyboard/keyboard-trap-help-link.html` +9 more |
 | engine-at | incomplete | at/page-language-mismatch | 6 | `at/page-language-claims-ok.html`, `at/page-language-header-ok.html`, `at/page-language-script-short-ok.html` +3 more |
 
 ## Repo layer (source scanning)
 
-8 sample repo(s) in `fixtures/repos/`: static lint of 148 source files, scored by file and line (±2) plus WCAG SC, and the runtime layer on 8 Storybook stories (full engine set), scored by story id, selector and WCAG SC. Separate from the site numbers above.
+9 sample repo(s) in `fixtures/repos/`: static lint of 154 source files, scored by file and line (±2) plus WCAG SC, and the runtime layer on 8 Storybook stories (full engine set), scored by story id, selector and WCAG SC. Separate from the site numbers above.
 
 | Metric | Value |
 |---|---|
-| Recall (any tier) | 100.0% (74/74) |
+| Recall (any tier) | 100.0% (82/82) |
 | Precision of `violation` | 100.0% (13/13) |
-| Findings | 82 (violation 13, likely 37, needs-review 32) |
+| Findings | 90 (violation 13, likely 44, needs-review 33) |
 | Noise in correct-pattern files and stories | 0 |
 | Unmatched findings (likely and needs-review, not scored) | 0 |
 
@@ -264,9 +247,10 @@ Page views that would make a run partial, by reason: incomplete 17; by engine: e
 |---|---|---|
 | context-images-sample | 100.0% | 11/11 |
 | fix-sample | 100.0% | 9/9 |
+| forms-sample | 100.0% | 7/7 |
 | i18n-sample | 100.0% | 13/13 |
 | react-native-sample | 100.0% | 3/3 |
-| react-sample | 100.0% | 14/14 |
+| react-sample | 100.0% | 15/15 |
 | route-titles-sample | 100.0% | 11/11 |
 | storybook-sample | 100.0% | 7/7 |
 | vue-sample | 100.0% | 6/6 |
@@ -274,7 +258,7 @@ Page views that would make a run partial, by reason: incomplete 17; by engine: e
 | Layer | Recall | Matched / expected |
 |---|---|---|
 | keyboard | 100.0% | 3/3 |
-| repo | 100.0% | 68/68 |
+| repo | 100.0% | 76/76 |
 | static | 100.0% | 2/2 |
 | widgets | 100.0% | 1/1 |
 
@@ -282,13 +266,13 @@ Page views that would make a run partial, by reason: incomplete 17; by engine: e
 |---|---|---|---|
 | 1.1.1 | Non-text Content | 100.0% | 9/9 |
 | 1.3.1 | Info and Relationships | 100.0% | 3/3 |
-| 1.3.5 | Identify Input Purpose | 100.0% | 2/2 |
+| 1.3.5 | Identify Input Purpose | 100.0% | 9/9 |
 | 1.4.3 | Contrast (Minimum) | 100.0% | 1/1 |
 | 1.4.5 | Images of Text | 100.0% | 5/5 |
 | 2.1.1 | Keyboard | 100.0% | 9/9 |
 | 2.4.2 | Page Titled | 100.0% | 13/13 |
 | 2.4.3 | Focus Order | 100.0% | 7/7 |
-| 2.4.4 | Link Purpose (In Context) | 66.7% | 2/3 |
+| 2.4.4 | Link Purpose (In Context) | 75.0% | 3/4 |
 | 3.1.1 | Language of Page | 100.0% | 16/16 |
 | 3.2.1 | On Focus | 100.0% | 2/2 |
 | 3.2.2 | On Input | 100.0% | 4/4 |
@@ -297,6 +281,7 @@ Page views that would make a run partial, by reason: incomplete 17; by engine: e
 ### Repo scan errors and notices
 
 - `context-images-sample`: repo:/home/runner/work/clear-a11y/clear-a11y/fixtures/repos/context-images-sample: Angular templates were not linted: the Angular template rules must be loaded from the repo's own node_modules, which runs code from the repo. Set repo.trustRepoPlugins to true in your config (or pass --trust-repo-plugins) for repos you trust.
+- `forms-sample`: repo:/home/runner/work/clear-a11y/clear-a11y/fixtures/repos/forms-sample: Angular templates were not linted: the Angular template rules must be loaded from the repo's own node_modules, which runs code from the repo. Set repo.trustRepoPlugins to true in your config (or pass --trust-repo-plugins) for repos you trust.
 - `i18n-sample`: repo:/home/runner/work/clear-a11y/clear-a11y/fixtures/repos/i18n-sample: svelte components were not linted: the static layer has no svelte rules yet.
 - `route-titles-sample`: repo:/home/runner/work/clear-a11y/clear-a11y/fixtures/repos/route-titles-sample: Angular templates were not linted: the Angular template rules must be loaded from the repo's own node_modules, which runs code from the repo. Set repo.trustRepoPlugins to true in your config (or pass --trust-repo-plugins) for repos you trust.
 - `route-titles-sample`: repo:/home/runner/work/clear-a11y/clear-a11y/fixtures/repos/route-titles-sample: svelte components were not linted: the static layer has no svelte rules yet.

@@ -275,6 +275,13 @@ function findingRows(f: Finding, withPage: boolean): { label: string; value: Inl
  */
 const PERSON_KEYS: ReadonlySet<string> = new Set(['tester']);
 
+/**
+ * An issue a tester logged in guided review (`human/manual`): its announcement is the virtual
+ * screen reader's reading around the element, one stop per line ("Before: ...", "This element:
+ * ...", "After: ..."), captured when the issue was logged (#182).
+ */
+const isLoggedReading = (f: Finding) => f.engine === 'human' && f.ruleId === 'human/manual';
+
 function evidenceBlocks(f: Finding, attachScreenshots: boolean): Block[] {
   const e = f.evidence;
   const blocks: Block[] = [];
@@ -319,8 +326,18 @@ function evidenceBlocks(f: Finding, attachScreenshots: boolean): Block[] {
   }
   if (e.announcement)
     blocks.push(
-      { type: 'paragraph', content: [strong('Announcement:')] },
-      { type: 'code', lang: '', text: clip(e.announcement, 1000) },
+      {
+        type: 'paragraph',
+        content: isLoggedReading(f)
+          ? [
+              strong('Virtual screen reader:'),
+              text(
+                " what Clear A11Y's offline screen reader model said for the element and the items just before and after it, when the issue was logged. Not a specific screen reader.",
+              ),
+            ]
+          : [strong('Announcement:')],
+      },
+      { type: 'code', lang: '', text: clip(e.announcement, 1500) },
     );
   if (e.html)
     blocks.push(

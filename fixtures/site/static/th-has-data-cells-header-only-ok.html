@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your orders: a table with no orders yet</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      table { border-collapse: collapse; }
+      th { border: 1px solid #555; padding: 6px 10px; text-align: left; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your orders</h1>
+      <!-- Correct pattern for static/th-has-data-cells (ACT a25f45): a table that holds only its
+           header rows (no orders yet). With no data cell anywhere, no data can lose its link to a
+           header, so there is nothing to ask about. -->
+      <table>
+        <caption>Orders</caption>
+        <tr>
+          <th id="order" colspan="2" scope="colgroup">Order</th>
+        </tr>
+        <tr>
+          <th headers="order" scope="col">Date</th>
+          <th headers="order" scope="col">Total</th>
+        </tr>
+      </table>
+      <p>You have no orders yet. <a href="/shop">Start shopping</a>.</p>
+    </main>
+  </body>
+</html>

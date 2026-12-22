@@ -16,6 +16,7 @@ Arabic or Hebrew text on a left-to-right page that the browser lays out in a dif
 
 - a Hebrew title that ends in "W3C" shows ", W3C" at the right-hand end, where a Hebrew reader starts (the example in [H56](https://www.w3.org/WAI/WCAG22/Techniques/html/H56));
 - the exclamation mark that ends a quoted Arabic title is drawn on the right, at what an Arabic reader sees as the start of the title (the example in [H34](https://www.w3.org/WAI/WCAG22/Techniques/html/H34)).
+- a Hebrew price that starts with its number, "4500 ₪ לחודש" (4500 shekels a month), inside English text: the number joins the English before it and is drawn on the left of the Hebrew, so read from right to left the price comes last instead of first.
 
 A screen reader reads the text in the order it is written, so what it says and what the screen shows differ.
 
@@ -80,4 +81,6 @@ A page written in Arabic or Hebrew needs `dir="rtl"` on `<html>` as well as its 
 ## Examples
 
 - Barrier: [`fixtures/site/at/mixed-direction-text.html`](../../../fixtures/site/at/mixed-direction-text.html)
+- Barrier, a number: [`fixtures/site/at/mixed-direction-number.html`](../../../fixtures/site/at/mixed-direction-number.html)
 - Correct pattern: [`fixtures/site/at/mixed-direction-text-ok.html`](../../../fixtures/site/at/mixed-direction-text-ok.html)
+- Correct pattern, a number: [`fixtures/site/at/mixed-direction-number-ok.html`](../../../fixtures/site/at/mixed-direction-number-ok.html)

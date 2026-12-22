@@ -1,0 +1,6 @@
+{
+  "page": "visual/motion-without-pause-page-control-ok.html",
+  "title": "Live auction: updates with a pause button in the page header",
+  "correctPattern": true,
+  "issues": []
+}

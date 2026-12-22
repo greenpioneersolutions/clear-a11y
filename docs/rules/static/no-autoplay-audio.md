@@ -17,7 +17,9 @@ An `<audio>` or `<video>` with the `autoplay` attribute that may play sound for 
 - Other media passes if it plays for 3 seconds or less (axe reads its length, and honors a `#t=` time range in the source URL), or if it has `controls`.
 - If the browser hasn't loaded the media's length yet, or can't play the file, axe can't measure it and asks, even when the element has `controls`.
 
-axe never reports this rule as a `violation`. Even when it finds a long clip with no controls, it asks a person to confirm, because a page can offer a way to stop the sound that axe can't see, such as its own pause button. axe only looks at the `controls` attribute, so a custom pause button never makes the finding go away; answer the question instead.
+axe never reports this rule as a `violation`. Even when it finds a long clip with no controls, it asks a person to confirm, because a page can offer a way to stop the sound that axe can't see, such as its own pause button. axe only looks at the `controls` attribute.
+
+The engine settles the question itself when the page gives a way to stop the sound: the media shows its own controls, a visible, enabled button, switch or checkbox names it in `aria-controls`, or one is named with "pause", "stop", "mute", "unmute" or "volume" (ACT rule 80f0bf's Passed Example 3 has custom Play and Mute buttons). Then the question is dropped. A page with no such control keeps the question. A "Play" button alone doesn't count: SC 1.4.2 asks for a way to pause or stop the audio, or to set its volume.
 
 axe doesn't see sound started by script (`new Audio().play()`, or the Web Audio API). Browsers often block sound that starts on its own, but not always: a visitor may have allowed it, or may have interacted with your site before. Clear A11Y's [`at/audio-autoplay-no-control`](../at/audio-autoplay-no-control.md) looks for the same barrier and does recognize a pause, stop or mute button that controls the media.
 
@@ -77,6 +79,7 @@ A finding counts as fixed when `static/no-autoplay-audio` no longer fires on tha
 
 - Barrier: [`fixtures/site/wcag/1-4-2-audio-control.html`](../../../fixtures/site/wcag/1-4-2-audio-control.html) (background music that starts on its own and loops, with no controls)
 - Correct pattern: [`fixtures/site/static/no-autoplay-audio-ok.html`](../../../fixtures/site/static/no-autoplay-audio-ok.html) (the code above)
+- Correct pattern: [`fixtures/site/static/no-autoplay-audio-stop-button-ok.html`](../../../fixtures/site/static/no-autoplay-audio-stop-button-ok.html) (a greeting that plays by itself, with a "Stop the greeting" button first on the page)
 
 ## Further reading
 

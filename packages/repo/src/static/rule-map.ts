@@ -6,6 +6,7 @@ import type { ElementInfo } from './element.js';
 import { contextChangeParts } from './context-change/plugin.js';
 import { imageOfTextParts } from './images-of-text/plugin.js';
 import { expectedToken } from './input-purpose/plugin.js';
+import { ambiguousTextParts } from './link-text/ambiguous.js';
 import { suggestedLang, writtenLang } from './page-language/html-lang.js';
 import { hardCodedFramework, hardCodedParts } from './page-language/message.js';
 
@@ -88,6 +89,28 @@ const anchorHasContent: RepoRuleEntry = {
     'This link has no text content, so screen reader users hear "link" with no idea where it goes.',
   fix: 'Put visible text inside the link, or give it an accessible name with aria-label or aria-labelledby.',
   tier: 'likely',
+};
+
+/** Link text such as "Read more" or "Click here" (jsx-a11y, wrapped in ./link-text/ambiguous.ts). */
+const anchorAmbiguousText: RepoRuleEntry = {
+  wcag: ['2.4.4'],
+  title: 'Link text that may not say where the link goes',
+  message:
+    'This link\'s text, such as "Read more" or "Click here", doesn\'t say where the link goes, and source shows no sentence, list item or table cell around it that does. Screen reader users who list the links on a page, or tab from link to link, may hear the same words for several links and not know which one to follow.',
+  fix: 'Make the link text say where it goes ("Read more about returns"), or put it in the sentence, list item or table cell that does. Text hidden only visually (a visually hidden span, not display: none) can complete the name without changing the design.',
+  tier: 'needs-review',
+  question:
+    'Source shows nothing around this link that says where it goes. On the rendered page, does the text around it (its sentence, paragraph, list item, table cell, or the heading before it) say where it goes?',
+  fixFor: (ctx) => {
+    const { text } = ambiguousTextParts(ctx.lintMessage);
+    return text
+      ? `Change the link text "${text}" to words that say where the link goes ("Read more about returns", "Download the 2026 price list"), or put the link in the sentence, list item or table cell that does. A visually hidden span inside the link can complete the name without changing the design.`
+      : undefined;
+  },
+  dataFor: (ctx): Record<string, string> => {
+    const { text } = ambiguousTextParts(ctx.lintMessage);
+    return text ? { linkText: text } : {};
+  },
 };
 
 const anchorIsValid: RepoRuleEntry = {
@@ -665,6 +688,8 @@ export const RULE_MAP: Readonly<Record<string, RepoRuleEntry>> = {
   // eslint-plugin-jsx-a11y (recommended set)
   'jsx-a11y/alt-text': altText,
   'jsx-a11y/anchor-has-content': anchorHasContent,
+  // Not in the recommended set; enabled for 2.4.4 (#195), with our phrase list
+  'jsx-a11y/anchor-ambiguous-text': anchorAmbiguousText,
   'jsx-a11y/anchor-is-valid': anchorIsValid,
   'jsx-a11y/aria-activedescendant-has-tabindex': ariaActivedescendant,
   'jsx-a11y/aria-props': ariaProps,

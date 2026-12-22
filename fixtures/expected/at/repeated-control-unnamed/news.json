@@ -1,0 +1,23 @@
+{
+  "page": "at/repeated-control-unnamed/news.html",
+  "title": "Shop news page with the unnamed basket link repeated on every page",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/repeated-control-unnamed/news#1",
+      "wcag": ["3.2.4"],
+      "selector": "#basket-link",
+      "layer": "at",
+      "description": "The basket link repeats on every page of the set with no accessible name on any of them, so it is not identified at all.",
+      "ruleId": "at/repeated-control-unnamed"
+    },
+    {
+      "id": "at/repeated-control-unnamed/news#2",
+      "wcag": ["2.4.4", "4.1.2"],
+      "selector": "#basket-link",
+      "layer": "static",
+      "description": "The basket link holds only a hidden icon, so it has no accessible name.",
+      "ruleId": "static/link-name"
+    }
+  ]
+}

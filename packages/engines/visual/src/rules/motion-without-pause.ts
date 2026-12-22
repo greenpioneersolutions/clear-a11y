@@ -103,6 +103,25 @@ export function isPauseControlName(name: string): boolean {
 }
 
 /**
+ * Name of a control anywhere on the page that may pause, stop or hide the moving content, when
+ * none is in its closest containers: "Pause all animations", "Stop the carousel", and (W3C ACT
+ * rule efbfc7) a page-level button for auto-updating content such as "Pause changes", "Stop
+ * updates" or "Hide changing content", or a bare "Pause" or "Stop". "Close" or "Hide details"
+ * elsewhere on the page say nothing about the motion, so they don't count here.
+ */
+export const PAGE_PAUSE_CONTROL_NAME =
+  /^(pause|stop|freeze)( all)?$|\b(pause|stop|turn off|switch off|disable|reduce)\b.{0,30}\b(animation|motion|movement|autoplay|carousel|slideshow|ticker)|^(pause|stop|freeze|hide)\b.{0,30}\b(changes|changing|updates|updating|moving|scrolling)\b/i;
+
+/** Longest name read for `PAGE_PAUSE_CONTROL_NAME`: a control's name, not a paragraph. */
+const MAX_CONTROL_NAME = 200;
+
+/** Pure: does a control's name read like a page-wide pause, stop or hide control? */
+export function isPagePauseControlName(name: string): boolean {
+  const n = name.replace(/\s+/g, ' ').trim();
+  return n.length <= MAX_CONTROL_NAME && PAGE_PAUSE_CONTROL_NAME.test(n);
+}
+
+/**
  * Pure: the moving content to report. When nested elements both qualify (a ticker and its
  * wrapper), only the innermost is kept, so one moving thing gives one finding.
  */

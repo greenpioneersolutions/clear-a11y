@@ -1,0 +1,15 @@
+{
+  "page": "at/reading-order-sentence.html",
+  "title": "Delivery: a sentence split by the reading order",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/reading-order-sentence#1",
+      "wcag": ["1.3.2"],
+      "selector": "#delivery-note",
+      "layer": "at",
+      "description": "One sentence is split over two paragraphs written end first and put back in order with the CSS order property, so a screen reader reads \"the parcel goes back to the depot…\" before \"If nobody is home to sign for it…\".",
+      "ruleId": "at/reading-order"
+    }
+  ]
+}

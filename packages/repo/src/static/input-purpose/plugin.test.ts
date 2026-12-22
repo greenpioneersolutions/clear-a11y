@@ -82,12 +82,105 @@ describe('input-purpose plugin', () => {
     '<input aria-label="Recipient\'s email" type="email" />',
     '<><label htmlFor="q">{t("email")}</label><input id="q" type="email" /></>',
     '<input aria-label={t("email")} name="email" />',
-    '<TextField name="email" label="Email" />',
     '<input aria-label="Project name" />',
     '<input aria-label="One-time code" autoComplete="off" />',
     '<input type="email" aria-label="Contact" autoComplete="username" />',
   ])('does not report %s', (jsx) => {
     expect(hits(jsx)).toEqual([]);
+  });
+
+  it.each([
+    ['<TextField name="email" label="Email" />', 'email'],
+    ['<TextField label="Full name" />', 'name'],
+    ['<Input type="email" name="email" />', 'email'],
+    ['<Form.Input label="Phone number" />', 'tel'],
+    ['<TextInput label="Postcode" />', 'postal-code'],
+    ['<TextInput labelText="Surname" name="s" />', 'family-name'],
+    ['<Field name="email" type="email" />', 'email'],
+    ['<><Label htmlFor="pc">Postcode</Label><Input id="pc" name="pc" /></>', 'postal-code'],
+    ['<><FormLabel htmlFor="ph">Phone number</FormLabel><Input id="ph" name="ph" /></>', 'tel'],
+    ['<TextField label="Full name" multiline />', 'name'],
+    [
+      '<fieldset><legend>Date of birth</legend><TextField label="Day" name="d" /></fieldset>',
+      'bday-day',
+    ],
+  ])('reads a library field component like an input: %s', (jsx, token) => {
+    expect(hits(jsx)).toEqual([['autocomplete-missing', token]]);
+  });
+
+  it('asks about and corrects the tokens of field components', () => {
+    expect(hits('<TextField label="Email address" autoComplete="off" />')).toEqual([
+      ['autocomplete-off', 'email'],
+    ]);
+    expect(hits('<TextField label="Phone number" autoComplete="email" />')).toEqual([
+      ['autocomplete-wrong-purpose', 'tel'],
+    ]);
+  });
+
+  it.each([
+    '<TextField name="email" label="Email" autoComplete="email" />',
+    '<Input type="email" name="email" autocomplete="email" />',
+    '<TextField label={t("email")} name="email" placeholder="Email" />',
+    '<TextField label={<span>Email</span>} name="email" />',
+    '<TextField select label="Country" name="country" />',
+    '<TextField label="Email" inputProps={{ autoComplete: "email" }} />',
+    '<TextField label="Email" slotProps={{ htmlInput: { autoComplete: "email" } }} />',
+    '<Field name="email" component={EmailInput} />',
+    '<Field name="email" as="select" />',
+    '<Field name="email">{({ field }) => <input {...field} />}</Field>',
+    '<EmailField name="email" label="Email" />',
+    '<Checkbox name="email" label="Email me offers" />',
+    '<Input placeholder="Email address" />',
+    '<TextField name="email" label="Email" disabled />',
+    '<Input name="email" isReadOnly />',
+    '<TextField {...register("email")} label="Email" />',
+    '<Input type="search" name="email" />',
+    '<TextField type={kind} name="email" label="Email" />',
+    '<TextField name="email" label="Email" autoComplete={ac} />',
+    '<TextField label="Recipient\'s email" type="email" />',
+    '<div role="search"><Input name="email" label="Search by email" /></div>',
+  ])('does not report the field component %s', (jsx) => {
+    expect(hits(jsx)).toEqual([]);
+  });
+
+  it('skips field components in React Native and Expo files (a native TextInput)', () => {
+    const native = (from: string) =>
+      lint(
+        [
+          `import { TextInput } from '${from}';`,
+          'export function Signup() {',
+          '  return <TextInput placeholder="Email address" label="Email" />;',
+          '}',
+        ].join('\n'),
+      );
+    expect(native('react-native')).toEqual([]);
+    expect(native('react-native-paper')).toEqual([]);
+    expect(native('@mantine/core').map((m) => m.lintRuleId)).toEqual([
+      'input-purpose/autocomplete-missing',
+    ]);
+  });
+
+  it('reports a field component at its own line, with the JSX attribute in the fix', () => {
+    const code = [
+      "import TextField from '@mui/material/TextField';",
+      'export function Checkout() {',
+      '  return (',
+      '    <form>',
+      '      <TextField label="Email address" name="email" />',
+      '    </form>',
+      '  );',
+      '}',
+    ].join('\n');
+    const findings = toFindings(lint(code, 'src/Checkout.tsx'));
+    expect(findings.map((f) => [f.ruleId, f.tier, f.source?.line, f.fix])).toEqual([
+      [
+        'repo/input-purpose/autocomplete-missing',
+        'likely',
+        5,
+        'Add autoComplete="email" to this field.',
+      ],
+    ]);
+    expect(findings[0]?.target.selector).toContain('TextField');
   });
 
   it('reads Vue templates', () => {

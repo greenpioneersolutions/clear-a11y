@@ -107,6 +107,24 @@ describe('refineFrameFindings', () => {
     expect(out[0]!.question).toBeTruthy();
   });
 
+  it("drops axe's question when advert slots show adverts (ACT 4b1c6c Passed Example 8)", () => {
+    const out = refineFrameFindings(
+      [axe('#a'), axe('#b')],
+      {
+        frames: [
+          frame('#a', { name: 'Advertisement', title: 'Advertisement: bike service' }),
+          pickup('#b', { name: 'Advertisement', title: 'Advertisement: coffee' }),
+        ],
+        targets: targets([
+          ['#a', 0],
+          ['#b', 1],
+        ]),
+      },
+      page,
+    );
+    expect(out).toEqual([]);
+  });
+
   it("keeps axe's question when a frame could not be read or was not found", () => {
     const unreadable = pickup('#b', { readable: false, url: '', title: '', text: '' });
     const out = refineFrameFindings(

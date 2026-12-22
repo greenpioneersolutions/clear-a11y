@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Orders: tiny sort buttons in the table header</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      table { border-collapse: collapse; }
+      th, td { border: 1px solid #1a1a1a; padding: 4px 8px; text-align: left; }
+      .sort { display: inline-flex; flex-direction: column; vertical-align: middle; margin-left: 4px; }
+      /* Seeded barrier (#207 item 6): two 10px sort buttons stacked with no space between them
+         (2.5.8). min-width and min-height, not width and height, let them grow with their text
+         when text is enlarged (1.4.4), so the arrows don't overlap then. */
+      .sort button {
+        min-width: 12px; min-height: 10px; padding: 0; border: 0; background: none; color: #1a1a1a;
+        font-size: 8px; line-height: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Orders</h1>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Order</th>
+            <th scope="col">
+              Date
+              <span class="sort">
+                <button id="sort-date-up" type="button" aria-label="Sort by date, oldest first">&#x25B2;</button>
+                <button id="sort-date-down" type="button" aria-label="Sort by date, newest first">&#x25BC;</button>
+              </span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>A-1041</td><td>3 March</td></tr>
+          <tr><td>A-1042</td><td>9 March</td></tr>
+        </tbody>
+      </table>
+    </main>
+  </body>
+</html>

@@ -157,12 +157,14 @@ const AD_QUESTION =
  * Pure: settles frames that share a name (WCAG 4.1.2, ACT rule 4b1c6c) from what the page loaded
  * in them, and returns the findings with axe-core's `frame-title-unique` results refined.
  *
- * - The frames show the same content (same address, or the same document title or text): the
- *   shared name is fine. axe's question on them is dropped.
+ * - The frames show the same content (same address, or the same document title or text), or
+ *   the name reads as an advertising slot and every frame's page says it is an advert (ACT 4b1c6c,
+ *   Passed Example 8): the shared name is fine. axe's question on them is dropped.
  * - Some of them show different content: one `static/frame-same-name-different-content` finding
  *   (`likely`) on the first frame of the group, listing them all. axe's questions on those frames
  *   are folded into it (`evidence.data.alsoReportedBy`, as ADR 0005 does across engines). A name
- *   that reads as an advertising slot is asked about instead (`needs-review`).
+ *   that reads as an advertising slot, over pages that don't all say they are adverts, is asked
+ *   about instead (`needs-review`).
  * - Frames that couldn't be read (another origin, not loaded) keep axe's question.
  *
  * `targets` maps each axe finding's selector to the index of the frame it names.

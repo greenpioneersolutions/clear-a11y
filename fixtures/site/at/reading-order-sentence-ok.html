@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery: a sentence in reading order</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      #delivery-note { display: flex; flex-direction: column; }
+      #delivery-note p { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Delivery</h1>
+      <p>We deliver on weekdays between 8am and 6pm.</p>
+      <!-- Correct pattern: the two halves of the sentence are in the DOM in the order they are
+           shown, so a screen reader reads the sentence the way it is written. -->
+      <div id="delivery-note">
+        <p>If nobody is home to sign for it after three attempts,</p>
+        <p>the parcel goes back to the depot and we email you to book a new day.</p>
+      </div>
+    </main>
+  </body>
+</html>

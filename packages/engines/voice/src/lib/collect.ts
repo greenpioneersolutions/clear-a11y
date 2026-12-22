@@ -62,6 +62,8 @@ export interface ControlFacts {
   lang?: string;
   /** See `VoiceControl.picture`. */
   picture?: { width: number; height: number };
+  /** See `VoiceControl.set`. */
+  set?: string;
 }
 
 /** A place the visible label of a control may come from, with its rendered text. */
@@ -197,6 +199,19 @@ function controlFacts(this: Element): RawControlFacts | null {
     if (pictures.length === 1) {
       const b = pictures[0]!.getBoundingClientRect();
       out.picture = { width: Math.round(b.width), height: Math.round(b.height) };
+    }
+    // A control with no words of its own (a carousel dot, a pager dot): the nearest ancestor
+    // that holds other controls too, so alike siblings can be read as one set.
+    if (!/[\p{L}\p{N}]/u.test(el.textContent ?? '')) {
+      const SIBLING =
+        'a[href], button, [role=button], [role=link], [role=tab], [role=menuitem], input[type=image]';
+      let p = el.parentElement;
+      for (let i = 0; i < 3 && p && p !== document.body; i++, p = p.parentElement) {
+        if (p.querySelectorAll(SIBLING).length >= 2) {
+          out.set = h.selector(p);
+          break;
+        }
+      }
     }
     return out;
   }
@@ -540,6 +555,7 @@ export async function readControls(
       ...(f.otherLabels ? { otherLabels: f.otherLabels } : {}),
       ...(f.lang ? { lang: f.lang } : {}),
       ...(f.picture ? { picture: f.picture } : {}),
+      ...(f.set ? { set: f.set } : {}),
       ...(f.href ? { href: f.href } : {}),
       tag: f.tag,
     });

@@ -71,7 +71,17 @@
   },
   "Page Title": {
     "Inappropriate page title": { "wcag": ["2.4.2"], "page": "example-pages/inappropriate.html" },
-    "Empty page title": { "wcag": ["2.4.2"], "page": "example-pages/empty.html" },
+    "Empty page title": {
+      "wcag": ["2.4.2"],
+      "page": "example-pages/empty.html",
+      "unlisted": [
+        {
+          "wcag": ["1.3.1", "2.4.6"],
+          "selector": "body > h1",
+          "checked": "By hand (GDS unmatched triage after the batch 13 refresh, #375): example-pages/empty.html has <h1></h1> as its first element, and the page's own text says \"This page has an empty h1\". Heading navigation stops on a level 1 heading with no name. It is the source's own \"Empty heading\" barrier (1.3.1, 2.4.6), on a page it lists only for the empty title and lang."
+        }
+      ]
+    },
     "Missing page title": { "wcag": ["2.4.2"], "page": "example-pages/missing.html" }
   },
   "Headings": {
@@ -193,7 +203,16 @@
   "Buttons": {
     "Image button has no alt attribute": { "wcag": ["1.1.1", "4.1.2"] },
     "Empty button": { "wcag": ["4.1.2"] },
-    "Uninformative alt attribute value on image button": { "wcag": ["1.1.1", "4.1.2"] },
+    "Uninformative alt attribute value on image button": {
+      "wcag": ["1.1.1", "4.1.2"],
+      "unlisted": [
+        {
+          "wcag": ["1.4.5"],
+          "selector": "body > main > input",
+          "checked": "By hand (GDS unmatched triage after the batch 13 refresh, #375): the button is <input type=\"image\" src=\"../assets/test_images/submit.png\" alt=\"click\">, and submit.png (131 x 41 px) is a green button with the word SUBMIT and an arrow drawn in it. CSS can draw that look with real text, and it is not a logo, so the word is an image of text. A real 1.4.5 failure, separate from the uninformative alt the page is built to show."
+        }
+      ]
+    },
     "Empty alt attribute on image button": { "wcag": ["1.1.1", "4.1.2"] }
   },
   "Forms": {
@@ -224,7 +243,31 @@
     "Two unique labels, but identical for= attributes": {
       "outOfScope": "Advisory: both labels name the same input and every input has a label."
     },
-    "Errors identified with a poor colour contrast": { "wcag": ["1.4.3"] },
+    "Errors identified with a poor colour contrast": {
+      "wcag": ["1.4.3"],
+      "unlisted": [
+        {
+          "wcag": ["1.4.11"],
+          "selector": "body > main > form > label:nth-of-type(1) > input",
+          "checked": "By hand (GDS unmatched triage after the batch 13 refresh, #375): the Claimant's name field has class has-errors, and tests.css sets .error-poor-contrast .has-errors { border: 1px solid #fae1e1; } on a white page, 1.24:1, with no fill. Nothing else shows where the field is. A real 1.4.11 failure, separate from the white summary text (1.4.3) the page is built to show."
+        },
+        {
+          "wcag": ["1.4.11"],
+          "selector": "body > main > form > label:nth-of-type(3) > input",
+          "checked": "By hand (GDS unmatched triage after the batch 13 refresh, #375): the Claimant's date of birth field, class has-errors, with the same 1px #fae1e1 border on white (1.24:1) and no fill. Same 1.4.11 failure as the name field."
+        },
+        {
+          "wcag": ["1.4.1", "3.3.1"],
+          "selector": "body > main > form > label:nth-of-type(1) > input",
+          "checked": "By hand (GDS unmatched triage after the batch 13 refresh, #375): the only error text is the summary \"You need to fix the errors on this page before continuing.\", which names no field. The fields in error (<input class=\"has-errors\" name=\"name\">) differ from the Surname field only by the pink border colour (#fae1e1). The field in error is shown by colour alone and not described in text: the source's own \"Errors identified by colour only\" barrier (1.4.1, 3.3.1), on a page it lists only for contrast."
+        },
+        {
+          "wcag": ["1.4.1", "3.3.1"],
+          "selector": "body > main > form > label:nth-of-type(3) > input",
+          "checked": "By hand (GDS unmatched triage after the batch 13 refresh, #375): <input class=\"has-errors\" name=\"date-of-birth\">, marked as in error only by the same pink border colour, and named by no error text. Same 1.4.1 and 3.3.1 failure as the name field."
+        }
+      ]
+    },
     "Non-unique field label found": {
       "wcag": ["2.4.6"],
       "unlisted": [
@@ -269,8 +312,26 @@
     "Inadequately-sized clickable targets found": { "wcag": ["2.5.8"] }
   },
   "Keyboard Access": {
-    "Alert shows for a short time": { "wcag": ["2.2.1"] },
-    "Lightbox - close button doesn't receive focus": { "wcag": ["2.1.1"] },
+    "Alert shows for a short time": {
+      "wcag": ["2.2.1"],
+      "unlisted": [
+        {
+          "wcag": ["1.4.13"],
+          "selector": "body > main > label > input",
+          "checked": "By hand (GDS unmatched triage after the batch 13 refresh, #375): main.js shows p.disappearing-alert (\"You should complete this form in 20 minutes\") when the Prisoner's name field gets focus, then hides it with setTimeout(..., 500) while focus stays in the field. Content shown on focus that goes away before focus moves, is dismissed, or stops being true is not persistent. A real 1.4.13 failure, alongside the 2.2.1 time limit the page is built to show."
+        }
+      ]
+    },
+    "Lightbox - close button doesn't receive focus": {
+      "wcag": ["2.1.1"],
+      "unlisted": [
+        {
+          "wcag": ["2.4.3"],
+          "selector": "body > main > div",
+          "checked": "By hand (GDS unmatched triage after the batch 13 refresh, #375): the lightbox (div.lightbox, position: fixed in tests.css) has no key handler that keeps Tab inside it, so Tab leaves it for the page behind. The source lists the same lightbox markup and CSS as \"Lightbox - focus is not retained within the lightbox\" (2.4.3) on its own page; here it is a second barrier next to the unfocusable close button (2.1.1)."
+        }
+      ]
+    },
     "Focus order in wrong order": { "wcag": ["2.4.3"] },
     "Tabindex greater than 0": {
       "outOfScope": "Advisory: a positive tabindex on the only link does not make the focus order illogical."
@@ -314,7 +375,16 @@
     "Accesskey attribute used": {
       "outOfScope": "Advisory: accesskey uses a modifier key, so 2.1.4 does not apply."
     },
-    "Lightbox - focus is not moved immediately to lightbox": { "wcag": ["2.4.3"] },
+    "Lightbox - focus is not moved immediately to lightbox": {
+      "wcag": ["2.4.3"],
+      "unlisted": [
+        {
+          "wcag": ["2.1.1"],
+          "selector": "body > div > span",
+          "checked": "By hand (GDS unmatched triage after the batch 13 refresh, #375): the close control is <span title=\"Close lightbox\" class=\"close-button\">X</span>, with a click handler in main.js and no tabindex, so Tab never reaches it. Escape also closes the lightbox, but nothing on the page says so. The source lists the same span as \"Lightbox - close button doesn't receive focus\" (2.1.1) on its own page; here it is a second barrier next to the focus placement (2.4.3)."
+        }
+      ]
+    },
     "Lightbox - focus is not retained within the lightbox": { "wcag": ["2.4.3"] },
     "Fake button is not keyboard accessible": { "wcag": ["2.1.1", "4.1.2"] }
   },

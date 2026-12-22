@@ -9,6 +9,7 @@ export {
   autocompleteMissingRule,
   detectAutocompleteMissing,
   fitsType,
+  formPurposes,
   hasPurposeToken,
   inferPurpose,
   inferPurposeDetail,

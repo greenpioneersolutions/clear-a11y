@@ -1,0 +1,6 @@
+{
+  "page": "static/no-autoplay-audio-stop-button-ok.html",
+  "title": "Welcome: a greeting that starts by itself, with a button to stop it",
+  "correctPattern": true,
+  "issues": []
+}

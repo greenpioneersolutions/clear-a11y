@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Live auction: updates with a pause button in the page header</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 16px; border-bottom: 1px solid #595959; }
+      header p { margin: 0; font-weight: bold; }
+      main { padding: 16px; max-width: 48rem; }
+      input[type='button'] { font: inherit; min-height: 44px; padding: 8px 12px; border: 1px solid #595959; border-radius: 4px; background: #ffffff; color: #1a1a1a; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .bid { font-size: 1.5rem; font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern (SC 2.2.2, like the passed examples of W3C ACT rule efbfc7): the current bid
+         updates on its own, and an <input type="button"> in the page header, away from the bid,
+         pauses the updates. It names itself with its value ("Pause updates"). For people who ask
+         their system for reduced motion the bid doesn't update and the button is not shown. -->
+    <header>
+      <p>Riverside Auctions</p>
+      <input type="button" id="pause-updates" value="Pause updates" />
+    </header>
+    <main>
+      <h1>Lot 12: oak writing desk</h1>
+      <section aria-labelledby="bid-heading">
+        <h2 id="bid-heading">Current bid</h2>
+        <p class="bid">EUR <span id="current-bid">240</span></p>
+      </section>
+      <p>The desk dates from around 1900 and has three drawers. Bids close at six this evening.</p>
+    </main>
+    <script>
+      const bid = document.getElementById('current-bid');
+      const pause = document.getElementById('pause-updates');
+      let amount = 240;
+      let timer = null;
+      const tick = () => {
+        amount += 5;
+        bid.textContent = String(amount);
+      };
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        timer = setInterval(tick, 700);
+      } else {
+        pause.hidden = true;
+      }
+      pause.addEventListener('click', () => {
+        if (timer) {
+          clearInterval(timer);
+          timer = null;
+          pause.value = 'Resume updates';
+        } else {
+          timer = setInterval(tick, 700);
+          pause.value = 'Pause updates';
+        }
+      });
+    </script>
+  </body>
+</html>

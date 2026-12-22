@@ -1,0 +1,15 @@
+{
+  "page": "visual/target-size-default-links.html",
+  "title": "Related reading: plain links stacked in a list",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/target-size-default-links#1",
+      "wcag": ["2.5.8"],
+      "selector": "#guide-planting | #guide-pruning | #guide-watering",
+      "layer": "visual",
+      "description": "Plain links at the browser default text size are stacked about 18px apart in a list, so their 24px circles overlap. The size is the browser's, so a person decides whether the user-agent exception applies (needs-review).",
+      "ruleId": "visual/target-size"
+    }
+  ]
+}

@@ -8,6 +8,7 @@
       body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
       a { color: #1a4f8b; }
       td, th { padding: 4px 12px; text-align: left; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
     </style>
   </head>
   <body>
@@ -39,12 +40,31 @@
         </tr>
       </table>
 
+      <h2>Get in touch</h2>
+      <!-- Seeded barrier (2.4.4, ACT fd3a94 Failed 1): two "Write to us" links share one sentence
+           and open one page with different parameters. ACT counts the paragraph as the context
+           of both, and nothing but "or" sits between them. -->
+      <p>
+        Questions about a booking?
+        <a id="write-ghent" href="?office=ghent">Write to us</a> or
+        <a id="write-leeds" href="?office=leeds">Write to us</a>.
+      </p>
+      <!-- Seeded barrier (2.4.4, ACT fd3a94 Failed 7 and 8): two "Office brochure" links sit side
+           by side in one paragraph, with no words between them, and go to different places. -->
+      <p>
+        Brochures:
+        <a id="brochure-ghent" href="#ghent-brochure">Office brochure</a>
+        <a id="brochure-leeds" href="#leeds-brochure">Office brochure</a>
+      </p>
+
       <h2 id="ghent">Ghent</h2>
       <p>Korenmarkt 1, Ghent. Open weekdays from 9:00 to 17:00.</p>
       <p id="ghent-prices">Ghent prices start at 40 euros an hour.</p>
+      <p id="ghent-brochure">The Ghent brochure lists rooms, prices and the way in.</p>
       <h2 id="leeds">Leeds</h2>
       <p>Park Row 2, Leeds. Open weekdays from 8:30 to 16:30.</p>
       <p id="leeds-prices">Leeds prices start at 35 pounds an hour.</p>
+      <p id="leeds-brochure">The Leeds brochure lists rooms, prices and the way in.</p>
     </main>
   </body>
 </html>

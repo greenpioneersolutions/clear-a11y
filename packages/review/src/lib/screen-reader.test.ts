@@ -182,6 +182,46 @@ describe('screen reader panel (#182 item 3)', () => {
     expect(view?.speech?.items.length ?? 0).toBeLessThanOrEqual(MAX_SPEECH_LINES);
   });
 
+  it("says a logged issue's reading is the virtual screen reader's, when the issue was logged", () => {
+    const logged = createManualFinding({
+      page: { url: 'http://127.0.0.1:4173/a.html', state: 'default', viewport: 'desktop' },
+      selector: '#menu',
+      sc: '4.1.2',
+      note: 'The menu button does not say whether it is open.',
+      tester: 'Sam Tester',
+      evidence: {
+        announcement:
+          'Before: link, Shop / Sale\nThis element: button, Menu\nAfter: heading, Socks, level 1',
+        axTree: '- button "Menu"',
+      },
+      now: NOW,
+    });
+    const view = screenReaderView(logged, { axTree: false });
+    expect(view?.source).toBe('logged');
+    expect(view?.note).toMatch(/virtual screen reader when the issue was logged/);
+    expect(view?.note).toMatch(/not a specific screen reader/);
+    // One stop a line: a phrase with " / " in it stays whole.
+    expect(view?.speech?.items).toEqual([
+      'Before: link, Shop / Sale',
+      'This element: button, Menu',
+      'After: heading, Socks, level 1',
+    ]);
+    expect(view?.axTree).toBeUndefined();
+    // Without the announcement, a logged issue has only its tree, as before.
+    const treeOnly = createManualFinding({
+      page: logged.page,
+      selector: '#menu',
+      sc: '4.1.2',
+      note: 'The menu button does not say whether it is open.',
+      tester: 'Sam Tester',
+      evidence: { axTree: '- button "Menu"' },
+      now: NOW,
+    });
+    expect(screenReaderView(treeOnly)?.source).toBe('tree');
+    // The same text on a scan finding is a recorded announcement, not a logged reading.
+    expect(screenReaderView({ evidence: logged.evidence })?.source).toBe('recorded');
+  });
+
   it('is in the overlay item when the evidence has it', () => {
     const item = toOverlayItem({ finding: readingOrder() }, 1, 1, 1);
     expect(item.screenReader?.order?.read.items).toEqual(['Pay', 'Ship']);

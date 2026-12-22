@@ -20,6 +20,7 @@ import {
 } from './lib/listbox-select.js';
 import { AXE_TAGS, mapAxeResults } from './lib/map-axe.js';
 import { collectMetaViewports, metaViewportFindings } from './lib/meta-viewport.js';
+import { collectColorAttributes, colorWithoutBackgroundFindings } from './lib/color-attributes.js';
 import { applySharedSelectors, collectSharedSelectors } from './lib/shared-selectors.js';
 import {
   collectControls,
@@ -29,6 +30,16 @@ import {
   settleControlsQuestions,
   settlePopupOverlaps,
 } from './lib/popup-questions.js';
+import {
+  collectTableCells,
+  headerOnlyTableSelectors,
+  settleHeaderOnlyTables,
+} from './lib/header-only-tables.js';
+import {
+  autoplayQuestionSelectors,
+  collectAutoplayControls,
+  settleAutoplayQuestions,
+} from './lib/autoplay-controls.js';
 
 /**
  * Runs the static (axe-core) layer on the current document, without Playwright. Used by the
@@ -98,5 +109,20 @@ export async function scanDocument(page: {
     answered,
     new Map(listboxes.map((s, i) => [s, listboxReads[i] ?? null])),
   );
-  return [...measured, ...metaViewportFindings(collectMetaViewports(), ref, measured)];
+  // Questions settled from what the page holds (#187). The focus-sentinel and scrolled-text
+  // checks are left to engine-static: they move focus and scroll, which the user's own tab
+  // must not see.
+  const tables = headerOnlyTableSelectors(measured);
+  const tableReads = collectTableCells(tables);
+  const media = autoplayQuestionSelectors(measured);
+  const mediaReads = collectAutoplayControls(media);
+  const settledQuestions = settleAutoplayQuestions(
+    settleHeaderOnlyTables(measured, new Map(tables.map((s, i) => [s, tableReads[i] ?? null]))),
+    new Map(media.map((s, i) => [s, mediaReads[i] ?? null])),
+  );
+  return [
+    ...settledQuestions,
+    ...metaViewportFindings(collectMetaViewports(), ref, settledQuestions),
+    ...colorWithoutBackgroundFindings(collectColorAttributes(), ref),
+  ];
 }

@@ -1,8 +1,7 @@
 import {
   ensureHelpers,
-  getCdpSession,
   gotoAndSettle,
-  type CDPSession,
+  withTextSize,
   type Page,
   type PageContext,
 } from '@clear-a11y/browser';
@@ -114,20 +113,6 @@ function focusableFontSizes(max: number): number[] {
     .map((el) => parseFloat(getComputedStyle(el).fontSize) || 0);
 }
 
-/** Runs in the page: the browser's default text sizes (`font-size: medium`), in px. */
-function defaultFontSizes(): { standard: number; fixed: number } {
-  const read = (family: string): number => {
-    const d = document.createElement('div');
-    d.style.cssText = `position:absolute;visibility:hidden;font-family:${family};font-size:medium`;
-    d.textContent = 'x';
-    document.documentElement.appendChild(d);
-    const size = parseFloat(getComputedStyle(d).fontSize);
-    d.remove();
-    return size;
-  };
-  return { standard: read('serif'), fixed: read('monospace') };
-}
-
 /** True when at least one control's text grew with the setting (pure). */
 export function textFollowsSetting(before: readonly number[], after: readonly number[]): boolean {
   return before.some((b, i) => b > 0 && (after[i] ?? 0) / b >= MIN_TEXT_GROWTH);
@@ -135,44 +120,22 @@ export function textFollowsSetting(before: readonly number[], after: readonly nu
 
 /**
  * Runs `fn` with the browser's default text sizes multiplied by `factor`, as when a person raises
- * the text size in Chromium's settings (CDP `Page.setFontSizes`, the method engine-visual's text
- * resize check uses). Undefined, without running `fn`, when CDP isn't there, the setting doesn't
- * change, or no control's text follows it (all in px: nothing can be lost to bigger text).
+ * the text size in Chromium's settings (CDP `Page.setFontSizes`, through @clear-a11y/browser's
+ * `withTextSize`, which engine-visual's text resize check also uses). Undefined, without running
+ * `fn`, when CDP isn't there, the setting doesn't change, or no control's text follows it (all in
+ * px: nothing can be lost to bigger text).
  */
 export async function withDefaultTextSize<T>(
   page: Page,
   factor: number,
   fn: () => Promise<T>,
 ): Promise<T | undefined> {
-  const defaults = await page.evaluate(defaultFontSizes);
   const before = await page.evaluate(focusableFontSizes, MAX_FONT_ELEMENTS);
-  let session: CDPSession;
-  try {
-    session = await getCdpSession(page);
-  } catch {
-    return undefined;
-  }
-  const set = (standard: number, fixed: number) =>
-    session.send('Page.setFontSizes', {
-      fontSizes: { standard: Math.round(standard), fixed: Math.round(fixed) },
-    });
-  try {
-    try {
-      await set(defaults.standard * factor, defaults.fixed * factor);
-    } catch {
-      return undefined;
-    }
-    await settleLayout(page);
-    const now = await page.evaluate(defaultFontSizes);
-    if (now.standard < defaults.standard * factor - 0.5) return undefined;
-    const after = await page.evaluate(focusableFontSizes, MAX_FONT_ELEMENTS);
-    if (!textFollowsSetting(before, after)) return undefined;
-    return await fn();
-  } finally {
-    await set(defaults.standard, defaults.fixed).catch(() => undefined);
-    await nextFrames(page).catch(() => undefined);
-    await session.detach().catch(() => undefined);
-  }
+  return withTextSize(page, factor, () => fn(), {
+    settle: settleLayout,
+    accept: async () =>
+      textFollowsSetting(before, await page.evaluate(focusableFontSizes, MAX_FONT_ELEMENTS)),
+  });
 }
 
 /**

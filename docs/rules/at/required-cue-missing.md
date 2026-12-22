@@ -21,10 +21,11 @@ These forms pass:
 
 - Every field is required and none is marked (a sign-in form), or the optional ones say "(optional)" (the [GOV.UK pattern](https://design-system.service.gov.uk/patterns/question-pages/)).
 - The page says "All fields are required" or "Fields are required if not otherwise noted".
+- The page names the colour the required fields are shown in: "Fields in red must be filled in", "Required fields are shown in red", "Rot markierte Felder müssen ausgefüllt werden", "Les champs en rouge sont obligatoires" (read in English, German, French, Spanish and Dutch). That note is the instruction 3.3.2 asks for. Whether colour alone may show which fields it covers is a separate question under 1.4.1, asked by [`states/required-color-only`](../states/required-color-only.md) ([F81](https://www.w3.org/WAI/WCAG22/Techniques/failures/F81)).
 - A lone checkbox ("Remember me") is a yes/no choice that is naturally optional, so it never makes a form look mixed.
 - Single-field forms (a search box, a newsletter sign-up).
 
-The rule reads the page before anything is submitted. Telling whether an error message after a submit states a rule no text showed before is a separate check in the states engine, not this rule. Up to 10 per page. The word that marks one label is read in English and in French, German, Spanish, Dutch, Italian, Portuguese and Polish ("obligatoire", "Pflichtfeld", "obligatorio", "verplicht", "obbligatorio", "obrigatório", "wymagane", and their words for optional); sentences about the whole form ("All fields are required", what the asterisk means) are read in English only.
+The rule reads the page before anything is submitted. Telling whether an error message after a submit states a rule no text showed before is a separate check in the states engine, not this rule. Up to 10 per page. The word that marks one label is read in English and in French, German, Spanish, Dutch, Italian, Portuguese and Polish ("obligatoire", "Pflichtfeld", "obligatorio", "verplicht", "obbligatorio", "obrigatório", "wymagane", and their words for optional); sentences about the whole form ("All fields are required", what the asterisk means) are read in English only, except the note that names a colour, which is also read in German, French, Spanish and Dutch.
 
 ## Who it affects
 

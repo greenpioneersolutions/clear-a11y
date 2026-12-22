@@ -62,7 +62,7 @@ Static lint can't see runtime context, so the default tier is **`likely`**. A ru
 | `aria-role`                                                        | A DOM element whose `role` is a string literal that is not a valid ARIA role.                                                                       |
 | `aria-props`                                                       | A DOM element with an `aria-*` attribute that does not exist (a misspelling cannot be fixed by props).                                              |
 
-Rules that depend on context are **`needs-review`** with a yes/no question: `no-autofocus` (autofocus is right on a search page or in a just-opened dialog) and `img-redundant-alt` (the words "image" or "photo" are noise, not always a failure). Everything else is `likely`.
+Rules that depend on context are **`needs-review`** with a yes/no question: `no-autofocus` (autofocus is right on a search page or in a just-opened dialog), `img-redundant-alt` (the words "image" or "photo" are noise, not always a failure) and `anchor-ambiguous-text` (a heading or sentence on the rendered page can give "Read more" its context). Everything else is `likely`.
 
 ## Rule mapping
 
@@ -102,6 +102,12 @@ The map lives in `packages/repo/src/static/rule-map.ts`. Only mapped rules are e
 | `scope`                                          | jsx       | 1.3.1        | likely             | `scope` only works on `<th>`.                                                                                                       |
 | `tabindex-no-positive`                           | jsx, vue  | 2.4.3        | likely             | Positive tabindex reorders focus (failure F44 when the order stops making sense).                                                   |
 
+Enabled although not in the recommended set:
+
+| Rule                                               | Plugins | WCAG  | Tier         | Why this SC                                                                                                                                                                                                                                         |
+| -------------------------------------------------- | ------- | ----- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`anchor-ambiguous-text`](rules/repo/link-text.md) | jsx     | 2.4.4 | needs-review | Link text such as "Read more" doesn't say where the link goes. Runs with the phrase list of [`at/link-text-generic`](rules/at/link-text-generic.md) and skips links whose name or context source can't show (see [Link text](#link-text-wcag-244)). |
+
 Deliberately **not** enabled (recommended, but no defensible WCAG failure):
 
 | Rule                         | Reason                                                                                                  |
@@ -114,11 +120,11 @@ Deliberately **not** enabled (recommended, but no defensible WCAG failure):
 
 Mapped the same way (`repo/angular-template/<rule>`): `alt-text` 1.1.1, `elements-content` 4.1.2/2.4.4, `label-has-associated-control` 1.3.1/4.1.2, `table-scope` 1.3.1, `valid-aria` 4.1.2, `click-events-have-key-events` 2.1.1, `mouse-events-have-key-events` 2.1.1, `no-autofocus` 2.4.3 (needs-review), `no-distracting-elements` 2.2.2, `interactive-supports-focus` 2.1.1, `role-has-required-aria` 4.1.2, `no-positive-tabindex` 2.4.3.
 
-The Angular plugin is **not** bundled with Clear A11Y. It is loaded from the scanned repo's own `node_modules`, which executes code from that repo, so it only happens when you opt in with `--trust-repo-plugins` (or `repo.trustRepoPlugins: true`). Without the opt-in, or when the plugin isn't installed, the report says that Angular templates were not linted. Inline templates inside `.ts` components are not linted yet. The [context-change rules](#changes-of-context-wcag-321-322) are the exception: they read Angular templates, inline ones included, without the plugin.
+The Angular plugin is **not** bundled with Clear A11Y. It is loaded from the scanned repo's own `node_modules`, which executes code from that repo, so it only happens when you opt in with `--trust-repo-plugins` (or `repo.trustRepoPlugins: true`). Without the opt-in, or when the plugin isn't installed, the report says that Angular templates were not linted. Inline templates inside `.ts` components are not linted. The [context-change rules](#changes-of-context-wcag-321-322) and the [input-purpose rules](#input-purpose-wcag-135) are the exception: they read inline templates without the plugin (the context-change rules read `templateUrl` templates too).
 
 ## Input purpose (WCAG 1.3.5)
 
-jsx-a11y's `autocomplete-valid` only checks that a token is valid. Three rules of our own (`packages/repo/src/static/input-purpose/`) check what the token should be. They run on React, Preact and Vue files, and on Angular templates with `--trust-repo-plugins`, and decide with engine-at's own pure functions (`@clear-a11y/engine-at/input-purpose`), so a field gets the same answer in source as on the running page:
+jsx-a11y's `autocomplete-valid` only checks that a token is valid. Three rules of our own (`packages/repo/src/static/input-purpose/`) check what the token should be. They run on React, Preact and Vue files, on inline Angular templates (`template:` in a `.ts` component, read by a repo-wide pass with no Angular packages), and on Angular `.html` templates with `--trust-repo-plugins`, and decide with engine-at's own pure functions (`@clear-a11y/engine-at/input-purpose`), so a field gets the same answer in source as on the running page:
 
 | Rule                                                        | WCAG  | Tier         | What it catches                                                                                                                   |
 | ----------------------------------------------------------- | ----- | ------------ | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -126,7 +132,17 @@ jsx-a11y's `autocomplete-valid` only checks that a token is valid. Three rules o
 | [`autocomplete-off`](rules/repo/input-purpose.md)           | 1.3.5 | needs-review | The same field with `autocomplete="off"`, on the field or its form. The question: does it collect the user's own data?            |
 | [`autocomplete-wrong-purpose`](rules/repo/input-purpose.md) | 1.3.5 | likely       | A valid token that names another purpose than the field's label (F107), such as `autoComplete="email"` on a "Phone number" field. |
 
-The purpose comes from a wrapping `<label>` or a `<label for>` in the same file, `aria-label`, `placeholder` or `title`, the `<fieldset>` legend, `<option>` texts, the type, and `name` and `id`. Components (`<TextField>`), spread props, computed `type` or `autocomplete` values and labels written as expressions (`{t('email')}`) are skipped: source doesn't show what they render. Each finding's `fix` names the exact attribute (`Add autoComplete="email" to this field.`) and `evidence.data.expected` holds the token. The benchmark scores them on `fixtures/repos/react-sample/` (`SignupForm.tsx`, with `SignupFormOk.tsx` as the correct pattern).
+The purpose comes from a wrapping `<label>` or a `<label for>` in the same file, `aria-label`, `placeholder` or `title`, the `<fieldset>` legend, `<option>` texts, the type, and `name` and `id`. Library field components in JSX are read like an `<input>` when the last part of the name is exactly `TextField`, `TextInput`, `Input` or `Field` (MUI, Polaris, React Aria, Mantine, Primer, Carbon, Chakra, Ant Design, shadcn/ui, Formik and others) and the component has a `name`, `label` or `type` prop: its `label` prop is its label, and its `autoComplete` prop the token it passes on to the `<input>`. Those with `select`, `as`, `component`, `render`, children, or `inputProps`/`slotProps` (where the token can hide) are skipped, and so are field components in React Native and Expo files. Other components (`<EmailField>`), spread props, computed `type` or `autocomplete` values and labels written as expressions (`{t('email')}`) are skipped: source doesn't show what they render. Each finding's `fix` names the exact attribute (`Add autoComplete="email" to this field.`) and `evidence.data.expected` holds the token. The benchmark scores them on `fixtures/repos/react-sample/` (`SignupForm.tsx`, with `SignupFormOk.tsx` as the correct pattern) and `fixtures/repos/forms-sample/` (MUI, Chakra and Formik fields in `CheckoutForm.tsx`, and an inline Angular template in `signup.component.ts`, each next to a correct pattern).
+
+## Link text (WCAG 2.4.4)
+
+jsx-a11y's `anchor-ambiguous-text` reports a literal `<a>` whose whole text, compared without case and the punctuation `, . ? ! ; :`, is a phrase that says nothing about the destination. We give it the 18 phrases of the runtime rule [`at/link-text-generic`](rules/at/link-text-generic.md), through engine-at's pure entry point `@clear-a11y/engine-at/link-text`, next to the plugin's own five ("click here", "here", "link", "a link", "learn more"). Before a hit becomes a finding, `packages/repo/src/static/link-text/ambiguous.ts` drops the links whose name or context source can't show:
+
+- text from code inside the link (`Read more {post.title}`, a visually hidden `{post.title}`, a computed `alt` on an image in it);
+- `aria-labelledby`, `aria-describedby`, `aria-description`, a computed `aria-label`, or spread props;
+- a paragraph, list item or table cell (`p`, `li`, `td`, `th`, `dd`, `dt`, `figcaption`, `caption`) with three or more words of its own around the link, or text from code (`{item.name}`): that is the link's context in Understanding 2.4.4.
+
+What's left is a [`needs-review`](rules/repo/link-text.md) question, because a heading before the link (H80) or a sentence another component renders can still give it its context on the page. The finding's message names the link text, its `fix` quotes it, and `evidence.data.linkText` holds it. Components such as `<Link>` aren't checked, and Vue and Angular have no such lint rule: scan the running app, where [`at/link-text-generic`](rules/at/link-text-generic.md) and [`at/link-purpose-unclear`](rules/at/link-purpose-unclear.md) read the real context. The benchmark scores it on `fixtures/repos/react-sample/` (`PostList.tsx`, with `PostListOk.tsx` as the correct pattern).
 
 ## Page language (WCAG 3.1.1)
 

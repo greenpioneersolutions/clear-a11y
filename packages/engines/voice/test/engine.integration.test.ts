@@ -66,6 +66,8 @@ describe('engine-voice (integration)', () => {
     // Single letters on an A-Z index, and logo links whose pictures show their names (#205).
     'voice/no-visible-label-letters-ok.html',
     'voice/no-visible-label-pictures-ok.html',
+    // Carousel and pager dots whose names differ only by a number (#205).
+    'voice/no-visible-label-dots-ok.html',
   ])('stays silent on the correct pattern %s', async (page) => {
     expect(summary(await scanFixture(page))).toEqual([]);
   });

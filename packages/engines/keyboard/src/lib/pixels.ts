@@ -222,3 +222,123 @@ export function isOnlyShift(
   const inkDelta = Math.abs(inkCount(focused, bg, threshold) - inkCount(unfocused, bg, threshold));
   return inkDelta <= Math.max(4, Math.ceil(changed * 0.1));
 }
+
+/** A box in image pixels (the focused element's border box, inside a crop). */
+export interface PixelBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface RingContrast {
+  /** Pixels that changed between the unfocused and focused crops: the focus indicator. */
+  changed: number;
+  /**
+   * Changed pixels whose focused color has at least 3:1 contrast with the fill inside the element
+   * or the background outside it (either is enough: Understanding 1.4.11, "Relationship with
+   * Focus Visible").
+   */
+  contrasting: number;
+  /** The most common focused color among the changed pixels, or null when nothing changed. */
+  ring: Rgb | null;
+  /**
+   * The most common unchanged color inside the element's box (its fill), or null when no color
+   * covers at least a fifth of the box: the indicator covers the box, or the box holds a picture.
+   */
+  inside: Rgb | null;
+  /** The same for the crop outside the element's box: the background the element sits on. */
+  outside: Rgb | null;
+  /** Contrast between `ring` and `inside`, rounded down to 2 decimals, or null. */
+  insideRatio: number | null;
+  /** Contrast between `ring` and `outside`, rounded down to 2 decimals, or null. */
+  outsideRatio: number | null;
+}
+
+/** A fill must cover at least this share of its side (inside the box, or the rest of the crop). */
+const MIN_FILL_SHARE = 0.2;
+
+const colorKey = (img: RgbaImage, i: number): number =>
+  ((img.data[i * 4] as number) << 16) |
+  ((img.data[i * 4 + 1] as number) << 8) |
+  (img.data[i * 4 + 2] as number);
+
+const keyRgb = (k: number): Rgb => [(k >> 16) & 0xff, (k >> 8) & 0xff, k & 0xff];
+
+const bump = (m: Map<number, number>, k: number) => m.set(k, (m.get(k) ?? 0) + 1);
+
+/** The most common key and its count, or null for an empty map. */
+function mostCommon(m: Map<number, number>): { key: number; count: number } | null {
+  let best: { key: number; count: number } | null = null;
+  for (const [key, count] of m) if (!best || count > best.count) best = { key, count };
+  return best;
+}
+
+const floor2 = (n: number) => Math.floor(n * 100) / 100;
+
+/**
+ * Measures the focus indicator against the colors next to it, the WCAG 1.4.11 test for focus
+ * indicators: the pixels that changed on focus are the indicator; the fill inside the element's
+ * box and the background outside it are its adjacent colors, read from the pixels that didn't
+ * change. Unlike `focusChange`, this doesn't compare a pixel with its own unfocused color (1.4.11
+ * "does not directly compare the focused and unfocused states"). `box` is the element's border box
+ * in crop pixels. Text and other small marks never count as a fill: a fill must cover at least a
+ * fifth of its side. Pure.
+ */
+export function ringContrast(
+  unfocused: RgbaImage,
+  focused: RgbaImage,
+  box: PixelBox,
+  threshold = 8,
+): RingContrast {
+  assertSameSize(unfocused, focused);
+  const w = focused.width;
+  const h = focused.height;
+  const clampX = (v: number) => Math.min(w, Math.max(0, Math.round(v)));
+  const clampY = (v: number) => Math.min(h, Math.max(0, Math.round(v)));
+  const x0 = clampX(box.x);
+  const y0 = clampY(box.y);
+  const x1 = clampX(box.x + box.width);
+  const y1 = clampY(box.y + box.height);
+  const insideArea = Math.max(0, x1 - x0) * Math.max(0, y1 - y0);
+  const outsideArea = w * h - insideArea;
+  const ringCounts = new Map<number, number>();
+  const insideCounts = new Map<number, number>();
+  const outsideCounts = new Map<number, number>();
+  const changedIdx: number[] = [];
+  for (let i = 0; i < w * h; i++) {
+    if (changedAt(unfocused, focused, i, threshold)) {
+      changedIdx.push(i);
+      bump(ringCounts, colorKey(focused, i));
+      continue;
+    }
+    const x = i % w;
+    const y = Math.floor(i / w);
+    const inBox = x >= x0 && x < x1 && y >= y0 && y < y1;
+    bump(inBox ? insideCounts : outsideCounts, colorKey(focused, i));
+  }
+  const fill = (m: Map<number, number>, area: number): Rgb | null => {
+    const top = mostCommon(m);
+    return top && area > 0 && top.count >= area * MIN_FILL_SHARE ? keyRgb(top.key) : null;
+  };
+  const inside = fill(insideCounts, insideArea);
+  const outside = fill(outsideCounts, outsideArea);
+  let contrasting = 0;
+  for (const i of changedIdx) {
+    const c = pixel(focused, i);
+    if ((inside && contrastRatio(c, inside) >= 3) || (outside && contrastRatio(c, outside) >= 3)) {
+      contrasting++;
+    }
+  }
+  const topRing = mostCommon(ringCounts);
+  const ring = topRing ? keyRgb(topRing.key) : null;
+  return {
+    changed: changedIdx.length,
+    contrasting,
+    ring,
+    inside,
+    outside,
+    insideRatio: ring && inside ? floor2(contrastRatio(ring, inside)) : null,
+    outsideRatio: ring && outside ? floor2(contrastRatio(ring, outside)) : null,
+  };
+}

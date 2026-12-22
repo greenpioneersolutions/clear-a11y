@@ -37,7 +37,13 @@ import {
   type Viewport,
 } from '@clear-a11y/core';
 import { browserLinkSource, browserTextSource, crawl, readPageLinks } from '@clear-a11y/crawler';
-import { dropStateDuplicates, finalizeFindings, mergeOverlappingRules } from './dedupe.js';
+import {
+  dropStateDuplicates,
+  finalizeFindings,
+  groupDefaultSizeTargets,
+  mergeOverlappingRules,
+  settleOverlapsWithPasses,
+} from './dedupe.js';
 import { settleScrollRegions } from './scroll-regions.js';
 import { assertLandedOnTarget } from './egress.js';
 import { createEngines } from './engines.js';
@@ -59,6 +65,7 @@ import { expandStatesIncomplete } from './states-incomplete.js';
 import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
 import { runEngine, takeDocuments } from './run-engine.js';
 import { siteTitlePass, type PageTitleView } from './page-titles.js';
+import { linkDestinationPass } from './link-destinations.js';
 import { incomingLinkTitlePass, type PageLinksView } from './incoming-link-titles.js';
 import { createRouteTitleCheck, readTitleView, routeTitleCheckEnabled } from './route-titles.js';
 import {
@@ -67,6 +74,13 @@ import {
   repeatedBlockPass,
   type PageControlNames,
 } from './repeated-blocks.js';
+import {
+  consistencyCheckEnabled,
+  siteConsistencyPass,
+  type PageConsistencyView,
+} from './consistency.js';
+import { readConsistencyView } from './consistency-page.js';
+import { multipleWaysPass } from './multiple-ways.js';
 import { withTimeout } from './timeout.js';
 import { createZoomWalkCheck, foldTabWalkLosses, zoomWalkCheckEnabled } from './tab-walk-zoom.js';
 import { zoomWalkPageDeps } from './tab-walk-zoom-page.js';
@@ -107,6 +121,12 @@ export interface ScannerOptions {
    * renders late (a Storybook story inside #storybook-root). Errors are ignored.
    */
   prepare?: (page: Page) => Promise<void>;
+  /**
+   * Set to false to keep one `visual/target-size` default-size question per target instead of one
+   * per page view (`groupDefaultSizeTargets`). For callers that merge the findings with other
+   * engines' findings afterwards (`scanLivePage`) and group them themselves.
+   */
+  groupDefaultSizeTargets?: boolean;
 }
 
 export interface PageScanResult {
@@ -127,7 +147,8 @@ export interface PageScanResult {
   incompletePages?: IncompletePage[];
   /**
    * The page's title, main heading and a content hash, read once in the default state of the first
-   * viewport when engine-at runs. `collectScan` compares them across pages (`siteTitlePass`).
+   * viewport when engine-at runs. `collectScan` compares them across pages (`siteTitlePass`) and
+   * looks link destinations up among them (`linkDestinationPass`).
    */
   titleViews?: PageTitleView[];
   /**
@@ -142,6 +163,13 @@ export interface PageScanResult {
    * (`repeatedBlockPass`).
    */
   controlNames?: PageControlNames[];
+  /**
+   * The page's links, buttons and navigations, read once in the default state of the first
+   * viewport when engine-at runs. `collectScan` compares them across pages
+   * (`siteConsistencyPass`: 3.2.3, 3.2.4, 3.2.6, #119) and judge whether a site offers more than
+   * one way to find its pages (`multipleWaysPass`: 2.4.5).
+   */
+  consistencyViews?: PageConsistencyView[];
 }
 
 export interface Scanner {
@@ -191,6 +219,8 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
   const titleChecks = routeTitleCheckEnabled(engines);
   // Blocks of links compared across pages after the scan (repeatedBlockPass, #206).
   const blockChecks = repeatedBlockCheckEnabled(engines);
+  // Navigation, names and help compared across pages after the scan (siteConsistencyPass, #119).
+  const consistencyChecks = consistencyCheckEnabled(engines);
   const crossEngine: CrossEngineStep[] = [
     ...(hoverLinkCheckEnabled(engines, statesEnabled) ? [createHoverLinkCheck()] : []),
     ...(titleChecks ? [createRouteTitleCheck()] : []),
@@ -263,6 +293,10 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     if (blockChecks && viewport === config.viewports[0]) {
       const names = await readControlNamesView(base.page).catch(() => undefined);
       if (names) (out.controlNames ??= []).push({ ...names, url });
+    }
+    if (consistencyChecks && viewport === config.viewports[0]) {
+      const view = await readConsistencyView(base.page, url, viewport.name).catch(() => undefined);
+      if (view) (out.consistencyViews ??= []).push(view);
     }
     if (discover !== noStates) {
       // Discovery clicks, hovers and submits: give it its own page so the default state stays
@@ -373,8 +407,20 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
         mergeOverlappingRules(dropStateDuplicates(foldTabWalkLosses(out.findings))),
         passes,
       );
-      const { findings, resolved } = resolveWithPasses(scroll.findings, scroll.passes);
-      return { ...out, passes, resolved, findings: finalizeFindings(findings) };
+      // A deterministic pass from a settling rule (ADR 0034) resolves an overlapping rule's
+      // finding on the same target.
+      const settled = settleOverlapsWithPasses(scroll.findings, scroll.passes);
+      const { findings, resolved } = resolveWithPasses(settled.findings, scroll.passes);
+      // One default-size target question per page view (#207), after everything that matches
+      // findings and passes by selector.
+      return {
+        ...out,
+        passes,
+        resolved: [...settled.resolved, ...resolved],
+        findings: finalizeFindings(
+          options.groupDefaultSizeTargets === false ? findings : groupDefaultSizeTargets(findings),
+        ),
+      };
     },
     async close() {
       if (ownSession) await session.close();
@@ -454,6 +500,7 @@ export async function collectScan(
   const titleViews: PageTitleView[] = [];
   const pageLinks: PageLinksView[] = [];
   const controlNames: PageControlNames[] = [];
+  const consistencyViews: PageConsistencyView[] = [];
   const progress = (p: ScanProgress) => {
     try {
       options.onProgress?.(p);
@@ -473,6 +520,7 @@ export async function collectScan(
     titleViews.push(...(r.titleViews ?? []));
     pageLinks.push(...(r.pageLinks ?? []));
     controlNames.push(...(r.controlNames ?? []));
+    consistencyViews.push(...(r.consistencyViews ?? []));
     all.checked?.push(...checkedRecords(r.passes ?? []));
     incompletePages.push(...(r.incompletePages ?? []));
   }
@@ -491,8 +539,18 @@ export async function collectScan(
   const bypass = repeatedBlockCheckEnabled(scanner.engines)
     ? repeatedBlockPass(titled, controlNames)
     : { findings: titled, resolved: [] };
-  const findings = bypass.findings;
   all.resolved.push(...bypass.resolved);
+  // Link destinations the scan visited: evidence for link findings, and same-name questions
+  // settled when the links open one page (#195). Only pages already scanned are used.
+  const linked = routeTitleCheckEnabled(scanner.engines)
+    ? linkDestinationPass(bypass.findings, titleViews)
+    : { findings: bypass.findings, resolved: [] };
+  all.resolved.push(...linked.resolved);
+  // Navigation order, names and help compared across the pages of each site, then whether the
+  // linked pages of each site offer a navigation block, search or site map (2.4.5) (#119).
+  const findings = consistencyCheckEnabled(scanner.engines)
+    ? multipleWaysPass(siteConsistencyPass(linked.findings, consistencyViews), consistencyViews)
+    : linked.findings;
   return {
     ...all,
     findings: finalizeFindings(findings),

@@ -124,9 +124,10 @@ export const ScanResultSchema = z.object({
   errors: z.array(ScanErrorSchema),
   summary: ScanSummarySchema,
   /**
-   * `needs-review` findings dropped because a deterministic engine verified a pass for the same
-   * element and success criterion (ADR 0003). Optional: older results and scans with no pass
-   * records omit it.
+   * Findings dropped because a deterministic engine verified a pass for the same element: a
+   * `needs-review` finding with an overlapping success criterion (ADR 0003), or any finding of an
+   * overlapping rule settled by a settling rule's pass (ADR 0034). Optional: older results and
+   * scans with no pass records omit it.
    */
   resolved: z.array(ResolvedFindingSchema).optional(),
   /**

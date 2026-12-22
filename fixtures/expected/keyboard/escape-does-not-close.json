@@ -1,6 +1,6 @@
 {
   "page": "keyboard/escape-does-not-close.html",
-  "title": "Search filters: dialog ignores Escape",
+  "title": "Search filters: dialog ignores Escape and has no close button",
   "correctPattern": false,
   "issues": [
     {
@@ -8,7 +8,7 @@
       "wcag": ["2.1.1"],
       "selector": "#filters-dialog",
       "layer": "keyboard",
-      "description": "Pressing Escape does not close the Filters dialog; keyboard users have to find the Close button.",
+      "description": "Pressing Escape does not close the Filters dialog, and it has no close button: Escape is the only keyboard way out it could offer, so keyboard users can't dismiss it (only a mouse click outside it closes it).",
       "ruleId": "keyboard/escape-does-not-close"
     },
     {

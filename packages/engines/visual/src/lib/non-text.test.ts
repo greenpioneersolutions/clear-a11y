@@ -3,6 +3,7 @@ import {
   controlName,
   drawnBoxConfirmed,
   labelAreaPass,
+  outerRingWidth,
   sideSpan,
   stateChange,
 } from './non-text.js';
@@ -96,6 +97,103 @@ describe('measureBoundary on round controls (#194)', () => {
       x >= 20 && x < 28 && y >= 6 && y < 22 ? [0x1a, 0x5f, 0xb4] : undefined,
     );
     expect(measureBoundary(strong, slider.box, slider)?.iconRatio).toBeGreaterThan(3);
+  });
+});
+
+describe('outerRingWidth (#194)', () => {
+  it('reads a ring drawn with box-shadow as computed by the browser', () => {
+    expect(outerRingWidth('rgb(85, 85, 85) 0px 0px 0px 2px')).toBe(2);
+    expect(outerRingWidth('rgb(85, 85, 85) 0px 0px 0px 1px')).toBe(1);
+    // A ring with a 1px blur still has a sharp edge.
+    expect(outerRingWidth('rgba(0, 0, 0, 0.6) 0px 0px 1px 2px')).toBe(2);
+  });
+
+  it('gives the widest of stacked rings', () => {
+    expect(
+      outerRingWidth('rgb(255, 255, 255) 0px 0px 0px 2px, rgb(26, 95, 180) 0px 0px 0px 4px'),
+    ).toBe(4);
+  });
+
+  it('ignores inset, offset, soft and transparent shadows', () => {
+    expect(outerRingWidth('rgb(85, 85, 85) 0px 0px 0px 2px inset')).toBe(0);
+    expect(outerRingWidth('rgba(0, 0, 0, 0.2) 0px 1px 2px 0px')).toBe(0);
+    expect(outerRingWidth('rgba(0, 0, 0, 0.3) 0px 0px 8px 2px')).toBe(0);
+    expect(outerRingWidth('rgba(0, 0, 0, 0) 0px 0px 0px 2px')).toBe(0);
+    expect(outerRingWidth('rgb(85, 85, 85) 0px 0px 0px 0px')).toBe(0);
+    expect(outerRingWidth('none')).toBe(0);
+    expect(outerRingWidth(undefined)).toBe(0);
+  });
+
+  it('finds the ring among other shadows', () => {
+    expect(
+      outerRingWidth('rgba(0, 0, 0, 0.2) 0px 1px 2px 0px, rgb(89, 89, 89) 0px 0px 0px 1px'),
+    ).toBe(1);
+  });
+
+  it('returns quickly on a long adversarial value', () => {
+    const long = `${'rgb(1, 1, 1) 0px 0px 0px 1px,'.repeat(60)}${'('.repeat(5000)}`;
+    const start = Date.now();
+    expect(outerRingWidth(long)).toBe(0);
+    expect(outerRingWidth('('.repeat(1999))).toBe(0);
+    expect(Date.now() - start).toBeLessThan(200);
+  });
+});
+
+describe('measureBoundary with a box-shadow ring (#194)', () => {
+  /** A 40x20 borderless white field at (10,10) with a `ring` px ring of `edge`, on white. */
+  const ringed = (edge: Rgb, ring: number) =>
+    image(60, [255, 255, 255], (x, y) => {
+      const inBox = x >= 10 && x < 50 && y >= 10 && y < 30;
+      if (inBox) return [255, 255, 255];
+      const inRing = x >= 10 - ring && x < 50 + ring && y >= 10 - ring && y < 30 + ring;
+      return inRing ? edge : undefined;
+    });
+  const field = (shadow: string): NonTextCandidate => ({
+    id: 1,
+    selector: '#f',
+    box: { x: 10, y: 10, width: 40, height: 20 },
+    borders: { top: 0, right: 0, bottom: 0, left: 0 },
+    borderColors: { top: 'black', right: 'black', bottom: 'black', left: 'black' },
+    shadow: true,
+    boxShadow: shadow,
+    kind: 'input',
+  });
+  const fieldBox = { x: 10, y: 10, width: 40, height: 20 };
+
+  it('measures a 1px #595959 ring as the border (about 7:1)', () => {
+    const m = measureBoundary(
+      ringed([0x59, 0x59, 0x59], 1),
+      fieldBox,
+      field('rgb(89, 89, 89) 0px 0px 0px 1px'),
+    );
+    expect(m && Math.min(...m.sideRatios)).toBeGreaterThan(6.5);
+    expect(m?.measured).toEqual(['top', 'right', 'bottom', 'left']);
+  });
+
+  it('missed the 1px ring before: without the shadow, the samples see only white', () => {
+    const img = ringed([0x59, 0x59, 0x59], 1);
+    const m = measureBoundary(img, fieldBox, { ...field('none'), boxShadow: undefined });
+    expect(m && Math.max(...m.sideRatios)).toBeCloseTo(1, 5);
+  });
+
+  it('measures a faint #ddd ring as below 3:1', () => {
+    const m = measureBoundary(
+      ringed([0xdd, 0xdd, 0xdd], 1),
+      fieldBox,
+      field('rgb(221, 221, 221) 0px 0px 0px 1px'),
+    );
+    expect(m && Math.max(...m.sideRatios)).toBeLessThan(1.5);
+    expect(m?.fillRatio).toBeCloseTo(1, 5);
+  });
+
+  it('samples the page beyond a wide ring, not the ring itself', () => {
+    const m = measureBoundary(
+      ringed([0x59, 0x59, 0x59], 4),
+      fieldBox,
+      field('rgb(89, 89, 89) 0px 0px 0px 4px'),
+    );
+    expect(m?.outside).toEqual({ r: 255, g: 255, b: 255, a: 1 });
+    expect(m && Math.min(...m.sideRatios)).toBeGreaterThan(6.5);
   });
 });
 

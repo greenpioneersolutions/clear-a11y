@@ -24,6 +24,7 @@ import { svgTextFiles } from './images-of-text/svg-files.js';
 import { checkPageLanguageSources } from './page-language/sources.js';
 import { checkHtmlTemplates, nextSetsLang } from './page-language/templates.js';
 import { checkAngularContextChanges } from './context-change/angular.js';
+import { checkAngularInlineInputPurpose } from './input-purpose/angular-inline.js';
 
 /** One accessibility lint hit, before it becomes a Finding. */
 export interface LintMessage {
@@ -299,8 +300,18 @@ export async function lintRepo(
   // repo-wide pass that needs no Angular packages, so it runs even when angularSkipped is set.
   const ngChanges = await checkAngularContextChanges(root, detection, config);
   messages.push(...ngChanges.messages);
+  // Input purpose in inline Angular templates (`template:` in a .ts component), which no lint
+  // parser reads: also a repo-wide pass with no Angular packages (#208).
+  const ngPurpose = await checkAngularInlineInputPurpose(root, detection, config);
+  messages.push(...ngPurpose.messages);
   const files = [
-    ...new Set([...listed.files, ...templates.documents, ...sources.files, ...ngChanges.files]),
+    ...new Set([
+      ...listed.files,
+      ...templates.documents,
+      ...sources.files,
+      ...ngChanges.files,
+      ...ngPurpose.files,
+    ]),
   ].sort();
   const truncated = listed.truncated || listed.tooLarge.length > 0;
   return { messages, errors, files, notices, truncated, angularSkipped };

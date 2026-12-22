@@ -116,15 +116,31 @@ export function visualOrderDiffers(
 // ---------------------------------------------------------------------------------------------
 // at/reading-order
 
+/** One moved child of a reordered container. */
+export interface ReorderedChild {
+  item: string;
+  /** The child's first words (its first run of text, or its first phrase when it has none). */
+  phrase: string;
+  rect: Rect;
+  /**
+   * Everything the reader says inside the child, in reading order (at most `MAX_CHILD_STOPS`):
+   * tells a child that is only a control and its label from one with content of its own.
+   */
+  stops: Array<{ phrase: string; text: boolean }>;
+}
+
+/** Stops kept for each moved child: enough to see what it holds, bounded on any page. */
+export const MAX_CHILD_STOPS = 40;
+
 export interface ReorderedContainer {
   container: string;
   /** What moved the items, each cause once: "float: right", "order: 2, order: 3". */
   kind: string;
   direction: Direction;
   /** The container's moved children, as spoken (first phrase of each), in reading order. */
-  spoken: Array<{ item: string; phrase: string; rect: Rect }>;
+  spoken: ReorderedChild[];
   /** The same children in the order they appear on screen. */
-  visual: Array<{ item: string; phrase: string; rect: Rect }>;
+  visual: ReorderedChild[];
 }
 
 /**
@@ -140,7 +156,7 @@ export function findReorderedContainers(items: readonly SpokenItem[]): Reordered
     {
       kinds: string[];
       direction: Direction;
-      children: Map<string, { item: string; phrase: string; rect: Rect }>;
+      children: Map<string, ReorderedChild>;
     }
   >();
   for (const it of items) {
@@ -153,15 +169,22 @@ export function findReorderedContainers(items: readonly SpokenItem[]): Reordered
     byContainer.set(it.reorder.container, c);
     if (!c.kinds.includes(it.reorder.kind)) c.kinds.push(it.reorder.kind);
     const child = c.children.get(it.reorder.item);
+    const stop = { phrase: clean(it.phrase), text: !!it.text };
     if (child) {
       child.rect = union(child.rect, it.rect);
+      if (child.stops.length < MAX_CHILD_STOPS) child.stops.push(stop);
       // Prefer the child's words to its role ("Step 1: ..." over "paragraph").
       if (it.text && !texts.has(child)) {
         child.phrase = clean(it.phrase);
         texts.add(child);
       }
     } else {
-      const added = { item: it.reorder.item, phrase: clean(it.phrase), rect: it.rect };
+      const added: ReorderedChild = {
+        item: it.reorder.item,
+        phrase: clean(it.phrase),
+        rect: it.rect,
+        stops: [stop],
+      };
       c.children.set(it.reorder.item, added);
       if (it.text) texts.add(added);
     }

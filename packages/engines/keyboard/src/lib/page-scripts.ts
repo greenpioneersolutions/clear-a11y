@@ -59,6 +59,12 @@ export interface ActiveInfo {
    * keeps or drops (keyboard/focus-not-visible-forced-colors). Only set by `describeActive`.
    */
   indicatorCss?: IndicatorCss;
+  /**
+   * The browser draws its own focus ring (`outline-style: auto`, read while the element has
+   * focus): the user agent picks its colors (keyboard/focus-indicator-contrast leaves it alone).
+   * Only set by `describeActive`.
+   */
+  outlineAuto?: boolean;
 }
 
 declare global {
@@ -410,6 +416,7 @@ export async function describeActive(
     ...(dropped ? { dropped: true } : {}),
     focusStyle,
     indicatorCss,
+    outlineAuto: style.outlineStyle === 'auto',
   };
 }
 

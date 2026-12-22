@@ -8,6 +8,7 @@ describe('parseVisualConfig', () => {
     // Moved forward on the page's controlled clock, not waited for (#211).
     expect(c.hoverPersistMs).toBe(10_000);
     expect(c.targetSizeEquivalent).toEqual([]);
+    expect(c.targetSizeNarrow).toBe(false);
   });
 
   it('accepts overrides and rejects bad values', () => {

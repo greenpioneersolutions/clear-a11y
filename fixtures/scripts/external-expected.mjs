@@ -2,7 +2,7 @@
 // list (never from Clear A11Y output). Run: node fixtures/scripts/external-expected.mjs
 // The fixtures test rebuilds in memory and fails when the checked-in files drift.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -46,7 +46,7 @@ export const LAYER_BY_SC = {
   '2.4.2': 'static',
   '2.4.3': 'keyboard',
   '2.4.4': 'ai',
-  '2.4.5': 'persona',
+  '2.4.5': 'at',
   '2.4.6': 'ai',
   '2.4.7': 'keyboard',
   '2.4.11': 'keyboard',
@@ -60,9 +60,9 @@ export const LAYER_BY_SC = {
   '3.1.2': 'ai',
   '3.2.1': 'keyboard',
   '3.2.2': 'states',
-  '3.2.3': 'persona',
-  '3.2.4': 'persona',
-  '3.2.6': 'persona',
+  '3.2.3': 'at',
+  '3.2.4': 'at',
+  '3.2.6': 'at',
   '3.3.1': 'states',
   '3.3.2': 'at',
   '3.3.3': 'ai',
@@ -447,6 +447,14 @@ export function buildAct(dir = join(EXTERNAL_DIR, 'act-rules')) {
     });
     grouped.add(t.ruleId);
   }
+  // A rule can list two examples with the same title (b4f0c3 has two "Failed Example 2"s), which
+  // would give two issues the same id. Those get the start of their test case file name, so every
+  // expected id stays unique (fixtures/src/expected-ids.test.ts).
+  const idCount = new Map();
+  for (const p of pages) for (const i of p.issues) idCount.set(i.id, (idCount.get(i.id) ?? 0) + 1);
+  for (const p of pages)
+    for (const i of p.issues)
+      if (idCount.get(i.id) > 1) i.id += `-${basename(p.page, '.html').slice(0, 7)}`;
   for (const id of Object.keys(groups))
     if (!grouped.has(id)) throw new Error(`act-rules: rule-groups.json ${id} is not a scored rule`);
   for (const key of Object.keys(notes))

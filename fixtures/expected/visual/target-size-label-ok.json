@@ -1,0 +1,6 @@
+{
+  "page": "visual/target-size-label-ok.html",
+  "title": "Correct pattern: small checkboxes inside tall labels",
+  "correctPattern": true,
+  "issues": []
+}

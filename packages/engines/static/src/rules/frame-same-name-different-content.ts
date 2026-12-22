@@ -67,8 +67,9 @@ export function frameNameKey(name: string): string {
 
 /**
  * Pure: rendered frames grouped by accessible name (two or more per group), each with a verdict:
- * `equivalent` when every pair shows the same content, `different` when some pair shows different
- * content, `unknown` otherwise.
+ * `equivalent` when every pair shows the same content, or when the name reads as an advertising
+ * slot and every frame's own page reads as an advert (`isAdvertContent`): the frames then share a
+ * purpose; `different` when some pair shows different content; `unknown` otherwise.
  */
 export function groupFramesByName(frames: readonly FrameInfo[]): FrameGroup[] {
   const byName = new Map<string, number[]>();
@@ -89,10 +90,18 @@ export function groupFramesByName(frames: readonly FrameInfo[]): FrameGroup[] {
         else if (same === undefined) unknown = true;
       }
     }
+    const name = frames[list[0]!]!.name;
+    // Different adverts under an advertising name serve the same purpose (ACT 4b1c6c, Passed
+    // Example 8), when each frame's own page says it is an advert.
+    const adverts =
+      (different || unknown) &&
+      isAdvertSlotName(name) &&
+      list.every((i) => isAdvertContent(frames[i]!));
     groups.push({
-      name: frames[list[0]!]!.name,
+      name,
       frames: list,
-      verdict: different ? 'different' : unknown ? 'unknown' : 'equivalent',
+      verdict:
+        adverts || (!different && !unknown) ? 'equivalent' : different ? 'different' : 'unknown',
     });
   }
   return groups;
@@ -104,4 +113,15 @@ export function groupFramesByName(frames: readonly FrameInfo[]): FrameGroup[] {
  */
 export function isAdvertSlotName(name: string): boolean {
   return /\b(?:ads?|adverts?|advertisements?|advertising|sponsored|promoted)\b/i.test(name);
+}
+
+/**
+ * Pure: the page in a frame says it is an advert: its title, its first heading or the start of its
+ * text reads as one ("Advertisement", "Sponsored"). Only a page that could be read can say so.
+ */
+export function isAdvertContent(frame: FrameInfo): boolean {
+  if (!frame.readable) return false;
+  return [frame.title, frame.heading ?? '', frame.text.slice(0, 200)].some(
+    (t) => t !== '' && isAdvertSlotName(t.slice(0, 300)),
+  );
 }

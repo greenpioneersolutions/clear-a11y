@@ -49,20 +49,30 @@ export function isUndersized(b: Box, min = TARGET_MIN): boolean {
  * WCAG 2.5.8 spacing exception for one undersized target: a 24px-diameter circle centered on its
  * box must not intersect another target's box, nor the circle of another undersized target.
  * Circles that only touch (distance exactly 24px) do not intersect.
+ * Returns the index in `others` of the first target the circle hits, or -1 when it hits none.
  */
-export function failsSpacing(
+export function spacingConflict(
   target: Box,
   others: readonly { box: Box; undersized: boolean }[],
   min = TARGET_MIN,
-): boolean {
+): number {
   const r = min / 2;
   const c = center(target);
-  return others.some((o) => {
+  return others.findIndex((o) => {
     if (distanceToBox(c, o.box) < r - EPS) return true;
     if (!o.undersized) return false;
     const oc = center(o.box);
     return Math.hypot(c.x - oc.x, c.y - oc.y) < 2 * r - EPS;
   });
+}
+
+/** True when the target fails the WCAG 2.5.8 spacing test (see `spacingConflict`). */
+export function failsSpacing(
+  target: Box,
+  others: readonly { box: Box; undersized: boolean }[],
+  min = TARGET_MIN,
+): boolean {
+  return spacingConflict(target, others, min) >= 0;
 }
 
 /** Line boxes of one element's own text (or the box of an interactive control). */

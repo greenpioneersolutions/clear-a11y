@@ -8,11 +8,11 @@ The repo static layer lints a source repository's components with [eslint-plugin
 
 Rule ids are `repo/<plugin>/<rule>`, for example `repo/jsx-a11y/alt-text`, `repo/vuejs-accessibility/form-control-has-label`, `repo/react-native/pressable-label`, `repo/input-purpose/autocomplete-missing` or `repo/angular-template/alt-text`. The engine is `repo-eslint`. Every finding has `source.file`, `source.line` and `source.column`.
 
-| Lint result                                                                 | Clear A11Y tier                        | Confidence |
-| --------------------------------------------------------------------------- | -------------------------------------- | ---------- |
-| Unambiguous in source (literal DOM element, no spread props; see the table) | `violation`                            | 0.95       |
-| Default                                                                     | `likely`                               | 0.7        |
-| Context-dependent (`no-autofocus`, `img-redundant-alt`)                     | `needs-review`, with a yes/no question | 0.5        |
+| Lint result                                                                      | Clear A11Y tier                        | Confidence |
+| -------------------------------------------------------------------------------- | -------------------------------------- | ---------- |
+| Unambiguous in source (literal DOM element, no spread props; see the table)      | `violation`                            | 0.95       |
+| Default                                                                          | `likely`                               | 0.7        |
+| Context-dependent (`no-autofocus`, `img-redundant-alt`, `anchor-ambiguous-text`) | `needs-review`, with a yes/no question | 0.5        |
 
 The complete rule → WCAG mapping, the tier policy and the rules we deliberately don't run are in [Repo scanning](../../repo-scanning.md#rule-mapping). The machine-readable source of truth is `packages/repo/src/static/rule-map.ts`.
 
@@ -26,6 +26,12 @@ When a repo depends on `react-native`, three more rules check the accessibility 
 
 They are never `violation`: a label or role can still arrive through props. To check the running app, scan it on a device: see [Native apps](../../native.md) and the [native rules](../native/index.md).
 
+## Unclear link text (2.4.4)
+
+jsx-a11y's `anchor-ambiguous-text`, which isn't in the plugin's recommended set, runs with the generic phrases of the runtime rule [`at/link-text-generic`](../at/link-text-generic.md). See [Unclear link text in source](link-text.md).
+
+- `repo/jsx-a11y/anchor-ambiguous-text` (2.4.4, `needs-review`): a literal `<a>` whose whole text is a phrase such as "Read more" or "Click here", with no words around it in its paragraph, list item or table cell. Links whose text or description partly comes from code, `aria-labelledby` or `aria-describedby` are left alone. The question: does the rendered page give the link its context?
+
 ## Route titles (2.4.2)
 
 One repo-wide check of our own reads the routes of Next.js (App and Pages Router), React Router, Angular and Vue Router apps, and the app's HTML templates. Before it reports a route, it follows the route's component and its imports, parent routes and layouts, the router file and the files around it, and app-wide title code. See [Route titles in source](page-title.md).
@@ -35,7 +41,7 @@ One repo-wide check of our own reads the routes of Next.js (App and Pages Router
 
 ## Input purpose (1.3.5)
 
-Three rules of our own read form fields in JSX, Vue and Angular templates and decide with the same functions as the runtime check [`at/autocomplete-missing`](../at/autocomplete-missing.md): what the field asks for (from its label, fieldset, type and name) and whether its `autocomplete` token says so. See [Input purpose in source](input-purpose.md).
+Three rules of our own read form fields (and library field components such as `<TextField>`) in JSX, Vue and Angular templates, inline ones included, and decide with the same functions as the runtime check [`at/autocomplete-missing`](../at/autocomplete-missing.md): what the field asks for (from its label, fieldset, type and name) and whether its `autocomplete` token says so. See [Input purpose in source](input-purpose.md).
 
 - `repo/input-purpose/autocomplete-missing` (1.3.5, `likely`): a personal-data field with no autocomplete token. The finding's fix names the exact attribute, for example `autoComplete="email"`.
 - `repo/input-purpose/autocomplete-off` (1.3.5, `needs-review`): the same field with `autocomplete="off"`.
@@ -69,5 +75,5 @@ Lint sees the markup you write, not what renders: props passed in by callers, CS
 
 ## Fixtures
 
-- Barriers and correct patterns: `fixtures/repos/react-sample/`, `fixtures/repos/vue-sample/`, `fixtures/repos/react-native-sample/`, `fixtures/repos/route-titles-sample/`, `fixtures/repos/i18n-sample/`, `fixtures/repos/context-images-sample/` (`*Ok.*` files and the other files in `correctFiles` must produce nothing)
+- Barriers and correct patterns: `fixtures/repos/react-sample/`, `fixtures/repos/vue-sample/`, `fixtures/repos/react-native-sample/`, `fixtures/repos/route-titles-sample/`, `fixtures/repos/i18n-sample/`, `fixtures/repos/context-images-sample/`, `fixtures/repos/forms-sample/` (`*Ok.*` files and the other files in `correctFiles` must produce nothing)
 - Expected findings: `fixtures/repos/<name>/expected.json`

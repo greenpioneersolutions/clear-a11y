@@ -113,6 +113,24 @@ describe('engine-static (integration)', () => {
     }
   });
 
+  it('asks once about colors set in HTML without the other half of the pair (F24, #188)', async () => {
+    const found = await scan('static/color-without-background.html');
+    const f = expectFinding(found, {
+      ruleId: 'static/color-without-background',
+      selector: '#hours-note',
+    });
+    expect(f.tier).toBe('needs-review');
+    expect(f.wcag).toEqual(['1.4.3', '1.4.8']);
+    expect(f.evidence.data?.['count']).toBe(2);
+    expect(f.question).toMatch(/\?$/);
+    expect(found.filter((x) => x.ruleId === 'static/color-without-background')).toHaveLength(1);
+    expect(await scan('static/color-without-background-ok.html')).toEqual([]);
+    // Pages that set `body { color }` in CSS on the default white canvas get no such question.
+    for (const path of ['static/color-contrast-ok.html', 'static/ok.html']) {
+      expectNoFinding(await scan(path), { ruleId: 'static/color-without-background' });
+    }
+  });
+
   it('produces no violations on the correct-pattern page', async () => {
     expectNoFinding(await scan('static/ok.html'), { tier: 'violation' });
   });
@@ -204,5 +222,44 @@ describe('engine-static (integration)', () => {
     });
     expect(boxed.evidence.data?.['svgText']).toMatchObject({ background: 'rgb(85, 85, 85)' });
     expect(Number((boxed.evidence.data?.['svgText'] as { ratio: number }).ratio)).toBeLessThan(2);
+  });
+
+  it('settles questions that patterns passing the ACT rules get (#187)', async () => {
+    // Focus-trap sentinels (ACT 6cfa84), a header-only table (a25f45), autoplay with a stop
+    // button (80f0bf), advert slots that share a name (4b1c6c) and text that starts out of view
+    // in a scrolling table: axe asks about each, and each is settled from the page.
+    for (const path of [
+      'static/aria-hidden-focus-sentinel-ok.html',
+      'static/th-has-data-cells-header-only-ok.html',
+      'static/no-autoplay-audio-stop-button-ok.html',
+      'static/frame-same-name-advert-ok.html',
+      'static/color-contrast-scrolled-ok.html',
+    ]) {
+      expect(await scan(path), path).toEqual([]);
+    }
+    // The seeded barriers stay found: a hidden link that keeps focus, frames that share a name.
+    const hidden = expectFinding(await scan('static/aria-hidden-focusable.html'), {
+      ruleId: 'static/aria-hidden-focus',
+    });
+    expect(hidden.tier).toBe('violation');
+    expectFinding(await scan('static/frame-same-name-different-content.html'), {
+      ruleId: 'static/frame-same-name-different-content',
+      selector: '#shop-map-frame',
+    });
+  });
+
+  it('puts focus and scroll positions back after settling those questions', async () => {
+    const { ctx } = await harness.open('static/color-contrast-scrolled-ok.html');
+    await createStaticEngine().run(ctx);
+    const scrolled = await ctx.page.evaluate(() => ({
+      window: window.scrollX,
+      region: document.querySelector('.table-wrap')!.scrollLeft,
+    }));
+    expect(scrolled).toEqual({ window: 0, region: 0 });
+    const sentinels = await harness.open('static/aria-hidden-focus-sentinel-ok.html');
+    await createStaticEngine().run(sentinels.ctx);
+    expect(await sentinels.ctx.page.evaluate(() => document.activeElement === document.body)).toBe(
+      true,
+    );
   });
 });

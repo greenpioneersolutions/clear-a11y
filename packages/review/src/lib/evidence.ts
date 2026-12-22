@@ -2,8 +2,9 @@ import type { FocusStop, Rect } from '@clear-a11y/core';
 
 /**
  * Evidence captured with an issue a tester logs (#182): a screenshot crop of the element with a
- * margin, a screenshot of the visible page, the keyboard path to the element and its
- * accessibility-tree snippet. Pure functions only: `evidence-capture.ts` does the browser I/O.
+ * margin, a screenshot of the visible page, the keyboard path to the element, its
+ * accessibility-tree snippet and what the virtual screen reader says for it and its neighbours.
+ * Pure functions only: `evidence-capture.ts` does the browser I/O.
  *
  * The screenshots are user data. They are stored as data URIs inside the session folder's files
  * (`session.json`, `audit.json`, `audit.html`) and nowhere else, never in fixture drafts.
@@ -16,6 +17,12 @@ export const MAX_LOGGED_FOCUS_STOPS = 50;
 /** Most lines and characters kept from the element's accessibility-tree snippet. */
 export const MAX_AX_LINES = 40;
 export const MAX_AX_CHARS = 4000;
+/**
+ * Most lines and characters kept from the virtual screen reader's reading around the element
+ * (engine-at `formatSpokenAround`: up to 3 lines before, 11 for the element, 3 after).
+ */
+export const MAX_ANNOUNCEMENT_LINES = 20;
+export const MAX_ANNOUNCEMENT_CHARS = 3000;
 /** Margin around the element in its screenshot crop, CSS pixels. */
 export const CROP_MARGIN = 24;
 /** Longest accessible name kept for a focus stop. */
@@ -159,16 +166,27 @@ export interface LoggedEvidence {
   focusPath?: FocusStop[];
   /** The element's accessibility-tree snippet. */
   axTree?: string;
+  /**
+   * What engine-at's virtual screen reader says for the element and the items just before and
+   * after it, one stop per line ("Before: link, Home", "This element: button, Menu"). Stored as
+   * `evidence.announcement`.
+   */
+  announcement?: string;
 }
 
 /**
  * Checks and normalizes captured evidence before it is stored. Screenshots must be PNG or JPEG
- * data URIs within the size limit; the focus path and tree text are clipped. Parts that fail are
- * dropped, never stored half-valid.
+ * data URIs within the size limit; the focus path, tree text and announcement are clipped. Parts
+ * that fail are dropped, never stored half-valid.
  */
 export function assembleEvidence(input: LoggedEvidence): LoggedEvidence {
   const focusPath = input.focusPath?.length ? toFocusStops(input.focusPath) : [];
   const axTree = clipAxSnapshot(input.axTree);
+  const announcement = clipAxSnapshot(
+    input.announcement,
+    MAX_ANNOUNCEMENT_LINES,
+    MAX_ANNOUNCEMENT_CHARS,
+  );
   return {
     ...(isEvidenceImage(input.screenshot) ? { screenshot: input.screenshot } : {}),
     ...(isEvidenceImage(input.viewportScreenshot)
@@ -176,5 +194,6 @@ export function assembleEvidence(input: LoggedEvidence): LoggedEvidence {
       : {}),
     ...(focusPath.length ? { focusPath } : {}),
     ...(axTree ? { axTree } : {}),
+    ...(announcement ? { announcement } : {}),
   };
 }

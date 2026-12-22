@@ -1,0 +1,6 @@
+{
+  "page": "states/focus-lost-after-change-ok.html",
+  "title": "Team tasks: focus moved after an in-page change",
+  "correctPattern": true,
+  "issues": []
+}

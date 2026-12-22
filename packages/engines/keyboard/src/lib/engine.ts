@@ -39,11 +39,14 @@ import {
 import {
   detectEscapeDoesNotClose,
   escapeDoesNotCloseRule,
+  escapeFindingText,
+  hasKeyboardCloseControl,
   isDialogKind,
   isOverlayKind,
   isOverlayLayer,
 } from '../rules/escape-does-not-close.js';
 import { detectFocusNotReturned, focusNotReturnedRule } from '../rules/focus-not-returned.js';
+import { focusIndicatorContrastRule, hex, ringSides } from '../rules/focus-indicator-contrast.js';
 import {
   droppedIndicator,
   FORCED_COLORS_QUESTION,
@@ -71,6 +74,7 @@ import {
   detectColumnRevisits,
   detectFocusOrderBackward,
   focusOrderBackwardRule,
+  isFieldColumnRevisit,
   pickOrderCause,
 } from '../rules/focus-order-backward.js';
 import {
@@ -485,7 +489,7 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
       if (m) {
         measures.set(stop.index, m);
         // The CSS behind a failing style, read once per style while the stop has focus (item 3).
-        const failing = m.indicator === 'none' || m.indicator === 'weak';
+        const failing = m.indicator === 'none' || m.indicator === 'weak' || m.ringLow === true;
         if (failing && !stop.frame && !styles.rules.has(key)) {
           if (styles.rules.size < options.maxFindingsPerRule) {
             styles.rules.set(key, await styleReader.readActive());
@@ -570,6 +574,7 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   await reportFocusRemoved(walk, overlaySelector, out);
   await reportFocusOrder(ctx, walk, out);
   await reportFocusVisible(walk, measures, styles, out);
+  await reportFocusIndicatorContrast(walk, measures, styles, out);
   await reportForcedColors(walk, forced, styles, out);
   await reportCompositeFocus(walk, composites, out);
   await reportInvisibleRuns(walk, measures, out);
@@ -906,16 +911,29 @@ async function checkOverlay(
 
   const closed = await closeOverlay(page, overlay.selector, trigger);
   if (detectEscapeDoesNotClose({ openBefore: true, openAfter: !closed.escapeClosed })) {
+    // A reachable, working close button makes this a question about Escape, not a missed way
+    // out (docs/decisions/2026-12-21-escape-with-close-button-is-a-question.md).
+    const exit = {
+      closeControl: closed.closeControl,
+      closeControlTabbable: closed.closeControlTabbable,
+      closedByControl: closed.closedBy === 'close-control',
+    };
+    const closeButton = hasKeyboardCloseControl(exit);
     await out.add({
       rule: escapeDoesNotCloseRule,
       selector: overlay.selector,
-      confidence: 0.6,
-      message: `Pressing Escape inside this ${meta?.kind ?? 'overlay'} does not close it. ${WHO} expect Escape to dismiss overlays${closed.closeControl ? `; they have to find the close button (\`${closed.closeControl}\`) instead` : ''}.`,
-      question:
-        'Is there another obvious keyboard way to close this overlay, so Escape is not needed?',
+      tier: 'needs-review',
+      confidence: closeButton ? 0.4 : 0.6,
+      ...escapeFindingText(`this ${meta?.kind ?? 'overlay'}`, WHO, exit),
       evidence: {
         focusPath: trail,
-        data: { overlay: overlay.selector, closeControl: closed.closeControl, kind: meta?.kind },
+        data: {
+          overlay: overlay.selector,
+          closeControl: closed.closeControl,
+          closeControlTabbable: closed.closeControlTabbable,
+          closeButton,
+          kind: meta?.kind,
+        },
       },
     });
   }
@@ -1114,7 +1132,8 @@ async function reportFocusOrder(ctx: PageContext, walk: WalkResult, out: Finding
  * 2.4.3, F85 as the W3C "Before and After" survey reports it (#196): Tab goes down a column and
  * then back up to a row it had already started, like Mrs. (row 1), eMail (row 2), then back up to
  * Name beside Mrs. A two-column form has the same shape, so only columns with nothing to set them
- * apart (no fieldset, list, section or heading) are asked about, as `needs-review`.
+ * apart (no fieldset, list, section or heading) are asked about, as `needs-review`, and only when
+ * the three stops are form fields (`isFieldColumnRevisit`).
  */
 async function reportColumnRevisits(
   ctx: PageContext,
@@ -1128,6 +1147,8 @@ async function reportColumnRevisits(
     const start = walk.stops[rowStop] as WalkStop;
     const prev = walk.stops[index - 1] as WalkStop;
     const next = walk.stops[index] as WalkStop;
+    // Only form fields read across a row; a column of links beside the content reads down.
+    if (!isFieldColumnRevisit([start.role, prev.role, next.role])) continue;
     const facts = await ctx.page
       .evaluate(columnRevisitFacts, [start.selector, prev.selector, next.selector] as const)
       .catch(() => null);
@@ -1273,6 +1294,9 @@ async function reportFocusVisible(
       const stop = walk.stops[index] as WalkStop;
       return { index, m, stop, tier: focusNotVisibleTier(m.indicator, stop.frame) };
     })
+    // A ring measured under 3:1 against both adjacent colors is keyboard/focus-indicator-contrast's
+    // finding, with the numbers, instead of a question here (#194).
+    .filter((r) => !r.m.ringLow)
     .filter((r): r is typeof r & { tier: Tier } => r.tier !== null)
     .sort((a, b) => TIER_ORDER[a.tier] - TIER_ORDER[b.tier] || a.index - b.index);
   const groups = new Map<string, typeof ranked>();
@@ -1348,7 +1372,7 @@ async function reportFocusVisible(
               ? `Nothing changes on the box of ${label(stop)} when keyboard focus moves into it. The frame's own page draws any focus indicator, and Clear A11Y cannot see inside it.`
               : shift
                 ? `The only change when ${label(stop)} receives keyboard focus is its content moving by a pixel or two: no outline, underline or color appears that wasn't there before. Sighted ${WHO_LOWER} may not see where focus is.`
-                : `The focus indicator on ${label(stop)} is very small or faint (${m.change.strong} pixels with 3:1 contrast change, largest change ${m.change.maxContrast}:1). Sighted ${WHO_LOWER} and people with low vision may not see where focus is.`) +
+                : `The focus indicator on ${label(stop)} is very small or faint (${m.change.changed} pixels changed, ${m.change.strong} of them by 3:1 or more, largest change ${m.change.maxContrast}:1). Sighted ${WHO_LOWER} and people with low vision may not see where focus is.`) +
           sameStyleSentence(others, 'look the same') +
           removedBy,
         ...(none
@@ -1372,6 +1396,76 @@ async function reportFocusVisible(
             ...(shot.panels ? { screenshotFocusPanels: true } : {}),
             ...(rules.length ? { focusStyleRules: rules } : {}),
             ...group,
+            ...unmeasured,
+          },
+        },
+      },
+      shot.png,
+    );
+  }
+}
+
+/**
+ * keyboard/focus-indicator-contrast (#194): Tab stops whose author-drawn focus indicator has under
+ * 3:1 contrast with both the fill inside the element and the background outside it
+ * (`FocusMeasure.ringLow`). Stops that share a focus style are one finding, on the first of them,
+ * with the others listed in `evidence.data.sameStyle`.
+ */
+async function reportFocusIndicatorContrast(
+  walk: WalkResult,
+  measures: Map<number, FocusMeasure>,
+  styles: FocusStyles,
+  out: Findings,
+): Promise<void> {
+  const groups = new Map<string, { stop: WalkStop; m: FocusMeasure }[]>();
+  for (const [index, m] of [...measures].sort((a, b) => a[0] - b[0])) {
+    if (!m.ringLow || !m.ring) continue;
+    const stop = walk.stops[index] as WalkStop;
+    const key = styles.keys.get(index) ?? stop.selector;
+    const list = groups.get(key);
+    if (list) list.push({ stop, m });
+    else groups.set(key, [{ stop, m }]);
+  }
+  const unmeasured = unmeasuredData(styles.sampler.unmeasured());
+  for (const [key, members] of groups) {
+    const { stop, m } = members[0] as { stop: WalkStop; m: FocusMeasure };
+    const ring = m.ring as NonNullable<FocusMeasure['ring']>;
+    const others = members.slice(1).map((r) => r.stop);
+    const rules = styles.rules.get(key) ?? [];
+    const shot = focusEvidenceShot(m);
+    const color = ring.ring ? ` (mostly ${hex(ring.ring)})` : '';
+    await out.add(
+      {
+        rule: focusIndicatorContrastRule,
+        selector: stop.selector,
+        role: stop.role,
+        name: stop.name,
+        tier: 'likely',
+        confidence: 0.75,
+        message:
+          `The focus indicator on ${label(stop)}${color} has too little contrast with the colors next to it: ${ringSides(ring)}, under 3:1. Only ${ring.contrasting} of the ${ring.changed} pixels that change on focus reach 3:1 against either side. People with low vision may not see where focus is.` +
+          sameStyleSentence(others, 'use the same focus style'),
+        evidence: {
+          focusPath: pathAround(walk.stops, stop.index),
+          data: {
+            ringColor: ring.ring ? hex(ring.ring) : null,
+            insideColor: ring.inside ? hex(ring.inside) : null,
+            outsideColor: ring.outside ? hex(ring.outside) : null,
+            insideContrast: ring.insideRatio,
+            outsideContrast: ring.outsideRatio,
+            changedPixels: ring.changed,
+            contrastingPixels: ring.contrasting,
+            clip: m.clip,
+            ...(shot.panels ? { screenshotFocusPanels: true } : {}),
+            ...(rules.length ? { focusStyleRules: rules } : {}),
+            ...(others.length
+              ? {
+                  sameStyle: {
+                    stops: members.length,
+                    selectors: others.slice(0, 10).map((s) => s.selector),
+                  },
+                }
+              : {}),
             ...unmeasured,
           },
         },
@@ -1502,7 +1596,7 @@ async function reportCompositeFocus(
         confidence: none ? 0.8 : 0.5,
         message: none
           ? `${how}, but nothing marks that item: it looks the same as when it isn't active. Sighted ${WHO_LOWER} cannot tell which item an arrow key moved to.`
-          : `${how}, and the item's look changes only a little (${m.change.strong} pixels with 3:1 contrast change, largest change ${m.change.maxContrast}:1). Sighted ${WHO_LOWER} may not see which item is active.`,
+          : `${how}, and the item's look changes only a little (${m.change.changed} pixels changed, ${m.change.strong} of them by 3:1 or more, largest change ${m.change.maxContrast}:1). Sighted ${WHO_LOWER} may not see which item is active.`,
         ...(none ? {} : { question: COMPOSITE_FOCUS_QUESTION }),
         evidence: {
           focusPath: pathAround(walk.stops, stop.index),

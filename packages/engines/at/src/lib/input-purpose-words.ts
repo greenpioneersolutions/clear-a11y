@@ -92,6 +92,7 @@ const EN: PurposeWord[] = [
       'two[- ]factor( code)?',
       '(sms|text message) code',
       'code (we )?(sent|texted|emailed)',
+      'code (from|in) (your |the |our )?(sms|text( message)?)',
     ),
   ),
   p('cc-csc', words('security code')),
@@ -768,6 +769,70 @@ export const NOT_PERSONAL = words(
   'recherche',
   'buscar',
   'busqueda',
+);
+
+/**
+ * Words that put an expiry date on a payment card: the label or group names the card or the
+ * payment ("Card expiry date", "Payment details", "Kreditkarte", "Carte bancaire", "Tarjeta").
+ * Matched on normalized text (no accents).
+ */
+export const CARD_WORDS = words(
+  'card',
+  'credit',
+  'debit',
+  'payment',
+  'pay',
+  '(kredit|debit|bank|ec|zahlungs)?karte',
+  'zahlung(sdaten)?',
+  'carte( bancaire)?',
+  'paiement',
+  'tarjeta',
+  'pago',
+  '(bank|credit|betaal)?kaart',
+  'betaling',
+  ...['(ال)?بطاقة', '(ال)?دفع', '(ה)?כרטיס', '(ה)?אשראי', '(ה)?תשלום'].map(unmarked),
+);
+
+/**
+ * Documents with an expiry date that is not a card's: a passport, a licence, a visa, an ID card,
+ * a permit, a policy or a membership ("Date of expiry" on a passport form is not cc-exp).
+ * Checked before `CARD_WORDS`, so "ID card" and "carte d'identite" are documents.
+ */
+export const DOCUMENT_WORDS = words(
+  'passport',
+  'licen[cs]e',
+  'visa',
+  'id( card)?',
+  'identity( card)?',
+  'permit',
+  'residence',
+  'insurance',
+  'policy',
+  'membership',
+  'subscription',
+  'certificate',
+  'warranty',
+  'contract',
+  'document',
+  '(reise)?pass',
+  '(personal)?ausweis',
+  'fuhrerschein',
+  'visum',
+  'aufenthalts(titel|erlaubnis)',
+  'versicherung',
+  'passeport',
+  'permis( de conduire)?',
+  "carte d'identite",
+  'titre de sejour',
+  'pasaporte',
+  'licencia',
+  'permiso',
+  'dni',
+  'documento',
+  'paspoort',
+  'rijbewijs',
+  'identiteitskaart',
+  'verblijfs(vergunning|document)',
 );
 
 /** Option texts that mark a select as a title / salutation picker (honorific-prefix). */

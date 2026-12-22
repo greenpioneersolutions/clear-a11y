@@ -23,7 +23,7 @@ Some moves are left out on purpose, because their place on screen is not a readi
 
 - boxes pinned with `position: fixed` or `sticky` (page headers, sidebars, cookie banners, chat buttons);
 - landmarks (`nav`, `aside`, `main`, `header`, `footer` and their roles) and boxes holding one, dialogs, menus, listboxes, tooltips and popovers;
-- controls, and boxes whose only text is inside controls (Tab order is checked by [`keyboard/focus-order-backward`](../keyboard/focus-order-backward.md));
+- controls, and boxes whose only text is inside controls or is a control's own label (Tab order is checked by [`keyboard/focus-order-backward`](../keyboard/focus-order-backward.md)). This holds for every kind of move: a reversed row of buttons (`Continue`, `Back`), links, or form fields placed with grid with their labels (`First name`, `Country`, `Last name`). Each of them says what it is wherever a screen reader reads it, so their order is a focus order question (2.4.3), not a change of meaning. Numbered controls ("Step 1", "Step 2") read out of sequence are still reported, and so is a box holding a heading, an image or text of its own next to a button;
 - tiny or off-screen boxes (text only for screen readers, skip links), and boxes with no text, like images;
 - multi-column layout (`columns`), which keeps the DOM order column by column.
 
@@ -52,9 +52,20 @@ Most findings are `needs-review`: [Understanding 1.3.2 Meaningful Sequence](http
 
 When every moved item is numbered (`1.`, `Step 2`, `Third`, `Finally`), the screen shows the numbers in sequence and the screen reader reads them out of sequence, the change of meaning is not in doubt, so the finding is `likely` and asks nothing. Items with no number of their own ("Then", "Next") or two items with the same number keep it a question. The virtual screen reader is a model, so the rule is never a `violation`.
 
+Before it asks, the rule weighs what the moved items hold, and the question says what it found (`evidence.data.meaning`):
+
+| `meaning`           | When                                                                                                                                                                                                                                                                                                                    | Finding                                                     |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `numbered`          | Numbered items shown in sequence and read out of it.                                                                                                                                                                                                                                                                    | `likely`, no question.                                      |
+| `continuation`      | On screen, one item's text runs on into the next, and the screen reader reads the two apart. The first ends with a colon, or ends mid-sentence (a comma, a dash or a word, no full stop) before text that starts with a lowercase letter: "If nobody is home to sign for it," then "the parcel goes back to the depot". | `needs-review`, asked about those two items (`from`, `to`). |
+| `text-among-fields` | Text moved among form fields (a hint or an instruction) is read next to a different field than the one it is shown with.                                                                                                                                                                                                | `needs-review`, asked about that text (`text`).             |
+| `unclear`           | Anything else, like independent cards or a price beside a product.                                                                                                                                                                                                                                                      | `needs-review`.                                             |
+
+Moved items that are all controls on their own (buttons, links, form fields with their labels) give no finding, as described above.
+
 ## Evidence
 
-`evidence.announcement` is the spoken order; `evidence.data` has `spokenOrder`, `visualOrder`, `reorderedBy` (the CSS that moved them, for example `float: right` or `position: absolute`) and `direction` (`ltr` or `rtl`). A `likely` finding also has `sequence`. `itemBoxes` holds each item's box (`x`, `y`, `width`, `height` in page CSS px), item for item with `spokenOrder`. When screenshots are on, `evidence.screenshot` is a crop around those boxes and `screenshotClip` says which part of the page it shows, in the same units.
+`evidence.announcement` is the spoken order; `evidence.data` has `spokenOrder`, `visualOrder`, `reorderedBy` (the CSS that moved them, for example `float: right` or `position: absolute`), `direction` (`ltr` or `rtl`) and, from the virtual screen reader, `meaning` (see the table above, with `from` and `to` for a split sentence and `text` for text among fields). A `likely` finding also has `sequence`. `itemBoxes` holds each item's box (`x`, `y`, `width`, `height` in page CSS px), item for item with `spokenOrder`. When screenshots are on, `evidence.screenshot` is a crop around those boxes and `screenshotClip` says which part of the page it shows, in the same units.
 
 For columns built from floats, `reorderedBy` is `float (columns built row by row)`, `spokenOrder` is the boxes' text in DOM order, `visualOrder` is the same text column by column, `columns` is how many columns there are, and `headingsSplit` lists each heading, the text under it and what is read in between.
 
@@ -108,5 +119,7 @@ For columns built from floats, float each column (or each story, its heading and
 - Correct pattern: [`fixtures/site/at/reading-order-ok.html`](../../../fixtures/site/at/reading-order-ok.html)
 - Barrier (floats and absolute positioning): [`fixtures/site/at/reading-order-float.html`](../../../fixtures/site/at/reading-order-float.html)
 - Correct pattern: [`fixtures/site/at/reading-order-float-ok.html`](../../../fixtures/site/at/reading-order-float-ok.html)
+- Barrier (a sentence split by the reading order): [`fixtures/site/at/reading-order-sentence.html`](../../../fixtures/site/at/reading-order-sentence.html)
+- Correct pattern: [`fixtures/site/at/reading-order-sentence-ok.html`](../../../fixtures/site/at/reading-order-sentence-ok.html)
 - Barrier (columns built from floats row by row, F1): [`fixtures/site/at/reading-order-float-columns.html`](../../../fixtures/site/at/reading-order-float-columns.html)
 - Correct pattern: [`fixtures/site/at/reading-order-float-columns-ok.html`](../../../fixtures/site/at/reading-order-float-columns-ok.html)

@@ -122,6 +122,37 @@ describe('createVoiceEngine', () => {
     expect(f?.wcag).toEqual(['2.4.6']);
   });
 
+  it('does not ask about each dot of a carousel whose dot names differ only by a number', async () => {
+    const dots = [1, 2, 3, 4].map((n) => ({
+      selector: `#dot-${n}`,
+      role: 'button',
+      name: `Show trip ${n}`,
+      visibleLabel: '',
+      labelSource: 'none' as const,
+      set: '.dots',
+      tag: 'button',
+    }));
+    const ruler = {
+      selector: '#size-guide',
+      role: 'button',
+      name: 'Size guide',
+      visibleLabel: '',
+      labelSource: 'none' as const,
+      set: '.dots',
+      tag: 'button',
+    };
+    collect.mockResolvedValueOnce({
+      controls: [...dots, ruler],
+      clickables: [],
+      truncated: false,
+    });
+    const { ctx } = setup();
+    const findings = await createVoiceEngine().run(ctx);
+    expect(findings.map((f) => `${f.ruleId} ${f.target.selector}`)).toEqual([
+      'voice/no-visible-label #size-guide',
+    ]);
+  });
+
   it('says when the label is text nothing connects to the field, and how sure it is (#205)', async () => {
     const gift = {
       selector: '#gift',

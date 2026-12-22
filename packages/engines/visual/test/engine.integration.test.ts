@@ -98,9 +98,17 @@ const OK_PAGES = [
   'visual/non-text-contrast-shadow-ok.html',
   'visual/non-text-contrast-default-ok.html',
   'visual/non-text-contrast-label-above-ok.html',
+  // #194: field boundaries drawn with a box-shadow ring instead of a border.
+  'visual/non-text-contrast-ring-ok.html',
   'visual/state-change-contrast-ok.html',
   'visual/target-size-ok.html',
   'visual/target-size-inline-link-ok.html',
+  // #207: a ::after hit area, checkboxes inside tall labels, equivalent links to the same
+  // addresses and browser-default checkboxes.
+  'visual/target-size-hit-area-ok.html',
+  'visual/target-size-label-ok.html',
+  'visual/target-size-equivalent-ok.html',
+  'visual/target-size-user-agent-ok.html',
   'visual/hover-content-not-dismissible-ok.html',
   'visual/hover-content-not-hoverable-ok.html',
   'visual/hover-content-not-persistent-ok.html',
@@ -121,6 +129,8 @@ const OK_PAGES = [
   // Found by dogfooding the desktop app (S14): text inside a closed <details> was measured.
   'visual/details-closed-ok.html',
   'visual/motion-without-pause-ok.html',
+  // W3C ACT efbfc7: an <input type="button"> in the page header pauses updates in the main.
+  'visual/motion-without-pause-page-control-ok.html',
   'visual/orientation-locked-ok.html',
   'visual/animated-image-without-pause-ok.html',
   'visual/link-color-only-ok.html',
@@ -845,6 +855,22 @@ describe('engine-visual (integration)', () => {
       expect(f.tier).toBe('likely');
     });
 
+    it('measures a box-shadow ring as the border of a borderless field (#194)', async () => {
+      const f = expectFinding(await scan('visual/non-text-contrast-ring.html'), {
+        ruleId: 'visual/non-text-contrast',
+        selector: '#signup-email',
+      });
+      expect(f.tier).toBe('likely');
+      // The #ddd ring (about 1.36:1), measured where it is drawn just outside the field.
+      const { borderRatios, ringWidth } = f.evidence.data as {
+        borderRatios: number[];
+        ringWidth: number;
+      };
+      expect(Math.max(...borderRatios)).toBeLessThan(2);
+      expect(ringWidth).toBe(1);
+      expect(f.message).toContain('box-shadow ring');
+    });
+
     it('finds a faint field border in an open dialog on a scrolled page', async () => {
       const f = expectFinding(await scan('visual/non-text-contrast-dialog.html'), {
         ruleId: 'visual/non-text-contrast',
@@ -1094,6 +1120,94 @@ describe('engine-visual (integration)', () => {
       expect(f.tier).toBe('needs-review');
       expect(f.question).toBeTruthy();
     });
+
+    it('names the neighbor the 24px circle touches and records why (#207 item 6)', async () => {
+      const f = expectFinding(await scan('visual/target-size.html'), {
+        ruleId: 'visual/target-size',
+        selector: '#page-1',
+      });
+      expect(f.evidence.data).toMatchObject({
+        width: 12,
+        height: 12,
+        neighbor: '#page-2',
+        authorSized: true,
+        reason: 'measured',
+      });
+    });
+
+    it('asks about plain links at the browser default size (#207 item 2)', async () => {
+      const findings = await scan('visual/target-size-default-links.html');
+      for (const id of ['#guide-planting', '#guide-pruning', '#guide-watering']) {
+        const f = expectFinding(findings, { ruleId: 'visual/target-size', selector: id });
+        expect(f.tier).toBe('needs-review');
+        expect(f.evidence.data).toMatchObject({ authorSized: false, reason: 'default-size' });
+        expect(f.question).toBeTruthy();
+      }
+    });
+
+    it('measures a custom checkbox through its label when the input is hidden (#207 item 3)', async () => {
+      const findings = await scan('visual/target-size-custom-checkbox.html');
+      for (const id of ['#pick-1', '#pick-2', '#pick-3']) {
+        const f = expectFinding(findings, {
+          ruleId: 'visual/target-size',
+          selector: id,
+          tier: 'violation',
+        });
+        expect(f.evidence.data).toMatchObject({ control: `#invoice-${id.slice(-1)}` });
+      }
+    });
+
+    it('records a pass for the clear button whose ::after takes the click (#207 item 3)', async () => {
+      const fx = await harness.open('visual/target-size-hit-area-ok.html');
+      const passes: PassInput[] = [];
+      fx.ctx.recordPass = (p) => passes.push(p);
+      expect(await createVisualEngine().run(fx.ctx)).toEqual([]);
+      await fx.close();
+      const pass = passes.find(
+        (p) => p.ruleId === 'visual/target-size' && p.selector === '#clear-search',
+      );
+      expect(pass?.evidence?.data).toMatchObject({ width: 16, height: 16, reason: 'hit-area' });
+      expect(pass?.evidence?.data?.['hitWidth']).toBeGreaterThanOrEqual(24);
+    });
+
+    it('records a pass for tiny arrows with a large link to the same page (#207 item 5)', async () => {
+      const fx = await harness.open('visual/target-size-equivalent-ok.html');
+      const passes: PassInput[] = [];
+      fx.ctx.recordPass = (p) => passes.push(p);
+      expect(await createVisualEngine().run(fx.ctx)).toEqual([]);
+      await fx.close();
+      expect(
+        passes.find((p) => p.ruleId === 'visual/target-size' && p.selector === '#mini-next')
+          ?.evidence?.data,
+      ).toMatchObject({ reason: 'equivalent-href', equivalent: '#next-page' });
+    });
+
+    it('finds the toolbar that shrinks at a phone width only with targetSizeNarrow (#207 item 4)', async () => {
+      expectNoFinding(await scan('visual/target-size-phone-toolbar.html'));
+      const findings = await scan('visual/target-size-phone-toolbar.html', {
+        targetSizeNarrow: true,
+      });
+      for (const id of ['#tool-bold', '#tool-italic', '#tool-list']) {
+        const f = expectFinding(findings, {
+          ruleId: 'visual/target-size',
+          selector: id,
+          tier: 'violation',
+        });
+        expect(f.evidence.data).toMatchObject({ viewportWidth: 375 });
+        expect(f.message).toContain('375 CSS px wide');
+      }
+    });
+
+    it.each([
+      ['visual/target-size-carousel-dots.html', ['#dot-1', '#dot-2', '#dot-3', '#dot-4']],
+      ['visual/target-size-star-rating.html', ['#star-1', '#star-3', '#star-5']],
+      ['visual/target-size-toast-close.html', ['#toast-close']],
+      ['visual/target-size-sort-icons.html', ['#sort-date-up', '#sort-date-down']],
+    ])('finds the seeded small targets on %s (#207 item 6)', async (page, ids) => {
+      const findings = await scan(page);
+      for (const id of ids)
+        expectFinding(findings, { ruleId: 'visual/target-size', selector: id, tier: 'violation' });
+    });
   });
 
   describe('content on hover or focus (1.4.13)', () => {
@@ -1263,6 +1377,10 @@ describe('engine-visual (integration)', () => {
 
     it('accepts moving content whose pause buttons really stop it', async () => {
       expect(await scan('visual/motion-without-pause-ok.html', only)).toEqual([]);
+    });
+
+    it('accepts an <input type="button"> pause control elsewhere on the page (ACT efbfc7)', async () => {
+      expect(await scan('visual/motion-without-pause-page-control-ok.html', only)).toEqual([]);
     });
 
     describe('animated images (#144)', () => {

@@ -8,6 +8,7 @@ import { autocompleteConflictRule, detectTokenConflicts } from '../rules/autocom
 import {
   autocompleteMissingRule,
   detectAutocompleteMissing,
+  formPurposes,
   missingTokenTier,
   tokenNotForwarded,
 } from '../rules/autocomplete-missing.js';
@@ -389,7 +390,11 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
 
   // The token each field was already reported for, so the conflict check doesn't say it twice.
   const reported = new Map<string, string>();
-  for (const f of fields) {
+  // What the other fields in each form ask: a card expiry needs card fields beside it, and a lone
+  // "Country" picks something rather than asking for an address.
+  const purposes = formPurposes(fields);
+  for (const [i, raw] of fields.entries()) {
+    const f = { ...raw, formPurposes: purposes[i] ?? [] };
     const what = f.label ? quote(f.label) : f.selector;
     const wrong = detectWrongPurpose(f);
     if (wrong) {

@@ -18,6 +18,22 @@
       "layer": "at",
       "description": "Two \"Price list (PDF)\" links in a table whose office names are not row headers go to different price lists.",
       "ruleId": "at/link-same-name-different-destination"
+    },
+    {
+      "id": "at/link-same-name-different-destination#3",
+      "wcag": ["2.4.4"],
+      "selector": "#write-ghent | #write-leeds",
+      "layer": "at",
+      "description": "Two \"Write to us\" links in one sentence, with only \"or\" between them, open one page with different parameters.",
+      "ruleId": "at/link-same-name-different-destination"
+    },
+    {
+      "id": "at/link-same-name-different-destination#4",
+      "wcag": ["2.4.4"],
+      "selector": "#brochure-ghent | #brochure-leeds",
+      "layer": "at",
+      "description": "Two \"Office brochure\" links side by side in one paragraph, with no words between them, go to different places.",
+      "ruleId": "at/link-same-name-different-destination"
     }
   ]
 }

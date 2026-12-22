@@ -63,6 +63,25 @@ export interface LinkInfo {
   description: string;
   /** Text inside the link hidden from everyone (display:none, visibility:hidden, hidden). */
   hiddenText?: string;
+  /**
+   * The paragraph the link sits in: its sentence container, or else the element around it that
+   * holds text of its own (a `<div>` written as a paragraph). Undefined when there is none.
+   */
+  paragraph?: LinkParagraph;
+}
+
+export interface LinkParagraph {
+  /** Which paragraph on the page: links with the same id share one. */
+  id: number;
+  /** The link's place among the paragraph's links (0 for the first). */
+  index: number;
+  /** The paragraph's text other than the link's own. */
+  text: string;
+  /**
+   * Text between the paragraph's previous link (or its start) and this link, image alt text
+   * included. Undefined when it couldn't be read.
+   */
+  before?: string;
 }
 
 export interface LinkGroup {

@@ -31,9 +31,11 @@ export interface ManualFindingInput {
    */
   snapshot?: unknown;
   /**
-   * Evidence captured when the issue was logged (#182): screenshots, the keyboard path and the
-   * accessibility-tree snippet. Checked and clipped before it is stored (`assembleEvidence`): the
-   * crop goes to `evidence.screenshot`, the page screenshot to `evidence.data.viewportScreenshot`.
+   * Evidence captured when the issue was logged (#182): screenshots, the keyboard path, the
+   * accessibility-tree snippet and the virtual screen reader's reading around the element. Checked
+   * and clipped before it is stored (`assembleEvidence`): the crop goes to `evidence.screenshot`,
+   * the page screenshot to `evidence.data.viewportScreenshot`, the reading to
+   * `evidence.announcement`.
    */
   evidence?: LoggedEvidence;
   now?: Date;
@@ -75,6 +77,7 @@ export function createManualFinding(input: ManualFindingInput): Finding {
       ...(captured.screenshot ? { screenshot: captured.screenshot } : {}),
       ...(captured.focusPath ? { focusPath: captured.focusPath } : {}),
       ...(captured.axTree ? { axTree: captured.axTree } : {}),
+      ...(captured.announcement ? { announcement: captured.announcement } : {}),
       ...(input.html ? { html: input.html } : {}),
       data: {
         tester: input.tester,

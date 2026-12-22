@@ -38,6 +38,8 @@ Not reported:
 - a generic link with any context: whether "Read more" under a heading is clear enough is a judgment for the opt-in AI judge [`ai/link-purpose`](../ai/link-purpose.md);
 - specific but unclear names ("Workshop", "HTML") and a link alone in a paragraph after unrelated text (failure F63): also left to the AI judge.
 
+In a scan of several pages, when the scan also visited the page the link opens, the runner adds that page to the evidence (`destinationPages`: address, title and main heading), and the fix suggests link text built from its heading. It never fetches a page that isn't part of the scan, and it doesn't change the tier.
+
 ## Who it affects
 
 - Screen reader users who pull up a list of links, or tab from link to link, hear only the name: "More", "full stop", "right arrow".

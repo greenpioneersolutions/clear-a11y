@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign up: faint field ring</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; }
+      label { display: block; margin-bottom: 4px; }
+      /* Seeded barrier (SC 1.4.11): the field has no border and draws its boundary with a 1px
+         box-shadow ring in #ddd, about 1.4:1 on white, and it has no fill. The ring is measured as
+         the field's border, so the finding is about the ring's color, not a missing border. */
+      #signup-email { box-sizing: border-box; width: 100%; max-width: 280px; font: inherit; padding: 8px; border: 0; border-radius: 4px; box-shadow: 0 0 0 1px #dddddd; background: #ffffff; color: #1a1a1a; }
+      #signup-email:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Create an account</h1>
+      <form>
+        <label for="signup-email">Email address</label>
+        <input id="signup-email" type="email" autocomplete="email" />
+      </form>
+    </main>
+  </body>
+</html>

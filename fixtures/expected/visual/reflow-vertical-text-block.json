@@ -4,7 +4,7 @@
   "correctPattern": false,
   "issues": [
     {
-      "id": "visual/reflow-vertical-text#1",
+      "id": "visual/reflow-vertical-text-block#1",
       "wcag": ["1.4.10"],
       "selector": "#haiku",
       "layer": "visual",

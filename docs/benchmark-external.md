@@ -94,7 +94,7 @@ Which engines matched the 268 issues: static 220, accessibility tree 27, visual 
 
 **3. Keyboard behavior in patterns we don't drive (about 15).** The GDS dropdown menu and lightbox pages and the BAD pages need interaction: open the menu and tab into sub-items, open the lightbox and check where focus goes and whether it stays. None of our engines found these. F55 (`onfocus="this.blur()"`) on the BAD pages also hides focus without any CSS, which the focus-visible check doesn't model. Candidates for the keyboard and states engines, each with a seeded fixture.
 
-**4. Page-level criteria on a realistic site (BAD, 46 misses on 4 pages).** BAD is the most realistic source and our weakest: 37%. Each failed criterion is one issue per page, so missing a pattern across the site costs four issues. 2.4.1 (no skip link), 3.2.1 (change on focus), 3.2.4 (consistent identification across pages), 3.3.2 (labels) and 1.3.1 (text styling used instead of structure, F2) each repeat on all four pages. 3.2.4 needs comparing pages, which is the persona layer's job.
+**4. Page-level criteria on a realistic site (BAD, 46 misses on 4 pages).** BAD is the most realistic source and our weakest: 37%. Each failed criterion is one issue per page, so missing a pattern across the site costs four issues. 2.4.1 (no skip link), 3.2.1 (change on focus), 3.2.4 (consistent identification across pages), 3.3.2 (labels) and 1.3.1 (text styling used instead of structure, F2) each repeat on all four pages. 3.2.4 needs comparing pages: the runner's consistency pass now compares each folder's pages and asks about BAD's unnamed image menu on all four (`at/repeated-control-unnamed`, #119).
 
 ### Contrast: settled by pixels where the source fails a technique
 

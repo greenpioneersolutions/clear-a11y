@@ -52,6 +52,8 @@ describe('engine-keyboard (integration)', () => {
       'states/ok.html',
       'keyboard/focus-order-backward-ok.html',
       'keyboard/focus-order-two-column-ok.html',
+      // A column of links beside the headlines, as on W3C BAD before/home (#196).
+      'keyboard/focus-order-column-revisit-links-ok.html',
       'keyboard/focus-order-row-reverse-ok.html',
       'keyboard/focus-order-positive-tabindex-ok.html',
       'keyboard/focus-order-nested-nav-ok.html',
@@ -64,6 +66,7 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/focus-invisible-stop-ok.html',
       'keyboard/focus-visible-widgets-ok.html',
       'keyboard/focus-visible-patterns-ok.html',
+      'keyboard/focus-ring-contrast-ok.html',
       // Forced colors (#192): a transparent outline next to a box shadow, and an outline drawn
       // under @media (forced-colors: active).
       'keyboard/focus-not-visible-forced-colors-ok.html',
@@ -368,6 +371,17 @@ describe('engine-keyboard (integration)', () => {
     expect(summary(findings)).toEqual([`keyboard/focus-order-backward [likely] ${selector}`]);
   });
 
+  it('asks about form fields that Tab reaches down a layout-table cell first (#196)', async () => {
+    const findings = await scan('keyboard/focus-order-column-revisit.html');
+    const f = expectFinding(findings, {
+      ruleId: 'keyboard/focus-order-backward',
+      selector: '#name',
+    });
+    expect(f.tier).toBe('needs-review');
+    expect(f.evidence.data).toMatchObject({ pattern: 'column-revisit', to: '#name' });
+    expect(f.question?.endsWith('?')).toBe(true);
+  });
+
   describe('the cause of a backward jump, in the evidence (#196)', () => {
     it.each([
       ['keyboard/focus-order-backward.html', '#last-name', 'grid-placement'],
@@ -628,15 +642,50 @@ describe('engine-keyboard (integration)', () => {
     ]);
   });
 
-  it('asks for review of a faint focus outline', async () => {
+  it('measures a faint focus outline against the colors next to it (#194)', async () => {
     const findings = await scan('keyboard/focus-low-contrast.html');
     const f = expectFinding(findings, {
-      ruleId: 'keyboard/focus-not-visible',
+      ruleId: 'keyboard/focus-indicator-contrast',
       selector: '#link-home',
     });
-    expect(f.tier).toBe('needs-review');
-    expect(f.wcag).toContain('1.4.11');
+    expect(f.tier).toBe('likely');
+    expect(f.wcag).toEqual(['1.4.11']);
+    expect(f.evidence.data).toMatchObject({ ringColor: '#dddddd', outsideColor: '#ffffff' });
+    // The measured ring replaces the "Can you see where focus is?" question.
+    expectNoFinding(findings, { ruleId: 'keyboard/focus-not-visible' });
     expectNoFinding(findings, { tier: 'violation' });
+  });
+
+  it('reports focus rings under 3:1 against both adjacent colors, once per style (#194)', async () => {
+    const findings = await scan('keyboard/focus-ring-contrast.html');
+    const buttons = expectFinding(findings, {
+      ruleId: 'keyboard/focus-indicator-contrast',
+      selector: '#save-trip',
+    });
+    expect(buttons.tier).toBe('likely');
+    expect(buttons.evidence.data).toMatchObject({
+      ringColor: '#cccccc',
+      sameStyle: { stops: 2, selectors: ['#share-trip'] },
+    });
+    const band = expectFinding(findings, {
+      ruleId: 'keyboard/focus-indicator-contrast',
+      selector: '#band-days',
+    });
+    expect(band.evidence.data).toMatchObject({ ringColor: '#3d3d3d', outsideColor: '#1a1a1a' });
+    // A focus style that lightens the border is a big change, but a faint ring.
+    const field = expectFinding(findings, {
+      ruleId: 'keyboard/focus-indicator-contrast',
+      selector: '#trip-name',
+    });
+    expect(field.evidence.data).toMatchObject({ ringColor: '#cfcfcf' });
+    expectNoFinding(findings, { ruleId: 'keyboard/focus-not-visible' });
+  });
+
+  it("leaves the browser's own focus ring on a small dot alone (#194)", async () => {
+    // Chrome paints its ring over the dot's dark border: a small change from the unfocused
+    // color, but the ring has plenty of contrast with the page, and its colors are the browser's.
+    const findings = await scan('visual/target-size-carousel-dots.html');
+    expectNoFinding(findings, { ruleId: 'keyboard/focus-indicator-contrast' });
   });
 
   it('asks for review when the focus style only moves the label (border swap)', async () => {
@@ -1165,7 +1214,7 @@ describe('engine-keyboard (integration)', () => {
       ]);
     });
 
-    it('asks about a dialog that ignores Escape', async () => {
+    it('asks about a dialog that ignores Escape and has no close button', async () => {
       const findings = await scan(
         'keyboard/escape-does-not-close.html',
         dialogState('#open-filters'),
@@ -1175,6 +1224,25 @@ describe('engine-keyboard (integration)', () => {
         'keyboard/escape-does-not-close [needs-review] #filters-dialog',
         'keyboard/overlay-focus-not-contained [likely] #filters-dialog',
       ]);
+      const f = expectFinding(findings, { ruleId: 'keyboard/escape-does-not-close' });
+      expect(f.evidence.data).toMatchObject({ closeControl: null, closeButton: false });
+      expect(f.question).toMatch(/another obvious keyboard way to close it/);
+    });
+
+    it('only asks about Escape when Tab reaches a Close button that works (2026-12-21)', async () => {
+      const findings = await scan('states/modal-focus.html', dialogState('#open-settings'));
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/escape-does-not-close',
+        selector: '#settings-dialog',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.evidence.data).toMatchObject({
+        closeControl: '#close-settings',
+        closeControlTabbable: true,
+        closeButton: true,
+      });
+      expect(f.question).toContain('`#close-settings`');
+      expect(f.question?.endsWith('?')).toBe(true);
     });
 
     it('asks about a dropdown drawn over the page that ignores Escape', async () => {

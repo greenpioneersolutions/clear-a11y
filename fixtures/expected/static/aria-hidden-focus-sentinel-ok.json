@@ -1,0 +1,6 @@
+{
+  "page": "static/aria-hidden-focus-sentinel-ok.html",
+  "title": "Newsletter: dialog with focus-trap sentinels",
+  "correctPattern": true,
+  "issues": []
+}

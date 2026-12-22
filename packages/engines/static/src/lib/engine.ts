@@ -22,6 +22,7 @@ import {
   refineFrameFindings,
 } from './frames.js';
 import { collectMetaViewports, metaViewportFindings } from './meta-viewport.js';
+import { collectColorAttributes, colorWithoutBackgroundFindings } from './color-attributes.js';
 import { applySharedSelectors, collectSharedSelectors } from './shared-selectors.js';
 import {
   collectControls,
@@ -37,6 +38,26 @@ import {
   listboxSelectQuestionSelectors,
   settleListboxSelectQuestions,
 } from './listbox-select.js';
+import {
+  collectFocusSentinels,
+  focusSentinelSelectors,
+  settleFocusSentinels,
+} from './focus-sentinels.js';
+import {
+  collectTableCells,
+  headerOnlyTableSelectors,
+  settleHeaderOnlyTables,
+} from './header-only-tables.js';
+import {
+  autoplayQuestionSelectors,
+  collectAutoplayControls,
+  settleAutoplayQuestions,
+} from './autoplay-controls.js';
+import {
+  collectScrolledTexts,
+  scrolledContrastSelectors,
+  settleScrolledContrast,
+} from './scrolled-contrast.js';
 
 export { ENGINE_NAME };
 
@@ -183,6 +204,45 @@ async function withListboxSelects(page: Page, findings: Finding[]): Promise<Find
 }
 
 /**
+ * Settles axe questions that pages which pass the W3C ACT rules still get (#187), each from what
+ * the page does or draws. When the page can't be read, the questions stay.
+ * - `aria-hidden-focus`: every focusable element in the hidden container is a focus-trap sentinel
+ *   that sends focus on to visible content (ACT 6cfa84).
+ * - `th-has-data-cells`: the table has header cells and no data cell at all (ACT a25f45).
+ * - `no-autoplay-audio`: the page gives a way to pause, stop or mute the media (ACT 80f0bf).
+ * - `color-contrast`: text that starts out of view in a scrolling box is scrolled into view and
+ *   measured (the GDS wide-page test). Scroll positions are put back.
+ */
+async function withPassingQuestions(page: Page, findings: Finding[]): Promise<Finding[]> {
+  const sentinels = focusSentinelSelectors(findings);
+  const tables = headerOnlyTableSelectors(findings);
+  const media = autoplayQuestionSelectors(findings);
+  const scrolled = scrolledContrastSelectors(findings);
+  if (!sentinels.length && !tables.length && !media.length && !scrolled.length) return findings;
+  await ensureHelpers(page);
+  const zip = <T>(selectors: string[], reads: Array<T | null> | undefined) =>
+    new Map(selectors.map((s, i) => [s, reads?.[i] ?? null]));
+  let out = findings;
+  if (sentinels.length) {
+    const reads = await page.evaluate(collectFocusSentinels, sentinels).catch(() => undefined);
+    out = settleFocusSentinels(out, zip(sentinels, reads));
+  }
+  if (tables.length) {
+    const reads = await page.evaluate(collectTableCells, tables).catch(() => undefined);
+    out = settleHeaderOnlyTables(out, zip(tables, reads));
+  }
+  if (media.length) {
+    const reads = await page.evaluate(collectAutoplayControls, media).catch(() => undefined);
+    out = settleAutoplayQuestions(out, zip(media, reads));
+  }
+  if (scrolled.length) {
+    const reads = await page.evaluate(collectScrolledTexts, scrolled).catch(() => undefined);
+    out = settleScrolledContrast(out, zip(scrolled, reads));
+  }
+  return out;
+}
+
+/**
  * Adds axe-core to the page. Evaluating the source through DevTools comes first: it adds no node
  * to the document (the Chrome extension scans the user's own tab and must not leave a script tag
  * behind, ADR 0027) and a page's Content-Security-Policy does not govern it. A script tag is the
@@ -201,7 +261,8 @@ async function injectAxe(page: PageContext['page']): Promise<void> {
 /**
  * axe-core rules layer: fast, deterministic checks mapped to Clear A11Y findings.
  * axe violations become `violation`; axe "incomplete" results become `needs-review`. A few
- * checks of our own cover forms axe misses (`static/meta-viewport-zoom-blocked`).
+ * checks of our own cover forms axe misses (`static/meta-viewport-zoom-blocked`) and colors set in
+ * HTML without the other half of the pair (`static/color-without-background`, F24).
  */
 export function createStaticEngine(): Engine {
   return {
@@ -224,18 +285,24 @@ export function createStaticEngine(): Engine {
         ),
         page,
       );
-      const findings = await withListboxSelects(
+      const findings = await withPassingQuestions(
         ctx.page,
-        await withSvgText(
+        await withListboxSelects(
           ctx.page,
-          await withPopupQuestions(ctx.page, framed, ctx.state, ctx.stateMeta?.triggerSelector),
+          await withSvgText(
+            ctx.page,
+            await withPopupQuestions(ctx.page, framed, ctx.state, ctx.stateMeta?.triggerSelector),
+          ),
         ),
       );
-      // Our own checks for what axe misses (static/meta-viewport-zoom-blocked).
+      // Our own checks for what axe misses (static/meta-viewport-zoom-blocked,
+      // static/color-without-background).
       await ensureHelpers(ctx.page);
       findings.push(
         ...metaViewportFindings(await ctx.page.evaluate(collectMetaViewports), page, findings),
       );
+      const colors = await ctx.page.evaluate(collectColorAttributes).catch(() => undefined);
+      if (colors) findings.push(...colorWithoutBackgroundFindings(colors, page));
 
       let shots = 0;
       for (const f of findings) {

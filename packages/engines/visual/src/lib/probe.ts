@@ -72,6 +72,21 @@ export interface TargetInfo {
   exempt?: 'inline' | 'user-agent';
   /** Matches a configured "equivalent control elsewhere" selector. */
   equivalent: boolean;
+  /**
+   * False for a plain link, button or summary (text only) whose box is exactly what the browser
+   * draws for its text with no author styles, measured on a style-free copy in a shadow root.
+   */
+  authorSized: boolean;
+  /** Absolute address of a link, unless it is a bare fragment or a `javascript:`, `data:` or `vbscript:` URL. */
+  href?: string;
+  /** Explicit or implied role, and a simple accessible name (for finding equivalent controls). */
+  role?: string;
+  name?: string;
+  /**
+   * Set when the target is the `<label>` of a visually hidden checkbox or radio (a custom
+   * control drawn by its label): the hidden input's selector.
+   */
+  control?: string;
   html: string;
 }
 
@@ -153,6 +168,12 @@ export interface NonTextCandidate {
   borderColors: { top: string; right: string; bottom: string; left: string };
   /** Has a box shadow, which can draw a cue on one side only. */
   shadow: boolean;
+  /**
+   * For fields and icon-only buttons: the computed `box-shadow` at rest (left out while focus is
+   * in the control, whose ring may be its focus style). A ring in it (`0 0 0 2px #555`) is
+   * measured as the control's border (`outerRingWidth`, #194).
+   */
+  boxShadow?: string;
   /**
    * `toggle`: the drawn box of a checkbox, radio button or switch; `slider`: a slider's track and
    * thumb (#194). Both are measured only when the author drew them, never a browser-drawn input.
@@ -280,12 +301,6 @@ export interface VisualProbe {
    */
   fontSizes(max: number): FontMeasure[];
   /**
-   * The browser's default text sizes in px: `standard` (`font-size: medium`), `fixed` (medium
-   * monospace) and `control` (its own form-control font, `-webkit-small-control` in Chromium;
-   * NaN when the browser doesn't know that keyword).
-   */
-  defaultFontSizes(): { standard: number; fixed: number; control: number };
-  /**
    * Line boxes of text elements and controls, in page coordinates, for the overlap checks. Walks
    * open shadow roots and same-origin frames (`__ca11yComposed`); text in a frame is placed in the
    * top page and cut to where the frame shows it.
@@ -321,6 +336,18 @@ export interface VisualProbe {
   /** Outermost fixed and sticky elements in the viewport, in viewport coordinates. */
   pinnedBars(): PinnedBar[];
   targets(equivalentSelectors: string[]): TargetInfo[];
+  /**
+   * Scrolls the target into view and tests points `step` px apart, up to `reach` px around its
+   * box, with `document.elementFromPoint`. Each sample is `[dx, dy, hit]`, relative to the
+   * element's top-left corner; `hit` is 1 when the point lands on the target, a descendant, or
+   * (checkbox, radio) a label of it or the control a label is for. Undefined when it is gone.
+   */
+  hitSamples(id: number, reach: number, step: number): [number, number, number][] | undefined;
+  /**
+   * Draws (box) or removes (undefined) a 24px circle centered on a page box, for the screenshot
+   * of a target-size finding. It takes no clicks and is removed right after the screenshot.
+   */
+  targetCircle(box: Box | undefined, diameter: number): void;
   /**
    * In page order, up to `limit` of each kind: text elements whose background is not one solid
    * color; placeholders, `::before`/`::after` text and gradient text on any background; elements
@@ -689,27 +716,6 @@ export function installVisualProbe(): void {
       });
     }
     return out;
-  };
-
-  const defaultFontSizes = (): { standard: number; fixed: number; control: number } => {
-    /** NaN when the browser drops the declaration (then the div would only inherit a size). */
-    const read = (css: string): number => {
-      const d = document.createElement('div');
-      d.style.cssText = css;
-      if (!d.style.fontSize && !d.style.font) return NaN;
-      d.style.position = 'absolute';
-      d.style.visibility = 'hidden';
-      d.textContent = 'x';
-      document.documentElement.appendChild(d);
-      const size = parseFloat(getComputedStyle(d).fontSize);
-      d.remove();
-      return size;
-    };
-    return {
-      standard: read('font-family:serif;font-size:medium'),
-      fixed: read('font-family:monospace;font-size:medium'),
-      control: read('font:-webkit-small-control'),
-    };
   };
 
   const intersect = (a: Box, b: Box): Box | undefined => {
@@ -1442,16 +1448,132 @@ export function installVisualProbe(): void {
     return size;
   };
 
+  const IMPLIED_ROLE: Record<string, string> = {
+    a: 'link',
+    button: 'button',
+    summary: 'button',
+    select: 'combobox',
+    textarea: 'textbox',
+  };
+  const INPUT_ROLE: Record<string, string> = {
+    checkbox: 'checkbox',
+    radio: 'radio',
+    button: 'button',
+    submit: 'button',
+    reset: 'button',
+    image: 'button',
+    range: 'slider',
+  };
+  const roleOf = (el: Element): string | undefined => {
+    const explicit = (el.getAttribute('role') ?? '').trim().split(/\s+/)[0];
+    if (explicit) return explicit;
+    if (el.localName === 'input') return INPUT_ROLE[(el as HTMLInputElement).type] ?? 'textbox';
+    return IMPLIED_ROLE[el.localName];
+  };
+  /** A simple accessible name, enough to tell two controls apart (not the full algorithm). */
+  const nameOf = (el: Element): string => {
+    const label = el.getAttribute('aria-label')?.trim();
+    if (label) return label;
+    const by = el.getAttribute('aria-labelledby');
+    if (by) {
+      const text = by
+        .split(/\s+/)
+        .map((ref) => (ref ? (document.getElementById(ref)?.textContent ?? '') : ''))
+        .join(' ')
+        .trim();
+      if (text) return text;
+    }
+    const labels = (el as HTMLInputElement).labels;
+    if (labels && labels.length)
+      return Array.from(labels)
+        .map((l) => l.textContent ?? '')
+        .join(' ')
+        .trim();
+    const text = (el.textContent ?? '').trim();
+    if (text) return text;
+    const alt = el.querySelector('img[alt]')?.getAttribute('alt')?.trim();
+    return alt || el.getAttribute('title')?.trim() || '';
+  };
+  const hrefOf = (el: Element): string | undefined => {
+    if (el.localName !== 'a') return undefined;
+    const raw = (el.getAttribute('href') ?? '').trim();
+    if (!raw || raw.startsWith('#') || /^(?:javascript|data|vbscript):/i.test(raw))
+      return undefined;
+    return (el as HTMLAnchorElement).href;
+  };
+  /** Inline formatting a plain link or button may hold and still be "just text". */
+  const PLAIN_CHILD = new Set(['span', 'b', 'strong', 'i', 'em']);
+  const isPlainText = (el: Element): boolean =>
+    el.matches('a[href], button, summary') &&
+    !el.hasAttribute('role') &&
+    Array.from(el.querySelectorAll('*')).every((c) => PLAIN_CHILD.has(c.localName)) &&
+    !!(el.textContent ?? '').trim();
+  /**
+   * SC 2.5.8 tier (#207): which plain targets are drawn at exactly the size the browser gives
+   * their text with no author styles. Each gets a copy without `style`, `class` or `id`, laid out
+   * in one shadow root (no page style sheet applies there) with only the font family it
+   * inherits, all at once so the page is laid out a single time. Returns the ids that match.
+   */
+  const defaultSized = (els: Element[]): Set<number> => {
+    const out = new Set<number>();
+    if (!els.length) return out;
+    const host = document.createElement('div');
+    host.setAttribute('style', 'all: initial; position: absolute; left: -99999px; top: 0;');
+    const root = host.attachShadow({ mode: 'open' });
+    const copies: [Element, Element][] = [];
+    for (const el of els) {
+      const copy = el.cloneNode(true) as Element;
+      for (const n of [copy, ...Array.from(copy.querySelectorAll('*'))]) {
+        n.removeAttribute('style');
+        n.removeAttribute('class');
+        n.removeAttribute('id');
+      }
+      const wrap = document.createElement('div');
+      const family = el.parentElement ? getComputedStyle(el.parentElement).fontFamily : '';
+      if (family) wrap.style.fontFamily = family;
+      wrap.appendChild(copy);
+      root.appendChild(wrap);
+      copies.push([el, copy]);
+    }
+    document.documentElement.appendChild(host);
+    for (const [el, copy] of copies) {
+      const a = el.getBoundingClientRect();
+      const b = copy.getBoundingClientRect();
+      if (Math.abs(a.width - b.width) < 0.5 && Math.abs(a.height - b.height) < 0.5)
+        out.add(idOf(el));
+    }
+    host.remove();
+    return out;
+  };
+  const usableTarget = (el: Element): boolean => {
+    if (!H.isVisible(el) || !isRendered(el)) return false;
+    if (el.closest('[aria-hidden="true"], [inert]')) return false;
+    if ((el as HTMLButtonElement).disabled) return false;
+    if (el.getAttribute('aria-disabled') === 'true') return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 1 && r.height > 1;
+  };
+  /** The label of a checkbox or radio people can't see, when the label is what is drawn. */
+  const hiddenControlLabels = (): Map<Element, Element> => {
+    const out = new Map<Element, Element>();
+    for (const input of Array.from(
+      document.body.querySelectorAll('input[type="checkbox"], input[type="radio"]'),
+    )) {
+      if ((input as HTMLInputElement).disabled || usableTarget(input)) continue;
+      if (input.closest('[aria-hidden="true"], [inert]')) continue;
+      const label = Array.from((input as HTMLInputElement).labels ?? []).find(usableTarget);
+      if (label && !out.has(label)) out.set(label, input);
+    }
+    return out;
+  };
+
   const targets = (equivalentSelectors: string[]): TargetInfo[] => {
     renderCache.clear();
-    const els = Array.from(document.body.querySelectorAll(INTERACTIVE)).filter((el) => {
-      if (!H.isVisible(el) || !isRendered(el)) return false;
-      if (el.closest('[aria-hidden="true"], [inert]')) return false;
-      if ((el as HTMLButtonElement).disabled) return false;
-      if (el.getAttribute('aria-disabled') === 'true') return false;
-      const r = el.getBoundingClientRect();
-      return r.width > 1 && r.height > 1;
-    });
+    const labelFor = hiddenControlLabels();
+    const els = [
+      ...Array.from(document.body.querySelectorAll(INTERACTIVE)).filter(usableTarget),
+      ...labelFor.keys(),
+    ];
     const set = new Set(els);
     const blockOf = (el: Element): Element => {
       for (let n = el.parentElement; n; n = n.parentElement) {
@@ -1467,14 +1589,20 @@ export function installVisualProbe(): void {
         if (!(n.textContent ?? '').trim()) continue;
         const p = n.parentElement;
         if (!p || SKIP_TEXT.has(p.tagName)) continue;
-        if (p.closest(INTERACTIVE)) continue;
+        if (el.contains(p) || p.closest(INTERACTIVE)) continue;
         return true;
       }
       return false;
     };
+    const small = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return r.width < 24 || r.height < 24;
+    };
+    const plain = defaultSized(els.filter((el) => small(el) && isPlainText(el)));
     return els.map((el) => {
       const cs = getComputedStyle(el);
       const r = el.getBoundingClientRect();
+      const input = labelFor.get(el);
       let exempt: TargetInfo['exempt'];
       if (cs.display === 'inline' && inSentence(el)) exempt = 'inline';
       else {
@@ -1485,22 +1613,82 @@ export function installVisualProbe(): void {
       const ancestors: number[] = [];
       for (let n = el.parentElement; n; n = n.parentElement)
         if (set.has(n)) ancestors.push(idOf(n));
+      const id = idOf(el);
+      const href = hrefOf(el);
+      const role = input ? roleOf(input) : roleOf(el);
+      const name = (input ? nameOf(input) : nameOf(el)).slice(0, 200);
       return {
-        id: idOf(el),
+        id,
         selector: H.selector(el),
         box: pageBox(r),
         ancestors,
         ...(exempt ? { exempt } : {}),
-        equivalent: equivalentSelectors.some((s) => {
-          try {
-            return el.matches(s);
-          } catch {
-            return false;
-          }
-        }),
+        equivalent: [el, ...(input ? [input] : [])].some((x) =>
+          equivalentSelectors.some((s) => {
+            try {
+              return x.matches(s);
+            } catch {
+              return false;
+            }
+          }),
+        ),
+        authorSized: !plain.has(id),
+        ...(href ? { href } : {}),
+        ...(role ? { role } : {}),
+        ...(name ? { name } : {}),
+        ...(input ? { control: H.selector(input) } : {}),
         html: H.snippet(el, 160),
       };
     });
+  };
+
+  const hitSamples = (
+    id: number,
+    reach: number,
+    step: number,
+  ): [number, number, number][] | undefined => {
+    const el = byId.get(id);
+    if (!el || !el.isConnected || step <= 0) return undefined;
+    const parts: Element[] = [el];
+    if (el.localName === 'input') parts.push(...Array.from((el as HTMLInputElement).labels ?? []));
+    if (el.localName === 'label') {
+      const control = (el as HTMLLabelElement).control;
+      if (control) parts.push(control);
+    }
+    el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    const r = el.getBoundingClientRect();
+    const vw = document.documentElement.clientWidth;
+    const vh = document.documentElement.clientHeight;
+    const out: [number, number, number][] = [];
+    for (let y = r.top - reach + step / 2; y < r.bottom + reach; y += step) {
+      if (y < 0 || y >= vh) continue;
+      for (let x = r.left - reach + step / 2; x < r.right + reach; x += step) {
+        if (x < 0 || x >= vw) continue;
+        const hit = document.elementFromPoint(x, y);
+        const on = !!hit && parts.some((p) => p === hit || p.contains(hit));
+        out.push([x - r.left, y - r.top, on ? 1 : 0]);
+      }
+    }
+    return out;
+  };
+
+  let circle: HTMLElement | undefined;
+  const targetCircle = (box: Box | undefined, diameter: number): void => {
+    circle?.remove();
+    circle = undefined;
+    if (!box) return;
+    const c = document.createElement('div');
+    const left = box.x + box.width / 2 - diameter / 2;
+    const top = box.y + box.height / 2 - diameter / 2;
+    c.setAttribute(
+      'style',
+      `all: initial; position: absolute; left: ${left}px; top: ${top}px; width: ${diameter}px; ` +
+        `height: ${diameter}px; box-sizing: border-box; border: 2px solid #d4006a; ` +
+        'border-radius: 50%; pointer-events: none; z-index: 2147483647;',
+    );
+    c.setAttribute('aria-hidden', 'true');
+    document.documentElement.appendChild(c);
+    circle = c;
   };
 
   const hasBgImage = (cs: CSSStyleDeclaration) =>
@@ -2282,6 +2470,7 @@ export function installVisualProbe(): void {
       selector: selectorOf(el),
       box: pageBox(r),
       ...boxOf(cs),
+      ...(cs.boxShadow !== 'none' && !focusedIn(el) ? { boxShadow: cs.boxShadow } : {}),
       kind,
       radius: radiusOf(cs, r.width, r.height),
       ...(label ? { label } : {}),
@@ -3238,7 +3427,6 @@ export function installVisualProbe(): void {
     clipping,
     renderedTextIds,
     fontSizes,
-    defaultFontSizes,
     textBoxes,
     inlineSpacing,
     element,
@@ -3252,6 +3440,8 @@ export function installVisualProbe(): void {
     tallFixedElements,
     pinnedBars,
     targets,
+    hitSamples,
+    targetCircle,
     contrastCandidates,
     nonTextCandidates,
     hoverCandidates,
