@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign up: field boundaries drawn with box-shadow rings</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; }
+      label { display: block; margin: 16px 0 4px; }
+      input, textarea { box-sizing: border-box; display: block; width: 100%; max-width: 280px; font: inherit; padding: 8px; background: #ffffff; color: #1a1a1a; }
+      input:focus-visible, textarea:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 4px; }
+      /* Correct pattern (SC 1.4.11): each field draws its boundary with a box-shadow ring instead
+         of a border (a common design-system style). The ring is drawn like a border just outside
+         the field, so it is measured as one. */
+      /* A 1px #595959 ring and no border: about 7:1 on white. */
+      #signup-name { border: 0; border-radius: 4px; box-shadow: 0 0 0 1px #595959; }
+      /* A transparent border with a 1px #767676 ring: 4.5:1. */
+      #signup-email { border: 1px solid transparent; box-shadow: 0 0 0 1px #767676; }
+      /* A white inner ring and a 2px #595959 ring around it (stacked shadows). */
+      #signup-about { border: 0; min-height: 96px; box-shadow: 0 0 0 1px #ffffff, 0 0 0 3px #595959; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Create an account</h1>
+      <form>
+        <label for="signup-name">Full name</label>
+        <input id="signup-name" type="text" autocomplete="name" />
+        <label for="signup-email">Email address</label>
+        <input id="signup-email" type="email" autocomplete="email" />
+        <label for="signup-about">About you</label>
+        <textarea id="signup-about" rows="4"></textarea>
+      </form>
+    </main>
+  </body>
+</html>

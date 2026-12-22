@@ -169,6 +169,12 @@ export interface NonTextCandidate {
   /** Has a box shadow, which can draw a cue on one side only. */
   shadow: boolean;
   /**
+   * For fields and icon-only buttons: the computed `box-shadow` at rest (left out while focus is
+   * in the control, whose ring may be its focus style). A ring in it (`0 0 0 2px #555`) is
+   * measured as the control's border (`outerRingWidth`, #194).
+   */
+  boxShadow?: string;
+  /**
    * `toggle`: the drawn box of a checkbox, radio button or switch; `slider`: a slider's track and
    * thumb (#194). Both are measured only when the author drew them, never a browser-drawn input.
    */
@@ -2491,6 +2497,7 @@ export function installVisualProbe(): void {
       selector: selectorOf(el),
       box: pageBox(r),
       ...boxOf(cs),
+      ...(cs.boxShadow !== 'none' && !focusedIn(el) ? { boxShadow: cs.boxShadow } : {}),
       kind,
       radius: radiusOf(cs, r.width, r.height),
       ...(label ? { label } : {}),

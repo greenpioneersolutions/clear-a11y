@@ -48,6 +48,7 @@ import {
   controlName,
   drawnBoxConfirmed,
   labelAreaPass,
+  outerRingWidth,
   sideSpan,
   stateChange,
 } from './non-text.js';
@@ -604,7 +605,9 @@ interface NonTextMeasure {
  * Samples just outside, on, and just inside each side of the control's border box. A side whose
  * samples fall outside the image (off screen, or cut off by a dialog that scrolls) is skipped.
  * Each side is sampled where its edge is straight (`sideSpan`), so a round radio button is
- * sampled at the middle of each side, where its circle touches the box.
+ * sampled at the middle of each side, where its circle touches the box. A ring drawn with
+ * `box-shadow` (`0 0 0 2px #555`, #194) is read as part of the border: its rows count as "on"
+ * the boundary, and "outside" is sampled 2px beyond the ring.
  */
 export function measureBoundary(
   img: RgbaImage,
@@ -616,18 +619,38 @@ export function measureBoundary(
   const x1 = box.x + box.width - 1;
   const y1 = box.y + box.height - 1;
   const { top, right, bottom, left } = c.borders;
+  const ring = Math.ceil(outerRingWidth(c.boxShadow));
   const [hx0, hx1] = sideSpan(x0, x1, c.radius?.x);
   const [vy0, vy1] = sideSpan(y0, y1, c.radius?.y);
   const h = (y: number) => lineSamples(img, { x: hx0, y }, { x: hx1, y });
   const v = (x: number) => lineSamples(img, { x, y: vy0 }, { x, y: vy1 });
   /** Every pixel row/column inside the border (inset, outset and native painting differ). */
-  const within = (bw: number, line: (i: number) => ReturnType<typeof h>) =>
-    Array.from({ length: Math.max(1, Math.ceil(bw)) }, (_, i) => line(i));
+  const within = (bw: number, line: (i: number) => ReturnType<typeof h>) => [
+    ...Array.from({ length: Math.max(1, Math.ceil(bw)) }, (_, i) => line(i)),
+    // The ring's rows, just outside the border box (`line(-1)` is the first row outside).
+    ...Array.from({ length: ring }, (_, i) => line(-1 - i)),
+  ];
   const sides = [
-    { out: h(y0 - 2), on: within(top, (i) => h(y0 + i)), fill: h(y0 + Math.ceil(top) + 2) },
-    { out: v(x1 + 2), on: within(right, (i) => v(x1 - i)), fill: v(x1 - Math.ceil(right) - 2) },
-    { out: h(y1 + 2), on: within(bottom, (i) => h(y1 - i)), fill: h(y1 - Math.ceil(bottom) - 2) },
-    { out: v(x0 - 2), on: within(left, (i) => v(x0 + i)), fill: v(x0 + Math.ceil(left) + 2) },
+    {
+      out: h(y0 - ring - 2),
+      on: within(top, (i) => h(y0 + i)),
+      fill: h(y0 + Math.ceil(top) + 2),
+    },
+    {
+      out: v(x1 + ring + 2),
+      on: within(right, (i) => v(x1 - i)),
+      fill: v(x1 - Math.ceil(right) - 2),
+    },
+    {
+      out: h(y1 + ring + 2),
+      on: within(bottom, (i) => h(y1 - i)),
+      fill: h(y1 - Math.ceil(bottom) - 2),
+    },
+    {
+      out: v(x0 - ring - 2),
+      on: within(left, (i) => v(x0 + i)),
+      fill: v(x0 + Math.ceil(left) + 2),
+    },
   ];
   const outside = medianColor(sides.flatMap((s) => s.out));
   const fill = medianColor(sides.flatMap((s) => s.fill));
@@ -708,7 +731,10 @@ export async function checkNonTextContrast(run: VisualRun): Promise<void> {
   });
 }
 
-/** Padding around a control's border box: room for the samples just outside it. */
+/**
+ * Padding around a control's border box: room for the samples just outside it, plus the width
+ * of a `box-shadow` ring (#194), which the samples step over.
+ */
 const NON_TEXT_PAD = 4;
 
 /** A control captured from the screen. */
@@ -781,10 +807,11 @@ async function reportBoundary(
     }
   }
   const what = controlName(c);
+  const ring = outerRingWidth(c.boxShadow);
   const message =
     c.kind === 'slider'
       ? `This slider has no part with 3:1 contrast: its track and thumb reach at most ${round(m.iconRatio ?? 1)}:1 against the page. People with low vision may not see the slider or where it is set.`
-      : `This ${what} has no visual cue with 3:1 contrast: its border reaches ${round(Math.max(1, ...m.sideRatios))}:1 and its fill ${round(m.fillRatio)}:1 against the page${m.iconRatio !== undefined ? `, ${c.kind === 'toggle' ? 'what is drawn inside it' : 'its icon'} ${round(m.iconRatio)}:1` : ''}. People with low vision may not see the control.`;
+      : `This ${what} has no visual cue with 3:1 contrast: its border${ring ? ' (with its box-shadow ring)' : ''} reaches ${round(Math.max(1, ...m.sideRatios))}:1 and its fill ${round(m.fillRatio)}:1 against the page${m.iconRatio !== undefined ? `, ${c.kind === 'toggle' ? 'what is drawn inside it' : 'its icon'} ${round(m.iconRatio)}:1` : ''}. People with low vision may not see the control.`;
   await run.emit(nonTextContrastRule, {
     selector: c.selector,
     message,
@@ -795,6 +822,7 @@ async function reportBoundary(
         borderRatios: m.sideRatios.map((r) => round(r)),
         fillRatio: round(m.fillRatio),
         ...(m.iconRatio !== undefined ? { iconRatio: round(m.iconRatio) } : {}),
+        ...(ring ? { ringWidth: ring } : {}),
         ...(c.control ? { control: c.control } : {}),
         ...(c.drawn ? { drawn: c.drawn } : {}),
       },
@@ -849,7 +877,8 @@ async function captureControl(page: Page, c: NonTextCandidate): Promise<ControlS
   const box = p
     ? { x: view.box.x + p.x, y: view.box.y + p.y, width: p.width, height: p.height }
     : view.box;
-  const clip = viewportClip(box, NON_TEXT_PAD, view.bounds);
+  const pad = NON_TEXT_PAD + Math.ceil(outerRingWidth(c.boxShadow));
+  const clip = viewportClip(box, pad, view.bounds);
   if (!clip) return undefined;
   const img = await viewportShot(page, clip);
   const scale = img.width / clip.width;
