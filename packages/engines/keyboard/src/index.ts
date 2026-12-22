@@ -35,4 +35,9 @@ export {
 export { classifyDoubleClick, type DoubleClickFacts } from './rules/double-click-only.js';
 export { KeyboardOptionsSchema, parseKeyboardOptions } from './lib/options.js';
 export type { KeyboardOptions } from './lib/options.js';
+export {
+  readLeadingBlock,
+  MIN_REPEATED_STOPS,
+  type LeadingBlockView,
+} from './rules/skip-link-missing.js';
 export { rules } from './rules/index.js';

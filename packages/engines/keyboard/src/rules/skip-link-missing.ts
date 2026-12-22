@@ -1,4 +1,16 @@
+import type { Page } from '@clear-a11y/browser';
 import type { RuleMeta } from '@clear-a11y/core';
+import {
+  blockContainer,
+  blockPositions,
+  headingAfter,
+  leadContentFacts,
+  leadingStopFacts,
+  linkInfo,
+  pageStructure,
+} from '../lib/page-scripts.js';
+import { isSkipButtonCandidate, isSkipLinkCandidate } from './skip-link-broken.js';
+import { MAX_STOPS_BEFORE_SKIP } from './skip-link-late.js';
 
 export const skipLinkMissingRule: RuleMeta = {
   id: 'keyboard/skip-link-missing',
@@ -169,13 +181,15 @@ export interface ToggleFacts {
 }
 
 const TOGGLE_VERB = /\b(toggle|hide|collapse|close)\b/i;
-const TOGGLE_OBJECT = /\b(menus?|nav|navigation|table of contents?|contents|toc|links|sidebar)\b/i;
+const TOGGLE_OBJECT =
+  /\b(menus?|nav|navigation|table of contents?|contents|toc|links|sidebar|repeated (content|blocks?|sections?))\b/i;
 
 /**
  * True when a control before the leading block looks like one that hides it (SCR28: a collapsible
  * menu as the way past it): it controls the block, it is expanded and names a menu, or its name
- * says it hides or toggles one ("Toggle table of contents", "Hide menu"). A control that is
- * already collapsed (`aria-expanded="false"`) would open something instead, so it isn't pressed.
+ * says it hides or toggles one ("Toggle table of contents", "Hide menu", "Toggle repeated
+ * content"). A control that is already collapsed (`aria-expanded="false"`) would open something
+ * instead, so it isn't pressed.
  */
 export function isBlockToggleCandidate(facts: ToggleFacts): boolean {
   if (!facts.pressable || facts.expanded === 'false') return false;
@@ -229,4 +243,80 @@ export function tabPresses(target: number, hops: readonly SkipHop[]): TabPresses
   }
   tabs += Math.max(0, target - pos);
   return { withoutSkip, withSkip: tabs, enter: hops.length };
+}
+
+/** The leading block of a page, as `skip-link-missing` measures it from the top (`readLeadingBlock`). */
+export interface LeadingBlockView {
+  /** Selectors of the block's Tab stops, in Tab order, from the first stop of the page. */
+  stops: string[];
+  /** True when the block went on to the last stop given, so where it ends is not known. */
+  open: boolean;
+  /** The navigation container around its first stop, or the element that holds all its stops. */
+  container: string | null;
+  /** A skip link or skip button among the first stops, which the engine follows itself. */
+  skipControl: boolean;
+  /** The page puts its content before the block (`contentFirst`). */
+  contentFirst: boolean;
+  /** A shown `main` landmark gets past the block (`landmarkAfterBlock`). */
+  mainAfterBlock: boolean;
+  /** A heading comes after the block's first stop: what `skip-link-missing` counts as a way past. */
+  headingAfterStart: boolean;
+}
+
+/**
+ * Reads the leading block of the page from its Tab stops (`selectors`, in Tab order from the top
+ * of the page, as `walkFocus` lists them) with the same page reads and decisions as
+ * `skip-link-missing`: the run of navigation stops (`leadingBlockLength`), whether a `main`
+ * landmark gets past it (`landmarkAfterBlock`), whether a heading comes after its start, and
+ * whether a skip control or content placed first make the question moot. It follows nothing and
+ * presses nothing. For the runner, which joins it with other engines (#206). Needs the page
+ * helpers (`ensureHelpers`).
+ */
+export async function readLeadingBlock(
+  page: Page,
+  selectors: readonly string[],
+): Promise<LeadingBlockView> {
+  const ahead = selectors.slice(0, 40);
+  const none: LeadingBlockView = {
+    stops: [],
+    open: false,
+    container: null,
+    skipControl: false,
+    contentFirst: false,
+    mainAfterBlock: false,
+    headingAfterStart: false,
+  };
+  const first = ahead[0];
+  if (first === undefined) return none;
+  let skipControl = false;
+  for (const selector of ahead.slice(0, MAX_STOPS_BEFORE_SKIP + 1)) {
+    const info = await page.evaluate(linkInfo, selector);
+    if (!info) continue;
+    if (
+      info.isButton ? isSkipButtonCandidate(info.name) : isSkipLinkCandidate(info.name, info.href)
+    ) {
+      skipControl = true;
+      break;
+    }
+  }
+  const facts = await page.evaluate(leadingStopFacts, [...ahead]);
+  const count = leadingBlockLength(facts);
+  const stops = ahead.slice(0, count);
+  const lead = await page.evaluate(leadContentFacts, first);
+  const structure = await page.evaluate(pageStructure);
+  let mainAfterBlock = structure.hasMainLandmark;
+  if (count >= MIN_REPEATED_STOPS && structure.hasMainLandmark) {
+    const positions = await page.evaluate(blockPositions, stops);
+    const block = positions.stops.map((at, i) => ({ at, inNav: facts[i]?.inNav ?? false }));
+    mainAfterBlock = positions.mains.some((m) => landmarkAfterBlock(block, m));
+  }
+  return {
+    stops,
+    open: count === ahead.length,
+    container: count ? await page.evaluate(blockContainer, stops) : null,
+    skipControl,
+    contentFirst: contentFirst(lead),
+    mainAfterBlock,
+    headingAfterStart: await page.evaluate(headingAfter, first),
+  };
 }
