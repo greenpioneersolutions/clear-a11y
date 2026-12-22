@@ -44,6 +44,8 @@ To change a guide, edit its source file, not the generated copy. Relative links 
 
 `docs:test-integration` serves the built site and scans a representative set of pages (home, getting started, the CLI guide and reference, a rule page, the rules indexes, the coverage page, the Top 25 WCAG failures post and the open search dialog) with every engine at desktop and mobile sizes. It fails on any finding, of any tier. It also checks every internal link and anchor in the built site and makes sure no page requests anything from another origin.
 
+The website's marketing pages (the home page, Why it matters now, How it works, Vision, What we believe and Scan this page) are the one exception to "any finding fails" ([ADR 0033](/architecture/adr/0033-website-demo-target/)). They carry a few disclosed, planted problems as a live demo, and their scan must match a committed list of expected findings exactly: an unlisted finding fails, and so does a listed one that is no longer found. The link, origin, script error and 320 px checks apply to them unchanged. Every other page on this site stays at zero findings of any tier.
+
 ## Deploying
 
 `.github/workflows/dogfood.yml` builds the site and runs the scan on every pull request (together with the HTML report, desktop renderer and extension side panel scans), and `.github/workflows/docs.yml` builds, scans and deploys it to GitHub Pages from `main`. Forks work without changes: the site URL and base path come from the Pages configuration of the repository the workflow runs in (`DOCS_SITE`, `DOCS_BASE` and `DOCS_REPO_URL`).
