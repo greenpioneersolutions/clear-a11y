@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Live match: updates with a pause button in a settings panel</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      header { padding: 8px 16px; border-bottom: 1px solid #595959; }
+      header p { margin: 0; font-weight: bold; }
+      main { padding: 16px; max-width: 48rem; }
+      button { font: inherit; min-height: 44px; padding: 8px 12px; border: 1px solid #595959; border-radius: 4px; background: #ffffff; color: #1a1a1a; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .panel { box-sizing: border-box; max-width: 100%; margin: 8px 0 16px; padding: 12px; border: 1px solid #595959; border-radius: 4px; }
+      .panel p { margin: 0 0 8px; }
+      .clock { font-size: 1.5rem; font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern (SC 2.2.2, like passed example 5 of W3C ACT rule efbfc7): the match clock
+         updates on its own. "Live update settings" is a disclosure button on the same page; it
+         opens a panel holding "Pause live updates", which stops the clock. The engine opens the
+         panel, presses the button and measures that the updates stop. For people who ask their
+         system for reduced motion the clock doesn't update and the settings are not shown. -->
+    <header>
+      <p>Riverside Sports</p>
+    </header>
+    <main>
+      <h1>Riverside against Northfield</h1>
+      <div id="live-settings">
+        <button type="button" id="settings-toggle" aria-expanded="false" aria-controls="settings-panel">
+          Live update settings
+        </button>
+        <div class="panel" id="settings-panel" hidden>
+          <p>Live updates keep the match clock current.</p>
+          <button type="button" id="pause-live">Pause live updates</button>
+        </div>
+      </div>
+      <section aria-labelledby="clock-heading">
+        <h2 id="clock-heading">Match clock</h2>
+        <p class="clock"><span id="match-clock">12:00</span></p>
+      </section>
+      <p>Kick-off was at three. The second half follows a fifteen-minute break.</p>
+    </main>
+    <script>
+      const clock = document.getElementById('match-clock');
+      const toggle = document.getElementById('settings-toggle');
+      const panel = document.getElementById('settings-panel');
+      const pause = document.getElementById('pause-live');
+      let seconds = 720;
+      let timer = null;
+      const tick = () => {
+        seconds += 1;
+        const m = String(Math.floor(seconds / 60)).padStart(2, '0');
+        const s = String(seconds % 60).padStart(2, '0');
+        clock.textContent = m + ':' + s;
+      };
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        timer = setInterval(tick, 700);
+      } else {
+        document.getElementById('live-settings').hidden = true;
+      }
+      toggle.addEventListener('click', () => {
+        const open = toggle.getAttribute('aria-expanded') !== 'true';
+        toggle.setAttribute('aria-expanded', String(open));
+        panel.hidden = !open;
+      });
+      pause.addEventListener('click', () => {
+        if (timer) {
+          clearInterval(timer);
+          timer = null;
+          pause.textContent = 'Resume live updates';
+        } else {
+          timer = setInterval(tick, 700);
+          pause.textContent = 'Pause live updates';
+        }
+      });
+    </script>
+  </body>
+</html>

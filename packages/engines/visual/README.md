@@ -19,7 +19,7 @@ const engine = createVisualEngine();
 const findings = await engine.run(pageContext); // PageContext from @clear-a11y/browser
 ```
 
-The engine changes the viewport, injects styles and moves the mouse, so it keeps the default `mutatesPage` (the runner gives it a fresh page load). Every check restores what it changed. The motion check (2.2.2) watches the page for a few seconds on a second page of the same browser context, with `prefers-reduced-motion: no-preference` and then `reduce`, in parallel with the other checks; it closes that page when it is done. The animated-image check (2.2.2) runs last: it downloads the image files the page shows through the browser context and reads their frame headers (`readImageAnimation`), and it may click a pause control.
+The engine changes the viewport, injects styles and moves the mouse, so it keeps the default `mutatesPage` (the runner gives it a fresh page load). Every check restores what it changed. The motion check (2.2.2) watches the page for a few seconds on a second page of the same browser context, with `prefers-reduced-motion: no-preference` and then `reduce`, in parallel with the other checks; it closes that page when it is done. When no visible pause control stops the motion, it reloads that page up to three times to try a setting for how often the content updates, or a pause control behind a same-page "Settings"-style opener, and counts them only when the motion measurably stops or slows (it never presses submit, delete, sign-out or similar controls). The animated-image check (2.2.2) runs last: it downloads the image files the page shows through the browser context and reads their frame headers (`readImageAnimation`), and it may click a pause control.
 
 ## Rules
 
@@ -53,7 +53,7 @@ The engine changes the viewport, injects styles and moves the mouse, so it keeps
 | `visual/hover-content-not-dismissible` | 1.4.13        | violation / likely (nothing on screen)  | Covering hover/focus content that Escape doesn't close                          |
 | `visual/hover-content-not-hoverable`   | 1.4.13        | violation (no gap) / likely             | Hover content that vanishes when the pointer moves onto it                      |
 | `visual/hover-content-not-persistent`  | 1.4.13        | likely / needs-review (live message)    | Hover/focus content that hides itself (controlled clock, 10 s)                  |
-| `visual/motion-without-pause`          | 2.2.2         | likely / needs-review                   | Content moving or updating for 5+ s with no working pause control               |
+| `visual/motion-without-pause`          | 2.2.2         | likely / needs-review                   | Content moving or updating for 5+ s with no working pause or frequency control  |
 | `visual/animated-image-without-pause`  | 2.2.2         | likely / needs-review                   | Animated GIF/APNG/WebP looping or playing 5+ s with no pause control            |
 | `visual/orientation-locked`            | 1.3.4         | violation (rotate message) / likely     | Content hidden or turned in portrait or landscape                               |
 

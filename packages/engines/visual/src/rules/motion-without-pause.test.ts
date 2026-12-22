@@ -1,10 +1,22 @@
 import {
+  durationMs,
+  frequencyTrialValues,
+  isControlPanelOpenerName,
+  isDestructiveControlName,
+  isFrequencyApplyName,
+  isFrequencyFieldName,
   isMovingContent,
   isPagePauseControlName,
   isPauseControlName,
+  isRevealedPauseControlName,
+  MAX_FALLBACK_TRIALS,
   motionVerdict,
   motionWithoutPauseRule,
   pickMoving,
+  pickRevealedAction,
+  planFallbackTrials,
+  updateRateLowered,
+  type FallbackControl,
   type MotionEntry,
 } from './motion-without-pause.js';
 
@@ -136,5 +148,226 @@ describe('visual/motion-without-pause', () => {
     expect(isPagePauseControlName(long)).toBe(false);
     expect(isPagePauseControlName(`pause${' '.repeat(190)}`)).toBe(true);
     expect(Date.now() - start).toBeLessThan(200);
+  });
+
+  describe('fallback controls: frequency settings and pause controls behind an opener', () => {
+    const button = (name: string, over: Partial<FallbackControl> = {}): FallbackControl => ({
+      selector: `#${name.toLowerCase().replace(/[^a-z]+/g, '-')}`,
+      name,
+      kind: 'button',
+      distance: 1,
+      expands: false,
+      ...over,
+    });
+    const field = (name: string, over: Partial<FallbackControl> = {}): FallbackControl => ({
+      selector: '#interval',
+      name,
+      kind: 'field',
+      fieldType: 'text',
+      value: '',
+      min: null,
+      max: null,
+      nearButtons: [],
+      distance: 1,
+      expands: false,
+      ...over,
+    });
+
+    it('recognises fields that set how often content updates', () => {
+      for (const name of [
+        'Content change frequency (seconds):',
+        'Update every',
+        'Refresh interval',
+        'Slide delay',
+        'Scroll speed',
+        'How often should prices refresh?',
+      ]) {
+        expect(isFrequencyFieldName(name)).toBe(true);
+      }
+      for (const name of ['Email address', 'Search', 'Quantity', 'Every field is required']) {
+        expect(isFrequencyFieldName(name)).toBe(false);
+      }
+    });
+
+    it('recognises the button that applies a frequency setting, never a destructive one', () => {
+      for (const name of ['Change frequency', 'Apply', 'Set', 'Update speed', 'Save']) {
+        expect(isFrequencyApplyName(name)).toBe(true);
+      }
+      for (const name of ['Delete', 'Reset interval', 'Submit order', 'Next slide']) {
+        expect(isFrequencyApplyName(name)).toBe(false);
+      }
+    });
+
+    it('recognises same-page openers that may hold motion controls (ACT efbfc7 example 5)', () => {
+      for (const name of [
+        'Control changes',
+        'Settings',
+        'Live update settings',
+        'Display options',
+        'Playback',
+        'Accessibility preferences',
+      ]) {
+        expect(isControlPanelOpenerName(name)).toBe(true);
+      }
+      // Pause-like names were tried already; destructive and unrelated names are never pressed.
+      for (const name of [
+        'Pause changes',
+        'Clear settings',
+        'Reset preferences',
+        'Sign out',
+        'Delete options',
+        'Next slide',
+        'Read more',
+      ]) {
+        expect(isControlPanelOpenerName(name)).toBe(false);
+      }
+    });
+
+    it('flags destructive-looking controls, and treats an overlong name as unsafe', () => {
+      for (const name of ['Delete account', 'Log out', 'Sign out', 'Buy now', 'Send', 'Clear']) {
+        expect(isDestructiveControlName(name)).toBe(true);
+      }
+      expect(isDestructiveControlName('Settings')).toBe(false);
+      expect(isDestructiveControlName('x'.repeat(201))).toBe(true);
+    });
+
+    it('recognises pause and motion toggles that an opener revealed', () => {
+      for (const name of ['Pause changes', 'Hide changes', 'Autoplay', 'Live updates off']) {
+        expect(isRevealedPauseControlName(name)).toBe(true);
+      }
+      for (const name of ['Dismiss', 'Close', 'Stop sharing', 'Delete updates']) {
+        expect(isRevealedPauseControlName(name)).toBe(false);
+      }
+    });
+
+    it('reads durations from option labels', () => {
+      expect(durationMs('1 second')).toBe(1_000);
+      expect(durationMs('Every 30 seconds')).toBe(30_000);
+      expect(durationMs('5 minutes')).toBe(300_000);
+      expect(durationMs('500ms')).toBe(500);
+      expect(durationMs('10s')).toBe(10_000);
+      expect(durationMs('every second')).toBe(1_000);
+      expect(durationMs('1 hour')).toBe(3_600_000);
+      expect(durationMs('Slow')).toBeNull();
+      expect(durationMs('10 items')).toBeNull();
+    });
+
+    it('reads long labels quickly and leaves them out', () => {
+      const long = `${'9'.repeat(5000)} ${'every '.repeat(5000)}`;
+      const start = Date.now();
+      expect(durationMs(long)).toBeNull();
+      expect(isFrequencyFieldName(`${'speed '.repeat(5000)}`)).toBe(false);
+      expect(isControlPanelOpenerName(`settings ${'x'.repeat(5000)}`)).toBe(false);
+      expect(isDestructiveControlName(`${'clear'.repeat(5000)}`)).toBe(true);
+      expect(Date.now() - start).toBeLessThan(200);
+    });
+
+    it('tries the slowest option of a select: an "off" option first, then the longest', () => {
+      const select = field('Update every', {
+        fieldType: 'select',
+        value: '1',
+        options: [
+          { value: '1', label: '1 second' },
+          { value: '30', label: '30 seconds' },
+          { value: '300', label: '5 minutes' },
+        ],
+      });
+      expect(frequencyTrialValues(select)).toEqual(['300']);
+      const withOff = field('Refresh', {
+        fieldType: 'select',
+        value: 'fast',
+        options: [
+          { value: 'fast', label: 'Fast' },
+          { value: 'slow', label: 'Slow' },
+          { value: 'never', label: 'Never' },
+        ],
+      });
+      expect(frequencyTrialValues(withOff)).toEqual(['never', 'slow']);
+    });
+
+    it('tries a long interval, a low speed, or both when the name does not say', () => {
+      // ACT efbfc7 passed example 4: seconds between updates, typed into a text field.
+      expect(frequencyTrialValues(field('Content change frequency (seconds):'))).toEqual(['60']);
+      expect(frequencyTrialValues(field('Refresh interval (ms)'))).toEqual(['60000']);
+      expect(
+        frequencyTrialValues(field('Delay in seconds', { fieldType: 'number', min: 1, max: 20 })),
+      ).toEqual(['20']);
+      expect(
+        frequencyTrialValues(field('Scroll speed', { fieldType: 'range', min: 1, max: 10 })),
+      ).toEqual(['1']);
+      expect(frequencyTrialValues(field('Update frequency'))).toEqual(['60', '0']);
+    });
+
+    it('plans frequency fields first, then openers, closest first, capped', () => {
+      const trials = planFallbackTrials([
+        button('Settings', { distance: 3 }),
+        button('Control changes', { distance: 1, expands: true }),
+        button('Delete', { distance: 0 }),
+        field('Content change frequency (seconds):', {
+          nearButtons: [
+            { selector: '#delete', name: 'Delete' },
+            { selector: '#change', name: 'Change frequency' },
+          ],
+        }),
+        field('Email address', { selector: '#email' }),
+      ]);
+      expect(trials).toEqual([
+        {
+          kind: 'frequency',
+          field: '#interval',
+          name: 'Content change frequency (seconds):',
+          value: '60',
+          apply: '#change',
+        },
+        { kind: 'opener', opener: '#control-changes', name: 'Control changes' },
+        { kind: 'opener', opener: '#settings', name: 'Settings' },
+      ]);
+      expect(trials.length).toBeLessThanOrEqual(MAX_FALLBACK_TRIALS);
+      expect(planFallbackTrials([button('Settings')], 0)).toEqual([]);
+      // Nothing to try on ACT efbfc7 failed example 1: no controls at all.
+      expect(planFallbackTrials([])).toEqual([]);
+    });
+
+    it('presses the revealed pause control (ACT efbfc7 example 5), else a revealed frequency field', () => {
+      expect(
+        pickRevealedAction([button('Dismiss'), button('Pause changes'), button('Hide changes')]),
+      ).toEqual({ kind: 'pause', selector: '#pause-changes', name: 'Pause changes' });
+      expect(
+        pickRevealedAction([
+          button('Done'),
+          field('Update every', {
+            fieldType: 'select',
+            value: '5',
+            options: [
+              { value: '5', label: '5 seconds' },
+              { value: '60', label: '1 minute' },
+            ],
+          }),
+        ]),
+      ).toEqual({
+        kind: 'frequency',
+        field: '#interval',
+        name: 'Update every',
+        value: '60',
+        apply: null,
+      });
+      expect(pickRevealedAction([button('Dismiss'), button('Delete all')])).toBeNull();
+    });
+
+    it('counts an update rate that at least halved, measured over the windows', () => {
+      expect(
+        updateRateLowered({ bursts: 4, observeMs: 2100 }, { bursts: 0, observeMs: 2100 }),
+      ).toBe(true);
+      expect(
+        updateRateLowered({ bursts: 4, observeMs: 2100 }, { bursts: 2, observeMs: 2100 }),
+      ).toBe(true);
+      expect(
+        updateRateLowered({ bursts: 4, observeMs: 2100 }, { bursts: 3, observeMs: 2100 }),
+      ).toBe(false);
+      // One change before is no rate to compare with.
+      expect(
+        updateRateLowered({ bursts: 1, observeMs: 2100 }, { bursts: 0, observeMs: 2100 }),
+      ).toBe(false);
+    });
   });
 });

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Exchange rates: updates with a setting for how often</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      header { padding: 8px 16px; border-bottom: 1px solid #595959; }
+      header p { margin: 0; font-weight: bold; }
+      main { padding: 16px; max-width: 48rem; }
+      .settings { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; }
+      select { font: inherit; min-height: 44px; max-width: 100%; padding: 8px; border: 1px solid #595959; border-radius: 4px; background: #ffffff; color: #1a1a1a; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .rate { font-size: 1.5rem; font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern (SC 2.2.2, like passed example 4 of W3C ACT rule efbfc7): the rate updates
+         on its own, and a labelled select lets the user choose how often it updates ("control the
+         frequency of the update"). The engine picks the slowest option and measures that the
+         updates slow down. For people who ask their system for reduced motion the rate doesn't
+         update and the setting is not shown. -->
+    <header>
+      <p>Harbour Exchange</p>
+    </header>
+    <main>
+      <h1>Euro to pound</h1>
+      <div class="settings" id="settings">
+        <label for="update-every">Update every</label>
+        <select id="update-every">
+          <option value="1" selected>1 second</option>
+          <option value="30">30 seconds</option>
+          <option value="300">5 minutes</option>
+        </select>
+      </div>
+      <section aria-labelledby="rate-heading">
+        <h2 id="rate-heading">Current rate</h2>
+        <p class="rate">GBP <span id="current-rate">0.8412</span></p>
+      </section>
+      <p>Rates are indicative and change through the trading day. Fees apply to every exchange.</p>
+    </main>
+    <script>
+      const rate = document.getElementById('current-rate');
+      const every = document.getElementById('update-every');
+      let value = 0.8412;
+      let timer = null;
+      const tick = () => {
+        value += 0.0001;
+        rate.textContent = value.toFixed(4);
+      };
+      const start = () => {
+        if (timer) clearInterval(timer);
+        timer = setInterval(tick, Number(every.value) * 1000);
+      };
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        start();
+        every.addEventListener('change', start);
+      } else {
+        document.getElementById('settings').hidden = true;
+      }
+    </script>
+  </body>
+</html>
