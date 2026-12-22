@@ -1,4 +1,5 @@
 import {
+  asksOutlineQuestion,
   genericHeading,
   outlineProblems,
   outlineText,
@@ -36,6 +37,50 @@ describe('at/heading-outline', () => {
       { kind: 'empty', heading: outline[2] },
     ]);
     expect(outlineText(outline)).toBe('h1 Shop\n    h3 Offers\n  h2 (empty)\n  h2 Basket');
+  });
+
+  it('marks a skip to the only heading below the top level as lone, which does not ask', () => {
+    // GOV.UK test pages: an h1 title, then a single h4 and its content.
+    const lone = [
+      { level: 1, name: 'Uninformative link text' },
+      { level: 4, name: 'Polar bear' },
+    ];
+    expect(outlineProblems(lone)).toEqual([
+      { kind: 'skipped', heading: lone[1], previous: lone[0], lone: true },
+    ]);
+    expect(outlineProblems(lone).some(asksOutlineQuestion)).toBe(false);
+    // A page that starts below h1 has its own top level.
+    expect(
+      outlineProblems([
+        { level: 2, name: 'Delivery' },
+        { level: 5, name: 'Couriers' },
+      ]).some(asksOutlineQuestion),
+    ).toBe(false);
+  });
+
+  it('still asks when the skipped heading has sibling or child sections', () => {
+    // The seeded page: h2 sections with an h4 between them, so the missing h3 breaks the nesting.
+    const seeded = [
+      { level: 1, name: 'Ridge runner trail shoe' },
+      { level: 2, name: 'Description' },
+      { level: 4, name: 'Specifications' },
+      { level: 2, name: 'Reviews' },
+    ];
+    expect(outlineProblems(seeded)).toEqual([
+      { kind: 'skipped', heading: seeded[2], previous: seeded[1] },
+    ]);
+    expect(outlineProblems(seeded).some(asksOutlineQuestion)).toBe(true);
+    // An h1 straight to h4 with more headings below it.
+    for (const rest of [
+      [{ level: 5, name: 'Sizes' }],
+      [{ level: 4, name: 'Returns' }],
+      [{ level: 2, name: 'Reviews' }],
+    ]) {
+      const outline = [{ level: 1, name: 'Shoes' }, { level: 4, name: 'Delivery' }, ...rest];
+      const problems = outlineProblems(outline).filter((p) => p.kind === 'skipped');
+      expect(problems[0]).toEqual({ kind: 'skipped', heading: outline[1], previous: outline[0] });
+      expect(problems.some(asksOutlineQuestion)).toBe(true);
+    }
   });
 
   it('accepts going back up any number of levels, and a page that starts below h1', () => {

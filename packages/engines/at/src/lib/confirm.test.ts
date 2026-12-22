@@ -52,6 +52,8 @@ function sampleFindings(): Finding[] {
     headings: [
       { phrase: 'heading, Shop, level 1', selector: '#h1' },
       { phrase: 'heading, Reviews, level 3', selector: '#reviews' },
+      // A second heading under the h1, so the h1 -> h3 skip is not a lone skip (which no longer asks).
+      { phrase: 'heading, Delivery, level 2', selector: '#delivery' },
     ],
     landmarks: [],
     truncated: false,

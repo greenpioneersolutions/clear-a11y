@@ -169,4 +169,43 @@ describe('virtual screen reader', () => {
       }),
     ).toEqual([]);
   });
+
+  it('does not ask about a skip to the only heading below the h1', () => {
+    expect(
+      virtualFindings(ctx, {
+        ...empty,
+        headings: [
+          { phrase: 'heading, Uninformative link text, level 1', selector: 'h1' },
+          { phrase: 'heading, Polar bear, level 4', selector: 'h4' },
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  it('lists a lone skip when another problem asks the outline question', () => {
+    const findings = virtualFindings(ctx, {
+      ...empty,
+      headings: [
+        { phrase: 'heading, Help, level 1', selector: 'h1' },
+        { phrase: 'heading, Section 1, level 4', selector: '#heading-1' },
+      ],
+    });
+    expect(findings.map((f) => `${f.target.selector} ${f.tier} [${f.wcag}]`)).toEqual([
+      '#heading-1 needs-review [1.3.1,2.4.6]',
+    ]);
+    expect(findings[0]?.message).toContain('h4 "Section 1" comes straight after h1 "Help"');
+    expect(findings[0]?.evidence.data).toMatchObject({
+      problems: expect.arrayContaining([
+        {
+          kind: 'skipped',
+          heading: 'Section 1',
+          level: 4,
+          selector: '#heading-1',
+          from: 1,
+          to: 4,
+          lone: true,
+        },
+      ]),
+    });
+  });
 });
