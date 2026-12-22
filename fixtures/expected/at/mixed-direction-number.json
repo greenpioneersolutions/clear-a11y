@@ -1,0 +1,15 @@
+{
+  "page": "at/mixed-direction-number.html",
+  "title": "Flat for rent: a Hebrew price shown out of order",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/mixed-direction-number#1",
+      "wcag": ["1.3.2"],
+      "selector": "#rent-he",
+      "layer": "at",
+      "description": "A Hebrew price (\"4500 ₪ לחודש\", 4500 shekels a month) with lang=\"he\" but no dir on a left-to-right page: the number follows the English before it and is drawn on the left of the Hebrew, so read from right to left the price comes last instead of first (H56).",
+      "ruleId": "at/mixed-direction-text"
+    }
+  ]
+}
