@@ -209,18 +209,90 @@ function textOf(el: TemplateElement): Text {
 
 const tagOf = (el: TemplateElement) => el.info.tag;
 
+/** The last part of a JSX name: `Form.Input` -> "Input". */
+const baseName = (tag: string) => tag.slice(tag.lastIndexOf('.') + 1);
+
+/**
+ * Library components read as a field when they are the last part of a JSX name, carry a `name`,
+ * `label` or `type` prop, and forward `autoComplete` to the `<input>` they render: `TextField`
+ * (MUI, Polaris, React Aria, Fluent, Spectrum), `TextInput` (Mantine, Primer, Carbon, Grommet),
+ * `Input` (Chakra, Ant Design, Fluent, HeroUI, shadcn/ui, Semantic UI's `Form.Input`) and `Field`
+ * (Formik, which renders an `<input>` by default). Exact names only: a repo's own `EmailField`
+ * may set the token inside, so it is not read.
+ */
+export const FIELD_COMPONENTS: ReadonlySet<string> = new Set([
+  'Field',
+  'Input',
+  'TextField',
+  'TextInput',
+]);
+
+/** Label components that render a `<label>` (shadcn/ui and Radix `Label`, MUI and Chakra `FormLabel`). */
+const LABEL_COMPONENTS: ReadonlySet<string> = new Set(['Label', 'FormLabel']);
+
+/**
+ * Props that make a field component render something else than a text field (`select`, `as`,
+ * `component`, `render`), or that can carry the token where source doesn't show it (MUI's
+ * `inputProps`, `slotProps` and `InputProps`).
+ */
+const OPAQUE_COMPONENT_PROPS = [
+  'as',
+  'component',
+  'render',
+  'select',
+  'inputProps',
+  'InputProps',
+  'slotProps',
+  'htmlInputProps',
+  'inputComponent',
+  'InputComponent',
+];
+
+/** A JSX field component from `FIELD_COMPONENTS` that source can read like an `<input>`. */
+function isComponentField(el: TemplateElement): boolean {
+  const info = el.info;
+  return (
+    info.syntax === 'jsx' &&
+    !info.isDomElement &&
+    FIELD_COMPONENTS.has(baseName(info.tag)) &&
+    has(info, 'name', 'label', 'type') &&
+    !has(info, ...OPAQUE_COMPONENT_PROPS) &&
+    // Children (options, a render function) mean it renders something we can't see.
+    el.children.length === 0
+  );
+}
+
+/** A `<label>`, or a JSX label component (`<Label htmlFor>`). */
+const isLabel = (el: TemplateElement) =>
+  tagOf(el) === 'label' ||
+  (el.info.syntax === 'jsx' && !el.info.isDomElement && LABEL_COMPONENTS.has(baseName(tagOf(el))));
+
+/** What `sourceFields` reads. */
+export interface SourceFieldOptions {
+  /**
+   * Read JSX field components (`FIELD_COMPONENTS`) as fields. Off for React Native and Expo files,
+   * where `<TextInput>` is a native view. Default true.
+   */
+  components?: boolean;
+}
+
 /**
  * Every field in the templates of one file that the 1.3.5 checks can judge from source: a literal
- * `<input>` (text-like type), `<select>` or `<textarea>`, with no spread props and no computed
- * `type` or `autocomplete`, that is not disabled, read-only, hidden, a custom combobox or inside a
- * search landmark. Components (`<TextField>`) are skipped: their props don't say what renders.
+ * `<input>` (text-like type), `<select>` or `<textarea>`, or a JSX field component
+ * (`FIELD_COMPONENTS`, such as `<TextField name="email" label="Email">`), with no spread props and
+ * no computed `type` or `autocomplete`, that is not disabled, read-only, hidden, a custom combobox
+ * or inside a search landmark. Other components are skipped: their props don't say what renders.
  */
-export function sourceFields(roots: readonly TemplateElement[]): SourceField[] {
+export function sourceFields(
+  roots: readonly TemplateElement[],
+  options: SourceFieldOptions = {},
+): SourceField[] {
+  const components = options.components ?? true;
   const labelsFor = new Map<string, Text>();
   const all: Array<{ el: TemplateElement; ancestors: TemplateElement[] }> = [];
   const walk = (el: TemplateElement, ancestors: TemplateElement[]) => {
     all.push({ el, ancestors });
-    if (tagOf(el) === 'label') {
+    if (isLabel(el)) {
       const target = literal(el.info, 'htmlFor', 'for');
       if (target && !labelsFor.has(target)) labelsFor.set(target, textOf(el));
     }
@@ -228,8 +300,10 @@ export function sourceFields(roots: readonly TemplateElement[]): SourceField[] {
   };
   for (const r of roots) walk(r, []);
 
+  const isComponent = (el: TemplateElement) => components && isComponentField(el);
   const isPassword = (el: TemplateElement) =>
-    tagOf(el) === 'input' && literal(el.info, 'type')?.toLowerCase() === 'password';
+    (tagOf(el) === 'input' || isComponent(el)) &&
+    literal(el.info, 'type')?.toLowerCase() === 'password';
   const passwordsIn = (scope: TemplateElement | undefined) =>
     scope
       ? all.filter(({ el, ancestors }) => isPassword(el) && ancestors.includes(scope)).length
@@ -238,13 +312,22 @@ export function sourceFields(roots: readonly TemplateElement[]): SourceField[] {
   const out: SourceField[] = [];
   for (const { el, ancestors } of all) {
     const tag = tagOf(el);
-    if (tag !== 'input' && tag !== 'select' && tag !== 'textarea') continue;
+    const component = isComponent(el);
+    if (!component && tag !== 'input' && tag !== 'select' && tag !== 'textarea') continue;
     const info = el.info;
     if (info.hasSpread) continue;
     if (computed(info, 'type', 'autoComplete', 'autocomplete')) continue;
-    const type = tag === 'input' ? (literal(info, 'type') ?? 'text').toLowerCase() : tag;
-    if (tag === 'input' && !FIELD_TYPES.has(type)) continue;
-    if (on(info, 'disabled', 'readOnly', 'readonly', 'hidden')) continue;
+    // A component field is an <input> of its `type`, or a <textarea> when it is `multiline` (MUI,
+    // Polaris).
+    const type =
+      component && on(info, 'multiline')
+        ? 'textarea'
+        : tag === 'input' || component
+          ? (literal(info, 'type') ?? 'text').toLowerCase()
+          : tag;
+    if ((tag === 'input' || component) && type !== 'textarea' && !FIELD_TYPES.has(type)) continue;
+    if (on(info, 'disabled', 'readOnly', 'readonly', 'hidden', 'isDisabled', 'isReadOnly'))
+      continue;
     if (literal(info, 'role') === 'combobox' || has(info, 'aria-autocomplete')) continue;
     const up = [...ancestors].reverse();
     if (
@@ -260,22 +343,30 @@ export function sourceFields(roots: readonly TemplateElement[]): SourceField[] {
     const form = up.find((a) => tagOf(a) === 'form');
     if (form && computed(form.info, 'autoComplete', 'autocomplete')) continue;
 
-    // The label, in the engine's order: <label>, aria-label, placeholder, title.
-    const wrapping = up.find((a) => tagOf(a) === 'label');
+    // The label, in the engine's order: <label>, aria-label, placeholder, title. A component's
+    // `label` prop (`labelText` in Carbon) renders as its <label>, so it comes right after.
+    const wrapping = up.find(isLabel);
     const id = literal(info, 'id') ?? '';
     const fromLabel = (wrapping ? textOf(wrapping) : undefined) ??
       (id ? labelsFor.get(id) : undefined) ?? { text: '', dynamic: false };
-    const label =
-      fromLabel.text ||
-      literal(info, 'aria-label') ||
-      literal(info, 'placeholder') ||
-      literal(info, 'title') ||
-      '';
+    const ownLabel = component ? literal(info, 'label', 'labelText') : undefined;
+    // `label={t('email')}` is the label people see: a placeholder doesn't stand in for it.
+    const ownLabelUnknown =
+      component && !fromLabel.text && !ownLabel && computed(info, 'label', 'labelText');
+    const label = ownLabelUnknown
+      ? ''
+      : fromLabel.text ||
+        ownLabel ||
+        literal(info, 'aria-label') ||
+        literal(info, 'placeholder') ||
+        literal(info, 'title') ||
+        '';
     const labelUnknown =
-      !label &&
-      (fromLabel.dynamic ||
-        has(info, 'aria-labelledby') ||
-        computed(info, 'aria-label', 'placeholder', 'title'));
+      ownLabelUnknown ||
+      (!label &&
+        (fromLabel.dynamic ||
+          has(info, 'aria-labelledby') ||
+          computed(info, 'aria-label', 'placeholder', 'title')));
 
     const fieldset = up.find((a) => tagOf(a) === 'fieldset' || literal(a.info, 'role') === 'group');
     const legend = fieldset?.children.find(
