@@ -57,6 +57,8 @@ interface RawField {
   id: string;
   autocomplete: string | null;
   group: string;
+  /** Text of the elements `aria-describedby` points to (the field's hint), at most 500 characters. */
+  description: string;
   lang: string;
   options?: string[];
   passwordFields: number;
@@ -412,6 +414,7 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
           ...(host && single ? { hostAutocomplete: host.getAttribute('autocomplete') } : {}),
           ...(host ? { host: h.deepSelector(host), hostTag: host.localName } : {}),
           group: groupName(group),
+          description: clean(textOfIds(el, el.getAttribute('aria-describedby'))).slice(0, 500),
           groupKey: keyOf(group),
           formKey: keyOf(form),
           lang: closestDeep(el, '[lang]')?.getAttribute('lang') ?? '',
@@ -441,7 +444,7 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
           ...(f.label ? { name: f.label } : {}),
           tier: wrong.tier,
           confidence: wrong.tier === 'likely' ? 0.75 : 0.5,
-          message: `The field ${what} asks for ${wrong.expected} but has autocomplete="${f.autocomplete}", which names ${wrong.found}. Browsers fill in the wrong data and tools add the wrong icon.`,
+          message: `The field ${what} asks for ${wrong.expected} but has autocomplete="${f.autocomplete}", which names ${wrong.found}.${wrong.reason ? ` ${wrong.reason}` : ''} Browsers fill in the wrong data and tools add the wrong icon.`,
           fix: `Use autocomplete="${wrong.expected}" (keep any "shipping", "billing", "home" or "work" prefix that applies).`,
           ...(wrong.tier === 'needs-review'
             ? {
@@ -455,6 +458,7 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
               found: wrong.found,
               autocomplete: f.autocomplete,
               from: wrong.source,
+              ...(wrong.reason && f.description ? { hint: f.description } : {}),
               ...(f.group ? { group: f.group } : {}),
               ...(f.lang ? { lang: f.lang } : {}),
               ...(f.host ? { host: f.host } : {}),
