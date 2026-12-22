@@ -66,9 +66,10 @@ jobs:
     name: Integration and e2e (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     # A change to the lockfile marks every project affected. After the engine-at split (#308) the
-    # shards took 19 to 27 minutes in December 2026 (#308 to #322, and main at 3cbefda); 40 leaves
+    # shards took 19 to 27 minutes in December 2026 (#308 to #322, and main at 3cbefda); by 22
+    # December (#416 to #424) they took 25 to 34, and shard 3 passed 40 on some runs. 50 leaves
     # room for growth without letting a hung browser hold a runner for an hour.
-    timeout-minutes: 40
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:

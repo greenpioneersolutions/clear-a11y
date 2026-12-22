@@ -29,9 +29,29 @@ import {
   type MediaInfo,
 } from '../rules/media-captions-missing.js';
 import { atFinding, quote } from './findings.js';
+import {
+  comparableTrack,
+  findTextGap,
+  MAX_REFERENCE_CHARS,
+  readWebVtt,
+  type ReferenceSource,
+  type TextGap,
+} from './media-text-coverage.js';
 
 /** Max elements read per check, so huge pages stay fast. */
 const MAX_ELEMENTS = 300;
+/** Max same-origin tracks and transcripts fetched per page read, and how long each may take. */
+const MAX_REFERENCE_FETCHES = 10;
+const REFERENCE_TIMEOUT_MS = 3_000;
+
+/** A track or transcript link of one player, as the page gives it (URL resolved, at most 2,000 characters). */
+interface RawReference {
+  /** A track's `kind` (lower case, default "subtitles"), or "transcript" for a link. */
+  source: string;
+  url: string;
+  /** `srclang` of a track ('' when none or for a link). */
+  lang: string;
+}
 
 interface RawMedia extends MediaInfo {
   selector: string;
@@ -47,6 +67,10 @@ interface RawMedia extends MediaInfo {
    * source without one.
    */
   fragments: string[];
+  /** The player's `<track src>` children and transcript links next to it (other documents only). */
+  references: RawReference[];
+  /** Language of the player (`lang` on it or an ancestor), '' when none. */
+  mediaLang: string;
 }
 
 interface RawField {
@@ -57,6 +81,8 @@ interface RawField {
   id: string;
   autocomplete: string | null;
   group: string;
+  /** Text of the elements `aria-describedby` points to (the field's hint), at most 500 characters. */
+  description: string;
   lang: string;
   options?: string[];
   passwordFields: number;
@@ -69,6 +95,130 @@ interface RawField {
   /** Identify the field's group and form within this page read ('' when none). */
   groupKey: string;
   formKey: string;
+}
+
+/** What a finding records about a gap (bounded: the missing words are page text). */
+const gapEvidence = (g: TextGap) => ({
+  source: g.source,
+  url: g.url,
+  coverage: Math.round(g.coverage * 100) / 100,
+  referenceWords: g.referenceWords,
+  missingWords: g.missingWords.slice(0, 20),
+  missingSentence: quote(g.missingSentence, 200),
+});
+
+/**
+ * For each player whose text next to it is its alternative, the gap (if any) between that text
+ * and the player's own words: its captions, subtitles or descriptions tracks (WebVTT), and its
+ * linked transcripts. Only same-origin http(s) URLs are fetched (the browser would load the
+ * tracks anyway), at most `MAX_REFERENCE_FETCHES` per page, each cut at `MAX_REFERENCE_CHARS`
+ * and abandoned after `REFERENCE_TIMEOUT_MS`. Fetched text is untrusted data: only compared.
+ */
+async function textGaps(
+  ctx: PageContext,
+  players: Array<{ m: RawMedia }>,
+): Promise<Map<RawMedia, TextGap>> {
+  const gaps = new Map<RawMedia, TextGap>();
+  let origin: string;
+  try {
+    origin = new URL(ctx.page.url()).origin;
+  } catch {
+    return gaps;
+  }
+  const sameOrigin = (u: string) => {
+    try {
+      const url = new URL(u);
+      return (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === origin;
+    } catch {
+      return false;
+    }
+  };
+  const wanted = players.map(({ m }) => ({
+    m,
+    refs: m.references.filter(
+      (r) =>
+        sameOrigin(r.url) &&
+        (r.source === 'transcript' || comparableTrack(r.source, r.lang, m.mediaLang)),
+    ),
+  }));
+  const urls = [...new Set(wanted.flatMap((w) => w.refs.map((r) => r.url)))].slice(
+    0,
+    MAX_REFERENCE_FETCHES,
+  );
+  if (!urls.length) return gaps;
+  const fetched = await ctx.page
+    .evaluate(
+      async ({ urls, maxChars, timeoutMs }) => {
+        // [url, what was read, its text]: 'html' (a page's main text), 'text' (text/plain) or
+        // 'other' (any other type: a track served without text/vtt); '' when nothing was read.
+        type Read = [string, 'html' | 'text' | 'other' | '', string];
+        const readOne = async (href: string): Promise<Read> => {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+          try {
+            const url = new URL(href, document.baseURI);
+            if (url.origin !== location.origin) return [href, '', ''];
+            const res = await fetch(url.href, {
+              mode: 'same-origin',
+              credentials: 'same-origin',
+              signal: ctrl.signal,
+            });
+            if (!res.ok || !res.body) return [href, '', ''];
+            const type = (res.headers.get('content-type') ?? '').toLowerCase();
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            let text = '';
+            while (text.length < maxChars) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              text += decoder.decode(value, { stream: true });
+            }
+            await reader.cancel().catch(() => undefined);
+            text = text.slice(0, maxChars);
+            if (!type.includes('html'))
+              return [href, type.startsWith('text/plain') ? 'text' : 'other', text];
+            // A transcript page: the text of its main content, never run (DOMParser runs no scripts).
+            const doc = new DOMParser().parseFromString(text, 'text/html');
+            const main = doc.querySelector('main, [role=main]') ?? doc.body;
+            main
+              ?.querySelectorAll(
+                'script, style, template, noscript, nav, header, footer, aside, form',
+              )
+              .forEach((n) => n.remove());
+            return [href, 'html', (main?.textContent ?? '').slice(0, maxChars)];
+          } catch {
+            return [href, '', ''];
+          } finally {
+            clearTimeout(timer);
+          }
+        };
+        return Promise.all(urls.map(readOne));
+      },
+      { urls, maxChars: MAX_REFERENCE_CHARS, timeoutMs: REFERENCE_TIMEOUT_MS },
+    )
+    .catch(() => []);
+  const texts = new Map(fetched.map(([url, kind, text]) => [url, { kind, text }]));
+  for (const { m, refs } of wanted) {
+    const references = refs.flatMap((r) => {
+      const body = texts.get(r.url);
+      // A track must be WebVTT (`readWebVtt` checks the signature, so an HTML error page served in
+      // its place is not compared); a linked transcript is a page's main text or a text file.
+      const text = !body
+        ? ''
+        : r.source === 'transcript'
+          ? body.kind === 'html' || body.kind === 'text'
+            ? body.text
+            : ''
+          : body.kind === 'html'
+            ? ''
+            : readWebVtt(body.text);
+      return text ? [{ source: r.source as ReferenceSource, url: r.url, text }] : [];
+    });
+    const nearby = [...m.around.before, ...m.around.after].join('\n');
+    const gap = findTextGap(nearby, references);
+    if (gap) gaps.set(m, gap);
+  }
+  return gaps;
 }
 
 /**
@@ -165,9 +315,26 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
           (media.audioTracks?.length ?? 0) > 0 ||
           media.mozHasAudio === true ||
           (media.webkitAudioDecodedByteCount ?? 0) > 0;
+        // Tracks with a src, and transcript links to another document (not `#transcript`).
+        const here = location.href.split('#')[0];
+        const references: RawReference[] = [
+          ...Array.from(el.querySelectorAll<HTMLTrackElement>(':scope > track[src]'))
+            .slice(0, 3)
+            .map((t) => ({
+              source: (t.getAttribute('kind') ?? 'subtitles').toLowerCase() || 'subtitles',
+              url: t.src.slice(0, 2_000),
+              lang: t.srclang,
+            })),
+          ...Array.from(scope.querySelectorAll<HTMLAnchorElement>('a[href]'))
+            .filter((a) => TRANSCRIPT.test(nameOf(a)) && a.href.split('#')[0] !== here)
+            .slice(0, 2)
+            .map((a) => ({ source: 'transcript', url: a.href.slice(0, 2_000), lang: '' })),
+        ];
         return {
           selector: h.selector(el),
           html: h.snippet(el),
+          references,
+          mediaLang: (el.closest('[lang]')?.getAttribute('lang') ?? '').slice(0, 35),
           kind: el.tagName === 'VIDEO' ? ('video' as const) : ('audio' as const),
           // <track> children plus tracks added from script (addTextTrack).
           tracks: [
@@ -199,12 +366,20 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
       });
   }, MAX_ELEMENTS);
   // Text next to the player: a labelled media alternative for text, or a transcript in place.
-  const media = raw.map((m) => {
-    const text = readTextAroundMedia(m.around);
+  // When that text is what the media counts on, compare it with the media's own words (a track or
+  // a linked transcript on the page's origin): text that leaves much out no longer counts.
+  const read = raw.map((m) => ({ m, text: readTextAroundMedia(m.around) }));
+  const gaps = await textGaps(
+    ctx,
+    read.filter(({ text }) => text.alternativeForText || text.described),
+  );
+  const media = read.map(({ m, text }) => {
+    const gap = gaps.get(m);
     return {
       ...m,
-      transcript: m.transcript || text.described,
-      ...(text.alternativeForText ? { alternativeForText: true } : {}),
+      transcript: m.transcript || (text.described && !gap),
+      ...(text.alternativeForText && !gap ? { alternativeForText: true } : {}),
+      ...(gap ? { textGap: gap } : {}),
       // A media fragment that plays only part of the media (`#t=8,10`).
       playedLength: playedSeconds(m.fragments, m.duration),
     };
@@ -224,7 +399,14 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
           message: `This ${m.live ? 'live ' : ''}video has no captions track${m.tracks.length ? ` (only ${m.tracks.join(', ')})` : ''}. If it has speech or meaningful sound, Deaf and hard of hearing people miss it.`,
           question:
             'Does this video have accurate captions for all speech and meaningful sounds (a captions track, open captions in the picture, or captions in the live stream), or no audio at all?',
-          evidence: { html: m.html, data: { tracks: m.tracks, transcript: m.transcript } },
+          evidence: {
+            html: m.html,
+            data: {
+              tracks: m.tracks,
+              transcript: m.transcript,
+              ...(m.textGap ? { textGap: gapEvidence(m.textGap) } : {}),
+            },
+          },
         }),
       );
     }
@@ -235,9 +417,11 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
           selector: m.selector,
           role: m.kind,
           wcag: alternative.wcag,
-          confidence: 0.5,
-          message:
-            m.kind === 'audio'
+          ...(alternative.tier ? { tier: alternative.tier } : {}),
+          confidence: alternative.tier === 'likely' ? 0.7 : 0.5,
+          message: m.textGap
+            ? `The text next to this ${what} is offered as its alternative, but it leaves out ${m.textGap.missingWords.length} of the ${m.textGap.referenceWords} distinct words in the ${what}'s ${m.textGap.source === 'transcript' ? 'linked transcript' : `${m.textGap.source} track`}. People who rely on the text miss what it leaves out.`
+            : m.kind === 'audio'
               ? 'This audio has no transcript next to it, so Deaf and hard of hearing people cannot get its content.'
               : m.transcript
                 ? 'This video has a transcript but no audio description, so blind people may miss what is only shown on screen.'
@@ -249,6 +433,7 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
               tracks: m.tracks,
               transcript: m.transcript,
               audioDescribed: m.audioDescribed,
+              ...(m.textGap ? { textGap: gapEvidence(m.textGap) } : {}),
             },
           },
         }),
@@ -412,6 +597,7 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
           ...(host && single ? { hostAutocomplete: host.getAttribute('autocomplete') } : {}),
           ...(host ? { host: h.deepSelector(host), hostTag: host.localName } : {}),
           group: groupName(group),
+          description: clean(textOfIds(el, el.getAttribute('aria-describedby'))).slice(0, 500),
           groupKey: keyOf(group),
           formKey: keyOf(form),
           lang: closestDeep(el, '[lang]')?.getAttribute('lang') ?? '',
@@ -441,7 +627,7 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
           ...(f.label ? { name: f.label } : {}),
           tier: wrong.tier,
           confidence: wrong.tier === 'likely' ? 0.75 : 0.5,
-          message: `The field ${what} asks for ${wrong.expected} but has autocomplete="${f.autocomplete}", which names ${wrong.found}. Browsers fill in the wrong data and tools add the wrong icon.`,
+          message: `The field ${what} asks for ${wrong.expected} but has autocomplete="${f.autocomplete}", which names ${wrong.found}.${wrong.reason ? ` ${wrong.reason}` : ''} Browsers fill in the wrong data and tools add the wrong icon.`,
           fix: `Use autocomplete="${wrong.expected}" (keep any "shipping", "billing", "home" or "work" prefix that applies).`,
           ...(wrong.tier === 'needs-review'
             ? {
@@ -455,6 +641,7 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
               found: wrong.found,
               autocomplete: f.autocomplete,
               from: wrong.source,
+              ...(wrong.reason && f.description ? { hint: f.description } : {}),
               ...(f.group ? { group: f.group } : {}),
               ...(f.lang ? { lang: f.lang } : {}),
               ...(f.host ? { host: f.host } : {}),

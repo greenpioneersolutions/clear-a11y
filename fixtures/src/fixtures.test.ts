@@ -13,7 +13,10 @@ const walk = (dir: string): string[] =>
 const expectedFiles = walk(expectedDir).filter(
   (f) => f.endsWith('.json') && !f.startsWith(externalExpectedDir),
 );
-const pages = walk(siteDir).filter((f) => f.endsWith('.html'));
+// _assets/ holds files pages link to (images, media, a transcript page), not pages of their own.
+const pages = walk(siteDir).filter(
+  (f) => f.endsWith('.html') && !relative(siteDir, f).startsWith('_assets/'),
+);
 
 /**
  * Barrier pages that only an option that is off by default can find. The benchmark scans with the

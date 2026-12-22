@@ -28,6 +28,11 @@ export interface LifecycleRun {
   optIn?: readonly OptInFamily[];
   /** Covered page hashes. */
   pages?: readonly string[];
+  /**
+   * Rules that couldn't judge a page (`coverage.unchecked`, ADR 0026 Amendment 2), with `page` as
+   * a page hash. Without `page`, the rule couldn't judge some page of the run. Missing means none.
+   */
+  unchecked?: readonly { ruleId: string; page?: string }[];
   /** `page` is a page hash. */
   findings: readonly { id: string; ruleId: string; tier: Tier; page?: string }[];
   /** Only filled by the event builder for retest events. */
@@ -141,13 +146,29 @@ const familyOn = (run: LifecycleRun, ruleId: string): boolean => {
 };
 
 /**
+ * Whether the run says the finding's rule couldn't judge the finding's page (ADR 0026 Amendment 2).
+ * An entry without a page, or a finding without a page hash, matches: the finding could be on that
+ * page, so claim less.
+ */
+const uncheckedOn = (
+  run: LifecycleRun,
+  finding: { ruleId: string; page?: string | undefined },
+): boolean =>
+  run.unchecked?.some(
+    (u) =>
+      u.ruleId === finding.ruleId &&
+      (u.page === undefined || finding.page === undefined || u.page === finding.page),
+  ) === true;
+
+/**
  * Replays runs per stream (repo and target type) to derive each finding's lifecycle, summary and weekly trend.
  * Runs with an unparseable timestamp are ignored. Time to fix is measured from the finding's
  * most recent opening (first seen, or the latest reopen). The first trend point covers its whole
  * UTC week, so it can include transitions just before `since`. A finding missing from a run counts
  * as fixed only when the run covered it: `full` scope and not truncated, its page hash in the run's
  * pages, or listed in `retestFixed`. A finding of an opt-in family (`ai/`, `pdf/`, `persona/`)
- * needs a run whose `optIn` lists that family for the first two.
+ * needs a run whose `optIn` lists that family for the first two, and neither of the first two
+ * counts when the run lists the finding's rule as unable to judge its page (`unchecked`).
  */
 export function computeLifecycle(
   runs: readonly LifecycleRun[],
@@ -221,6 +242,7 @@ export function computeLifecycle(
         retestFixed.has(cur.id) ||
         (!r.truncated &&
           familyOn(r, cur.ruleId) &&
+          !uncheckedOn(r, cur) &&
           (fullCover || (cur.page !== undefined && pages?.has(cur.page) === true)));
       if (!covered) continue;
       cur.status = 'fixed';

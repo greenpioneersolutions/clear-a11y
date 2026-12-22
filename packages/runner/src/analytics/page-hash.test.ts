@@ -1,9 +1,12 @@
 import {
+  analyticsGaps,
+  analyticsUnchecked,
   coveredPageKeys,
   coveredPageViews,
   hashPage,
   pageKey,
   pageViewCoverage,
+  uncheckedPageKeys,
 } from './page-hash.js';
 
 describe('pageKey', () => {
@@ -142,6 +145,105 @@ describe('coveredPageKeys: time budgets (ADR 0026)', () => {
         incompletePages: [short, { ...short, reason: 'cap', ruleId: 'at/other' }],
       }),
     ).toEqual([]);
+    // The run event lists it as unchecked instead (Amendment 2).
+    expect(analyticsUnchecked([short])).toEqual([short]);
+    expect(
+      uncheckedPageKeys([short], coveredPageViews({ pages, errors: [], incompletePages: [short] })),
+    ).toEqual([{ ruleId: 'at/page-language-mismatch', key: 'desktop default https://a.test/b' }]);
+    // The event's fallback over its cap counts it as a gap, as before Amendment 1.
+    expect(
+      coveredPageKeys({ pages, errors: [], incompletePages: [short] }, { uncheckedAsGaps: true }),
+    ).toEqual([]);
+  });
+
+  it('keeps a too-little-text entry without a rule id a gap: unchecked can only name rules (Amendment 2)', () => {
+    const pages = [{ url: 'https://a.test/b', viewport: 'desktop', states: ['default'] }];
+    const engineWide = {
+      url: 'https://a.test/b',
+      state: 'default',
+      viewport: 'desktop',
+      engine: 'engine-at',
+      reason: 'too-little-text' as const,
+    };
+    expect(analyticsGaps([engineWide])).toEqual([engineWide]);
+    expect(analyticsUnchecked([engineWide])).toEqual([]);
+    expect(coveredPageKeys({ pages, errors: [], incompletePages: [engineWide] })).toEqual([]);
+  });
+});
+
+describe('analyticsUnchecked and uncheckedPageKeys (ADR 0026 Amendment 2)', () => {
+  const entry = (over: Record<string, unknown> = {}) => ({
+    url: 'https://a.test/a',
+    state: 'default',
+    viewport: 'desktop',
+    engine: 'engine-at',
+    reason: 'too-little-text' as const,
+    ruleId: 'at/page-language-mismatch',
+    ...over,
+  });
+
+  it('keeps only non-gap entries with a rule id of engines outside the opt-in families', () => {
+    const keep = entry();
+    expect(
+      analyticsUnchecked([
+        keep,
+        entry({ reason: 'cap' }),
+        entry({ reason: 'incomplete' }),
+        entry({ ruleId: undefined }),
+        entry({ engine: 'ai-judges', ruleId: 'ai/alt-text' }),
+        entry({ engine: 'engine-pdf', ruleId: 'pdf/x' }),
+      ]),
+    ).toEqual([keep]);
+    expect(analyticsUnchecked(undefined)).toEqual([]);
+    expect(analyticsGaps([keep])).toEqual([]);
+    expect(analyticsGaps([keep], { uncheckedAsGaps: true })).toEqual([keep]);
+  });
+
+  it('names covered page views only, each rule and page once, sorted', () => {
+    const covered = [
+      { url: 'https://a.test/a', state: 'default', viewport: 'desktop' },
+      { url: 'https://a.test/b?x=1', state: 'default', viewport: 'desktop' },
+    ];
+    expect(
+      uncheckedPageKeys(
+        [
+          entry({ url: 'https://a.test/b', ruleId: 'at/z' }),
+          entry({ url: 'https://a.test/b?x=2' }),
+          entry(),
+          entry(),
+          entry({ viewport: 'mobile' }), // not covered
+        ] as ReturnType<typeof analyticsUnchecked>,
+        covered,
+      ),
+    ).toEqual([
+      { ruleId: 'at/page-language-mismatch', key: 'desktop default https://a.test/a' },
+      { ruleId: 'at/page-language-mismatch', key: 'desktop default https://a.test/b' },
+      { ruleId: 'at/z', key: 'desktop default https://a.test/b' },
+    ]);
+  });
+
+  it('spreads an engine-states entry on default over every covered state of its page view', () => {
+    const covered = [
+      { url: 'https://a.test/a', state: 'default', viewport: 'desktop' },
+      { url: 'https://a.test/a', state: 'form-empty#x', viewport: 'desktop' },
+      { url: 'https://a.test/a', state: 'default', viewport: 'mobile' },
+    ];
+    const states = entry({ engine: 'engine-states', ruleId: 'states/x' });
+    expect(
+      uncheckedPageKeys([states] as ReturnType<typeof analyticsUnchecked>, covered).map(
+        (p) => p.key,
+      ),
+    ).toEqual(['desktop default https://a.test/a', 'desktop form-empty#x https://a.test/a']);
+    // Other engines, or engine-states on another state, name one page view.
+    expect(
+      uncheckedPageKeys(
+        [
+          entry({ engine: 'engine-at' }),
+          entry({ engine: 'engine-states', state: 'form-empty#x', ruleId: 'states/y' }),
+        ] as ReturnType<typeof analyticsUnchecked>,
+        covered,
+      ).map((p) => p.key),
+    ).toEqual(['desktop default https://a.test/a', 'desktop form-empty#x https://a.test/a']);
   });
 });
 

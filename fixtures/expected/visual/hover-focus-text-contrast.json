@@ -1,0 +1,23 @@
+{
+  "page": "visual/hover-focus-text-contrast.html",
+  "title": "Garden club membership: text that fades on hover or focus",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/hover-focus-text-contrast#1",
+      "wcag": ["1.4.3"],
+      "selector": "#plans-link",
+      "layer": "visual",
+      "description": "The link text turns pale blue on hover: #a8c1ec on white, about 1.8:1 against the real pixels behind the letters (needs 4.5:1).",
+      "ruleId": "visual/hover-focus-text-contrast"
+    },
+    {
+      "id": "visual/hover-focus-text-contrast#2",
+      "wcag": ["1.4.3"],
+      "selector": "#join-button",
+      "layer": "visual",
+      "description": "With keyboard focus the button turns slate gray behind its dark text: #1a1a1a on #3d4f63, about 2.1:1 (needs 4.5:1).",
+      "ruleId": "visual/hover-focus-text-contrast"
+    }
+  ]
+}

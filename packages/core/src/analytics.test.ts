@@ -7,6 +7,7 @@ import {
   RunEventTargetTypeSchema,
   RunEventV2Schema,
   RUN_EVENT_MAX_PAGES,
+  RUN_EVENT_MAX_UNCHECKED,
   type RunEvent,
   type RunEventV1,
 } from './analytics.js';
@@ -223,6 +224,99 @@ describe('run event v2', () => {
         findings: [],
       }).success,
     ).toBe(false);
+  });
+
+  describe('coverage.unchecked (ADR 0026 Amendment 2)', () => {
+    const withUnchecked = (unchecked: unknown) => ({
+      ...v2Event(),
+      coverage: { ...v2Event().coverage, unchecked },
+    });
+
+    it('accepts rules with and without a page index into coverage.pages', () => {
+      expect(
+        RunEventSchema.safeParse(
+          withUnchecked([
+            { ruleId: 'at/page-language-mismatch', page: 0 },
+            { ruleId: 'at/page-language-mismatch' },
+          ]),
+        ).success,
+      ).toBe(true);
+      expect(RunEventV2Schema.safeParse(withUnchecked([])).success).toBe(true);
+    });
+
+    it('still accepts events without it, as older clients send them', () => {
+      const e = v2Event();
+      expect(e.coverage).not.toHaveProperty('unchecked');
+      expect(RunEventSchema.safeParse(e).success).toBe(true);
+      expect(RunEventV2Schema.safeParse(e).success).toBe(true);
+      expect(normalizeRunEvent(v1Event()).coverage).not.toHaveProperty('unchecked');
+    });
+
+    it('refuses a page index outside coverage.pages, or with no pages at all', () => {
+      expect(
+        RunEventSchema.safeParse(withUnchecked([{ ruleId: 'at/page-language-mismatch', page: 1 }]))
+          .success,
+      ).toBe(false);
+      expect(
+        RunEventV2Schema.safeParse({
+          ...v2Event(),
+          coverage: { scope: 'full', unchecked: [{ ruleId: 'at/x', page: 0 }] },
+          findings: [],
+        }).success,
+      ).toBe(false);
+      expect(
+        RunEventSchema.safeParse({
+          ...v2Event(),
+          coverage: { scope: 'full', unchecked: [{ ruleId: 'at/x' }] },
+          findings: [],
+        }).success,
+      ).toBe(true);
+    });
+
+    it('refuses duplicates, free text, extra keys and bad indexes', () => {
+      const bad: unknown[] = [
+        [{ ruleId: 'at/x' }, { ruleId: 'at/x' }],
+        [
+          { ruleId: 'at/x', page: 0 },
+          { ruleId: 'at/x', page: 0 },
+        ],
+        [{ ruleId: 'Page has too little text: https://shop.example.test/' }],
+        [{ ruleId: 'at/x', url: 'https://shop.example.test/' }],
+        [{ ruleId: 'at/x', page: -1 }],
+        [{ ruleId: 'at/x', page: 0.5 }],
+        [{ page: 0 }],
+        { ruleId: 'at/x' },
+      ];
+      for (const unchecked of bad) {
+        expect(RunEventSchema.safeParse(withUnchecked(unchecked)).success).toBe(false);
+      }
+      // The same rule on two pages, or with and without a page, is not a duplicate.
+      const pages = ['0123456789abcdef0123456789abcdef', 'fedcba9876543210fedcba9876543210'];
+      expect(
+        RunEventSchema.safeParse({
+          ...v2Event(),
+          coverage: {
+            scope: 'full',
+            pages,
+            unchecked: [
+              { ruleId: 'at/x', page: 0 },
+              { ruleId: 'at/x', page: 1 },
+              { ruleId: 'at/x' },
+            ],
+          },
+        }).success,
+      ).toBe(true);
+    });
+
+    it('caps the list', () => {
+      const ruleIds = (n: number) => Array.from({ length: n }, (_, i) => ({ ruleId: `at/r${i}` }));
+      expect(
+        RunEventSchema.safeParse(withUnchecked(ruleIds(RUN_EVENT_MAX_UNCHECKED))).success,
+      ).toBe(true);
+      expect(
+        RunEventSchema.safeParse(withUnchecked(ruleIds(RUN_EVENT_MAX_UNCHECKED + 1))).success,
+      ).toBe(false);
+    });
   });
 
   it('upgrades a v1 event to a partial cli event and leaves v2 alone', () => {

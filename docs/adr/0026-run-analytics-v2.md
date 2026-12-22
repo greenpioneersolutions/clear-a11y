@@ -153,3 +153,33 @@ Since #209 (decision of 2026-12-20, "Pages the language check can't judge"), eng
 - Stop reporting short pages at all, and only log them (no schema change). Rejected: the maintainer asked for them to be reported separately, and a diff or retest would then call an earlier finding on that page fixed.
 - Keep the reason `incomplete` and have the benchmark recognise these entries by rule id. Rejected: it can't tell too little text from an unknown language or a failed switcher probe, and users' runs would still be `partial` while the benchmark said they weren't.
 - A separate `ScanResult` field for unjudgeable page views. Rejected: a second list with the same shape and the same diff and retest meaning as `incompletePages`; one new enum value is smaller.
+
+## Amendment 2 (2026-12-22): rules that couldn't judge a page are listed in the run event
+
+- Status: Accepted (2026-12-22, accepted by the maintainer)
+
+### Context
+
+Amendment 1 made `too-little-text` not a gap, so a page view with too little text for `at/page-language-mismatch` no longer makes a run `partial` or costs its page hash. Diffs and retests still read the entry and never call an earlier finding of that rule on that page view fixed. Run analytics can't: the event had no way to say "this rule couldn't judge this page". So when a later `full` run, or a run whose page hashes include the page, finds the page too short to judge (its content got shorter, a panel didn't load), `computeLifecycle` counted the finding as fixed, with a time to fix, although nothing was checked, and as reopened when a later run found it again (#401). Amendment 1 recorded this as a consequence; this amendment removes it.
+
+### Decision
+
+- The v2 run event gains an optional `coverage.unchecked`: a list of `{ ruleId, page? }` (`RunEventUncheckedSchema` in core). `page` is an index into `coverage.pages`, like a finding's `page`; an index outside the list is refused. Without `page`, the rule couldn't judge some page view of the run. Each rule and page at most once; at most `RUN_EVENT_MAX_UNCHECKED` (1000) entries. Rule ids follow the finding rule id pattern, so the list carries no page content. Builders omit the key when the list is empty.
+- The runner fills it in `buildRunEvent` from `incompletePages` entries of engines outside the opt-in families whose reason is not a gap (`isGapReason`) and that name a rule (`analyticsUnchecked` in `page-hash.ts`). With page hashes, each entry becomes one `{ ruleId, page }` per covered page view it names (an entry of a `DEFAULT_STATE_ONLY_ENGINES` engine on `default` names every covered state of its page view, as in `pageViewCoverage`); a page view that is not covered is left out, because the run is then `partial` and the page view has no hash. Without page hashes (no salt, narrowed to engines, over `RUN_EVENT_MAX_PAGES`, or dropped by the size budget), each rule is listed once without a page. The list is sorted by rule id, then page.
+- An entry without a rule id stays a gap (`analyticsGaps`), as before Amendment 1: it would cover every finding of its engine, which the list can't say.
+- Over the cap (more rule and page pairs than 1000 when hashing, more rules than 1000 when not), the builder falls back to the pre-Amendment-1 reading: those entries count as gaps (the run is `partial` and their page views lose their hashes) and no list is sent. `analyticsGaps`, `pageViewCoverage`, `coveredPageViews` and `coveredPageKeys` take `{ uncheckedAsGaps }` for this.
+- `LifecycleRun` gains `unchecked?: readonly { ruleId: string; page?: string }[]`, with `page` as a page hash. In `computeLifecycle`, a finding missing from a run is not fixed through `full` scope or through its page hash when the run has an `unchecked` entry with the finding's rule id and either no page, the finding's page hash, or a finding stored without a page hash (it could be on that page: claim less). `retestFixed` is unchanged: retests already won't list it (they call it `not-verifiable`).
+- The server stores the list in a new `unchecked` column (a JSON array with page hashes, not indexes), analytics database schema 3; opening a schema 1 or 2 database migrates it, and runs stored before have no list, which reads as none. `lifecycleRuns` returns it.
+
+### Consequences
+
+- Public schema change: `coverage` is a strict object, so servers from before this refuse events that carry `unchecked`. The schema version stays 2, as with the new sources in ADR 0031: upgrade the server before the clients. Because the key is omitted when empty, only runs with a page a rule couldn't judge are refused by an older server, and `reportRun` turns that refusal into a warning. Events without it parse as before, and stored runs without it keep working.
+- Behavior change: an earlier `at/page-language-mismatch` finding on a page view that now has too little text stays open in run analytics, as it already did in diffs and retests. A run with no page hashes that lists a rule without a page keeps every missing finding of that rule open for that run; other rules are unaffected.
+- Public API additions: `RUN_EVENT_MAX_UNCHECKED`, `RunEventUncheckedSchema` and the type `RunEventUnchecked` in `@clear-a11y/core`; the optional `coverage.unchecked` on v2 events and `unchecked` on `LifecycleRun`. In the runner's analytics module (not the package index): `analyticsUnchecked`, `uncheckedPageKeys`, `AnalyticsGapOptions`, and the optional `options` argument of `analyticsGaps`, `pageViewCoverage`, `coveredPageViews` and `coveredPageKeys`. These go in the changelog. The Finding schema does not change.
+
+### Alternatives considered
+
+- Count `too-little-text` as a gap for analytics only (revert the `isGapReason` filter in `analyticsGaps`). No schema change, and the benchmark keeps its separate line, but users' runs on short pages go back to `partial` and lose their page hashes, which Amendment 1 set out to stop.
+- Keep the run `full` but leave the short page views out of `coverage.pages`. No schema change, but a `full` run still fixes every missing finding, so it doesn't fix the bug.
+- Make the run `partial` but keep every other page view's hash. No schema change, and runs with page hashes still fix findings on the other pages, but runs without page hashes (the default) fix nothing, and short pages again cost the run its `full` scope.
+- A schema version 3. Cleaner for old servers to detect, but every client would then need a new server even for runs without short pages; an optional key omitted when empty keeps those working, as ADR 0031 did for its sources.

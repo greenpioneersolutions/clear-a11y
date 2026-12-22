@@ -1,4 +1,5 @@
-import type { RuleMeta } from '@clear-a11y/core';
+import type { RuleMeta, Tier } from '@clear-a11y/core';
+import type { TextGap } from '../lib/media-text-coverage.js';
 import { isSilentBackground, type MediaInfo } from './media-captions-missing.js';
 
 export const mediaAlternativeMissingRule: RuleMeta = {
@@ -15,6 +16,36 @@ export const mediaAlternativeMissingRule: RuleMeta = {
 export interface MediaAlternativeResult {
   wcag: string[];
   question: string;
+  /** `likely` for a strong gap between the text next to the media and its own track; else the rule's tier. */
+  tier?: Tier;
+}
+
+/** What a reference is called in the question. */
+const SOURCE_NAME: Record<TextGap['source'], string> = {
+  captions: 'captions track',
+  subtitles: 'subtitles track',
+  descriptions: 'descriptions track',
+  transcript: 'linked transcript',
+};
+
+/** Pure: the reference sentence quoted in a gap question (bounded, untrusted page text). */
+const quoted = (s: string, max = 120): string => {
+  const t = s.replace(/\s+/g, ' ').trim();
+  return `"${t.length > max ? `${t.slice(0, max - 1)}…` : t}"`;
+};
+
+/**
+ * Pure: the question for media whose text next to it leaves out part of what its own track or
+ * linked transcript says: context first (what the measurement found), the question last.
+ */
+export function textGapQuestion(kind: MediaInfo['kind'], gap: TextGap): string {
+  const what = kind === 'audio' ? 'audio' : 'video';
+  const percent = Math.round(gap.coverage * 100);
+  const covers =
+    kind === 'audio'
+      ? "all of the audio's speech and meaningful sounds"
+      : 'everything the video says and shows, or is there an audio description or a full text alternative elsewhere';
+  return `The text next to this ${what} is offered as its alternative, but it has only ${percent}% of the distinct words in the ${what}'s ${SOURCE_NAME[gap.source]}, and leaves out, for example, ${quoted(gap.missingSentence)}. Does the text next to the ${what} give ${covers}?`;
 }
 
 /**
@@ -24,6 +55,17 @@ export interface MediaAlternativeResult {
  * - video with a transcript but no audio description: 1.2.5 only (a transcript meets 1.2.3).
  */
 export function detectMediaAlternativeMissing(m: MediaInfo): MediaAlternativeResult | undefined {
+  const result = detectWithoutGap(m);
+  if (!result || !m.textGap) return result;
+  // The text next to the player was its alternative, but the media's own words say more.
+  return {
+    ...result,
+    question: textGapQuestion(m.kind, m.textGap),
+    ...(m.textGap.strong ? { tier: 'likely' as const } : {}),
+  };
+}
+
+function detectWithoutGap(m: MediaInfo): MediaAlternativeResult | undefined {
   // A media alternative for text, labelled as such, is exempt from 1.2.1 and is not
   // synchronized media (so not in scope of 1.2.3 and 1.2.5): the text is the content.
   if (m.alternativeForText) return undefined;

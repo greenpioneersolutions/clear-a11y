@@ -1,0 +1,6 @@
+{
+  "page": "visual/hover-focus-text-contrast-ok.html",
+  "title": "Garden club membership: readable hover and focus styles",
+  "correctPattern": true,
+  "issues": []
+}
