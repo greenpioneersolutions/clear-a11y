@@ -22,7 +22,7 @@ The static engine lists every frame on the page, in open shadow roots and in sam
 | Pages with different titles and text                                        | One `likely` finding on the first frame of the group, listing every frame.                  |
 | A page from another origin, or one that hasn't loaded                       | Can't tell: axe-core's question stays (`needs-review`).                                     |
 
-A name that reads as an advertising slot ("Advertising", "Sponsored") is asked about (`needs-review`) instead: different adverts under one name can have the same purpose, as ACT allows.
+A name that reads as an advertising slot ("Advertising", "Sponsored") gets more room, because different adverts under one name can have the same purpose, as ACT allows (Passed Example 8). When every frame's page says it is an advert too (its document title, first heading or the start of its text reads "Advertisement", "Sponsored" and so on), the frames share a purpose: the shared name is fine and axe-core's question is dropped. Otherwise the group is asked about (`needs-review`) instead of reported.
 
 axe-core's [`frame-title-unique`](frame-title-unique.md) compares only `title` attributes and always asks. When this rule reports frames that axe also asked about, axe's questions are folded into this finding (`evidence.data.alsoReportedBy`, as in [ADR 0005](../../adr/0005-overlapping-rules.md)), so one barrier gives one finding. Hidden frames, and frames hidden from assistive technology, aren't compared.
 
@@ -48,4 +48,4 @@ Frames that show the same page may share a name.
 ## Examples
 
 - Barrier: [`fixtures/site/static/frame-same-name-different-content.html`](../../../fixtures/site/static/frame-same-name-different-content.html) (two different maps, both `aria-label="Store map"`) and [`fixtures/site/static/frame-title-duplicate.html`](../../../fixtures/site/static/frame-title-duplicate.html) (both titled "Map")
-- Correct pattern: [`fixtures/site/static/frame-same-name-different-content-ok.html`](../../../fixtures/site/static/frame-same-name-different-content-ok.html) (the same map twice under one name) and [`fixtures/site/static/frame-title-unique-ok.html`](../../../fixtures/site/static/frame-title-unique-ok.html)
+- Correct pattern: [`fixtures/site/static/frame-same-name-different-content-ok.html`](../../../fixtures/site/static/frame-same-name-different-content-ok.html) (the same map twice under one name), [`fixtures/site/static/frame-same-name-advert-ok.html`](../../../fixtures/site/static/frame-same-name-advert-ok.html) (two different adverts in slots both named "Advertisement") and [`fixtures/site/static/frame-title-unique-ok.html`](../../../fixtures/site/static/frame-title-unique-ok.html)

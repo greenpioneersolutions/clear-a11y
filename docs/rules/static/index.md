@@ -13,6 +13,18 @@ The static layer runs [axe-core](https://github.com/dequelabs/axe-core) on every
 
 Rule ids are `static/<axe rule id>`, for example `static/image-alt` or `static/color-contrast`. Each finding links to the Deque University page for the rule in its `fix` text.
 
+## Questions the engine settles
+
+axe asks (`needs-review`) whenever it can't decide. For some questions the engine reads the page and answers them itself, so a person isn't asked about a pattern that is fine. Each rule page says how; in short:
+
+- [`aria-hidden-focus`](aria-hidden-focus.md): focus-trap sentinels inside `aria-hidden` that send focus straight on to visible content.
+- [`color-contrast`](color-contrast.md): SVG text, list-box selects, text under a state's own popup, and text that starts out of view in a box that scrolls, measured from what the page draws.
+- [`frame-title-unique`](frame-title-unique.md): frames that share a name and show the same page, or advert slots that show adverts.
+- [`no-autoplay-audio`](no-autoplay-audio.md): media the page gives a pause, stop or mute control for.
+- `th-has-data-cells`: a table with header cells and no data cell at all, such as an orders table with only its header rows before there are any orders. With no data anywhere, no data can lose its link to a header (1.3.1), so the question is dropped. A table with any data cell keeps it.
+
+These checks only settle questions. They don't change axe's `violation` results.
+
 ## Our own pages for axe rules
 
 For the axe rules that fire most, we write our own page: what the rule catches, who it affects, how to fix it with code, a correct pattern that a fixture proves produces no finding, and how to retest. The pages are in our own words and link to Deque University and the W3C Understanding documents for more. Pages so far:

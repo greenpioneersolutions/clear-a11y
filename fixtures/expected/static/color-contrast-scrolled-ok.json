@@ -1,0 +1,6 @@
+{
+  "page": "static/color-contrast-scrolled-ok.html",
+  "title": "Bus timetable: a wide table that scrolls in its own region",
+  "correctPattern": true,
+  "issues": []
+}

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bus timetable: a wide table that scrolls in its own region</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; }
+      /* Correct pattern: a wide data table needs two dimensions (SC 1.4.10 exception), so it
+         scrolls inside its own labelled, focusable region. Its last columns start out of view,
+         to the right of the window. Their text is dark grey on white, the same as the rest. */
+      .table-wrap { overflow-x: auto; box-sizing: border-box; max-width: 100%; }
+      table { border-collapse: collapse; }
+      th, td { border: 1px solid #555; padding: 6px 10px; text-align: left; min-width: 160px; }
+      .table-wrap:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Route 12 timetable</h1>
+      <p>Buses run every day. Scroll the table sideways to see the later stops.</p>
+      <div class="table-wrap" role="region" aria-labelledby="route-caption" tabindex="0">
+        <table>
+          <caption id="route-caption">Route 12, weekday mornings</caption>
+          <thead>
+            <tr>
+              <th scope="col">Bus</th>
+              <th scope="col">Station</th>
+              <th scope="col">Market Street</th>
+              <th scope="col">Library</th>
+              <th scope="col">Hospital</th>
+              <th scope="col">University</th>
+              <th scope="col">Sports centre</th>
+              <th scope="col">Park and ride</th>
+              <th scope="col">Airport</th>
+              <th scope="col">Harbour</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">First</th><td>06:10</td><td>06:14</td><td>06:19</td><td>06:25</td><td>06:31</td><td>06:38</td><td>06:44</td><td>06:55</td><td>07:05</td></tr>
+            <tr><th scope="row">Second</th><td>06:40</td><td>06:44</td><td>06:49</td><td>06:55</td><td>07:01</td><td>07:08</td><td>07:14</td><td>07:25</td><td>07:35</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </body>
+</html>

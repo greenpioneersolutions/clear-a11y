@@ -1,0 +1,6 @@
+{
+  "page": "static/th-has-data-cells-header-only-ok.html",
+  "title": "Your orders: a table with no orders yet",
+  "correctPattern": true,
+  "issues": []
+}

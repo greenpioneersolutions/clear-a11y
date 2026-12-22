@@ -26,6 +26,8 @@ axe asks a person to check (`needs-review`) when:
 - a dialog that looks modal is open (for example `<dialog open aria-modal="true">`), because axe can't tell whether the dialog keeps focus away from the hidden content. Content behind a dialog opened with `showModal()` passes, because the browser makes the rest of the page `inert`;
 - each focusable element inside has an `onfocus` handler, which may move focus somewhere else straight away.
 
+The engine then settles the question itself when it can. It gives focus to each focusable element in the hidden container, waits 50 ms, and looks at where focus went. When every one of them sent focus straight on to something outside every `aria-hidden` element, they are focus-trap sentinels: the empty or off-screen elements a dialog library puts before and after a modal dialog, so that Tab wraps around inside it. Nobody using a keyboard ever stops on them, which is ACT rule 6cfa84's Passed Example 4, so the question is dropped. A hidden element that keeps focus keeps the question. Focus and the scroll position are put back afterwards. axe's `violation` results are never changed.
+
 ## Who it affects
 
 Keyboard users who also use a screen reader. Tab moves to the hidden link, and the screen reader says nothing, or only "link", so they don't know where they are or what pressing Enter will do. Keyboard users who don't use a screen reader still have to Tab through the extra stop. Voice control users can't name or number a control that is hidden from the accessibility tree, even though they can see it.
@@ -98,6 +100,7 @@ A finding counts as fixed when `static/aria-hidden-focus` no longer fires on tha
 
 - Barrier: [`fixtures/site/static/aria-hidden-focusable.html`](../../../fixtures/site/static/aria-hidden-focusable.html) (a product image link hidden with `aria-hidden="true"` that is still in the Tab order)
 - Correct pattern: [`fixtures/site/static/aria-hidden-focus-ok.html`](../../../fixtures/site/static/aria-hidden-focus-ok.html) (the code above)
+- Correct pattern: [`fixtures/site/static/aria-hidden-focus-sentinel-ok.html`](../../../fixtures/site/static/aria-hidden-focus-sentinel-ok.html) (a modal dialog with focus-trap sentinels inside `aria-hidden` wrappers; each sends focus into the dialog)
 
 ## Further reading
 
