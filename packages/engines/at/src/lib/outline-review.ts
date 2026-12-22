@@ -36,8 +36,9 @@ function describe(p: Exclude<OutlineProblem, { kind: 'empty' }>): string {
  * Pure: one needs-review question per page about its heading outline, instead of one per
  * heading. Asked when heading navigation reveals a skipped level, the same heading twice in one
  * section, or a heading that is a template leftover or a generic word with a number
- * ("Section 1"). Vague single words ("More", "Details") are listed when the question is asked but
- * never ask it on their own. Targets the first heading that asks; tagged 1.3.1 for skipped
+ * ("Section 1"). Vague single words ("More", "Details") and a lone skip (an h1 then the page's
+ * only other heading, an h4: no sibling sections for the missing level to break) are listed when
+ * the question is asked but never ask it on their own. Targets the first heading that asks; tagged 1.3.1 for skipped
  * levels and 2.4.6 for wording. The evidence has the outline with the start of each section, and
  * the fix quotes it as a starting point for better headings.
  */
@@ -113,7 +114,9 @@ export function outlineReview(
           heading: p.heading.name,
           level: p.heading.level,
           selector: p.heading.selector,
-          ...(p.kind === 'skipped' ? { from: p.previous.level, to: p.heading.level } : {}),
+          ...(p.kind === 'skipped'
+            ? { from: p.previous.level, to: p.heading.level, ...(p.lone ? { lone: true } : {}) }
+            : {}),
           ...(p.kind === 'generic' ? { wording: p.wording } : {}),
           ...(p.kind === 'duplicate' && p.first.selector ? { first: p.first.selector } : {}),
         })),

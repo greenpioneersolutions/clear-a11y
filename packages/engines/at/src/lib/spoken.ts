@@ -228,7 +228,7 @@ export function parseHeading(phrase: string): Heading | undefined {
 
 export type OutlineProblem =
   | { kind: 'empty'; heading: Heading }
-  | { kind: 'skipped'; heading: Heading; previous: Heading }
+  | { kind: 'skipped'; heading: Heading; previous: Heading; lone?: true }
   | { kind: 'duplicate'; heading: Heading; first: Heading; parent?: Heading }
   | { kind: 'generic'; heading: Heading; wording: GenericWording };
 
@@ -238,9 +238,16 @@ export type OutlineProblem =
  * reader user builds from the "H" key has a hole in it, short headings with the same words at the
  * same level in one section ("Details", "Details"), and headings whose words name no topic
  * ("Section 1", "Heading", "More"; see `genericHeading`).
+ *
+ * A skip is marked `lone` when it goes from the page's top level straight to the only heading
+ * below that level (an h1 and a single h4): there are no sibling or child sections for the missing
+ * level to break, so it is listed but doesn't ask the outline question on its own
+ * (`asksOutlineQuestion`).
  */
 export function outlineProblems(headings: readonly Heading[]): OutlineProblem[] {
   const out: OutlineProblem[] = [];
+  const top = headings.reduce((min, h) => Math.min(min, h.level), Infinity);
+  const belowTop = headings.filter((h) => h.level > top).length;
   let previous: Heading | undefined;
   // The open sections: the last heading seen at each level, so a heading's parent is the nearest
   // one above it with a lower level.
@@ -250,7 +257,12 @@ export function outlineProblems(headings: readonly Heading[]): OutlineProblem[] 
   for (const h of headings) {
     if (!h.name) out.push({ kind: 'empty', heading: h });
     else if (previous && h.level > previous.level + 1)
-      out.push({ kind: 'skipped', heading: h, previous });
+      out.push({
+        kind: 'skipped',
+        heading: h,
+        previous,
+        ...(previous.level === top && belowTop === 1 ? { lone: true as const } : {}),
+      });
     if (!h.name) continue;
     previous = h;
     while (open.length && open[open.length - 1]!.level >= h.level) open.pop();
@@ -360,9 +372,14 @@ export function genericHeading(name: string): GenericWording | undefined {
   return undefined;
 }
 
-/** True for problems that ask the outline question on their own (vague words only join one). */
+/**
+ * True for problems that ask the outline question on their own. Vague words and a lone skip (the
+ * page's title heading, then a single deeper heading) only join a question another problem asks.
+ */
 export const asksOutlineQuestion = (p: OutlineProblem): boolean =>
-  p.kind === 'skipped' || p.kind === 'duplicate' || (p.kind === 'generic' && p.wording !== 'vague');
+  (p.kind === 'skipped' && !p.lone) ||
+  p.kind === 'duplicate' ||
+  (p.kind === 'generic' && p.wording !== 'vague');
 
 /**
  * The start of the section under a heading, from the linear reading: the text read after the
