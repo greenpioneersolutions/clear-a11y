@@ -22,6 +22,7 @@ export {
   installOverlay,
   showInOverlay,
   showPageInOverlay,
+  readInOverlay,
   overlayConfig,
   toOverlayItem,
   carriedNotice,
@@ -32,6 +33,7 @@ export {
   type LiveReviewResult,
   type ShowEvent,
   type ShowPageEvent,
+  type LiveReader,
 } from './lib/live.js';
 export { reviewOverlay } from './lib/overlay/page.js';
 export * from './lib/overlay/types.js';
