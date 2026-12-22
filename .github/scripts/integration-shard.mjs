@@ -30,6 +30,7 @@ const SPLIT = {
         'test/engine.integration.test.ts',
         'test/every-page-1.integration.test.ts',
         'test/page-title.integration.test.ts',
+        'test/read-around.integration.test.ts',
       ],
       ['test/engine-reading.integration.test.ts', 'test/every-page-2.integration.test.ts'],
     ],
