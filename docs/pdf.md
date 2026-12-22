@@ -97,7 +97,7 @@ Tagged figures are reported for the whole document, not a page: veraPDF gives no
 
 ## In CI and in Playwright tests
 
-- GitHub Actions: install Java (`actions/setup-java`) and the veraPDF CLI before the scan, as Clear A11Y's own [CI workflow](../.github/workflows/ci.yml) does in its PDF job.
+- GitHub Actions: install Java (`actions/setup-java`) and the veraPDF CLI before the scan, as Clear A11Y's own [CI workflow](../.github/workflows/ci.yml) does with the [setup-verapdf action](../.github/actions/setup-verapdf/action.yml) (a pinned, checksummed release, cached between runs).
 - The [Playwright fixture](playwright.md) runs PDF checks in place, on the test's page, when `config: { engines: { pdf: true } }` is set, because they only read the page.
 
 How this was decided, and what we left out: [ADR 0023](adr/0023-pdf-checks-verapdf.md).

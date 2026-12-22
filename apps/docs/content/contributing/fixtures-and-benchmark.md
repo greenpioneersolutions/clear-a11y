@@ -73,7 +73,7 @@ The report also has a "Gaps (ADR 0026)" section. It counts the page views where 
 
 Two more layers are scored separately in the same report:
 
-- **PDF** needs veraPDF and Java 11 or later. Without them the section says "Not measured on this machine"; don't commit that section, because CI's `pdf` job measures it.
+- **PDF** needs veraPDF and Java 11 or later. Without them the section says "Not measured on this machine"; don't commit that section, because CI measures it: benchmark shard 1 installs veraPDF, so the merged results include the PDF layer.
 - **Native** scores the committed recordings in `fixtures/native/recorded/`, so it needs no device. Run it alone with `pnpm nx run bench:run -- --filter=native`. Native rules are written by hand; the rule generator only makes web rules.
 
 The rules a pull request must keep:

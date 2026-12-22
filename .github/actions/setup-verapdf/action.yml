@@ -1,0 +1,87 @@
+name: Set up Java and veraPDF
+description: >-
+  Java (Temurin 21) and the veraPDF command line (CLI pack only), pinned to one release and checked
+  against its SHA-256 before it is installed. The installed CLI is cached by version and checksum,
+  so only a cache miss downloads the installer from the veraPDF download site. Puts `verapdf` on
+  the PATH for the rest of the job. Needs no secrets. Used by the jobs that check PDFs: the PDF
+  integration tests and the benchmark shard that runs the PDF layer (ADR 0023).
+
+inputs:
+  version:
+    description: The veraPDF release to install (greenfield installer).
+    required: false
+    default: 1.30.4
+  sha256:
+    description: SHA-256 of that release's installer zip. Change it together with the version.
+    required: false
+    default: 04415ef3f149526a3048b9889723e81320ddf013bd891bcc7f0f297f3eadcc23
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Java
+      uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '21'
+
+    # The installer writes its install path into the `verapdf` launcher, so the path must be the
+    # same in every job that restores the cache: a fixed folder under the home directory.
+    - name: Pick the veraPDF install folder
+      id: dir
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: echo "path=$HOME/.cache/verapdf/$VERSION" >> "$GITHUB_OUTPUT"
+
+    # The key holds the checksum, so a cached install always came from the checksummed installer.
+    - name: Cache veraPDF
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ steps.dir.outputs.path }}
+        key: verapdf-${{ runner.os }}-${{ inputs.version }}-${{ inputs.sha256 }}
+
+    - name: Install veraPDF (CLI only, pinned and checksummed)
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        SHA256: ${{ inputs.sha256 }}
+        INSTALL_DIR: ${{ steps.dir.outputs.path }}
+      run: |
+        set -eu
+        dir="$RUNNER_TEMP/verapdf-installer"
+        mkdir -p "$dir"
+        curl -fsSL -o "$dir/installer.zip" \
+          "https://software.verapdf.org/releases/${VERSION%.*}/verapdf-greenfield-${VERSION}-installer.zip"
+        echo "${SHA256}  $dir/installer.zip" | sha256sum -c -
+        unzip -q "$dir/installer.zip" -d "$dir"
+        cat > "$dir/auto-install.xml" <<XML
+        <?xml version="1.0" encoding="UTF-8" standalone="no"?>
+        <AutomatedInstallation langpack="eng">
+          <com.izforge.izpack.panels.htmlhello.HTMLHelloPanel id="welcome"/>
+          <com.izforge.izpack.panels.target.TargetPanel id="install_dir">
+            <installpath>$INSTALL_DIR</installpath>
+          </com.izforge.izpack.panels.target.TargetPanel>
+          <com.izforge.izpack.panels.packs.PacksPanel id="sdk_pack_select">
+            <pack index="0" name="veraPDF GUI" selected="false"/>
+            <pack index="1" name="veraPDF CLI" selected="true"/>
+            <pack index="2" name="veraPDF Documentation" selected="false"/>
+            <pack index="3" name="veraPDF Sample Plugins" selected="false"/>
+          </com.izforge.izpack.panels.packs.PacksPanel>
+          <com.izforge.izpack.panels.install.InstallPanel id="install"/>
+          <com.izforge.izpack.panels.finish.FinishPanel id="finish"/>
+        </AutomatedInstallation>
+        XML
+        java -jar "$dir/verapdf-greenfield-${VERSION}/verapdf-izpack-installer-${VERSION}.jar" "$dir/auto-install.xml"
+
+    - name: Put veraPDF on the PATH
+      shell: bash
+      env:
+        INSTALL_DIR: ${{ steps.dir.outputs.path }}
+      run: echo "$INSTALL_DIR" >> "$GITHUB_PATH"
+
+    - name: Check veraPDF runs
+      shell: bash
+      run: verapdf --version
