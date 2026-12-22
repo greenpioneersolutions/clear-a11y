@@ -137,11 +137,19 @@ describe('engine-voice (integration)', () => {
       if (json.correctPattern) ok.push(json.page);
     }
     expect(ok.length).toBeGreaterThan(20);
-    const noisy: string[] = [];
-    for (const page of ok.sort()) {
-      for (const f of await scanFixture(page))
-        noisy.push(`${page}: ${f.ruleId} ${f.target.selector}`);
-    }
-    expect(noisy).toEqual([]);
-  }, 300_000);
+    // Four pages at a time: one after another took over the old 300 s limit once the fixture
+    // site passed 450 correct-pattern pages (#413, #420, #423).
+    const pages = ok.sort();
+    const noisy: string[][] = pages.map(() => []);
+    let next = 0;
+    const worker = async () => {
+      for (let i = next++; i < pages.length; i = next++) {
+        const page = pages[i] as string;
+        for (const f of await scanFixture(page))
+          noisy[i]?.push(`${page}: ${f.ruleId} ${f.target.selector}`);
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    expect(noisy.flat()).toEqual([]);
+  }, 600_000);
 });
