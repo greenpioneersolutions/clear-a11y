@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Garden chair: the size list jumps on a timer, the country list moves focus on change</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      form { display: grid; gap: 12px; margin: 0 0 16px; }
+      label { display: block; font-weight: 600; }
+      input, select { font: inherit; padding: 8px; min-height: 44px; border: 1px solid #595959; width: 100%; box-sizing: border-box; }
+      button { font: inherit; padding: 8px 16px; min-height: 44px; justify-self: start; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Garden chair</h1>
+      <form id="buy" action="#">
+        <!-- Seeded barrier (SC 3.2.1, not 3.2.2): the Size list's focus handler moves focus on to
+             Quantity a moment later, on a timer (150 ms, later than the input probe's first look).
+             Focusing the list is what changes the context, so the input probe must not blame the
+             jump on the value it changes. -->
+        <div>
+          <label for="size">Size</label>
+          <select id="size" name="size">
+            <option value="m" selected>Medium</option>
+            <option value="l">Large</option>
+          </select>
+        </div>
+        <div>
+          <label for="quantity">Quantity</label>
+          <input id="quantity" name="quantity" type="text" inputmode="numeric" value="1" />
+        </div>
+        <!-- Seeded barrier (SC 3.2.2): choosing another country moves focus straight to Postcode,
+             with no text that says so. Focusing the list alone keeps focus where it is. -->
+        <div>
+          <label for="country">Delivery country</label>
+          <select id="country" name="country">
+            <option value="uk" selected>United Kingdom</option>
+            <option value="ie">Ireland</option>
+            <option value="fr">France</option>
+          </select>
+        </div>
+        <div>
+          <label for="postcode">Postcode</label>
+          <input id="postcode" name="postcode" type="text" autocomplete="postal-code" />
+        </div>
+        <button type="submit">Add to basket</button>
+      </form>
+    </main>
+    <script>
+      const size = document.getElementById('size');
+      const quantity = document.getElementById('quantity');
+      size.addEventListener('focus', () => {
+        setTimeout(() => {
+          if (document.activeElement === size) quantity.focus();
+        }, 150);
+      });
+      const postcode = document.getElementById('postcode');
+      document.getElementById('country').addEventListener('change', () => postcode.focus());
+      document.getElementById('buy').addEventListener('submit', (e) => e.preventDefault());
+    </script>
+  </body>
+</html>
