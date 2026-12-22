@@ -1,0 +1,15 @@
+{
+  "page": "visual/target-size-sort-icons.html",
+  "title": "Orders: tiny sort buttons in the table header",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/target-size-sort-icons#1",
+      "wcag": ["2.5.8"],
+      "selector": "#sort-date-up | #sort-date-down",
+      "layer": "visual",
+      "description": "Two 10px sort buttons are stacked with no space between them in the table header, below the 24px minimum.",
+      "ruleId": "visual/target-size"
+    }
+  ]
+}

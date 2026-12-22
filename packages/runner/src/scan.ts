@@ -37,7 +37,12 @@ import {
   type Viewport,
 } from '@clear-a11y/core';
 import { browserLinkSource, browserTextSource, crawl, readPageLinks } from '@clear-a11y/crawler';
-import { dropStateDuplicates, finalizeFindings, mergeOverlappingRules } from './dedupe.js';
+import {
+  dropStateDuplicates,
+  finalizeFindings,
+  mergeOverlappingRules,
+  settleOverlapsWithPasses,
+} from './dedupe.js';
 import { settleScrollRegions } from './scroll-regions.js';
 import { assertLandedOnTarget } from './egress.js';
 import { createEngines } from './engines.js';
@@ -375,8 +380,16 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
         mergeOverlappingRules(dropStateDuplicates(foldTabWalkLosses(out.findings))),
         passes,
       );
-      const { findings, resolved } = resolveWithPasses(scroll.findings, scroll.passes);
-      return { ...out, passes, resolved, findings: finalizeFindings(findings) };
+      // A deterministic pass from a settling rule (ADR 0034) resolves an overlapping rule's
+      // finding on the same target.
+      const settled = settleOverlapsWithPasses(scroll.findings, scroll.passes);
+      const { findings, resolved } = resolveWithPasses(settled.findings, scroll.passes);
+      return {
+        ...out,
+        passes,
+        resolved: [...settled.resolved, ...resolved],
+        findings: finalizeFindings(findings),
+      };
     },
     async close() {
       if (ownSession) await session.close();

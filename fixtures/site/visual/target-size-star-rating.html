@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Review: a star rating with tiny stars</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      fieldset { border: 0; padding: 0; margin: 0; }
+      .visually-hidden {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+      }
+      /* Seeded barrier (#207 item 6): the radio buttons are hidden and each label is a 14px star,
+         with no space between them (2.5.8). */
+      .stars { display: flex; }
+      .stars label {
+        display: block; width: 14px; height: 14px; font-size: 14px; line-height: 14px;
+        text-align: center; color: #1a1a1a;
+      }
+      .stars input:checked + label { box-shadow: inset 0 -2px #1a1a1a; }
+      .stars input:focus-visible + label { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Review your stay</h1>
+      <fieldset>
+        <legend>Rating</legend>
+        <div class="stars">
+          <input id="rate-1" class="visually-hidden" type="radio" name="rating" value="1" /><label id="star-1" for="rate-1"><span aria-hidden="true">&#x2605;</span><span class="visually-hidden">1 star</span></label>
+          <input id="rate-2" class="visually-hidden" type="radio" name="rating" value="2" /><label id="star-2" for="rate-2"><span aria-hidden="true">&#x2605;</span><span class="visually-hidden">2 stars</span></label>
+          <input id="rate-3" class="visually-hidden" type="radio" name="rating" value="3" /><label id="star-3" for="rate-3"><span aria-hidden="true">&#x2605;</span><span class="visually-hidden">3 stars</span></label>
+          <input id="rate-4" class="visually-hidden" type="radio" name="rating" value="4" /><label id="star-4" for="rate-4"><span aria-hidden="true">&#x2605;</span><span class="visually-hidden">4 stars</span></label>
+          <input id="rate-5" class="visually-hidden" type="radio" name="rating" value="5" /><label id="star-5" for="rate-5"><span aria-hidden="true">&#x2605;</span><span class="visually-hidden">5 stars</span></label>
+        </div>
+      </fieldset>
+    </main>
+  </body>
+</html>

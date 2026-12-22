@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: small checkboxes inside tall labels</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      fieldset { border: 0; padding: 0; margin: 0; }
+      /* Correct pattern (#207 item 3): 16px checkboxes, each wrapped in a label 32px tall. The
+         label takes the click too, so each target is the whole row, well over 24 x 24 CSS px. */
+      .opt { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+      .opt input { width: 16px; height: 16px; margin: 0; accent-color: #1a1a1a; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Notifications</h1>
+      <fieldset>
+        <legend>Email me about</legend>
+        <label class="opt"><input id="n-orders" type="checkbox" checked /> Orders</label>
+        <label class="opt"><input id="n-offers" type="checkbox" /> Offers</label>
+        <label class="opt"><input id="n-news" type="checkbox" /> News</label>
+      </fieldset>
+    </main>
+  </body>
+</html>
