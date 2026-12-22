@@ -1,0 +1,6 @@
+{
+  "page": "states/context-change-on-input-focus-jump-ok.html",
+  "title": "Garden chair: focus stays put and a Sort button applies the order",
+  "correctPattern": true,
+  "issues": []
+}
