@@ -16,6 +16,8 @@ A `<video>` the visitor can play (visible or with `controls`) that has no captio
 
 A muted, autoplaying video without controls (a decorative hero loop that nobody can hear) is skipped. A video playing a live source (a `MediaStream` in `srcObject`, or an infinite duration) is reported against 1.2.4 only; other videos against 1.2.2 and 1.2.4, because the markup can't tell a recording from a stream.
 
+A video that is a media alternative for text, clearly labelled as such, is skipped too. 1.2.2 exempts it ("except when the media is a media alternative for text and is clearly labeled as such"), and it isn't synchronized media for 1.2.4. The rule reads the visible text blocks just before and after the player, the same reading as [`at/media-alternative-missing`](media-alternative-missing.md): a sentence that names the media and says it repeats the text ("See the video below to watch the same information again in video form"), with at least 150 characters of other text around it. Hidden text isn't read. Whether the text really says everything the video does can't be seen in the markup; the rule stops asking because WCAG's own wording (a labelled alternative) is there.
+
 `engine-static` (axe-core `video-caption`) also asks about videos without a `<track kind="captions">`; this rule adds live streams, script-added tracks and the decorative-video exception.
 
 ## Who it affects

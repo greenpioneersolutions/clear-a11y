@@ -45,11 +45,15 @@ export const isSilentBackground = (m: MediaInfo): boolean =>
  * Pure analysis for at/media-captions-missing. Returns the tier and criteria to report, or undefined.
  * `likely` only when the browser confirmed an audio track and no transcript is offered either;
  * otherwise a human answers the question (live captions, open captions, silent video).
+ * A media alternative for text, labelled as such (`alternativeForText`), is exempt: 1.2.2 says so
+ * ("except when the media is a media alternative for text and is clearly labeled as such"), and
+ * it isn't synchronized media for 1.2.4 (ACT eac66b, Passed Example 2).
  */
 export function detectMediaCaptionsMissing(
   m: MediaInfo,
 ): { tier: Tier; wcag: string[] } | undefined {
   if (m.kind !== 'video' || isSilentBackground(m)) return undefined;
+  if (m.alternativeForText) return undefined;
   if (m.tracks.includes('captions')) return undefined;
   // Prerecorded (1.2.2) or live (1.2.4): only a live source tells them apart.
   const wcag = m.live ? ['1.2.4'] : ['1.2.2', '1.2.4'];

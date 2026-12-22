@@ -3,6 +3,7 @@ import type { Finding } from '@clear-a11y/core';
 import {
   audioAutoplayNoControlRule,
   detectAudioAutoplayNoControl,
+  playedSeconds,
 } from '../rules/audio-autoplay-no-control.js';
 import { autocompleteConflictRule, detectTokenConflicts } from '../rules/autocomplete-conflict.js';
 import {
@@ -40,6 +41,12 @@ interface RawMedia extends MediaInfo {
   playable: boolean;
   /** Visible text of the blocks just before and after the player. */
   around: TextAroundMedia;
+  /**
+   * The media fragment (`#t=8,10`, at most `MAX_FRAGMENT_LENGTH` characters after the `#`) of
+   * each source the browser may play: `src`, else every `<source>`, else `currentSrc`. '' for a
+   * source without one.
+   */
+  fragments: string[];
 }
 
 interface RawField {
@@ -89,6 +96,19 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
       clean(
         `${el.getAttribute('aria-label') ?? ''} ${textOfIds(el.getAttribute('aria-labelledby'))} ${(el as HTMLElement).innerText ?? ''}`,
       );
+    // Only the fragment of each source URL leaves the page, bounded (a data: URL can be huge).
+    const fragmentsOf = (el: HTMLMediaElement) => {
+      const urls = el.hasAttribute('src')
+        ? [el.src]
+        : Array.from(el.querySelectorAll<HTMLSourceElement>(':scope > source[src]')).map(
+            (s) => s.src,
+          );
+      if (!urls.length && el.currentSrc) urls.push(el.currentSrc);
+      return urls.slice(0, 10).map((u) => {
+        const i = u.indexOf('#');
+        return i < 0 ? '' : u.slice(i, i + 201); // '#' + MAX_FRAGMENT_LENGTH
+      });
+    };
     const controls = Array.from(
       document.querySelectorAll('button, [role=button], [role=switch], input[type=checkbox]'),
     ).filter((el) => h.isVisible(el));
@@ -154,6 +174,7 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
           live: el.srcObject instanceof MediaStream || el.duration === Infinity,
           playable: h.isVisible(el) || el.controls,
           around: textAround(el),
+          fragments: fragmentsOf(el),
           ...(hasAudio ? { hasAudio: true } : {}),
           muted: el.muted || el.hasAttribute('muted'),
           autoplay: el.autoplay,
@@ -177,6 +198,8 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
       ...m,
       transcript: m.transcript || text.described,
       ...(text.alternativeForText ? { alternativeForText: true } : {}),
+      // A media fragment that plays only part of the media (`#t=8,10`).
+      playedLength: playedSeconds(m.fragments, m.duration),
     };
   });
 
@@ -233,7 +256,13 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
           message: `This ${what} starts playing sound by itself${m.loop ? ' on a loop' : ''}, with no controls and no pause, stop or mute button on the page. Screen reader users cannot hear their screen reader over it.`,
           evidence: {
             html: m.html,
-            data: { autoplay: true, muted: false, loop: m.loop, duration: m.duration },
+            data: {
+              autoplay: true,
+              muted: false,
+              loop: m.loop,
+              duration: m.duration,
+              ...(m.playedLength !== null ? { playedLength: m.playedLength } : {}),
+            },
           },
         }),
       );
