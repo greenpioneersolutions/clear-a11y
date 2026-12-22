@@ -1,0 +1,6 @@
+{
+  "page": "wcag/2-5-4-motion-no-change-ok.html",
+  "title": "Photo page that only counts tilts",
+  "correctPattern": true,
+  "issues": []
+}

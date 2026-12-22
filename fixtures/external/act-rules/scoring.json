@@ -31,5 +31,60 @@
         "checked": "By hand (#189, follow-up to #277): the outer iframe#container (srcdoc holding the nested frame) has no title, aria-label or aria-labelledby, no negative tabindex and is not marked decorative, so it fails ACT rule cae760 (Iframe element has non-empty accessible name, 4.1.2). Rule 4b1c6c compares only the two frames named \"List of Contributors\", which do have the same purpose."
       }
     ]
+  },
+  "testcases/7677a9/97bfdaeddce617521aa5ea3e1f26449f21048685.html": {
+    "rule": "7677a9",
+    "example": "Passed Example 2",
+    "unlisted": [
+      {
+        "wcag": ["2.5.4"],
+        "selector": "html",
+        "checked": "Checked by hand from the page and its slider.js (follow-up to the external benchmark noise): the deviceorientation/devicemotion listener added on load changes the slider value and its output, and the Decrease/Increase buttons do the same, but nothing on the page turns the motion response off. SC 2.5.4 asks for both a user interface alternative and a way to disable the response; this is ACT rule c249d5's failure (no instrument to block the event). Rule 7677a9 tests only the user interface alternative, and its passed outcomes say the criterion needs further testing."
+      }
+    ]
+  },
+  "testcases/7677a9/491d1a634215dd07b1ac48d8e6edcf2aafff1d74.html": {
+    "rule": "7677a9",
+    "example": "Passed Example 3",
+    "unlisted": [
+      {
+        "wcag": ["2.5.4"],
+        "selector": "html",
+        "checked": "Checked by hand from the page and its slider.js (follow-up to the external benchmark noise): the deviceorientation/devicemotion listener added on load changes the slider value and its output, and the Decrease/Increase buttons do the same, but nothing on the page turns the motion response off. SC 2.5.4 asks for both a user interface alternative and a way to disable the response; this is ACT rule c249d5's failure (no instrument to block the event). Rule 7677a9 tests only the user interface alternative, and its passed outcomes say the criterion needs further testing."
+      }
+    ]
+  },
+  "testcases/7677a9/2cad7ce1a800c77cfe9cf5798f4fe842d01c8ac5.html": {
+    "rule": "7677a9",
+    "example": "Passed Example 4",
+    "unlisted": [
+      {
+        "wcag": ["2.5.4"],
+        "selector": "html",
+        "checked": "Checked by hand from the page and its slider.js (follow-up to the external benchmark noise): the deviceorientation/devicemotion listener added on load changes the slider value and its output, and the Decrease/Increase buttons behind the Control panel button do the same, but nothing on the page turns the motion response off. SC 2.5.4 asks for both a user interface alternative and a way to disable the response; this is ACT rule c249d5's failure (no instrument to block the event). Rule 7677a9 tests only the user interface alternative, and its passed outcomes say the criterion needs further testing."
+      }
+    ]
+  },
+  "testcases/c249d5/5f2b3006260d42e4b1ecab252e13a3cf6dcaa151.html": {
+    "rule": "c249d5",
+    "example": "Passed Example 2",
+    "unlisted": [
+      {
+        "wcag": ["2.5.4"],
+        "selector": "html",
+        "checked": "Checked by hand from the page and its slider.js (follow-up to the external benchmark noise): the listener added on load changes the slider value and its output, and the Disable Motion Actuation checkbox turns that off, but the slider is disabled and no button or other control changes the value. SC 2.5.4 asks for both a way to disable the response and a user interface alternative; this is ACT rule 7677a9's failure (no instrument gives the same result). Rule c249d5 tests only disabling, and its passed outcomes say the criterion needs further testing."
+      }
+    ]
+  },
+  "testcases/c249d5/69ccd16f145617a2c1a8c1988e65730dab3309d0.html": {
+    "rule": "c249d5",
+    "example": "Passed Example 3",
+    "unlisted": [
+      {
+        "wcag": ["2.5.4"],
+        "selector": "html",
+        "checked": "Checked by hand from the page and its slider.js (follow-up to the external benchmark noise): the listener added on load changes the slider value and its output, and the Disable Motion Actuation checkbox turns that off, but the slider is disabled and no button or other control changes the value. SC 2.5.4 asks for both a way to disable the response and a user interface alternative; this is ACT rule 7677a9's failure (no instrument gives the same result). Rule c249d5 tests only disabling, and its passed outcomes say the criterion needs further testing."
+      }
+    ]
   }
 }

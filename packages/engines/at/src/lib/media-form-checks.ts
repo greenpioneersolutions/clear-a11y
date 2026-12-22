@@ -18,6 +18,8 @@ import {
 import {
   detectMediaAlternativeMissing,
   mediaAlternativeMissingRule,
+  readTextAroundMedia,
+  type TextAroundMedia,
 } from '../rules/media-alternative-missing.js';
 import {
   detectMediaCaptionsMissing,
@@ -35,6 +37,8 @@ interface RawMedia extends MediaInfo {
   stopControl: boolean;
   /** Visible or with controls: something the visitor can play (hidden autoplay audio is not). */
   playable: boolean;
+  /** Visible text of the blocks just before and after the player. */
+  around: TextAroundMedia;
 }
 
 interface RawField {
@@ -69,7 +73,7 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
   await ensureHelpers(ctx.page);
   const findings: Finding[] = [];
 
-  const media = await ctx.page.evaluate((max: number): RawMedia[] => {
+  const raw = await ctx.page.evaluate((max: number): RawMedia[] => {
     const h = window.__clearA11y!;
     const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
     const textOfIds = (ids: string | null) =>
@@ -87,6 +91,29 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
     const controls = Array.from(
       document.querySelectorAll('button, [role=button], [role=switch], input[type=checkbox]'),
     ).filter((el) => h.isVisible(el));
+    // The text blocks next to the player (2 each side, nearest first), as rendered: hidden text
+    // reads as ''. The player's block is its figure, or the wrapper it is the only child of.
+    const textAround = (el: Element) => {
+      let block: Element = el.closest('figure') ?? el;
+      while (
+        block.parentElement &&
+        block.parentElement !== document.body &&
+        block.parentElement.childElementCount === 1
+      )
+        block = block.parentElement;
+      const read = (from: Element | null, step: (e: Element) => Element | null) => {
+        const out: string[] = [];
+        for (let n = from; n && out.length < 2; n = step(n)) {
+          if (n.matches('script, style, template, video, audio')) continue;
+          out.push(((n as HTMLElement).innerText ?? '').slice(0, 2_000)); // MAX_BLOCK_TEXT
+        }
+        return out;
+      };
+      return {
+        before: read(block.previousElementSibling, (e) => e.previousElementSibling),
+        after: read(block.nextElementSibling, (e) => e.nextElementSibling),
+      };
+    };
     return Array.from(document.querySelectorAll<HTMLMediaElement>('video, audio'))
       .filter((el) => !el.closest('[aria-hidden=true], [inert]'))
       .filter((el) => h.isVisible(el) || el.autoplay || el.controls)
@@ -125,6 +152,7 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
           ],
           live: el.srcObject instanceof MediaStream || el.duration === Infinity,
           playable: h.isVisible(el) || el.controls,
+          around: textAround(el),
           ...(hasAudio ? { hasAudio: true } : {}),
           muted: el.muted || el.hasAttribute('muted'),
           autoplay: el.autoplay,
@@ -141,6 +169,15 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
         };
       });
   }, MAX_ELEMENTS);
+  // Text next to the player: a labelled media alternative for text, or a transcript in place.
+  const media = raw.map((m) => {
+    const text = readTextAroundMedia(m.around);
+    return {
+      ...m,
+      transcript: m.transcript || text.described,
+      ...(text.alternativeForText ? { alternativeForText: true } : {}),
+    };
+  });
 
   for (const m of media) {
     const what = m.kind === 'video' ? 'video' : 'audio';

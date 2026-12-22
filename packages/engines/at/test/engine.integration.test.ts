@@ -809,6 +809,9 @@ describe('engine-at (integration)', () => {
         expect(await scan(`wcag/${ok}-ok.html`)).toEqual([]);
       expect(await scan('wcag/1-2-4-live-captions-ok.html')).toEqual([]);
       expect(await scan('wcag/1-2-5-audio-description-ok.html')).toEqual([]);
+      // Words of the recording printed next to it, and a video labelled as repeating the text.
+      expect(await scan('wcag/1-2-1-audio-text-in-place-ok.html')).toEqual([]);
+      expect(await scan('wcag/1-2-3-media-alternative-for-text-ok.html')).toEqual([]);
     });
 
     it('finds autoplaying sound with no way to stop it', async () => {
@@ -962,11 +965,18 @@ describe('engine-at (integration)', () => {
     });
 
     it('asks about motion listeners and drag-only interactions', async () => {
-      expectFinding(await scan('wcag/2-5-4-motion-actuation.html'), {
+      const motion = expectFinding(await scan('wcag/2-5-4-motion-actuation.html'), {
         ruleId: 'at/motion-actuation',
         selector: 'html',
       });
+      // Simulated shaking changed the status line; no control or setting was found.
+      expect(motion.evidence.data?.['notFound']).toEqual(['control', 'disable']);
+      expect(motion.evidence.data?.['changed']).toContain('#note-status');
       expect(await scan('wcag/2-5-4-motion-actuation-ok.html')).toEqual([]);
+      // Lower/Raise buttons do what tilting does, and a checkbox turns tilting off.
+      expect(await scan('wcag/2-5-4-motion-controls-ok.html')).toEqual([]);
+      // The listener only counts readings: moving the device changes nothing on the page.
+      expect(await scan('wcag/2-5-4-motion-no-change-ok.html')).toEqual([]);
       expectFinding(await scan('wcag/2-5-7-dragging-movements.html'), {
         ruleId: 'at/drag-without-alternative',
         selector: '#task-list',

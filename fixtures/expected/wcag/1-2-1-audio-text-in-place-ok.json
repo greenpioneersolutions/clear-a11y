@@ -1,0 +1,6 @@
+{
+  "page": "wcag/1-2-1-audio-text-in-place-ok.html",
+  "title": "Talk recording with the words printed below it",
+  "correctPattern": true,
+  "issues": []
+}
