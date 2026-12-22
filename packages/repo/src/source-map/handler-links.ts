@@ -178,9 +178,9 @@ function linked(runtime: Finding, match: HandlerMatch): Finding {
   const source = handlerSource(repo) ?? runtime.source;
   const data = runtime.evidence.data ?? {};
   const repoData = repo.evidence.data ?? {};
-  const already = Array.isArray(data['alsoReportedBy'])
-    ? (data['alsoReportedBy'] as unknown[]).filter((x): x is string => typeof x === 'string')
-    : [];
+  const strings = (v: unknown): string[] =>
+    Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+  const already = strings(data['alsoReportedBy']);
   const handler = {
     ...(source ? { file: source.file, line: source.line } : {}),
     ...(typeof repoData['change'] === 'string' ? { change: repoData['change'] } : {}),
@@ -197,6 +197,9 @@ function linked(runtime: Finding, match: HandlerMatch): Finding {
       data: {
         ...data,
         alsoReportedBy: [...new Set([...already, repo.ruleId])],
+        // Ids of the findings folded into this one, so a retest or a run diff against a report
+        // that still had the repo finding sees it as still reported, not fixed.
+        foldedIds: [...new Set([...strings(data['foldedIds']), repo.id])],
         handler,
         ...(runtime.source ? { elementSource: runtime.source } : {}),
         sourceMatch: {
@@ -214,7 +217,7 @@ function linked(runtime: Finding, match: HandlerMatch): Finding {
  * finding to the repo finding of the paired rule on the same element (see `matchHandler`). A
  * linked runtime finding gets the handler's file and line as `source` (the element's own source
  * moves to `evidence.data.elementSource`), `evidence.data.handler` and the repo rule in
- * `evidence.data.alsoReportedBy`; the repo finding is dropped. Its id, rule id, engine, tier,
+ * `evidence.data.alsoReportedBy` (its id in `evidence.data.foldedIds`); the repo finding is dropped. Its id, rule id, engine, tier,
  * message and fix stay its own, so no tier is raised. Everything else passes through unchanged,
  * in order. Run it on a repo scan's static and runtime findings together, after
  * `mapFindingsToSource`.

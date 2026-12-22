@@ -6,8 +6,10 @@ export {
   pageViewsToReopen,
   isAppScanResult,
   APP_RETEST_MESSAGE,
+  retestSourceFinding,
   type RetestOptions,
 } from './retest.js';
+export { foldedInto } from './folded.js';
 export {
   appRetestConfig,
   appRetestFacts,

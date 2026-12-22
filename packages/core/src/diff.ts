@@ -131,6 +131,16 @@ export function coversFinding(run: ScanResult, f: Finding): boolean {
   return scanned && !engineStoppedOn(run, f);
 }
 
+/**
+ * Ids of findings folded into `f` (`evidence.data.foldedIds`): a repo scan folds the repo rule's
+ * finding on an element into the runtime finding that proves the same change of context
+ * (`linkHandlerSources` in `@clear-a11y/repo`). The folded barrier is still reported, by `f`.
+ */
+export function foldedIdsOf(f: Pick<Finding, 'evidence'>): string[] {
+  const v = f.evidence.data?.['foldedIds'];
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+}
+
 const byId = (findings: readonly Finding[]) => {
   const map = new Map<string, Finding>();
   for (const f of findings) if (!map.has(f.id)) map.set(f.id, f);
@@ -157,6 +167,8 @@ const countTiers = (findings: readonly Finding[]): TierCounts => {
  * same engine, and that engine finished there (`coversFinding`); otherwise it is listed as
  * `unverified`, so a partial re-scan (watch mode, a crawl that found fewer pages, a page that timed
  * out, an engine cut short by its time budget or a cap) never claims a fix it did not see.
+ * A baseline finding whose id a current finding lists in `evidence.data.foldedIds` is still
+ * reported (folded into that finding): it is not fixed, and that finding counts as recurring.
  * Pass `undefined` as the baseline for a first run. Pure; each list is sorted by severity.
  */
 export function diffScans(baseline: ScanResult | undefined, current: ScanResult): RunDiff {
@@ -166,9 +178,13 @@ export function diffScans(baseline: ScanResult | undefined, current: ScanResult)
   const recurring: Finding[] = [];
   const fixed: Finding[] = [];
   const unverified: Finding[] = [];
-  for (const [id, f] of after) (before.has(id) ? recurring : added).push(f);
+  // A baseline finding folded into a current one is still reported: not fixed, and the finding
+  // that holds it now is not new.
+  const folded = new Set([...after.values()].flatMap(foldedIdsOf));
+  for (const [id, f] of after)
+    (before.has(id) || foldedIdsOf(f).some((x) => before.has(x)) ? recurring : added).push(f);
   for (const [id, f] of before) {
-    if (after.has(id)) continue;
+    if (after.has(id) || folded.has(id)) continue;
     (coversFinding(current, f) ? fixed : unverified).push(f);
   }
   for (const list of [added, recurring, fixed, unverified]) list.sort(compare);

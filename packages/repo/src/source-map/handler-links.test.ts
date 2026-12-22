@@ -108,6 +108,7 @@ describe('linkHandlerSources: a repo scan with a booted app', () => {
     });
     expect(onInput?.evidence.data).toMatchObject({
       alsoReportedBy: ['repo/context-change/on-input'],
+      foldedIds: [repo[0]?.id],
       handler: {
         file: FILE,
         line: 3,
