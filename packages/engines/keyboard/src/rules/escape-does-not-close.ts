@@ -23,6 +23,63 @@ export function detectEscapeDoesNotClose(input: EscapeInput): boolean {
   return input.openBefore && input.openAfter;
 }
 
+/** What closing the overlay without Escape showed (from `closeOverlay`). */
+export interface CloseControlFacts {
+  /** Selector of a visible control inside the overlay named like a close button, or null. */
+  closeControl: string | null;
+  /** Tab can reach that control (in the Tab order, not disabled or inert). */
+  closeControlTabbable: boolean;
+  /** Enter on that control closed the overlay. */
+  closedByControl: boolean;
+}
+
+/**
+ * Pure: the overlay has a keyboard way out besides Escape, a visible close control that Tab
+ * reaches and that closes it when pressed. The maintainer's stance (2026-12-21,
+ * docs/decisions/2026-12-21-escape-with-close-button-is-a-question.md): 2.1.1 asks that the
+ * overlay can be closed from the keyboard, not that Escape does it, so a missing Escape key is then
+ * a question, not a missed issue.
+ */
+export function hasKeyboardCloseControl(f: CloseControlFacts): boolean {
+  return f.closeControl !== null && f.closeControlTabbable && f.closedByControl;
+}
+
+/** Finding text for keyboard/escape-does-not-close. Context first, question last. */
+export interface EscapeFindingText {
+  message: string;
+  question: string;
+}
+
+/**
+ * Pure: the message and question for an overlay that Escape leaves open. `what` names the overlay
+ * ("this dialog", "the panel ..."), `who` the people affected (capitalized). With a working close
+ * control the question asks whether Escape should close it too; without one (Escape would be the
+ * only keyboard way out) it asks whether there is another way.
+ */
+export function escapeFindingText(
+  what: string,
+  who: string,
+  f: CloseControlFacts,
+): EscapeFindingText {
+  if (hasKeyboardCloseControl(f)) {
+    const control = `\`${f.closeControl}\``;
+    return {
+      message: `Pressing Escape inside ${what} does not close it. ${who} can Tab to its close button (${control}), which closes it, but many expect Escape to work too.`,
+      question: `Tab reaches a visible close button (${control}) that closes ${what}, so keyboard users have a way out. Should Escape close it as well here, for example because people use it often or it covers most of the page?`,
+    };
+  }
+  const control = f.closeControl ? `\`${f.closeControl}\`` : null;
+  const why = !control
+    ? 'and the engine found no close button inside it'
+    : !f.closeControlTabbable
+      ? `and Tab can't reach its close button (${control})`
+      : `and pressing Enter on its close button (${control}) left it open`;
+  return {
+    message: `Pressing Escape inside ${what} does not close it, ${why}. ${who} may have no way to dismiss it from the keyboard.`,
+    question: `Escape leaves ${what} open and no working close button was found. Is there another obvious keyboard way to close it, so Escape is not needed?`,
+  };
+}
+
 /** Overlay kinds (from `stateMeta.kind`) where Escape is expected to dismiss. */
 export const OVERLAY_KINDS = ['modal', 'dialog', 'alertdialog', 'menu', 'popover', 'overlay'];
 /** Overlay kinds that are dialogs, where focus is expected to move inside on open. */

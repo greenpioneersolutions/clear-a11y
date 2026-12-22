@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>City news: a column of links beside the headlines</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      table.layout { table-layout: fixed; width: 100%; max-width: 640px; border-collapse: collapse; }
+      table.layout td { vertical-align: top; padding: 0 8px 0 0; }
+      table.layout td.side { width: 35%; background: #ededed; }
+      .side a, .headlines a { display: block; min-height: 48px; box-sizing: border-box; padding: 12px 8px; color: #0b4f9c; }
+      .intro { margin: 0; min-height: 96px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>City news</h1>
+      <!-- Correct pattern (the W3C "Before and After" survey's "before" home page, #196): a layout
+           table with a column of site links in its left cell and the news headlines in its right
+           cell. The first headline is drawn beside Tickets, so Tab goes Home, News, Tickets, Survey,
+           then back up to the headline beside Tickets. A column of links beside the content is read
+           column by column, so the wrap is the expected order and the column-revisit question
+           (keyboard/focus-order-backward), which is about form fields read across a row, must not
+           be asked here. -->
+      <table class="layout" role="presentation">
+        <tr>
+          <td class="side">
+            <a href="/home/">Home</a>
+            <a href="/news/">News</a>
+            <a href="/tickets/">Tickets</a>
+            <a href="/survey/">Survey</a>
+          </td>
+          <td>
+            <p class="intro">Citylights is the new guide for visitors and residents. Find out what's on, book tickets and read the latest news.</p>
+            <div class="headlines">
+              <a href="/news/heat-wave/">Heat wave linked to temperatures</a>
+              <a href="/news/violin-case/">Man gets nine months in violin case</a>
+            </div>
+          </td>
+        </tr>
+      </table>
+    </main>
+  </body>
+</html>
