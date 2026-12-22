@@ -13,10 +13,11 @@
         overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
       }
       /* Seeded barrier (#207 item 6): the radio buttons are hidden and each label is a 14px star,
-         with no space between them (2.5.8). */
+         with no space between them (2.5.8). min-width and min-height, not width and height, let
+         the stars grow with their text when text is enlarged (1.4.4), so they don't overlap then. */
       .stars { display: flex; }
       .stars label {
-        display: block; width: 14px; height: 14px; font-size: 14px; line-height: 14px;
+        display: block; min-width: 14px; min-height: 14px; font-size: 14px; line-height: 14px;
         text-align: center; color: #1a1a1a;
       }
       .stars input:checked + label { box-shadow: inset 0 -2px #1a1a1a; }

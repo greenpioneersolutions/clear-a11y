@@ -26,7 +26,9 @@ export {
 } from './states.js';
 export {
   dropStateDuplicates,
+  DEFAULT_SIZE_TARGETS_LISTED,
   finalizeFindings,
+  groupDefaultSizeTargets,
   mergeOverlappingRules,
   OVERLAPPING_RULES,
   settleOverlapsWithPasses,
