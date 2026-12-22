@@ -13,6 +13,7 @@ import { ensureProbe } from './probe.js';
 import { checkReflow } from './reflow.js';
 import { checkTextResize, checkZoomShortcuts } from './resize.js';
 import { checkTextSpacing } from './spacing.js';
+import { checkHoverFocusTextContrast } from './state-contrast.js';
 import { checkTargetSize } from './targets.js';
 
 export { ENGINE_NAME };
@@ -60,6 +61,13 @@ export function createVisualEngine(): Engine {
         [config.contrast, 'contrast', () => checkTextContrast(run)],
         [config.nonTextContrast, 'non-text contrast', () => checkNonTextContrast(run)],
         [config.linkColor, 'link color', () => checkLinkColorOnly(run)],
+        // Moves the pointer and focus; the page's own state only (it would close what another
+        // state opened by hover).
+        [
+          config.contrast && ctx.state === 'default',
+          'hover and focus text contrast',
+          () => checkHoverFocusTextContrast(run),
+        ],
         [config.textSpacing, 'text spacing', () => checkTextSpacing(run, base)],
         [config.textResize, 'text resize', () => checkTextResize(run, base)],
         [config.reflow, 'reflow', () => checkReflow(run, base)],

@@ -144,6 +144,48 @@ export interface ContrastCandidate {
   ownFill?: string;
 }
 
+/**
+ * A link, button or other control with words in it, for SC 1.4.3 in its hover and focus states
+ * (#188 item 3). Top document only: the pointer and focus are moved for real.
+ */
+export interface StateTextCandidate {
+  /** The control: what is hovered and focused. */
+  id: number;
+  selector: string;
+  /** The control's text, shortened. */
+  name: string;
+  kind: 'link' | 'button' | 'control';
+  /** The elements holding the control's visible words (the control or ones inside it), at most 3. */
+  texts: number[];
+  /**
+   * The resting look: the control's tag, classes and role, and each text's colors and the
+   * backgrounds behind it. Controls with the same key are styled alike; one of each is measured
+   * first (`planStateTriggers`).
+   */
+  styleKey: string;
+}
+
+/** A control's text as it looks now, for comparing rest with hover and focus. */
+export interface StateTextStyle {
+  /** The pointer is over the control (`:hover`). */
+  hovered: boolean;
+  /** Focus is on the control and it matches `:focus-visible`: what a keyboard user sees. */
+  focusVisible: boolean;
+  /** One entry per text element, in the order of `StateTextCandidate.texts`. */
+  texts: {
+    /**
+     * Everything that decides the text's contrast: its color, opacity, shadow, size and weight,
+     * and each background, filter and blend mode behind it up to the first opaque one. A state
+     * that leaves it unchanged shows the text as at rest.
+     */
+    look: string;
+    color: string;
+    opacity: number;
+    fontSize: number;
+    fontWeight: number;
+  }[];
+}
+
 /** What `setHidden` hides: the element's own text by default, or one part of it (#188). */
 export type HidePart = NonNullable<ContrastCandidate['part']> | 'unclip' | 'mask';
 
@@ -366,6 +408,23 @@ export interface VisualProbe {
    * picks the measuring order.
    */
   contrastCandidates(limit: number): ContrastCandidates;
+  /**
+   * Links, buttons and other controls of the top document with words in them, drawn and not
+   * disabled, in page order, at most `max` (#188 item 3). `truncated`: more were left.
+   */
+  stateTextCandidates(max: number): { candidates: StateTextCandidate[]; truncated: boolean };
+  /** How the control's text elements look now, and whether it is hovered or focused. */
+  stateTextStyle(id: number, texts: number[]): StateTextStyle | undefined;
+  /**
+   * The box around the element's own text in viewport coordinates, without scrolling (a scroll
+   * would move a hovered control out from under the pointer). Undefined when it has none.
+   */
+  ownTextBoxNow(id: number): Box | undefined;
+  /**
+   * Makes CSS transitions end at once (true) or puts them back (false), so a hover or focus style
+   * is read and captured at its end value, not part of the way there.
+   */
+  setTransitionsOff(off: boolean): void;
   nonTextCandidates(max: number): NonTextCandidate[];
   /**
    * Hover and focus triggers, at most `max`: the shared ones (`findHoverTriggers`, resolved from
@@ -2347,6 +2406,124 @@ export function installVisualProbe(): void {
     return { candidates: [...text, ...extra, ...symbols], truncated, unmeasured };
   };
 
+  // --- SC 1.4.3 in hover and focus states (#188 item 3) ------------------------------------------
+  const STATE_LINKS = 'a[href], [role="link"]';
+  const STATE_CONTROLS =
+    'a[href], button, summary, [role="link"], [role="button"], [role="tab"], [role="menuitem"], ' +
+    '[role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [role="switch"]';
+  /** The elements holding a control's visible words (the control or ones inside it), at most 3. */
+  const stateTexts = (control: Element): Element[] => {
+    const out: Element[] = [];
+    for (const el of [control, ...Array.from(control.querySelectorAll('*'))]) {
+      if (out.length >= 3) break;
+      if (SKIP_TEXT.has(el.tagName) || el.closest('svg')) continue;
+      const texts = ownText(el);
+      if (!texts.length || !hasWords(texts.map((t) => t.textContent ?? '').join(''))) continue;
+      if (!H.isVisible(el) || !isRendered(el)) continue;
+      const cs = C.style(el);
+      // Gradient and outlined text have no one color: the default-state pass measures those.
+      if (cs.backgroundClip === 'text' || cs.webkitBackgroundClip === 'text') continue;
+      if (alphaOf(cs.webkitTextFillColor || cs.color) === 0) continue;
+      out.push(el);
+    }
+    return out;
+  };
+  /**
+   * Everything that decides a text element's contrast now: its color, opacity, shadow, size and
+   * weight, and each background, filter and blend mode behind it up to the first opaque color.
+   */
+  const stateLook = (el: Element): string => {
+    const cs = C.style(el);
+    const parts = [
+      cs.webkitTextFillColor || cs.color,
+      String(opacityOf(el)),
+      cs.textShadow,
+      cs.fontSize,
+      cs.fontWeight,
+    ];
+    for (let n: Element | null = el; n; n = C.parent(n)) {
+      const s = C.style(n);
+      parts.push(
+        `${s.backgroundColor}/${s.backgroundImage.slice(0, 160)}/${s.filter}/${s.mixBlendMode}`,
+      );
+      if (alphaOf(s.backgroundColor) >= 1) break;
+    }
+    return parts.join('|');
+  };
+  const stateTextCandidates = (
+    max: number,
+  ): { candidates: StateTextCandidate[]; truncated: boolean } => {
+    if (max <= 0) return { candidates: [], truncated: false };
+    renderCache.clear();
+    const candidates: StateTextCandidate[] = [];
+    for (const el of Array.from(document.body.querySelectorAll(STATE_CONTROLS))) {
+      // A control inside another one (a link in a button) is hovered and focused with it.
+      if (el.parentElement?.closest(STATE_CONTROLS)) continue;
+      if (el.closest('svg')) continue;
+      // Disabled controls are inactive components: SC 1.4.3 exempts their text.
+      if (el.matches(':disabled') || el.closest('[aria-disabled="true"]')) continue;
+      if (!H.isVisible(el) || !isRendered(el)) continue;
+      const texts = stateTexts(el);
+      if (!texts.length) continue;
+      const selector = C.selector(el);
+      if (!selector) continue;
+      if (candidates.length >= max) return { candidates, truncated: true };
+      const kind = el.matches(STATE_LINKS)
+        ? 'link'
+        : el.matches('button, [role="button"]')
+          ? 'button'
+          : 'control';
+      candidates.push({
+        id: idOf(el),
+        selector,
+        name: normText(el.textContent).slice(0, 80),
+        kind,
+        texts: texts.map(idOf),
+        styleKey: `${classKey(el)}[${el.getAttribute('role') ?? ''}]|${texts.map(stateLook).join('||')}`,
+      });
+    }
+    return { candidates, truncated: false };
+  };
+  const stateTextStyle = (id: number, textIds: number[]): StateTextStyle | undefined => {
+    const el = byId.get(id);
+    if (!el || !el.isConnected) return undefined;
+    const active = H.deepActive();
+    let focusVisible = false;
+    try {
+      focusVisible = active === el && el.matches(':focus-visible');
+    } catch {
+      // A browser without :focus-visible: focus can't be told from a click's.
+    }
+    const texts: StateTextStyle['texts'] = [];
+    for (const t of textIds) {
+      const tel = byId.get(t);
+      if (!tel || !tel.isConnected) return undefined;
+      const cs = C.style(tel);
+      texts.push({
+        look: stateLook(tel),
+        color: cs.webkitTextFillColor || cs.color,
+        opacity: opacityOf(tel),
+        fontSize: parseFloat(cs.fontSize),
+        fontWeight: Number(cs.fontWeight) || 400,
+      });
+    }
+    return { hovered: el.matches(':hover'), focusVisible, texts };
+  };
+  const TRANSITIONS_OFF_ID = 'ca11y-visual-transitions-off';
+  const setTransitionsOff = (off: boolean) => {
+    const existing = document.getElementById(TRANSITIONS_OFF_ID);
+    if (!off) {
+      existing?.remove();
+      return;
+    }
+    if (existing) return;
+    const s = document.createElement('style');
+    s.id = TRANSITIONS_OFF_ID;
+    s.textContent =
+      '*,*::before,*::after{transition-duration:0s!important;transition-delay:0s!important}';
+    (document.head ?? document.documentElement).appendChild(s);
+  };
+
   // --- SC 1.4.11: non-text contrast candidates (#194) --------------------------------------------
   const TEXT_FIELDS =
     'input:not([type]), input[type="text"], input[type="email"], input[type="password"], input[type="search"], ' +
@@ -2918,6 +3095,10 @@ export function installVisualProbe(): void {
         ? { x: b.x + shift.x, y: b.y + shift.y, width: b.width, height: b.height }
         : undefined;
     }
+    return ownTextBox(el, shift);
+  };
+  /** The union of the element's own text line boxes, in its viewport shifted by `shift`. */
+  const ownTextBox = (el: Element, shift: { x: number; y: number }): Box | undefined => {
     let union: Box | undefined;
     for (const t of ownText(el)) {
       const range = el.ownerDocument.createRange();
@@ -2936,6 +3117,10 @@ export function installVisualProbe(): void {
       }
     }
     return union;
+  };
+  const ownTextBoxNow = (id: number): Box | undefined => {
+    const el = byId.get(id);
+    return el && el.isConnected ? ownTextBox(el, C.frame(el)) : undefined;
   };
 
   const frameBounds = (id: number): Box | undefined => {
@@ -3600,6 +3785,10 @@ export function installVisualProbe(): void {
     overflowingNow,
     targetCircle,
     contrastCandidates,
+    stateTextCandidates,
+    stateTextStyle,
+    ownTextBoxNow,
+    setTransitionsOff,
     nonTextCandidates,
     hoverCandidates,
     hoverPoint,

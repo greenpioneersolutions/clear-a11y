@@ -86,6 +86,9 @@ const OK_PAGES = [
   // focus view and the review overlay): the badge edges over the photo are not glyphs.
   'visual/generated-text-badge-ok.html',
   'visual/contrast-gradient-text-ok.html',
+  // #188 item 3: hover and focus styles that stay readable (darker, or inverted to white on
+  // dark), one that only changes a border or an underline, and a disabled button's pale hover.
+  'visual/hover-focus-text-contrast-ok.html',
   'visual/non-text-contrast-ok.html',
   // Found by dogfooding the report's search dialog: a field in an open modal dialog on a scrolled
   // page was measured on a capture of the whole page, where the dialog is not.
@@ -765,6 +768,47 @@ describe('engine-visual (integration)', () => {
         });
         expect(search.evidence.data?.['median']).toBeLessThan(2);
         expect(search.fix).toContain('Remove the opacity');
+      });
+
+      it('measures link text on hover and button text on keyboard focus (#188 item 3)', async () => {
+        const findings = await scan('visual/hover-focus-text-contrast.html');
+        const link = expectFinding(findings, {
+          ruleId: 'visual/hover-focus-text-contrast',
+          selector: '#plans-link',
+        });
+        expect(link.tier).toBe('violation');
+        expect(link.evidence.data).toMatchObject({
+          method: 'real-pixel',
+          state: 'hover',
+          states: ['hover'],
+          threshold: 4.5,
+          control: 'link',
+          suggestedColor: expect.stringMatching(/^#[0-9a-f]{6}$/),
+        });
+        expect(link.evidence.data?.['median']).toBeLessThan(2.5);
+        expect(link.evidence.data?.['restMedian']).toBeGreaterThan(4.5);
+        expect(link.fix).toContain('`:hover`');
+        const button = expectFinding(findings, {
+          ruleId: 'visual/hover-focus-text-contrast',
+          selector: '#join-button',
+        });
+        expect(button.tier).toBe('violation');
+        expect(button.evidence.data).toMatchObject({
+          state: 'focus',
+          states: ['focus'],
+          control: 'button',
+        });
+        expect(button.evidence.data?.['median']).toBeLessThan(2.5);
+        expect(
+          findings.filter((f) => f.ruleId === 'visual/hover-focus-text-contrast'),
+        ).toHaveLength(2);
+      });
+
+      it('leaves the hover and focus check off with maxHoverFocusContrast 0', async () => {
+        expectNoFinding(
+          await scan('visual/hover-focus-text-contrast.html', { maxHoverFocusContrast: 0 }),
+          { ruleId: 'visual/hover-focus-text-contrast' },
+        );
       });
 
       it('measures text added with ::before and ::after, and names the rule that colors it', async () => {
