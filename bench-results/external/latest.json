@@ -1,13 +1,13 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-22T09:46:05.142Z",
+  "generatedAt": "2026-12-22T17:19:43.110Z",
   "overall": {
-    "generatedAt": "2026-12-22T09:46:05.142Z",
-    "pages": 691,
-    "correctPatternPages": 337,
-    "expectedIssues": 426,
-    "matchedIssues": 380,
-    "recall": 0.892,
+    "generatedAt": "2026-12-22T17:19:43.110Z",
+    "pages": 710,
+    "correctPatternPages": 344,
+    "expectedIssues": 445,
+    "matchedIssues": 396,
+    "recall": 0.89,
     "violation": {
       "total": 421,
       "truePositive": 421,
@@ -15,11 +15,11 @@
       "precision": 1
     },
     "findings": {
-      "total": 672,
+      "total": 670,
       "byTier": {
         "violation": 421,
-        "likely": 71,
-        "needs-review": 180
+        "likely": 84,
+        "needs-review": 165
       }
     },
     "precisionByTier": {
@@ -31,18 +31,18 @@
         "precision": 1
       },
       "likely": {
-        "total": 71,
-        "matched": 64,
-        "unmatched": 3,
-        "onCorrectPatternPages": 4,
-        "precision": 0.901
+        "total": 84,
+        "matched": 79,
+        "unmatched": 4,
+        "onCorrectPatternPages": 1,
+        "precision": 0.94
       },
       "needs-review": {
-        "total": 180,
-        "matched": 155,
-        "unmatched": 4,
-        "onCorrectPatternPages": 21,
-        "precision": 0.861
+        "total": 165,
+        "matched": 152,
+        "unmatched": 1,
+        "onCorrectPatternPages": 12,
+        "precision": 0.921
       }
     },
     "precisionBySc": {
@@ -65,16 +65,16 @@
       },
       "1.2.1": {
         "needs-review": {
-          "total": 21,
-          "matched": 10,
-          "precision": 0.476
+          "total": 12,
+          "matched": 8,
+          "precision": 0.667
         }
       },
       "1.2.2": {
         "likely": {
-          "total": 3,
-          "matched": 2,
-          "precision": 0.667
+          "total": 1,
+          "matched": 1,
+          "precision": 1
         },
         "needs-review": {
           "total": 5,
@@ -84,16 +84,16 @@
       },
       "1.2.3": {
         "needs-review": {
-          "total": 13,
-          "matched": 6,
-          "precision": 0.462
+          "total": 8,
+          "matched": 5,
+          "precision": 0.625
         }
       },
       "1.2.4": {
         "likely": {
-          "total": 3,
-          "matched": 2,
-          "precision": 0.667
+          "total": 1,
+          "matched": 1,
+          "precision": 1
         },
         "needs-review": {
           "total": 1,
@@ -103,9 +103,9 @@
       },
       "1.2.5": {
         "needs-review": {
-          "total": 14,
-          "matched": 7,
-          "precision": 0.5
+          "total": 9,
+          "matched": 6,
+          "precision": 0.667
         }
       },
       "1.3.1": {
@@ -120,9 +120,9 @@
           "precision": 1
         },
         "needs-review": {
-          "total": 21,
-          "matched": 20,
-          "precision": 0.952
+          "total": 18,
+          "matched": 18,
+          "precision": 1
         }
       },
       "1.3.2": {
@@ -153,9 +153,9 @@
           "precision": 1
         },
         "likely": {
-          "total": 2,
-          "matched": 0,
-          "precision": 0
+          "total": 21,
+          "matched": 16,
+          "precision": 0.762
         }
       },
       "1.4.1": {
@@ -172,9 +172,9 @@
       },
       "1.4.2": {
         "likely": {
-          "total": 3,
+          "total": 2,
           "matched": 2,
-          "precision": 0.667
+          "precision": 1
         },
         "needs-review": {
           "total": 2,
@@ -313,9 +313,9 @@
           "precision": 1
         },
         "likely": {
-          "total": 4,
+          "total": 2,
           "matched": 2,
-          "precision": 0.5
+          "precision": 1
         }
       },
       "2.4.1": {
@@ -344,13 +344,13 @@
       },
       "2.4.3": {
         "likely": {
-          "total": 2,
+          "total": 1,
           "matched": 1,
-          "precision": 0.5
+          "precision": 1
         },
         "needs-review": {
-          "total": 7,
-          "matched": 7,
+          "total": 6,
+          "matched": 6,
           "precision": 1
         }
       },
@@ -390,9 +390,9 @@
           "precision": 1
         },
         "needs-review": {
-          "total": 3,
+          "total": 1,
           "matched": 1,
-          "precision": 0.333
+          "precision": 1
         }
       },
       "2.5.3": {
@@ -404,9 +404,9 @@
       },
       "2.5.4": {
         "needs-review": {
-          "total": 9,
+          "total": 7,
           "matched": 2,
-          "precision": 0.222
+          "precision": 0.286
         }
       },
       "2.5.8": {
@@ -476,6 +476,11 @@
           "total": 2,
           "matched": 2,
           "precision": 1
+        },
+        "needs-review": {
+          "total": 2,
+          "matched": 2,
+          "precision": 1
         }
       },
       "3.3.2": {
@@ -504,23 +509,42 @@
       }
     },
     "questionsPerPage": {
-      "pages": 691,
-      "pagesWithQuestions": 262,
-      "questions": 440,
-      "mean": 0.637,
+      "pages": 710,
+      "pagesWithQuestions": 238,
+      "questions": 404,
+      "mean": 0.569,
       "max": 16,
       "maxPage": "w3c-bad/WAI/demos/bad/before/home.html"
     },
     "instanceRecall": {
-      "expected": 0,
-      "matched": 0,
-      "recall": null,
+      "expected": 19,
+      "matched": 16,
+      "recall": 0.842,
       "pageLevel": 426
     },
     "issueTypeRecall": {
-      "expected": 426,
-      "matched": 380,
-      "recall": 0.892
+      "expected": 438,
+      "matched": 389,
+      "recall": 0.888
+    },
+    "recallByKind": {
+      "1.3.5": {
+        "missing": {
+          "expected": 12,
+          "matched": 12,
+          "recall": 1
+        },
+        "wrong": {
+          "expected": 7,
+          "matched": 4,
+          "recall": 0.571
+        },
+        "other": {
+          "expected": 10,
+          "matched": 10,
+          "recall": 1
+        }
+      }
     },
     "byGroup": {
       "objective": {
@@ -544,22 +568,22 @@
             "precision": 1
           },
           "likely": {
-            "total": 11,
+            "total": 9,
             "matched": 9,
             "unmatched": 0,
-            "onCorrectPatternPages": 2,
-            "precision": 0.818
+            "onCorrectPatternPages": 0,
+            "precision": 1
           },
           "needs-review": {
-            "total": 26,
+            "total": 24,
             "matched": 17,
             "unmatched": 0,
-            "onCorrectPatternPages": 9,
-            "precision": 0.654
+            "onCorrectPatternPages": 7,
+            "precision": 0.708
           }
         },
-        "correctPatternNoise": 11,
-        "correctPatternPagesWithNoise": 11,
+        "correctPatternNoise": 7,
+        "correctPatternPagesWithNoise": 7,
         "matchedByTier": {
           "violation": 175,
           "likely": 8,
@@ -673,8 +697,8 @@
         "pages": 194,
         "correctPatternPages": 114,
         "expectedIssues": 80,
-        "matchedIssues": 51,
-        "recall": 0.638,
+        "matchedIssues": 50,
+        "recall": 0.625,
         "violation": {
           "total": 1,
           "truePositive": 1,
@@ -690,28 +714,28 @@
             "precision": 1
           },
           "likely": {
-            "total": 15,
-            "matched": 13,
+            "total": 12,
+            "matched": 12,
             "unmatched": 0,
-            "onCorrectPatternPages": 2,
-            "precision": 0.867
+            "onCorrectPatternPages": 0,
+            "precision": 1
           },
           "needs-review": {
-            "total": 59,
-            "matched": 47,
+            "total": 51,
+            "matched": 46,
             "unmatched": 0,
-            "onCorrectPatternPages": 12,
-            "precision": 0.797
+            "onCorrectPatternPages": 5,
+            "precision": 0.902
           }
         },
-        "correctPatternNoise": 14,
-        "correctPatternPagesWithNoise": 12,
+        "correctPatternNoise": 5,
+        "correctPatternPagesWithNoise": 4,
         "matchedByTier": {
           "violation": 1,
-          "likely": 12,
+          "likely": 11,
           "needs-review": 38
         },
-        "recallWithoutNeedsReview": 0.163,
+        "recallWithoutNeedsReview": 0.15,
         "bySc": {
           "1.1.1": {
             "expected": 8,
@@ -720,8 +744,8 @@
           },
           "1.2.1": {
             "expected": 6,
-            "matched": 4,
-            "recall": 0.667
+            "matched": 3,
+            "recall": 0.5
           },
           "1.2.2": {
             "expected": 2,
@@ -730,8 +754,8 @@
           },
           "1.2.3": {
             "expected": 4,
-            "matched": 2,
-            "recall": 0.5
+            "matched": 1,
+            "recall": 0.25
           },
           "1.2.5": {
             "expected": 3,
@@ -785,8 +809,8 @@
           },
           "3.3.1": {
             "expected": 5,
-            "matched": 0,
-            "recall": 0
+            "matched": 1,
+            "recall": 0.2
           },
           "4.1.2": {
             "expected": 4,
@@ -804,8 +828,8 @@
       },
       "1.2.1": {
         "expected": 8,
-        "matched": 6,
-        "recall": 0.75
+        "matched": 5,
+        "recall": 0.625
       },
       "1.2.2": {
         "expected": 3,
@@ -814,8 +838,8 @@
       },
       "1.2.3": {
         "expected": 5,
-        "matched": 3,
-        "recall": 0.6
+        "matched": 2,
+        "recall": 0.4
       },
       "1.2.5": {
         "expected": 4,
@@ -843,9 +867,9 @@
         "recall": 1
       },
       "1.3.5": {
-        "expected": 10,
-        "matched": 10,
-        "recall": 1
+        "expected": 29,
+        "matched": 26,
+        "recall": 0.897
       },
       "1.4.1": {
         "expected": 8,
@@ -984,8 +1008,8 @@
       },
       "3.3.1": {
         "expected": 7,
-        "matched": 1,
-        "recall": 0.143
+        "matched": 3,
+        "recall": 0.429
       },
       "3.3.2": {
         "expected": 10,
@@ -1010,9 +1034,9 @@
         "recall": 0.739
       },
       "at": {
-        "expected": 145,
-        "matched": 139,
-        "recall": 0.959
+        "expected": 164,
+        "matched": 153,
+        "recall": 0.933
       },
       "keyboard": {
         "expected": 39,
@@ -1021,8 +1045,8 @@
       },
       "states": {
         "expected": 11,
-        "matched": 5,
-        "recall": 0.455
+        "matched": 7,
+        "recall": 0.636
       },
       "static": {
         "expected": 90,
@@ -1041,10 +1065,10 @@
       }
     },
     "foundBy": {
-      "at": 104,
+      "at": 117,
       "keyboard": 35,
       "runner": 4,
-      "states": 7,
+      "states": 9,
       "static": 227,
       "visual": 23,
       "voice": 1,
@@ -1627,6 +1651,18 @@
         "description": "Element with presentational children has no focusable content: Failed Example 2",
         "rules": [
           "static/nested-interactive"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/3bb6b76d2dd823e02cace7c6be2a7ebe535d1d97.html",
+        "id": "act-rules/36b590/failed-example-1",
+        "wcag": [
+          "3.3.1"
+        ],
+        "layer": "states",
+        "description": "Error message describes invalid form field value: Failed Example 1",
+        "rules": [
+          "states/error-names-no-field"
         ]
       },
       {
@@ -3220,18 +3256,6 @@
         ]
       },
       {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c5a4ea/4b86a2baaa324f721a4bf646b87993be599b82a1.html",
-        "id": "act-rules/c5a4ea/failed-example-3",
-        "wcag": [
-          "1.2.3"
-        ],
-        "layer": "at",
-        "description": "Video element visual content has accessible alternative: Failed Example 3",
-        "rules": [
-          "at/media-alternative-missing"
-        ]
-      },
-      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/cae760/0a18c94e7b8bd8d0a54c14acbc56958918fcad2b.html",
         "id": "act-rules/cae760/failed-example-4",
         "wcag": [
@@ -3605,18 +3629,6 @@
         ]
       },
       {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e7aa44/97850b2083474a9c7b9585c2a1cb16b85b370032.html",
-        "id": "act-rules/e7aa44/failed-example-1",
-        "wcag": [
-          "1.2.1"
-        ],
-        "layer": "at",
-        "description": "Audio element content has text alternative: Failed Example 1",
-        "rules": [
-          "at/media-alternative-missing"
-        ]
-      },
-      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e7aa44/ef13bb60f3547081df4e6e0e668ef5497644a734.html",
         "id": "act-rules/e7aa44/failed-example-2",
         "wcag": [
@@ -3685,7 +3697,6 @@
         "layer": "at",
         "description": "Video element auditory content has accessible alternative: Failed Example 2",
         "rules": [
-          "at/media-captions-missing",
           "static/video-caption"
         ]
       },
@@ -4290,6 +4301,18 @@
         ]
       },
       {
+        "page": "alphagov/tests/forms-errors-are-not-identified.html",
+        "id": "alphagov/forms-errors-are-not-identified",
+        "wcag": [
+          "3.3.1"
+        ],
+        "layer": "states",
+        "description": "Forms: Errors are not identified",
+        "rules": [
+          "states/error-names-no-field"
+        ]
+      },
+      {
         "page": "alphagov/tests/forms-errors-identified-by-colour-only.html",
         "id": "alphagov/forms-errors-identified-by-colour-only",
         "wcag": [
@@ -4369,8 +4392,7 @@
         "layer": "at",
         "description": "Forms: Group of check boxes not enclosed in a fieldset",
         "rules": [
-          "at/group-not-labelled",
-          "at/heading-outline"
+          "at/group-not-labelled"
         ]
       },
       {
@@ -4382,8 +4404,7 @@
         "layer": "at",
         "description": "Forms: Group of radio buttons not enclosed in a fieldset",
         "rules": [
-          "at/group-not-labelled",
-          "at/heading-outline"
+          "at/group-not-labelled"
         ]
       },
       {
@@ -4672,8 +4693,7 @@
         "description": "Keyboard Access: Lightbox - focus is not retained within the lightbox",
         "rules": [
           "keyboard/focus-not-returned",
-          "keyboard/overlay-focus-not-contained",
-          "keyboard/overlay-focus-not-moved"
+          "keyboard/overlay-focus-not-contained"
         ]
       },
       {
@@ -4953,6 +4973,198 @@
         "description": "Typography: Marquee element found",
         "rules": [
           "static/marquee"
+        ]
+      },
+      {
+        "page": "govuk-patterns/token-removed/components/date-input/date-of-birth/index.html",
+        "id": "govuk-patterns/token-removed-components-date-input-date-of-birth/dob-day",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Date input: date of birth, \"Day\": GOV.UK's guidance gives autocomplete=\"bday-day\" (\"To do this, set the autocomplete attribute on the 3 fields to bday-day, bday-month and bday-year.\"); this copy has no autocomplete attribute.",
+        "rules": [
+          "at/autocomplete-missing"
+        ]
+      },
+      {
+        "page": "govuk-patterns/token-removed/components/date-input/date-of-birth/index.html",
+        "id": "govuk-patterns/token-removed-components-date-input-date-of-birth/dob-month",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Date input: date of birth, \"Month\": GOV.UK's guidance gives autocomplete=\"bday-month\" (\"To do this, set the autocomplete attribute on the 3 fields to bday-day, bday-month and bday-year.\"); this copy has no autocomplete attribute.",
+        "rules": [
+          "at/autocomplete-missing"
+        ]
+      },
+      {
+        "page": "govuk-patterns/token-removed/components/date-input/date-of-birth/index.html",
+        "id": "govuk-patterns/token-removed-components-date-input-date-of-birth/dob-year",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Date input: date of birth, \"Year\": GOV.UK's guidance gives autocomplete=\"bday-year\" (\"To do this, set the autocomplete attribute on the 3 fields to bday-day, bday-month and bday-year.\"); this copy has no autocomplete attribute.",
+        "rules": [
+          "at/autocomplete-missing"
+        ]
+      },
+      {
+        "page": "govuk-patterns/token-removed/patterns/addresses/multiple/index.html",
+        "id": "govuk-patterns/token-removed-patterns-addresses-multiple/address-line-1",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Addresses: multiple text inputs, \"Address line 1\": GOV.UK's guidance gives autocomplete=\"address-line1\" (\"Use the autocomplete attribute on each individual address field to help users enter their address more quickly. (The tokens are the ones in the pattern's published example.)\"); this copy has no autocomplete attribute.",
+        "rules": [
+          "at/autocomplete-missing"
+        ]
+      },
+      {
+        "page": "govuk-patterns/token-removed/patterns/addresses/multiple/index.html",
+        "id": "govuk-patterns/token-removed-patterns-addresses-multiple/address-line-2",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Addresses: multiple text inputs, \"Address line 2 (optional)\": GOV.UK's guidance gives autocomplete=\"address-line2\" (\"Use the autocomplete attribute on each individual address field to help users enter their address more quickly. (The tokens are the ones in the pattern's published example.)\"); this copy has no autocomplete attribute.",
+        "rules": [
+          "at/autocomplete-missing"
+        ]
+      },
+      {
+        "page": "govuk-patterns/token-removed/patterns/addresses/multiple/index.html",
+        "id": "govuk-patterns/token-removed-patterns-addresses-multiple/address-town",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Addresses: multiple text inputs, \"Town or city\": GOV.UK's guidance gives autocomplete=\"address-level2\" (\"Use the autocomplete attribute on each individual address field to help users enter their address more quickly. (The tokens are the ones in the pattern's published example.)\"); this copy has no autocomplete attribute.",
+        "rules": [
+          "at/autocomplete-missing"
+        ]
+      },
+      {
+        "page": "govuk-patterns/token-removed/patterns/addresses/multiple/index.html",
+        "id": "govuk-patterns/token-removed-patterns-addresses-multiple/address-postcode",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Addresses: multiple text inputs, \"Postcode\": GOV.UK's guidance gives autocomplete=\"postal-code\" (\"Use the autocomplete attribute on each individual address field to help users enter their address more quickly. (The tokens are the ones in the pattern's published example.)\"); this copy has no autocomplete attribute.",
+        "rules": [
+          "at/autocomplete-missing"
+        ]
+      },
+      {
+        "page": "govuk-patterns/token-removed/patterns/addresses/textarea/index.html",
+        "id": "govuk-patterns/token-removed-patterns-addresses-textarea/address",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Addresses: textarea, \"What is your address?\": GOV.UK's guidance gives autocomplete=\"street-address\" (\"To do this, set the autocomplete attribute to street-address as shown in the HTML and Nunjucks tabs in the textarea example above.\"); this copy has no autocomplete attribute.",
+        "rules": [
+          "at/autocomplete-missing"
+        ]
+      },
+      {
+        "page": "govuk-patterns/token-removed/patterns/email-addresses/default/index.html",
+        "id": "govuk-patterns/token-removed-patterns-email-addresses-default/email",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Email addresses, \"Email address\": GOV.UK's guidance gives autocomplete=\"email\" (\"You should also set the autocomplete attribute to email.\"); this copy has no autocomplete attribute.",
+        "rules": [
+          "at/autocomplete-missing"
+        ]
+      },
+      {
+        "page": "govuk-patterns/token-removed/patterns/names/default/index.html",
+        "id": "govuk-patterns/token-removed-patterns-names-default/full-name",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Names, \"Full name\": GOV.UK's guidance gives autocomplete=\"name\" (\"If you are asking for a user's full name in a single field, set the autocomplete attribute to name.\"); this copy has no autocomplete attribute.",
+        "rules": [
+          "at/autocomplete-missing"
+        ]
+      },
+      {
+        "page": "govuk-patterns/token-removed/patterns/phone-numbers/default/index.html",
+        "id": "govuk-patterns/token-removed-patterns-phone-numbers-default/phone-number",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Phone numbers, \"UK phone number\": GOV.UK's guidance gives autocomplete=\"tel\" (\"To do this, set the autocomplete attribute to tel, as shown in the HTML and Nunjucks tabs in the examples on this page.\"); this copy has no autocomplete attribute.",
+        "rules": [
+          "at/autocomplete-missing"
+        ]
+      },
+      {
+        "page": "govuk-patterns/token-removed/patterns/phone-numbers/international/index.html",
+        "id": "govuk-patterns/token-removed-patterns-phone-numbers-international/phone-number",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Phone numbers: international, \"Phone number\": GOV.UK's guidance gives autocomplete=\"tel\" (\"To do this, set the autocomplete attribute to tel, as shown in the HTML and Nunjucks tabs in the examples on this page.\"); this copy has no autocomplete attribute.",
+        "rules": [
+          "at/autocomplete-missing"
+        ]
+      },
+      {
+        "page": "govuk-patterns/token-wrong/components/date-input/date-of-birth/index.html",
+        "id": "govuk-patterns/token-wrong-components-date-input-date-of-birth/dob-day",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Date input: date of birth, \"Day\": GOV.UK's guidance gives autocomplete=\"bday-day\" (\"To do this, set the autocomplete attribute on the 3 fields to bday-day, bday-month and bday-year.\"); this copy has autocomplete=\"bday-month\". The day and month tokens are swapped, so each field names the other's purpose.",
+        "rules": [
+          "at/autocomplete-wrong-purpose"
+        ]
+      },
+      {
+        "page": "govuk-patterns/token-wrong/components/date-input/date-of-birth/index.html",
+        "id": "govuk-patterns/token-wrong-components-date-input-date-of-birth/dob-month",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Date input: date of birth, \"Month\": GOV.UK's guidance gives autocomplete=\"bday-month\" (\"To do this, set the autocomplete attribute on the 3 fields to bday-day, bday-month and bday-year.\"); this copy has autocomplete=\"bday-day\". The day and month tokens are swapped, so each field names the other's purpose.",
+        "rules": [
+          "at/autocomplete-wrong-purpose"
+        ]
+      },
+      {
+        "page": "govuk-patterns/token-wrong/patterns/addresses/multiple/index.html",
+        "id": "govuk-patterns/token-wrong-patterns-addresses-multiple/address-town",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Addresses: multiple text inputs, \"Town or city\": GOV.UK's guidance gives autocomplete=\"address-level2\" (\"Use the autocomplete attribute on each individual address field to help users enter their address more quickly. (The tokens are the ones in the pattern's published example.)\"); this copy has autocomplete=\"postal-code\". The town and postcode tokens are swapped, so each field names the other's purpose.",
+        "rules": [
+          "at/autocomplete-wrong-purpose"
+        ]
+      },
+      {
+        "page": "govuk-patterns/token-wrong/patterns/addresses/multiple/index.html",
+        "id": "govuk-patterns/token-wrong-patterns-addresses-multiple/address-postcode",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Addresses: multiple text inputs, \"Postcode\": GOV.UK's guidance gives autocomplete=\"postal-code\" (\"Use the autocomplete attribute on each individual address field to help users enter their address more quickly. (The tokens are the ones in the pattern's published example.)\"); this copy has autocomplete=\"address-level2\". The town and postcode tokens are swapped, so each field names the other's purpose.",
+        "rules": [
+          "at/autocomplete-wrong-purpose"
         ]
       },
       {
@@ -5751,15 +5963,6 @@
         "description": "Video element visual content has strict accessible alternative: Failed Example 3"
       },
       {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/3bb6b76d2dd823e02cace7c6be2a7ebe535d1d97.html",
-        "id": "act-rules/36b590/failed-example-1",
-        "wcag": [
-          "3.3.1"
-        ],
-        "layer": "states",
-        "description": "Error message describes invalid form field value: Failed Example 1"
-      },
-      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/a51e05dc7b64d927ff25bc493bb0aa069c963d29.html",
         "id": "act-rules/36b590/failed-example-2",
         "wcag": [
@@ -5931,6 +6134,15 @@
         "description": "Video element visual content has accessible alternative: Failed Example 2"
       },
       {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c5a4ea/4b86a2baaa324f721a4bf646b87993be599b82a1.html",
+        "id": "act-rules/c5a4ea/failed-example-3",
+        "wcag": [
+          "1.2.3"
+        ],
+        "layer": "at",
+        "description": "Video element visual content has accessible alternative: Failed Example 3"
+      },
+      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c5a4ea/92f8362bf7b6778410dd0a0f660918794c85df27.html",
         "id": "act-rules/c5a4ea/failed-example-4",
         "wcag": [
@@ -5947,6 +6159,15 @@
         ],
         "layer": "ai",
         "description": "Form field label is descriptive: Failed Example 5"
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e7aa44/97850b2083474a9c7b9585c2a1cb16b85b370032.html",
+        "id": "act-rules/e7aa44/failed-example-1",
+        "wcag": [
+          "1.2.1"
+        ],
+        "layer": "at",
+        "description": "Audio element content has text alternative: Failed Example 1"
       },
       {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/e5b8fa7ab66409e7b52b335a8b6aebe11fd78635.html",
@@ -6021,15 +6242,6 @@
         "description": "Forms: Error messages - no suggestion for corrections given, e.g. required format"
       },
       {
-        "page": "alphagov/tests/forms-errors-are-not-identified.html",
-        "id": "alphagov/forms-errors-are-not-identified",
-        "wcag": [
-          "3.3.1"
-        ],
-        "layer": "states",
-        "description": "Forms: Errors are not identified"
-      },
-      {
         "page": "alphagov/tests/images-image-that-conveys-information-has-an-empty-alt-attribute.html",
         "id": "alphagov/images-image-that-conveys-information-has-an-empty-alt-attribute",
         "wcag": [
@@ -6064,6 +6276,33 @@
         ],
         "layer": "at",
         "description": "Tables: Table has an empty table header"
+      },
+      {
+        "page": "govuk-patterns/token-wrong/patterns/addresses/textarea/index.html",
+        "id": "govuk-patterns/token-wrong-patterns-addresses-textarea/address",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Addresses: textarea, \"What is your address?\": GOV.UK's guidance gives autocomplete=\"street-address\" (\"To do this, set the autocomplete attribute to street-address as shown in the HTML and Nunjucks tabs in the textarea example above.\"); this copy has autocomplete=\"address-line1\". The textarea takes the whole address; address-line1 is only its first line (street-address is the whole street address, over several lines)."
+      },
+      {
+        "page": "govuk-patterns/token-wrong/patterns/names/default/index.html",
+        "id": "govuk-patterns/token-wrong-patterns-names-default/full-name",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Names, \"Full name\": GOV.UK's guidance gives autocomplete=\"name\" (\"If you are asking for a user's full name in a single field, set the autocomplete attribute to name.\"); this copy has autocomplete=\"given-name\". The field asks for the full name; given-name is only the first name."
+      },
+      {
+        "page": "govuk-patterns/token-wrong/patterns/phone-numbers/international/index.html",
+        "id": "govuk-patterns/token-wrong-patterns-phone-numbers-international/phone-number",
+        "wcag": [
+          "1.3.5"
+        ],
+        "layer": "at",
+        "description": "Phone numbers: international, \"Phone number\": GOV.UK's guidance gives autocomplete=\"tel\" (\"To do this, set the autocomplete attribute to tel, as shown in the HTML and Nunjucks tabs in the examples on this page.\"); this copy has autocomplete=\"tel-national\". The hint asks for the country code; tel-national is the number without the country code (tel is the full number)."
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/home.html",
@@ -6159,28 +6398,6 @@
     "falsePositives": [],
     "unmatchedFindings": [
       {
-        "page": "alphagov/tests/content-content-identified-by-location.html",
-        "ruleId": "keyboard/focus-order-backward",
-        "selector": "body > main > a:nth-of-type(2)",
-        "tier": "likely",
-        "wcag": [
-          "2.4.3"
-        ],
-        "state": "default",
-        "message": "Tab moves from \"Taylor Swift\" to \"Ed Sheeran\", to its left on the same row, against the reading order. `body > main > a:nth-of-type(1)` has `float: right`, which takes it out of the normal flow. Keyboard-only and switch users lose their place, and screen magnifier users have to search for focus."
-      },
-      {
-        "page": "alphagov/tests/content-content-is-not-in-correct-reading-order-in-source-code.html",
-        "ruleId": "at/heading-outline",
-        "selector": "body > main > div > h4",
-        "tier": "needs-review",
-        "wcag": [
-          "1.3.1"
-        ],
-        "state": "default",
-        "message": "Heading navigation reveals a problem in this page's outline: h4 \"3-Step Skin Care\" comes straight after h1 \"Content is not in correct reading order…\", with no h2 between. Screen reader users who skim by heading, and anyone scanning the page, rely on headings to say what each section is about and how sections nest."
-      },
-      {
         "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
         "ruleId": "at/autocomplete-missing",
         "selector": "body > main > form > label:nth-of-type(2) > input",
@@ -6203,28 +6420,6 @@
         "message": "The field \"Claimant's date of birth\" asks for personal data (bday) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
       },
       {
-        "page": "alphagov/tests/frames-iframe-is-missing-a-title-attribute.html",
-        "ruleId": "keyboard/focus-not-visible",
-        "selector": "body > main > iframe",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.7"
-        ],
-        "state": "default",
-        "message": "Nothing changes on the box of `body > main > iframe` when keyboard focus moves into it. The frame's own page draws any focus indicator, and Clear A11Y cannot see inside it."
-      },
-      {
-        "page": "alphagov/tests/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe.html",
-        "ruleId": "keyboard/focus-not-visible",
-        "selector": "body > main > iframe",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.7"
-        ],
-        "state": "default",
-        "message": "Nothing changes on the box of \"Facebook\" when keyboard focus moves into it. The frame's own page draws any focus indicator, and Clear A11Y cannot see inside it."
-      },
-      {
         "page": "alphagov/tests/images-image-with-partial-text-alternative.html",
         "ruleId": "visual/reflow-two-dimensional",
         "selector": "body > main > img",
@@ -6234,6 +6429,28 @@
         ],
         "state": "default",
         "message": "At 320 CSS px wide this img is 436px wide and makes the page scroll horizontally. That is allowed only if it needs two dimensions to be understood (a map or diagram, for example)."
+      },
+      {
+        "page": "govuk-patterns/token-removed/patterns/addresses/multiple/index.html",
+        "ruleId": "at/autocomplete-missing",
+        "selector": "#address-county",
+        "tier": "likely",
+        "wcag": [
+          "1.3.5"
+        ],
+        "state": "default",
+        "message": "The field \"County (optional)\" asks for personal data (address-level1) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
+      },
+      {
+        "page": "govuk-patterns/token-wrong/patterns/addresses/multiple/index.html",
+        "ruleId": "at/autocomplete-missing",
+        "selector": "#address-county",
+        "tier": "likely",
+        "wcag": [
+          "1.3.5"
+        ],
+        "state": "default",
+        "message": "The field \"County (optional)\" asks for personal data (address-level1) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
       }
     ],
     "correctPatternNoise": [
@@ -6241,18 +6458,6 @@
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/1ec09b/830584542b47beaac2df52e84ceff7530be043fb.html",
         "ruleId": "at/media-alternative-missing",
         "selector": "body > video",
-        "tier": "needs-review"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/1ec09b/91f5189004dff8c702eefb7214486bd18868fee1.html",
-        "ruleId": "at/media-alternative-missing",
-        "selector": "body > video",
-        "tier": "needs-review"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/7677a9/0c6bdb9bd6aa5ccc33b456cd8ca3ad6407ae7f2e.html",
-        "ruleId": "at/motion-actuation",
-        "selector": "html",
         "tier": "needs-review"
       },
       {
@@ -6280,21 +6485,9 @@
         "tier": "needs-review"
       },
       {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80f0bf/e4d78b5074773ab0cbd8c72732e948c4608f5c9d.html",
-        "ruleId": "at/audio-autoplay-no-control",
-        "selector": "body > video",
-        "tier": "likely"
-      },
-      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/afw4f7/eb4bfbbeba4e803fef10ebad17427f32e306ae82.html",
         "ruleId": "static/color-contrast",
         "selector": "body > button",
-        "tier": "needs-review"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c249d5/0c6bdb9bd6aa5ccc33b456cd8ca3ad6407ae7f2e.html",
-        "ruleId": "at/motion-actuation",
-        "selector": "html",
         "tier": "needs-review"
       },
       {
@@ -6310,12 +6503,6 @@
         "tier": "needs-review"
       },
       {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c3232f/481e55b81376491b363aab5c622e58fe6b63bace.html",
-        "ruleId": "at/media-alternative-missing",
-        "selector": "body > video",
-        "tier": "needs-review"
-      },
-      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c3232f/634bb07611c5d126e49caf4bfce8b6d50c872fce.html",
         "ruleId": "at/media-alternative-missing",
         "selector": "body > audio",
@@ -6323,12 +6510,6 @@
       },
       {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c3232f/634bb07611c5d126e49caf4bfce8b6d50c872fce.html",
-        "ruleId": "at/media-alternative-missing",
-        "selector": "body > video",
-        "tier": "needs-review"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c3232f/ce350e33e78f587703aa35b78fa319b9efe9291d.html",
         "ruleId": "at/media-alternative-missing",
         "selector": "body > video",
         "tier": "needs-review"
@@ -6340,605 +6521,44 @@
         "tier": "needs-review"
       },
       {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c5a4ea/91f5189004dff8c702eefb7214486bd18868fee1.html",
-        "ruleId": "at/media-alternative-missing",
-        "selector": "body > video",
-        "tier": "needs-review"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e7aa44/85c98d1402dbc9c68ace2fbf5f063d145b8e5bd7.html",
-        "ruleId": "at/media-alternative-missing",
-        "selector": "body > audio",
-        "tier": "needs-review"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e7aa44/dedfb667190bd564527247550565cdea8ccefd3f.html",
-        "ruleId": "at/media-alternative-missing",
-        "selector": "body > audio",
-        "tier": "needs-review"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e7aa44/fae177d6e342bce9e0b7ea3dad353d4253bd4e67.html",
-        "ruleId": "at/media-alternative-missing",
-        "selector": "body > audio",
-        "tier": "needs-review"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/eac66b/47dd719ce35a9aef8dddd58fc3b1c08956d92889.html",
-        "ruleId": "at/media-captions-missing",
-        "selector": "body > video",
-        "tier": "likely"
-      },
-      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/eac66b/47dd719ce35a9aef8dddd58fc3b1c08956d92889.html",
         "ruleId": "static/video-caption",
         "selector": "body > video",
         "tier": "needs-review"
       },
       {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/efbfc7/9f538bf383d5cffaacb52ef47102b7b00ac9b5f4.html",
-        "ruleId": "visual/motion-without-pause",
-        "selector": "#target",
-        "tier": "likely"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/efbfc7/a17f7d747d85f4a7e1f071b6278e7234e445ac13.html",
-        "ruleId": "visual/motion-without-pause",
-        "selector": "#target",
+        "page": "govuk-patterns/patterns/addresses/multiple/index.html",
+        "ruleId": "at/autocomplete-missing",
+        "selector": "#address-county",
         "tier": "likely"
       }
     ],
-    "correctPatternPagesWithNoise": 23,
-    "outsideScope": 624,
+    "correctPatternPagesWithNoise": 12,
+    "outsideScope": 598,
     "gaps": {
-      "scans": 691,
-      "scansPartial": 113,
-      "pageViews": 698,
-      "pageViewsWithGap": 113,
-      "pageViewsPartial": 113,
+      "scans": 710,
+      "scansPartial": 9,
+      "pageViews": 717,
+      "pageViewsWithGap": 9,
+      "pageViewsPartial": 9,
       "partialByReason": {
-        "incomplete": 112,
+        "incomplete": 8,
         "cap": 1
       },
       "partialByEngine": {
-        "engine-at": 103,
-        "engine-keyboard": 10
+        "engine-keyboard": 9
       },
-      "pageViewsPartialRuleOnly": 104,
+      "pageViewsPartialRuleOnly": 1,
+      "pageViewsTooLittleText": 106,
+      "tooLittleTextByRule": {
+        "at/page-language-mismatch": 106
+      },
       "entries": [
-        {
-          "engine": "engine-at",
-          "reason": "incomplete",
-          "ruleId": "at/page-language-mismatch",
-          "pageViews": 103,
-          "views": [
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/45041ac39ebf8f9d8ff642ea0bb56e947f0ac76e.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/48f02a3a361b09761b70fe85571ce0fe55b62e18.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/6a7f199a37309ccab08941b0bc64e182770c29ac.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/74e69f0f02fd050e3b3bde3d1e81ca7fbc04670a.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/23a2a8/32bfac8a98cc212aa7bf9151bf40f665a7f51696.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/23a2a8/38cc6a87fcc81fcc2248f0cd74ca48396b7aa432.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/23a2a8/feb06eece7b158ab66a25bfa2c47a196309f0d93.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/02f6608c4242efccba3ceeb8b73cc6b1255e362d.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/20a5e321fc6a5cb2bfcd520acb8cda21e6925254.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/2d84f4a814eeb0765868126ab9ff8ce678101e01.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/326f6768ecbf60ca31149e65ab2853c138095fd7.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/48561a6e709e2f866c9d365f930c7055d620549f.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/4ee91039726503da19c9bc58e08e800464d94d82.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/5fccc3aa980834bf0889dbd79fba656eeb208fe4.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/710e48ef6593478abfd4a367b0b3668c5f410092.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/717b92a7cf27de3490f81971e714dfb39a1656a5.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/76f13f1f281ce75a9ec30edf1729462ac3e0ac57.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/79af5d3e531aecd27961f0b9ed260d95f39440c0.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/8303bfbcf99b4b105928ee3ccd2bb90225cd5361.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/b6d8143aab885efb58369d4b86b2e32be5a66cfb.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/c9b81bf076633f3d7c2c52b75e11ca89f921bf29.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/d2054fb7aaf3f6f34ec2b146add8e3cfce3409ff.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/d2e93952838fd20d2dc7ef7a430b8fe960bf3391.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/dd8d7419bca332d96b15ca14b9ba46e5233ab676.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/efa9543339cdad5412c7719b266a633a29ce149e.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/f5c9811c984987443476760a1c5b91b1067f7e19.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/2ee8b8/f88ac89cc14d59302666047a0da91bbc51d27bb2.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/307n5z/3798f2c4c821019fe59bbcc671d46b4e9d2c9d50.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/307n5z/7bfb3a2d5783ade108f4f9fee10597a2343f8665.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/307n5z/ccaf2315b5268a447dff07aad635b3ad27aabaf8.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/ddcd6a3065a711139251df4ab4777ae096856c58.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/e76345ab4164567a24c0dc9dece56cee1794dc0c.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/59796f/8c29bcb24ac0f448846a2ffdad4c9693d5aef8c6.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/59796f/b413c09531b239e27bcf79cb57302b429ef59fe6.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/6cfa84/2dcf10cb4314dd7964dd38c2afe7d399bfcbcfac.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/130d7f761a6a43b896b2f1d0ded311da6a7aebf1.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/2512c24c9a793fa8a30958e203090f955a3fc262.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/2ed049a75aaa549c0ba477c5048f7f2bb34cb160.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/3d79434f382323a20bc7dda8cd01e8d084a3c3bf.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/512d17179ce05f1d10bccf46b7e294864bfa308d.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/55ce632e85a0243abf196c59242b2af699e5c0d4.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/7f282d49777b1261a3907ca35c6549b2210b18df.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/81de203102fe8bf98e7f95aa9959374c1f6a3d3b.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/92214e0008b9b2e7bd98d991d27c09bb33d4c92c.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/9a55c66417d240eec2078684cd95c37cd35660ec.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/eabc191efa65e6613739042a0ae21937cda02428.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/efcd5df49b39506dac34a310f4b8bc0df71716d3.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/ff150593870cd4c1228d5eb69e2e0bc205e09727.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/4b93a866e14ad4c9ed8efa13c080a1e05350fa2f.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/fb76f71a94bf95f5cfef22f3db6655e7b0a57b0c.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80f0bf/29ea904ef03f14401a7b43a5ffc9b30271697bc7.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/8fc3b6/1b172036f8e219ef9b6f591d7f5df26e4ba11327.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/97a4e1/5bfdf45a98f7d2f0e93a700f7ce0fe5f723bf0f7.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/97a4e1/a4cc71b0434f71f4ea0069c409f73e0207dfb403.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/4be9e2292ade4f8d8c3eae6f6765ac365a9eba74.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/a25f45/7291b4b36dfa21e666a765a51c01e777d40a5174.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/afw4f7/173cb00f20c52f35970c322dedf7bc11450b70c1.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/afw4f7/19123c99ec390011b87736827720d5e1e794bad2.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/afw4f7/2845a8409b1c07caa856d1bfbf42ed244b0de9c2.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/afw4f7/668856825e6d3b4e480005acf97723c7b1004ba3.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/afw4f7/a7d34d6d1dad765c7e444d3c3f63b18ca4742e9e.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/afw4f7/eb4bfbbeba4e803fef10ebad17427f32e306ae82.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/bc4a75/0763ce51664b522eb3ed2c5479e11f4ed91e871c.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/bc4a75/0fd4574e8dd585f4cb14c20f9966bf94f2139ea9.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/bc4a75/5c4aa70ce778897a8f9601621075c0f0c9abdc65.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/bc4a75/874032cb82216878366f02dd2d98e6c8047a1612.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/bc4a75/9ed4f5f7c0a9b8377e7652022430cbd5b1eddccf.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/bc4a75/a1826280426b6a76f0c871084146983b6f0faa9b.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/bc4a75/dd4d60acdda2a92253d4fc09cff248e9e0e3eb74.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/bc4a75/e74d875a66842a61c1667ec316b9d455e7e3a331.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/bc4a75/e83381f51c9fa832439c3a98e9d23c307db365a5.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/bc4a75/f656ec33b2faf9fa804c61d09102fc70e1b916d2.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c487ae/7b3b94c0e39bed9d432f379efa77ba9f54c81c6d.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c487ae/c1570fd31970f22abcca6f32d75c1906058c1535.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/cc0f0a/181fba1970041478bf4466ea3e16cb82178404d1.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/cc0f0a/1a9ad651245309194777d426823bbd4ad9aade7a.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/cc0f0a/1e52060759a535934176a5a981446066aad6b31f.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/cc0f0a/2f1d964151ff5269a6027371956ee3b4a4a23fe7.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/cc0f0a/3ee841b7513a315f4f5161893d1333386f0f1d21.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/cc0f0a/6b256544fb761a04ec863859b1fe5a5c84d096af.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/cc0f0a/9b967559ff2691dc30436766f53feea55447b348.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/cc0f0a/fa5104f9bd07fe52813d7e511c3cc87c4c1cf232.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/d0f69e/4d021e317ad660d19925651ead361fcaf474dc76.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/d0f69e/664972feaac1097f9365d73aac844c81fa927fa2.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e086e5/004258203c8bf167307b6ed79f765115d16a6357.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e086e5/2183d2e337eec311b7c2e06c2f9cec759913dba9.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e086e5/366e62d83ede9df9fdad86cf7040600916bb065a.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e086e5/3aa8f45d7e358655c39708e2656a2c2d97e7dfa6.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e086e5/4246616cd947040f64dc183b66e1f6c30b2d7fbb.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e086e5/552732aff853ed413ed7b5ff4a6202d11fd0c1a5.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e086e5/6726b79b0534d80f567c3e5fd7174962d411be95.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e086e5/933cad4e69415e2a2970832d2d60e2b854bca1b4.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e086e5/b0c554cfdddfdc0fe15923066b329868dd9e70c8.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/9ff50232e74195770418bcfb23c1508dfcef639a.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/0c9cee5afaadc35a08ce533448f02b50d6526eda.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/ff89c9/cd55d1d52c286ac6b342155dde8fcfa49c82ae4a.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/m6b1q3/895a5b0d06d892bc50351cfd2db426b31cfcc97f.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/oj04fd/52be6331dc0978990a8b806a9a4a84bf738a43e1.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/oj04fd/95cf4fdf26825900e91a30eaf6c2235516db79f9.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/oj04fd/b44aa294df6f0de62f11f6ae732087d92c90b448.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/oj04fd/f1c9efb4c8d1b5f7870c693bce2e6ca046dd768d.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/qt1vmo/485f10faf222cd48fea2ab3ee79c2d354e51ea33.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/qt1vmo/af4423575333947073fa3729f502ff0a0c6c2fbf.html",
-              "state": "default",
-              "viewport": "desktop"
-            }
-          ]
-        },
         {
           "engine": "engine-keyboard",
           "reason": "incomplete",
-          "pageViews": 9,
+          "pageViews": 8,
           "views": [
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/6cfa84/d343bc6a2877b62d80153453c3781debc33e0b1d.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
             {
               "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/0ec0e93e7f8ffca39e1eb58a4a8503f1bd4cb145.html",
               "state": "default",
@@ -7013,12 +6633,12 @@
       },
       "excluded": 33,
       "result": {
-        "generatedAt": "2026-12-22T09:46:05.142Z",
+        "generatedAt": "2026-12-22T17:19:43.110Z",
         "pages": 605,
         "correctPatternPages": 333,
         "expectedIssues": 272,
-        "matchedIssues": 243,
-        "recall": 0.893,
+        "matchedIssues": 242,
+        "recall": 0.89,
         "violation": {
           "total": 193,
           "truePositive": 193,
@@ -7026,11 +6646,11 @@
           "precision": 1
         },
         "findings": {
-          "total": 304,
+          "total": 289,
           "byTier": {
             "violation": 193,
-            "likely": 26,
-            "needs-review": 85
+            "likely": 21,
+            "needs-review": 75
           }
         },
         "precisionByTier": {
@@ -7042,18 +6662,18 @@
             "precision": 1
           },
           "likely": {
-            "total": 26,
-            "matched": 22,
+            "total": 21,
+            "matched": 21,
             "unmatched": 0,
-            "onCorrectPatternPages": 4,
-            "precision": 0.846
+            "onCorrectPatternPages": 0,
+            "precision": 1
           },
           "needs-review": {
-            "total": 85,
-            "matched": 64,
+            "total": 75,
+            "matched": 63,
             "unmatched": 0,
-            "onCorrectPatternPages": 21,
-            "precision": 0.753
+            "onCorrectPatternPages": 12,
+            "precision": 0.84
           }
         },
         "precisionBySc": {
@@ -7071,16 +6691,16 @@
           },
           "1.2.1": {
             "needs-review": {
-              "total": 19,
-              "matched": 8,
-              "precision": 0.421
+              "total": 10,
+              "matched": 6,
+              "precision": 0.6
             }
           },
           "1.2.2": {
             "likely": {
-              "total": 3,
-              "matched": 2,
-              "precision": 0.667
+              "total": 1,
+              "matched": 1,
+              "precision": 1
             },
             "needs-review": {
               "total": 3,
@@ -7090,23 +6710,23 @@
           },
           "1.2.3": {
             "needs-review": {
-              "total": 12,
-              "matched": 5,
-              "precision": 0.417
+              "total": 7,
+              "matched": 4,
+              "precision": 0.571
             }
           },
           "1.2.4": {
             "likely": {
-              "total": 3,
-              "matched": 2,
-              "precision": 0.667
+              "total": 1,
+              "matched": 1,
+              "precision": 1
             }
           },
           "1.2.5": {
             "needs-review": {
-              "total": 13,
-              "matched": 6,
-              "precision": 0.462
+              "total": 8,
+              "matched": 5,
+              "precision": 0.625
             }
           },
           "1.3.1": {
@@ -7142,9 +6762,9 @@
           },
           "1.4.2": {
             "likely": {
-              "total": 3,
+              "total": 2,
               "matched": 2,
-              "precision": 0.667
+              "precision": 1
             },
             "needs-review": {
               "total": 2,
@@ -7244,9 +6864,9 @@
           },
           "2.2.2": {
             "likely": {
-              "total": 3,
+              "total": 1,
               "matched": 1,
-              "precision": 0.333
+              "precision": 1
             }
           },
           "2.4.1": {
@@ -7308,9 +6928,9 @@
           },
           "2.5.4": {
             "needs-review": {
-              "total": 9,
+              "total": 7,
               "matched": 2,
-              "precision": 0.222
+              "precision": 0.286
             }
           },
           "3.1.1": {
@@ -7347,6 +6967,13 @@
               "precision": 1
             }
           },
+          "3.3.1": {
+            "needs-review": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            }
+          },
           "3.3.2": {
             "likely": {
               "total": 1,
@@ -7374,9 +7001,9 @@
         },
         "questionsPerPage": {
           "pages": 605,
-          "pagesWithQuestions": 225,
-          "questions": 338,
-          "mean": 0.559,
+          "pagesWithQuestions": 196,
+          "questions": 302,
+          "mean": 0.499,
           "max": 6,
           "maxPage": "act-rules/WAI/content-assets/wcag-act-rules/testcases/ffbc54/bd5c8ee943fe77cf5cd46ce0e810bd949b537050.html"
         },
@@ -7388,8 +7015,8 @@
         },
         "issueTypeRecall": {
           "expected": 272,
-          "matched": 243,
-          "recall": 0.893
+          "matched": 242,
+          "recall": 0.89
         },
         "byGroup": {
           "objective": {
@@ -7413,22 +7040,22 @@
                 "precision": 1
               },
               "likely": {
-                "total": 11,
+                "total": 9,
                 "matched": 9,
                 "unmatched": 0,
-                "onCorrectPatternPages": 2,
-                "precision": 0.818
+                "onCorrectPatternPages": 0,
+                "precision": 1
               },
               "needs-review": {
-                "total": 26,
+                "total": 24,
                 "matched": 17,
                 "unmatched": 0,
-                "onCorrectPatternPages": 9,
-                "precision": 0.654
+                "onCorrectPatternPages": 7,
+                "precision": 0.708
               }
             },
-            "correctPatternNoise": 11,
-            "correctPatternPagesWithNoise": 11,
+            "correctPatternNoise": 7,
+            "correctPatternPagesWithNoise": 7,
             "matchedByTier": {
               "violation": 175,
               "likely": 8,
@@ -7542,8 +7169,8 @@
             "pages": 194,
             "correctPatternPages": 114,
             "expectedIssues": 80,
-            "matchedIssues": 51,
-            "recall": 0.638,
+            "matchedIssues": 50,
+            "recall": 0.625,
             "violation": {
               "total": 1,
               "truePositive": 1,
@@ -7559,28 +7186,28 @@
                 "precision": 1
               },
               "likely": {
-                "total": 15,
-                "matched": 13,
+                "total": 12,
+                "matched": 12,
                 "unmatched": 0,
-                "onCorrectPatternPages": 2,
-                "precision": 0.867
+                "onCorrectPatternPages": 0,
+                "precision": 1
               },
               "needs-review": {
-                "total": 59,
-                "matched": 47,
+                "total": 51,
+                "matched": 46,
                 "unmatched": 0,
-                "onCorrectPatternPages": 12,
-                "precision": 0.797
+                "onCorrectPatternPages": 5,
+                "precision": 0.902
               }
             },
-            "correctPatternNoise": 14,
-            "correctPatternPagesWithNoise": 12,
+            "correctPatternNoise": 5,
+            "correctPatternPagesWithNoise": 4,
             "matchedByTier": {
               "violation": 1,
-              "likely": 12,
+              "likely": 11,
               "needs-review": 38
             },
-            "recallWithoutNeedsReview": 0.163,
+            "recallWithoutNeedsReview": 0.15,
             "bySc": {
               "1.1.1": {
                 "expected": 8,
@@ -7589,8 +7216,8 @@
               },
               "1.2.1": {
                 "expected": 6,
-                "matched": 4,
-                "recall": 0.667
+                "matched": 3,
+                "recall": 0.5
               },
               "1.2.2": {
                 "expected": 2,
@@ -7599,8 +7226,8 @@
               },
               "1.2.3": {
                 "expected": 4,
-                "matched": 2,
-                "recall": 0.5
+                "matched": 1,
+                "recall": 0.25
               },
               "1.2.5": {
                 "expected": 3,
@@ -7654,8 +7281,8 @@
               },
               "3.3.1": {
                 "expected": 5,
-                "matched": 0,
-                "recall": 0
+                "matched": 1,
+                "recall": 0.2
               },
               "4.1.2": {
                 "expected": 4,
@@ -7673,8 +7300,8 @@
           },
           "1.2.1": {
             "expected": 6,
-            "matched": 4,
-            "recall": 0.667
+            "matched": 3,
+            "recall": 0.5
           },
           "1.2.2": {
             "expected": 2,
@@ -7683,8 +7310,8 @@
           },
           "1.2.3": {
             "expected": 4,
-            "matched": 2,
-            "recall": 0.5
+            "matched": 1,
+            "recall": 0.25
           },
           "1.2.5": {
             "expected": 3,
@@ -7808,8 +7435,8 @@
           },
           "3.3.1": {
             "expected": 5,
-            "matched": 0,
-            "recall": 0
+            "matched": 1,
+            "recall": 0.2
           },
           "4.1.2": {
             "expected": 52,
@@ -7825,8 +7452,8 @@
           },
           "at": {
             "expected": 101,
-            "matched": 96,
-            "recall": 0.95
+            "matched": 94,
+            "recall": 0.931
           },
           "keyboard": {
             "expected": 10,
@@ -7835,8 +7462,8 @@
           },
           "states": {
             "expected": 5,
-            "matched": 0,
-            "recall": 0
+            "matched": 1,
+            "recall": 0.2
           },
           "static": {
             "expected": 52,
@@ -7855,8 +7482,9 @@
           }
         },
         "foundBy": {
-          "at": 54,
+          "at": 51,
           "keyboard": 7,
+          "states": 1,
           "static": 179,
           "visual": 13
         },
@@ -8437,6 +8065,18 @@
             "description": "Element with presentational children has no focusable content: Failed Example 2",
             "rules": [
               "static/nested-interactive"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/3bb6b76d2dd823e02cace7c6be2a7ebe535d1d97.html",
+            "id": "act-rules/36b590/failed-example-1",
+            "wcag": [
+              "3.3.1"
+            ],
+            "layer": "states",
+            "description": "Error message describes invalid form field value: Failed Example 1",
+            "rules": [
+              "states/error-names-no-field"
             ]
           },
           {
@@ -10030,18 +9670,6 @@
             ]
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c5a4ea/4b86a2baaa324f721a4bf646b87993be599b82a1.html",
-            "id": "act-rules/c5a4ea/failed-example-3",
-            "wcag": [
-              "1.2.3"
-            ],
-            "layer": "at",
-            "description": "Video element visual content has accessible alternative: Failed Example 3",
-            "rules": [
-              "at/media-alternative-missing"
-            ]
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/cae760/0a18c94e7b8bd8d0a54c14acbc56958918fcad2b.html",
             "id": "act-rules/cae760/failed-example-4",
             "wcag": [
@@ -10415,18 +10043,6 @@
             ]
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e7aa44/97850b2083474a9c7b9585c2a1cb16b85b370032.html",
-            "id": "act-rules/e7aa44/failed-example-1",
-            "wcag": [
-              "1.2.1"
-            ],
-            "layer": "at",
-            "description": "Audio element content has text alternative: Failed Example 1",
-            "rules": [
-              "at/media-alternative-missing"
-            ]
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e7aa44/ef13bb60f3547081df4e6e0e668ef5497644a734.html",
             "id": "act-rules/e7aa44/failed-example-2",
             "wcag": [
@@ -10495,7 +10111,6 @@
             "layer": "at",
             "description": "Video element auditory content has accessible alternative: Failed Example 2",
             "rules": [
-              "at/media-captions-missing",
               "static/video-caption"
             ]
           },
@@ -10826,15 +10441,6 @@
             "description": "Video element visual content has strict accessible alternative: Failed Example 3"
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/3bb6b76d2dd823e02cace7c6be2a7ebe535d1d97.html",
-            "id": "act-rules/36b590/failed-example-1",
-            "wcag": [
-              "3.3.1"
-            ],
-            "layer": "states",
-            "description": "Error message describes invalid form field value: Failed Example 1"
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/a51e05dc7b64d927ff25bc493bb0aa069c963d29.html",
             "id": "act-rules/36b590/failed-example-2",
             "wcag": [
@@ -11006,6 +10612,15 @@
             "description": "Video element visual content has accessible alternative: Failed Example 2"
           },
           {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c5a4ea/4b86a2baaa324f721a4bf646b87993be599b82a1.html",
+            "id": "act-rules/c5a4ea/failed-example-3",
+            "wcag": [
+              "1.2.3"
+            ],
+            "layer": "at",
+            "description": "Video element visual content has accessible alternative: Failed Example 3"
+          },
+          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c5a4ea/92f8362bf7b6778410dd0a0f660918794c85df27.html",
             "id": "act-rules/c5a4ea/failed-example-4",
             "wcag": [
@@ -11022,6 +10637,15 @@
             ],
             "layer": "ai",
             "description": "Form field label is descriptive: Failed Example 5"
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e7aa44/97850b2083474a9c7b9585c2a1cb16b85b370032.html",
+            "id": "act-rules/e7aa44/failed-example-1",
+            "wcag": [
+              "1.2.1"
+            ],
+            "layer": "at",
+            "description": "Audio element content has text alternative: Failed Example 1"
           },
           {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/e5b8fa7ab66409e7b52b335a8b6aebe11fd78635.html",
@@ -11088,18 +10712,6 @@
             "tier": "needs-review"
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/1ec09b/91f5189004dff8c702eefb7214486bd18868fee1.html",
-            "ruleId": "at/media-alternative-missing",
-            "selector": "body > video",
-            "tier": "needs-review"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/7677a9/0c6bdb9bd6aa5ccc33b456cd8ca3ad6407ae7f2e.html",
-            "ruleId": "at/motion-actuation",
-            "selector": "html",
-            "tier": "needs-review"
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/7677a9/2cad7ce1a800c77cfe9cf5798f4fe842d01c8ac5.html",
             "ruleId": "at/motion-actuation",
             "selector": "html",
@@ -11124,21 +10736,9 @@
             "tier": "needs-review"
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80f0bf/e4d78b5074773ab0cbd8c72732e948c4608f5c9d.html",
-            "ruleId": "at/audio-autoplay-no-control",
-            "selector": "body > video",
-            "tier": "likely"
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/afw4f7/eb4bfbbeba4e803fef10ebad17427f32e306ae82.html",
             "ruleId": "static/color-contrast",
             "selector": "body > button",
-            "tier": "needs-review"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c249d5/0c6bdb9bd6aa5ccc33b456cd8ca3ad6407ae7f2e.html",
-            "ruleId": "at/motion-actuation",
-            "selector": "html",
             "tier": "needs-review"
           },
           {
@@ -11154,12 +10754,6 @@
             "tier": "needs-review"
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c3232f/481e55b81376491b363aab5c622e58fe6b63bace.html",
-            "ruleId": "at/media-alternative-missing",
-            "selector": "body > video",
-            "tier": "needs-review"
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c3232f/634bb07611c5d126e49caf4bfce8b6d50c872fce.html",
             "ruleId": "at/media-alternative-missing",
             "selector": "body > audio",
@@ -11167,12 +10761,6 @@
           },
           {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c3232f/634bb07611c5d126e49caf4bfce8b6d50c872fce.html",
-            "ruleId": "at/media-alternative-missing",
-            "selector": "body > video",
-            "tier": "needs-review"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c3232f/ce350e33e78f587703aa35b78fa319b9efe9291d.html",
             "ruleId": "at/media-alternative-missing",
             "selector": "body > video",
             "tier": "needs-review"
@@ -11184,604 +10772,37 @@
             "tier": "needs-review"
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c5a4ea/91f5189004dff8c702eefb7214486bd18868fee1.html",
-            "ruleId": "at/media-alternative-missing",
-            "selector": "body > video",
-            "tier": "needs-review"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e7aa44/85c98d1402dbc9c68ace2fbf5f063d145b8e5bd7.html",
-            "ruleId": "at/media-alternative-missing",
-            "selector": "body > audio",
-            "tier": "needs-review"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e7aa44/dedfb667190bd564527247550565cdea8ccefd3f.html",
-            "ruleId": "at/media-alternative-missing",
-            "selector": "body > audio",
-            "tier": "needs-review"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e7aa44/fae177d6e342bce9e0b7ea3dad353d4253bd4e67.html",
-            "ruleId": "at/media-alternative-missing",
-            "selector": "body > audio",
-            "tier": "needs-review"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/eac66b/47dd719ce35a9aef8dddd58fc3b1c08956d92889.html",
-            "ruleId": "at/media-captions-missing",
-            "selector": "body > video",
-            "tier": "likely"
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/eac66b/47dd719ce35a9aef8dddd58fc3b1c08956d92889.html",
             "ruleId": "static/video-caption",
             "selector": "body > video",
             "tier": "needs-review"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/efbfc7/9f538bf383d5cffaacb52ef47102b7b00ac9b5f4.html",
-            "ruleId": "visual/motion-without-pause",
-            "selector": "#target",
-            "tier": "likely"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/efbfc7/a17f7d747d85f4a7e1f071b6278e7234e445ac13.html",
-            "ruleId": "visual/motion-without-pause",
-            "selector": "#target",
-            "tier": "likely"
           }
         ],
-        "correctPatternPagesWithNoise": 23,
-        "outsideScope": 544,
+        "correctPatternPagesWithNoise": 11,
+        "outsideScope": 513,
         "gaps": {
           "scans": 605,
-          "scansPartial": 111,
+          "scansPartial": 7,
           "pageViews": 612,
-          "pageViewsWithGap": 111,
-          "pageViewsPartial": 111,
+          "pageViewsWithGap": 7,
+          "pageViewsPartial": 7,
           "partialByReason": {
-            "incomplete": 111
+            "incomplete": 7
           },
           "partialByEngine": {
-            "engine-at": 103,
-            "engine-keyboard": 8
+            "engine-keyboard": 7
           },
-          "pageViewsPartialRuleOnly": 103,
+          "pageViewsPartialRuleOnly": 0,
+          "pageViewsTooLittleText": 103,
+          "tooLittleTextByRule": {
+            "at/page-language-mismatch": 103
+          },
           "entries": [
-            {
-              "engine": "engine-at",
-              "reason": "incomplete",
-              "ruleId": "at/page-language-mismatch",
-              "pageViews": 103,
-              "views": [
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/0va7u6/45041ac39ebf8f9d8ff642ea0bb56e947f0ac76e.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/0va7u6/48f02a3a361b09761b70fe85571ce0fe55b62e18.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/0va7u6/6a7f199a37309ccab08941b0bc64e182770c29ac.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/0va7u6/74e69f0f02fd050e3b3bde3d1e81ca7fbc04670a.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/23a2a8/32bfac8a98cc212aa7bf9151bf40f665a7f51696.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/23a2a8/38cc6a87fcc81fcc2248f0cd74ca48396b7aa432.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/23a2a8/feb06eece7b158ab66a25bfa2c47a196309f0d93.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/2ee8b8/02f6608c4242efccba3ceeb8b73cc6b1255e362d.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/2ee8b8/20a5e321fc6a5cb2bfcd520acb8cda21e6925254.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/2ee8b8/2d84f4a814eeb0765868126ab9ff8ce678101e01.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/2ee8b8/326f6768ecbf60ca31149e65ab2853c138095fd7.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/2ee8b8/48561a6e709e2f866c9d365f930c7055d620549f.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/2ee8b8/4ee91039726503da19c9bc58e08e800464d94d82.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/2ee8b8/5fccc3aa980834bf0889dbd79fba656eeb208fe4.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/2ee8b8/710e48ef6593478abfd4a367b0b3668c5f410092.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/2ee8b8/717b92a7cf27de3490f81971e714dfb39a1656a5.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/2ee8b8/76f13f1f281ce75a9ec30edf1729462ac3e0ac57.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/2ee8b8/79af5d3e531aecd27961f0b9ed260d95f39440c0.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/2ee8b8/8303bfbcf99b4b105928ee3ccd2bb90225cd5361.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/2ee8b8/b6d8143aab885efb58369d4b86b2e32be5a66cfb.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/2ee8b8/c9b81bf076633f3d7c2c52b75e11ca89f921bf29.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/2ee8b8/d2054fb7aaf3f6f34ec2b146add8e3cfce3409ff.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/2ee8b8/d2e93952838fd20d2dc7ef7a430b8fe960bf3391.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/2ee8b8/dd8d7419bca332d96b15ca14b9ba46e5233ab676.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/2ee8b8/efa9543339cdad5412c7719b266a633a29ce149e.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/2ee8b8/f5c9811c984987443476760a1c5b91b1067f7e19.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/2ee8b8/f88ac89cc14d59302666047a0da91bbc51d27bb2.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/307n5z/3798f2c4c821019fe59bbcc671d46b4e9d2c9d50.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/307n5z/7bfb3a2d5783ade108f4f9fee10597a2343f8665.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/307n5z/ccaf2315b5268a447dff07aad635b3ad27aabaf8.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/36b590/ddcd6a3065a711139251df4ab4777ae096856c58.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/36b590/e76345ab4164567a24c0dc9dece56cee1794dc0c.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/59796f/8c29bcb24ac0f448846a2ffdad4c9693d5aef8c6.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/59796f/b413c09531b239e27bcf79cb57302b429ef59fe6.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/6cfa84/2dcf10cb4314dd7964dd38c2afe7d399bfcbcfac.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/73f2c2/130d7f761a6a43b896b2f1d0ded311da6a7aebf1.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/73f2c2/2512c24c9a793fa8a30958e203090f955a3fc262.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/73f2c2/2ed049a75aaa549c0ba477c5048f7f2bb34cb160.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/73f2c2/3d79434f382323a20bc7dda8cd01e8d084a3c3bf.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/73f2c2/512d17179ce05f1d10bccf46b7e294864bfa308d.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/73f2c2/55ce632e85a0243abf196c59242b2af699e5c0d4.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/73f2c2/7f282d49777b1261a3907ca35c6549b2210b18df.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/73f2c2/81de203102fe8bf98e7f95aa9959374c1f6a3d3b.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/73f2c2/92214e0008b9b2e7bd98d991d27c09bb33d4c92c.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/73f2c2/9a55c66417d240eec2078684cd95c37cd35660ec.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/73f2c2/eabc191efa65e6613739042a0ae21937cda02428.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/73f2c2/efcd5df49b39506dac34a310f4b8bc0df71716d3.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/73f2c2/ff150593870cd4c1228d5eb69e2e0bc205e09727.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/80af7b/4b93a866e14ad4c9ed8efa13c080a1e05350fa2f.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/80af7b/fb76f71a94bf95f5cfef22f3db6655e7b0a57b0c.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/80f0bf/29ea904ef03f14401a7b43a5ffc9b30271697bc7.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/8fc3b6/1b172036f8e219ef9b6f591d7f5df26e4ba11327.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/97a4e1/5bfdf45a98f7d2f0e93a700f7ce0fe5f723bf0f7.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/97a4e1/a4cc71b0434f71f4ea0069c409f73e0207dfb403.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/9bd38c/4be9e2292ade4f8d8c3eae6f6765ac365a9eba74.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/a25f45/7291b4b36dfa21e666a765a51c01e777d40a5174.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/afw4f7/173cb00f20c52f35970c322dedf7bc11450b70c1.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/afw4f7/19123c99ec390011b87736827720d5e1e794bad2.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/afw4f7/2845a8409b1c07caa856d1bfbf42ed244b0de9c2.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/afw4f7/668856825e6d3b4e480005acf97723c7b1004ba3.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/afw4f7/a7d34d6d1dad765c7e444d3c3f63b18ca4742e9e.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/afw4f7/eb4bfbbeba4e803fef10ebad17427f32e306ae82.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/bc4a75/0763ce51664b522eb3ed2c5479e11f4ed91e871c.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/bc4a75/0fd4574e8dd585f4cb14c20f9966bf94f2139ea9.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/bc4a75/5c4aa70ce778897a8f9601621075c0f0c9abdc65.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/bc4a75/874032cb82216878366f02dd2d98e6c8047a1612.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/bc4a75/9ed4f5f7c0a9b8377e7652022430cbd5b1eddccf.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/bc4a75/a1826280426b6a76f0c871084146983b6f0faa9b.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/bc4a75/dd4d60acdda2a92253d4fc09cff248e9e0e3eb74.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/bc4a75/e74d875a66842a61c1667ec316b9d455e7e3a331.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/bc4a75/e83381f51c9fa832439c3a98e9d23c307db365a5.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/bc4a75/f656ec33b2faf9fa804c61d09102fc70e1b916d2.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/c487ae/7b3b94c0e39bed9d432f379efa77ba9f54c81c6d.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/c487ae/c1570fd31970f22abcca6f32d75c1906058c1535.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/cc0f0a/181fba1970041478bf4466ea3e16cb82178404d1.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/cc0f0a/1a9ad651245309194777d426823bbd4ad9aade7a.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/cc0f0a/1e52060759a535934176a5a981446066aad6b31f.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/cc0f0a/2f1d964151ff5269a6027371956ee3b4a4a23fe7.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/cc0f0a/3ee841b7513a315f4f5161893d1333386f0f1d21.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/cc0f0a/6b256544fb761a04ec863859b1fe5a5c84d096af.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/cc0f0a/9b967559ff2691dc30436766f53feea55447b348.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/cc0f0a/fa5104f9bd07fe52813d7e511c3cc87c4c1cf232.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/d0f69e/4d021e317ad660d19925651ead361fcaf474dc76.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/d0f69e/664972feaac1097f9365d73aac844c81fa927fa2.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/e086e5/004258203c8bf167307b6ed79f765115d16a6357.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/e086e5/2183d2e337eec311b7c2e06c2f9cec759913dba9.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/e086e5/366e62d83ede9df9fdad86cf7040600916bb065a.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/e086e5/3aa8f45d7e358655c39708e2656a2c2d97e7dfa6.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/e086e5/4246616cd947040f64dc183b66e1f6c30b2d7fbb.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/e086e5/552732aff853ed413ed7b5ff4a6202d11fd0c1a5.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/e086e5/6726b79b0534d80f567c3e5fd7174962d411be95.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/e086e5/933cad4e69415e2a2970832d2d60e2b854bca1b4.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/e086e5/b0c554cfdddfdc0fe15923066b329868dd9e70c8.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/e88epe/9ff50232e74195770418bcfb23c1508dfcef639a.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/fd3a94/0c9cee5afaadc35a08ce533448f02b50d6526eda.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/ff89c9/cd55d1d52c286ac6b342155dde8fcfa49c82ae4a.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/m6b1q3/895a5b0d06d892bc50351cfd2db426b31cfcc97f.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/oj04fd/52be6331dc0978990a8b806a9a4a84bf738a43e1.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/oj04fd/95cf4fdf26825900e91a30eaf6c2235516db79f9.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/oj04fd/b44aa294df6f0de62f11f6ae732087d92c90b448.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/oj04fd/f1c9efb4c8d1b5f7870c693bce2e6ca046dd768d.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/qt1vmo/485f10faf222cd48fea2ab3ee79c2d354e51ea33.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/qt1vmo/af4423575333947073fa3729f502ff0a0c6c2fbf.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                }
-              ]
-            },
             {
               "engine": "engine-keyboard",
               "reason": "incomplete",
-              "pageViews": 8,
+              "pageViews": 7,
               "views": [
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/6cfa84/d343bc6a2877b62d80153453c3781debc33e0b1d.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
                 {
                   "page": "WAI/content-assets/wcag-act-rules/testcases/80af7b/0ec0e93e7f8ffca39e1eb58a4a8503f1bd4cb145.html",
                   "state": "default",
@@ -11838,12 +10859,12 @@
       },
       "excluded": 61,
       "result": {
-        "generatedAt": "2026-12-22T09:46:05.142Z",
+        "generatedAt": "2026-12-22T17:19:43.110Z",
         "pages": 78,
         "correctPatternPages": 0,
         "expectedIssues": 81,
-        "matchedIssues": 74,
-        "recall": 0.914,
+        "matchedIssues": 75,
+        "recall": 0.926,
         "violation": {
           "total": 34,
           "truePositive": 34,
@@ -11851,11 +10872,11 @@
           "precision": 1
         },
         "findings": {
-          "total": 102,
+          "total": 96,
           "byTier": {
             "violation": 34,
-            "likely": 30,
-            "needs-review": 38
+            "likely": 29,
+            "needs-review": 33
           }
         },
         "precisionByTier": {
@@ -11867,18 +10888,18 @@
             "precision": 1
           },
           "likely": {
-            "total": 30,
+            "total": 29,
             "matched": 27,
-            "unmatched": 3,
+            "unmatched": 2,
             "onCorrectPatternPages": 0,
-            "precision": 0.9
+            "precision": 0.931
           },
           "needs-review": {
-            "total": 38,
-            "matched": 34,
-            "unmatched": 4,
+            "total": 33,
+            "matched": 32,
+            "unmatched": 1,
             "onCorrectPatternPages": 0,
-            "precision": 0.895
+            "precision": 0.97
           }
         },
         "precisionBySc": {
@@ -11946,9 +10967,9 @@
               "precision": 1
             },
             "needs-review": {
-              "total": 7,
-              "matched": 6,
-              "precision": 0.857
+              "total": 4,
+              "matched": 4,
+              "precision": 1
             }
           },
           "1.3.2": {
@@ -12079,13 +11100,13 @@
           },
           "2.4.3": {
             "likely": {
-              "total": 2,
+              "total": 1,
               "matched": 1,
-              "precision": 0.5
+              "precision": 1
             },
             "needs-review": {
-              "total": 6,
-              "matched": 6,
+              "total": 5,
+              "matched": 5,
               "precision": 1
             }
           },
@@ -12120,9 +11141,9 @@
               "precision": 1
             },
             "needs-review": {
-              "total": 3,
+              "total": 1,
               "matched": 1,
-              "precision": 0.333
+              "precision": 1
             }
           },
           "2.5.8": {
@@ -12168,6 +11189,11 @@
               "total": 2,
               "matched": 2,
               "precision": 1
+            },
+            "needs-review": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
             }
           },
           "3.3.2": {
@@ -12197,11 +11223,11 @@
         },
         "questionsPerPage": {
           "pages": 78,
-          "pagesWithQuestions": 32,
-          "questions": 44,
-          "mean": 0.564,
+          "pagesWithQuestions": 31,
+          "questions": 38,
+          "mean": 0.487,
           "max": 3,
-          "maxPage": "alphagov/tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html"
+          "maxPage": "alphagov/tests/keyboard-access-lightbox-focus-is-not-moved-immediately-to-lightbox.html"
         },
         "instanceRecall": {
           "expected": 0,
@@ -12211,8 +11237,8 @@
         },
         "issueTypeRecall": {
           "expected": 81,
-          "matched": 74,
-          "recall": 0.914
+          "matched": 75,
+          "recall": 0.926
         },
         "bySc": {
           "1.1.1": {
@@ -12347,8 +11373,8 @@
           },
           "3.3.1": {
             "expected": 2,
-            "matched": 1,
-            "recall": 0.5
+            "matched": 2,
+            "recall": 1
           },
           "3.3.2": {
             "expected": 6,
@@ -12384,8 +11410,8 @@
           },
           "states": {
             "expected": 2,
-            "matched": 1,
-            "recall": 0.5
+            "matched": 2,
+            "recall": 1
           },
           "static": {
             "expected": 22,
@@ -12401,7 +11427,7 @@
         "foundBy": {
           "at": 26,
           "keyboard": 11,
-          "states": 3,
+          "states": 4,
           "static": 28,
           "visual": 8,
           "voice": 1,
@@ -12694,6 +11720,18 @@
             ]
           },
           {
+            "page": "alphagov/tests/forms-errors-are-not-identified.html",
+            "id": "alphagov/forms-errors-are-not-identified",
+            "wcag": [
+              "3.3.1"
+            ],
+            "layer": "states",
+            "description": "Forms: Errors are not identified",
+            "rules": [
+              "states/error-names-no-field"
+            ]
+          },
+          {
             "page": "alphagov/tests/forms-errors-identified-by-colour-only.html",
             "id": "alphagov/forms-errors-identified-by-colour-only",
             "wcag": [
@@ -12773,8 +11811,7 @@
             "layer": "at",
             "description": "Forms: Group of check boxes not enclosed in a fieldset",
             "rules": [
-              "at/group-not-labelled",
-              "at/heading-outline"
+              "at/group-not-labelled"
             ]
           },
           {
@@ -12786,8 +11823,7 @@
             "layer": "at",
             "description": "Forms: Group of radio buttons not enclosed in a fieldset",
             "rules": [
-              "at/group-not-labelled",
-              "at/heading-outline"
+              "at/group-not-labelled"
             ]
           },
           {
@@ -13076,8 +12112,7 @@
             "description": "Keyboard Access: Lightbox - focus is not retained within the lightbox",
             "rules": [
               "keyboard/focus-not-returned",
-              "keyboard/overlay-focus-not-contained",
-              "keyboard/overlay-focus-not-moved"
+              "keyboard/overlay-focus-not-contained"
             ]
           },
           {
@@ -13380,15 +12415,6 @@
             "description": "Forms: Error messages - no suggestion for corrections given, e.g. required format"
           },
           {
-            "page": "alphagov/tests/forms-errors-are-not-identified.html",
-            "id": "alphagov/forms-errors-are-not-identified",
-            "wcag": [
-              "3.3.1"
-            ],
-            "layer": "states",
-            "description": "Forms: Errors are not identified"
-          },
-          {
             "page": "alphagov/tests/images-image-that-conveys-information-has-an-empty-alt-attribute.html",
             "id": "alphagov/images-image-that-conveys-information-has-an-empty-alt-attribute",
             "wcag": [
@@ -13428,28 +12454,6 @@
         "falsePositives": [],
         "unmatchedFindings": [
           {
-            "page": "alphagov/tests/content-content-identified-by-location.html",
-            "ruleId": "keyboard/focus-order-backward",
-            "selector": "body > main > a:nth-of-type(2)",
-            "tier": "likely",
-            "wcag": [
-              "2.4.3"
-            ],
-            "state": "default",
-            "message": "Tab moves from \"Taylor Swift\" to \"Ed Sheeran\", to its left on the same row, against the reading order. `body > main > a:nth-of-type(1)` has `float: right`, which takes it out of the normal flow. Keyboard-only and switch users lose their place, and screen magnifier users have to search for focus."
-          },
-          {
-            "page": "alphagov/tests/content-content-is-not-in-correct-reading-order-in-source-code.html",
-            "ruleId": "at/heading-outline",
-            "selector": "body > main > div > h4",
-            "tier": "needs-review",
-            "wcag": [
-              "1.3.1"
-            ],
-            "state": "default",
-            "message": "Heading navigation reveals a problem in this page's outline: h4 \"3-Step Skin Care\" comes straight after h1 \"Content is not in correct reading order…\", with no h2 between. Screen reader users who skim by heading, and anyone scanning the page, rely on headings to say what each section is about and how sections nest."
-          },
-          {
             "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
             "ruleId": "at/autocomplete-missing",
             "selector": "body > main > form > label:nth-of-type(2) > input",
@@ -13472,28 +12476,6 @@
             "message": "The field \"Claimant's date of birth\" asks for personal data (bday) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
           },
           {
-            "page": "alphagov/tests/frames-iframe-is-missing-a-title-attribute.html",
-            "ruleId": "keyboard/focus-not-visible",
-            "selector": "body > main > iframe",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.7"
-            ],
-            "state": "default",
-            "message": "Nothing changes on the box of `body > main > iframe` when keyboard focus moves into it. The frame's own page draws any focus indicator, and Clear A11Y cannot see inside it."
-          },
-          {
-            "page": "alphagov/tests/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe.html",
-            "ruleId": "keyboard/focus-not-visible",
-            "selector": "body > main > iframe",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.7"
-            ],
-            "state": "default",
-            "message": "Nothing changes on the box of \"Facebook\" when keyboard focus moves into it. The frame's own page draws any focus indicator, and Clear A11Y cannot see inside it."
-          },
-          {
             "page": "alphagov/tests/images-image-with-partial-text-alternative.html",
             "ruleId": "visual/reflow-two-dimensional",
             "selector": "body > main > img",
@@ -13507,7 +12489,7 @@
         ],
         "correctPatternNoise": [],
         "correctPatternPagesWithNoise": 0,
-        "outsideScope": 24,
+        "outsideScope": 23,
         "gaps": {
           "scans": 78,
           "scansPartial": 1,
@@ -13521,6 +12503,8 @@
             "engine-keyboard": 1
           },
           "pageViewsPartialRuleOnly": 0,
+          "pageViewsTooLittleText": 0,
+          "tooLittleTextByRule": {},
           "entries": [
             {
               "engine": "engine-keyboard",
@@ -13540,6 +12524,398 @@
     },
     {
       "source": {
+        "id": "govuk-patterns",
+        "name": "GOV.UK Design System patterns (input purpose)",
+        "url": "https://design-system.service.gov.uk/",
+        "issueList": "https://design-system.service.gov.uk/patterns/",
+        "license": "MIT (code) and Open Government Licence v3.0 (content)",
+        "licenseFile": "LICENSE.md",
+        "version": "design-system.service.gov.uk example pages (GOV.UK Frontend 6.6.0), templates at alphagov/govuk-design-system@eab0d72f61b8372f19483fc48ae626f2645c8b9e",
+        "retrieved": "2026-12-22",
+        "siteDir": "site",
+        "method": "GOV.UK's guidance for its name, address, date of birth, email and phone patterns gives the autocomplete token for each field (answer-key.json). GOV.UK's own example pages are the passing pages; copies with those tokens removed or set to another purpose (barriers.json) are the barrier pages, one expected 1.3.5 issue per changed field. Pages are scored on 1.3.5 only, because the guidance makes no other claim."
+      },
+      "excluded": 0,
+      "result": {
+        "generatedAt": "2026-12-22T17:19:43.110Z",
+        "pages": 19,
+        "correctPatternPages": 7,
+        "expectedIssues": 19,
+        "matchedIssues": 16,
+        "recall": 0.842,
+        "violation": {
+          "total": 0,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "precision": null
+        },
+        "findings": {
+          "total": 19,
+          "byTier": {
+            "violation": 0,
+            "likely": 19,
+            "needs-review": 0
+          }
+        },
+        "precisionByTier": {
+          "violation": {
+            "total": 0,
+            "matched": 0,
+            "unmatched": 0,
+            "onCorrectPatternPages": 0,
+            "precision": null
+          },
+          "likely": {
+            "total": 19,
+            "matched": 16,
+            "unmatched": 2,
+            "onCorrectPatternPages": 1,
+            "precision": 0.842
+          },
+          "needs-review": {
+            "total": 0,
+            "matched": 0,
+            "unmatched": 0,
+            "onCorrectPatternPages": 0,
+            "precision": null
+          }
+        },
+        "precisionBySc": {
+          "1.3.5": {
+            "likely": {
+              "total": 19,
+              "matched": 16,
+              "precision": 0.842
+            }
+          }
+        },
+        "questionsPerPage": {
+          "pages": 19,
+          "pagesWithQuestions": 6,
+          "questions": 6,
+          "mean": 0.316,
+          "max": 1,
+          "maxPage": "govuk-patterns/components/date-input/date-of-birth/index.html"
+        },
+        "instanceRecall": {
+          "expected": 19,
+          "matched": 16,
+          "recall": 0.842,
+          "pageLevel": 0
+        },
+        "issueTypeRecall": {
+          "expected": 12,
+          "matched": 9,
+          "recall": 0.75
+        },
+        "recallByKind": {
+          "1.3.5": {
+            "missing": {
+              "expected": 12,
+              "matched": 12,
+              "recall": 1
+            },
+            "wrong": {
+              "expected": 7,
+              "matched": 4,
+              "recall": 0.571
+            }
+          }
+        },
+        "bySc": {
+          "1.3.5": {
+            "expected": 19,
+            "matched": 16,
+            "recall": 0.842
+          }
+        },
+        "byLayer": {
+          "at": {
+            "expected": 19,
+            "matched": 16,
+            "recall": 0.842
+          }
+        },
+        "foundBy": {
+          "at": 16
+        },
+        "matched": [
+          {
+            "page": "govuk-patterns/token-removed/components/date-input/date-of-birth/index.html",
+            "id": "govuk-patterns/token-removed-components-date-input-date-of-birth/dob-day",
+            "wcag": [
+              "1.3.5"
+            ],
+            "layer": "at",
+            "description": "Date input: date of birth, \"Day\": GOV.UK's guidance gives autocomplete=\"bday-day\" (\"To do this, set the autocomplete attribute on the 3 fields to bday-day, bday-month and bday-year.\"); this copy has no autocomplete attribute.",
+            "rules": [
+              "at/autocomplete-missing"
+            ]
+          },
+          {
+            "page": "govuk-patterns/token-removed/components/date-input/date-of-birth/index.html",
+            "id": "govuk-patterns/token-removed-components-date-input-date-of-birth/dob-month",
+            "wcag": [
+              "1.3.5"
+            ],
+            "layer": "at",
+            "description": "Date input: date of birth, \"Month\": GOV.UK's guidance gives autocomplete=\"bday-month\" (\"To do this, set the autocomplete attribute on the 3 fields to bday-day, bday-month and bday-year.\"); this copy has no autocomplete attribute.",
+            "rules": [
+              "at/autocomplete-missing"
+            ]
+          },
+          {
+            "page": "govuk-patterns/token-removed/components/date-input/date-of-birth/index.html",
+            "id": "govuk-patterns/token-removed-components-date-input-date-of-birth/dob-year",
+            "wcag": [
+              "1.3.5"
+            ],
+            "layer": "at",
+            "description": "Date input: date of birth, \"Year\": GOV.UK's guidance gives autocomplete=\"bday-year\" (\"To do this, set the autocomplete attribute on the 3 fields to bday-day, bday-month and bday-year.\"); this copy has no autocomplete attribute.",
+            "rules": [
+              "at/autocomplete-missing"
+            ]
+          },
+          {
+            "page": "govuk-patterns/token-removed/patterns/addresses/multiple/index.html",
+            "id": "govuk-patterns/token-removed-patterns-addresses-multiple/address-line-1",
+            "wcag": [
+              "1.3.5"
+            ],
+            "layer": "at",
+            "description": "Addresses: multiple text inputs, \"Address line 1\": GOV.UK's guidance gives autocomplete=\"address-line1\" (\"Use the autocomplete attribute on each individual address field to help users enter their address more quickly. (The tokens are the ones in the pattern's published example.)\"); this copy has no autocomplete attribute.",
+            "rules": [
+              "at/autocomplete-missing"
+            ]
+          },
+          {
+            "page": "govuk-patterns/token-removed/patterns/addresses/multiple/index.html",
+            "id": "govuk-patterns/token-removed-patterns-addresses-multiple/address-line-2",
+            "wcag": [
+              "1.3.5"
+            ],
+            "layer": "at",
+            "description": "Addresses: multiple text inputs, \"Address line 2 (optional)\": GOV.UK's guidance gives autocomplete=\"address-line2\" (\"Use the autocomplete attribute on each individual address field to help users enter their address more quickly. (The tokens are the ones in the pattern's published example.)\"); this copy has no autocomplete attribute.",
+            "rules": [
+              "at/autocomplete-missing"
+            ]
+          },
+          {
+            "page": "govuk-patterns/token-removed/patterns/addresses/multiple/index.html",
+            "id": "govuk-patterns/token-removed-patterns-addresses-multiple/address-town",
+            "wcag": [
+              "1.3.5"
+            ],
+            "layer": "at",
+            "description": "Addresses: multiple text inputs, \"Town or city\": GOV.UK's guidance gives autocomplete=\"address-level2\" (\"Use the autocomplete attribute on each individual address field to help users enter their address more quickly. (The tokens are the ones in the pattern's published example.)\"); this copy has no autocomplete attribute.",
+            "rules": [
+              "at/autocomplete-missing"
+            ]
+          },
+          {
+            "page": "govuk-patterns/token-removed/patterns/addresses/multiple/index.html",
+            "id": "govuk-patterns/token-removed-patterns-addresses-multiple/address-postcode",
+            "wcag": [
+              "1.3.5"
+            ],
+            "layer": "at",
+            "description": "Addresses: multiple text inputs, \"Postcode\": GOV.UK's guidance gives autocomplete=\"postal-code\" (\"Use the autocomplete attribute on each individual address field to help users enter their address more quickly. (The tokens are the ones in the pattern's published example.)\"); this copy has no autocomplete attribute.",
+            "rules": [
+              "at/autocomplete-missing"
+            ]
+          },
+          {
+            "page": "govuk-patterns/token-removed/patterns/addresses/textarea/index.html",
+            "id": "govuk-patterns/token-removed-patterns-addresses-textarea/address",
+            "wcag": [
+              "1.3.5"
+            ],
+            "layer": "at",
+            "description": "Addresses: textarea, \"What is your address?\": GOV.UK's guidance gives autocomplete=\"street-address\" (\"To do this, set the autocomplete attribute to street-address as shown in the HTML and Nunjucks tabs in the textarea example above.\"); this copy has no autocomplete attribute.",
+            "rules": [
+              "at/autocomplete-missing"
+            ]
+          },
+          {
+            "page": "govuk-patterns/token-removed/patterns/email-addresses/default/index.html",
+            "id": "govuk-patterns/token-removed-patterns-email-addresses-default/email",
+            "wcag": [
+              "1.3.5"
+            ],
+            "layer": "at",
+            "description": "Email addresses, \"Email address\": GOV.UK's guidance gives autocomplete=\"email\" (\"You should also set the autocomplete attribute to email.\"); this copy has no autocomplete attribute.",
+            "rules": [
+              "at/autocomplete-missing"
+            ]
+          },
+          {
+            "page": "govuk-patterns/token-removed/patterns/names/default/index.html",
+            "id": "govuk-patterns/token-removed-patterns-names-default/full-name",
+            "wcag": [
+              "1.3.5"
+            ],
+            "layer": "at",
+            "description": "Names, \"Full name\": GOV.UK's guidance gives autocomplete=\"name\" (\"If you are asking for a user's full name in a single field, set the autocomplete attribute to name.\"); this copy has no autocomplete attribute.",
+            "rules": [
+              "at/autocomplete-missing"
+            ]
+          },
+          {
+            "page": "govuk-patterns/token-removed/patterns/phone-numbers/default/index.html",
+            "id": "govuk-patterns/token-removed-patterns-phone-numbers-default/phone-number",
+            "wcag": [
+              "1.3.5"
+            ],
+            "layer": "at",
+            "description": "Phone numbers, \"UK phone number\": GOV.UK's guidance gives autocomplete=\"tel\" (\"To do this, set the autocomplete attribute to tel, as shown in the HTML and Nunjucks tabs in the examples on this page.\"); this copy has no autocomplete attribute.",
+            "rules": [
+              "at/autocomplete-missing"
+            ]
+          },
+          {
+            "page": "govuk-patterns/token-removed/patterns/phone-numbers/international/index.html",
+            "id": "govuk-patterns/token-removed-patterns-phone-numbers-international/phone-number",
+            "wcag": [
+              "1.3.5"
+            ],
+            "layer": "at",
+            "description": "Phone numbers: international, \"Phone number\": GOV.UK's guidance gives autocomplete=\"tel\" (\"To do this, set the autocomplete attribute to tel, as shown in the HTML and Nunjucks tabs in the examples on this page.\"); this copy has no autocomplete attribute.",
+            "rules": [
+              "at/autocomplete-missing"
+            ]
+          },
+          {
+            "page": "govuk-patterns/token-wrong/components/date-input/date-of-birth/index.html",
+            "id": "govuk-patterns/token-wrong-components-date-input-date-of-birth/dob-day",
+            "wcag": [
+              "1.3.5"
+            ],
+            "layer": "at",
+            "description": "Date input: date of birth, \"Day\": GOV.UK's guidance gives autocomplete=\"bday-day\" (\"To do this, set the autocomplete attribute on the 3 fields to bday-day, bday-month and bday-year.\"); this copy has autocomplete=\"bday-month\". The day and month tokens are swapped, so each field names the other's purpose.",
+            "rules": [
+              "at/autocomplete-wrong-purpose"
+            ]
+          },
+          {
+            "page": "govuk-patterns/token-wrong/components/date-input/date-of-birth/index.html",
+            "id": "govuk-patterns/token-wrong-components-date-input-date-of-birth/dob-month",
+            "wcag": [
+              "1.3.5"
+            ],
+            "layer": "at",
+            "description": "Date input: date of birth, \"Month\": GOV.UK's guidance gives autocomplete=\"bday-month\" (\"To do this, set the autocomplete attribute on the 3 fields to bday-day, bday-month and bday-year.\"); this copy has autocomplete=\"bday-day\". The day and month tokens are swapped, so each field names the other's purpose.",
+            "rules": [
+              "at/autocomplete-wrong-purpose"
+            ]
+          },
+          {
+            "page": "govuk-patterns/token-wrong/patterns/addresses/multiple/index.html",
+            "id": "govuk-patterns/token-wrong-patterns-addresses-multiple/address-town",
+            "wcag": [
+              "1.3.5"
+            ],
+            "layer": "at",
+            "description": "Addresses: multiple text inputs, \"Town or city\": GOV.UK's guidance gives autocomplete=\"address-level2\" (\"Use the autocomplete attribute on each individual address field to help users enter their address more quickly. (The tokens are the ones in the pattern's published example.)\"); this copy has autocomplete=\"postal-code\". The town and postcode tokens are swapped, so each field names the other's purpose.",
+            "rules": [
+              "at/autocomplete-wrong-purpose"
+            ]
+          },
+          {
+            "page": "govuk-patterns/token-wrong/patterns/addresses/multiple/index.html",
+            "id": "govuk-patterns/token-wrong-patterns-addresses-multiple/address-postcode",
+            "wcag": [
+              "1.3.5"
+            ],
+            "layer": "at",
+            "description": "Addresses: multiple text inputs, \"Postcode\": GOV.UK's guidance gives autocomplete=\"postal-code\" (\"Use the autocomplete attribute on each individual address field to help users enter their address more quickly. (The tokens are the ones in the pattern's published example.)\"); this copy has autocomplete=\"address-level2\". The town and postcode tokens are swapped, so each field names the other's purpose.",
+            "rules": [
+              "at/autocomplete-wrong-purpose"
+            ]
+          }
+        ],
+        "missed": [
+          {
+            "page": "govuk-patterns/token-wrong/patterns/addresses/textarea/index.html",
+            "id": "govuk-patterns/token-wrong-patterns-addresses-textarea/address",
+            "wcag": [
+              "1.3.5"
+            ],
+            "layer": "at",
+            "description": "Addresses: textarea, \"What is your address?\": GOV.UK's guidance gives autocomplete=\"street-address\" (\"To do this, set the autocomplete attribute to street-address as shown in the HTML and Nunjucks tabs in the textarea example above.\"); this copy has autocomplete=\"address-line1\". The textarea takes the whole address; address-line1 is only its first line (street-address is the whole street address, over several lines)."
+          },
+          {
+            "page": "govuk-patterns/token-wrong/patterns/names/default/index.html",
+            "id": "govuk-patterns/token-wrong-patterns-names-default/full-name",
+            "wcag": [
+              "1.3.5"
+            ],
+            "layer": "at",
+            "description": "Names, \"Full name\": GOV.UK's guidance gives autocomplete=\"name\" (\"If you are asking for a user's full name in a single field, set the autocomplete attribute to name.\"); this copy has autocomplete=\"given-name\". The field asks for the full name; given-name is only the first name."
+          },
+          {
+            "page": "govuk-patterns/token-wrong/patterns/phone-numbers/international/index.html",
+            "id": "govuk-patterns/token-wrong-patterns-phone-numbers-international/phone-number",
+            "wcag": [
+              "1.3.5"
+            ],
+            "layer": "at",
+            "description": "Phone numbers: international, \"Phone number\": GOV.UK's guidance gives autocomplete=\"tel\" (\"To do this, set the autocomplete attribute to tel, as shown in the HTML and Nunjucks tabs in the examples on this page.\"); this copy has autocomplete=\"tel-national\". The hint asks for the country code; tel-national is the number without the country code (tel is the full number)."
+          }
+        ],
+        "falsePositives": [],
+        "unmatchedFindings": [
+          {
+            "page": "govuk-patterns/token-removed/patterns/addresses/multiple/index.html",
+            "ruleId": "at/autocomplete-missing",
+            "selector": "#address-county",
+            "tier": "likely",
+            "wcag": [
+              "1.3.5"
+            ],
+            "state": "default",
+            "message": "The field \"County (optional)\" asks for personal data (address-level1) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
+          },
+          {
+            "page": "govuk-patterns/token-wrong/patterns/addresses/multiple/index.html",
+            "ruleId": "at/autocomplete-missing",
+            "selector": "#address-county",
+            "tier": "likely",
+            "wcag": [
+              "1.3.5"
+            ],
+            "state": "default",
+            "message": "The field \"County (optional)\" asks for personal data (address-level1) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
+          }
+        ],
+        "correctPatternNoise": [
+          {
+            "page": "govuk-patterns/patterns/addresses/multiple/index.html",
+            "ruleId": "at/autocomplete-missing",
+            "selector": "#address-county",
+            "tier": "likely"
+          }
+        ],
+        "correctPatternPagesWithNoise": 1,
+        "outsideScope": 6,
+        "gaps": {
+          "scans": 19,
+          "scansPartial": 0,
+          "pageViews": 19,
+          "pageViewsWithGap": 0,
+          "pageViewsPartial": 0,
+          "partialByReason": {},
+          "partialByEngine": {},
+          "pageViewsPartialRuleOnly": 0,
+          "pageViewsTooLittleText": 3,
+          "tooLittleTextByRule": {
+            "at/page-language-mismatch": 3
+          },
+          "entries": []
+        }
+      }
+    },
+    {
+      "source": {
         "id": "w3c-bad",
         "name": "W3C WAI Before and After Demonstration (BAD)",
         "url": "https://www.w3.org/WAI/demos/bad/",
@@ -13553,7 +12929,7 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-22T09:46:05.142Z",
+        "generatedAt": "2026-12-22T17:19:43.110Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,
@@ -14801,6 +14177,8 @@
             "engine-keyboard": 1
           },
           "pageViewsPartialRuleOnly": 1,
+          "pageViewsTooLittleText": 0,
+          "tooLittleTextByRule": {},
           "entries": [
             {
               "engine": "engine-keyboard",

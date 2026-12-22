@@ -16,7 +16,7 @@ export interface BenchArgs {
    * `external`: fixtures/external, test material we did not write, scored separately (ADR 0024).
    */
   suite: 'seeded' | 'external';
-  /** External suite only: these source ids (alphagov, w3c-bad, act-rules). */
+  /** External suite only: these source ids (alphagov, w3c-bad, act-rules, govuk-patterns). */
   sources?: string[];
   /**
    * Seeded suite only: scan one share of the pages (`--shard=2/3`) and write a shard file instead

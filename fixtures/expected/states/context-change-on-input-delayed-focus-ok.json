@@ -1,0 +1,6 @@
+{
+  "page": "states/context-change-on-input-delayed-focus-ok.html",
+  "title": "Garden chair: hints show on focus and focus stays put",
+  "correctPattern": true,
+  "issues": []
+}

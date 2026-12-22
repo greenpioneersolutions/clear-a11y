@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/context-change-on-focus-delayed.html",
+  "title": "Order a print: the Size list sends focus to Quantity after a moment",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/context-change-on-focus-delayed#1",
+      "wcag": ["3.2.1"],
+      "selector": "#size",
+      "layer": "keyboard",
+      "description": "150 ms after the Size list receives keyboard focus, its focus handler moves focus on to Quantity, with nothing pressed.",
+      "ruleId": "keyboard/context-change-on-focus"
+    }
+  ]
+}

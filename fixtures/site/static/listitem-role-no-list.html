@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Help centre: list items with no list around them</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      .cards { display: flex; flex-wrap: wrap; gap: 12px; }
+      .card { box-sizing: border-box; border: 1px solid #767676; border-radius: 4px; padding: 8px 12px; max-width: 100%; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Help centre</h1>
+      <!-- Seeded barrier (WCAG 1.3.1): each card has role="listitem", but the grid around them has no
+           role="list" (a redesign removed it), so the items belong to no list. axe-core's
+           aria-required-parent reports each card. -->
+      <!-- WCAG: 1.3.1. Expected findings live in fixtures/expected/static/listitem-role-no-list.json -->
+      <h2>Popular guides</h2>
+      <div class="cards">
+        <div id="card-returns" class="card" role="listitem">
+          <a href="/guides/returns">Returning an item</a>
+        </div>
+        <div id="card-delivery" class="card" role="listitem">
+          <a href="/guides/delivery">Delivery times</a>
+        </div>
+        <div id="card-sizes" class="card" role="listitem">
+          <a href="/guides/sizes">Size charts</a>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

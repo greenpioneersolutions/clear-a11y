@@ -1,5 +1,10 @@
 import type { Finding } from '@clear-a11y/core';
-import { clipAxSnapshot } from './evidence.js';
+import {
+  ANNOUNCEMENT_TIMEOUT_MS,
+  clipAxSnapshot,
+  MAX_ANNOUNCEMENT_CHARS,
+  MAX_ANNOUNCEMENT_LINES,
+} from './evidence.js';
 import { MANUAL_RULE_ID } from './manual.js';
 
 /**
@@ -149,4 +154,67 @@ export function screenReaderView(
 /** "VoiceOver said the same words ...": the sentence for a confirmed virtual finding. Pure. */
 export function confirmedSentence(reader: string): string {
   return `${reader} said the same words in the same order when the scan ran with the real screen reader check turned on.`;
+}
+
+/**
+ * How a reading the tester asked for in the overlay ended (#398). `read`: the virtual screen reader
+ * reached the element. `not-reached`: it read the page without reaching it (hidden from screen
+ * readers, or past its 1,500 stops). `timeout`: no answer within the time limit. `failed`: the
+ * virtual screen reader could not run on the page. `busy`: an earlier reading is still running in
+ * the page. `none`: there is no element to read (nothing focused or chosen, or it left the page).
+ */
+export type LiveReadStatus = 'read' | 'not-reached' | 'timeout' | 'failed' | 'busy' | 'none';
+
+/** A reading the tester asked for in the overlay, ready to show. Plain data: it crosses into the page. */
+export interface LiveReading {
+  status: LiveReadStatus;
+  /** One sentence on what happened, shown in the panel and announced. */
+  message: string;
+  /** What produced the lines, and what it is not. Set with `speech`. */
+  note?: string;
+  /** What it says: "Before: …", "This element: …", "After: …", one stop per line. */
+  speech?: CappedList;
+}
+
+/** The note shown with a live reading in the overlay. */
+export const LIVE_READING_NOTE =
+  "Read just now by Clear A11Y's virtual screen reader: an offline model of how a screen reader reads the page, not a real screen reader such as VoiceOver, NVDA or JAWS. Real screen readers word things differently.";
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * What the overlay shows for a reading the tester asked for (#398). `announcement` is the reading
+ * as engine-at's `formatSpokenAround` writes it; it is clipped as a logged issue's is
+ * (`MAX_ANNOUNCEMENT_LINES` lines, `MAX_ANNOUNCEMENT_CHARS` characters) before it is split into
+ * lines, so the overlay never holds more page text than the issue would store. A `read` with no
+ * text left is shown as `not-reached`. Display only. Pure.
+ */
+export function liveReading(
+  status: LiveReadStatus,
+  announcement?: string,
+  timeoutMs: number = ANNOUNCEMENT_TIMEOUT_MS,
+): LiveReading {
+  if (status === 'read') {
+    const clipped = clipAxSnapshot(announcement, MAX_ANNOUNCEMENT_LINES, MAX_ANNOUNCEMENT_CHARS);
+    const speech = speechLines(clipped, false);
+    if (speech.items.length) {
+      return {
+        status,
+        message: `Read ${plural(speech.items.length + speech.more, 'line', 'lines')}: the element and the items just before and after it.`,
+        note: LIVE_READING_NOTE,
+        speech,
+      };
+    }
+    status = 'not-reached';
+  }
+  const seconds = Math.max(1, Math.round(timeoutMs / 1000));
+  const message: Record<Exclude<LiveReadStatus, 'read'>, string> = {
+    'not-reached':
+      'The virtual screen reader read the page but never reached this element. It may be hidden from screen readers, or too far down a very long page.',
+    timeout: `The virtual screen reader gave no answer within ${plural(seconds, 'second', 'seconds')}. Try again, or check this element with a real screen reader.`,
+    failed: 'The virtual screen reader could not run on this page.',
+    busy: 'The last reading is still running in the page. Try again in a few seconds.',
+    none: 'No element to read. Move focus to an element on the page with Tab, or choose one for a new issue, then read again.',
+  };
+  return { status, message: message[status] };
 }

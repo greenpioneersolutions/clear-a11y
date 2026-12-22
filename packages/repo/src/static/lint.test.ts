@@ -3,8 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RepoDetection } from '../detect/detect-repo.js';
 import { resolveRepoConfig } from '../config.js';
+import * as svelte from 'svelte/compiler';
 import type { AngularPlugin } from './eslint-config.js';
 import { lintRepo } from './lint.js';
+import type { SvelteCompiler } from './svelte/lint.js';
 
 const detection = (over: Partial<RepoDetection>): RepoDetection => ({
   packageManager: 'npm',
@@ -88,5 +90,48 @@ describe('lintRepo angularSkipped', () => {
     );
     expect(r.angularSkipped).toBe(false);
     expect(r.truncated).toBe(false);
+  });
+});
+
+describe('lintRepo svelteSkipped', () => {
+  let root: string;
+  beforeEach(async () => {
+    root = await mkdtemp(join(tmpdir(), 'clear-a11y-lint-'));
+    await mkdir(join(root, 'src'));
+    await writeFile(join(root, 'src', 'Card.svelte'), '<img src="/a.png">\n');
+  });
+  afterEach(() => rm(root, { recursive: true, force: true }));
+
+  it('lints .svelte files with the Svelte compiler', async () => {
+    const r = await lintRepo(root, detection({ linters: ['svelte'] }), resolveRepoConfig({}), {
+      svelte: svelte as unknown as SvelteCompiler,
+    });
+    expect(r.svelteSkipped).toBe(false);
+    expect(r.notices).toEqual([]);
+    expect(r.files).toEqual(['src/Card.svelte']);
+    expect(r.messages.map((m) => [m.file, m.lintRuleId, m.line])).toEqual([
+      ['src/Card.svelte', 'svelte/a11y_missing_attribute', 1],
+    ]);
+  });
+
+  it('finds the compiler from its own resolution when none is given', async () => {
+    const r = await lintRepo(root, detection({ linters: ['svelte'] }), resolveRepoConfig({}));
+    expect(r.svelteSkipped).toBe(false);
+    expect(r.messages).toHaveLength(1);
+  });
+
+  it('skips .svelte files with a notice, not an error, when svelte is not installed', async () => {
+    const r = await lintRepo(root, detection({ linters: ['svelte'] }), resolveRepoConfig({}), {
+      svelte: null,
+    });
+    expect(r.svelteSkipped).toBe(true);
+    expect(r.truncated).toBe(false);
+    expect(r.errors).toEqual([]);
+    expect(r.files).toEqual([]);
+    expect(r.notices).toEqual([
+      expect.stringContaining(
+        'Svelte components were not linted: the Svelte compiler is not installed',
+      ),
+    ]);
   });
 });

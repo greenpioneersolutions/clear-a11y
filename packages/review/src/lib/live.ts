@@ -18,7 +18,8 @@ import {
 import { readTitleSnapshot } from '@clear-a11y/crawler';
 import { installRouteGuard, sameDocument } from '@clear-a11y/engine-states';
 import { z } from 'zod';
-import { captureLoggedEvidence } from './evidence-capture.js';
+import { ANNOUNCEMENT_TIMEOUT_MS } from './evidence.js';
+import { captureLoggedEvidence, readAroundElement, within } from './evidence-capture.js';
 import { createManualFinding } from './manual.js';
 import {
   headingOutline,
@@ -70,7 +71,7 @@ import {
 import { addManualFinding, recordRun, setCursor, sessionStats } from './session.js';
 import { createStateRestorer, viewportFor, type StateRestorer } from './states.js';
 import { readingOrderView } from './reading-order.js';
-import { screenReaderView } from './screen-reader.js';
+import { liveReading, screenReaderView, type LiveReading } from './screen-reader.js';
 import { isTitleQuestion, recordTitleRow, titleTable, type TitleTable } from './titles.js';
 
 const TIER_LABEL = { violation: 'Violation', likely: 'Likely', 'needs-review': 'Needs review' };
@@ -94,6 +95,7 @@ const MessageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('back') }),
   z.object({ type: z.literal('finish') }),
   z.object({ type: z.literal('ready') }),
+  z.object({ type: z.literal('read') }),
   z.object({
     type: z.literal('manual'),
     sc: z.string().max(10),
@@ -374,6 +376,59 @@ async function overlayCall(page: Page, method: 'status' | 'manualDone', text: st
     .catch(() => undefined);
 }
 
+/**
+ * The virtual screen reader's walk on one page (#398). A walk can outlast its time limit; while it
+ * runs, no other reading starts on the page, so two walks never move the same virtual cursor.
+ */
+export interface LiveReader {
+  walking?: Promise<void>;
+}
+
+/**
+ * Reads the element the tester asked about (the overlay's `readTarget()`) with the virtual screen
+ * reader, within `ANNOUNCEMENT_TIMEOUT_MS`, and shows the result in the overlay. Read-only: nothing
+ * on the page is focused or clicked. Returns what was shown.
+ */
+export async function readInOverlay(page: Page, reader: LiveReader = {}): Promise<LiveReading> {
+  const reading = await readTarget(page, reader);
+  await page
+    .evaluate(
+      ([g, r]) =>
+        (window as unknown as Record<string, { showReading(r: unknown): void } | undefined>)[
+          g as string
+        ]?.showReading(r),
+      [OVERLAY_GLOBAL, reading] as const,
+    )
+    .catch(() => undefined);
+  return reading;
+}
+
+async function readTarget(page: Page, reader: LiveReader): Promise<LiveReading> {
+  if (reader.walking) return liveReading('busy');
+  const handle = await page
+    .evaluateHandle(
+      (g) =>
+        (window as unknown as Record<string, { readTarget(): Element | null } | undefined>)[
+          g
+        ]?.readTarget() ?? null,
+      OVERLAY_GLOBAL,
+    )
+    .catch(() => undefined);
+  const el = handle?.asElement();
+  if (!el) {
+    await handle?.dispose().catch(() => undefined);
+    return liveReading('none');
+  }
+  const { outcome, walk } = readAroundElement(el, ANNOUNCEMENT_TIMEOUT_MS);
+  const walking = walk.finally(() => {
+    if (reader.walking === walking) delete reader.walking;
+    void handle?.dispose().catch(() => undefined);
+  });
+  reader.walking = walking;
+  const done = await outcome;
+  return liveReading(done.status, done.text, ANNOUNCEMENT_TIMEOUT_MS);
+}
+
 export interface ShowEvent {
   item: QueueItem;
   /** 1-based position in the queue. */
@@ -495,6 +550,8 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
   let lastMode: GroupMode = 'all';
   /** What the last verdict did to other instances, shown with the next item. */
   let notice: string | undefined = carriedNotice(session);
+  /** The virtual screen reader's walk for a reading the tester asked for (#398). */
+  const reader: LiveReader = {};
   const loop = async (): Promise<LiveReviewResult['reason']> => {
     for (;;) {
       const step = steps[index] as ReviewStep;
@@ -660,7 +717,13 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
           }
           index = after;
           moved = true;
+        } else if (e.type === 'read') {
+          // Awaited like a new issue: messages sent meanwhile wait, so the answer always belongs
+          // to the item on screen.
+          await readInOverlay(page, reader);
         } else if (e.type === 'manual') {
+          // A logged issue reads the element too: let a reading still running finish first.
+          if (reader.walking) await within(reader.walking, ANNOUNCEMENT_TIMEOUT_MS);
           const saved = await saveManual(page, session, group, e.sc, e.note, {
             screenshots: config.output.screenshots,
             timeoutMs: Math.min(config.timeoutMs, 10_000),

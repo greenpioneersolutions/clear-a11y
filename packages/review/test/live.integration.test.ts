@@ -124,6 +124,20 @@ describe('live review (integration)', () => {
           await page.locator('#site-nav a').first().focus();
           await kb.press('Shift+Tab');
           expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Trail Shop');
+          // Read the focused link with the virtual screen reader (#398), from the page with
+          // Alt+Shift+R: the reading shows in the panel and focus stays on the link.
+          await kb.press('Alt+Shift+KeyR');
+          await page.waitForFunction(
+            () =>
+              document
+                .querySelector('clear-a11y-review')
+                ?.shadowRoot?.querySelector('.read-lines')
+                ?.textContent?.includes('This element: link, Trail Shop'),
+            undefined,
+            { timeout: 20_000 },
+          );
+          await waitForStatus(page, 'the element and the items just before and after it');
+          expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Trail Shop');
           await kb.press('Alt+Shift+KeyM');
           await page.locator('clear-a11y-review #cr-sc').selectOption('2.4.4');
           await page

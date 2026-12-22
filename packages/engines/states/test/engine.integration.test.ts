@@ -717,6 +717,23 @@ describe('engine-states (integration)', () => {
     expect(inputFindings(findings)).toHaveLength(1);
   });
 
+  it('does not blame a jump a focus timer makes later on the input, and keeps a real one (3.2.2, #397)', async () => {
+    const findings = await run('states/context-change-on-input-delayed-focus.html');
+    // The Size list moves focus on to Quantity 150 ms after it gets focus (3.2.1): later than the
+    // probe's first look, so only the focus-only pass tells it from the change.
+    expect(
+      findings.some(
+        (f) => f.ruleId === 'states/context-change-on-input' && f.target.selector === '#size',
+      ),
+    ).toBe(false);
+    // Choosing another country moves focus to Postcode; focusing the list alone does not.
+    expect(
+      expectFinding(findings, { ruleId: 'states/context-change-on-input', selector: '#country' })
+        .evidence.data,
+    ).toMatchObject({ change: 'focus-moved', detail: '#postcode' });
+    expect(inputFindings(findings)).toHaveLength(1);
+  });
+
   it('skips a field whose focus handler moves focus away (3.2.1, not 3.2.2)', async () => {
     const findings = await run('keyboard/context-change-on-focus-moved.html');
     expect(inputFindings(findings)).toEqual([]);
@@ -724,6 +741,7 @@ describe('engine-states (integration)', () => {
 
   it.each([
     'states/context-change-on-input-focus-jump-ok.html',
+    'states/context-change-on-input-delayed-focus-ok.html',
     'states/context-change-on-input-frameworks-ok.html',
     'states/context-change-on-input-otp-ok.html',
     'states/context-change-on-input-date-ok.html',

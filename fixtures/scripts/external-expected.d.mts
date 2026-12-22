@@ -16,6 +16,12 @@ export declare function actGroup(
   ruleId: string,
   groups: Record<string, { group: string; inputAspects?: string[]; override?: string }>,
 ): string;
+/** The autocomplete value of the element with this id, or null when it has none (govuk-patterns). */
+export declare function autocompleteOf(html: string, id: string): string | null;
+/** The page with the element's autocomplete attribute removed (null) or set to another token. */
+export declare function setAutocomplete(html: string, id: string, token: string | null): string;
+/** Every govuk-patterns barrier copy as barriers.json describes it, keyed by page path. */
+export declare function govukBarrierPages(dir?: string): Record<string, string>;
 export declare const EXTERNAL_BUILDERS: Record<string, () => unknown>;
 /** Every external suite, keyed by source id, as the JSON text it should have on disk. */
 export declare function buildExternalExpected(): Record<string, string>;

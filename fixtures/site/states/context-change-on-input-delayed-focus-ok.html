@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Garden chair: hints show on focus and focus stays put</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      form { display: grid; gap: 12px; margin: 0 0 16px; }
+      label { display: block; font-weight: 600; }
+      input, select { font: inherit; padding: 8px; min-height: 44px; border: 1px solid #595959; width: 100%; box-sizing: border-box; }
+      button { font: inherit; padding: 8px 16px; min-height: 44px; justify-self: start; }
+      .hint { margin: 4px 0 0; padding: 0 0 0 8px; border-left: 4px solid #1a5fb4; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Garden chair</h1>
+      <!-- Correct pattern (SC 3.2.1, 3.2.2): focusing a field shows its hint below it, in the flow
+           of the page (it covers nothing), and hides it again when focus leaves. The gift message
+           hint fades in a moment after focus, on a timer. That is a change of content, not of
+           context: focus stays in the field, and nothing loads, opens or moves. -->
+      <form id="buy" action="#">
+        <div>
+          <label for="gift">Gift message</label>
+          <input id="gift" name="gift" type="text" aria-describedby="gift-hint" />
+          <p id="gift-hint" class="hint" hidden>Keep it short: we print it on a small card.</p>
+        </div>
+        <div>
+          <label for="country">Delivery country</label>
+          <select id="country" name="country" autocomplete="country-name" aria-describedby="country-hint">
+            <option value="uk" selected>United Kingdom</option>
+            <option value="ie">Ireland</option>
+            <option value="fr">France</option>
+          </select>
+          <p id="country-hint" class="hint" hidden>We deliver to these countries only.</p>
+        </div>
+        <div>
+          <label for="postcode">Postcode</label>
+          <input id="postcode" name="postcode" type="text" autocomplete="postal-code" />
+        </div>
+        <button type="submit">Add to basket</button>
+      </form>
+    </main>
+    <script>
+      const showHintOnFocus = (field, hint, delay) => {
+        let timer = 0;
+        field.addEventListener('focus', () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            if (document.activeElement === field) hint.hidden = false;
+          }, delay);
+        });
+        field.addEventListener('blur', () => {
+          clearTimeout(timer);
+          hint.hidden = true;
+        });
+      };
+      showHintOnFocus(document.getElementById('gift'), document.getElementById('gift-hint'), 150);
+      showHintOnFocus(document.getElementById('country'), document.getElementById('country-hint'), 0);
+      document.getElementById('buy').addEventListener('submit', (e) => e.preventDefault());
+    </script>
+  </body>
+</html>

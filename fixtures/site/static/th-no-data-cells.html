@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Swimming lessons: a column header with no cells</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      table { border-collapse: collapse; }
+      th, td { border: 1px solid #767676; padding: 4px 6px; text-align: left; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Swimming lessons</h1>
+      <!-- Seeded barrier (WCAG 1.3.1, ACT d0f69e): the header row has four column headers, but
+           every row has only three cells, so "Notes" has no cell under it. axe-core's
+           th-has-data-cells asks about the table. -->
+      <!-- WCAG: 1.3.1. Expected findings live in fixtures/expected/static/th-no-data-cells.json -->
+      <table id="lessons">
+        <caption>Lessons this week</caption>
+        <tr>
+          <th>Day</th>
+          <th>Class</th>
+          <th>Pool</th>
+          <th>Notes</th>
+        </tr>
+        <tr>
+          <td>Mon</td>
+          <td>Beginners</td>
+          <td>Main</td>
+        </tr>
+        <tr>
+          <td>Wed</td>
+          <td>Improvers</td>
+          <td>Small</td>
+        </tr>
+      </table>
+    </main>
+  </body>
+</html>

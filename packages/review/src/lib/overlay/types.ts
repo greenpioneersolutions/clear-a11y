@@ -1,7 +1,7 @@
 import type { Tier } from '@clear-a11y/core';
 import type { HeadingOutline, LabelList } from '../outline.js';
 import type { GroupMode, VerdictValue } from '../schema.js';
-import type { ScreenReaderView } from '../screen-reader.js';
+import type { LiveReading, ScreenReaderView } from '../screen-reader.js';
 import type { TitleTable } from '../titles.js';
 
 /** Name of the Playwright binding the overlay calls, and of its page-side API object. */
@@ -167,6 +167,8 @@ export type OverlayMessage =
   | { type: 'back' }
   | { type: 'finish' }
   | { type: 'manual'; sc: string; note: string }
+  /** Read the focused or chosen element with the virtual screen reader (#398). */
+  | { type: 'read' }
   | { type: 'ready' };
 
 /** The overlay's page-side API, installed as `window[OVERLAY_GLOBAL]`. */
@@ -180,6 +182,14 @@ export interface OverlayApi {
   manualDone(text: string): void;
   /** The element chosen for a new issue (read by Node through a handle). */
   picked(): Element | null;
+  /**
+   * The element of the reading the tester asked for (#398), while it is pending: the element
+   * chosen for a new issue in that form, else the page element that had focus last, else the
+   * finding's element. Read by Node through a handle.
+   */
+  readTarget(): Element | null;
+  /** Shows the virtual screen reader's reading of `readTarget()`; ignored when none is pending. */
+  showReading(reading: LiveReading): void;
   /**
    * The page elements that had focus, oldest first, up to and including the last visit to `el`,
    * with how focus got there (#182). Empty when `el` never had focus. A click on the page starts

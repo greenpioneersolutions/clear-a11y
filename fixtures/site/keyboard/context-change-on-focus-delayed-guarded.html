@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Order a pen: the Colour list sends focus on if it still has focus a moment later</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; box-sizing: border-box; }
+      form { display: grid; gap: 12px; }
+      label { display: block; font-weight: 600; }
+      select, input { font: inherit; padding: 8px; border: 1px solid #595959; width: 100%; max-width: 100%; box-sizing: border-box; }
+      button { font: inherit; padding: 8px 16px; min-height: 44px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Order a pen</h1>
+      <!-- Seeded barrier (SC 3.2.1): 150 ms after the Colour list receives keyboard focus, its
+           focus handler moves focus on to Engraving, but only when the list still has focus by
+           then. Nothing was pressed: a keyboard user who tabs onto Colour and stops there is
+           moved on before they can choose. -->
+      <form id="order" action="#">
+        <div>
+          <label for="colour">Colour</label>
+          <select id="colour">
+            <option>Black</option>
+            <option>Blue</option>
+            <option>Green</option>
+          </select>
+        </div>
+        <div>
+          <label for="engraving">Engraving</label>
+          <input id="engraving" type="text" autocomplete="off" />
+        </div>
+        <p><button type="submit">Add to basket</button></p>
+      </form>
+    </main>
+    <script>
+      const colour = document.getElementById('colour');
+      const engraving = document.getElementById('engraving');
+      colour.addEventListener('focus', () => {
+        setTimeout(() => {
+          if (document.activeElement === colour) engraving.focus();
+        }, 150);
+      });
+      document.getElementById('order').addEventListener('submit', (e) => e.preventDefault());
+    </script>
+  </body>
+</html>

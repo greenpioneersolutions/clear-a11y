@@ -68,7 +68,31 @@ You don't have to be a screen reader user to check "what does a screen reader sa
 - **Accessibility tree**: the roles, names and states a screen reader works from, when the finding has an accessibility-tree snippet.
 - When the opt-in real screen reader check ran (`at.guidepup`, [ADR 0015](adr/0015-real-screen-reader-confirmation.md)) and confirmed the finding, a line names it: "VoiceOver said the same words in the same order …".
 
-A note says where the text comes from. Most of it is from Clear A11Y's **virtual screen reader**, an offline model of how a screen reader reads the page, not VoiceOver, NVDA or JAWS: real screen readers word things differently. The block shows only what the scan recorded; nothing is read again while you review, and it doesn't follow focus to other elements. Issues you log are the exception: the virtual screen reader reads the element when you save the issue (see [log an issue the scan missed](#log-an-issue-the-scan-missed)). Its title says "Screen reader (virtual)" when the text is from the virtual screen reader. The audit report shows the same block under each finding that has it.
+A note says where the text comes from. Most of it is from Clear A11Y's **virtual screen reader**, an offline model of how a screen reader reads the page, not VoiceOver, NVDA or JAWS: real screen readers word things differently. The block shows only what the scan recorded, and it doesn't follow focus to other elements. To hear any element, ask for a reading (see [read an element with the virtual screen reader](#read-an-element-with-the-virtual-screen-reader)). Issues you log also get a reading: the virtual screen reader reads the element when you save the issue (see [log an issue the scan missed](#log-an-issue-the-scan-missed)). Its title says "Screen reader (virtual)" when the text is from the virtual screen reader. The audit report shows the same block under each finding that has it.
+
+### Read an element with the virtual screen reader
+
+To check what a screen reader says for an element the finding doesn't cover, open **Virtual screen reader** at the bottom of the panel and press **Read element**, or press Alt+Shift+R from anywhere. It reads:
+
+- the element on the page you last moved focus to (Tab to it first; Alt+Shift+R leaves focus where it is, so you can Tab and read, Tab and read),
+- in the **New issue** form, the element you chose for the issue,
+- before you have focused anything on the page, the finding's element.
+
+The panel shows the lines as text, one stop per line, the same way a logged issue stores them:
+
+```text
+Before: link, Shoes
+Before: end of navigation, Main
+This element: link, Trail Shop
+After: heading, Trail shoes, level 1
+```
+
+- It reads on request only, never on each focus change: the virtual screen reader reads the page from the top with "next item" until just past the element (at most 1,500 stops), which can take a few seconds. The panel says "Reading …" while it works, and the result is announced in its status region.
+- It gives up after 15 seconds and says so. When the element is hidden from screen readers (for example `aria-hidden="true"`), the reading never reaches it, and the panel says that instead of showing lines.
+- It keeps the same limits as a logged issue's reading: up to 3 stops before the element, up to 10 inside it (the rest are counted) and up to 3 after it, clipped to 20 lines and 3,000 characters.
+- It is labelled as Clear A11Y's **virtual screen reader**: an offline model ([ADR 0013](adr/0013-virtual-screen-reader.md)), not VoiceOver, NVDA or JAWS. Real screen readers word things differently, so check anything that matters with one.
+- It is read-only and display only: nothing on the page is focused or clicked, the reading is not saved, and it never creates, changes or clears a finding. Log an issue to keep a reading. The panel itself is in a shadow root and is not read. Page text is shown as plain text, never as markup.
+- A new item or page clears the last reading.
 
 ## Reading order on the page
 
@@ -173,16 +197,17 @@ Like every carried verdict, these are left out of the review time and `calibrati
 
 ## Keyboard shortcuts
 
-| Action                                | Anywhere on the page | With focus in the panel |
-| ------------------------------------- | -------------------- | ----------------------- |
-| Agree (a real barrier)                | Alt+Shift+A          | A                       |
-| Disagree (not a barrier)              | Alt+Shift+D          | D                       |
-| Skip                                  | Alt+Shift+S          | S                       |
-| Previous item                         | Alt+Shift+B          |                         |
-| Write a note                          | Alt+Shift+N          |                         |
-| New issue on the focused page element | Alt+Shift+M          |                         |
-| Move the panel to the next corner     | Alt+Shift+O          |                         |
-| Hide or show the panel                | Alt+Shift+H          |                         |
+| Action                                           | Anywhere on the page | With focus in the panel |
+| ------------------------------------------------ | -------------------- | ----------------------- |
+| Agree (a real barrier)                           | Alt+Shift+A          | A                       |
+| Disagree (not a barrier)                         | Alt+Shift+D          | D                       |
+| Skip                                             | Alt+Shift+S          | S                       |
+| Previous item                                    | Alt+Shift+B          |                         |
+| Write a note                                     | Alt+Shift+N          |                         |
+| New issue on the focused page element            | Alt+Shift+M          |                         |
+| Move the panel to the next corner                | Alt+Shift+O          |                         |
+| Hide or show the panel                           | Alt+Shift+H          |                         |
+| Read the focused element (virtual screen reader) | Alt+Shift+R          |                         |
 
 Single-letter keys only work while focus is in the panel and not in a text field, so they never clash with the page (WCAG 2.1.4). With focus on the page, Alt+Shift shortcuts leave focus where it is, so you can keep testing with the keyboard; the panel announces the next item in a live region.
 

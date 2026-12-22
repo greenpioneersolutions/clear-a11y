@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: table headers with data cells</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      table { border-collapse: collapse; }
+      th, td { border: 1px solid #767676; padding: 4px 6px; text-align: left; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: table headers with data cells</h1>
+      <!-- Correct pattern for docs/rules/static/th-has-data-cells.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <table>
+        <caption>
+          Lessons this week
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Day</th>
+            <th scope="col">Class</th>
+            <th scope="col">Pool</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Mon</th>
+            <td>Beginners</td>
+            <td>Main</td>
+          </tr>
+          <tr>
+            <th scope="row">Wed</th>
+            <td>Improvers</td>
+            <td>Small</td>
+          </tr>
+        </tbody>
+      </table>
+    </main>
+  </body>
+</html>
