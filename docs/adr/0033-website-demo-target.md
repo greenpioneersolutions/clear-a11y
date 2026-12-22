@@ -1,6 +1,6 @@
 # ADR 0033: The website's marketing pages are a demo target with known issues
 
-- Status: Proposed
+- Status: Accepted (2026-12-21)
 - Date: 2026-12-19
 
 ## Context

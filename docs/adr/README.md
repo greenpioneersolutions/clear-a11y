@@ -55,4 +55,4 @@ Small decisions made along the way go in [`docs/decisions/`](../decisions/), one
 | [0030](0030-cli-providers.md)                   | AI judges through a command-line tool you're already logged into  | Accepted |
 | [0031](0031-extension-and-mcp-run-events.md)    | Run events from the Chrome extension and the MCP server           | Accepted |
 | [0032](0032-page-facts.md)                      | Page facts in the scan result                                     | Proposed |
-| [0033](0033-website-demo-target.md)             | The website's marketing pages are a demo target with known issues | Proposed |
+| [0033](0033-website-demo-target.md)             | The website's marketing pages are a demo target with known issues | Accepted |
