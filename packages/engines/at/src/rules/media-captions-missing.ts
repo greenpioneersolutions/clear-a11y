@@ -1,4 +1,5 @@
 import type { RuleMeta, Tier } from '@clear-a11y/core';
+import type { TextGap } from '../lib/media-text-coverage.js';
 
 export const mediaCaptionsMissingRule: RuleMeta = {
   id: 'at/media-captions-missing',
@@ -35,6 +36,13 @@ export interface MediaInfo {
   alternativeForText?: boolean;
   /** A live source: a MediaStream (srcObject) or an infinite duration. */
   live?: boolean;
+  /**
+   * The text next to the player was read as its alternative (`alternativeForText` or a transcript
+   * in place), but the media's own captions, subtitles or descriptions track, or its linked
+   * transcript, says clearly more (`findTextGap`). The text then no longer counts for the media:
+   * `alternativeForText` is cleared and the in-place text no longer sets `transcript`.
+   */
+  textGap?: TextGap;
 }
 
 /** A muted, autoplaying video without controls: decoration (a hero loop), never heard. */
