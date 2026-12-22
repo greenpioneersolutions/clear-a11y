@@ -95,6 +95,8 @@ There's no required SaaS, account, Nx Cloud or secret. A fresh fork installs, bu
 
 Everything we ship with a UI (the HTML report, the docs site, the desktop app) must pass Clear A11Y with zero `violation`s. CI scans our own outputs on every change.
 
+The one exception is the website's marketing pages, which carry disclosed, planted problems as a live demo. CI requires their findings to match a committed list exactly, so the demo proves we find what we planted and nothing else slips in ([ADR 0033](docs/adr/0033-website-demo-target.md)).
+
 **Why:** an accessibility tool with an inaccessible report has no credibility. Dogfooding also catches our own false positives before users do.
 
 ## Safety by design

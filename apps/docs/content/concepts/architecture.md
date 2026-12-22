@@ -13,7 +13,7 @@ This page is for people who want to understand how Clear A11Y works inside, or c
 4. **Measure everything.** Every detection change adds seeded barriers to the fixtures and runs the [benchmark](/concepts/coverage/).
 5. **Open and self-hostable.** No required SaaS, account, cloud cache or secret. A fresh fork builds, tests and benchmarks offline.
 6. **Bring your own model.** AI providers are pluggable, and consumer chat-subscription logins are never used.
-7. **Practice what we test.** Everything with a UI, including this site, must pass Clear A11Y with zero `violation`s.
+7. **Practice what we test.** Everything with a UI, including this site, must pass Clear A11Y with zero `violation`s. The one exception is the website's marketing pages, which carry disclosed, planted problems as a live demo and must match a committed list of expected findings exactly ([ADR 0033](/architecture/adr/0033-website-demo-target/)).
 
 ## The workspace
 
