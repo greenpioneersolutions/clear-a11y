@@ -22,7 +22,8 @@ describe('detectFromInput', () => {
     [{ vue: '3', vite: '5' }, ['vue', 'vite'], ['vue']],
     [{ nuxt: '3' }, ['vue', 'nuxt'], ['vue']],
     [{ '@angular/core': '19' }, ['angular'], ['angular']],
-    [{ '@sveltejs/kit': '2', svelte: '5' }, ['svelte', 'sveltekit'], []],
+    [{ '@sveltejs/kit': '2', svelte: '5' }, ['svelte', 'sveltekit'], ['svelte']],
+    [{ svelte: '4' }, ['svelte'], ['svelte']],
     [{}, [], ['jsx']],
   ])('detects %j', (deps, frameworks, linters) => {
     const d = detect([manifest(deps)]);
@@ -44,8 +45,11 @@ describe('detectFromInput', () => {
     ]);
   });
 
-  it('marks Svelte as unsupported by the static layer', () => {
-    expect(detect([manifest({ svelte: '5' })]).unsupported).toEqual(['svelte']);
+  it('lints Svelte components with the Svelte layer, and leaves no framework unsupported', () => {
+    const d = detect([manifest({ svelte: '5' })], ['src']);
+    expect(d.unsupported).toEqual([]);
+    expect(d.linters).toEqual(['svelte']);
+    expect(d.sourceGlobs).toEqual(['src/**/*.svelte']);
   });
 
   it('detects the package manager from packageManager or lockfiles', () => {

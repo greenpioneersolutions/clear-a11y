@@ -16,9 +16,9 @@ export interface ElementInfo {
   isDomElement: boolean;
   /**
    * Template syntax, used to write computed attributes the way the source does. `html` is a plain
-   * HTML document read as text (an `index.html` template).
+   * HTML document read as text (an `index.html` template); `svelte` a Svelte component's markup.
    */
-  syntax?: 'jsx' | 'vue' | 'angular' | 'html';
+  syntax?: 'jsx' | 'vue' | 'angular' | 'html' | 'svelte';
 }
 
 export const COMPUTED = '{…}';
@@ -139,7 +139,10 @@ export function describeElement(el: ElementInfo, extra: readonly string[] = []):
   };
   for (const name of KEY_ATTRIBUTES) add(name);
   for (const name of extra) add(name);
-  const handler = Object.keys(el.attributes).find((n) => /^(on[A-Z]|@|\()/.test(n));
+  // Event handlers: JSX onClick, Vue @click, Angular (click), Svelte on:click and onclick.
+  const handler = Object.keys(el.attributes).find(
+    (n) => /^(on[A-Z]|@|\(|on:)/.test(n) || (el.syntax === 'svelte' && /^on[a-z]+$/.test(n)),
+  );
   if (handler) add(handler);
   if (el.hasSpread) parts.push(el.syntax === 'vue' ? 'v-bind' : '{...}');
   return `<${parts.join(' ')}>`;

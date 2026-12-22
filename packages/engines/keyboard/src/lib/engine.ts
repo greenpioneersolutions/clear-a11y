@@ -27,14 +27,17 @@ import {
 import { hoverOnlyContentRule } from '../rules/hover-only-content.js';
 import {
   contextChangeOnFocusRule,
+  contextChangeQuestion,
   describeContextChange,
   detectContextChangeOnFocus,
   detectSettledChange,
+  focusHandlerCandidates,
   lateCandidates,
   pickPerTrigger,
   settledKinds,
   type FocusContextChange,
   type SettledKind,
+  type ViewChange,
 } from '../rules/context-change-on-focus.js';
 import {
   detectEscapeDoesNotClose,
@@ -140,7 +143,12 @@ import {
 } from '../rules/skip-link-missing.js';
 import { isContentSkip, pointsAtContent } from '../rules/skip-phrases.js';
 import { compositeMove } from './composite.js';
-import { SETTLE_MS, startContextWatch, type ContextWatch } from './context-watch.js';
+import {
+  readFocusMovers,
+  SETTLE_MS,
+  startContextWatch,
+  type ContextWatch,
+} from './context-watch.js';
 import { FocusStyleReader } from './css-sources.js';
 import { focusPanels } from './focus-evidence.js';
 import {
@@ -582,7 +590,8 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   // Route changes, popups, and navigations or new windows made outside a focus event (#231):
   // confirmed one element at a time, then the address the walk started on is put back.
   if (watch) {
-    const settled = await confirmSettledChanges(ctx, watch).catch((err: unknown) => {
+    const known = new Set(contextChanges.map((c) => c.trigger));
+    const settled = await confirmSettledChanges(ctx, watch, known).catch((err: unknown) => {
       ctx.log.debug('settle-window confirmation failed', { error: String(err) });
       return [];
     });
@@ -693,14 +702,28 @@ const BACKGROUND_WAIT_MS = 2 * CONFIRM_WAIT_MS;
  * route change, is confirmed after the walk. The engine first waits with nothing new focused, to
  * learn what the page does by itself, then focuses each candidate by script (no scrolling) and
  * watches for `CONFIRM_WAIT_MS`. Only what the element's focus does, and the page doesn't do
- * anyway, is reported.
+ * anyway, is reported. Elements the walk reached whose own focus handler moves focus are
+ * confirmed too (`readFocusMovers`): a handler that moves focus on a timer only while the element
+ * still has focus never fires during the walk, which blurs the stop to measure it and moves on.
+ * `known` are the elements the walk already reported.
  */
 async function confirmSettledChanges(
   ctx: PageContext,
   watch: ContextWatch,
+  known: ReadonlySet<string>,
 ): Promise<FocusContextChange[]> {
   const { presses, events } = await watch.late();
-  const candidates = lateCandidates(presses, events);
+  const late = lateCandidates(presses, events);
+  const movers = presses.length
+    ? await readFocusMovers(ctx.page).catch((err: unknown) => {
+        ctx.log.debug('focus handler read failed', { error: String(err) });
+        return new Set<string>();
+      })
+    : new Set<string>();
+  const candidates = [
+    ...late,
+    ...focusHandlerCandidates(presses, movers, known).filter((t) => !late.includes(t)),
+  ];
   if (!candidates.length) return [];
   if (candidates.length > MAX_SETTLE_CONFIRMATIONS) {
     ctx.reportIncomplete?.('cap', { ruleId: contextChangeOnFocusRule.id });
@@ -710,11 +733,17 @@ async function confirmSettledChanges(
   await watch.restoreUrl();
   const quiet = await watch.background(BACKGROUND_WAIT_MS);
   const background: Set<SettledKind> = quiet ? settledKinds(quiet) : new Set();
+  // What each element's press changed on screen during the walk (#397): the confirmation can't
+  // measure it, because the walk already left the new view in place.
+  const views = new Map<string, ViewChange>();
+  for (const p of presses) if (p.view && !views.has(p.trigger)) views.set(p.trigger, p.view);
   const out: FocusContextChange[] = [];
   for (const trigger of candidates.slice(0, MAX_SETTLE_CONFIRMATIONS)) {
     await watch.restoreUrl();
     const press = await watch.confirm(trigger, CONFIRM_WAIT_MS);
-    const change = press ? detectSettledChange(press, trigger, background) : null;
+    const change = press
+      ? detectSettledChange(press, trigger, background, views.get(trigger))
+      : null;
     if (change) out.push(change);
   }
   ctx.log.debug('settle-window confirmation', {
@@ -738,20 +767,37 @@ async function reportContextChanges(
       change.kind === 'focus-moved'
         ? `${WHO} lose their place and may not be able to reach or use this control.`
         : `${WHO} and screen reader users explore a page by tabbing through it and are taken somewhere they did not ask to go.`;
+    const question = contextChangeQuestion(change, label(target));
+    const v = change.view;
     await out.add(
       {
         rule: contextChangeOnFocusRule,
         selector: change.trigger,
         ...(stop ? { role: stop.role, name: stop.name } : {}),
         tier: change.tier,
-        confidence: change.tier === 'violation' ? 0.95 : 0.75,
+        confidence: change.tier === 'violation' ? 0.95 : change.tier === 'likely' ? 0.75 : 0.5,
         message: `${describeContextChange(change, label(target))} ${who}`,
+        ...(question ? { question } : {}),
         evidence: {
           ...(stop ? { focusPath: pathAround(walk.stops, stop.index) } : {}),
           data: {
             change: change.kind,
             ...(change.detail ? { detail: change.detail } : {}),
             ...(change.confirmed ? { confirmed: true, settleMs: SETTLE_MS } : {}),
+            // What the press changed on screen (#397): counts outside the element's own content,
+            // and a few of the texts that went away and appeared.
+            ...(v
+              ? {
+                  view: {
+                    visibleBefore: v.visibleBefore,
+                    removed: v.removed,
+                    added: v.added,
+                    changed: v.anyChange,
+                    ...(v.textsGone.length ? { textsGone: v.textsGone } : {}),
+                    ...(v.textsNew.length ? { textsNew: v.textsNew } : {}),
+                  },
+                }
+              : {}),
           },
         },
       },

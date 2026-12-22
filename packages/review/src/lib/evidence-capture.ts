@@ -7,6 +7,7 @@ import {
 } from '@clear-a11y/browser';
 import { formatSpokenAround, readSpokenAround } from '@clear-a11y/engine-at';
 import {
+  ANNOUNCEMENT_TIMEOUT_MS,
   CROP_MARGIN,
   imageDataUri,
   keyboardPathStart,
@@ -15,6 +16,7 @@ import {
   type RawFocusStop,
 } from './evidence.js';
 import type { OverlayApi } from './overlay/types.js';
+import type { LiveReadStatus } from './screen-reader.js';
 import { OVERLAY_GLOBAL } from './overlay/types.js';
 
 /**
@@ -164,11 +166,8 @@ async function axTree(page: Page, selector: string, timeout: number): Promise<st
     .catch(() => undefined);
 }
 
-/** Longest wait for the virtual screen reader, which reads the page from the top to the element. */
-export const ANNOUNCEMENT_TIMEOUT_MS = 15_000;
-
 /** The promise's value, or undefined when it fails or takes longer than `ms`. */
-async function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
+export async function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<undefined>((resolve) => {
     timer = setTimeout(() => resolve(undefined), ms);
@@ -189,6 +188,34 @@ async function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
 async function announcement(el: ElementHandle<Element>, ms: number): Promise<string | undefined> {
   const around = await within(readSpokenAround(el), ms);
   return around ? formatSpokenAround(around) : undefined;
+}
+
+/** How a reading the tester asked for ended, with the reading when there is one. */
+export interface ReadAroundOutcome {
+  status: Extract<LiveReadStatus, 'read' | 'not-reached' | 'timeout' | 'failed'>;
+  /** The reading, one stop per line (engine-at `formatSpokenAround`). Untrusted page text. */
+  text?: string;
+}
+
+/**
+ * Reads `el` with the virtual screen reader when the tester asks for it in the overlay (#398):
+ * the same reading a logged issue stores (`announcement` above), with the same time limit.
+ * `outcome` settles within `ms`. `walk` settles when the walk in the page ends, which can be after
+ * a timeout: the caller waits for it before starting another reading on the page. Read-only.
+ */
+export function readAroundElement(
+  el: ElementHandle<Element>,
+  ms: number = ANNOUNCEMENT_TIMEOUT_MS,
+): { outcome: Promise<ReadAroundOutcome>; walk: Promise<void> } {
+  const work = readSpokenAround(el).then(
+    (around): ReadAroundOutcome =>
+      around ? { status: 'read', text: formatSpokenAround(around) } : { status: 'not-reached' },
+    (): ReadAroundOutcome => ({ status: 'failed' }),
+  );
+  return {
+    outcome: within(work, ms).then((o): ReadAroundOutcome => o ?? { status: 'timeout' }),
+    walk: work.then(() => undefined),
+  };
 }
 
 /**

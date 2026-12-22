@@ -29,7 +29,7 @@ console.log(runtime.mode, runtime.stories); // "storybook", 42
 - **React, Preact, Next.js, CRA** (`.jsx`, `.tsx`, `.js`): `eslint-plugin-jsx-a11y` recommended rules, parsed with typescript-eslint's parser (no type information, no repo tsconfig).
 - **Vue, Nuxt** (`.vue`): `eslint-plugin-vuejs-accessibility` recommended rules with `vue-eslint-parser`.
 - **Angular** (`.html` templates): `@angular-eslint/eslint-plugin-template` accessibility rules, loaded from the repo's own `node_modules` only with `repo.trustRepoPlugins: true` (it runs repo code). Otherwise the report notes that templates were not linted.
-- **Svelte**: components are not linted yet (reported as not covered); the route-title and page-language passes below read SvelteKit routes and `src/app.html`.
+- **Svelte, SvelteKit** (`.svelte`): the Svelte compiler's own accessibility warnings (Svelte 4 and 5), mapped to WCAG like the rules above. `svelte` is an **optional peer dependency**: install it next to Clear A11Y (`npm install --save-dev svelte`, any 4.x or 5.x) and `.svelte` files are linted; without it they are skipped with a notice. The compiler is imported from this package's own resolution, never from the scanned repo, and only analyses the text: the repo's `svelte.config.js` and preprocessors never run, `<!-- svelte-ignore -->` comments are ignored, and TypeScript scripts are read by Svelte 5 as written (for Svelte 4, with the types blanked out). The route-title and page-language passes below also read SvelteKit routes and `src/app.html`.
 - **Page language (3.1.1)**: our own rules check `lang` on the page's root element where source sets it: HTML documents read as text in every repo (`index.html`, `public/index.html`, SvelteKit's `src/app.html` and whole documents in the source folders), Astro layouts, Next.js's `<Html>` from `next/document`, and invalid values on JSX `<html>`. Missing, empty (`lang=""`) and invalid (`en_US`, `english`) values are reported, with the tag to use in the fix when it can tell, and so are Nuxt's `htmlAttrs.lang` (in `nuxt.config` and `useHead`) and a Nuxt app that sets no `lang`. A repo-wide pass asks (`needs-review`) about a translated app (Next.js `i18n`, next-intl, react-intl, i18next, vue-i18n, Nuxt i18n, Paraglide, Astro `i18n` and others, or one message file per language) whose `lang` is written in as one language.
 - **Input purpose (1.3.5)** in JSX, Vue and Angular templates (inline `template:` strings included, read without the Angular plugin): our own rules find personal-data fields with no `autocomplete` token, with `autocomplete="off"`, or with a token that names another purpose than the label, using engine-at's own decisions (`@clear-a11y/engine-at/input-purpose`). Library field components (`<TextField>`, `<TextInput>`, `<Input>`, Formik's `<Field>`) are read like an `<input>`.
 - **Link text (2.4.4)** in JSX: jsx-a11y's `anchor-ambiguous-text`, with the generic phrases the runtime rules use (`GENERIC_LINK_PHRASES` in `@clear-a11y/core`: English, Spanish, French and German, all at once since source shows no `lang`), asks (`needs-review`) about a literal `<a>` whose whole text is "Read more", "Click here" or the like, with no words around it in its paragraph, list item or table cell. Links whose text or description partly comes from code or from `aria-labelledby`/`aria-describedby` are left alone.
@@ -52,7 +52,7 @@ Clear A11Y never installs dependencies, never runs `storybook build` and never r
 
 ## Safety model
 
-The static layer never runs code or configuration from the scanned repo. Files are read as text and linted in memory with ESLint's `Linter` and a config built in code: the repo's `eslint.config.*`, `.eslintrc*`, tsconfig and inline `eslint-disable` comments are ignored, symbolic links are not followed, and scripts are never run. The opt-in exceptions are `trustRepoPlugins` (Angular lint plugin) and `boot` (dev server); see the table above.
+The static layer never runs code or configuration from the scanned repo. Files are read as text and linted in memory with ESLint's `Linter` and a config built in code: the repo's `eslint.config.*`, `.eslintrc*`, tsconfig and inline `eslint-disable` comments are ignored, symbolic links are not followed, and scripts are never run. `.svelte` files go through the Svelte compiler installed next to Clear A11Y (the optional peer dependency), never one from the repo, with the repo's `svelte.config.js` and `svelte-ignore` comments ignored. The opt-in exceptions are `trustRepoPlugins` (Angular lint plugin) and `boot` (dev server); see the table above.
 
 ## Runtime → source mapping
 
@@ -71,21 +71,22 @@ Strategies: the `data-clear-a11y-src="src/Card.tsx:12"` attribute convention (al
 
 ## API
 
-| Export                                                        | Purpose                                                                         |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `scanRepo(options)`                                           | Static layer: detect + lint + normalize into `{ result, detection, notices }`.  |
-| `detectRepo(path)` / `detectFromInput()`                      | Package manager, frameworks, Storybook, TypeScript, source folders, linters.    |
-| `listSourceFiles(root, dirs, options)`                        | Safe file walk (skips build output, tests, stories, symlinks, large files).     |
-| `lintRepo()` / `lintSource()`                                 | The lint layer, on disk or in memory.                                           |
-| `toFindings()` / `RULE_MAP`                                   | Normalization and the WCAG/tier map.                                            |
-| `mapFindingsToSource()`                                       | Runtime → source mapping.                                                       |
-| `sourceAttributesProbe`, `reactDebugSourceProbe`              | Page-side helpers for Playwright's `evaluate`.                                  |
-| `chooseRuntime(detection, config)`                            | Which runtime layer applies (Storybook URL, built Storybook, dev server, none). |
-| `parseStoryIndex()`, `selectStories()`, `storyIframeUrl()`    | Storybook `index.json` (v3 to v5), filtering and caps, preview iframe URLs.     |
-| `readStaticStoryIndex()`, `fetchStoryIndex()`, `isLocalUrl()` | Load the index from `storybook-static/` or a localhost Storybook.               |
-| `detectFramework()`, `buildDevCommand()`                      | Dev-server framework and the `<pm> run <script>` command with port and env.     |
-| `planDevServer()`, `startDevServer()`                         | Plan (reads package.json, checks `node_modules`) and start with readiness wait. |
-| `spawnManaged()`, `killTree()`, `waitForReady()`              | Child process in its own group, tree kill, readiness polling.                   |
+| Export                                                        | Purpose                                                                           |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `scanRepo(options)`                                           | Static layer: detect + lint + normalize into `{ result, detection, notices }`.    |
+| `detectRepo(path)` / `detectFromInput()`                      | Package manager, frameworks, Storybook, TypeScript, source folders, linters.      |
+| `listSourceFiles(root, dirs, options)`                        | Safe file walk (skips build output, tests, stories, symlinks, large files).       |
+| `lintRepo()` / `lintSource()`                                 | The lint layer, on disk or in memory.                                             |
+| `lintSvelteSource()`, `loadSvelteCompiler()`                  | Svelte compiler warnings for one `.svelte` file; load the optional peer `svelte`. |
+| `toFindings()` / `RULE_MAP`                                   | Normalization and the WCAG/tier map.                                              |
+| `mapFindingsToSource()`                                       | Runtime → source mapping.                                                         |
+| `sourceAttributesProbe`, `reactDebugSourceProbe`              | Page-side helpers for Playwright's `evaluate`.                                    |
+| `chooseRuntime(detection, config)`                            | Which runtime layer applies (Storybook URL, built Storybook, dev server, none).   |
+| `parseStoryIndex()`, `selectStories()`, `storyIframeUrl()`    | Storybook `index.json` (v3 to v5), filtering and caps, preview iframe URLs.       |
+| `readStaticStoryIndex()`, `fetchStoryIndex()`, `isLocalUrl()` | Load the index from `storybook-static/` or a localhost Storybook.                 |
+| `detectFramework()`, `buildDevCommand()`                      | Dev-server framework and the `<pm> run <script>` command with port and env.       |
+| `planDevServer()`, `startDevServer()`                         | Plan (reads package.json, checks `node_modules`) and start with readiness wait.   |
+| `spawnManaged()`, `killTree()`, `waitForReady()`              | Child process in its own group, tree kill, readiness polling.                     |
 
 Docs: [Repo scanning](../../docs/repo-scanning.md).
 

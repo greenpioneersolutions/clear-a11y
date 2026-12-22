@@ -1,0 +1,6 @@
+{
+  "page": "static/aria-required-parent-ok.html",
+  "title": "Correct pattern: list items inside a list",
+  "correctPattern": true,
+  "issues": []
+}

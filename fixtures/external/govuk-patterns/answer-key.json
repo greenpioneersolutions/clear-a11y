@@ -1,0 +1,64 @@
+{
+  "about": "The autocomplete token GOV.UK's published guidance gives each field of each vendored example page. 'says' quotes the guidance (OGL v3.0). Fields in 'noToken' have no token in GOV.UK's own example. See SOURCE.md.",
+  "pages": {
+    "patterns/names/default/index.html": {
+      "pattern": "Names",
+      "example": "https://design-system.service.gov.uk/patterns/names/default/",
+      "guidance": "https://design-system.service.gov.uk/patterns/names/#use-the-autocomplete-attribute-on-name-fields",
+      "says": "If you are asking for a user's full name in a single field, set the autocomplete attribute to name.",
+      "fields": [{ "id": "full-name", "label": "Full name", "token": "name" }]
+    },
+    "patterns/addresses/multiple/index.html": {
+      "pattern": "Addresses: multiple text inputs",
+      "example": "https://design-system.service.gov.uk/patterns/addresses/multiple/",
+      "guidance": "https://design-system.service.gov.uk/patterns/addresses/#use-the-autocomplete-attribute-on-multiple-address-fields",
+      "says": "Use the autocomplete attribute on each individual address field to help users enter their address more quickly. (The tokens are the ones in the pattern's published example.)",
+      "fields": [
+        { "id": "address-line-1", "label": "Address line 1", "token": "address-line1" },
+        { "id": "address-line-2", "label": "Address line 2 (optional)", "token": "address-line2" },
+        { "id": "address-town", "label": "Town or city", "token": "address-level2" },
+        { "id": "address-postcode", "label": "Postcode", "token": "postal-code" }
+      ],
+      "noToken": [{ "id": "address-county", "label": "County (optional)" }]
+    },
+    "patterns/addresses/textarea/index.html": {
+      "pattern": "Addresses: textarea",
+      "example": "https://design-system.service.gov.uk/patterns/addresses/textarea/",
+      "guidance": "https://design-system.service.gov.uk/patterns/addresses/#use-the-autocomplete-attribute-on-a-textarea",
+      "says": "To do this, set the autocomplete attribute to street-address as shown in the HTML and Nunjucks tabs in the textarea example above.",
+      "fields": [{ "id": "address", "label": "What is your address?", "token": "street-address" }]
+    },
+    "components/date-input/date-of-birth/index.html": {
+      "pattern": "Date input: date of birth",
+      "example": "https://design-system.service.gov.uk/components/date-input/date-of-birth/",
+      "guidance": "https://design-system.service.gov.uk/components/date-input/#use-the-autocomplete-attribute-for-a-date-of-birth",
+      "says": "To do this, set the autocomplete attribute on the 3 fields to bday-day, bday-month and bday-year.",
+      "fields": [
+        { "id": "dob-day", "label": "Day", "token": "bday-day" },
+        { "id": "dob-month", "label": "Month", "token": "bday-month" },
+        { "id": "dob-year", "label": "Year", "token": "bday-year" }
+      ]
+    },
+    "patterns/email-addresses/default/index.html": {
+      "pattern": "Email addresses",
+      "example": "https://design-system.service.gov.uk/patterns/email-addresses/default/",
+      "guidance": "https://design-system.service.gov.uk/patterns/email-addresses/#help-users-to-enter-a-valid-email-address",
+      "says": "You should also set the autocomplete attribute to email.",
+      "fields": [{ "id": "email", "label": "Email address", "token": "email" }]
+    },
+    "patterns/phone-numbers/default/index.html": {
+      "pattern": "Phone numbers",
+      "example": "https://design-system.service.gov.uk/patterns/phone-numbers/default/",
+      "guidance": "https://design-system.service.gov.uk/patterns/phone-numbers/#use-the-autocomplete-attribute",
+      "says": "To do this, set the autocomplete attribute to tel, as shown in the HTML and Nunjucks tabs in the examples on this page.",
+      "fields": [{ "id": "phone-number", "label": "UK phone number", "token": "tel" }]
+    },
+    "patterns/phone-numbers/international/index.html": {
+      "pattern": "Phone numbers: international",
+      "example": "https://design-system.service.gov.uk/patterns/phone-numbers/international/",
+      "guidance": "https://design-system.service.gov.uk/patterns/phone-numbers/#use-the-autocomplete-attribute",
+      "says": "To do this, set the autocomplete attribute to tel, as shown in the HTML and Nunjucks tabs in the examples on this page.",
+      "fields": [{ "id": "phone-number", "label": "Phone number", "token": "tel" }]
+    }
+  }
+}

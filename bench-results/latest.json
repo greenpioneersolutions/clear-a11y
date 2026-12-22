@@ -1,52 +1,52 @@
 {
-  "generatedAt": "2026-12-22T09:31:43.092Z",
-  "pages": 813,
-  "correctPatternPages": 433,
-  "expectedIssues": 607,
-  "matchedIssues": 595,
-  "recall": 0.98,
+  "generatedAt": "2026-12-22T17:02:58.854Z",
+  "pages": 856,
+  "correctPatternPages": 458,
+  "expectedIssues": 628,
+  "matchedIssues": 616,
+  "recall": 0.981,
   "violation": {
-    "total": 180,
-    "truePositive": 180,
+    "total": 188,
+    "truePositive": 188,
     "falsePositive": 0,
     "precision": 1
   },
   "findings": {
-    "total": 741,
+    "total": 771,
     "byTier": {
-      "violation": 180,
-      "likely": 349,
-      "needs-review": 212
+      "violation": 188,
+      "likely": 365,
+      "needs-review": 218
     }
   },
   "precisionByTier": {
     "violation": {
-      "total": 180,
-      "matched": 180,
+      "total": 188,
+      "matched": 188,
       "unmatched": 0,
       "onCorrectPatternPages": 0,
       "precision": 1
     },
     "likely": {
-      "total": 349,
-      "matched": 349,
-      "unmatched": 0,
+      "total": 365,
+      "matched": 364,
+      "unmatched": 1,
       "onCorrectPatternPages": 0,
-      "precision": 1
+      "precision": 0.997
     },
     "needs-review": {
-      "total": 212,
-      "matched": 209,
-      "unmatched": 3,
+      "total": 218,
+      "matched": 214,
+      "unmatched": 4,
       "onCorrectPatternPages": 0,
-      "precision": 0.986
+      "precision": 0.982
     }
   },
   "precisionBySc": {
     "1.1.1": {
       "violation": {
-        "total": 4,
-        "matched": 4,
+        "total": 5,
+        "matched": 5,
         "precision": 1
       },
       "likely": {
@@ -97,8 +97,8 @@
     },
     "1.3.1": {
       "violation": {
-        "total": 5,
-        "matched": 5,
+        "total": 9,
+        "matched": 9,
         "precision": 1
       },
       "likely": {
@@ -107,8 +107,8 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 16,
-        "matched": 16,
+        "total": 17,
+        "matched": 17,
         "precision": 1
       }
     },
@@ -145,9 +145,9 @@
         "precision": 1
       },
       "likely": {
-        "total": 48,
+        "total": 49,
         "matched": 48,
-        "precision": 1
+        "precision": 0.98
       },
       "needs-review": {
         "total": 3,
@@ -196,9 +196,9 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 9,
+        "total": 10,
         "matched": 9,
-        "precision": 1
+        "precision": 0.9
       }
     },
     "1.4.4": {
@@ -213,8 +213,8 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 4,
-        "matched": 4,
+        "total": 5,
+        "matched": 5,
         "precision": 1
       }
     },
@@ -239,8 +239,8 @@
         "precision": 1
       },
       "likely": {
-        "total": 6,
-        "matched": 6,
+        "total": 7,
+        "matched": 7,
         "precision": 1
       },
       "needs-review": {
@@ -258,8 +258,8 @@
     },
     "1.4.12": {
       "violation": {
-        "total": 6,
-        "matched": 6,
+        "total": 9,
+        "matched": 9,
         "precision": 1
       },
       "likely": {
@@ -388,8 +388,8 @@
     },
     "2.4.3": {
       "likely": {
-        "total": 25,
-        "matched": 25,
+        "total": 27,
+        "matched": 27,
         "precision": 1
       },
       "needs-review": {
@@ -405,8 +405,8 @@
         "precision": 1
       },
       "likely": {
-        "total": 13,
-        "matched": 13,
+        "total": 21,
+        "matched": 21,
         "precision": 1
       },
       "needs-review": {
@@ -561,15 +561,20 @@
         "precision": 1
       },
       "likely": {
-        "total": 4,
-        "matched": 4,
+        "total": 7,
+        "matched": 7,
+        "precision": 1
+      },
+      "needs-review": {
+        "total": 1,
+        "matched": 1,
         "precision": 1
       }
     },
     "3.2.2": {
       "likely": {
-        "total": 22,
-        "matched": 22,
+        "total": 23,
+        "matched": 23,
         "precision": 1
       },
       "needs-review": {
@@ -613,6 +618,11 @@
       "likely": {
         "total": 14,
         "matched": 14,
+        "precision": 1
+      },
+      "needs-review": {
+        "total": 2,
+        "matched": 2,
         "precision": 1
       }
     },
@@ -666,22 +676,22 @@
     }
   },
   "questionsPerPage": {
-    "pages": 813,
-    "pagesWithQuestions": 142,
-    "questions": 212,
-    "mean": 0.261,
+    "pages": 856,
+    "pagesWithQuestions": 148,
+    "questions": 218,
+    "mean": 0.255,
     "max": 8,
     "maxPage": "at/image-of-text.html"
   },
   "instanceRecall": {
-    "expected": 607,
-    "matched": 595,
-    "recall": 0.98,
+    "expected": 628,
+    "matched": 616,
+    "recall": 0.981,
     "pageLevel": 0
   },
   "issueTypeRecall": {
-    "expected": 426,
-    "matched": 419,
+    "expected": 445,
+    "matched": 438,
     "recall": 0.984
   },
   "recallByKind": {
@@ -747,9 +757,9 @@
   },
   "bySc": {
     "1.1.1": {
-      "expected": 38,
-      "matched": 34,
-      "recall": 0.895
+      "expected": 39,
+      "matched": 35,
+      "recall": 0.897
     },
     "1.2.1": {
       "expected": 1,
@@ -777,9 +787,9 @@
       "recall": 1
     },
     "1.3.1": {
-      "expected": 42,
-      "matched": 38,
-      "recall": 0.905
+      "expected": 45,
+      "matched": 41,
+      "recall": 0.911
     },
     "1.3.2": {
       "expected": 20,
@@ -817,8 +827,8 @@
       "recall": 1
     },
     "1.4.4": {
-      "expected": 14,
-      "matched": 14,
+      "expected": 15,
+      "matched": 15,
       "recall": 1
     },
     "1.4.5": {
@@ -832,9 +842,9 @@
       "recall": 1
     },
     "1.4.10": {
-      "expected": 23,
-      "matched": 22,
-      "recall": 0.957
+      "expected": 24,
+      "matched": 23,
+      "recall": 0.958
     },
     "1.4.11": {
       "expected": 15,
@@ -842,8 +852,8 @@
       "recall": 1
     },
     "1.4.12": {
-      "expected": 8,
-      "matched": 8,
+      "expected": 10,
+      "matched": 10,
       "recall": 1
     },
     "1.4.13": {
@@ -892,14 +902,14 @@
       "recall": 1
     },
     "2.4.3": {
-      "expected": 27,
-      "matched": 27,
+      "expected": 29,
+      "matched": 29,
       "recall": 1
     },
     "2.4.4": {
-      "expected": 19,
-      "matched": 18,
-      "recall": 0.947
+      "expected": 23,
+      "matched": 22,
+      "recall": 0.957
     },
     "2.4.5": {
       "expected": 2,
@@ -962,13 +972,13 @@
       "recall": 1
     },
     "3.2.1": {
-      "expected": 10,
-      "matched": 10,
+      "expected": 14,
+      "matched": 14,
       "recall": 1
     },
     "3.2.2": {
-      "expected": 23,
-      "matched": 23,
+      "expected": 24,
+      "matched": 24,
       "recall": 1
     },
     "3.2.3": {
@@ -987,8 +997,8 @@
       "recall": 1
     },
     "3.3.1": {
-      "expected": 8,
-      "matched": 8,
+      "expected": 10,
+      "matched": 10,
       "recall": 1
     },
     "3.3.2": {
@@ -1034,13 +1044,13 @@
       "recall": 0.526
     },
     "at": {
-      "expected": 230,
-      "matched": 230,
+      "expected": 234,
+      "matched": 234,
       "recall": 1
     },
     "keyboard": {
-      "expected": 94,
-      "matched": 94,
+      "expected": 100,
+      "matched": 100,
       "recall": 1
     },
     "persona": {
@@ -1049,18 +1059,18 @@
       "recall": 0.667
     },
     "states": {
-      "expected": 65,
-      "matched": 65,
+      "expected": 68,
+      "matched": 68,
       "recall": 1
     },
     "static": {
-      "expected": 44,
-      "matched": 44,
+      "expected": 48,
+      "matched": 48,
       "recall": 1
     },
     "visual": {
-      "expected": 91,
-      "matched": 90,
+      "expected": 95,
+      "matched": 94,
       "recall": 0.989
     },
     "voice": {
@@ -1075,13 +1085,13 @@
     }
   },
   "foundBy": {
-    "at": 228,
-    "keyboard": 98,
+    "at": 232,
+    "keyboard": 104,
     "persona": 4,
     "runner": 14,
-    "states": 70,
-    "static": 74,
-    "visual": 85,
+    "states": 73,
+    "static": 78,
+    "visual": 89,
     "voice": 29,
     "widgets": 49
   },
@@ -2429,6 +2439,54 @@
       ]
     },
     {
+      "page": "at/link-text-generic-es.html",
+      "id": "at/link-text-generic-es#1",
+      "wcag": [
+        "2.4.4"
+      ],
+      "layer": "at",
+      "description": "Three Spanish \"Leer más\" (\"Read more\") links on a lang=\"es\" page go to different stories with no distinguishing text or context.",
+      "rules": [
+        "at/link-text-generic"
+      ]
+    },
+    {
+      "page": "at/link-text-generic-es.html",
+      "id": "at/link-text-generic-es#2",
+      "wcag": [
+        "2.4.4"
+      ],
+      "layer": "at",
+      "description": "A lone Spanish \"Más información\" (\"More information\") link with no sentence, description or heading around it to say what it opens.",
+      "rules": [
+        "at/link-purpose-unclear"
+      ]
+    },
+    {
+      "page": "at/link-text-generic-fr.html",
+      "id": "at/link-text-generic-fr#1",
+      "wcag": [
+        "2.4.4"
+      ],
+      "layer": "at",
+      "description": "Three French \"En savoir plus\" (\"Learn more\") links on a lang=\"fr\" page go to different articles with no distinguishing text or context.",
+      "rules": [
+        "at/link-text-generic"
+      ]
+    },
+    {
+      "page": "at/link-text-generic-fr.html",
+      "id": "at/link-text-generic-fr#2",
+      "wcag": [
+        "2.4.4"
+      ],
+      "layer": "at",
+      "description": "A lone French \"Lire la suite\" (\"Read more\") link with no sentence, description or heading around it to say what it opens.",
+      "rules": [
+        "at/link-purpose-unclear"
+      ]
+    },
+    {
       "page": "at/link-text-generic.html",
       "id": "at/link-text-generic#1",
       "wcag": [
@@ -3669,6 +3727,30 @@
       ]
     },
     {
+      "page": "keyboard/context-change-on-focus-delayed-guarded.html",
+      "id": "keyboard/context-change-on-focus-delayed-guarded#1",
+      "wcag": [
+        "3.2.1"
+      ],
+      "layer": "keyboard",
+      "description": "150 ms after the Colour list receives keyboard focus, its focus handler moves focus on to Engraving when the list still has focus, with nothing pressed.",
+      "rules": [
+        "keyboard/context-change-on-focus"
+      ]
+    },
+    {
+      "page": "keyboard/context-change-on-focus-delayed.html",
+      "id": "keyboard/context-change-on-focus-delayed#1",
+      "wcag": [
+        "3.2.1"
+      ],
+      "layer": "keyboard",
+      "description": "150 ms after the Size list receives keyboard focus, its focus handler moves focus on to Quantity, with nothing pressed.",
+      "rules": [
+        "keyboard/context-change-on-focus"
+      ]
+    },
+    {
       "page": "keyboard/context-change-on-focus-late.html",
       "id": "keyboard/context-change-on-focus-late#1",
       "wcag": [
@@ -3712,6 +3794,18 @@
       ],
       "layer": "keyboard",
       "description": "The Orders and Settings links load their page as soon as they receive keyboard focus, so tabbing through the section navigation leaves the page.",
+      "rules": [
+        "keyboard/context-change-on-focus"
+      ]
+    },
+    {
+      "page": "keyboard/context-change-on-focus-rearranged.html",
+      "id": "keyboard/context-change-on-focus-rearranged#1",
+      "wcag": [
+        "3.2.1"
+      ],
+      "layer": "keyboard",
+      "description": "The Reviews link's focus handler throws away the product details and draws the reviews in their place as soon as it receives keyboard focus: most of the page is replaced without anything being activated.",
       "rules": [
         "keyboard/context-change-on-focus"
       ]
@@ -3990,6 +4084,30 @@
       ],
       "layer": "keyboard",
       "description": "F85 as the W3C Before and After survey logs it: the layout table puts Title and Email in one cell and Name and Confirm email in the next, so Tab goes Title, Email, then back up to Name on the first row.",
+      "rules": [
+        "keyboard/focus-order-backward"
+      ]
+    },
+    {
+      "page": "keyboard/focus-order-float-one-link.html",
+      "id": "keyboard/focus-order-float-one-link#1",
+      "wcag": [
+        "2.4.3"
+      ],
+      "layer": "keyboard",
+      "description": "\"Returns\" floats to the far right while \"Contact us\" stays on the left next to \"Delivery\": Tab goes Delivery, Returns, then back left to Contact us, against the order on screen.",
+      "rules": [
+        "keyboard/focus-order-backward"
+      ]
+    },
+    {
+      "page": "keyboard/focus-order-float-pager.html",
+      "id": "keyboard/focus-order-float-pager#1",
+      "wcag": [
+        "2.4.3"
+      ],
+      "layer": "keyboard",
+      "description": "\"Next page\" comes before \"Previous page\" in the HTML, but float draws \"Previous page\" on the left: Tab goes Next page, then back left to Previous page, against the order of the pager.",
       "rules": [
         "keyboard/focus-order-backward"
       ]
@@ -5042,6 +5160,30 @@
       ]
     },
     {
+      "page": "states/context-change-on-input-delayed-focus.html",
+      "id": "states/context-change-on-input-delayed-focus#1",
+      "wcag": [
+        "3.2.1"
+      ],
+      "layer": "keyboard",
+      "description": "Tabbing onto the Size list moves focus on to the Quantity field a moment later, although the user changed nothing. This is a change of context on focus, not on input.",
+      "rules": [
+        "keyboard/context-change-on-focus"
+      ]
+    },
+    {
+      "page": "states/context-change-on-input-delayed-focus.html",
+      "id": "states/context-change-on-input-delayed-focus#2",
+      "wcag": [
+        "3.2.2"
+      ],
+      "layer": "states",
+      "description": "Choosing another country in the Delivery country list moves focus straight to the Postcode field. Nothing on the page warns about it.",
+      "rules": [
+        "states/context-change-on-input"
+      ]
+    },
+    {
       "page": "states/context-change-on-input-dialog.html",
       "id": "states/context-change-on-input-dialog#1",
       "wcag": [
@@ -5294,6 +5436,30 @@
       "description": "After submitting with empty fields, a message at the top says some answers need fixing but not which ones. The wrong fields only turn their border red.",
       "rules": [
         "states/error-color-only"
+      ]
+    },
+    {
+      "page": "states/error-names-no-field-rendered.html",
+      "id": "states/error-names-no-field-rendered#1",
+      "wcag": [
+        "3.3.1"
+      ],
+      "layer": "states",
+      "description": "The form comes back from the server with an error message above it that names none of the three fields, and no field is marked as wrong in any way.",
+      "rules": [
+        "states/error-names-no-field"
+      ]
+    },
+    {
+      "page": "states/error-names-no-field.html",
+      "id": "states/error-names-no-field#1",
+      "wcag": [
+        "3.3.1"
+      ],
+      "layer": "states",
+      "description": "After submitting with empty fields, a message at the top says there was a problem but names none of the three fields, and no field is marked as wrong in any way.",
+      "rules": [
+        "states/error-names-no-field"
       ]
     },
     {
@@ -5968,6 +6134,30 @@
       ]
     },
     {
+      "page": "static/list-role-link-children.html",
+      "id": "static/list-role-link-children#1",
+      "wcag": [
+        "1.3.1"
+      ],
+      "layer": "static",
+      "description": "The Related guides list (role=list) holds links directly, with no role=listitem around them, so screen readers can't announce it as a list with a count.",
+      "rules": [
+        "static/aria-required-children"
+      ]
+    },
+    {
+      "page": "static/listitem-role-no-list.html",
+      "id": "static/listitem-role-no-list#1",
+      "wcag": [
+        "1.3.1"
+      ],
+      "layer": "static",
+      "description": "The guide cards have role=listitem but the grid around them has no role=list, so screen readers don't announce them as items of one list.",
+      "rules": [
+        "static/aria-required-parent"
+      ]
+    },
+    {
       "page": "static/low-contrast.html",
       "id": "static/low-contrast#1",
       "wcag": [
@@ -6037,6 +6227,18 @@
       "description": "The message row has role=button and holds a Dismiss button, so screen readers don't announce the Dismiss button and its role is lost.",
       "rules": [
         "static/nested-interactive"
+      ]
+    },
+    {
+      "page": "static/object-no-alt.html",
+      "id": "static/object-no-alt#1",
+      "wcag": [
+        "1.1.1"
+      ],
+      "layer": "static",
+      "description": "The sales chart is embedded with an object element that has no aria-label, aria-labelledby or title, so screen readers get no text alternative for it.",
+      "rules": [
+        "static/object-alt"
       ]
     },
     {
@@ -6121,6 +6323,18 @@
       "description": "The SVG label \"We pack\" is #777 on a #555 box (about 1.7:1), below 4.5:1.",
       "rules": [
         "static/color-contrast"
+      ]
+    },
+    {
+      "page": "static/th-no-data-cells.html",
+      "id": "static/th-no-data-cells#1",
+      "wcag": [
+        "1.3.1"
+      ],
+      "layer": "static",
+      "description": "The Notes column header has no cells under it: every row has three cells under four column headers.",
+      "rules": [
+        "static/th-has-data-cells"
       ]
     },
     {
@@ -6720,6 +6934,18 @@
       ]
     },
     {
+      "page": "visual/reflow-menu-replay.html",
+      "id": "visual/reflow-menu-replay#1",
+      "wcag": [
+        "1.4.10"
+      ],
+      "layer": "visual",
+      "description": "At 320 CSS px wide the header's quick links (\"Gift cards\", \"Help and returns\") are hidden, and the \"Menu\" button shown at every width opens a list that leaves them out, so people who zoom in can't reach those pages (failure F102).",
+      "rules": [
+        "visual/reflow-content-lost"
+      ]
+    },
+    {
       "page": "visual/reflow-sticky-bars.html",
       "id": "visual/reflow-sticky-bars#1",
       "wcag": [
@@ -7060,6 +7286,18 @@
       ]
     },
     {
+      "page": "visual/text-shrinks-on-zoom.html",
+      "id": "visual/text-shrinks-on-zoom#1",
+      "wcag": [
+        "1.4.4"
+      ],
+      "layer": "visual",
+      "description": "A script divides the small print's px size by devicePixelRatio, so at 200% browser zoom its font size halves in CSS px and it stays the same size on screen; a larger default text size doesn't change it either.",
+      "rules": [
+        "visual/text-not-resizable"
+      ]
+    },
+    {
       "page": "visual/text-spacing-clipped-inline.html",
       "id": "visual/text-spacing-clipped-inline#1",
       "wcag": [
@@ -7093,6 +7331,31 @@
       "description": "The one-line note has a fixed height sized to a tight line height; with WCAG text spacing (line height 1.5) the text is cut off.",
       "rules": [
         "visual/text-spacing-clipped"
+      ]
+    },
+    {
+      "page": "visual/text-spacing-control-covered.html",
+      "id": "visual/text-spacing-control-covered#1",
+      "wcag": [
+        "1.4.12"
+      ],
+      "layer": "visual",
+      "description": "The sale note is positioned over the banner and the link sits at a fixed offset under it. With the WCAG line height of 1.5 the note grows over the whole link, so the link can't be clicked.",
+      "rules": [
+        "visual/text-spacing-control-lost"
+      ]
+    },
+    {
+      "page": "visual/text-spacing-control-lost.html",
+      "id": "visual/text-spacing-control-lost#1",
+      "wcag": [
+        "1.4.12"
+      ],
+      "layer": "visual",
+      "description": "The card body has a fixed height and hides its overflow. With WCAG text spacing the paragraphs grow and push the Add to cart button below its bottom edge, so the button can't be seen or clicked.",
+      "rules": [
+        "visual/text-spacing-clipped",
+        "visual/text-spacing-control-lost"
       ]
     },
     {
@@ -8500,6 +8763,17 @@
   "falsePositives": [],
   "unmatchedFindings": [
     {
+      "page": "states/context-change-on-input-delayed-focus.html",
+      "ruleId": "at/autocomplete-missing",
+      "selector": "#country",
+      "tier": "likely",
+      "wcag": [
+        "1.3.5"
+      ],
+      "state": "default",
+      "message": "The field \"Delivery country\" asks for personal data (country) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
+    },
+    {
       "page": "states/modal-focus.html",
       "ruleId": "keyboard/escape-does-not-close",
       "selector": "#settings-dialog",
@@ -8509,6 +8783,17 @@
       ],
       "state": "dialog:open#settings-dialog",
       "message": "Pressing Escape inside this dialog does not close it. Keyboard-only and switch users can Tab to its close button (`#close-settings`), which closes it, but many expect Escape to work too."
+    },
+    {
+      "page": "visual/text-spacing-control-covered.html",
+      "ruleId": "static/color-contrast",
+      "selector": "#sale-note",
+      "tier": "needs-review",
+      "wcag": [
+        "1.4.3"
+      ],
+      "state": "default",
+      "message": "Elements must meet minimum color contrast ratio thresholds: Element's background color could not be determined because it's partially obscured by another element"
     },
     {
       "page": "widgets/dialog-initial-focus.html",
@@ -8536,24 +8821,27 @@
   "correctPatternNoise": [],
   "correctPatternPagesWithNoise": 0,
   "gaps": {
-    "scans": 813,
-    "scansPartial": 18,
-    "pageViews": 1119,
-    "pageViewsWithGap": 18,
-    "pageViewsPartial": 18,
+    "scans": 856,
+    "scansPartial": 10,
+    "pageViews": 1172,
+    "pageViewsWithGap": 10,
+    "pageViewsPartial": 10,
     "partialByReason": {
-      "incomplete": 18
+      "incomplete": 10
     },
     "partialByEngine": {
-      "engine-keyboard": 12,
-      "engine-at": 6
+      "engine-keyboard": 10
     },
-    "pageViewsPartialRuleOnly": 6,
+    "pageViewsPartialRuleOnly": 0,
+    "pageViewsTooLittleText": 6,
+    "tooLittleTextByRule": {
+      "at/page-language-mismatch": 6
+    },
     "entries": [
       {
         "engine": "engine-keyboard",
         "reason": "incomplete",
-        "pageViews": 12,
+        "pageViews": 10,
         "views": [
           {
             "page": "keyboard/keyboard-trap-advised-exit-broken.html",
@@ -8596,61 +8884,13 @@
             "viewport": "desktop"
           },
           {
-            "page": "keyboard/modal-contained-ok.html",
-            "state": "default",
-            "viewport": "desktop"
-          },
-          {
-            "page": "keyboard/modal-focus-listener-trap-ok.html",
-            "state": "default",
+            "page": "keyboard/overlay-beside-trigger-ok.html",
+            "state": "disclosure:open#photo-viewer",
             "viewport": "desktop"
           },
           {
             "page": "keyboard/overlay-focus-not-contained-ok.html",
             "state": "disclosure:open#promo",
-            "viewport": "desktop"
-          },
-          {
-            "page": "static/aria-hidden-focus-sentinel-ok.html",
-            "state": "default",
-            "viewport": "desktop"
-          }
-        ]
-      },
-      {
-        "engine": "engine-at",
-        "reason": "incomplete",
-        "ruleId": "at/page-language-mismatch",
-        "pageViews": 6,
-        "views": [
-          {
-            "page": "at/page-language-claims-ok.html",
-            "state": "default",
-            "viewport": "desktop"
-          },
-          {
-            "page": "at/page-language-header-ok.html",
-            "state": "default",
-            "viewport": "desktop"
-          },
-          {
-            "page": "at/page-language-script-short-ok.html",
-            "state": "default",
-            "viewport": "desktop"
-          },
-          {
-            "page": "static/strict-csp.html",
-            "state": "default",
-            "viewport": "desktop"
-          },
-          {
-            "page": "visual/text-spacing-clipped-shadow-ok.html",
-            "state": "default",
-            "viewport": "desktop"
-          },
-          {
-            "page": "visual/text-spacing-clipped-shadow.html",
-            "state": "default",
             "viewport": "desktop"
           }
         ]
@@ -8658,40 +8898,50 @@
     ]
   },
   "repo": {
-    "repos": 9,
-    "files": 154,
+    "repos": 10,
+    "files": 160,
     "stories": 8,
-    "expectedIssues": 82,
-    "matchedIssues": 82,
+    "expectedIssues": 97,
+    "matchedIssues": 97,
     "recall": 1,
     "violation": {
-      "total": 13,
-      "truePositive": 13,
+      "total": 16,
+      "truePositive": 16,
       "falsePositive": 0,
       "precision": 1
     },
     "findings": {
-      "total": 90,
+      "total": 107,
       "byTier": {
-        "violation": 13,
-        "likely": 44,
-        "needs-review": 33
+        "violation": 16,
+        "likely": 55,
+        "needs-review": 36
       }
     },
     "bySc": {
       "1.1.1": {
-        "expected": 9,
-        "matched": 9,
+        "expected": 10,
+        "matched": 10,
+        "recall": 1
+      },
+      "1.2.2": {
+        "expected": 1,
+        "matched": 1,
         "recall": 1
       },
       "1.3.1": {
-        "expected": 3,
-        "matched": 3,
+        "expected": 7,
+        "matched": 7,
         "recall": 1
       },
       "1.3.5": {
         "expected": 9,
         "matched": 9,
+        "recall": 1
+      },
+      "1.4.2": {
+        "expected": 1,
+        "matched": 1,
         "recall": 1
       },
       "1.4.3": {
@@ -8705,8 +8955,8 @@
         "recall": 1
       },
       "2.1.1": {
-        "expected": 9,
-        "matched": 9,
+        "expected": 11,
+        "matched": 11,
         "recall": 1
       },
       "2.4.2": {
@@ -8715,14 +8965,14 @@
         "recall": 1
       },
       "2.4.3": {
-        "expected": 7,
-        "matched": 7,
+        "expected": 9,
+        "matched": 9,
         "recall": 1
       },
       "2.4.4": {
-        "expected": 4,
-        "matched": 3,
-        "recall": 0.75
+        "expected": 5,
+        "matched": 4,
+        "recall": 0.8
       },
       "3.1.1": {
         "expected": 16,
@@ -8740,8 +8990,8 @@
         "recall": 1
       },
       "4.1.2": {
-        "expected": 7,
-        "matched": 7,
+        "expected": 10,
+        "matched": 10,
         "recall": 1
       }
     },
@@ -8786,6 +9036,11 @@
         "matched": 7,
         "recall": 1
       },
+      "svelte-sample": {
+        "expected": 15,
+        "matched": 15,
+        "recall": 1
+      },
       "vue-sample": {
         "expected": 6,
         "matched": 6,
@@ -8799,8 +9054,8 @@
         "recall": 1
       },
       "repo": {
-        "expected": 76,
-        "matched": 76,
+        "expected": 91,
+        "matched": 91,
         "recall": 1
       },
       "static": {
@@ -8827,45 +9082,83 @@
         "message": "repo:/home/runner/work/clear-a11y/clear-a11y/fixtures/repos/forms-sample: Angular templates were not linted: the Angular template rules must be loaded from the repo's own node_modules, which runs code from the repo. Set repo.trustRepoPlugins to true in your config (or pass --trust-repo-plugins) for repos you trust."
       },
       {
-        "repo": "i18n-sample",
-        "message": "repo:/home/runner/work/clear-a11y/clear-a11y/fixtures/repos/i18n-sample: svelte components were not linted: the static layer has no svelte rules yet."
-      },
-      {
         "repo": "route-titles-sample",
         "message": "repo:/home/runner/work/clear-a11y/clear-a11y/fixtures/repos/route-titles-sample: Angular templates were not linted: the Angular template rules must be loaded from the repo's own node_modules, which runs code from the repo. Set repo.trustRepoPlugins to true in your config (or pass --trust-repo-plugins) for repos you trust."
-      },
-      {
-        "repo": "route-titles-sample",
-        "message": "repo:/home/runner/work/clear-a11y/clear-a11y/fixtures/repos/route-titles-sample: svelte components were not linted: the static layer has no svelte rules yet."
       }
     ],
     "unmatchedFindings": []
   },
   "pdf": {
-    "documents": 0,
-    "expectedIssues": 0,
-    "matchedIssues": 0,
-    "recall": 0,
+    "documents": 2,
+    "expectedIssues": 8,
+    "matchedIssues": 8,
+    "recall": 1,
     "violation": {
-      "total": 0,
-      "truePositive": 0,
+      "total": 1,
+      "truePositive": 1,
       "falsePositive": 0,
-      "precision": null
+      "precision": 1
     },
     "findings": {
-      "total": 0,
+      "total": 8,
       "byTier": {
-        "violation": 0,
-        "likely": 0,
+        "violation": 1,
+        "likely": 7,
         "needs-review": 0
       }
     },
-    "bySc": {},
-    "byDocument": {},
+    "bySc": {
+      "1.1.1": {
+        "expected": 1,
+        "matched": 1,
+        "recall": 1
+      },
+      "1.3.1": {
+        "expected": 2,
+        "matched": 2,
+        "recall": 1
+      },
+      "2.4.2": {
+        "expected": 1,
+        "matched": 1,
+        "recall": 1
+      },
+      "2.4.3": {
+        "expected": 1,
+        "matched": 1,
+        "recall": 1
+      },
+      "2.4.4": {
+        "expected": 1,
+        "matched": 1,
+        "recall": 1
+      },
+      "3.1.1": {
+        "expected": 2,
+        "matched": 2,
+        "recall": 1
+      },
+      "4.1.2": {
+        "expected": 1,
+        "matched": 1,
+        "recall": 1
+      }
+    },
+    "byDocument": {
+      "pdf/accessible.pdf": {
+        "expected": 0,
+        "matched": 0,
+        "recall": 1
+      },
+      "pdf/barriers.pdf": {
+        "expected": 8,
+        "matched": 8,
+        "recall": 1
+      }
+    },
     "missed": [],
     "falsePositives": [],
-    "correctPatternNoise": [],
-    "skipped": "veraPDF not found (\"verapdf\"). Install it from https://verapdf.org/software/ (it needs Java 11 or later) or set pdf.verapdf to its path"
+    "correctPatternNoise": []
   },
   "native": {
     "platforms": {

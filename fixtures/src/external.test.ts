@@ -1,13 +1,15 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ExternalSuiteSchema, getSuccessCriterion, LAYERS } from '@clear-a11y/core';
+import { ExternalSuiteSchema, getSuccessCriterion, LAYERS, RECALL_KINDS } from '@clear-a11y/core';
 import {
   actGroup,
   actScope,
   AAA,
+  autocompleteOf,
   buildExternalExpected,
   LAYER_BY_SC,
   parseBadReport,
+  setAutocomplete,
 } from '../scripts/external-expected.mjs';
 import { externalDir, externalExpectedDir } from './index.js';
 
@@ -56,6 +58,14 @@ describe('external suites', () => {
             issue.wcag.some((sc) => page.scope?.includes(sc)),
             issue.id,
           ).toBe(true);
+        // Split recall (#204, #208): a kind must be one of its primary criterion's kinds.
+        if (issue.kind)
+          expect(
+            Object.keys(
+              (RECALL_KINDS as Record<string, Record<string, string>>)[issue.wcag[0] ?? ''] ?? {},
+            ),
+            `${issue.id}: kind "${issue.kind}"`,
+          ).toContain(issue.kind);
       }
     }
     for (const e of suite.excluded) expect(e.reason.length, e.item).toBeGreaterThan(10);
@@ -149,6 +159,43 @@ describe('external suites', () => {
         for (const u of unlisted) expect(entry?.reason).toContain(u.checked);
       }
     }
+  });
+
+  it('scores the GOV.UK patterns on missing and wrong tokens, one issue per changed field (#208)', () => {
+    const suite = ExternalSuiteSchema.parse(JSON.parse(built['govuk-patterns'] as string));
+    const passing = suite.pages.filter((p) => p.correctPattern);
+    const barriers = suite.pages.filter((p) => !p.correctPattern);
+    expect(passing.map((p) => p.page)).toContain('patterns/email-addresses/default/index.html');
+    for (const page of barriers)
+      expect(page.page, 'barrier copies live under token-removed/ or token-wrong/').toMatch(
+        /^token-(removed|wrong)\//,
+      );
+    for (const page of suite.pages) expect(page.scope).toEqual(['1.3.5']);
+    const issues = barriers.flatMap((p) => p.issues.map((i) => ({ page: p.page, ...i })));
+    for (const i of issues) {
+      expect(i.wcag).toEqual(['1.3.5']);
+      expect(i.selector, i.id).toMatch(/^#[a-z0-9-]+$/);
+      expect(i.kind, i.id).toBe(i.page.startsWith('token-removed/') ? 'missing' : 'wrong');
+      expect(i.source, i.id).toMatch(/^https:\/\/design-system\.service\.gov\.uk\//);
+    }
+    expect(issues.filter((i) => i.kind === 'missing')).toHaveLength(12);
+    expect(issues.filter((i) => i.kind === 'wrong')).toHaveLength(7);
+  });
+
+  it('changes only the autocomplete attribute of the named field', () => {
+    const html =
+      '<label for="email">Email</label><input id="email-hint"><input class="x" id="email" type="email" autocomplete="email"><input id="tel" autocomplete="tel">';
+    expect(autocompleteOf(html, 'email')).toBe('email');
+    expect(setAutocomplete(html, 'email', null)).toBe(
+      '<label for="email">Email</label><input id="email-hint"><input class="x" id="email" type="email"><input id="tel" autocomplete="tel">',
+    );
+    expect(autocompleteOf(setAutocomplete(html, 'email', 'name'), 'email')).toBe('name');
+    expect(autocompleteOf(setAutocomplete(html, 'email', 'name'), 'tel')).toBe('tel');
+    expect(() => setAutocomplete(html, 'email-hint', null)).toThrow(/no autocomplete/);
+    expect(() => setAutocomplete(html, 'missing', null)).toThrow(/one element/);
+    // Long adversarial input: plain index scans, no backtracking.
+    const long = `<input id="a"${' autocomplete'.repeat(20000)}>`;
+    expect(autocompleteOf(long, 'a')).toBe(null);
   });
 
   it("keeps only an ACT rule's A/AA conformance requirements", () => {

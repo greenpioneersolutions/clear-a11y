@@ -135,6 +135,10 @@ const OK_PAGES = [
   'visual/motion-without-pause-ok.html',
   // W3C ACT efbfc7: an <input type="button"> in the page header pauses updates in the main.
   'visual/motion-without-pause-page-control-ok.html',
+  // W3C ACT efbfc7 examples 4 and 5: a select sets how often the rate updates, and a settings
+  // disclosure holds the pause button.
+  'visual/motion-without-pause-frequency-ok.html',
+  'visual/motion-without-pause-settings-ok.html',
   'visual/orientation-locked-ok.html',
   'visual/animated-image-without-pause-ok.html',
   'visual/link-color-only-ok.html',
@@ -1430,6 +1434,14 @@ describe('engine-visual (integration)', () => {
 
     it('accepts an <input type="button"> pause control elsewhere on the page (ACT efbfc7)', async () => {
       expect(await scan('visual/motion-without-pause-page-control-ok.html', only)).toEqual([]);
+    });
+
+    it('accepts a setting for how often the content updates, once it measurably slows (ACT efbfc7)', async () => {
+      expect(await scan('visual/motion-without-pause-frequency-ok.html', only)).toEqual([]);
+    });
+
+    it('accepts a pause button behind a same-page settings disclosure (ACT efbfc7)', async () => {
+      expect(await scan('visual/motion-without-pause-settings-ok.html', only)).toEqual([]);
     });
 
     describe('animated images (#144)', () => {
