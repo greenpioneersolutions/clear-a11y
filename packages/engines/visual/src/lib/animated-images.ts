@@ -6,7 +6,11 @@ import {
   isImageCandidate,
   type AnimationLength,
 } from '../rules/animated-image-without-pause.js';
-import { PAUSE_CONTROL_NAME, type PauseControlState } from '../rules/motion-without-pause.js';
+import {
+  PAGE_PAUSE_CONTROL_NAME,
+  PAUSE_CONTROL_NAME,
+  type PauseControlState,
+} from '../rules/motion-without-pause.js';
 import type { VisualRun } from './context.js';
 import { readImageAnimation, type ImageAnimation } from './image-frames.js';
 import { isGone, pauseControlCandidates } from './motion.js';
@@ -186,6 +190,7 @@ export async function checkAnimatedImages(run: VisualRun): Promise<void> {
   const found = await page.evaluate(pauseControlCandidates, {
     selectors: animated.map((m) => m.img.selector),
     pattern: PAUSE_CONTROL_NAME.source,
+    pagePattern: PAGE_PAUSE_CONTROL_NAME.source,
   });
   const controls = new Map<string, { state: PauseControlState; selector: string; name: string }>();
   const clicked = new Set<string>();

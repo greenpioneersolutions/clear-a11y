@@ -28,6 +28,8 @@ The engine scrolls the control into view (inside any scrolling dialog or list to
 - every pixel row or column **within** the border (inset, outset and native painting differ),
 - a line 2px **inside** the border (the control's fill).
 
+**Rings drawn with `box-shadow`.** Many design systems draw a field's boundary with a box shadow instead of a border: `border: 0; box-shadow: 0 0 0 1px #595959`. A shadow with no offset, a blur of 1px or less and a spread of 1px or more is a ring drawn just outside the field, so it is measured as part of the border: its rows count as "on" the border, and the line "outside" is taken 2px beyond the ring. Stacked rings (`0 0 0 1px white, 0 0 0 3px #595959`) are measured to the outer edge of the widest. A soft or offset shadow (`0 1px 2px rgba(0, 0, 0, 0.2)`) is not a ring and is not measured as one; an `inset` ring is inside the box, where the border samples already look. A ring that shows only while the field has focus is its focus style, not its boundary, and is left out.
+
 It computes the contrast of the border against the outside per side, and of the fill against the outside. One side reaching 3:1 is enough (an underline-only field passes on its bottom edge). For icon-only buttons it also measures the icon: the 99th-percentile contrast of the inner pixels against the button's fill. If no cue reaches 3:1, the control is reported.
 
 Only the part of the control that can be seen is captured: the viewport, cut by any dialog or list it scrolls inside. A control taller than the screen (a tall text area) or cut off by its container is judged by the sides that can be seen. It is reported only when each side that can't be seen has the same border width and color as one that was measured, and it has no box shadow (which can draw a cue on one side only). Otherwise it is skipped, so a strong underline below the screen is never reported as missing.
@@ -105,4 +107,6 @@ For a slider, make the track or the thumb at least 3:1 against the page.
 - Barrier, a field in a web component's open shadow root: [`fixtures/site/visual/non-text-contrast-shadow.html`](../../../fixtures/site/visual/non-text-contrast-shadow.html)
 - Correct pattern, a field in a web component's open shadow root: [`fixtures/site/visual/non-text-contrast-shadow-ok.html`](../../../fixtures/site/visual/non-text-contrast-shadow-ok.html)
 - Correct pattern, a browser-default field on a gray band (exempt): [`fixtures/site/visual/non-text-contrast-default-ok.html`](../../../fixtures/site/visual/non-text-contrast-default-ok.html)
+- Barrier, a borderless field with a faint `box-shadow` ring: [`fixtures/site/visual/non-text-contrast-ring.html`](../../../fixtures/site/visual/non-text-contrast-ring.html)
+- Correct pattern, fields whose boundary is a `box-shadow` ring: [`fixtures/site/visual/non-text-contrast-ring-ok.html`](../../../fixtures/site/visual/non-text-contrast-ring-ok.html)
 - Correct pattern, a borderless field whose fill stands out from its label's area: [`fixtures/site/visual/non-text-contrast-label-above-ok.html`](../../../fixtures/site/visual/non-text-contrast-label-above-ok.html)

@@ -98,6 +98,8 @@ const OK_PAGES = [
   'visual/non-text-contrast-shadow-ok.html',
   'visual/non-text-contrast-default-ok.html',
   'visual/non-text-contrast-label-above-ok.html',
+  // #194: field boundaries drawn with a box-shadow ring instead of a border.
+  'visual/non-text-contrast-ring-ok.html',
   'visual/state-change-contrast-ok.html',
   'visual/target-size-ok.html',
   'visual/target-size-inline-link-ok.html',
@@ -127,6 +129,8 @@ const OK_PAGES = [
   // Found by dogfooding the desktop app (S14): text inside a closed <details> was measured.
   'visual/details-closed-ok.html',
   'visual/motion-without-pause-ok.html',
+  // W3C ACT efbfc7: an <input type="button"> in the page header pauses updates in the main.
+  'visual/motion-without-pause-page-control-ok.html',
   'visual/orientation-locked-ok.html',
   'visual/animated-image-without-pause-ok.html',
   'visual/link-color-only-ok.html',
@@ -851,6 +855,22 @@ describe('engine-visual (integration)', () => {
       expect(f.tier).toBe('likely');
     });
 
+    it('measures a box-shadow ring as the border of a borderless field (#194)', async () => {
+      const f = expectFinding(await scan('visual/non-text-contrast-ring.html'), {
+        ruleId: 'visual/non-text-contrast',
+        selector: '#signup-email',
+      });
+      expect(f.tier).toBe('likely');
+      // The #ddd ring (about 1.36:1), measured where it is drawn just outside the field.
+      const { borderRatios, ringWidth } = f.evidence.data as {
+        borderRatios: number[];
+        ringWidth: number;
+      };
+      expect(Math.max(...borderRatios)).toBeLessThan(2);
+      expect(ringWidth).toBe(1);
+      expect(f.message).toContain('box-shadow ring');
+    });
+
     it('finds a faint field border in an open dialog on a scrolled page', async () => {
       const f = expectFinding(await scan('visual/non-text-contrast-dialog.html'), {
         ruleId: 'visual/non-text-contrast',
@@ -1357,6 +1377,10 @@ describe('engine-visual (integration)', () => {
 
     it('accepts moving content whose pause buttons really stop it', async () => {
       expect(await scan('visual/motion-without-pause-ok.html', only)).toEqual([]);
+    });
+
+    it('accepts an <input type="button"> pause control elsewhere on the page (ACT efbfc7)', async () => {
+      expect(await scan('visual/motion-without-pause-page-control-ok.html', only)).toEqual([]);
     });
 
     describe('animated images (#144)', () => {

@@ -1,0 +1,6 @@
+{
+  "page": "visual/non-text-contrast-ring-ok.html",
+  "title": "Sign up: field boundaries drawn with box-shadow rings",
+  "correctPattern": true,
+  "issues": []
+}

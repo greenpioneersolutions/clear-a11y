@@ -2,6 +2,7 @@ import { ensureHelpers, gotoAndSettle, type Page, type PageHelpers } from '@clea
 import {
   motionVerdict,
   motionWithoutPauseRule,
+  PAGE_PAUSE_CONTROL_NAME,
   PAUSE_CONTROL_NAME,
   pickMoving,
   type MotionEntry,
@@ -170,16 +171,25 @@ export async function sampleMotion(args: {
   return { entries: entries.map(({ el: _el, ...rest }) => rest), observeMs };
 }
 
-/** For each selector: the first visible control near it that may pause, stop or hide it. */
-export function pauseControlCandidates(args: { selectors: string[]; pattern: string }): {
+/**
+ * For each selector: the first visible control near it that may pause, stop or hide it (named
+ * like `pattern`), else one anywhere on the page named like `pagePattern` (W3C ACT efbfc7 puts
+ * "Pause changes" next to the paragraph, outside the containers searched). Buttons, switches,
+ * checkboxes and `<input type="button|submit|reset">` named by their `value`; submit buttons
+ * inside a form are left alone, so a scan never submits one.
+ */
+export function pauseControlCandidates(args: {
+  selectors: string[];
+  pattern: string;
+  pagePattern: string;
+}): {
   selector: string;
   control: string | null;
   name: string;
 }[] {
   const h = window.__clearA11y as PageHelpers;
   const pattern = new RegExp(args.pattern, 'i');
-  const GLOBAL =
-    /(pause|stop|turn off|switch off|disable|reduce)\b.{0,30}\b(animation|motion|movement|autoplay|carousel|slideshow|ticker)/i;
+  const GLOBAL = new RegExp(args.pagePattern, 'i');
   const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
   const nameOf = (el: Element): string => {
     const label = clean(el.getAttribute('aria-label'));
@@ -204,11 +214,16 @@ export function pauseControlCandidates(args: { selectors: string[]; pattern: str
   };
   const controls = Array.from(
     document.querySelectorAll(
-      'button, [role="button"], [role="switch"], input[type="button"], input[type="checkbox"], [aria-pressed]',
+      'button, [role="button"], [role="switch"], input[type="button"], input[type="submit"], input[type="reset"], input[type="checkbox"], [aria-pressed]',
     ),
   ).filter((el) => {
     if ((el as HTMLButtonElement).disabled) return false;
-    if (el instanceof HTMLButtonElement && el.type === 'submit' && el.form) return false;
+    if (
+      (el instanceof HTMLButtonElement || el instanceof HTMLInputElement) &&
+      el.type === 'submit' &&
+      el.form
+    )
+      return false;
     const r = el.getBoundingClientRect();
     return h.isVisible(el) && r.width > 0 && r.height > 0;
   });
@@ -224,7 +239,30 @@ export function pauseControlCandidates(args: { selectors: string[]; pattern: str
       near = controls.find((c) => box.contains(c) && pattern.test(nameOf(c)));
       scope = scope.parentElement;
     }
-    const global = near ?? controls.find((c) => GLOBAL.test(nameOf(c)));
+    // Else a page-wide one: the one sharing the deepest container with the content, so each of
+    // two moving things on a page gets its own control.
+    let global = near;
+    if (!global) {
+      const lineage = new Map<Element, number>();
+      for (let n: Element | null = target, d = 0; n; n = n.parentElement, d++) lineage.set(n, d);
+      const distance = (c: Element): number => {
+        for (let n: Element | null = c; n; n = n.parentElement) {
+          const d = lineage.get(n);
+          if (d !== undefined) return d;
+        }
+        return Infinity;
+      };
+      let best = Infinity;
+      for (const c of controls) {
+        const name = nameOf(c);
+        if (name.length > 200 || !GLOBAL.test(name)) continue;
+        const d = distance(c);
+        if (d < best) {
+          best = d;
+          global = c;
+        }
+      }
+    }
     return {
       selector,
       control: global ? h.selector(global) : null,
@@ -313,6 +351,7 @@ export async function checkMotion(run: VisualRun, opts: MotionOptions): Promise<
     const found = await page.evaluate(pauseControlCandidates, {
       selectors: moving.map((m) => m.selector),
       pattern: PAUSE_CONTROL_NAME.source,
+      pagePattern: PAGE_PAUSE_CONTROL_NAME.source,
     });
     const control = new Map<string, { state: PauseControlState; selector: string; name: string }>();
     const clicked = new Set<string>();

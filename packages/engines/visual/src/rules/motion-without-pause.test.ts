@@ -1,5 +1,6 @@
 import {
   isMovingContent,
+  isPagePauseControlName,
   isPauseControlName,
   motionVerdict,
   motionWithoutPauseRule,
@@ -99,5 +100,41 @@ describe('visual/motion-without-pause', () => {
     expect(isPauseControlName('Autoplay: on')).toBe(true);
     expect(isPauseControlName('Next slide')).toBe(false);
     expect(isPauseControlName('Read more')).toBe(false);
+  });
+
+  it('recognises page-wide pause controls, including the W3C ACT efbfc7 names', () => {
+    for (const name of [
+      'Pause changes',
+      'Stop changes',
+      'Hide changing content',
+      'Pause updates',
+      'Pause',
+      'Stop all',
+      'Pause all animations',
+      'Stop the carousel',
+    ]) {
+      expect(isPagePauseControlName(name)).toBe(true);
+    }
+  });
+
+  it('does not take unrelated buttons elsewhere on the page for a pause control', () => {
+    for (const name of [
+      'Close',
+      'Hide details',
+      'Hide password',
+      'Dismiss',
+      'Stop sharing',
+      'Next slide',
+    ]) {
+      expect(isPagePauseControlName(name)).toBe(false);
+    }
+  });
+
+  it('reads long names quickly and leaves them out', () => {
+    const long = `pause ${'x '.repeat(5000)}animation`;
+    const start = Date.now();
+    expect(isPagePauseControlName(long)).toBe(false);
+    expect(isPagePauseControlName(`pause${' '.repeat(190)}`)).toBe(true);
+    expect(Date.now() - start).toBeLessThan(200);
   });
 });

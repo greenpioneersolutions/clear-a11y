@@ -1,0 +1,15 @@
+{
+  "page": "visual/non-text-contrast-ring.html",
+  "title": "Sign up: faint field ring",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/non-text-contrast-ring#1",
+      "wcag": ["1.4.11"],
+      "selector": "#signup-email",
+      "layer": "visual",
+      "description": "The email field has no border and draws its boundary with a 1px #ddd box-shadow ring on white (about 1.4:1), and no fill, so its boundary is not visible enough.",
+      "ruleId": "visual/non-text-contrast"
+    }
+  ]
+}
