@@ -20,6 +20,7 @@ import { judgeLinkPurpose, linkPurposeUnclearRule } from '../rules/link-purpose-
 import {
   findSameNameDifferentDestinationGroups,
   linkSameNameDifferentDestinationRule,
+  withScriptedDestinations,
 } from '../rules/link-same-name-different-destination.js';
 import {
   closeContext,
@@ -28,6 +29,7 @@ import {
   normalizeLinkText,
   withTableHeaders,
   type LinkInfo,
+  type LinkParagraph,
   type RawLink,
   type RawLinks,
 } from '../rules/link-text-generic.js';
@@ -56,6 +58,15 @@ interface RawAltSources {
 interface RawComplexImage extends ComplexImageInput {
   selector: string;
   html: string;
+}
+
+/** A link as read in the page, with a scripted link's inline handler (see scriptedDestination). */
+type ScriptedRawLink = RawLink & { onclick?: string };
+
+/** The links read in the page, and the page's base URL to resolve scripted destinations against. */
+interface ScriptedRawLinks extends RawLinks {
+  links: ScriptedRawLink[];
+  baseUrl: string;
 }
 
 /** The context a link finding reports: its close context, else the heading before it. */
@@ -328,7 +339,7 @@ export async function runContentChecks(ctx: PageContext): Promise<Finding[]> {
 
   // Link purpose (2.4.4): at/link-text-generic, at/link-same-name-different-destination and
   // at/link-purpose-unclear read the same links and the context Understanding 2.4.4 accepts.
-  const read = await ctx.page.evaluate((max: number): RawLinks => {
+  const read = await ctx.page.evaluate((max: number): ScriptedRawLinks => {
     const h = window.__clearA11y!;
     const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
     // SVG elements have no innerText; their text content is what is read.
@@ -416,6 +427,41 @@ export async function runContentChecks(ctx: PageContext): Promise<Finding[]> {
       }
       return out.join(' ');
     };
+    // The paragraph a link sits in: its block, or else the element around it (past inline
+    // wrappers) that holds text of its own, such as a <div> written as a paragraph. ACT fd3a94
+    // counts the whole paragraph as each of its links' context.
+    const hasOwnText = (e: Element) =>
+      Array.from(e.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && clean(n.textContent));
+    const paragraphOf = (el: Element, block: Element | null): Element | null => {
+      if (block) return block;
+      let p = el.parentElement;
+      let ownText = false;
+      for (let hops = 0; p && p !== document.body && p !== document.documentElement; hops++) {
+        if (hops >= 5) return null;
+        ownText ||= hasOwnText(p);
+        if (getComputedStyle(p).display !== 'inline') return ownText ? p : null;
+        p = p.parentElement;
+      }
+      return null;
+    };
+    // Text between two links of one paragraph (or its start), image alt text included. Undefined
+    // when the range can't be read.
+    const textBetween = (para: Element, from: Element | null, to: Element) => {
+      try {
+        const range = document.createRange();
+        if (from) range.setStartAfter(from);
+        else range.setStart(para, 0);
+        range.setEndBefore(to);
+        const part = range.cloneContents();
+        const alts = Array.from(part.querySelectorAll('img[alt]'))
+          .map((i) => i.getAttribute('alt') ?? '')
+          .join(' ');
+        return clean(`${part.textContent ?? ''} ${alts}`).slice(0, 200);
+      } catch {
+        return undefined;
+      }
+    };
+    const paragraphs = new Map<Element, { id: number; count: number; last: Element | null }>();
     const destination = (el: Element) => {
       const raw =
         el.getAttribute('href') ?? el.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
@@ -486,10 +532,11 @@ export async function runContentChecks(ctx: PageContext): Promise<Finding[]> {
         headers: byIds(cell.getAttribute('headers')),
       };
     };
-    const links = Array.from(document.querySelectorAll('a[href], [role=link]'))
+    // `*|href` also finds SVG links written with xlink:href.
+    const links = Array.from(document.querySelectorAll('a[*|href], [role=link]'))
       .filter((el) => h.isVisible(el) && !el.closest('[aria-hidden=true], [inert]'))
       .slice(0, max)
-      .map((el): RawLink => {
+      .map((el): ScriptedRawLink => {
         const labelled =
           byIds(el.getAttribute('aria-labelledby')) || clean(el.getAttribute('aria-label'));
         const fromContents = contentName(el);
@@ -502,6 +549,27 @@ export async function runContentChecks(ctx: PageContext): Promise<Finding[]> {
         const blockText = block
           ? `${textOf(block).replace(textOf(el), '')} ${item ? ownText(item, block) : ''}`
           : '';
+        const para = paragraphOf(el, block);
+        let paragraph: LinkParagraph | undefined;
+        if (para) {
+          const entry = paragraphs.get(para) ?? { id: paragraphs.size, count: 0, last: null };
+          paragraphs.set(para, entry);
+          const before = textBetween(para, entry.last, el);
+          paragraph = {
+            id: entry.id,
+            index: entry.count,
+            text: clean(textOf(para).replace(textOf(el), '')).slice(0, 300),
+            ...(before !== undefined ? { before } : {}),
+          };
+          entry.count++;
+          entry.last = el;
+        }
+        const href = destination(el);
+        // A scripted link's inline handler, read for a literal destination outside the page.
+        const onclick =
+          el.getAttribute('role') === 'link' && !href
+            ? (el.getAttribute('onclick') ?? '').slice(0, 2000)
+            : '';
         const description = clean(
           `${byIds(el.getAttribute('aria-describedby'))} ${clean(el.getAttribute('aria-description'))} ${title && title !== name ? title : ''}`,
         );
@@ -510,18 +578,23 @@ export async function runContentChecks(ctx: PageContext): Promise<Finding[]> {
           selector: h.selector(el),
           name,
           nameFrom: labelled ? 'attribute' : 'contents',
-          href: destination(el),
+          href,
           blockText: clean(blockText),
           parentItems: parentItemsOf(item ?? block),
           heading: headingBefore(el),
           description,
           hiddenText: labelled ? '' : hiddenTextOf(el),
+          ...(paragraph ? { paragraph } : {}),
           ...(cell ? { cell } : {}),
+          ...(onclick ? { onclick } : {}),
         };
       });
-    return { links, tables: tableRows };
+    return { links, tables: tableRows, baseUrl: document.baseURI };
   }, MAX_ELEMENTS);
-  const links = withTableHeaders(read);
+  const links = withTableHeaders({
+    tables: read.tables,
+    links: withScriptedDestinations(read.links, read.baseUrl),
+  });
 
   // at/link-text-generic and at/link-same-name-different-destination
   const grouped = new Set<LinkInfo>();
@@ -556,7 +629,7 @@ export async function runContentChecks(ctx: PageContext): Promise<Finding[]> {
         role: 'link',
         name: first.name,
         confidence: 0.5,
-        message: `${group.links.length} links are all named ${quote(first.name)}, have the same context, and go to ${group.hrefs.length} different URLs. If those pages serve different purposes, screen reader users listing the links can't tell which link is which.`,
+        message: `${group.links.length} links are all named ${quote(first.name)}, ${group.sharedParagraph ? 'share one paragraph' : 'have the same context'}, and go to ${group.hrefs.length} different URLs. If those pages serve different purposes, screen reader users listing the links can't tell which link is which.`,
         question: `Do the ${group.links.length} links named ${quote(first.name)} lead to pages that serve the same purpose?`,
         evidence: {
           data: {
@@ -564,6 +637,7 @@ export async function runContentChecks(ctx: PageContext): Promise<Finding[]> {
             destinations: group.hrefs,
             context: contextOf(first),
             links: group.links.map((l) => l.selector),
+            ...(group.sharedParagraph ? { sharedParagraph: group.sharedParagraph } : {}),
           },
         },
       }),
