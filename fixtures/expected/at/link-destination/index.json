@@ -1,0 +1,15 @@
+{
+  "page": "at/link-destination/index.html",
+  "title": "Offices page (first page of the link-destination set): two \"Contact us\" links that open different office pages",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/link-destination/index#1",
+      "wcag": ["2.4.4"],
+      "selector": "#contact-ghent | #contact-leeds",
+      "layer": "at",
+      "description": "Two \"Contact us\" links, each alone in its paragraph under the same heading, open different pages (\"Ghent office\" and \"Leeds office\"). Scanned with the set, the runner adds both destinations' headings to the question.",
+      "ruleId": "at/link-same-name-different-destination"
+    }
+  ]
+}

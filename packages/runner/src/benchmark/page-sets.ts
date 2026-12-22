@@ -2,6 +2,7 @@ import type { ExpectedPage, Finding } from '@clear-a11y/core';
 import { siteTitlePass, type PageTitleView } from '../page-titles.js';
 import { incomingLinkTitlePass, type PageLinksView } from '../incoming-link-titles.js';
 import { repeatedBlockPass, type PageControlNames } from '../repeated-blocks.js';
+import { linkDestinationPass } from '../link-destinations.js';
 import { pagePathOf } from './match.js';
 
 /**
@@ -22,9 +23,10 @@ export function pageSets(expected: readonly Pick<ExpectedPage, 'page'>[]): Map<s
 
 /**
  * The benchmark scans fixture pages one at a time, so the checks that compare a scan's pages
- * (`siteTitlePass`, `repeatedBlockPass`) never see two pages. This runs them on each page set, as
- * if the set's pages were one scan in file order, and puts the findings back under the page each
- * one is reported on (findings the repeated-block pass settles are dropped). `viewsByPage` holds
+ * (`siteTitlePass`, `incomingLinkTitlePass`, `repeatedBlockPass`, `linkDestinationPass`) never see
+ * two pages. This runs them on each page set, as if the set's pages were one scan in file order
+ * (the order `collectScan` runs them in), and puts the findings back under the page each one is
+ * reported on (findings the repeated-block and link-destination passes settle are dropped). `viewsByPage` holds
  * each page's title views (`PageScanResult.titleViews`), `namesByPage` its control names
  * (`PageScanResult.controlNames`) and `linksByPage` its links (`PageScanResult.pageLinks`), keyed
  * by page path. Pages outside sets are untouched. Pure:
@@ -45,7 +47,8 @@ export function applySitePasses(
     const names = pages.flatMap((p) => namesByPage.get(p) ?? []);
     const links = pages.flatMap((p) => linksByPage.get(p) ?? []);
     const titled = incomingLinkTitlePass(siteTitlePass(findings, views), views, links);
-    const passed = repeatedBlockPass(titled, names).findings;
+    const bypassed = repeatedBlockPass(titled, names).findings;
+    const passed = linkDestinationPass(bypassed, views).findings;
     for (const p of pages) out.set(p, []);
     for (const f of passed) {
       const key = pagePathOf(f.page.url, baseUrl);

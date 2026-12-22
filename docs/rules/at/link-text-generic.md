@@ -26,6 +26,8 @@ A group whose links point to two or more different URLs is reported, one finding
 
 The same check for names that aren't generic ("Contact us" twice, to two offices) is [`at/link-same-name-different-destination`](link-same-name-different-destination.md), at `needs-review`. A single generic link with no context at all is [`at/link-purpose-unclear`](link-purpose-unclear.md). Whether a single "Read more" link is clear enough in its sentence is a judgment call for the AI layer's `ai/link-purpose` judge.
 
+In a scan of several pages, the runner adds each destination the scan also visited to the evidence (`destinationPages`: address, title and main heading), and the fix suggests link text built from those headings ("Annual report 2025" for a "Read more" that opens that page). It never fetches a page that isn't part of the scan, and it doesn't change the tier.
+
 ## Who it affects
 
 - Screen reader users who pull up a list of links, or tab from link to link, hear "Read more, Read more, Read more" with no way to tell the destinations apart.

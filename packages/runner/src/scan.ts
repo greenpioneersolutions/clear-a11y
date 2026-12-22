@@ -59,6 +59,7 @@ import { expandStatesIncomplete } from './states-incomplete.js';
 import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
 import { runEngine, takeDocuments } from './run-engine.js';
 import { siteTitlePass, type PageTitleView } from './page-titles.js';
+import { linkDestinationPass } from './link-destinations.js';
 import { incomingLinkTitlePass, type PageLinksView } from './incoming-link-titles.js';
 import { createRouteTitleCheck, readTitleView, routeTitleCheckEnabled } from './route-titles.js';
 import {
@@ -127,7 +128,8 @@ export interface PageScanResult {
   incompletePages?: IncompletePage[];
   /**
    * The page's title, main heading and a content hash, read once in the default state of the first
-   * viewport when engine-at runs. `collectScan` compares them across pages (`siteTitlePass`).
+   * viewport when engine-at runs. `collectScan` compares them across pages (`siteTitlePass`) and
+   * looks link destinations up among them (`linkDestinationPass`).
    */
   titleViews?: PageTitleView[];
   /**
@@ -491,8 +493,14 @@ export async function collectScan(
   const bypass = repeatedBlockCheckEnabled(scanner.engines)
     ? repeatedBlockPass(titled, controlNames)
     : { findings: titled, resolved: [] };
-  const findings = bypass.findings;
   all.resolved.push(...bypass.resolved);
+  // Link destinations the scan visited: evidence for link findings, and same-name questions
+  // settled when the links open one page (#195). Only pages already scanned are used.
+  const linked = routeTitleCheckEnabled(scanner.engines)
+    ? linkDestinationPass(bypass.findings, titleViews)
+    : { findings: bypass.findings, resolved: [] };
+  const findings = linked.findings;
+  all.resolved.push(...linked.resolved);
   return {
     ...all,
     findings: finalizeFindings(findings),
