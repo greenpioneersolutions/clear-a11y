@@ -6,13 +6,14 @@ This is the first run, recorded as it came out. No engine was changed for these 
 
 ## The sources
 
-| Source                                                                                            | What it is                                                                 | What we score against                                                   |
-| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| [GDS accessibility tool audit](https://github.com/alphagov/accessibility-tool-audit) (`alphagov`) | 142 small pages from the UK Government Digital Service, one barrier each   | The barrier each page is named after, mapped to WCAG in a reviewed file |
-| [W3C WAI Before and After Demonstration](https://www.w3.org/WAI/demos/bad/) (`w3c-bad`)           | A realistic four-page site, inaccessible ("before") and fixed ("after")    | W3C's own WCAG 2.0 evaluation report of each page                       |
-| [W3C ACT Rules test cases](https://www.w3.org/WAI/standards-guidelines/act/rules/) (`act-rules`)  | Passed and failed examples for each Accessibility Conformance Testing rule | Each example's expected outcome and its rule's WCAG requirements        |
+| Source                                                                                             | What it is                                                                                                                    | What we score against                                                   |
+| -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| [GDS accessibility tool audit](https://github.com/alphagov/accessibility-tool-audit) (`alphagov`)  | 142 small pages from the UK Government Digital Service, one barrier each                                                      | The barrier each page is named after, mapped to WCAG in a reviewed file |
+| [W3C WAI Before and After Demonstration](https://www.w3.org/WAI/demos/bad/) (`w3c-bad`)            | A realistic four-page site, inaccessible ("before") and fixed ("after")                                                       | W3C's own WCAG 2.0 evaluation report of each page                       |
+| [W3C ACT Rules test cases](https://www.w3.org/WAI/standards-guidelines/act/rules/) (`act-rules`)   | Passed and failed examples for each Accessibility Conformance Testing rule                                                    | Each example's expected outcome and its rule's WCAG requirements        |
+| [GOV.UK Design System patterns](https://design-system.service.gov.uk/patterns/) (`govuk-patterns`) | GOV.UK's name, address, date of birth, email and phone examples, and copies with their `autocomplete` tokens removed or wrong | The token GOV.UK's guidance gives each field (1.3.5 only)               |
 
-All three are vendored in `fixtures/external/` with their licenses, and scanned offline: only the local fixture server can be reached, so embedded YouTube players, web fonts and analytics never load.
+All four are vendored in `fixtures/external/` with their licenses, and scanned offline: only the local fixture server can be reached, so embedded YouTube players, web fonts and analytics never load.
 
 ## Results
 
@@ -25,6 +26,8 @@ Deterministic engines, no AI provider (the default), 2026-12-07, after the false
 | W3C BAD             | 8 (4)           | 37.0% (27/73)       | 100% (171/171)           | 4 of 4 pages (56 findings)     |
 | **All external**    | 695 (340)       | **62.8% (268/427)** | **97.8% (444/454)**      | 57 of 340 pages (119 findings) |
 | axe-core layer only | 695 (340)       | 52.0% (222/427)     | 98.3% (405/412)          | 27 of 340 pages (159 findings) |
+
+The GOV.UK patterns were added on 22 December 2026, after this table; their results are in the CI job summary of the External benchmark workflow until the next benchmark refresh. See [GOV.UK input purpose patterns](#govuk-input-purpose-patterns-135).
 
 For comparison, the seeded benchmark finds 83.0% with the same engines. The drop is the point of running this: it shows where the engines are fitted to our own pages.
 
@@ -207,6 +210,17 @@ That gives 20 subjective rules (descriptive names, headings, labels, links and t
 
 A subjective failed example is "needs-review expected": the honest answer from a tool is a question for a person, so a `needs-review` finding on the right element counts as a match, as a finding of any tier always has. The group table is followed by "Matches by tier": for each group, how many matched issues were matched at best by a `violation`, by a `likely` finding, or only by a `needs-review` question, and the recall without those questions. For the subjective group that shows both readings: recall when a person answers the questions, and recall from the tool alone. The JSON has the same in `byGroup.<group>.matchedByTier` and `recallWithoutNeedsReview`. This is reporting only: precision of `violation` is computed as before.
 
+## GOV.UK input purpose patterns (1.3.5)
+
+Scanners check that an `autocomplete` token is valid; WCAG 1.3.5 Identify Input Purpose also fails when a field that collects the user's own data has no token, or a token that names the wrong purpose ([Understanding 1.3.5](https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose.html), failure F107). The other sources test 1.3.5 only through the ACT rule for invalid values (10 failed examples). The GOV.UK Design System is the one public answer key we know of, written by people, that gives the right token for each field of common forms (#208), so `govuk-patterns` scores us on missing and wrong tokens:
+
+- **Passing pages:** GOV.UK's own examples for names, addresses (multiple inputs and textarea), date of birth, email and phone numbers (UK and international), copied unmodified. Any 1.3.5 finding on them is noise.
+- **Barrier pages:** a copy of each with every token removed (12 fields, kind `missing`), and five copies with valid tokens for the wrong purpose, such as `given-name` on a full-name field or the day and month tokens swapped (7 fields, kind `wrong`). `fixtures/external/govuk-patterns/barriers.json` lists each change, and the generator rebuilds every copy from GOV.UK's page and fails if a file differs.
+- **Matching:** each expected issue names its field (`#dob-day`), unlike the other sources, so a finding must be on that field. Pages are scored on 1.3.5 only, because the guidance makes no other claim; findings on other criteria are outside scope.
+- **Split recall:** the report's recall by kind for 1.3.5 shows missing and wrong tokens apart.
+
+GOV.UK's address example gives the county field no token, so a 1.3.5 finding there counts against us. Where the tokens come from and exactly what was changed is in [`fixtures/external/govuk-patterns/SOURCE.md`](../fixtures/external/govuk-patterns/SOURCE.md).
+
 ## Gaps
 
 The report ends with a "Gaps (ADR 0026)" section: how many page views had an engine report an unfinished check (a cap, a time budget, a failed read), and how many scans would make a run `partial`, with those page views broken down by reason, by engine, and by whether only named rules or a whole engine's checks went unchecked. Page views that were too short for a rule to judge (reason `too-little-text`, such as the many W3C ACT examples with a few words of text that language detection can't read) are not counted as gaps or as partial: a separate "Too little text" line counts them by rule (ADR 0026 Amendment 1). It is counting only and never changes recall or precision. The JSON has the same numbers in `gaps`, overall and for each source. Each row also has an Examples column that names up to 3 of its page views as `source/page` (plus `+N more`), so you can see which pages had the gap; the JSON lists them all in `views`.
@@ -214,7 +228,7 @@ The report ends with a "Gaps (ADR 0026)" section: how many page views had an eng
 ## Caveats
 
 - **Issues with several criteria.** Since #187, an issue counts under every criterion it lists, and as matched under a criterion only when a matching finding cites it. Before that, it counted only under its first criterion, matched or not by findings on any of them. The tables above are from a run before the change; the next run's per-criterion rows and the ranked misses will move, while overall recall stays the same.
-- **`*` selectors.** None of the sources name elements in a form we can match, so any finding with the right success criterion on the right page counts. On single-barrier GDS and ACT pages that is close to exact. On BAD pages, several barriers under one criterion count once, in both directions.
+- **`*` selectors.** The GDS, BAD and ACT sources don't name elements in a form we can match, so any finding with the right success criterion on the right page counts. On single-barrier GDS and ACT pages that is close to exact. On BAD pages, several barriers under one criterion count once, in both directions.
 - **Our mapping of GDS barriers to WCAG.** GDS doesn't give criteria. `fixtures/external/alphagov/wcag-map.json` maps each test from its name and markup, written before any scan. Changing it changes the score, visibly in review.
 - **ACT examples are fragments.** Many have no title, language or landmarks. Findings outside the rule's success criteria are reported as "outside scope" (577 on ACT pages) and not counted as noise.
 - **BAD reports predate WCAG 2.1.** Findings on criteria added later are outside scope (79 on BAD pages).
