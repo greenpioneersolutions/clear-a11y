@@ -167,6 +167,44 @@ describe('mergeOverlappingRules', () => {
     expect(icon.map((f) => f.ruleId)).toEqual(['at/role-missing']);
   });
 
+  it("folds axe's non-text-characters contrast question into a measured symbol finding (#188)", () => {
+    const symbol = (tier: 'likely' | 'needs-review') =>
+      createFinding({
+        ruleId: 'visual/symbol-contrast',
+        wcag: ['1.4.11'],
+        tier,
+        confidence: tier === 'likely' ? 0.8 : 0.6,
+        engine: 'engine-visual',
+        page: { url: 'u', state: 'default' },
+        target: { selector: '#next-offers' },
+        message: 'arrow at 1.7:1',
+        evidence: { data: { ratio: 1.7, required: 3 } },
+        ...(tier === 'needs-review' ? { question: 'q?' } : {}),
+      });
+    const question = createFinding({
+      ruleId: 'static/color-contrast',
+      wcag: ['1.4.3'],
+      tier: 'needs-review',
+      confidence: 0.5,
+      engine: 'engine-static',
+      page: { url: 'u', state: 'default' },
+      target: { selector: '#next-offers' },
+      message: 'Element content contains only non-text characters',
+      evidence: { html: '<a id="next-offers">→</a>' },
+      question: 'q?',
+    });
+    for (const tier of ['likely', 'needs-review'] as const) {
+      const out = mergeOverlappingRules([question, symbol(tier)]);
+      expect(out.map((f) => f.ruleId)).toEqual(['visual/symbol-contrast']);
+      expect(out[0]!.wcag).toEqual(['1.4.11', '1.4.3']);
+      expect(out[0]!.evidence.html).toBe('<a id="next-offers">→</a>');
+      expect(out[0]!.evidence.data?.['alsoReportedBy']).toEqual(['static/color-contrast']);
+    }
+    // A contrast question about another element stays.
+    const other = { ...question, target: { selector: '#other' } };
+    expect(mergeOverlappingRules([other, symbol('likely')])).toHaveLength(2);
+  });
+
   describe('inline !important spacing (1.4.12) found by axe and by engine-visual', () => {
     const visual = (selector = '#promo') =>
       createFinding({

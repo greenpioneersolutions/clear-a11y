@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Opening hours: library notice</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+        margin: 0;
+        padding: 1rem;
+      }
+      main {
+        max-width: 40rem;
+      }
+      :focus-visible {
+        outline: 3px solid #1a5fb4;
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <!-- Seeded barrier (W3C failure F24, SC 1.4.3 and 1.4.8): an old CMS template sets the page
+       background with bgcolor and no text color, and the notice's text color with <font color>
+       and no background color. A reader whose browser uses light text on a dark background gets
+       their light text on this white page. Expected findings live in
+       fixtures/expected/static/color-without-background.json -->
+  <body bgcolor="#ffffff">
+    <main>
+      <h1>Opening hours</h1>
+      <p>
+        <font id="hours-note" color="#1f3a5f"
+          >From 6 January the library opens at 9:30 on weekdays and closes at 17:00 on
+          Saturdays.</font
+        >
+      </p>
+      <p>The reading room keeps its usual hours. Returns can still be left in the box by the door.</p>
+    </main>
+  </body>
+</html>
