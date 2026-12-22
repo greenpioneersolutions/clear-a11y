@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Order a print: the Size list sends focus to Quantity after a moment</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; box-sizing: border-box; }
+      form { display: grid; gap: 12px; }
+      label { display: block; font-weight: 600; }
+      select, input { font: inherit; padding: 8px; border: 1px solid #595959; width: 100%; max-width: 100%; box-sizing: border-box; }
+      button { font: inherit; padding: 8px 16px; min-height: 44px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Order a print</h1>
+      <!-- Seeded barrier (SC 3.2.1): a short moment after the Size list receives keyboard focus,
+           its focus handler moves focus on to Quantity. Nothing was pressed: a keyboard user who
+           tabs onto Size can't stay there long enough to choose a size. -->
+      <form id="order" action="#">
+        <div>
+          <label for="size">Size</label>
+          <select id="size">
+            <option>Small</option>
+            <option>Medium</option>
+            <option>Large</option>
+          </select>
+        </div>
+        <div>
+          <label for="quantity">Quantity</label>
+          <input id="quantity" type="text" inputmode="numeric" autocomplete="off" />
+        </div>
+        <p><button type="submit">Add to basket</button></p>
+      </form>
+    </main>
+    <script>
+      const quantity = document.getElementById('quantity');
+      document.getElementById('size').addEventListener('focus', () => {
+        setTimeout(() => quantity.focus(), 150);
+      });
+      document.getElementById('order').addEventListener('submit', (e) => e.preventDefault());
+    </script>
+  </body>
+</html>

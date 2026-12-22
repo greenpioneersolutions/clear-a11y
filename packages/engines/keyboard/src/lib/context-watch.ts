@@ -1,10 +1,12 @@
-import type { Page } from '@clear-a11y/browser';
+import type { Page, Snapshot } from '@clear-a11y/browser';
 import {
   isRouteChange,
+  measureViewChange,
   type FocusPressInput,
   type LateEvent,
   type PressWindow,
   type RouteChange,
+  type ViewObservation,
 } from '../rules/context-change-on-focus.js';
 
 /**
@@ -31,7 +33,17 @@ import {
  * those are kept with their time instead (the settle window, `SETTLE_MS`). Neither a route change
  * nor a late change is reported from the walk alone: after the walk the engine focuses each
  * candidate by itself (`confirm`) and compares it with a wait in which nothing new has focus
- * (`background`), so a page's own timers are never blamed on whatever had focus.
+ * (`background`), so a page's own timers are never blamed on whatever had focus. Focus that a
+ * script moves away from the element Tab reached up to `FOCUS_SETTLE_MS` after the press, with no
+ * key or pointer press in between, is kept the same way (a focus handler that moves focus on a
+ * timer, #397): the read one tick after the press is too early to see it.
+ *
+ * A page that rearranges itself on focus (#397) is measured around each press: the Tab keydown
+ * takes a visibility snapshot of the page as it is before focus moves, and a mutation observer
+ * counts the elements the press touched. When it touched at least `MIN_TOUCHED` elements, or the
+ * press changed the route, the read one tick later takes a second snapshot, and the two are
+ * compared in Node with the shared visible-set diff (`measureViewChange`). The snapshots stay in
+ * the page otherwise, so a quiet press costs one in-page scan and no transfer.
  */
 export interface ContextWatch {
   /** Reads and clears the log of the press that just happened. */
@@ -61,12 +73,38 @@ export interface ContextWatch {
 /** How long after a press a navigation, new window or route change still counts as its own. */
 export const SETTLE_MS = 300;
 /**
+ * How long after a press focus moved away by a script, with no key or pointer press, still counts
+ * as the press's own (a focus handler that moves focus on a timer).
+ */
+export const FOCUS_SETTLE_MS = 500;
+/**
+ * A focus change this soon after a key or pointer press is that press's (or the handler running
+ * with it); later ones, with no new input, came from a timer.
+ */
+const INPUT_GAP_MS = 50;
+/**
  * Extra time for popups: Playwright reports one once its first response arrives, so the event
  * comes later than the click that opened it.
  */
 const POPUP_LATENCY_MS = 500;
 /** Most late changes kept per walk. */
 const MAX_LATE = 100;
+/** Elements a press must add, remove or restyle before what it changed on screen is measured. */
+const MIN_TOUCHED = 20;
+/** Most elements in one visibility snapshot. */
+const MAX_SNAPSHOT = 2000;
+/** Most presses per walk whose before and after snapshots are read (each is a transfer). */
+const MAX_VIEW_READS = 40;
+
+/** Limits for the in-page recorder. */
+interface RecorderLimits {
+  maxLate: number;
+  focusSettleMs: number;
+  inputGapMs: number;
+  minTouched: number;
+  maxSnapshot: number;
+  maxViewReads: number;
+}
 
 /** Raw log returned by the in-page recorder. */
 interface RecorderLog {
@@ -84,11 +122,16 @@ interface RecorderLog {
   unload: boolean;
   /** When the press started (the Tab keydown or `arm`), epoch milliseconds. */
   pressAt: number;
+  /** Snapshots around the press, when it touched many elements or changed the route. */
+  view?: ViewObservation;
 }
 
-/** A navigation, new window or route change the page made outside a focus event. */
+/**
+ * A navigation, new window or route change the page made outside a focus event, or focus moved
+ * away from the element Tab reached later than the press, with no key or pointer press.
+ */
 interface RecordedLate {
-  kind: 'navigation' | 'new-window' | 'route-change';
+  kind: 'navigation' | 'new-window' | 'route-change' | 'focus-moved';
   at: number;
 }
 
@@ -112,10 +155,93 @@ declare global {
 }
 
 /** Installs the in-page recorder. Self-contained: serialized with `toString` by `page.evaluate`. */
-export function installContextRecorder(maxLate: number): void {
+export function installContextRecorder(limits: RecorderLimits): void {
   if (window.__ca11yContextWatch) return;
   const h = window.__clearA11y;
   if (!h) throw new Error('helpers not installed');
+  const { maxLate, minTouched, maxSnapshot, maxViewReads, focusSettleMs, inputGapMs } = limits;
+  // Visibility snapshots (#397): every element gets a key that stays the same for the walk.
+  const ids = new WeakMap<Element, number>();
+  let nextId = 1;
+  const keyOf = (el: Element): number => {
+    let k = ids.get(el);
+    if (!k) {
+      k = nextId++;
+      ids.set(el, k);
+    }
+    return k;
+  };
+  const skipTags = new Set([
+    'SCRIPT',
+    'STYLE',
+    'TEMPLATE',
+    'NOSCRIPT',
+    'LINK',
+    'META',
+    'BR',
+    'WBR',
+  ]);
+  const snapshot = (): Snapshot => {
+    const visible: [number, number][] = [];
+    const texts: [number, string][] = [];
+    const all = document.body ? document.body.getElementsByTagName('*') : [];
+    for (let i = 0; i < all.length && visible.length < maxSnapshot; i++) {
+      const el = all[i] as Element;
+      if (skipTags.has(el.tagName) || el.hasAttribute('data-clear-a11y-sentinel')) continue;
+      if (
+        typeof el.checkVisibility === 'function' &&
+        !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      )
+        continue;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      const k = keyOf(el);
+      visible.push([k, el.parentElement ? keyOf(el.parentElement) : 0]);
+      let own = '';
+      for (const n of Array.from(el.childNodes)) if (n.nodeType === 3) own += n.textContent ?? '';
+      own = own.replace(/\s+/g, ' ').trim();
+      if (own) texts.push([k, own.slice(0, 200)]);
+    }
+    return { visible, texts };
+  };
+  // Elements a press added, removed or restyled (a subtree counts in full), from the Tab keydown on.
+  let touched = 0;
+  const tally = (records: MutationRecord[]) => {
+    for (const r of records) {
+      if (touched >= minTouched) return;
+      if (r.type === 'attributes') {
+        if (r.target instanceof Element) touched += 1 + r.target.getElementsByTagName('*').length;
+        continue;
+      }
+      for (const list of [r.addedNodes, r.removedNodes]) {
+        for (const n of Array.from(list)) {
+          if (n instanceof Element) touched += 1 + n.getElementsByTagName('*').length;
+        }
+      }
+    }
+  };
+  const observer = new MutationObserver(tally);
+  observer.observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['class', 'style', 'hidden', 'open'],
+  });
+  let before: Snapshot | null = null;
+  let viewReads = 0;
+  /** What the focused element owns: itself, its `aria-controls` targets, and tab panels for a tab. */
+  const ownedKeys = (el: Element): number[] => {
+    const out = new Set<Element>([el]);
+    const root = el.getRootNode() as Document | ShadowRoot;
+    for (const id of (el.getAttribute('aria-controls') ?? '').split(/\s+/)) {
+      const target = id ? root.getElementById?.(id) : null;
+      if (target) out.add(target);
+    }
+    if (el.getAttribute('role') === 'tab') {
+      for (const panel of Array.from(root.querySelectorAll('[role="tabpanel"]'))) out.add(panel);
+    }
+    return Array.from(out, keyOf);
+  };
   // The page may fake `Date` (test clocks); the performance clock is harder to replace.
   const perf = window.performance;
   const origin = perf.timeOrigin;
@@ -150,6 +276,35 @@ export function installContextRecorder(maxLate: number): void {
   let engineArmed = false;
   let lateOpen = true;
   const late: RecordedLate[] = [];
+  // The element the current Tab press reached first, and the last key or pointer press: focus
+  // that a script moves away from that element later, with no new input, is kept with its time.
+  let pressTarget: Element | null = null;
+  let lastInputAt = 0;
+  // Node.contains stops at shadow roots: a host that hands focus to its own shadow content is
+  // still focus staying inside the element Tab reached.
+  const within = (outer: Node, inner: Node): boolean => {
+    for (let n: Node | null = inner; n; n = n.parentNode ?? (n as ShadowRoot).host ?? null) {
+      if (n === outer) return true;
+    }
+    return false;
+  };
+  const noteLateFocus = (t: Element) => {
+    if (engineArmed || !lateOpen || late.length >= maxLate || !pressTarget) return;
+    if (t === pressTarget || within(pressTarget, t) || within(t, pressTarget)) return;
+    if (t.hasAttribute('data-clear-a11y-sentinel')) return;
+    const at = now();
+    if (at - lastInputAt <= inputGapMs || at - pressAt > focusSettleMs) return;
+    late.push({ kind: 'focus-moved', at });
+  };
+  for (const type of ['keydown', 'pointerdown'] as const) {
+    window.addEventListener(
+      type,
+      () => {
+        lastInputAt = now();
+      },
+      true,
+    );
+  }
   /** Logs a change now, or keeps it with its time for the settle window. */
   const record = (kind: RecordedLate['kind'], log: () => void) => {
     if (inFocus || engineArmed) {
@@ -159,6 +314,9 @@ export function installContextRecorder(maxLate: number): void {
     if (lateOpen && late.length < maxLate) late.push({ kind, at: now() });
   };
   const clear = () => {
+    observer.takeRecords();
+    touched = 0;
+    before = null;
     focused = [];
     opened = [];
     submitted = [];
@@ -171,17 +329,31 @@ export function installContextRecorder(maxLate: number): void {
     clear();
     pressAt = now();
     engineArmed = engine;
+    if (engine) pressTarget = null;
   };
   window.addEventListener(
     'keydown',
     (e) => {
-      if (e.key === 'Tab') arm(false);
+      if (e.key === 'Tab') {
+        arm(false);
+        pressTarget = null;
+        // The page as it is before focus moves: what the press changes is measured against it.
+        try {
+          before = snapshot();
+        } catch {
+          before = null;
+        }
+      }
     },
     true,
   );
   const onFocus = (e: Event) => {
     const t = e.composedPath()[0] ?? e.target;
     if (!(t instanceof Element) || t.hasAttribute('data-clear-a11y-sentinel')) return;
+    if (!engineArmed) {
+      if (!pressTarget) pressTarget = t;
+      else noteLateFocus(t);
+    }
     if (focused[focused.length - 1] !== t) focused.push(t);
   };
   document.addEventListener('focusin', onFocus, true);
@@ -276,14 +448,6 @@ export function installContextRecorder(maxLate: number): void {
       const active = h.deepActive();
       const final = !active;
       const first = focused[0];
-      // Node.contains stops at shadow roots: a host that hands focus to its own shadow content is
-      // still focus staying inside the element Tab reached.
-      const within = (outer: Node, inner: Node): boolean => {
-        for (let n: Node | null = inner; n; n = n.parentNode ?? (n as ShadowRoot).host ?? null) {
-          if (n === outer) return true;
-        }
-        return false;
-      };
       const related =
         !!first && !!active && !final && (within(first, active) || within(active, first));
       const current = modals();
@@ -295,6 +459,21 @@ export function installContextRecorder(maxLate: number): void {
         Array.from(current).some(
           (d) => modalsBefore.has(d) && within(d, active) && !within(d, first),
         );
+      tally(observer.takeRecords());
+      let view: ViewObservation | undefined;
+      if (
+        before &&
+        first &&
+        viewReads < maxViewReads &&
+        (touched >= minTouched || routes.length > 0)
+      ) {
+        viewReads++;
+        try {
+          view = { before, after: snapshot(), owned: ownedKeys(first) };
+        } catch {
+          view = undefined;
+        }
+      }
       const log: RecorderLog = {
         focused: focused.map((el) => ({ selector: h.deepSelector(el), tiny: isTiny(el) })),
         finalSelector: final || !active ? null : h.deepSelector(active),
@@ -309,6 +488,7 @@ export function installContextRecorder(maxLate: number): void {
         routes,
         unload,
         pressAt,
+        ...(view ? { view } : {}),
       };
       clear();
       return log;
@@ -396,7 +576,14 @@ export async function startContextWatch(page: Page): Promise<ContextWatch> {
   const presses: PressWindow[] = [];
   await page.route('**/*', handler);
   page.on('popup', onPopup);
-  await page.evaluate(installContextRecorder, MAX_LATE);
+  await page.evaluate(installContextRecorder, {
+    maxLate: MAX_LATE,
+    focusSettleMs: FOCUS_SETTLE_MS,
+    inputGapMs: INPUT_GAP_MS,
+    minTouched: MIN_TOUCHED,
+    maxSnapshot: MAX_SNAPSHOT,
+    maxViewReads: MAX_VIEW_READS,
+  });
 
   const toPress = async (log: RecorderLog, popups: string[]): Promise<FocusPressInput> => {
     let navs = log.navigated;
@@ -420,6 +607,7 @@ export async function startContextWatch(page: Page): Promise<ContextWatch> {
       submitted: log.submitted,
       modalsOpened: log.modalsOpened,
       routeChanges: log.routes,
+      ...(log.view ? { view: measureViewChange(log.view) } : {}),
     };
   };
 
@@ -435,16 +623,20 @@ export async function startContextWatch(page: Page): Promise<ContextWatch> {
       const log = await page.evaluate(takeLog).catch(() => null);
       if (!log) return null;
       const first = log.focused[0];
+      // Popups from the walk are confirmed later: the event may come after the next press.
+      popupsNow.length = 0;
+      const press = await toPress(log, []);
       if (first) {
+        const routeChanged = log.routes.some(isRouteChange);
         presses.push({
           trigger: first.selector,
           pressAt: log.pressAt,
-          ...(log.routes.some(isRouteChange) ? { routeChanged: true } : {}),
+          ...(routeChanged ? { routeChanged: true } : {}),
+          // What the route change did on screen goes to the confirmation (`detectSettledChange`).
+          ...(routeChanged && press.view ? { view: press.view } : {}),
         });
       }
-      // Popups from the walk are confirmed later: the event may come after the next press.
-      popupsNow.length = 0;
-      return toPress(log, []);
+      return press;
     },
     async discard() {
       await page.evaluate(resetLog).catch(() => undefined);
@@ -454,7 +646,11 @@ export async function startContextWatch(page: Page): Promise<ContextWatch> {
       lateOpen = false;
       const recorded = await page.evaluate(takeLateLog).catch(() => []);
       const events: LateEvent[] = [
-        ...recorded.map((e) => ({ kind: e.kind, at: e.at, windowMs: SETTLE_MS })),
+        ...recorded.map((e) => ({
+          kind: e.kind,
+          at: e.at,
+          windowMs: e.kind === 'focus-moved' ? FOCUS_SETTLE_MS : SETTLE_MS,
+        })),
         ...popupEvents,
       ];
       return { presses: presses.slice(), events };

@@ -1,16 +1,23 @@
+import type { Snapshot, TextEntry, VisibleEntry } from '@clear-a11y/browser';
 import {
   contextChangeOnFocusRule,
+  contextChangeQuestion,
   describeContextChange,
   detectContextChangeOnFocus,
   detectSettledChange,
+  isRearranged,
   isRouteChange,
   lateCandidates,
+  measureViewChange,
+  MIN_VISIBLE_FOR_REPLACED,
   pickPerTrigger,
   settledKinds,
+  viewVerdict,
   type FocusContextChange,
   type FocusPressInput,
   type LateEvent,
   type PressWindow,
+  type ViewChange,
 } from './context-change-on-focus.js';
 
 const press = (over: Partial<FocusPressInput> = {}): FocusPressInput => ({
@@ -215,6 +222,11 @@ describe('lateCandidates', () => {
     expect(lateCandidates([p('#a', 0), p('#b', 1_000)], [e(5_000)])).toEqual([]);
   });
 
+  it('gives focus moved on a timer its own window (#397)', () => {
+    expect(lateCandidates([p('#size', 0)], [e(450, 'focus-moved', 500)])).toEqual(['#size']);
+    expect(lateCandidates([p('#size', 0)], [e(650, 'focus-moved', 500)])).toEqual([]);
+  });
+
   it('gives popups their longer window', () => {
     expect(lateCandidates([p('#a', 0)], [e(700, 'new-window', 800)])).toEqual(['#a']);
     expect(lateCandidates([p('#a', 0)], [e(700)])).toEqual([]);
@@ -260,7 +272,11 @@ describe('detectSettledChange', () => {
 
   it('leaves out what the page also did with nothing newly focused (its own timers)', () => {
     const background = settledKinds(
-      press({ routeChanges: [{ from: 'http://x/a?s=1', to: 'http://x/a?s=2', via: 'push' }] }),
+      press({
+        focused: [],
+        finalSelector: null,
+        routeChanges: [{ from: 'http://x/a?s=1', to: 'http://x/a?s=2', via: 'push' }],
+      }),
     );
     expect(background).toEqual(new Set(['route-change']));
     expect(
@@ -278,18 +294,77 @@ describe('detectSettledChange', () => {
     expect(detectSettledChange(confirmed({ windowsOpened: ['a'] }), '#other')).toBeNull();
   });
 
-  it('ignores hash-only route changes and kinds outside the settle window (focus moved, modals)', () => {
+  it('ignores hash-only route changes and modals (read in the walk only)', () => {
     expect(
       detectSettledChange(
         confirmed({
           routeChanges: [{ from: 'http://x/a', to: 'http://x/a#b', via: 'push' }],
           modalsOpened: ['#d'],
-          finalSelector: '#elsewhere',
-          finalRelated: false,
         }),
         '#help',
       ),
     ).toBeNull();
+  });
+
+  it('reports focus a handler moves away on a timer as a confirmed likely change (#397)', () => {
+    expect(
+      detectSettledChange(
+        confirmed({
+          focused: [
+            { selector: '#size', tiny: false },
+            { selector: '#quantity', tiny: false },
+          ],
+          finalSelector: '#quantity',
+          finalRelated: false,
+        }),
+        '#size',
+      ),
+    ).toEqual({
+      kind: 'focus-moved',
+      tier: 'likely',
+      trigger: '#size',
+      detail: '#quantity',
+      confirmed: true,
+    });
+  });
+
+  it('stays quiet when focus stays, is delegated inside, is removed or is held by a modal', () => {
+    const at = (over: Partial<FocusPressInput>) =>
+      detectSettledChange(
+        confirmed({ focused: [{ selector: '#size', tiny: false }], ...over }),
+        '#size',
+      );
+    // A hint appearing or a combobox opening its popup: focus stays on the field.
+    expect(at({ finalSelector: '#size', finalRelated: true })).toBeNull();
+    expect(at({ finalSelector: '#size-option-1', finalRelated: true })).toBeNull();
+    expect(at({ finalSelector: null, finalRelated: false })).toBeNull();
+    expect(
+      at({ finalSelector: '#dialog-first', finalRelated: false, finalHeldByModal: true }),
+    ).toBeNull();
+  });
+
+  it('leaves focus moves out when the page also moves focus with nothing newly focused', () => {
+    const background = settledKinds(
+      press({ focused: [{ selector: '#chat', tiny: false }], finalSelector: '#chat' }),
+    );
+    expect(background.has('focus-moved')).toBe(true);
+    expect(
+      detectSettledChange(
+        confirmed({
+          focused: [
+            { selector: '#size', tiny: false },
+            { selector: '#chat', tiny: false },
+          ],
+          finalSelector: '#chat',
+          finalRelated: false,
+        }),
+        '#size',
+        background,
+      ),
+    ).toBeNull();
+    expect(settledKinds(press({ focused: [], finalSelector: null })).has('focus-moved')).toBe(
+      false,
+    );
   });
 });
 
@@ -305,5 +380,224 @@ describe('pickPerTrigger', () => {
       '#reports route-change',
       '#email new-window',
     ]);
+  });
+});
+
+/**
+ * A page for the view tests: body (1) > header (2) > link (3, the trigger), and main (4) holding
+ * `count` elements with keys from `from`, each a child of `parent` (default: main).
+ */
+const block = (from: number, count: number, parent = 4): VisibleEntry[] =>
+  Array.from({ length: count }, (_, i) => [from + i, parent] as const);
+const page = (content: VisibleEntry[], texts: TextEntry[] = []): Snapshot => ({
+  visible: [[1, 0], [2, 1], [3, 2], [4, 1], ...content],
+  texts,
+});
+const view = (over: Partial<ViewChange> = {}): ViewChange => ({
+  visibleBefore: 40,
+  removed: 0,
+  added: 0,
+  anyChange: false,
+  textsGone: [],
+  textsNew: [],
+  ...over,
+});
+
+describe('measureViewChange and isRearranged (#397)', () => {
+  it('reports a focus handler that swaps the main content', () => {
+    const v = measureViewChange({
+      before: page(block(10, 30), [[10, 'Trail shoes, size guide']]),
+      after: page(block(100, 30), [[100, 'Customer reviews']]),
+      owned: [3],
+    });
+    expect(v).toEqual({
+      visibleBefore: 34,
+      removed: 30,
+      added: 30,
+      anyChange: true,
+      textsGone: ['Trail shoes, size guide'],
+      textsNew: ['Customer reviews'],
+    });
+    expect(isRearranged(v)).toBe(true);
+    expect(viewVerdict(v)).toBe('replaced');
+  });
+
+  it('stays quiet when a hint or a dropdown only adds elements', () => {
+    const v = measureViewChange({
+      before: page(block(10, 30)),
+      after: page([...block(10, 30), ...block(100, 12, 3)]),
+      owned: [3],
+    });
+    expect(v).toMatchObject({ removed: 0, added: 0, anyChange: true });
+    expect(isRearranged(v)).toBe(false);
+    expect(viewVerdict(v)).toBe('changed');
+  });
+
+  it('leaves out a tab panel the focused tab controls, even when it is most of the page', () => {
+    // Tab (3) controls the panel (5), which holds 30 elements that are rebuilt on focus.
+    const v = measureViewChange({
+      before: page([[5, 4], ...block(10, 30, 5)], [[10, 'Monthly plan']]),
+      after: page([[5, 4], ...block(100, 30, 5)], [[100, 'Yearly plan']]),
+      owned: [3, 5],
+    });
+    expect(v).toMatchObject({ removed: 0, added: 0, anyChange: true, textsGone: [], textsNew: [] });
+    expect(isRearranged(v)).toBe(false);
+  });
+
+  it('counts content inside the focused element as its own', () => {
+    const v = measureViewChange({
+      before: page(block(10, 30, 3)),
+      after: page(block(100, 30, 3)),
+      owned: [3],
+    });
+    expect(isRearranged(v)).toBe(false);
+  });
+
+  it('needs enough content on the page and a large enough share going away', () => {
+    expect(isRearranged(view({ visibleBefore: MIN_VISIBLE_FOR_REPLACED - 1, removed: 19 }))).toBe(
+      false,
+    );
+    expect(isRearranged(view({ visibleBefore: 40, removed: 23 }))).toBe(false);
+    expect(isRearranged(view({ visibleBefore: 40, removed: 24 }))).toBe(true);
+  });
+
+  it('calls a press with no visible difference unchanged', () => {
+    const snap = page(block(10, 30), [[10, 'Overview']]);
+    const v = measureViewChange({ before: snap, after: snap, owned: [3] });
+    expect(viewVerdict(v)).toBe('unchanged');
+    // A text swapped in place (a view redrawn with textContent) is a change.
+    const swapped = measureViewChange({
+      before: snap,
+      after: page(block(10, 30), [[10, 'Reports']]),
+      owned: [3],
+    });
+    expect(viewVerdict(swapped)).toBe('changed');
+  });
+
+  it('shortens long texts and keeps three of each', () => {
+    const long = 'x'.repeat(500);
+    const v = measureViewChange({
+      before: page(block(10, 30), [
+        [10, long],
+        [11, 'b'],
+        [12, 'c'],
+        [13, 'd'],
+      ]),
+      after: page(block(100, 30)),
+      owned: [3],
+    });
+    expect(v.textsGone).toHaveLength(3);
+    expect(v.textsGone[0]?.length).toBe(80);
+  });
+
+  it('handles a deep or broken parent chain quickly', () => {
+    const chain: VisibleEntry[] = Array.from({ length: 5000 }, (_, i) => [10 + i, 9 + i] as const);
+    const started = Date.now();
+    const v = measureViewChange({
+      before: { visible: chain, texts: [] },
+      after: { visible: [], texts: [] },
+      owned: [9],
+    });
+    expect(Date.now() - started).toBeLessThan(2000);
+    // Past the depth limit the chain no longer counts as owned.
+    expect(v.removed).toBeGreaterThan(0);
+  });
+});
+
+describe('content replaced on focus (#397)', () => {
+  it('asks about most of the page being replaced (needs-review)', () => {
+    const v = view({ visibleBefore: 40, removed: 30, added: 28, anyChange: true });
+    const r = detectContextChangeOnFocus(press({ view: v }));
+    expect(r).toEqual({
+      kind: 'content-replaced',
+      tier: 'needs-review',
+      trigger: '#email',
+      view: v,
+    });
+    const change = r as FocusContextChange;
+    expect(describeContextChange(change, '"Reviews"')).toMatch(
+      /replaces most of what is on the page \(30 of 40 visible elements went away\)/,
+    );
+    const q = contextChangeQuestion(change, '"Reviews"');
+    expect(q).toMatch(/^Most of the page went away when "Reviews" received keyboard focus/);
+    expect(q?.endsWith('?')).toBe(true);
+  });
+
+  it('stays quiet for content that only grows or changes a little', () => {
+    expect(
+      detectContextChangeOnFocus(press({ view: view({ added: 15, anyChange: true }) })),
+    ).toBeNull();
+    expect(
+      detectContextChangeOnFocus(press({ view: view({ removed: 5, anyChange: true }) })),
+    ).toBeNull();
+  });
+
+  it('prefers a stronger kind from the same press, and skips sentinels and removed focus', () => {
+    const v = view({ removed: 30, anyChange: true });
+    expect(detectContextChangeOnFocus(press({ view: v, modalsOpened: ['#d'] }))).toMatchObject({
+      kind: 'modal-opened',
+    });
+    expect(
+      detectContextChangeOnFocus(press({ view: v, focused: [{ selector: '#s', tiny: true }] })),
+    ).toBeNull();
+    expect(detectContextChangeOnFocus(press({ view: v, finalSelector: null }))).toBeNull();
+  });
+
+  it('asks no question for the other tiers', () => {
+    expect(
+      contextChangeQuestion(
+        { kind: 'route-change', tier: 'likely', trigger: '#r', detail: 'http://x/r' },
+        '"R"',
+      ),
+    ).toBeUndefined();
+  });
+
+  it('ranks below every other kind for the same element', () => {
+    const changes: FocusContextChange[] = [
+      { kind: 'content-replaced', tier: 'needs-review', trigger: '#r' },
+      {
+        kind: 'route-change',
+        tier: 'likely',
+        trigger: '#r',
+        detail: 'http://x/r',
+        confirmed: true,
+      },
+    ];
+    expect(pickPerTrigger(changes)).toEqual([changes[1]]);
+  });
+});
+
+describe('route changes and what they changed on screen (#397)', () => {
+  const route = (over: Partial<FocusPressInput> = {}): FocusPressInput =>
+    press({
+      focused: [{ selector: '#reports', tiny: false }],
+      finalSelector: '#reports',
+      routeChanges: [{ from: 'http://x/app', to: 'http://x/app/reports', via: 'push' }],
+      ...over,
+    });
+
+  it('asks when the address changed but nothing visible did (needs-review)', () => {
+    const r = detectSettledChange(route(), '#reports', new Set(), view());
+    expect(r).toMatchObject({ kind: 'route-change', tier: 'needs-review', confirmed: true });
+    const q = contextChangeQuestion(r as FocusContextChange, '"Reports"');
+    expect(q).toMatch(/address changed to http:\/\/x\/app\/reports when "Reports"/);
+    expect(q?.endsWith('?')).toBe(true);
+  });
+
+  it('keeps a route change that changed or replaced the view likely, with the measurement', () => {
+    const changed = view({ anyChange: true, textsNew: ['Reports'] });
+    expect(detectSettledChange(route(), '#reports', new Set(), changed)).toMatchObject({
+      tier: 'likely',
+      view: changed,
+    });
+    const replaced = view({ removed: 30, added: 30, anyChange: true });
+    expect(detectSettledChange(route(), '#reports', new Set(), replaced)).toMatchObject({
+      tier: 'likely',
+      view: replaced,
+    });
+  });
+
+  it('stays likely when the view was not measured', () => {
+    expect(detectSettledChange(route(), '#reports')).toMatchObject({ tier: 'likely' });
   });
 });
