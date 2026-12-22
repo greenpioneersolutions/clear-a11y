@@ -68,6 +68,12 @@ import {
   repeatedBlockPass,
   type PageControlNames,
 } from './repeated-blocks.js';
+import {
+  consistencyCheckEnabled,
+  siteConsistencyPass,
+  type PageConsistencyView,
+} from './consistency.js';
+import { readConsistencyView } from './consistency-page.js';
 import { withTimeout } from './timeout.js';
 import { createZoomWalkCheck, foldTabWalkLosses, zoomWalkCheckEnabled } from './tab-walk-zoom.js';
 import { zoomWalkPageDeps } from './tab-walk-zoom-page.js';
@@ -144,6 +150,12 @@ export interface PageScanResult {
    * (`repeatedBlockPass`).
    */
   controlNames?: PageControlNames[];
+  /**
+   * The page's links, buttons and navigations, read once in the default state of the first
+   * viewport when engine-at runs. `collectScan` compares them across pages
+   * (`siteConsistencyPass`: 3.2.3, 3.2.4, 3.2.6, #119).
+   */
+  consistencyViews?: PageConsistencyView[];
 }
 
 export interface Scanner {
@@ -193,6 +205,8 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
   const titleChecks = routeTitleCheckEnabled(engines);
   // Blocks of links compared across pages after the scan (repeatedBlockPass, #206).
   const blockChecks = repeatedBlockCheckEnabled(engines);
+  // Navigation, names and help compared across pages after the scan (siteConsistencyPass, #119).
+  const consistencyChecks = consistencyCheckEnabled(engines);
   const crossEngine: CrossEngineStep[] = [
     ...(hoverLinkCheckEnabled(engines, statesEnabled) ? [createHoverLinkCheck()] : []),
     ...(titleChecks ? [createRouteTitleCheck()] : []),
@@ -265,6 +279,10 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     if (blockChecks && viewport === config.viewports[0]) {
       const names = await readControlNamesView(base.page).catch(() => undefined);
       if (names) (out.controlNames ??= []).push({ ...names, url });
+    }
+    if (consistencyChecks && viewport === config.viewports[0]) {
+      const view = await readConsistencyView(base.page, url, viewport.name).catch(() => undefined);
+      if (view) (out.consistencyViews ??= []).push(view);
     }
     if (discover !== noStates) {
       // Discovery clicks, hovers and submits: give it its own page so the default state stays
@@ -456,6 +474,7 @@ export async function collectScan(
   const titleViews: PageTitleView[] = [];
   const pageLinks: PageLinksView[] = [];
   const controlNames: PageControlNames[] = [];
+  const consistencyViews: PageConsistencyView[] = [];
   const progress = (p: ScanProgress) => {
     try {
       options.onProgress?.(p);
@@ -475,6 +494,7 @@ export async function collectScan(
     titleViews.push(...(r.titleViews ?? []));
     pageLinks.push(...(r.pageLinks ?? []));
     controlNames.push(...(r.controlNames ?? []));
+    consistencyViews.push(...(r.consistencyViews ?? []));
     all.checked?.push(...checkedRecords(r.passes ?? []));
     incompletePages.push(...(r.incompletePages ?? []));
   }
@@ -499,8 +519,11 @@ export async function collectScan(
   const linked = routeTitleCheckEnabled(scanner.engines)
     ? linkDestinationPass(bypass.findings, titleViews)
     : { findings: bypass.findings, resolved: [] };
-  const findings = linked.findings;
   all.resolved.push(...linked.resolved);
+  // Navigation order, names and help compared across the pages of each site (#119).
+  const findings = consistencyCheckEnabled(scanner.engines)
+    ? siteConsistencyPass(linked.findings, consistencyViews)
+    : linked.findings;
   return {
     ...all,
     findings: finalizeFindings(findings),

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lakeside Outdoor: home</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      header, footer { padding: 8px 0; border-bottom: 1px solid #ccc; }
+      header { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+      nav ul { display: flex; flex-wrap: wrap; gap: 16px; padding: 0; margin: 0; list-style: none; }
+      form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      input { font: inherit; max-width: 100%; box-sizing: border-box; }
+      .icon-button { display: inline-flex; padding: 6px; border: 1px solid #1a1a1a; background: #fff; border-radius: 4px; }
+      .basket { display: inline-flex; padding: 6px; color: #1a1a1a; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav aria-label="Main">
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="news.html">News</a></li>
+        </ul>
+      </nav>
+      <a id="basket-link" class="basket" href="basket.html">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24"><path d="M3 4h3l3 11h10l2-8H7" fill="none" stroke="currentColor" stroke-width="2" /></svg>
+      </a>
+    </header>
+    <main>
+      <!-- Seeded barrier (set of 2 pages): the basket link in the header shows only an icon hidden from
+           assistive technology, on every page, so nothing identifies it anywhere. WCAG 3.2.4 (and 2.4.4, 4.1.2). -->
+      <h1>Lakeside Outdoor</h1>
+      <p>Gear for walking, camping and paddling.</p>
+    </main>
+  </body>
+</html>

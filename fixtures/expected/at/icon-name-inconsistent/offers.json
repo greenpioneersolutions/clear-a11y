@@ -1,0 +1,15 @@
+{
+  "page": "at/icon-name-inconsistent/offers.html",
+  "title": "Shop offers page: the same search icon named \"Find\"",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/icon-name-inconsistent/offers#1",
+      "wcag": ["3.2.4"],
+      "selector": "#search-button",
+      "layer": "at",
+      "description": "The search button shows the same icon as on the home page, but is named \"Find\" here and \"Search\" there; the same function is not identified consistently.",
+      "ruleId": "at/icon-name-inconsistent"
+    }
+  ]
+}

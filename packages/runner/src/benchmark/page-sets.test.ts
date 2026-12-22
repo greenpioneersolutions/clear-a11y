@@ -1,6 +1,7 @@
 import { createFinding, type Finding } from '@clear-a11y/core';
 import type { PageTitleView } from '../page-titles.js';
-import { applySitePasses, pageSets } from './page-sets.js';
+import type { PageConsistencyView } from '../consistency.js';
+import { applyConsistencyPass, applySitePasses, pageSets } from './page-sets.js';
 
 const BASE = 'http://127.0.0.1:4173/';
 
@@ -150,5 +151,90 @@ describe('applySitePasses', () => {
     const out = applySitePasses(byPage, flat, new Map(), BASE);
     expect(out.get('at/a.html')).toHaveLength(1);
     expect(out.get('at/b.html')).toHaveLength(1);
+  });
+
+  it('reports navigation in a different order on the page of a set that has it', () => {
+    const views = new Map(
+      set.map((p, i) => [p.page, [consistencyView(p.page, i === 2 ? [2, 0, 1] : [0, 1, 2])]]),
+    );
+    const byPage = new Map<string, Finding[]>(set.map((p) => [p.page, []]));
+    const out = applySitePasses(byPage, set, new Map(), BASE, new Map(), new Map(), views);
+    expect(out.get('at/set/returns.html')?.map((f) => f.ruleId)).toEqual([
+      'at/navigation-order-inconsistent',
+    ]);
+    expect(out.get('at/set/delivery.html')).toEqual([]);
+    expect(out.get('at/set/index.html')).toEqual([]);
+  });
+});
+
+/** A page whose main navigation lists the set's three pages in the given order. */
+const consistencyView = (page: string, order: readonly number[]): PageConsistencyView => {
+  const pages = ['delivery', 'index', 'returns'];
+  return {
+    url: `${BASE}${page}`,
+    viewport: 'desktop',
+    controls: [],
+    navs: [
+      {
+        selector: '#site-nav',
+        label: 'Main',
+        links: order.map((i) => ({
+          key: `${BASE}at/set/${pages[i]}.html`,
+          name: pages[i] ?? '',
+        })),
+      },
+    ],
+  };
+};
+
+describe('applyConsistencyPass', () => {
+  const site = [
+    { page: 'WAI/demos/bad/before/home.html' },
+    { page: 'WAI/demos/bad/before/news.html' },
+    { page: 'WAI/demos/bad/after/home.html' },
+  ];
+  const finding = (page: string): Finding =>
+    createFinding({
+      ruleId: 'static/image-alt',
+      wcag: ['1.1.1'],
+      tier: 'violation',
+      confidence: 0.95,
+      engine: 'engine-static',
+      page: { url: `${BASE}${page}` },
+      target: { selector: 'img' },
+      message: 'Image has no alt.',
+    });
+
+  it('adds only the consistency findings of each set, keeping the other findings', () => {
+    const unnamed = (page: string): PageConsistencyView => ({
+      url: `${BASE}${page}`,
+      viewport: 'desktop',
+      navs: [],
+      controls: [
+        {
+          icon: `${BASE}WAI/demos/bad/before/img/nav_home.gif`,
+          name: '',
+          selector: '#home > a',
+          repeatedPart: false,
+          rendered: true,
+          slot: 'page',
+        },
+      ],
+    });
+    const views = new Map(site.map((p) => [p.page, [unnamed(p.page)]]));
+    const byPage = new Map<string, Finding[]>(site.map((p) => [p.page, [finding(p.page)]]));
+    const out = applyConsistencyPass(byPage, site, views, BASE);
+    const rules = (page: string) => out.get(page)?.map((f) => f.ruleId);
+    expect(rules('WAI/demos/bad/before/home.html')).toEqual([
+      'static/image-alt',
+      'at/repeated-control-unnamed',
+    ]);
+    expect(rules('WAI/demos/bad/before/news.html')).toEqual([
+      'static/image-alt',
+      'at/repeated-control-unnamed',
+    ]);
+    // The after/ folder is another set, with one page here: nothing to compare.
+    expect(rules('WAI/demos/bad/after/home.html')).toEqual(['static/image-alt']);
+    expect(byPage.get('WAI/demos/bad/before/home.html')).toHaveLength(1);
   });
 });
