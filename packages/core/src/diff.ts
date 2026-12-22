@@ -103,7 +103,8 @@ export function stopCoversFinding(entry: StopEntry, f: Finding): boolean {
 /**
  * Why the engine that produced `f` did not finish on `f`'s page, state and viewport in `run`, by
  * `stopCoversFinding`: `error` when it failed there (`errors`), otherwise the reason of the first
- * covering `incompletePages` entry (`time-budget`, `cap` or `incomplete`, ADR 0026). An error wins
+ * covering `incompletePages` entry (`time-budget`, `cap`, `incomplete` or `too-little-text`,
+ * ADR 0026). An error wins
  * over the reasons. `undefined` when nothing covers `f`.
  */
 export function engineStoppedOn(

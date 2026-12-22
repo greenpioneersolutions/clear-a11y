@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import {
   DEFAULT_STATE_ONLY_ENGINES,
   familyOfEngine,
+  isGapReason,
   type IncompletePage,
   type PageViewKey,
   type ScanResult,
@@ -45,12 +46,16 @@ export function hashPage(salt: string, key: string): string {
  * opt-in families. An opt-in engine's entry (ai, pdf, persona) always flags its family in
  * `incompleteFamilies` too, and the run event drops that family from `coverage.optIn`, so the
  * server already ignores its missing findings; the entry stays for diffs and retests
- * (decision 46).
+ * (decision 46). An entry whose reason is not a gap (`too-little-text`: the rule had too little
+ * text to judge, `isGapReason`) costs nothing either; it too stays for diffs and retests
+ * (ADR 0026 Amendment 1).
  */
 export function analyticsGaps(
   incompletePages: readonly IncompletePage[] | undefined,
 ): IncompletePage[] {
-  return (incompletePages ?? []).filter((entry) => !familyOfEngine(entry.engine));
+  return (incompletePages ?? []).filter(
+    (entry) => !familyOfEngine(entry.engine) && isGapReason(entry.reason),
+  );
 }
 
 /** Every page view of a result, split into the ones scanned cleanly and the rest. */
@@ -67,8 +72,8 @@ const byKey = (views: Map<string, PageViewKey>): PageViewKey[] =>
 /**
  * Every url x state x viewport of the result, split into those scanned cleanly and the rest:
  * pages that failed to load are out, and so is any page view an engine reported an error on, or
- * that an engine outside the opt-in families did not finish (`incompletePages`, any reason or rule
- * id, ADR 0026; see `analyticsGaps`). An error or entry of a `DEFAULT_STATE_ONLY_ENGINES` engine
+ * that an engine outside the opt-in families did not finish (`incompletePages`, any gap reason or
+ * rule id, ADR 0026; see `analyticsGaps`). An error or entry of a `DEFAULT_STATE_ONLY_ENGINES` engine
  * (engine-states) on `default` leaves out every state of that page view, since its findings are
  * tagged with the states it opened there.
  *

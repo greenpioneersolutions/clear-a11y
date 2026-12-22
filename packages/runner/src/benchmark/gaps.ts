@@ -1,4 +1,9 @@
-import { familyOfEngine, type IncompletePageReason, type ScanResult } from '@clear-a11y/core';
+import {
+  familyOfEngine,
+  isGapReason,
+  type IncompletePageReason,
+  type ScanResult,
+} from '@clear-a11y/core';
 import type { BenchmarkGapEntry, BenchmarkGaps, BenchmarkGapView } from './types.js';
 
 export interface GapTally {
@@ -17,7 +22,9 @@ const viewKey = (p: { url: string; state: string; viewport: string }) =>
 /**
  * Counts the gaps (`ScanResult.incompletePages`, ADR 0026) that scans report, so the benchmark can
  * say how often runs end up `partial`. Each scan's page views are counted on their own: the same
- * page view in two scans counts twice. It never touches scoring.
+ * page view in two scans counts twice. Entries whose reason is not a gap (`too-little-text`,
+ * `isGapReason`) are counted apart, by rule, and nowhere else (ADR 0026 Amendment 1). It never
+ * touches scoring.
  */
 export function createGapTally(options: GapTallyOptions = {}): GapTally {
   const pageOf = options.pageOf ?? ((url: string) => url);
@@ -27,6 +34,8 @@ export function createGapTally(options: GapTallyOptions = {}): GapTally {
   let pageViewsWithGap = 0;
   let pageViewsPartial = 0;
   let pageViewsPartialRuleOnly = 0;
+  let pageViewsTooLittleText = 0;
+  const tooLittleTextByRule: Record<string, number> = {};
   const partialByReason: Partial<Record<IncompletePageReason, number>> = {};
   const partialByEngine: Record<string, number> = {};
   const rows = new Map<string, BenchmarkGapEntry & { views: BenchmarkGapView[] }>();
@@ -43,8 +52,16 @@ export function createGapTally(options: GapTallyOptions = {}): GapTally {
         { reasons: Set<IncompletePageReason>; engines: Set<string>; engineWide: boolean }
       >();
       const counted = new Set<string>();
+      // Each page view with too little text for some rules, and those rules (engine-wide: the engine).
+      const tooLittleText = new Map<string, Set<string>>();
       for (const e of result.incompletePages ?? []) {
         const view = viewKey(e);
+        if (!isGapReason(e.reason)) {
+          const rules = tooLittleText.get(view) ?? new Set<string>();
+          rules.add(e.ruleId ?? e.engine);
+          tooLittleText.set(view, rules);
+          continue;
+        }
         withGap.add(view);
         // Opt-in engines (pdf, ai, persona) don't make a run partial.
         if (familyOfEngine(e.engine) === undefined) {
@@ -84,6 +101,9 @@ export function createGapTally(options: GapTallyOptions = {}): GapTally {
         for (const en of p.engines) partialByEngine[en] = (partialByEngine[en] ?? 0) + 1;
         if (!p.engineWide) pageViewsPartialRuleOnly++;
       }
+      pageViewsTooLittleText += tooLittleText.size;
+      for (const rules of tooLittleText.values())
+        for (const r of rules) tooLittleTextByRule[r] = (tooLittleTextByRule[r] ?? 0) + 1;
     },
     summary() {
       return {
@@ -95,6 +115,8 @@ export function createGapTally(options: GapTallyOptions = {}): GapTally {
         partialByReason: sortCounts(partialByReason),
         partialByEngine: sortCounts(partialByEngine),
         pageViewsPartialRuleOnly,
+        pageViewsTooLittleText,
+        tooLittleTextByRule: sortCounts(tooLittleTextByRule),
         entries: sortEntries([...rows.values()]),
       };
     },
@@ -164,6 +186,10 @@ export function mergeGaps(parts: readonly BenchmarkGaps[]): BenchmarkGaps {
   const ruleOnly = parts.some((p) => p.pageViewsPartialRuleOnly !== undefined)
     ? parts.reduce((n, p) => n + (p.pageViewsPartialRuleOnly ?? 0), 0)
     : undefined;
+  const tooLittleText = parts.some((p) => p.pageViewsTooLittleText !== undefined)
+    ? parts.reduce((n, p) => n + (p.pageViewsTooLittleText ?? 0), 0)
+    : undefined;
+  const tooLittleTextByRule = sumCounts(parts.map((p) => p.tooLittleTextByRule));
   return {
     scans: sum('scans'),
     scansPartial: sum('scansPartial'),
@@ -173,6 +199,8 @@ export function mergeGaps(parts: readonly BenchmarkGaps[]): BenchmarkGaps {
     ...(partialByReason ? { partialByReason } : {}),
     ...(partialByEngine ? { partialByEngine } : {}),
     ...(ruleOnly !== undefined ? { pageViewsPartialRuleOnly: ruleOnly } : {}),
+    ...(tooLittleText !== undefined ? { pageViewsTooLittleText: tooLittleText } : {}),
+    ...(tooLittleTextByRule ? { tooLittleTextByRule } : {}),
     entries: sortEntries([...rows.values()]),
   };
 }
@@ -219,6 +247,19 @@ function partialBreakdown(g: BenchmarkGaps): string[] {
   return lines;
 }
 
+/**
+ * The page views a rule had too little text to judge, on their own line: not gaps, so not in the
+ * headline or the rows (ADR 0026 Amendment 1). Empty when there are none or the result predates it.
+ */
+function tooLittleTextLine(g: BenchmarkGaps): string[] {
+  if (!g.pageViewsTooLittleText) return [];
+  const byRule = g.tooLittleTextByRule ? ` (by rule: ${countsCell(g.tooLittleTextByRule)})` : '';
+  return [
+    '',
+    `Too little text: ${g.pageViewsTooLittleText} page views had too little text for a rule to judge${byRule}. Not counted as gaps: they don't make a run partial.`,
+  ];
+}
+
 /** The "Gaps (ADR 0026)" markdown section, as lines. Top 10 entries. */
 export function gapsToMarkdown(g: BenchmarkGaps, heading = '##'): string[] {
   const lines = [
@@ -227,6 +268,7 @@ export function gapsToMarkdown(g: BenchmarkGaps, heading = '##'): string[] {
     '',
     `${g.pageViewsWithGap} of ${g.pageViews} page views (${pct(g.pageViewsWithGap, g.pageViews)}) had a gap; ${g.pageViewsPartial} page views in ${g.scansPartial} of ${g.scans} scans would make a run partial.`,
     ...partialBreakdown(g),
+    ...tooLittleTextLine(g),
   ];
   if (g.entries.length) {
     lines.push('', '| Engine | Reason | Rule | Page views | Examples |', '|---|---|---|---|---|');

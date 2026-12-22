@@ -154,6 +154,14 @@ describe('decideRetestStatus', () => {
     const gap = decideRetestStatus(prev, facts({ engineRan: false, engineStopped: 'incomplete' }));
     expect(gap.status).toBe('not-verifiable');
     expect(gap.note).toMatch(/engine-keyboard did not finish on this page in this retest, so/);
+    const short = decideRetestStatus(
+      prev,
+      facts({ engineRan: false, engineStopped: 'too-little-text' }),
+    );
+    expect(short.status).toBe('not-verifiable');
+    expect(short.note).toBe(
+      'engine-keyboard found too little text on this page to check it in this retest, so keyboard/click-not-focusable was not re-checked.',
+    );
   });
 
   it('is resolved without relocation for repo runtime pages', () => {

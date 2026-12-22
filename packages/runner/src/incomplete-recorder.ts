@@ -5,11 +5,16 @@ import {
   type IncompletePageReason,
 } from '@clear-a11y/core';
 
-/** How much a reason says about the gap: a more informative later report replaces the entry. */
+/**
+ * How much a reason says about the gap: a more informative later report replaces the entry. Too
+ * little text ranks lowest: it isn't a gap (ADR 0026 Amendment 1), so a real gap on the same key
+ * replaces it and keeps the run `partial`.
+ */
 const REASON_RANK: Record<IncompletePageReason, number> = {
-  cap: 0,
-  'time-budget': 1,
-  incomplete: 2,
+  'too-little-text': 0,
+  cap: 1,
+  'time-budget': 2,
+  incomplete: 3,
 };
 
 /** The page view a report is about: a web page view, or a native screen on a device. */

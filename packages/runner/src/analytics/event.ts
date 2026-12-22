@@ -42,7 +42,8 @@ export interface RunEventContext {
    * How much of the target the run covered. Any engine or page load error, or a page view an
    * engine outside the opt-in families did not finish (`result.incompletePages`), downgrades
    * `full` to `partial`. An opt-in engine's unfinished page view drops its family from `optIn`
-   * instead (decision 46).
+   * instead (decision 46). A `too-little-text` entry is not a gap and changes neither
+   * (ADR 0026 Amendment 1).
    */
   scope: CoverageScope;
   /**
