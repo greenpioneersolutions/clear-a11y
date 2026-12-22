@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trip planner: focus rings with enough contrast</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      .actions { display: flex; flex-wrap: wrap; gap: 16px; margin: 16px 0; }
+      .actions button {
+        font: inherit; color: #1a1a1a; background: #fff; border: 2px solid #1a1a1a;
+        border-radius: 4px; padding: 8px 16px;
+      }
+      /* Correct pattern 1: a dark-blue ring outside the button, about 6.4:1 against the page. */
+      .actions button:focus { outline: none; }
+      .actions button:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Correct pattern 2: a white ring drawn inside a dark-blue button. It has no contrast with
+         the white page outside, but about 6.4:1 against the button's fill inside, and either side
+         is enough (Understanding 1.4.11, "Relationship with Focus Visible"). */
+      .actions .primary { background: #1a5fb4; border-color: #1a5fb4; color: #fff; }
+      .actions .primary:focus-visible { outline: 2px solid #fff; outline-offset: -5px; }
+
+      .band { background: #1a1a1a; color: #fff; padding: 16px; }
+      .band ul { display: flex; flex-wrap: wrap; gap: 24px; list-style: none; margin: 0; padding: 0; }
+      .band a { color: #fff; padding: 4px; }
+      /* Correct pattern 3: a yellow ring on a near-black band, about 13:1. */
+      .band a:focus { outline: none; }
+      .band a:focus-visible { outline: 3px solid #ffd43b; outline-offset: 2px; }
+
+      .field { display: flex; flex-direction: column; gap: 4px; margin: 16px 0; }
+      .field input {
+        font: inherit; width: 100%; max-width: 16rem; padding: 8px;
+        border: 2px solid #555555; border-radius: 4px; background: #fff; color: #1a1a1a;
+      }
+      /* Correct pattern 4: focus turns the field border dark blue and adds a dark-blue ring,
+         about 6.4:1 against the white field and page. */
+      .field input:focus { outline: 2px solid #1a5fb4; outline-offset: 2px; border-color: #1a5fb4; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Plan a trip</h1>
+      <div class="actions">
+        <button id="save-trip" class="primary" type="button">Save trip</button>
+        <button id="share-trip" type="button">Share trip</button>
+      </div>
+      <nav class="band" aria-label="Trip sections">
+        <ul>
+          <li><a id="band-days" href="#days">Days</a></li>
+          <li><a id="band-stays" href="#stays">Places to stay</a></li>
+        </ul>
+      </nav>
+      <div class="field">
+        <label for="trip-name">Trip name</label>
+        <input id="trip-name" type="text" autocomplete="off" />
+      </div>
+      <h2 id="days">Days</h2>
+      <p>Add the days of your trip here.</p>
+      <h2 id="stays">Places to stay</h2>
+      <p>Add the places you will stay here.</p>
+    </main>
+  </body>
+</html>

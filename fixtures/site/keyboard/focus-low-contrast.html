@@ -9,7 +9,8 @@
       nav ul { display: flex; gap: 24px; list-style: none; padding: 0; }
       nav a { color: #1a1a1a; text-decoration: none; padding: 8px; }
       /* Seeded barrier: the focus indicator is a 1px light-gray outline on white (about 1.4:1),
-         which many people cannot see (2.4.7, 1.4.11; needs review). */
+         which many people cannot see. The ring is measured against the white page and link
+         (keyboard/focus-indicator-contrast, 1.4.11, likely). */
       nav a:focus { outline: 1px solid #dddddd; }
     </style>
   </head>

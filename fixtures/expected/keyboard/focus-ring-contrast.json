@@ -1,0 +1,31 @@
+{
+  "page": "keyboard/focus-ring-contrast.html",
+  "title": "Trip planner: faint focus rings",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/focus-ring-contrast#1",
+      "wcag": ["1.4.11"],
+      "selector": "#save-trip | #share-trip",
+      "layer": "keyboard",
+      "description": "The buttons' focus ring is light gray on a white page and white buttons (about 1.6:1), so people with low vision may not see which button has focus.",
+      "ruleId": "keyboard/focus-indicator-contrast"
+    },
+    {
+      "id": "keyboard/focus-ring-contrast#2",
+      "wcag": ["1.4.11"],
+      "selector": "#band-days | #band-stays",
+      "layer": "keyboard",
+      "description": "The links in the dark band get a dark-gray focus ring (about 1.6:1 against the band).",
+      "ruleId": "keyboard/focus-indicator-contrast"
+    },
+    {
+      "id": "keyboard/focus-ring-contrast#3",
+      "wcag": ["1.4.11"],
+      "selector": "#trip-name",
+      "layer": "keyboard",
+      "description": "Focus turns the field's dark border light gray (about 1.6:1 against the white field and page), so the focused field's outline is faint.",
+      "ruleId": "keyboard/focus-indicator-contrast"
+    }
+  ]
+}

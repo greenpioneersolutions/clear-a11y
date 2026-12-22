@@ -1,4 +1,11 @@
-import { contrastRatio, diffStats, focusChange, isOnlyShift, maxContrastChange } from './pixels.js';
+import {
+  contrastRatio,
+  diffStats,
+  focusChange,
+  isOnlyShift,
+  maxContrastChange,
+  ringContrast,
+} from './pixels.js';
 import type { RgbaImage } from './png.js';
 
 /** A width x height image filled with one color, with optional per-pixel overrides. */
@@ -142,5 +149,120 @@ describe('isOnlyShift', () => {
 
   it('rejects images of different sizes', () => {
     expect(() => isOnlyShift(image(2, 2, WHITE), image(3, 2, WHITE))).toThrow(/sizes differ/);
+  });
+});
+
+describe('ringContrast', () => {
+  type Color = [number, number, number];
+  const W = 20;
+  // The element's box in the crop: 8 x 8 at (6, 6), so the crop has 6 px of page around it.
+  const BOX = { x: 6, y: 6, width: 8, height: 8 };
+  const DARK: Color = [0x1a, 0x1a, 0x1a];
+  const GRAY: Color = [0xcc, 0xcc, 0xcc];
+
+  /** Pixels of a 1 px square ring `d` px outside the box (negative: inside it). */
+  function ringAt(d: number, color: Color): Record<number, Color> {
+    const out: Record<number, Color> = {};
+    const x0 = BOX.x - d - 1;
+    const y0 = BOX.y - d - 1;
+    const x1 = BOX.x + BOX.width + d;
+    const y1 = BOX.y + BOX.height + d;
+    for (let x = x0; x <= x1; x++) {
+      out[y0 * W + x] = color;
+      out[y1 * W + x] = color;
+    }
+    for (let y = y0; y <= y1; y++) {
+      out[y * W + x0] = color;
+      out[y * W + x1] = color;
+    }
+    return out;
+  }
+
+  /** The box filled with `fill` on a `page` background. */
+  function control(page: Color, fill: Color, extra: Record<number, Color> = {}) {
+    const px: Record<number, Color> = {};
+    for (let y = BOX.y; y < BOX.y + BOX.height; y++)
+      for (let x = BOX.x; x < BOX.x + BOX.width; x++) px[y * W + x] = fill;
+    return image(W, W, page, { ...px, ...extra });
+  }
+
+  it('measures a light-gray ring on a white page and a white control as too faint', () => {
+    const r = ringContrast(control(WHITE, WHITE), control(WHITE, WHITE, ringAt(1, GRAY)), BOX);
+    expect(r.changed).toBe(44);
+    expect(r.contrasting).toBe(0);
+    expect(r.ring).toEqual(GRAY);
+    expect(r.outside).toEqual(WHITE);
+    expect(r.inside).toEqual(WHITE);
+    expect(r.outsideRatio).toBe(1.6);
+    expect(r.insideRatio).toBe(1.6);
+  });
+
+  it('counts a dark-blue ring on white as contrasting', () => {
+    const r = ringContrast(control(WHITE, WHITE), control(WHITE, WHITE, ringAt(1, BLUE)), BOX);
+    expect(r.contrasting).toBe(r.changed);
+    expect(r.outsideRatio).toBeGreaterThanOrEqual(3);
+  });
+
+  it('accepts a ring that contrasts with only one side (a white ring inside a blue button)', () => {
+    const r = ringContrast(control(WHITE, BLUE), control(WHITE, BLUE, ringAt(-2, WHITE)), BOX);
+    expect(r.changed).toBeGreaterThan(0);
+    expect(r.contrasting).toBe(r.changed);
+    expect(r.outsideRatio).toBe(1);
+    expect(r.insideRatio).toBeGreaterThanOrEqual(3);
+  });
+
+  it('measures the ring, not the change: a dark border turned light gray is faint', () => {
+    // The change from #1a1a1a to #cccccc is large (focusChange rates it strong), but the focused
+    // ring has 1.6:1 against both sides.
+    const before = control(WHITE, WHITE, ringAt(0, DARK));
+    const after = control(WHITE, WHITE, ringAt(0, GRAY));
+    expect(focusChange(before, after).strong).toBeGreaterThan(0);
+    expect(ringContrast(before, after, BOX).contrasting).toBe(0);
+  });
+
+  it("counts the browser-style ring painted over a dot's dark border as contrasting with the page", () => {
+    // Chrome paints #005fcc over a 2 px #1a1a1a border: a 2.98:1 change from the unfocused color,
+    // but 5.9:1 against the white page, so the ring is easy to see.
+    const RING: Color = [0x00, 0x5f, 0xcc];
+    const before = control(WHITE, WHITE, ringAt(0, DARK));
+    const after = control(WHITE, WHITE, ringAt(0, RING));
+    expect(focusChange(before, after).strong).toBe(0);
+    const r = ringContrast(before, after, BOX);
+    expect(r.contrasting).toBe(r.changed);
+  });
+
+  it('ignores text strokes as a fill: a fill must cover a fifth of its side', () => {
+    // The whole box changes to a faint tint except a 2-pixel "letter": no inside fill is read.
+    const before = control(WHITE, WHITE, { [8 * W + 8]: DARK, [8 * W + 9]: DARK });
+    const tint: Color = [0xf0, 0xf0, 0xf0];
+    const after = control(WHITE, tint, { [8 * W + 8]: DARK, [8 * W + 9]: DARK });
+    const r = ringContrast(before, after, BOX);
+    expect(r.inside).toBeNull();
+    expect(r.outside).toEqual(WHITE);
+    expect(r.contrasting).toBe(0);
+  });
+
+  it('reads no fills when nothing is left unchanged', () => {
+    const r = ringContrast(image(4, 4, WHITE), image(4, 4, BLUE), {
+      x: 1,
+      y: 1,
+      width: 2,
+      height: 2,
+    });
+    expect(r).toMatchObject({ changed: 16, inside: null, outside: null, contrasting: 0 });
+  });
+
+  it('clamps a box that reaches past the crop', () => {
+    const r = ringContrast(image(4, 4, WHITE), image(4, 4, WHITE), {
+      x: -10,
+      y: -10,
+      width: 100,
+      height: 100,
+    });
+    expect(r).toMatchObject({ changed: 0, ring: null, inside: WHITE, outside: null });
+  });
+
+  it('rejects images of different sizes', () => {
+    expect(() => ringContrast(image(2, 2, WHITE), image(3, 2, WHITE), BOX)).toThrow(/sizes differ/);
   });
 });
