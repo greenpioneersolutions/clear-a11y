@@ -64,12 +64,15 @@ describe('withTextSize', () => {
     expect(sent.at(-1)).toEqual({ standard: 16, fixed: 13 });
   });
 
-  it('returns undefined when there is no CDP session', async () => {
+  it('returns undefined without running fn when the text size cannot be set', async () => {
     const { page } = fakes();
-    // Opening the CDP session fails, as it does outside Chromium.
-    vi.mocked(getCdpSession).mockImplementation(() => {
-      throw new Error('not Chromium');
-    });
+    const failing = {
+      send: async () => {
+        throw new Error('Page.setFontSizes is not supported');
+      },
+      detach: async () => undefined,
+    };
+    vi.mocked(getCdpSession).mockResolvedValue(failing as unknown as CDPSession);
     const fn = vi.fn(async () => 'ran');
     expect(await withTextSize(page, 2, fn)).toBeUndefined();
     expect(fn).not.toHaveBeenCalled();
