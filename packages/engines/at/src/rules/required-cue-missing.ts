@@ -31,6 +31,12 @@ export interface RequiredCueForm {
   allRequiredNote: boolean;
   /** Visible text says what the asterisk means (see `explainsAsterisk`). */
   asteriskExplained: boolean;
+  /**
+   * Visible text names the colour required fields are shown in ("Fields in red must be filled
+   * in"; see `explainsColourCue`). That note is the instruction: whether colour alone may carry
+   * it is 1.4.1 (states/required-color-only), not this rule.
+   */
+  colourNote?: boolean;
 }
 
 export type RequiredCueGap =
@@ -43,7 +49,9 @@ export type RequiredCueGap =
  * - `no-cue`: a required field whose label carries no cue, when its form has another field that
  *   carries one (so the unmarked one reads as optional) or another fillable field that is neither
  *   required nor marked optional (so nobody can tell them apart). A note that all fields are
- *   required, or "(optional)" on every optional field, is enough (the GOV.UK pattern).
+ *   required, or "(optional)" on every optional field, is enough (the GOV.UK pattern). So is a
+ *   note that names the colour the required fields are shown in ("Fields in red must be filled
+ *   in"): the colour cue is then explained in text, and colour alone is a 1.4.1 question.
  * - `asterisk-unexplained`: labels use an asterisk and no visible text says what it means. One
  *   gap per form, on its first asterisk.
  *
@@ -62,7 +70,7 @@ export function findRequiredCueGaps(form: RequiredCueForm): RequiredCueGap[] {
     }
   }
 
-  if (!form.allRequiredNote) {
+  if (!form.allRequiredNote && !form.colourNote) {
     units.forEach((u, i) => {
       if (!u.required || !u.fillable || cues[i]) return;
       const mixed = units.some(

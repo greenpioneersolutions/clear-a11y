@@ -732,6 +732,8 @@ describe('engine-at (integration, reading)', () => {
         'at/label-purpose-mismatch #phone needs-review',
       ]);
       expect(await labels('at/label-purpose-mismatch-ok.html')).toEqual([]);
+      // "Digit 1" with autocomplete="one-time-code" under the legend "Code from your text message".
+      expect(await labels('states/context-change-on-input-otp.html')).toEqual([]);
     });
 
     // Part of #208: Arabic, Hebrew and Dutch labels that name the purpose in their own language.

@@ -1,5 +1,6 @@
 import {
   explainsAsterisk,
+  explainsColourCue,
   isOptionalLabel,
   nameHasAsterisk,
   nameSaysRequired,
@@ -84,5 +85,31 @@ describe('form cues', () => {
     expect(saysAllRequired('Fields are required if not otherwise noted.')).toBe(true);
     expect(saysAllRequired('Every field is mandatory')).toBe(true);
     expect(saysAllRequired('Some fields are optional')).toBe(false);
+  });
+
+  it('reads notes that name the colour of required fields', () => {
+    expect(explainsColourCue('Fields in red must be filled in.')).toBe(true);
+    expect(explainsColourCue('Required fields are shown in red.')).toBe(true);
+    expect(explainsColourCue('Red fields are mandatory')).toBe(true);
+    expect(explainsColourCue('Rot markierte Felder müssen ausgefüllt werden.')).toBe(true);
+    expect(explainsColourCue('Pflichtfelder sind rot markiert.')).toBe(true);
+    expect(explainsColourCue('Les champs en rouge sont obligatoires.')).toBe(true);
+    expect(explainsColourCue('Los campos en rojo son obligatorios.')).toBe(true);
+    expect(explainsColourCue('Velden in het rood zijn verplicht.')).toBe(true);
+  });
+
+  it("doesn't read other text as a colour note", () => {
+    // "required" ends in "red", and "Brot" holds "rot": whole words only.
+    expect(explainsColourCue('All fields are required.')).toBe(false);
+    expect(explainsColourCue('Frisches Brot ist erforderlich.')).toBe(false);
+    expect(explainsColourCue('Choose a red or blue shirt. Your size is required.')).toBe(false);
+    expect(explainsColourCue('Fields marked * are required')).toBe(false);
+  });
+
+  it('reads a long adversarial string in linear time', () => {
+    const long = `red ${'a '.repeat(50_000)}`;
+    const start = Date.now();
+    expect(explainsColourCue(long)).toBe(false);
+    expect(Date.now() - start).toBeLessThan(1000);
   });
 });

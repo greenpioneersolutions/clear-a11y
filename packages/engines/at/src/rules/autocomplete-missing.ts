@@ -1,6 +1,8 @@
 import type { RuleMeta, Tier } from '@clear-a11y/core';
 import {
+  CARD_WORDS,
   DATE_PARTS,
+  DOCUMENT_WORDS,
   GROUPS,
   HONORIFICS,
   LABEL_WORDS,
@@ -112,6 +114,14 @@ export interface AutocompleteInput {
    * field, so a token on the host that never reaches it identifies nothing.
    */
   hostAutocomplete?: string | null;
+  /**
+   * The purposes of the other fields in the same form (each one's token, else what it asks; see
+   * `formPurposes`), when the caller knows them. Two answers depend on the form: an expiry date is
+   * a card's only next to other card fields, and a short "Country" label is the user's own country
+   * only next to other personal data (alone, it picks a store or a site). Left out, neither is
+   * checked.
+   */
+  formPurposes?: readonly string[];
 }
 
 /** Where a purpose guess came from. Label, group and options are what people read; type and name/id are code. */
@@ -356,17 +366,84 @@ function fromWord(w: PurposeWord, input: Pick<AutocompleteInput, 'passwordFields
   return guess(passwords ? passwordToken(input) : w.token, 'label', w.accepts);
 }
 
+/** Card tokens other than the expiry: a form with one of them takes card payments. */
+const CARD_TOKENS = new Set([
+  'cc-name',
+  'cc-given-name',
+  'cc-additional-name',
+  'cc-family-name',
+  'cc-number',
+  'cc-csc',
+  'cc-type',
+]);
+
+/** Purposes that say nothing about whether a form collects the user's own details. */
+const NOT_CONTEXT = (token: string) =>
+  token.startsWith('cc-exp') ||
+  token === 'one-time-code' ||
+  token === 'country' ||
+  token === 'country-name';
+
+/** Labels of more words than this ask a question ("Which country do you live in?"). */
+const SHORT_LABEL_WORDS = 3;
+
+/**
+ * True when what the label or group says fits the field's form:
+ * - An expiry date ("Date of expiry", "Expiry date" with Month and Year) is a card's (cc-exp)
+ *   only when the label or group names no document (a passport, a licence, an ID card) and, when
+ *   the form is known, the label or group names the card or the form has other card fields.
+ * - A short "Country" label alone among personal-data fields (a store finder, a region picker)
+ *   picks something; it doesn't ask for the user's address. A longer question still counts.
+ */
+function fitsForm(g: PurposeGuess, input: Omit<AutocompleteInput, 'autocomplete'>): boolean {
+  if (g.source !== 'label' && g.source !== 'group') return true;
+  const said = `${normalizeLabel(input.label)} ${normalizeLabel(input.group ?? '')}`;
+  if (g.token.startsWith('cc-exp')) {
+    if (DOCUMENT_WORDS.test(said)) return false;
+    if (!input.formPurposes || CARD_WORDS.test(said)) return true;
+    return input.formPurposes.some((t) => CARD_TOKENS.has(t));
+  }
+  if ((g.token === 'country' || g.token === 'country-name') && input.formPurposes) {
+    const short = normalizeLabel(input.label).split(' ').length <= SHORT_LABEL_WORDS;
+    return !short || input.formPurposes.some((t) => !NOT_CONTEXT(t));
+  }
+  return true;
+}
+
 /**
  * The autofill purpose a human auditor would infer from the field, if any, and where it came
  * from. Reads, in order: the group question (split fields), title options, the label in the
  * field's language and then in English, the field type, and name/id when there is no label.
- * Only purposes the field's type can hold count (`fitsType`).
+ * Only purposes the field's type can hold count (`fitsType`), and only purposes its form
+ * supports (`fitsForm`: no card expiry on a passport form, no lone store-finder country).
  * Fields about someone else, and labels in a language with no word list that match nothing,
  * give no guess.
  */
 export function inferPurposeDetail(
   input: Omit<AutocompleteInput, 'autocomplete'>,
 ): PurposeGuess | undefined {
+  const g = readPurpose(input);
+  return g && fitsForm(g, input) ? g : undefined;
+}
+
+/**
+ * For each field, the purposes of the other fields in its form (`formKey`; fields outside any
+ * form share ''): each one's own token, else what it asks without its form (`inferPurpose`).
+ * Pass the result as `formPurposes`.
+ */
+export function formPurposes(
+  fields: readonly (AutocompleteInput & { formKey: string })[],
+): string[][] {
+  const own = fields.map((f) => purposeToken(f.autocomplete) ?? inferPurpose(f));
+  return fields.map((f, i) =>
+    fields.flatMap((other, j) => {
+      const t = own[j];
+      return j !== i && other.formKey === f.formKey && t ? [t] : [];
+    }),
+  );
+}
+
+function readPurpose(input: Omit<AutocompleteInput, 'autocomplete'>): PurposeGuess | undefined {
   const label = normalizeLabel(input.label);
   const group = normalizeLabel(input.group ?? '');
   const langs = purposeLanguages(input.lang, input.label);

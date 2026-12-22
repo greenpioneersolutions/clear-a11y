@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Forms whose fields look like personal data but ask for something else</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      form { margin-bottom: 24px; }
+      .field { display: flex; flex-direction: column; margin-bottom: 12px; }
+      label { font-weight: 600; }
+      fieldset { border: 1px solid #595959; margin: 0 0 12px; padding: 8px 12px 12px; }
+      legend { font-weight: 600; }
+      .parts { display: flex; flex-wrap: wrap; gap: 12px; }
+      .part { display: flex; flex-direction: column; }
+      .part label { font-weight: 400; }
+      input, select, button { font: inherit; min-height: 44px; box-sizing: border-box; }
+      input, select { border: 1px solid #595959; padding: 4px 8px; max-width: 100%; }
+      .short { width: 4rem; }
+      .digit { width: 3rem; text-align: center; }
+      button { padding: 8px 16px; border: 2px solid #1a5fb4; background: #fff; color: #1a1a1a; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Find a store and check your documents</h1>
+      <!-- Correct pattern (1.3.5, 2.4.6): three forms whose fields look like personal data but
+           are not, so none needs an autocomplete token and no label is vague.
+           1. A store finder with one "Country" select: it picks which stores to show, it doesn't
+              ask for the user's address.
+           2. A passport's expiry date (Day, Month, Year): a document's date, not a card expiry.
+           3. A one-time code in four boxes labelled "Digit 1" to "Digit 4": the fieldset legend
+              says what they are for, and the first box has autocomplete="one-time-code". -->
+      <h2>Find a store</h2>
+      <form id="store-finder" action="#">
+        <div class="field">
+          <label for="store-country">Country</label>
+          <select id="store-country" name="store-country">
+            <option value="be" selected>Belgium</option>
+            <option value="nl">Netherlands</option>
+            <option value="lu">Luxembourg</option>
+          </select>
+        </div>
+        <button type="submit">Show stores</button>
+      </form>
+
+      <h2>Your passport</h2>
+      <form id="passport" action="#">
+        <div class="field">
+          <label for="passport-number">Passport number</label>
+          <input id="passport-number" name="passport-number" type="text" spellcheck="false" />
+        </div>
+        <fieldset>
+          <legend>Date of expiry</legend>
+          <div class="parts">
+            <div class="part">
+              <label for="expiry-day">Day</label>
+              <input id="expiry-day" name="expiry-day" class="short" inputmode="numeric" />
+            </div>
+            <div class="part">
+              <label for="expiry-month">Month</label>
+              <input id="expiry-month" name="expiry-month" class="short" inputmode="numeric" />
+            </div>
+            <div class="part">
+              <label for="expiry-year">Year</label>
+              <input id="expiry-year" name="expiry-year" class="short" inputmode="numeric" />
+            </div>
+          </div>
+        </fieldset>
+        <button type="submit">Check passport</button>
+      </form>
+
+      <h2>Check it's you</h2>
+      <form id="verify" action="#">
+        <fieldset>
+          <legend>Code from your text message</legend>
+          <div class="parts">
+            <div class="part">
+              <label for="code-1">Digit 1</label>
+              <input id="code-1" name="code-1" class="digit" inputmode="numeric" maxlength="1" autocomplete="one-time-code" />
+            </div>
+            <div class="part">
+              <label for="code-2">Digit 2</label>
+              <input id="code-2" name="code-2" class="digit" inputmode="numeric" maxlength="1" />
+            </div>
+            <div class="part">
+              <label for="code-3">Digit 3</label>
+              <input id="code-3" name="code-3" class="digit" inputmode="numeric" maxlength="1" />
+            </div>
+            <div class="part">
+              <label for="code-4">Digit 4</label>
+              <input id="code-4" name="code-4" class="digit" inputmode="numeric" maxlength="1" />
+            </div>
+          </div>
+        </fieldset>
+        <button type="submit">Verify</button>
+      </form>
+    </main>
+  </body>
+</html>

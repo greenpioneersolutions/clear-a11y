@@ -26,6 +26,11 @@ Only purposes the field's type can hold count. A number field holds digits (card
 
 A plain "Password" label is `current-password` on a form with one password field and `new-password` when the form has two or more (sign-up and change-password forms).
 
+Two purposes also depend on the rest of the form:
+
+- **Expiry dates.** "Date of expiry" or a fieldset "Expiry date" with "Month" and "Year" is a card expiry (`cc-exp`, `cc-exp-month`, `cc-exp-year`) only in a card context: the label or group names the card or the payment ("Card expiry date", "Payment card"), or the same form has another card field (card number, security code, name on card or card type). A label or group that names a document (a passport, a driving licence, a visa, an ID card, a permit, a policy or a membership, with the same words in German, French, Spanish and Dutch) is never a card expiry. So the "Date of expiry" next to "Passport number" on a passport form gets no finding: a passport's expiry date is not in the WCAG list of input purposes.
+- **A lone "Country".** A short country label ("Country", "Land", "Pays") on the only field in its form that asks for personal data picks something, such as which stores to show or which site to visit; it doesn't ask for the user's address. It gets no finding. Next to an address, a name or any other personal-data field it is the user's `country`, and a longer question ("Which country do you live in?") always is.
+
 ### Fields inside web components
 
 Fields inside open shadow roots are read too, so a `<my-input>` component's inner `<input>` is checked like any other field. Its label comes from inside the component (a `<label>` there, including text slotted in from the page), or, when it has none, from the component itself (a `<label for>` that points at the component, its `aria-label`, or a `label` attribute). The field is still inside the page's fieldset, form, search landmark and `lang`. The finding's selector goes through the shadow root: `#email >>> #field`.
@@ -87,5 +92,6 @@ Add the matching token from the HTML autofill list. Each finding names the token
 - `autocomplete="off"` (needs-review): [`1-3-5-input-purpose-off.html`](../../../fixtures/site/wcag/1-3-5-input-purpose-off.html) and [`1-3-5-input-purpose-off-ok.html`](../../../fixtures/site/wcag/1-3-5-input-purpose-off-ok.html) (a one-time code with `off` stays quiet)
 - Settings fields that are not about the user (stay quiet): [`1-3-5-input-purpose-settings-ok.html`](../../../fixtures/site/wcag/1-3-5-input-purpose-settings-ok.html)
 - Search, project, gift and invite fields that are not about the user (stay quiet): [`1-3-5-input-purpose-not-personal-ok.html`](../../../fixtures/site/wcag/1-3-5-input-purpose-not-personal-ok.html)
+- A store finder's lone Country select, a passport's date of expiry and a one-time code split into boxes (stay quiet): [`at/input-purpose-context-ok.html`](../../../fixtures/site/at/input-purpose-context-ok.html)
 - Web components: [`at/autocomplete-shadow.html`](../../../fixtures/site/at/autocomplete-shadow.html) (a component token that never reaches its input, and inputs with no token in open shadow roots) and [`at/autocomplete-shadow-ok.html`](../../../fixtures/site/at/autocomplete-shadow-ok.html) (the component passes its token on)
 - German, French and Spanish labels: [`1-3-5-input-purpose-de.html`](../../../fixtures/site/wcag/1-3-5-input-purpose-de.html), [`-fr`](../../../fixtures/site/wcag/1-3-5-input-purpose-fr.html) and [`-es`](../../../fixtures/site/wcag/1-3-5-input-purpose-es.html), each with an `-ok` page
