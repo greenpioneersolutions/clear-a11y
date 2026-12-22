@@ -8,6 +8,7 @@
     "src/NextDocumentOk.tsx",
     "src/components/IconButtonOk.tsx",
     "src/components/ProductCardOk.tsx",
+    "src/components/PostListOk.tsx",
     "src/components/SignupFormOk.tsx",
     "src/components/ProductCard.test.tsx"
   ],
@@ -137,6 +138,15 @@
       "wcag": ["3.1.1"],
       "layer": "repo",
       "description": "The Next.js document's <Html> has no lang and the app sets no i18n, so the page has no language."
+    },
+    {
+      "id": "react-sample#read-more-link",
+      "file": "src/components/PostList.tsx",
+      "line": 16,
+      "rule": "jsx-a11y/anchor-ambiguous-text",
+      "wcag": ["2.4.4"],
+      "layer": "repo",
+      "description": "Every post card's link says only \"Read more\", and nothing around it in source says which post it opens. Screen reader users who list the links hear \"Read more\" once per post."
     }
   ]
 }

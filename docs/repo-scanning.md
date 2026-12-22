@@ -62,7 +62,7 @@ Static lint can't see runtime context, so the default tier is **`likely`**. A ru
 | `aria-role`                                                        | A DOM element whose `role` is a string literal that is not a valid ARIA role.                                                                       |
 | `aria-props`                                                       | A DOM element with an `aria-*` attribute that does not exist (a misspelling cannot be fixed by props).                                              |
 
-Rules that depend on context are **`needs-review`** with a yes/no question: `no-autofocus` (autofocus is right on a search page or in a just-opened dialog) and `img-redundant-alt` (the words "image" or "photo" are noise, not always a failure). Everything else is `likely`.
+Rules that depend on context are **`needs-review`** with a yes/no question: `no-autofocus` (autofocus is right on a search page or in a just-opened dialog), `img-redundant-alt` (the words "image" or "photo" are noise, not always a failure) and `anchor-ambiguous-text` (a heading or sentence on the rendered page can give "Read more" its context). Everything else is `likely`.
 
 ## Rule mapping
 
@@ -102,6 +102,12 @@ The map lives in `packages/repo/src/static/rule-map.ts`. Only mapped rules are e
 | `scope`                                          | jsx       | 1.3.1        | likely             | `scope` only works on `<th>`.                                                                                                       |
 | `tabindex-no-positive`                           | jsx, vue  | 2.4.3        | likely             | Positive tabindex reorders focus (failure F44 when the order stops making sense).                                                   |
 
+Enabled although not in the recommended set:
+
+| Rule                                               | Plugins | WCAG  | Tier         | Why this SC                                                                                                                                                                                                                                         |
+| -------------------------------------------------- | ------- | ----- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`anchor-ambiguous-text`](rules/repo/link-text.md) | jsx     | 2.4.4 | needs-review | Link text such as "Read more" doesn't say where the link goes. Runs with the phrase list of [`at/link-text-generic`](rules/at/link-text-generic.md) and skips links whose name or context source can't show (see [Link text](#link-text-wcag-244)). |
+
 Deliberately **not** enabled (recommended, but no defensible WCAG failure):
 
 | Rule                         | Reason                                                                                                  |
@@ -127,6 +133,16 @@ jsx-a11y's `autocomplete-valid` only checks that a token is valid. Three rules o
 | [`autocomplete-wrong-purpose`](rules/repo/input-purpose.md) | 1.3.5 | likely       | A valid token that names another purpose than the field's label (F107), such as `autoComplete="email"` on a "Phone number" field. |
 
 The purpose comes from a wrapping `<label>` or a `<label for>` in the same file, `aria-label`, `placeholder` or `title`, the `<fieldset>` legend, `<option>` texts, the type, and `name` and `id`. Components (`<TextField>`), spread props, computed `type` or `autocomplete` values and labels written as expressions (`{t('email')}`) are skipped: source doesn't show what they render. Each finding's `fix` names the exact attribute (`Add autoComplete="email" to this field.`) and `evidence.data.expected` holds the token. The benchmark scores them on `fixtures/repos/react-sample/` (`SignupForm.tsx`, with `SignupFormOk.tsx` as the correct pattern).
+
+## Link text (WCAG 2.4.4)
+
+jsx-a11y's `anchor-ambiguous-text` reports a literal `<a>` whose whole text, compared without case and the punctuation `, . ? ! ; :`, is a phrase that says nothing about the destination. We give it the 18 phrases of the runtime rule [`at/link-text-generic`](rules/at/link-text-generic.md), through engine-at's pure entry point `@clear-a11y/engine-at/link-text`, next to the plugin's own five ("click here", "here", "link", "a link", "learn more"). Before a hit becomes a finding, `packages/repo/src/static/link-text/ambiguous.ts` drops the links whose name or context source can't show:
+
+- text from code inside the link (`Read more {post.title}`, a visually hidden `{post.title}`, a computed `alt` on an image in it);
+- `aria-labelledby`, `aria-describedby`, `aria-description`, a computed `aria-label`, or spread props;
+- a paragraph, list item or table cell (`p`, `li`, `td`, `th`, `dd`, `dt`, `figcaption`, `caption`) with three or more words of its own around the link, or text from code (`{item.name}`): that is the link's context in Understanding 2.4.4.
+
+What's left is a [`needs-review`](rules/repo/link-text.md) question, because a heading before the link (H80) or a sentence another component renders can still give it its context on the page. The finding's message names the link text, its `fix` quotes it, and `evidence.data.linkText` holds it. Components such as `<Link>` aren't checked, and Vue and Angular have no such lint rule: scan the running app, where [`at/link-text-generic`](rules/at/link-text-generic.md) and [`at/link-purpose-unclear`](rules/at/link-purpose-unclear.md) read the real context. The benchmark scores it on `fixtures/repos/react-sample/` (`PostList.tsx`, with `PostListOk.tsx` as the correct pattern).
 
 ## Page language (WCAG 3.1.1)
 
