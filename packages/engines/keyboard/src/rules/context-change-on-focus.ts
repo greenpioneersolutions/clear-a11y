@@ -1,4 +1,5 @@
 import type { RuleMeta, Tier } from '@clear-a11y/core';
+import { newTexts, visibleSetDiff, type Snapshot, type VisibleEntry } from '@clear-a11y/browser';
 
 export const contextChangeOnFocusRule: RuleMeta = {
   id: 'keyboard/context-change-on-focus',
@@ -7,12 +8,18 @@ export const contextChangeOnFocusRule: RuleMeta = {
   tier: 'likely',
   title: 'Focus causes a change of context',
   description:
-    'Moving keyboard focus onto this element (just Tab, nothing activated) changes the context: the page navigates (including a single-page app route change), a new window opens, a form is submitted, a modal dialog opens, or focus is moved to another element by script. Keyboard and screen reader users explore a page by tabbing through it and are thrown somewhere they did not ask to go. Focus removed altogether (failure F55) is keyboard/focus-removed.',
+    'Moving keyboard focus onto this element (just Tab, nothing activated) changes the context: the page navigates (including a single-page app route change), a new window opens, a form is submitted, a modal dialog opens, focus is moved to another element by script, or most of the page is replaced. Keyboard and screen reader users explore a page by tabbing through it and are thrown somewhere they did not ask to go. Focus removed altogether (failure F55) is keyboard/focus-removed.',
   fix: 'Only change context when the user activates a control (click, Enter, Space) or submits a form. Show help inline instead of opening windows or dialogs on focus, and never move focus away from a focus handler.',
 };
 
 export type FocusContextChangeKind =
-  'navigation' | 'new-window' | 'route-change' | 'form-submit' | 'modal-opened' | 'focus-moved';
+  | 'navigation'
+  | 'new-window'
+  | 'route-change'
+  | 'form-submit'
+  | 'modal-opened'
+  | 'focus-moved'
+  | 'content-replaced';
 
 /** How a same-document (history API) URL change happened. */
 export type RouteChangeVia = 'push' | 'replace' | 'traverse' | 'reload';
@@ -51,6 +58,11 @@ export interface FocusPressInput {
    * address on a timer or while scrolling.
    */
   routeChanges?: RouteChange[];
+  /**
+   * What became visible or went away during the press (optional): measured only when the press
+   * changed many elements or the route (`measureViewChange`).
+   */
+  view?: ViewChange;
 }
 
 export interface FocusContextChange {
@@ -62,6 +74,113 @@ export interface FocusContextChange {
   detail?: string;
   /** Seen again when the engine focused the element by itself after the walk (`detectSettledChange`). */
   confirmed?: boolean;
+  /** What the press changed on screen, when it was measured (evidence). */
+  view?: ViewChange;
+}
+
+/**
+ * Two visibility snapshots around one Tab press (from the Tab keydown to the read one tick later),
+ * plus the keys of the elements that belong to the element focus landed on: the element itself,
+ * the elements it names in `aria-controls`, and every tab panel when it is a tab. Content shown
+ * or swapped there is the element's own content (a tab panel shown on focus), not the page
+ * rearranged around it.
+ */
+export interface ViewObservation {
+  before: Snapshot;
+  after: Snapshot;
+  owned: number[];
+}
+
+/** What a press changed on screen. Counts leave out the focused element's own content. */
+export interface ViewChange {
+  /** Visible elements before the press. */
+  visibleBefore: number;
+  /** Visible elements that went away, outside the focused element's own content. */
+  removed: number;
+  /** Visible elements that appeared, outside the focused element's own content. */
+  added: number;
+  /** Anything visible changed at all, own content included: an element or a text. */
+  anyChange: boolean;
+  /** Up to `MAX_VIEW_TEXTS` texts that went away (outside own content), for the evidence. */
+  textsGone: string[];
+  /** Up to `MAX_VIEW_TEXTS` texts that appeared (outside own content), for the evidence. */
+  textsNew: string[];
+}
+
+/** A page has to show this many elements before "most of it was replaced" means anything. */
+export const MIN_VISIBLE_FOR_REPLACED = 20;
+/** Share of the visible elements that has to go away (as for 3.2.2 in engine-states). */
+export const REPLACED_SHARE = 0.6;
+const MAX_VIEW_TEXTS = 3;
+const MAX_TEXT_LENGTH = 80;
+/** Parent links followed before giving up (a cycle can't happen, but the data is the page's). */
+const MAX_DEPTH = 256;
+
+/** Whether `key` is an owned element or inside one, following the snapshot's parent links. */
+function ownedBy(entries: readonly VisibleEntry[], owned: ReadonlySet<number>) {
+  const parent = new Map(entries.map(([k, p]) => [k, p] as const));
+  return (key: number): boolean => {
+    let k: number | undefined = key;
+    for (let depth = 0; k !== undefined && k !== 0 && depth < MAX_DEPTH; depth++) {
+      if (owned.has(k)) return true;
+      k = parent.get(k);
+    }
+    return false;
+  };
+}
+
+const short = (text: string): string => {
+  const t = text.replace(/\s+/g, ' ').trim();
+  return t.length > MAX_TEXT_LENGTH ? `${t.slice(0, MAX_TEXT_LENGTH - 1)}…` : t;
+};
+
+/**
+ * Compares the snapshots around a press with the shared visible-set diff (`visibleSetDiff`,
+ * `@clear-a11y/browser`). Elements inside what the focused element owns are left out of the
+ * counts and the texts. Pure.
+ */
+export function measureViewChange(obs: ViewObservation): ViewChange {
+  const owned = new Set(obs.owned);
+  const ownedBefore = ownedBy(obs.before.visible, owned);
+  const ownedAfter = ownedBy(obs.after.visible, owned);
+  const diff = visibleSetDiff(obs.before.visible, obs.after.visible);
+  const gone = newTexts(obs.after.texts, obs.before.texts);
+  const fresh = newTexts(obs.before.texts, obs.after.texts);
+  return {
+    visibleBefore: obs.before.visible.length,
+    removed: diff.removed.filter((k) => !ownedBefore(k)).length,
+    added: diff.added.filter((k) => !ownedAfter(k)).length,
+    anyChange: diff.removed.length > 0 || diff.added.length > 0 || gone.length + fresh.length > 0,
+    textsGone: gone
+      .filter(([k]) => !ownedBefore(k))
+      .slice(0, MAX_VIEW_TEXTS)
+      .map(([, t]) => short(t)),
+    textsNew: fresh
+      .filter(([k]) => !ownedAfter(k))
+      .slice(0, MAX_VIEW_TEXTS)
+      .map(([, t]) => short(t)),
+  };
+}
+
+/**
+ * Whether a press "significantly rearranged the page" (Understanding 3.2.1): on a page with at
+ * least `MIN_VISIBLE_FOR_REPLACED` visible elements, at least `REPLACED_SHARE` of them went away,
+ * outside the focused element's own content. A hint, a dropdown or a tooltip shown on focus only
+ * adds elements, and a tab panel shown on focus is the tab's own content. Pure.
+ */
+export function isRearranged(view: ViewChange): boolean {
+  return (
+    view.visibleBefore >= MIN_VISIBLE_FOR_REPLACED &&
+    view.removed / view.visibleBefore >= REPLACED_SHARE
+  );
+}
+
+/** What a route change did to the view: replaced most of it, changed some of it, or nothing. Pure. */
+export type ViewVerdict = 'replaced' | 'changed' | 'unchanged';
+
+export function viewVerdict(view: ViewChange): ViewVerdict {
+  if (isRearranged(view)) return 'replaced';
+  return view.anyChange ? 'changed' : 'unchanged';
 }
 
 /**
@@ -91,6 +210,12 @@ export function detectContextChangeOnFocus(input: FocusPressInput): FocusContext
   if (!input.finalRelated && input.finalSelector !== trigger) {
     return { kind: 'focus-moved', tier: 'likely', trigger, detail: input.finalSelector };
   }
+  // Most of the page replaced (Understanding 3.2.1: "significantly re-arranging the page"). A
+  // person decides whether it is a change of context or content that belongs with the element,
+  // so it is a question. Route changes are confirmed after the walk and take precedence there.
+  if (input.view && isRearranged(input.view)) {
+    return { kind: 'content-replaced', tier: 'needs-review', trigger, view: input.view };
+  }
   return null;
 }
 
@@ -109,7 +234,30 @@ export function describeContextChange(change: FocusContextChange, label: string)
       return `Tabbing onto ${label} opens the modal dialog \`${change.detail}\` without the user activating anything.`;
     case 'focus-moved':
       return `When ${label} receives keyboard focus, a script immediately moves focus to \`${change.detail}\`.`;
+    case 'content-replaced': {
+      const v = change.view;
+      const counts = v ? ` (${v.removed} of ${v.visibleBefore} visible elements went away)` : '';
+      return `Tabbing onto ${label} replaces most of what is on the page${counts} without the user activating anything.`;
+    }
   }
+}
+
+/**
+ * The yes/no a person answers for a needs-review change (context first, question last), or
+ * undefined for the other tiers.
+ */
+export function contextChangeQuestion(
+  change: FocusContextChange,
+  label: string,
+): string | undefined {
+  if (change.tier !== 'needs-review') return undefined;
+  if (change.kind === 'route-change') {
+    return `The address changed to ${change.detail ?? 'another route'} when ${label} received keyboard focus, but nothing on the page looked different a moment later. Does the view change for people, for example once new content has loaded?`;
+  }
+  if (change.kind === 'content-replaced') {
+    return `Most of the page went away when ${label} received keyboard focus, with nothing activated. Is that a change of context that leaves keyboard and screen reader users somewhere they did not ask to go, rather than content that belongs to ${label}?`;
+  }
+  return undefined;
 }
 
 /**
@@ -143,6 +291,8 @@ export interface PressWindow {
   pressAt: number;
   /** The press changed the address through the history API (`isRouteChange`). */
   routeChanged?: boolean;
+  /** What the press changed on screen, when it was measured. */
+  view?: ViewChange;
 }
 
 /**
@@ -150,7 +300,7 @@ export interface PressWindow {
  * response) or reported late (a popup), so it may belong to an earlier press.
  */
 export interface LateEvent {
-  kind: 'navigation' | 'new-window' | 'route-change';
+  kind: 'navigation' | 'new-window' | 'route-change' | 'focus-moved';
   /** When it happened (epoch milliseconds). */
   at: number;
   /** How long after a press it may come and still be that press's (the settle window). */
@@ -188,7 +338,7 @@ export function lateCandidates(
 }
 
 /** The kinds of change that are watched for a settle window after each press. */
-export type SettledKind = 'navigation' | 'new-window' | 'route-change';
+export type SettledKind = 'navigation' | 'new-window' | 'route-change' | 'focus-moved';
 
 /** Which settle-window kinds a log holds. Pure. */
 export function settledKinds(press: FocusPressInput): Set<SettledKind> {
@@ -196,21 +346,29 @@ export function settledKinds(press: FocusPressInput): Set<SettledKind> {
   if (press.navigations.length) kinds.add('navigation');
   if (press.windowsOpened.length) kinds.add('new-window');
   if ((press.routeChanges ?? []).some(isRouteChange)) kinds.add('route-change');
+  // Nothing was newly focused during a background wait: anything that got focus, the page did.
+  if (press.focused.length) kinds.add('focus-moved');
   return kinds;
 }
 
 /**
  * Pure analysis for a confirmation: after the walk the engine focused `trigger` by itself (no
  * scrolling) and watched for the settle window. A navigation or a new window is a `violation`, as
- * in the walk; a route change is `likely`, because an address change alone doesn't prove the view
- * changed (measuring that needs the visible-set diff, which waits on a decision to share it). A
- * kind the page also produced while nothing new had focus (`background`) is the page's own
+ * in the walk. A route change is `likely`, because an address change alone doesn't prove the view
+ * changed. `view` is what the same element's press changed on screen during the walk (the
+ * confirmation can't measure it: the walk already left the new view in place). When nothing
+ * visible changed at all, the route change is a question (`needs-review`); when most of the page
+ * was replaced, the measurement goes with the finding as evidence. Focus moved away to an
+ * unrelated element within the wait (a focus handler on a timer) is `likely`, as in the walk;
+ * focus staying, delegated into the element, or brought back by a modal's trap is not reported.
+ * A kind the page also produced while nothing new had focus (`background`) is the page's own
  * timer, never the element's.
  */
 export function detectSettledChange(
   press: FocusPressInput,
   trigger: string,
   background: ReadonlySet<SettledKind> = new Set(),
+  view?: ViewChange,
 ): FocusContextChange | null {
   if (press.focused[0]?.selector !== trigger) return null;
   const nav = press.navigations[0];
@@ -223,7 +381,26 @@ export function detectSettledChange(
   }
   const route = (press.routeChanges ?? []).find(isRouteChange);
   if (route && !background.has('route-change')) {
-    return { kind: 'route-change', tier: 'likely', trigger, detail: route.to, confirmed: true };
+    const tier: Tier = view && viewVerdict(view) === 'unchanged' ? 'needs-review' : 'likely';
+    return {
+      kind: 'route-change',
+      tier,
+      trigger,
+      detail: route.to,
+      confirmed: true,
+      ...(view ? { view } : {}),
+    };
+  }
+  const final = press.finalSelector;
+  if (
+    final !== null &&
+    final !== trigger &&
+    !press.finalRelated &&
+    !press.finalHeldByModal &&
+    !press.focused[0]?.tiny &&
+    !background.has('focus-moved')
+  ) {
+    return { kind: 'focus-moved', tier: 'likely', trigger, detail: final, confirmed: true };
   }
   return null;
 }
@@ -235,6 +412,7 @@ const RANK: Record<FocusContextChangeKind, number> = {
   'form-submit': 3,
   'modal-opened': 4,
   'focus-moved': 5,
+  'content-replaced': 6,
 };
 
 /**

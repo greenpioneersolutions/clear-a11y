@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/context-change-on-focus-delayed-ok.html",
+  "title": "Order a print: help appears a moment after focus, and focus stays",
+  "correctPattern": true,
+  "issues": []
+}
