@@ -12,7 +12,7 @@
       "ruleId": "visual/reflow-vertical-text"
     },
     {
-      "id": "visual/reflow-sticky-bars#1",
+      "id": "visual/reflow-vertical-text#2",
       "wcag": ["1.4.10"],
       "selector": "#masthead",
       "layer": "visual",
