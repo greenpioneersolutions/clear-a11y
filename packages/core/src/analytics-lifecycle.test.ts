@@ -351,6 +351,116 @@ describe('computeLifecycle', () => {
   });
 });
 
+describe('computeLifecycle: rules that could not judge a page (ADR 0026 Amendment 2)', () => {
+  const lang = (id: string, page?: string) => ({
+    id,
+    ruleId: 'at/page-language-mismatch',
+    tier: 'needs-review' as const,
+    ...(page ? { page } : {}),
+  });
+  const contrast = (id: string, page?: string) => ({
+    id,
+    ruleId: 'visual/contrast',
+    tier: 'violation' as const,
+    ...(page ? { page } : {}),
+  });
+  const statusById = (runs: LifecycleRun[]) =>
+    Object.fromEntries(computeLifecycle(runs).findings.map((x) => [x.id, x.status]));
+
+  it('a full run does not fix a finding whose rule could not judge its page, but fixes other rules there', () => {
+    const before = run({
+      timestamp: T1,
+      pages: ['p1', 'p2'],
+      findings: [lang('lang-p1', 'p1'), contrast('contrast-p1', 'p1'), lang('lang-p2', 'p2')],
+    });
+    const after = run({
+      timestamp: T2,
+      pages: ['p1', 'p2'],
+      unchecked: [{ ruleId: 'at/page-language-mismatch', page: 'p1' }],
+    });
+    expect(statusById([before, after])).toEqual({
+      'lang-p1': 'open',
+      'contrast-p1': 'fixed',
+      // The same rule on a page it could judge.
+      'lang-p2': 'fixed',
+    });
+  });
+
+  it('does the same for a partial run that fixes through page hashes', () => {
+    const before = run({
+      timestamp: T1,
+      scope: 'partial',
+      pages: ['p1'],
+      findings: [lang('lang', 'p1'), contrast('contrast', 'p1')],
+    });
+    const after = run({
+      timestamp: T2,
+      scope: 'partial',
+      pages: ['p1'],
+      unchecked: [{ ruleId: 'at/page-language-mismatch', page: 'p1' }],
+    });
+    expect(statusById([before, after])).toEqual({ lang: 'open', contrast: 'fixed' });
+  });
+
+  it('an entry without a page blocks the rule on every page; a finding without a page hash matches any entry of its rule', () => {
+    const before = run({
+      timestamp: T1,
+      findings: [lang('lang-hashed', 'p1'), lang('lang-unhashed'), contrast('contrast')],
+    });
+    expect(
+      statusById([
+        before,
+        run({ timestamp: T2, unchecked: [{ ruleId: 'at/page-language-mismatch' }] }),
+      ]),
+    ).toEqual({ 'lang-hashed': 'open', 'lang-unhashed': 'open', contrast: 'fixed' });
+    expect(
+      statusById([
+        before,
+        run({
+          timestamp: T2,
+          pages: ['p1', 'p2'],
+          unchecked: [{ ruleId: 'at/page-language-mismatch', page: 'p2' }],
+        }),
+      ]),
+    ).toEqual({ 'lang-hashed': 'fixed', 'lang-unhashed': 'open', contrast: 'fixed' });
+  });
+
+  it('still fixes through retestFixed, and fixes or reopens as before once the page can be judged', () => {
+    const T3 = '2026-11-06T10:00:00.000Z';
+    const T4 = '2026-11-09T10:00:00.000Z';
+    const before = run({ timestamp: T1, pages: ['p1'], findings: [lang('lang', 'p1')] });
+    const unjudged = run({
+      timestamp: T2,
+      pages: ['p1'],
+      unchecked: [{ ruleId: 'at/page-language-mismatch', page: 'p1' }],
+    });
+    expect(
+      statusById([
+        before,
+        { ...unjudged, source: 'retest', scope: 'partial', retestFixed: ['lang'] },
+      ]),
+    ).toEqual({ lang: 'fixed' });
+    // Not fixed, so finding it again is not a reopen.
+    const back = computeLifecycle([
+      before,
+      unjudged,
+      run({ timestamp: T3, pages: ['p1'], findings: [lang('lang', 'p1')] }),
+    ]);
+    expect(back.findings[0]).toMatchObject({ status: 'open', reopened: 0 });
+    expect(back.summary.fixedInWindow).toBe(0);
+    const judged = computeLifecycle([before, unjudged, run({ timestamp: T4, pages: ['p1'] })]);
+    expect(judged.findings[0]).toMatchObject({ status: 'fixed', fixedAt: T4 });
+  });
+
+  it('runs stored without the list behave as before', () => {
+    const before = run({ timestamp: T1, pages: ['p1'], findings: [lang('lang', 'p1')] });
+    const after = run({ timestamp: T2, pages: ['p1'] });
+    expect(after).not.toHaveProperty('unchecked');
+    expect(statusById([before, after])).toEqual({ lang: 'fixed' });
+    expect(statusById([before, { ...after, unchecked: [] }])).toEqual({ lang: 'fixed' });
+  });
+});
+
 describe('computeLifecycle fix round 1', () => {
   const T3 = '2026-11-06T10:00:00.000Z';
   const T4 = '2026-11-09T10:00:00.000Z';
