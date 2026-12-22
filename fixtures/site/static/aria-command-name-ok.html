@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: a custom button with a name</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .icon-button { display: inline-block; padding: 8px; border: 2px solid #1a1a1a; border-radius: 4px; line-height: 0; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: a custom button with a name</h1>
+      <!-- Correct pattern for docs/rules/static/aria-command-name.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <span id="share" class="icon-button" role="button" tabindex="0" aria-label="Share this recipe">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24">
+          <circle cx="6" cy="12" r="3" fill="currentColor" />
+          <circle cx="18" cy="5" r="3" fill="currentColor" />
+          <circle cx="18" cy="19" r="3" fill="currentColor" />
+          <path d="M8.6 10.7l6.8-4M8.6 13.3l6.8 4" stroke="currentColor" stroke-width="2" />
+        </svg>
+      </span>
+      <p id="share-status" role="status"></p>
+      <script>
+        const share = document.getElementById('share');
+        const shareLink = () => {
+          document.getElementById('share-status').textContent = 'Link to this recipe copied.';
+        };
+        share.addEventListener('click', shareLink);
+        share.addEventListener('keydown', (event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          shareLink();
+        });
+      </script>
+    </main>
+  </body>
+</html>

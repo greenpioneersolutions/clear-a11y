@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Visit us: an image map area without a text alternative</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      img { max-width: 100%; height: auto; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Visit us</h1>
+      <p>Choose a part of the leisure centre to see its opening times.</p>
+      <!-- Seeded barrier (WCAG 2.4.4, 4.1.2): the café area of the image map is a link with no alt,
+           aria-label, aria-labelledby or title, so screen readers have no name to read for it.
+           axe-core's area-alt reports it. -->
+      <!-- WCAG: 2.4.4, 4.1.2. Expected findings live in fixtures/expected/static/area-no-alt.json -->
+      <img
+        src="/_assets/image-set/leisure-centre-areas.svg"
+        alt="Leisure centre: swimming pool, gym and café"
+        width="240"
+        height="160"
+        usemap="#centre-areas"
+      />
+      <map name="centre-areas">
+        <area shape="rect" coords="10,10,110,150" href="/centre/pool" alt="Swimming pool" />
+        <area shape="rect" coords="130,10,230,70" href="/centre/gym" alt="Gym" />
+        <area id="cafe-area" shape="rect" coords="130,90,230,150" href="/centre/cafe" />
+      </map>
+    </main>
+  </body>
+</html>

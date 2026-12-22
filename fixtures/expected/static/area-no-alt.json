@@ -1,0 +1,15 @@
+{
+  "page": "static/area-no-alt.html",
+  "title": "Visit us: an image map area without a text alternative",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/area-no-alt#1",
+      "wcag": ["2.4.4", "4.1.2"],
+      "selector": "#cafe-area",
+      "layer": "static",
+      "description": "The café area of the leisure centre image map is a link with no alt text, so screen readers can't say where it goes.",
+      "ruleId": "static/area-alt"
+    }
+  ]
+}

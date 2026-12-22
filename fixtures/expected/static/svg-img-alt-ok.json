@@ -1,0 +1,6 @@
+{
+  "page": "static/svg-img-alt-ok.html",
+  "title": "Correct pattern: an SVG image with a text alternative",
+  "correctPattern": true,
+  "issues": []
+}

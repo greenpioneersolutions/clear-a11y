@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: image map areas with text alternatives</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      img { max-width: 100%; height: auto; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: image map areas with text alternatives</h1>
+      <!-- Correct pattern for docs/rules/static/area-alt.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <img
+        src="/_assets/image-set/leisure-centre-areas.svg"
+        alt="Leisure centre: swimming pool, gym and café"
+        width="240"
+        height="160"
+        usemap="#centre-areas"
+      />
+      <map name="centre-areas">
+        <area shape="rect" coords="10,10,110,150" href="/centre/pool" alt="Swimming pool" />
+        <area shape="rect" coords="130,10,230,70" href="/centre/gym" alt="Gym" />
+        <area shape="rect" coords="130,90,230,150" href="/centre/cafe" alt="Café" />
+      </map>
+    </main>
+  </body>
+</html>

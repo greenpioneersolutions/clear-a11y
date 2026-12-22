@@ -29,6 +29,8 @@ These checks only settle questions. They don't change axe's `violation` results.
 
 For the axe rules that fire most, we write our own page: what the rule catches, who it affects, how to fix it with code, a correct pattern that a fixture proves produces no finding, and how to retest. The pages are in our own words and link to Deque University and the W3C Understanding documents for more. Pages so far:
 
+- [`area-alt`](area-alt.md): image map area without a text alternative.
+- [`aria-command-name`](aria-command-name.md): custom button, link or menu item without a name.
 - [`aria-hidden-focus`](aria-hidden-focus.md): hidden content that keyboard focus can still reach.
 - [`aria-input-field-name`](aria-input-field-name.md): custom input without a name.
 - [`aria-required-attr`](aria-required-attr.md): role without the state it needs.
@@ -40,6 +42,7 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 - [`button-name`](button-name.md): button without a name.
 - [`bypass`](bypass.md): no way to skip the repeated header and menu.
 - [`color-contrast`](color-contrast.md): text with too little contrast against its background.
+- [`dlitem`](dlitem.md): term or definition outside a description list.
 - [`document-title`](document-title.md): page without a title.
 - [`frame-title`](frame-title.md): frame without a title.
 - [`frame-title-unique`](frame-title-unique.md): frames that share a title.
@@ -59,7 +62,10 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 - [`object-alt`](object-alt.md): embedded object without a text alternative.
 - [`scrollable-region-focusable`](scrollable-region-focusable.md): scrolling area that the keyboard can't reach.
 - [`select-name`](select-name.md): dropdown without a label.
+- [`summary-name`](summary-name.md): details summary without a name.
+- [`svg-img-alt`](svg-img-alt.md): SVG image without a text alternative.
 - [`target-size`](target-size.md): small target too close to its neighbors.
+- [`td-headers-attr`](td-headers-attr.md): table cell headers that point at the wrong cells.
 - [`th-has-data-cells`](th-has-data-cells.md): table header with no data cells.
 - [`valid-lang`](valid-lang.md): invalid language code on part of a page.
 - [`video-caption`](video-caption.md): video without a captions track.

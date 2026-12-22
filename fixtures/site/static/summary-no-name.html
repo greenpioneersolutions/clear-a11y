@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery: a details summary that shows only an icon</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      details { border: 1px solid #555; padding: 8px 12px; }
+      summary { display: inline-block; padding: 4px; line-height: 0; cursor: pointer; list-style: none; }
+      summary::-webkit-details-marker { display: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Delivery</h1>
+      <p>Orders placed before noon leave our warehouse the same day.</p>
+      <!-- Seeded barrier (WCAG 4.1.2): the summary shows only an information icon, and the icon is
+           hidden from screen readers with aria-hidden, so the summary has no name. axe-core's
+           summary-name reports it. -->
+      <!-- WCAG: 4.1.2. Expected findings live in fixtures/expected/static/summary-no-name.json -->
+      <details>
+        <summary id="delivery-help">
+          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2" />
+            <path d="M12 10v8M12 6v2" stroke="currentColor" stroke-width="2" />
+          </svg>
+        </summary>
+        <p>We deliver from Monday to Saturday. You can send anything back within a month.</p>
+      </details>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "page": "static/svg-role-img-no-name.html",
+  "title": "About us: a certification badge without a text alternative",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/svg-role-img-no-name#1",
+      "wcag": ["1.1.1"],
+      "selector": "#certified-badge",
+      "layer": "static",
+      "description": "The certification badge is an inline SVG with role=img and no title, aria-label or aria-labelledby, so screen readers announce an unnamed image.",
+      "ruleId": "static/svg-img-alt"
+    }
+  ]
+}
