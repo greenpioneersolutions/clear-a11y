@@ -41,6 +41,12 @@
       "types": "./dist/link-text.d.ts",
       "import": "./dist/link-text.js",
       "default": "./dist/link-text.js"
+    },
+    "./screen-reader-nav": {
+      "@clear-a11y/source": "./src/screen-reader-nav.ts",
+      "types": "./dist/screen-reader-nav.d.ts",
+      "import": "./dist/screen-reader-nav.js",
+      "default": "./dist/screen-reader-nav.js"
     }
   },
   "files": [
