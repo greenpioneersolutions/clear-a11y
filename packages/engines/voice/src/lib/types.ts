@@ -32,6 +32,12 @@ export interface VoiceControl extends SpeechTarget {
    * `<img>`, or the `<input type="image">` itself). Its shape says whether it shows words.
    */
   picture?: { width: number; height: number };
+  /**
+   * For a button or link with no letters or digits in its text: the selector of the nearest
+   * ancestor (up to three levels up) that holds other controls too, such as the row of a
+   * carousel's dots. Controls with the same `set` are siblings (see `findNumberedSets`).
+   */
+  set?: string;
   /** Resolved link destination, for links. */
   href?: string;
   tag: string;

@@ -3,7 +3,11 @@ import type { Finding } from '@clear-a11y/core';
 import { ambiguousNameRule, findAmbiguousGroups, spokenRoleOf } from '../rules/ambiguous-name.js';
 import { hiddenFromNumbersRule } from '../rules/hidden-from-numbers.js';
 import { detectNoMatch, noMatchRule, noMatchTier } from '../rules/no-match.js';
-import { detectNoVisibleLabel, noVisibleLabelRule } from '../rules/no-visible-label.js';
+import {
+  detectNoVisibleLabel,
+  findNumberedSets,
+  noVisibleLabelRule,
+} from '../rules/no-visible-label.js';
 import { classifyClickable, nonActionableMatchRule } from '../rules/non-actionable-match.js';
 import { collectVoiceView } from './collect.js';
 import { parseVoiceConfig } from './config.js';
@@ -154,9 +158,10 @@ export function createVoiceEngine(): Engine {
         );
       }
 
-      // voice/no-visible-label
+      // voice/no-visible-label (carousel and pager dots named by number are skipped)
+      const dotSets = findNumberedSets(controls);
       for (const c of controls) {
-        if (!detectNoVisibleLabel(c)) continue;
+        if (dotSets.has(c.selector) || !detectNoVisibleLabel(c)) continue;
         findings.push(
           voiceFinding(ctx, noVisibleLabelRule, {
             selector: c.selector,

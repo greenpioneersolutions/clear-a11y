@@ -74,6 +74,14 @@ describe('readControls', () => {
     expect(controls[0]!.picture).toEqual({ width: 131, height: 41 });
     expect(controls[1]!.picture).toBeUndefined();
   });
+
+  it('keeps the container a control with no words shares with its siblings', async () => {
+    const { controls } = await readControls(ax(2), 3, async (id) =>
+      id === 0 ? { ...facts(id), visibleLabel: '', set: '.dots' } : facts(id),
+    );
+    expect(controls[0]!.set).toBe('.dots');
+    expect(controls[1]!.set).toBeUndefined();
+  });
 });
 
 const drawn = (text: string, extra: Partial<Extract<LabelPiece, { kind: 'text' }>> = {}) =>

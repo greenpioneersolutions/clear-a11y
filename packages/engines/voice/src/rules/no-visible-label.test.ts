@@ -1,4 +1,10 @@
-import { detectNoVisibleLabel, isPictureOfWords, noVisibleLabelRule } from './no-visible-label.js';
+import {
+  detectNoVisibleLabel,
+  findNumberedSets,
+  isPictureOfWords,
+  noVisibleLabelRule,
+  numberPattern,
+} from './no-visible-label.js';
 
 describe('voice/no-visible-label', () => {
   it('has rule metadata', () => {
@@ -87,5 +93,94 @@ describe('voice/no-visible-label', () => {
     expect(isPictureOfWords({ width: 600, height: 240 })).toBe(false); // a banner or photo
     expect(isPictureOfWords({ width: 48, height: 48 })).toBe(false); // square: an icon
     expect(isPictureOfWords({ width: 0, height: 0 })).toBe(false);
+  });
+
+  it('takes "find" as the word for a magnifier, like "search"', () => {
+    expect(detectNoVisibleLabel({ role: 'button', name: 'Find', visibleLabel: '' })).toBe(false);
+    expect(detectNoVisibleLabel({ role: 'link', name: 'Find a store', visibleLabel: '' })).toBe(
+      false,
+    );
+  });
+
+  describe('numbered sets (carousel and pager dots)', () => {
+    const dot = (n: number, extra: Record<string, unknown> = {}) => ({
+      selector: `#dot-${n}`,
+      role: 'button',
+      name: `Show trip ${n}`,
+      visibleLabel: '',
+      set: '.dots',
+      ...extra,
+    });
+
+    it('reads the number pattern of a name', () => {
+      expect(numberPattern('Show trip 2')).toBe('show trip #');
+      expect(numberPattern('Slide 3 of 12')).toBe('slide # of #');
+      expect(numberPattern('Size guide')).toBeUndefined();
+      expect(numberPattern('')).toBeUndefined();
+    });
+
+    it('finds 3 or more alike icon-only siblings whose names differ only by a number', () => {
+      expect([...findNumberedSets([1, 2, 3, 4].map((n) => dot(n)))]).toEqual([
+        '#dot-1',
+        '#dot-2',
+        '#dot-3',
+        '#dot-4',
+      ]);
+      // A bullet character is not text people can say.
+      expect(findNumberedSets([1, 2, 3].map((n) => dot(n, { visibleLabel: '•' }))).size).toBe(3);
+      // "Slide 1 of 3", "Slide 2 of 3"...
+      expect(findNumberedSets([1, 2, 3].map((n) => dot(n, { name: `Slide ${n} of 3` }))).size).toBe(
+        3,
+      );
+      // Links work the same way (pager dots as links).
+      expect(findNumberedSets([1, 2, 3].map((n) => dot(n, { role: 'link' }))).size).toBe(3);
+    });
+
+    it('keeps the set narrow', () => {
+      // Two dots are not a set.
+      expect(findNumberedSets([dot(1), dot(2)]).size).toBe(0);
+      // Not siblings: no shared container, or different containers.
+      expect(findNumberedSets([1, 2, 3].map((n) => dot(n, { set: undefined }))).size).toBe(0);
+      expect(findNumberedSets([1, 2, 3].map((n) => dot(n, { set: `.row-${n}` }))).size).toBe(0);
+      // Different roles.
+      expect(findNumberedSets([dot(1), dot(2), dot(3, { role: 'link' })]).size).toBe(0);
+      // Visible text.
+      expect(findNumberedSets([1, 2, 3].map((n) => dot(n, { visibleLabel: `${n}` }))).size).toBe(0);
+      // Names that differ by more than a number, or not at all, or have no number.
+      expect(
+        findNumberedSets([
+          dot(1, { name: 'Show trip 1' }),
+          dot(2, { name: 'Open map 2' }),
+          dot(3, { name: 'Share 3' }),
+        ]).size,
+      ).toBe(0);
+      expect(findNumberedSets([1, 2, 3].map((n) => dot(n, { name: 'Show trip 1' }))).size).toBe(0);
+      expect(
+        findNumberedSets(
+          ['Size guide', 'Compare prices', 'Price alerts'].map((name, n) => dot(n, { name })),
+        ).size,
+      ).toBe(0);
+      // Fields are not dots.
+      expect(findNumberedSets([1, 2, 3].map((n) => dot(n, { role: 'textbox' }))).size).toBe(0);
+    });
+
+    it('only takes the members of the set, not other icon buttons beside it', () => {
+      const out = findNumberedSets([
+        dot(1),
+        dot(2),
+        dot(3),
+        { selector: '#ruler', role: 'button', name: 'Size guide', visibleLabel: '', set: '.dots' },
+      ]);
+      expect(out.has('#ruler')).toBe(false);
+      expect(out.size).toBe(3);
+    });
+
+    it('stays fast on a long adversarial name', () => {
+      const name = `${'1 '.repeat(50_000)}x`;
+      const start = Date.now();
+      expect(numberPattern(name)).toBeDefined();
+      findNumberedSets([1, 2, 3].map((n) => dot(n, { name: `${name}${n}` })));
+      expect(Date.now() - start).toBeLessThan(1000);
+    });
   });
 });
