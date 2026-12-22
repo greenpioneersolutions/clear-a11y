@@ -2,6 +2,7 @@ import {
   frameNameKey,
   frameSameNameDifferentContentRule,
   groupFramesByName,
+  isAdvertContent,
   isAdvertSlotName,
   sameContent,
   type FrameInfo,
@@ -102,6 +103,40 @@ describe('static/frame-same-name-different-content', () => {
       expect(groupFramesByName([frame({ name: '' }), pageTwo({ name: '' })])).toEqual([]);
     });
 
+    it('treats different adverts under an advertising name as one purpose (ACT 4b1c6c Passed Example 8)', () => {
+      const adOne = frame({
+        name: 'advertising',
+        url: `${BASE}advertising-one.html`,
+        src: `${BASE}advertising-one.html`,
+        title: 'Advertising One',
+        text: 'This is my random advertising Please, buy things!',
+      });
+      const adTwo = frame({
+        name: 'advertising',
+        url: `${BASE}advertising-two.html`,
+        src: `${BASE}advertising-two.html`,
+        title: 'Advertising Two',
+        text: 'This is an other random advertising',
+      });
+      expect(groupFramesByName([adOne, adTwo])[0]?.verdict).toBe('equivalent');
+      // An advert slot over a page that doesn't say it is an advert stays different.
+      expect(groupFramesByName([adOne, pageTwo({ name: 'advertising' })])[0]?.verdict).toBe(
+        'different',
+      );
+      // Advert pages under a name that isn't an advert slot stay different.
+      expect(
+        groupFramesByName([
+          { ...adOne, name: 'News' },
+          { ...adTwo, name: 'News' },
+        ])[0]?.verdict,
+      ).toBe('different');
+      // A frame that couldn't be read can't say it is an advert.
+      expect(
+        groupFramesByName([adOne, { ...adTwo, readable: false, url: '', title: '', text: '' }])[0]
+          ?.verdict,
+      ).toBe('unknown');
+    });
+
     it('is unknown when a frame from another origin shares the name', () => {
       expect(
         groupFramesByName([frame(), pageTwo({ readable: false, url: '', title: '', text: '' })])[0]
@@ -122,10 +157,19 @@ describe('static/frame-same-name-different-content', () => {
     expect(isAdvertSlotName('Map')).toBe(false);
   });
 
+  it('reads whether the page in a frame says it is an advert', () => {
+    expect(isAdvertContent(frame({ title: 'Advertisement: spring bike service' }))).toBe(true);
+    expect(isAdvertContent(frame({ title: '', heading: 'Sponsored' }))).toBe(true);
+    expect(isAdvertContent(frame({ title: '', text: 'Advertising: buy things' }))).toBe(true);
+    expect(isAdvertContent(frame())).toBe(false);
+    expect(isAdvertContent(frame({ title: 'Advert', readable: false }))).toBe(false);
+  });
+
   it('handles a long adversarial name quickly', () => {
     const long = `${'ad'.repeat(50_000)}!`;
     const start = Date.now();
     isAdvertSlotName(long);
+    isAdvertContent(frame({ title: long, text: long, heading: long }));
     frameNameKey(` ${' '.repeat(50_000)}x`);
     expect(Date.now() - start).toBeLessThan(1_000);
   });

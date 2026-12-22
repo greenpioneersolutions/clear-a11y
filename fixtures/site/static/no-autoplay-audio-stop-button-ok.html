@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Welcome: a greeting that starts by itself, with a button to stop it</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      button { min-height: 44px; padding: 8px 16px; font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern for static/no-autoplay-audio (ACT 80f0bf): the greeting plays by itself,
+         and the first control on the page stops it (SC 1.4.2 asks for a way to pause or stop the
+         audio, or to set its volume). -->
+    <p><button id="stop-greeting" type="button" aria-controls="greeting">Stop the greeting</button></p>
+    <main>
+      <h1>Welcome to the running club</h1>
+      <audio id="greeting" autoplay src="/_assets/media/welcome-message.mp3"></audio>
+      <h2>Transcript of the greeting</h2>
+      <p>Hello and welcome to the running club. We meet every Saturday at nine by the park gates.</p>
+    </main>
+    <script>
+      document.getElementById('stop-greeting').addEventListener('click', () => {
+        const greeting = document.getElementById('greeting');
+        greeting.pause();
+        greeting.currentTime = 0;
+      });
+    </script>
+  </body>
+</html>

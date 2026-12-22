@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Club news: two advert slots that share a name</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      iframe { max-width: 100%; border: 1px solid #767676; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Club news</h1>
+      <p>The spring race is on the first Saturday of April. Entries open next week.</p>
+      <!-- Correct pattern for static/frame-same-name-different-content (ACT 4b1c6c, Passed
+           Example 8): both frames are advert slots named "Advertisement". They show different
+           adverts, but each page says it is an advert, so the frames serve the same purpose and
+           the shared name is fine. -->
+      <iframe src="advert-bike-service.html" title="Advertisement" width="280" height="160"></iframe>
+      <iframe src="advert-coffee.html" title="Advertisement" width="280" height="160"></iframe>
+    </main>
+  </body>
+</html>
