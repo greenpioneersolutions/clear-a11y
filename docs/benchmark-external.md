@@ -2,7 +2,7 @@
 
 The seeded benchmark scores Clear A11Y on pages we wrote together with the engines that detect them. This page scores it on accessibility test pages **other people wrote**, against **their own published list of what is wrong**, and lists what we miss. The method is decided in [ADR 0024](adr/0024-external-benchmark.md). The full tables are in [`bench-results/external/latest.md`](../bench-results/external/latest.md).
 
-This is the first run, recorded as it came out. No engine was changed for these pages. Fixes that follow from this report are proven with new seeded fixtures first, and then this benchmark is run again.
+The [latest run](#latest-run) is updated by each benchmark refresh. The [run of 7 December 2026](#run-of-7-december-2026), with the layer table and the ranked misses after it, is recorded as it came out. No engine was changed for these pages. Fixes that follow from this report are proven with new seeded fixtures first, and then this benchmark is run again.
 
 ## The sources
 
@@ -17,7 +17,24 @@ All four are vendored in `fixtures/external/` with their licenses, and scanned o
 
 ## Results
 
-Deterministic engines, no AI provider (the default), 2026-12-07, after the false-`violation` fixes described under [false positives](#false-positives):
+### Latest run
+
+Deterministic engines, no AI provider (the default), 2026-12-22, `main` at `14d52ca` (the External benchmark workflow's `bench-results-external` artifact, committed in `bench-results/external/latest.md`):
+
+| Source                          | Pages (passing) | Recall (any tier)   | Precision of `violation`      | Noise on passing pages         |
+| ------------------------------- | --------------- | ------------------- | ----------------------------- | ------------------------------ |
+| W3C ACT Rules                   | 605 (333)       | 89.0% (242/272)     | 100% (193/193)                | 11 of 333 pages (12 findings)  |
+| GDS tool audit                  | 78 (0)          | 92.6% (75/81)       | 100% (34/34)                  | n/a (no passing pages)         |
+| GOV.UK patterns                 | 19 (7)          | 100% (19/19)        | n/a (no `violation` findings) | 1 of 7 pages (1 finding)       |
+| W3C BAD                         | 8 (4)           | 86.3% (63/73)       | 100% (194/194)                | 0 of 4 pages                   |
+| **All external**                | 710 (344)       | **89.7% (399/445)** | **100% (421/421)**            | 12 of 344 pages (13 findings)  |
+| axe-core layer only (3 sources) | 695 (340)       | 52.0% (222/427)     | 98.3% (405/412)               | 27 of 340 pages (159 findings) |
+
+The axe-core-only row is still the run of 14 December 2026, on the three sources before GOV.UK patterns (427 issues), because the External benchmark workflow doesn't produce it yet. Until it is rerun, it doesn't cover the same pages as the rows above it.
+
+### Run of 7 December 2026
+
+Deterministic engines, no AI provider (the default), 2026-12-07, after the false-`violation` fixes described under [false positives](#false-positives). The layer table and the ranked misses below describe this run:
 
 | Source              | Pages (passing) | Recall (any tier)   | Precision of `violation` | Noise on passing pages         |
 | ------------------- | --------------- | ------------------- | ------------------------ | ------------------------------ |
@@ -27,7 +44,7 @@ Deterministic engines, no AI provider (the default), 2026-12-07, after the false
 | **All external**    | 695 (340)       | **62.8% (268/427)** | **97.8% (444/454)**      | 57 of 340 pages (119 findings) |
 | axe-core layer only | 695 (340)       | 52.0% (222/427)     | 98.3% (405/412)          | 27 of 340 pages (159 findings) |
 
-The GOV.UK patterns were added on 22 December 2026, after this table; their results are in the CI job summary of the External benchmark workflow until the next benchmark refresh. See [GOV.UK input purpose patterns](#govuk-input-purpose-patterns-135).
+The GOV.UK patterns were added on 22 December 2026, after this table; their results are in the [latest run](#latest-run). See [GOV.UK input purpose patterns](#govuk-input-purpose-patterns-135).
 
 For comparison, the seeded benchmark finds 83.0% with the same engines. The drop is the point of running this: it shows where the engines are fitted to our own pages.
 
@@ -249,7 +266,7 @@ The heading and landmark rows are expected to stay mostly silent on passed examp
 
 ```sh
 pnpm install && pnpm exec playwright install chromium
-pnpm nx run bench:run -- --suite=external                    # all three sources
+pnpm nx run bench:run -- --suite=external                    # all four sources
 pnpm nx run bench:run -- --suite=external --engines=static   # axe-core layer only
 pnpm nx run bench:run -- --suite=external --sources=w3c-bad --filter=before
 ```

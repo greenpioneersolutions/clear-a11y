@@ -256,6 +256,29 @@ describe('README BENCH block', () => {
     expect(md).toContain('[`bench-results/latest.json`](bench-results/latest.json)');
   });
 
+  it('names a source with no `violation` findings instead of saying it meets the target', async () => {
+    const data = await fixtureData();
+    const [a, b] = data.externalSources;
+    if (!a || !b) throw new Error('fixture needs two external sources');
+    b.run.precision = benchRatio(0, 0, null);
+    expect(renderReadmeBench(data)).toContain(
+      'Precision of `violation` meets our 0.95 target on every source that has `violation` findings. Source B has none.',
+    );
+    a.run.precision = benchRatio(0, 0, null);
+    const md = renderReadmeBench(data);
+    expect(md).toContain('No source has `violation` findings.');
+    expect(md).not.toContain('meets our 0.95 target');
+  });
+
+  it('says how many sources the external axe-core-only row covers', async () => {
+    const { files } = await readBenchFiles(fixtureRoot);
+    if (!files?.external) throw new Error('fixture external results did not load');
+    const data = buildBenchData({ ...files, externalAxeOnly: files.external });
+    expect(data.runs.externalAxeOnly?.label).toBe(
+      'External baseline, axe-core layer only (2 outside sources, 30 issues)',
+    );
+  });
+
   it('orders the rows: the axe-core comparison first, the external baseline last', async () => {
     const md = renderReadmeBench(await fixtureData());
     const at = (s: string) => md.indexOf(`| ${s}`);

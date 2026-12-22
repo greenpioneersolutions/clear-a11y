@@ -1,52 +1,52 @@
 {
-  "generatedAt": "2026-12-22T17:02:58.854Z",
-  "pages": 856,
-  "correctPatternPages": 458,
-  "expectedIssues": 628,
-  "matchedIssues": 616,
+  "generatedAt": "2026-12-22T23:13:27.712Z",
+  "pages": 877,
+  "correctPatternPages": 469,
+  "expectedIssues": 641,
+  "matchedIssues": 629,
   "recall": 0.981,
   "violation": {
-    "total": 188,
-    "truePositive": 188,
+    "total": 199,
+    "truePositive": 199,
     "falsePositive": 0,
     "precision": 1
   },
   "findings": {
-    "total": 771,
+    "total": 786,
     "byTier": {
-      "violation": 188,
-      "likely": 365,
-      "needs-review": 218
+      "violation": 199,
+      "likely": 367,
+      "needs-review": 220
     }
   },
   "precisionByTier": {
     "violation": {
-      "total": 188,
-      "matched": 188,
+      "total": 199,
+      "matched": 199,
       "unmatched": 0,
       "onCorrectPatternPages": 0,
       "precision": 1
     },
     "likely": {
-      "total": 365,
-      "matched": 364,
-      "unmatched": 1,
+      "total": 367,
+      "matched": 367,
+      "unmatched": 0,
       "onCorrectPatternPages": 0,
-      "precision": 0.997
+      "precision": 1
     },
     "needs-review": {
-      "total": 218,
-      "matched": 214,
-      "unmatched": 4,
+      "total": 220,
+      "matched": 217,
+      "unmatched": 3,
       "onCorrectPatternPages": 0,
-      "precision": 0.982
+      "precision": 0.986
     }
   },
   "precisionBySc": {
     "1.1.1": {
       "violation": {
-        "total": 5,
-        "matched": 5,
+        "total": 6,
+        "matched": 6,
         "precision": 1
       },
       "likely": {
@@ -62,8 +62,8 @@
     },
     "1.2.1": {
       "needs-review": {
-        "total": 2,
-        "matched": 2,
+        "total": 3,
+        "matched": 3,
         "precision": 1
       }
     },
@@ -76,8 +76,8 @@
     },
     "1.2.3": {
       "needs-review": {
-        "total": 1,
-        "matched": 1,
+        "total": 2,
+        "matched": 2,
         "precision": 1
       }
     },
@@ -90,15 +90,15 @@
     },
     "1.2.5": {
       "needs-review": {
-        "total": 2,
-        "matched": 2,
+        "total": 3,
+        "matched": 3,
         "precision": 1
       }
     },
     "1.3.1": {
       "violation": {
-        "total": 9,
-        "matched": 9,
+        "total": 14,
+        "matched": 14,
         "precision": 1
       },
       "likely": {
@@ -107,8 +107,8 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 17,
-        "matched": 17,
+        "total": 18,
+        "matched": 18,
         "precision": 1
       }
     },
@@ -145,9 +145,9 @@
         "precision": 1
       },
       "likely": {
-        "total": 49,
-        "matched": 48,
-        "precision": 0.98
+        "total": 51,
+        "matched": 51,
+        "precision": 1
       },
       "needs-review": {
         "total": 3,
@@ -186,8 +186,8 @@
     },
     "1.4.3": {
       "violation": {
-        "total": 12,
-        "matched": 12,
+        "total": 14,
+        "matched": 14,
         "precision": 1
       },
       "likely": {
@@ -196,9 +196,9 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 10,
+        "total": 9,
         "matched": 9,
-        "precision": 0.9
+        "precision": 1
       }
     },
     "1.4.4": {
@@ -364,8 +364,8 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 11,
-        "matched": 11,
+        "total": 12,
+        "matched": 12,
         "precision": 1
       }
     },
@@ -400,8 +400,8 @@
     },
     "2.4.4": {
       "violation": {
-        "total": 4,
-        "matched": 4,
+        "total": 5,
+        "matched": 5,
         "precision": 1
       },
       "likely": {
@@ -647,8 +647,8 @@
     },
     "4.1.2": {
       "violation": {
-        "total": 56,
-        "matched": 56,
+        "total": 59,
+        "matched": 59,
         "precision": 1
       },
       "likely": {
@@ -676,23 +676,23 @@
     }
   },
   "questionsPerPage": {
-    "pages": 856,
-    "pagesWithQuestions": 148,
-    "questions": 218,
-    "mean": 0.255,
+    "pages": 877,
+    "pagesWithQuestions": 150,
+    "questions": 220,
+    "mean": 0.251,
     "max": 8,
     "maxPage": "at/image-of-text.html"
   },
   "instanceRecall": {
-    "expected": 628,
-    "matched": 616,
+    "expected": 641,
+    "matched": 629,
     "recall": 0.981,
     "pageLevel": 0
   },
   "issueTypeRecall": {
-    "expected": 445,
-    "matched": 438,
-    "recall": 0.984
+    "expected": 455,
+    "matched": 448,
+    "recall": 0.985
   },
   "recallByKind": {
     "1.3.5": {
@@ -707,8 +707,8 @@
         "recall": 1
       },
       "wrong": {
-        "expected": 3,
-        "matched": 3,
+        "expected": 6,
+        "matched": 6,
         "recall": 1
       },
       "conflicting": {
@@ -757,9 +757,9 @@
   },
   "bySc": {
     "1.1.1": {
-      "expected": 39,
-      "matched": 35,
-      "recall": 0.897
+      "expected": 40,
+      "matched": 36,
+      "recall": 0.9
     },
     "1.2.1": {
       "expected": 1,
@@ -772,8 +772,8 @@
       "recall": 1
     },
     "1.2.3": {
-      "expected": 1,
-      "matched": 1,
+      "expected": 2,
+      "matched": 2,
       "recall": 1
     },
     "1.2.4": {
@@ -782,14 +782,14 @@
       "recall": 1
     },
     "1.2.5": {
-      "expected": 2,
-      "matched": 2,
+      "expected": 3,
+      "matched": 3,
       "recall": 1
     },
     "1.3.1": {
-      "expected": 45,
-      "matched": 41,
-      "recall": 0.911
+      "expected": 47,
+      "matched": 43,
+      "recall": 0.915
     },
     "1.3.2": {
       "expected": 20,
@@ -807,8 +807,8 @@
       "recall": 1
     },
     "1.3.5": {
-      "expected": 21,
-      "matched": 21,
+      "expected": 24,
+      "matched": 24,
       "recall": 1
     },
     "1.4.1": {
@@ -822,8 +822,8 @@
       "recall": 1
     },
     "1.4.3": {
-      "expected": 16,
-      "matched": 16,
+      "expected": 18,
+      "matched": 18,
       "recall": 1
     },
     "1.4.4": {
@@ -892,8 +892,8 @@
       "recall": 0
     },
     "2.4.1": {
-      "expected": 12,
-      "matched": 12,
+      "expected": 13,
+      "matched": 13,
       "recall": 1
     },
     "2.4.2": {
@@ -907,9 +907,9 @@
       "recall": 1
     },
     "2.4.4": {
-      "expected": 23,
-      "matched": 22,
-      "recall": 0.957
+      "expected": 24,
+      "matched": 23,
+      "recall": 0.958
     },
     "2.4.5": {
       "expected": 2,
@@ -1027,8 +1027,8 @@
       "recall": 1
     },
     "4.1.2": {
-      "expected": 89,
-      "matched": 87,
+      "expected": 92,
+      "matched": 90,
       "recall": 0.978
     },
     "4.1.3": {
@@ -1044,13 +1044,13 @@
       "recall": 0.526
     },
     "at": {
-      "expected": 234,
-      "matched": 234,
+      "expected": 238,
+      "matched": 238,
       "recall": 1
     },
     "keyboard": {
-      "expected": 100,
-      "matched": 100,
+      "expected": 101,
+      "matched": 101,
       "recall": 1
     },
     "persona": {
@@ -1064,14 +1064,14 @@
       "recall": 1
     },
     "static": {
-      "expected": 48,
-      "matched": 48,
+      "expected": 54,
+      "matched": 54,
       "recall": 1
     },
     "visual": {
-      "expected": 95,
-      "matched": 94,
-      "recall": 0.989
+      "expected": 97,
+      "matched": 96,
+      "recall": 0.99
     },
     "voice": {
       "expected": 17,
@@ -1085,13 +1085,13 @@
     }
   },
   "foundBy": {
-    "at": 232,
+    "at": 236,
     "keyboard": 104,
     "persona": 4,
-    "runner": 14,
+    "runner": 15,
     "states": 73,
-    "static": 78,
-    "visual": 89,
+    "static": 84,
+    "visual": 91,
     "voice": 29,
     "widgets": 49
   },
@@ -1399,6 +1399,42 @@
       "description": "The Phone number input inside the web component's shadow root (its label slotted in from the page) has no autocomplete token.",
       "rules": [
         "at/autocomplete-missing"
+      ]
+    },
+    {
+      "page": "at/autocomplete-whole-or-part.html",
+      "id": "at/autocomplete-whole-or-part#1",
+      "wcag": [
+        "1.3.5"
+      ],
+      "layer": "at",
+      "description": "The Full name field has autocomplete=\"given-name\", so browsers fill in only the first name.",
+      "rules": [
+        "at/autocomplete-wrong-purpose"
+      ]
+    },
+    {
+      "page": "at/autocomplete-whole-or-part.html",
+      "id": "at/autocomplete-whole-or-part#2",
+      "wcag": [
+        "1.3.5"
+      ],
+      "layer": "at",
+      "description": "The Home address text area takes the whole address but has autocomplete=\"address-line1\", so browsers fill in only its first line.",
+      "rules": [
+        "at/autocomplete-wrong-purpose"
+      ]
+    },
+    {
+      "page": "at/autocomplete-whole-or-part.html",
+      "id": "at/autocomplete-whole-or-part#3",
+      "wcag": [
+        "1.3.5"
+      ],
+      "layer": "at",
+      "description": "The phone field's hint asks for the country code, but autocomplete=\"tel-national\" fills in the number without it.",
+      "rules": [
+        "at/autocomplete-wrong-purpose"
       ]
     },
     {
@@ -4539,6 +4575,18 @@
       ]
     },
     {
+      "page": "keyboard/skip-heading-in-menu.html",
+      "id": "keyboard/skip-heading-in-menu#1",
+      "wcag": [
+        "2.4.1"
+      ],
+      "layer": "keyboard",
+      "description": "Eight header and menu links come before the content, with no skip link and no main landmark. The only heading after the start of the block is inside the menu, so jumping by heading lands in front of the same links.",
+      "rules": [
+        "keyboard/skip-link-missing"
+      ]
+    },
+    {
       "page": "keyboard/skip-link-broken-translated.html",
       "id": "keyboard/skip-link-broken-translated#1",
       "wcag": [
@@ -5852,6 +5900,19 @@
       ]
     },
     {
+      "page": "static/area-no-alt.html",
+      "id": "static/area-no-alt#1",
+      "wcag": [
+        "2.4.4",
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "The café area of the leisure centre image map is a link with no alt text, so screen readers can't say where it goes.",
+      "rules": [
+        "static/area-alt"
+      ]
+    },
+    {
       "page": "static/aria-hidden-focusable.html",
       "id": "static/aria-hidden-focusable#1",
       "wcag": [
@@ -5971,6 +6032,18 @@
       "description": "The gift message field is a div with role=textbox and no aria-label or aria-labelledby. The text above it isn't connected, so screen readers announce an edit field with no name.",
       "rules": [
         "static/aria-input-field-name"
+      ]
+    },
+    {
+      "page": "static/dt-dd-no-dl.html",
+      "id": "static/dt-dd-no-dl#1",
+      "wcag": [
+        "1.3.1"
+      ],
+      "layer": "static",
+      "description": "The product details are dt and dd elements in a plain div with no dl around them, so screen readers don't present them as a list of terms and descriptions.",
+      "rules": [
+        "static/dlitem"
       ]
     },
     {
@@ -6254,6 +6327,18 @@
       ]
     },
     {
+      "page": "static/role-button-no-name.html",
+      "id": "static/role-button-no-name#1",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "The share control is a span with role=button that shows only an icon hidden from screen readers, so it has no accessible name.",
+      "rules": [
+        "static/aria-command-name"
+      ]
+    },
+    {
       "page": "static/scroll-region-not-focusable.html",
       "id": "static/scroll-region-not-focusable#1",
       "wcag": [
@@ -6302,6 +6387,30 @@
       ]
     },
     {
+      "page": "static/summary-no-name.html",
+      "id": "static/summary-no-name#1",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "The delivery help summary shows only an information icon that is hidden from screen readers, so the control that opens it has no name.",
+      "rules": [
+        "static/summary-name"
+      ]
+    },
+    {
+      "page": "static/svg-role-img-no-name.html",
+      "id": "static/svg-role-img-no-name#1",
+      "wcag": [
+        "1.1.1"
+      ],
+      "layer": "static",
+      "description": "The certification badge is an inline SVG with role=img and no title, aria-label or aria-labelledby, so screen readers announce an unnamed image.",
+      "rules": [
+        "static/svg-img-alt"
+      ]
+    },
+    {
       "page": "static/svg-text-low-contrast.html",
       "id": "static/svg-text-low-contrast#1",
       "wcag": [
@@ -6323,6 +6432,19 @@
       "description": "The SVG label \"We pack\" is #777 on a #555 box (about 1.7:1), below 4.5:1.",
       "rules": [
         "static/color-contrast"
+      ]
+    },
+    {
+      "page": "static/td-headers-missing-id.html",
+      "id": "static/td-headers-missing-id#1",
+      "wcag": [
+        "1.3.1"
+      ],
+      "layer": "static",
+      "description": "The time cells' headers attributes name the ids open and close, which no cell of the table has, so screen readers read the times without their Opens and Closes headers.",
+      "rules": [
+        "static/td-headers-attr",
+        "static/th-has-data-cells"
       ]
     },
     {
@@ -6618,6 +6740,30 @@
       "description": "The syncing tooltip hides itself 3 seconds after it appears, while the pointer or focus is still on the button.",
       "rules": [
         "visual/hover-content-not-persistent"
+      ]
+    },
+    {
+      "page": "visual/hover-focus-text-contrast.html",
+      "id": "visual/hover-focus-text-contrast#1",
+      "wcag": [
+        "1.4.3"
+      ],
+      "layer": "visual",
+      "description": "The link text turns pale blue on hover: #a8c1ec on white, about 1.8:1 against the real pixels behind the letters (needs 4.5:1).",
+      "rules": [
+        "visual/hover-focus-text-contrast"
+      ]
+    },
+    {
+      "page": "visual/hover-focus-text-contrast.html",
+      "id": "visual/hover-focus-text-contrast#2",
+      "wcag": [
+        "1.4.3"
+      ],
+      "layer": "visual",
+      "description": "With keyboard focus the button turns slate gray behind its dark text: #1a1a1a on #3d4f63, about 2.1:1 (needs 4.5:1).",
+      "rules": [
+        "visual/hover-focus-text-contrast"
       ]
     },
     {
@@ -7609,6 +7755,19 @@
       "rules": [
         "at/media-captions-missing",
         "static/video-caption"
+      ]
+    },
+    {
+      "page": "wcag/1-2-3-media-alternative-for-text-incomplete.html",
+      "id": "wcag/1-2-3-media-alternative-for-text-incomplete#1",
+      "wcag": [
+        "1.2.3",
+        "1.2.5"
+      ],
+      "layer": "at",
+      "description": "The video is labelled as presenting the same information as the text above it, but its captions give two steps the text leaves out (what never to add, and turning the heap). The text is not a full alternative, and the video has no audio description.",
+      "rules": [
+        "at/media-alternative-missing"
       ]
     },
     {
@@ -8763,17 +8922,6 @@
   "falsePositives": [],
   "unmatchedFindings": [
     {
-      "page": "states/context-change-on-input-delayed-focus.html",
-      "ruleId": "at/autocomplete-missing",
-      "selector": "#country",
-      "tier": "likely",
-      "wcag": [
-        "1.3.5"
-      ],
-      "state": "default",
-      "message": "The field \"Delivery country\" asks for personal data (country) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-    },
-    {
       "page": "states/modal-focus.html",
       "ruleId": "keyboard/escape-does-not-close",
       "selector": "#settings-dialog",
@@ -8783,17 +8931,6 @@
       ],
       "state": "dialog:open#settings-dialog",
       "message": "Pressing Escape inside this dialog does not close it. Keyboard-only and switch users can Tab to its close button (`#close-settings`), which closes it, but many expect Escape to work too."
-    },
-    {
-      "page": "visual/text-spacing-control-covered.html",
-      "ruleId": "static/color-contrast",
-      "selector": "#sale-note",
-      "tier": "needs-review",
-      "wcag": [
-        "1.4.3"
-      ],
-      "state": "default",
-      "message": "Elements must meet minimum color contrast ratio thresholds: Element's background color could not be determined because it's partially obscured by another element"
     },
     {
       "page": "widgets/dialog-initial-focus.html",
@@ -8821,18 +8958,20 @@
   "correctPatternNoise": [],
   "correctPatternPagesWithNoise": 0,
   "gaps": {
-    "scans": 856,
-    "scansPartial": 10,
-    "pageViews": 1172,
-    "pageViewsWithGap": 10,
-    "pageViewsPartial": 10,
+    "scans": 877,
+    "scansPartial": 11,
+    "pageViews": 1197,
+    "pageViewsWithGap": 11,
+    "pageViewsPartial": 11,
     "partialByReason": {
-      "incomplete": 10
+      "incomplete": 10,
+      "cap": 1
     },
     "partialByEngine": {
-      "engine-keyboard": 10
+      "engine-keyboard": 10,
+      "engine-visual": 1
     },
-    "pageViewsPartialRuleOnly": 0,
+    "pageViewsPartialRuleOnly": 1,
     "pageViewsTooLittleText": 6,
     "tooLittleTextByRule": {
       "at/page-language-mismatch": 6
@@ -8891,6 +9030,19 @@
           {
             "page": "keyboard/overlay-focus-not-contained-ok.html",
             "state": "disclosure:open#promo",
+            "viewport": "desktop"
+          }
+        ]
+      },
+      {
+        "engine": "engine-visual",
+        "reason": "cap",
+        "ruleId": "visual/hover-focus-text-contrast",
+        "pageViews": 1,
+        "views": [
+          {
+            "page": "keyboard/context-change-on-focus-navigation.html",
+            "state": "default",
             "viewport": "desktop"
           }
         ]

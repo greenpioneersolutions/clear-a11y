@@ -509,7 +509,9 @@ export function buildBenchData(files: BenchFiles): BenchData {
     sources.add(path('externalAxeOnly'));
     runs.externalAxeOnly = runFrom(
       { ...x.overall, generatedAt: x.generatedAt },
-      `External baseline, axe-core layer only (${plural(x.overall.expectedIssues, 'issue')})`,
+      // The source count is stated because this run is refreshed by hand, less often than the
+      // full external run, so the two rows can cover different sources.
+      `External baseline, axe-core layer only (${plural(x.sources.length, 'outside source')}, ${plural(x.overall.expectedIssues, 'issue')})`,
       { file: path('externalAxeOnly'), field: 'overall' },
     );
   }
@@ -550,6 +552,32 @@ const README_ROWS: Array<keyof BenchData['runs']> = [
   'external',
   'externalAxeOnly',
 ];
+
+/** "A", "A and B", "A, B and C". */
+const listNames = (names: string[]): string =>
+  names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+
+/**
+ * The README's sentence on `violation` precision by external source. A source with no `violation`
+ * findings has nothing to measure, so it is named apart instead of being counted as meeting the
+ * target.
+ */
+function externalPrecisionText(sources: BenchExternalSource[]): string {
+  const measured = sources.filter((s) => s.run.precision.value !== null);
+  const none = sources.filter((s) => s.run.precision.value === null);
+  const below = measured.filter((s) => (s.run.precision.value ?? 1) < VIOLATION_PRECISION_TARGET);
+  const target = `our ${VIOLATION_PRECISION_TARGET} target`;
+  let text: string;
+  if (measured.length === 0) text = 'No source has `violation` findings.';
+  else if (below.length > 0)
+    text = `Precision of \`violation\` is below ${target} on ${below.map((s) => `${s.name}: ${s.run.precision.ratio}`).join('; ')}.`;
+  else if (none.length === 0) text = `Precision of \`violation\` meets ${target} on every source.`;
+  else
+    text = `Precision of \`violation\` meets ${target} on every source that has \`violation\` findings.`;
+  if (measured.length > 0 && none.length > 0)
+    text += ` ${listNames(none.map((s) => s.name))} ${none.length === 1 ? 'has' : 'have'} none.`;
+  return text;
+}
 
 /**
  * The Markdown between the README's BENCH markers. Every number comes from `data`; the prose around
@@ -595,16 +623,11 @@ export function renderReadmeBench(data: BenchData): string {
 
   const ext = data.runs.external;
   if (ext) {
-    const below = data.externalSources.filter(
-      (s) => s.run.precision.value !== null && s.run.precision.value < VIOLATION_PRECISION_TARGET,
-    );
     out.push(
       [
         `**External baseline.** ${data.externalSources.length === 1 ? 'One outside source is' : `${data.externalSources.length} outside sources are`} vendored in \`fixtures/external/\` and scored against each source's own published list of what is wrong, offline, with no AI and no engine tuned to them.`,
         `By source (${ext.runDateText} run): ${data.externalSources.map((s) => `${s.name} ${s.run.recall.ratio}`).join(', ')}.`,
-        below.length === 0
-          ? `Precision of \`violation\` meets our ${VIOLATION_PRECISION_TARGET} target on every source.`
-          : `Precision of \`violation\` is below our ${VIOLATION_PRECISION_TARGET} target on ${below.map((s) => `${s.name}: ${s.run.precision.ratio}`).join('; ')}.`,
+        externalPrecisionText(data.externalSources),
         "Caveats: the sources don't name elements, so a finding with the right criterion on the right page counts; these are test and demonstration pages, not a real audit.",
         'The misses, ranked, are in [docs/benchmark-external.md](docs/benchmark-external.md); the method is [ADR 0024](docs/adr/0024-external-benchmark.md). To score against your own sanitized audit, use `clear-a11y bench import-audit` ([guide](docs/audit-import.md)).',
       ].join(' '),
