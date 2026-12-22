@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Photo page that only counts tilts</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      button { font: inherit; }
+      img, video, audio { max-width: 100%; }
+      img, video { height: auto; }
+      figure { margin: 16px 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Lakeside walk</h1>
+      <!-- Correct pattern: the page listens to device orientation on load, but only counts the
+           readings in a variable (for statistics). Nothing on the page changes when the device
+           moves, so there is no motion-operated function. WCAG 2.5.4. -->
+      <p>The walk goes once around the lake: about five kilometres on a flat gravel path, with
+        benches every few hundred metres and a cafe at the boathouse.</p>
+    </main>
+    <script>
+      let readings = 0;
+      window.addEventListener('deviceorientation', () => {
+        readings += 1;
+      });
+    </script>
+  </body>
+</html>

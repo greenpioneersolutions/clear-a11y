@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Talk recording with the words printed below it</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      button { font: inherit; }
+      img, video, audio { max-width: 100%; }
+      img, video { height: auto; }
+      figure { margin: 16px 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Opening remarks at the river clean-up</h1>
+      <!-- Correct pattern: the audio is followed by a paragraph that says it holds the words of
+           the recording, and then gives them in full. A transcript in place meets 1.2.1. -->
+      <audio id="remarks" controls preload="none" src="../_assets/media/welcome-message.mp3"></audio>
+      <p>
+        The above recording contains the following speech: Thank you all for coming out this
+        morning. Last spring we pulled more than two hundred bags of rubbish from these banks, and
+        this year the herons came back. Gloves and bags are at the blue tent, the water station is
+        by the bridge, and we finish at noon with soup for everyone.
+      </p>
+    </main>
+  </body>
+</html>

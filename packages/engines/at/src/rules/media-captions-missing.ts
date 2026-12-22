@@ -28,6 +28,11 @@ export interface MediaInfo {
   transcript: boolean;
   /** A described version is linked ("audio-described version") next to the media. */
   audioDescribed: boolean;
+  /**
+   * The media is a media alternative for text, clearly labelled as such ("See the video below
+   * to watch the same information"), with that text next to it (`readTextAroundMedia`).
+   */
+  alternativeForText?: boolean;
   /** A live source: a MediaStream (srcObject) or an infinite duration. */
   live?: boolean;
 }
