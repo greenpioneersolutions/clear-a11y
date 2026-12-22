@@ -56,8 +56,10 @@
       const quantity = document.getElementById('quantity');
       document.getElementById('size').addEventListener('focus', () => quantity.focus());
       document.getElementById('buy').addEventListener('submit', (e) => e.preventDefault());
+      const orders = ['newest', 'oldest', 'rating'];
       document.getElementById('sort').addEventListener('change', (e) => {
-        window.location.href = 'context-change-on-input-focus-jump.html?sort=' + e.target.value;
+        const order = orders[e.target.selectedIndex] || orders[0];
+        window.location.href = 'context-change-on-input-focus-jump.html?sort=' + order;
       });
     </script>
   </body>
