@@ -18,7 +18,7 @@
 
 ## How it becomes expected findings
 
-GDS names each barrier but does not map it to WCAG. `wcag-map.json` does that from the test's name and example markup only, written before Clear A11Y scanned these pages. Items that are Level AAA, advisory (no WCAG success criterion) or impossible to evaluate offline are listed as excluded with the reason; 82 of the 142 items are scored. When a test page only links to an example page, the issue is placed on the example page, so `example-pages/empty.html` carries both the empty `lang` and the empty `<title>`.
+GDS names each barrier but does not map it to WCAG. `wcag-map.json` does that from the test's name and example markup only, written before Clear A11Y scanned these pages. Items that are Level AAA, advisory (no WCAG success criterion) or impossible to evaluate offline are listed as excluded with the reason; 81 of the 142 items are scored (61 are excluded). When a test page only links to an example page, the issue is placed on the example page, so `example-pages/empty.html` carries both the empty `lang` and the empty `<title>`.
 
 Each test page holds a single barrier, so the issue's selector is `*`: any finding on that page that shares a success criterion matches. Every finding counts, so a `violation` with another criterion is a false positive.
 
