@@ -877,6 +877,31 @@ describe('engine-at (integration)', () => {
       expect(long.evidence.data?.['playedLength']).toBe(20);
     });
 
+    it('does not count hidden text next to the media as its alternative (ACT e7aa44, Failed Example 2)', async () => {
+      const speech =
+        'A part of a speech: We choose to go to the moon in this decade and do the other things, not because they are easy, but because they are hard, because that goal will serve to organize and measure the best of our energies and skills.';
+      const label =
+        '<p>You can also listen to the audio file below to hear the above part of the speech.</p>';
+      const audio =
+        '<audio id="speech" src="/_assets/media/podcast-episode-12.mp3" controls></audio>';
+      // The labelled text is hidden (display: none), so only the label is left: still asked about.
+      for (const hidden of [
+        `<p style="display: none;">${speech}</p>`,
+        `<div style="display: none;"><p>${speech}</p></div>`,
+        `<p style="visibility: hidden;">${speech}</p>`,
+        `<p hidden>${speech}</p>`,
+        `<p aria-hidden="true">${speech}</p>`,
+      ])
+        expectFinding(await mediaPage(`${hidden}${label}${audio}`), {
+          ruleId: 'at/media-alternative-missing',
+          selector: '#speech',
+        });
+      // Passed Example 1: the same text shown is a labelled alternative.
+      expectNoFinding(await mediaPage(`<p>${speech}</p>${label}${audio}`), {
+        ruleId: 'at/media-alternative-missing',
+      });
+    });
+
     it('does not ask for captions on a video labelled as repeating the text above it (1.2.2 exception, ACT eac66b)', async () => {
       const text =
         'You can reach everything on this site without a mouse. Press Tab to move to the next link, button or field, and Shift and Tab to move back. Press Enter to follow a link, and Enter or Space to press a button.';

@@ -112,6 +112,13 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
     const controls = Array.from(
       document.querySelectorAll('button, [role=button], [role=switch], input[type=checkbox]'),
     ).filter((el) => h.isVisible(el));
+    // A block a sighted or screen reader user can read. `innerText` of an element that isn't
+    // rendered (display: none, here or on an ancestor) is all its text, so check first.
+    const rendered = (n: Element) =>
+      !n.closest('[aria-hidden=true]') &&
+      (typeof n.checkVisibility === 'function'
+        ? n.checkVisibility({ checkVisibilityCSS: true, visibilityProperty: true })
+        : n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden');
     // The text blocks next to the player (2 each side, nearest first), as rendered: hidden text
     // reads as ''. The player's block is its figure, or the wrapper it is the only child of.
     const textAround = (el: Element) => {
@@ -126,7 +133,7 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
         const out: string[] = [];
         for (let n = from; n && out.length < 2; n = step(n)) {
           if (n.matches('script, style, template, video, audio')) continue;
-          out.push(((n as HTMLElement).innerText ?? '').slice(0, 2_000)); // MAX_BLOCK_TEXT
+          out.push(rendered(n) ? ((n as HTMLElement).innerText ?? '').slice(0, 2_000) : ''); // MAX_BLOCK_TEXT
         }
         return out;
       };
