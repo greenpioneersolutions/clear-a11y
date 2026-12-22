@@ -2796,7 +2796,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Autocomplete attribute has valid value: Failed Example 8",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/73f2c2/proposed/#failed-example-8"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/73f2c2/proposed/#failed-example-8",
+          "kind": "invalid"
         }
       ],
       "scope": [
@@ -2818,7 +2819,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Autocomplete attribute has valid value: Failed Example 6",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/73f2c2/proposed/#failed-example-6"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/73f2c2/proposed/#failed-example-6",
+          "kind": "invalid"
         }
       ],
       "scope": [
@@ -2840,7 +2842,8 @@
           "selector": "*",
           "layer": "at",
           "description": "`autocomplete` attribute has valid value: Failed Example 1",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/73f2c2/proposed/#failed-example-1"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/73f2c2/proposed/#failed-example-1",
+          "kind": "invalid"
         }
       ],
       "scope": [
@@ -2873,7 +2876,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Autocomplete attribute has valid value: Failed Example 9",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/73f2c2/proposed/#failed-example-9"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/73f2c2/proposed/#failed-example-9",
+          "kind": "invalid"
         }
       ],
       "scope": [
@@ -2906,7 +2910,8 @@
           "selector": "*",
           "layer": "at",
           "description": "`autocomplete` attribute has valid value: Failed Example 2",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/73f2c2/proposed/#failed-example-2"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/73f2c2/proposed/#failed-example-2",
+          "kind": "invalid"
         }
       ],
       "scope": [
@@ -2928,7 +2933,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Autocomplete attribute has valid value: Failed Example 7",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/73f2c2/proposed/#failed-example-7"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/73f2c2/proposed/#failed-example-7",
+          "kind": "invalid"
         }
       ],
       "scope": [
@@ -2950,7 +2956,8 @@
           "selector": "*",
           "layer": "at",
           "description": "`autocomplete` attribute has valid value: Failed Example 5",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/73f2c2/proposed/#failed-example-5"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/73f2c2/proposed/#failed-example-5",
+          "kind": "invalid"
         }
       ],
       "scope": [
@@ -2972,7 +2979,8 @@
           "selector": "*",
           "layer": "at",
           "description": "`autocomplete` attribute has valid value: Failed Example 4",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/73f2c2/proposed/#failed-example-4"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/73f2c2/proposed/#failed-example-4",
+          "kind": "invalid"
         }
       ],
       "scope": [
@@ -2994,7 +3002,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Autocomplete attribute has valid value: Failed Example 10",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/73f2c2/proposed/#failed-example-10"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/73f2c2/proposed/#failed-example-10",
+          "kind": "invalid"
         }
       ],
       "scope": [
@@ -3027,7 +3036,8 @@
           "selector": "*",
           "layer": "at",
           "description": "`autocomplete` attribute has valid value: Failed Example 3",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/73f2c2/proposed/#failed-example-3"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/73f2c2/proposed/#failed-example-3",
+          "kind": "invalid"
         }
       ],
       "scope": [
