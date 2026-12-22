@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ask the library: error messages that say which field is wrong</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .field { display: flex; flex-direction: column; max-width: 100%; width: 22rem; margin-bottom: 16px; }
+      input, textarea { border: 2px solid #5e5c64; padding: 4px; font: inherit; max-width: 100%; box-sizing: border-box; }
+      .problem, .summary { border: 2px solid #b3261e; padding: 8px 12px; margin-bottom: 16px; max-width: 22rem; box-sizing: border-box; }
+      .summary h2 { font-size: 18px; margin: 0 0 8px; }
+      .summary a { color: #a51d2d; }
+      .error-message { color: #a51d2d; font-weight: bold; margin: 0 0 4px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Ask the library</h1>
+      <!-- Correct pattern 1, after submitting: a general message at the top, and a message next to
+           each wrong field that says what is wrong. The field is marked aria-invalid and points at
+           its message with aria-describedby. -->
+      <form id="ask" action="#" novalidate>
+        <div class="problem" id="ask-problem" role="alert" hidden></div>
+        <div class="field">
+          <label for="ask-name">Full name</label>
+          <p class="error-message" id="ask-name-msg" hidden>Enter your full name</p>
+          <input id="ask-name" type="text" autocomplete="name" />
+        </div>
+        <div class="field">
+          <label for="ask-question">Your question</label>
+          <p class="error-message" id="ask-question-msg" hidden>Enter your question</p>
+          <textarea id="ask-question" rows="3"></textarea>
+        </div>
+        <button type="submit">Send</button>
+      </form>
+
+      <h2>Renew a bus pass</h2>
+      <!-- Correct pattern 2, a form sent back with errors: the summary above the form names each
+           wrong field and links to it, and each wrong field has its own linked message. -->
+      <div class="summary" role="alert">
+        <h3>There is a problem</h3>
+        <ul>
+          <li><a href="#renew-postcode">Enter your postcode</a></li>
+        </ul>
+      </div>
+      <form id="renew" action="#" novalidate>
+        <div class="field">
+          <label for="renew-given">Given name</label>
+          <input id="renew-given" type="text" autocomplete="given-name" value="Sam" />
+        </div>
+        <div class="field">
+          <label for="renew-postcode">Postcode</label>
+          <p class="error-message" id="renew-postcode-msg">Enter your postcode</p>
+          <input
+            id="renew-postcode"
+            type="text"
+            autocomplete="postal-code"
+            aria-invalid="true"
+            aria-describedby="renew-postcode-msg"
+          />
+        </div>
+        <button type="submit">Send application</button>
+      </form>
+    </main>
+    <script>
+      document.getElementById('ask').addEventListener('submit', (event) => {
+        event.preventDefault();
+        let wrong = 0;
+        for (const field of document.querySelectorAll('#ask input, #ask textarea')) {
+          const message = document.getElementById(field.id + '-msg');
+          const empty = !field.value.trim();
+          message.hidden = !empty;
+          if (empty) {
+            field.setAttribute('aria-invalid', 'true');
+            field.setAttribute('aria-describedby', message.id);
+            wrong++;
+          } else {
+            field.removeAttribute('aria-invalid');
+            field.removeAttribute('aria-describedby');
+          }
+        }
+        const problem = document.getElementById('ask-problem');
+        problem.textContent = wrong ? 'There is a problem with your answers. Fix the fields marked below.' : '';
+        problem.hidden = !wrong;
+      });
+      // The second form's answers are checked on the server: submitting keeps the page as it is.
+      document.getElementById('renew').addEventListener('submit', (event) => event.preventDefault());
+    </script>
+  </body>
+</html>

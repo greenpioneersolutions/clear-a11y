@@ -17,6 +17,7 @@ import type { StatesOptions } from './options.js';
 import { performAction, snapshot } from './actions.js';
 import { sameDocument } from './safety.js';
 import { newTexts } from './visible-set-diff.js';
+import { readErrorFields, type FieldRaw, type MessageRaw } from './error-messages-in-page.js';
 
 export type FormMode = 'empty' | 'invalid';
 
@@ -64,6 +65,12 @@ export interface SubmitObservation {
   /** What each field showed before the submit, and after it (states/format-cue-missing). */
   instructionsBefore: FieldInstructions[];
   instructionsAfter: FieldInstructions[];
+  /**
+   * The fields as states/error-names-no-field reads them, and the new text outside every field's
+   * own area, grouped into messages. Empty when no text appeared.
+   */
+  errorFields: FieldRaw[];
+  messages: MessageRaw[];
 }
 
 /** Submits `form` on a freshly loaded page and records what changed. */
@@ -103,6 +110,8 @@ export async function submitAndObserve(
       cues: [],
       instructionsBefore,
       instructionsAfter: [],
+      errorFields: [],
+      messages: [],
     };
   }
   const after = await snapshot(page, opts.maxElements);
@@ -123,6 +132,11 @@ export async function submitAndObserve(
   const instructionsAfter = await page
     .evaluate(readInstructions, fieldSelectors)
     .catch(() => [] as FieldInstructions[]);
+  const named = keys.length
+    ? await page
+        .evaluate(readErrorFields, { fields: fieldSelectors, rendered: false, newTextKeys: keys })
+        .catch(() => undefined)
+    : undefined;
   return {
     textSelectors: described.map((d) => d.selector),
     fields,
@@ -135,5 +149,7 @@ export async function submitAndObserve(
     cues,
     instructionsBefore,
     instructionsAfter,
+    errorFields: named?.fields ?? [],
+    messages: named?.messages ?? [],
   };
 }

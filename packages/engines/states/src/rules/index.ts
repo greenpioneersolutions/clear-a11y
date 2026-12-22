@@ -1,4 +1,5 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { errorNamesNoFieldRule } from './error-names-no-field.js';
 import { focusLostAfterChangeRule } from './focus-lost-after-change.js';
 import { altNotUpdatedRule } from './alt-not-updated.js';
 import { formatCueMissingRule } from './format-cue-missing.js';
@@ -16,6 +17,7 @@ import { errorNotAssociatedRule } from './error-not-associated.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  errorNamesNoFieldRule,
   focusLostAfterChangeRule,
   altNotUpdatedRule,
   formatCueMissingRule,

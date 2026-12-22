@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ask the library: an error message that names no field</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .field { display: flex; flex-direction: column; max-width: 100%; width: 22rem; margin-bottom: 16px; }
+      input, textarea { border: 2px solid #5e5c64; padding: 4px; font: inherit; max-width: 100%; box-sizing: border-box; }
+      .problem { border: 2px solid #b3261e; padding: 8px 12px; margin-bottom: 16px; max-width: 22rem; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Ask the library</h1>
+      <!-- Seeded barrier (3.3.1): submitting with empty fields shows a message at the top of the form
+           that says something is wrong but not which answer. No field is marked in any way: no
+           aria-invalid, no message next to it, no icon, no change of colour or border.
+           Expected findings: fixtures/expected/states/error-names-no-field.json -->
+      <form id="ask" action="#" novalidate>
+        <div class="problem" id="ask-problem" role="alert" hidden></div>
+        <div class="field">
+          <label for="ask-name">Full name</label>
+          <input id="ask-name" type="text" autocomplete="name" />
+        </div>
+        <div class="field">
+          <label for="ask-town">Town or city</label>
+          <input id="ask-town" type="text" autocomplete="address-level2" />
+        </div>
+        <div class="field">
+          <label for="ask-question">Your question</label>
+          <textarea id="ask-question" rows="3"></textarea>
+        </div>
+        <button type="submit">Send</button>
+      </form>
+    </main>
+    <script>
+      document.getElementById('ask').addEventListener('submit', (event) => {
+        event.preventDefault();
+        const fields = document.querySelectorAll('#ask input, #ask textarea');
+        const wrong = Array.from(fields).some((field) => !field.value.trim());
+        const problem = document.getElementById('ask-problem');
+        problem.textContent = wrong
+          ? 'There was a problem. Please fill in the form correctly and try again.'
+          : '';
+        problem.hidden = !wrong;
+      });
+    </script>
+  </body>
+</html>

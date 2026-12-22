@@ -1,0 +1,15 @@
+{
+  "page": "states/error-names-no-field.html",
+  "title": "Ask the library: an error message that names no field",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/error-names-no-field#1",
+      "wcag": ["3.3.1"],
+      "selector": "#ask-problem",
+      "layer": "states",
+      "description": "After submitting with empty fields, a message at the top says there was a problem but names none of the three fields, and no field is marked as wrong in any way.",
+      "ruleId": "states/error-names-no-field"
+    }
+  ]
+}

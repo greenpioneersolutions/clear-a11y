@@ -1,0 +1,15 @@
+{
+  "page": "states/error-names-no-field-rendered.html",
+  "title": "Bus pass renewal: sent back with an error message that names no field",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/error-names-no-field-rendered#1",
+      "wcag": ["3.3.1"],
+      "selector": "#renew-errors | .error-summary",
+      "layer": "states",
+      "description": "The form comes back from the server with an error message above it that names none of the three fields, and no field is marked as wrong in any way.",
+      "ruleId": "states/error-names-no-field"
+    }
+  ]
+}
