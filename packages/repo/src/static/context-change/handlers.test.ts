@@ -95,7 +95,7 @@ describe('handlerActions', () => {
     const index = indexFunctions(program);
     const handler = parse('this.pick;').body[0].expression as AstNode;
     expect(handlerActions(handler, index)).toEqual([
-      { kind: 'navigation', code: 'this.$router.push()' },
+      { kind: 'navigation', code: 'this.$router.push()', line: 1, followed: true },
     ]);
     const cls = 'class Menu { onPick = () => { window.open("/x"); }; }';
     expect(actionsOf('this.onPick', cls)).toEqual([['new-window', 'window.open()']]);

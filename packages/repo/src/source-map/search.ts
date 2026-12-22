@@ -37,12 +37,75 @@ const unescapeCss = (s: string) =>
       : c,
   );
 
-/** Last compound of a CSS selector ("main > .card #buy" -> "#buy"). */
-const lastCompound = (selector: string) =>
-  selector
-    .trim()
-    .split(/\s*[\s>+~]\s*(?![^[]*\])/)
-    .pop() ?? '';
+/** Longest selector or snippet read for clues; bounds every scan below on any input. */
+const MAX_CLUE_INPUT = 4_096;
+const bounded = (s: string) => (s.length > MAX_CLUE_INPUT ? s.slice(0, MAX_CLUE_INPUT) : s);
+const isCombinator = (c: string) => c === '>' || c === '+' || c === '~' || /\s/.test(c);
+
+/**
+ * Last compound of a CSS selector ("main > .card #buy" -> "#buy"): the text after the last
+ * combinator (whitespace, `>`, `+`, `~`) outside attribute brackets. One pass, no regex.
+ */
+export function lastCompound(selector: string): string {
+  const s = bounded(selector).trim();
+  let depth = 0;
+  let quote = '';
+  let start = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i] as string;
+    if (quote) {
+      if (c === '\\') i++;
+      else if (c === quote) quote = '';
+    } else if (depth > 0 && (c === '"' || c === "'")) quote = c;
+    else if (c === '\\') i++;
+    else if (c === '[') depth++;
+    else if (c === ']') depth = Math.max(0, depth - 1);
+    else if (depth === 0 && isCombinator(c)) start = i + 1;
+  }
+  return s.slice(start);
+}
+
+/**
+ * A test id from an attribute selector (`[data-testid="buy"]`, `[data-cy=buy]`). A scan from each
+ * `[`, reading the value up to a quote or bracket, so the input is read about once.
+ */
+export function testIdFromSelector(selector: string): string | undefined {
+  const s = bounded(selector);
+  let eq = -1;
+  for (let at = s.indexOf('['); at !== -1; at = s.indexOf('[', at + 1)) {
+    // The first `=` after this `[`, found again only once the scan has passed it.
+    if (eq <= at) eq = s.indexOf('=', at);
+    if (eq === -1) return undefined;
+    // Attribute names are short: skip the slice when `=` is far away.
+    if (eq - at > 16 || !TEST_ID_ATTRIBUTES.includes(s.slice(at + 1, eq))) continue;
+    let k = eq + 1;
+    if (s[k] === '"' || s[k] === "'") k++;
+    const valueStart = k;
+    while (k < s.length && !'"\'[]'.includes(s[k] as string)) k++;
+    if (k === valueStart) continue;
+    const value = s.slice(valueStart, k);
+    if (s[k] === '"' || s[k] === "'") k++;
+    if (s[k] === ']') return value;
+  }
+  return undefined;
+}
+
+/** `html` with its tags replaced by spaces (`<b>Buy</b>` -> " Buy "). One pass, no regex. */
+export function stripTags(html: string): string {
+  const s = bounded(html);
+  let out = '';
+  let i = 0;
+  while (i < s.length) {
+    const open = s.indexOf('<', i);
+    if (open === -1) break;
+    const close = s.indexOf('>', open + 1);
+    // No `>` left: the rest is text, as the old `<[^>]*>` pattern left it.
+    if (close === -1) break;
+    out += `${s.slice(i, open)} `;
+    i = close + 1;
+  }
+  return out + s.slice(i);
+}
 
 /** Extracts search clues from a runtime finding's selector, HTML snippet and accessible name. */
 export function cluesFromFinding(finding: Pick<Finding, 'target' | 'evidence'>): SearchClues {
@@ -52,17 +115,13 @@ export function cluesFromFinding(finding: Pick<Finding, 'target' | 'evidence'>):
   const id = attrs['id'] ?? (idFromSelector ? unescapeCss(idFromSelector) : undefined);
   let testId = TEST_ID_ATTRIBUTES.map((a) => attrs[a]).find(Boolean);
   if (!testId) {
-    const m = /\[(data-testid|data-test-id|data-test|data-cy|data-qa)=["']?([^"'\]]+)["']?\]/.exec(
-      finding.target.selector,
-    );
-    testId = m?.[2];
+    testId = testIdFromSelector(finding.target.selector);
   }
   const classes = new Set<string>();
   for (const c of (attrs['class'] ?? '').split(/\s+/)) if (c) classes.add(c);
   for (const m of compound.matchAll(/\.((?:\\.|[\w-])+)/g))
     classes.add(unescapeCss(m[1] as string));
-  const htmlText = (finding.evidence.html ?? '')
-    .replace(/<[^>]*>/g, ' ')
+  const htmlText = stripTags(finding.evidence.html ?? '')
     .replace(/\s+/g, ' ')
     .trim();
   const text = [finding.target.name, htmlText]
