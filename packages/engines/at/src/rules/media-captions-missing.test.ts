@@ -47,6 +47,18 @@ describe('at/media-captions-missing', () => {
     expect(detectMediaCaptionsMissing(media({ live: true }))?.wcag).toEqual(['1.2.4']);
   });
 
+  it('does not ask about a media alternative for text, labelled as such (1.2.2 exception)', () => {
+    // ACT eac66b, Passed Example 2: "See the video below to watch the same information again".
+    expect(detectMediaCaptionsMissing(media({ alternativeForText: true }))).toBeUndefined();
+    expect(
+      detectMediaCaptionsMissing(media({ alternativeForText: true, hasAudio: true })),
+    ).toBeUndefined();
+    // Without the label the video is still asked about, at the same tier as before.
+    expect(
+      detectMediaCaptionsMissing(media({ alternativeForText: false, hasAudio: true }))?.tier,
+    ).toBe('likely');
+  });
+
   it('does not flag the correct pattern', () => {
     expect(detectMediaCaptionsMissing(media({ tracks: ['captions'] }))).toBeUndefined();
     expect(detectMediaCaptionsMissing(media({ kind: 'audio' }))).toBeUndefined();

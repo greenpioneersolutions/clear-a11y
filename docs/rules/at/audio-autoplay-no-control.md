@@ -12,7 +12,7 @@ tier: likely
 
 ## What it catches
 
-An `<audio>` or `<video>` element with `autoplay` that is not muted, has no native `controls`, and has no visible control on the page: no button, switch or checkbox whose `aria-controls` points at it, and none named pause, stop, mute, sound, audio, music or volume. A clip the browser knows is 3 seconds or shorter and doesn't loop is not reported (1.4.2 applies to sound that plays for more than 3 seconds).
+An `<audio>` or `<video>` element with `autoplay` that is not muted, has no native `controls`, and has no visible control on the page: no button, switch or checkbox whose `aria-controls` points at it, and none named pause, stop, mute, sound, audio, music or volume. A clip that plays for 3 seconds or less and doesn't loop is not reported (1.4.2 applies to sound that plays for more than 3 seconds): one the browser knows is that short, or one whose source URL plays only part of the media with a [media fragment](https://www.w3.org/TR/media-frags/#naming-time) (`video.mp4#t=8,10` plays seconds 8 to 10). The fragment is read from `src`, or from every `<source>` (the longest range counts, since the browser may pick any of them). Times in seconds (`8`, `8.5`), `mm:ss` and `hh:mm:ss`, with or without `npt:`, are read; a source without a time range, or a range that runs to the end of media whose length isn't known yet, counts as the whole media. Findings record the fragment's length in `evidence.data.playedLength`.
 
 Sound started from script (`new Audio().play()`) is not seen by this rule.
 
