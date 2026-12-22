@@ -1,0 +1,6 @@
+{
+  "page": "visual/target-size-equivalent-ok.html",
+  "title": "Correct pattern: tiny arrows with large links to the same pages",
+  "correctPattern": true,
+  "issues": []
+}

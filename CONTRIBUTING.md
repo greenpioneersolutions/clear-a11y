@@ -276,3 +276,5 @@ See [apps/docs/README.md](apps/docs/README.md) for details.
 ## Practice what we test
 
 Everything we ship with a user interface (the HTML report, the docs site, the desktop app) must pass Clear A11Y itself with zero `violation` findings. If you change one of them, open it, use it with a keyboard, and scan it with Clear A11Y before asking for review.
+
+The one exception is the website's marketing pages (the home page, Why it matters now, How it works, Vision, What we believe and Scan this page). They carry a few real, common accessibility problems on purpose, as a live demo, with a disclosure at the top of each page. They are not allowed "some" findings: CI requires their findings to match a committed expected-findings list exactly, so an accidental problem still fails, and so does a planted one we stop finding. Every other page, including all the docs, keeps the full standard. See [ADR 0033](docs/adr/0033-website-demo-target.md).

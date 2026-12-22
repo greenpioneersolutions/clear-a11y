@@ -8,11 +8,11 @@ The repo static layer lints a source repository's components with [eslint-plugin
 
 Rule ids are `repo/<plugin>/<rule>`, for example `repo/jsx-a11y/alt-text`, `repo/vuejs-accessibility/form-control-has-label`, `repo/react-native/pressable-label`, `repo/input-purpose/autocomplete-missing` or `repo/angular-template/alt-text`. The engine is `repo-eslint`. Every finding has `source.file`, `source.line` and `source.column`.
 
-| Lint result                                                                 | Clear A11Y tier                        | Confidence |
-| --------------------------------------------------------------------------- | -------------------------------------- | ---------- |
-| Unambiguous in source (literal DOM element, no spread props; see the table) | `violation`                            | 0.95       |
-| Default                                                                     | `likely`                               | 0.7        |
-| Context-dependent (`no-autofocus`, `img-redundant-alt`)                     | `needs-review`, with a yes/no question | 0.5        |
+| Lint result                                                                      | Clear A11Y tier                        | Confidence |
+| -------------------------------------------------------------------------------- | -------------------------------------- | ---------- |
+| Unambiguous in source (literal DOM element, no spread props; see the table)      | `violation`                            | 0.95       |
+| Default                                                                          | `likely`                               | 0.7        |
+| Context-dependent (`no-autofocus`, `img-redundant-alt`, `anchor-ambiguous-text`) | `needs-review`, with a yes/no question | 0.5        |
 
 The complete rule → WCAG mapping, the tier policy and the rules we deliberately don't run are in [Repo scanning](../../repo-scanning.md#rule-mapping). The machine-readable source of truth is `packages/repo/src/static/rule-map.ts`.
 
@@ -25,6 +25,12 @@ When a repo depends on `react-native`, three more rules check the accessibility 
 - [`repo/react-native/image-label`](react-native/image-label.md) (1.1.1, `needs-review`): an `Image` or `ImageBackground` marked `accessible` with no `accessibilityLabel` (or `alt`), with the question whether the image conveys information.
 
 They are never `violation`: a label or role can still arrive through props. To check the running app, scan it on a device: see [Native apps](../../native.md) and the [native rules](../native/index.md).
+
+## Unclear link text (2.4.4)
+
+jsx-a11y's `anchor-ambiguous-text`, which isn't in the plugin's recommended set, runs with the generic phrases of the runtime rule [`at/link-text-generic`](../at/link-text-generic.md). See [Unclear link text in source](link-text.md).
+
+- `repo/jsx-a11y/anchor-ambiguous-text` (2.4.4, `needs-review`): a literal `<a>` whose whole text is a phrase such as "Read more" or "Click here", with no words around it in its paragraph, list item or table cell. Links whose text or description partly comes from code, `aria-labelledby` or `aria-describedby` are left alone. The question: does the rendered page give the link its context?
 
 ## Route titles (2.4.2)
 

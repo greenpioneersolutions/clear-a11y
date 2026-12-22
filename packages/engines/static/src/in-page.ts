@@ -20,6 +20,7 @@ import {
 } from './lib/listbox-select.js';
 import { AXE_TAGS, mapAxeResults } from './lib/map-axe.js';
 import { collectMetaViewports, metaViewportFindings } from './lib/meta-viewport.js';
+import { collectColorAttributes, colorWithoutBackgroundFindings } from './lib/color-attributes.js';
 import { applySharedSelectors, collectSharedSelectors } from './lib/shared-selectors.js';
 import {
   collectControls,
@@ -98,5 +99,9 @@ export async function scanDocument(page: {
     answered,
     new Map(listboxes.map((s, i) => [s, listboxReads[i] ?? null])),
   );
-  return [...measured, ...metaViewportFindings(collectMetaViewports(), ref, measured)];
+  return [
+    ...measured,
+    ...metaViewportFindings(collectMetaViewports(), ref, measured),
+    ...colorWithoutBackgroundFindings(collectColorAttributes(), ref),
+  ];
 }

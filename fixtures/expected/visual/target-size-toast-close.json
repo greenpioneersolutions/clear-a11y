@@ -1,0 +1,15 @@
+{
+  "page": "visual/target-size-toast-close.html",
+  "title": "Inbox: a toast close button next to its action",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/target-size-toast-close#1",
+      "wcag": ["2.5.8"],
+      "selector": "#toast-close",
+      "layer": "visual",
+      "description": "The toast's 14px close button sits 2px from the Undo button, so its 24px circle reaches into Undo.",
+      "ruleId": "visual/target-size"
+    }
+  ]
+}

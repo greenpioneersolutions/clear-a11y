@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: browser-default checkboxes</title>
+    <style>
+      body { margin: 0; font: 16px/1.25 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      fieldset { border: 0; padding: 0; margin: 0; }
+      /* Correct pattern (#207 item 6): the checkboxes keep the size the browser gives them (about
+         13px) and the page doesn't change it, so the 2.5.8 user-agent exception applies even
+         though the rows are close together. */
+      .row { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Delivery options</h1>
+      <fieldset>
+        <legend>Leave the parcel</legend>
+        <p class="row"><input id="d-door" type="checkbox" /> <label for="d-door">At the door</label></p>
+        <p class="row"><input id="d-neighbour" type="checkbox" /> <label for="d-neighbour">With a neighbour</label></p>
+        <p class="row"><input id="d-locker" type="checkbox" /> <label for="d-locker">In a locker</label></p>
+      </fieldset>
+    </main>
+  </body>
+</html>

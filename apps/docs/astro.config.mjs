@@ -144,6 +144,7 @@ export default defineConfig({
             'architecture/adr/0028-native-app-scanning',
             'architecture/adr/0029-container-runtimes',
             'architecture/adr/0030-cli-providers',
+            'architecture/adr/0033-website-demo-target',
             'architecture/github-action',
           ],
         },

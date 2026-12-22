@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { ESLint, Linter } from 'eslint';
+import type { ESLint, Linter, Rule } from 'eslint';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import vueA11y from 'eslint-plugin-vuejs-accessibility';
 import tseslint from 'typescript-eslint';
@@ -9,6 +9,7 @@ import vueParser from 'vue-eslint-parser';
 import { contextChangePlugin } from './context-change/plugin.js';
 import { imagesOfTextPlugin, type ImagesOfTextSettings } from './images-of-text/plugin.js';
 import { inputPurposePlugin } from './input-purpose/plugin.js';
+import { AMBIGUOUS_LINK_WORDS, withReadableLinkText } from './link-text/ambiguous.js';
 import { pageLanguagePlugin, type PageLanguageSettings } from './page-language/plugin.js';
 import { reactNativePlugin } from './react-native/plugin.js';
 import { enabledRules, type LintPlugin } from './rule-map.js';
@@ -26,6 +27,23 @@ import { enabledRules, type LintPlugin } from './rule-map.js';
  */
 export const RULE_OPTION_OVERRIDES: Readonly<Record<string, unknown[]>> = {
   'vuejs-accessibility/label-has-for': [{ required: { some: ['nesting', 'id'] } }],
+  // Off in the plugin's recommended set. We give it the runtime rule's generic phrases
+  // (`at/link-text-generic`) next to the plugin's own defaults (link-text/ambiguous.ts).
+  'jsx-a11y/anchor-ambiguous-text': [{ words: [...AMBIGUOUS_LINK_WORDS] }],
+};
+
+/**
+ * jsx-a11y with `anchor-ambiguous-text` wrapped so hits whose link name or context source can't
+ * show are dropped (link-text/ambiguous.ts). Every other rule is the plugin's own.
+ */
+const jsxA11yRules = (jsxA11y.rules ?? {}) as Record<string, Rule.RuleModule>;
+const ambiguousText = jsxA11yRules['anchor-ambiguous-text'];
+const jsxA11yPlugin: ESLint.Plugin = {
+  ...jsxA11y,
+  rules: {
+    ...jsxA11yRules,
+    ...(ambiguousText ? { 'anchor-ambiguous-text': withReadableLinkText(ambiguousText) } : {}),
+  },
 };
 
 /** Recommended settings (options included) for the rules we enable from a plugin. */
@@ -87,7 +105,7 @@ export function jsxConfig(
     {
       name: 'clear-a11y/jsx-a11y',
       files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'],
-      plugins: { 'jsx-a11y': jsxA11y },
+      plugins: { 'jsx-a11y': jsxA11yPlugin },
       languageOptions: jsxLanguageOptions,
       rules: ruleSettings('jsx-a11y', jsxA11y.flatConfigs.recommended.rules ?? {}),
     },

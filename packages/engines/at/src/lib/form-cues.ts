@@ -117,3 +117,47 @@ const ALL_REQUIRED =
 export function saysAllRequired(text: string): boolean {
   return ALL_REQUIRED.test(clean(text));
 }
+
+/** Colour names a note can use for required fields, in English, German, French, Spanish and Dutch. */
+const COLOURS = [
+  'red|blue|green|orange|purple',
+  'rot|rote|roten|roter|rotem|blau|blaue|blauen|grün|grüne|grünen|gruen|gruene',
+  'rouge|rouges|bleu|bleue|bleus|vert|verte|verts',
+  'rojo|roja|rojos|rojas|azul|azules|verde|verdes',
+  'rood|rode|blauw|blauwe|groen|groene',
+].join('|');
+
+/** What a note says about those fields: they are required, or must be filled in. */
+const MUST_FILL = [
+  'required|mandatory|obligatory|must|need to be',
+  'pflichtfeld|pflichtfelder|pflichtangabe|pflichtangaben|erforderlich|ausgefüllt|auszufüllen|ausfüllen|obligatorisch',
+  'obligatoire|obligatoires|requis|requise|requises',
+  'obligatorio|obligatoria|obligatorios|obligatorias|requerido|requeridos',
+  'verplicht|vereist|ingevuld',
+].join('|');
+
+const NOT_LETTER_BEFORE = '(?<!\\p{L})';
+const NOT_LETTER_AFTER = '(?!\\p{L})';
+
+/**
+ * Text that names the colour required fields are shown in: "Fields in red must be filled in",
+ * "Required fields are shown in red", "Rot markierte Felder müssen ausgefüllt werden",
+ * "Pflichtfelder sind rot markiert", "Les champs en rouge sont obligatoires". The colour and the
+ * "required" word within one sentence, at most 40 characters apart, in either order.
+ */
+const EXPLAINS_COLOUR = new RegExp(
+  [
+    `${NOT_LETTER_BEFORE}(${COLOURS})${NOT_LETTER_AFTER}[^.!?]{0,40}${NOT_LETTER_BEFORE}(${MUST_FILL})${NOT_LETTER_AFTER}`,
+    `${NOT_LETTER_BEFORE}(${MUST_FILL})${NOT_LETTER_AFTER}[^.!?]{0,40}${NOT_LETTER_BEFORE}(${COLOURS})${NOT_LETTER_AFTER}`,
+  ].join('|'),
+  'iu',
+);
+
+/**
+ * True when some visible text says which colour marks the required fields. That note is the
+ * instruction 3.3.2 asks for, so at/required-cue-missing doesn't report the fields it covers;
+ * marking them by colour alone is a 1.4.1 question (states/required-color-only, F81).
+ */
+export function explainsColourCue(text: string): boolean {
+  return EXPLAINS_COLOUR.test(clean(text).slice(0, 20000));
+}

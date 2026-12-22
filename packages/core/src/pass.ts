@@ -21,7 +21,10 @@ export const PassRecordSchema = z.object({
 });
 export type PassRecord = z.infer<typeof PassRecordSchema>;
 
-/** A `needs-review` finding dropped because a deterministic pass settled the question. */
+/**
+ * A finding dropped because a deterministic pass settled it: a `needs-review` question (ADR 0003),
+ * or a finding of an overlapping rule settled by a settling rule's pass (ADR 0034).
+ */
 export const ResolvedFindingSchema = z.object({
   /** The finding as it would have been reported. */
   finding: FindingSchema,

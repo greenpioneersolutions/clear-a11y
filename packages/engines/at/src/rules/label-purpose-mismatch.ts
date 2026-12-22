@@ -77,6 +77,19 @@ function tokenWords(token: string): string[] {
   return token.endsWith('name') ? [...parts, 'name'] : parts;
 }
 
+/** True when the field's group question (its legend), read as a label, names the purpose. */
+function groupNames(input: Omit<AutocompleteInput, 'passwordFields'>, purpose: string): boolean {
+  if (!input.group?.trim()) return false;
+  const read = inferPurposeDetail({
+    type: input.type,
+    label: input.group,
+    name: '',
+    id: '',
+    ...(input.lang ? { lang: input.lang } : {}),
+  });
+  return read?.source === 'label' && read.accepts.includes(purpose);
+}
+
 export interface LabelPurposeMismatch {
   /** The purpose the code claims. */
   purpose: string;
@@ -92,7 +105,9 @@ export interface LabelPurposeMismatch {
  *   purpose words for (Arabic, Dutch, English, French, German, Hebrew, Spanish): a label in any
  *   other language may name the purpose in words we don't know, so it is never reported;
  * - the label and its group name no purpose of their own (a different one is
- *   at/autocomplete-wrong-purpose), are not about someone else or a service setting, use no word
+ *   at/autocomplete-wrong-purpose), the group's question (fieldset legend) doesn't name the
+ *   claimed one ("Digit 1" under "Code from your text message"), the label and group are not
+ *   about someone else or a service setting, use no word
  *   of the purpose ("Display name" fits `name`), and are not a date or phone part ("Day",
  *   "Extension").
  */
@@ -122,6 +137,9 @@ export function detectLabelPurposeMismatch(
   // at/autocomplete-wrong-purpose reports. So does a field type that disagrees with the token.
   const said = inferPurposeDetail({ ...input, name: '', id: '' });
   if (said && (said.source !== 'type' || !said.accepts.includes(claim.purpose))) return undefined;
+  // The group's question can name the purpose for fields labelled only by their part: "Digit 1"
+  // in a fieldset "Code from your text message" is one box of a one-time code.
+  if (groupNames(input, claim.purpose)) return undefined;
   // With no language given, a purpose word in any other list counts too ("Achternaam").
   const read = new Set(purposeLanguages(input.lang, input.label));
   for (const l of langs) {

@@ -1,6 +1,7 @@
 import {
   autocompleteMissingRule,
   detectAutocompleteMissing,
+  formPurposes,
   hasHonorificOptions,
   hasPurposeToken,
   inferPurpose,
@@ -389,6 +390,89 @@ describe('at/autocomplete-missing', () => {
           field({ label: 'Email', autocomplete: 'email', hostAutocomplete: 'email' }),
         ),
       ).toBeUndefined();
+    });
+  });
+
+  describe('purposes that depend on the form', () => {
+    it("doesn't read a passport's date of expiry as a card expiry (GDS forms-errors pages)", () => {
+      // GDS: "Passport number", "Name on passport", "Date of expiry" (name="date-of-birth").
+      const expiry = field({ label: 'Date of expiry', name: 'date-of-birth', formPurposes: [] });
+      expect(inferPurpose(expiry)).toBeUndefined();
+      expect(detectAutocompleteMissing(expiry)).toBeUndefined();
+      // A label or group that names a document is never a card, even with no form known.
+      expect(inferPurpose(field({ label: 'Passport expiry date' }))).toBeUndefined();
+      expect(inferPurpose(field({ label: 'Driving licence expiry' }))).toBeUndefined();
+      expect(inferPurpose(field({ group: 'ID card expiry date', label: 'Month' }))).toBeUndefined();
+      expect(
+        inferPurpose(field({ lang: 'de', label: 'Reisepass gültig bis', formPurposes: [] })),
+      ).toBeUndefined();
+    });
+
+    it('reads an expiry date as the card expiry next to card fields or card words', () => {
+      expect(inferPurpose(field({ label: 'Date of expiry', formPurposes: ['cc-number'] }))).toBe(
+        'cc-exp',
+      );
+      expect(inferPurpose(field({ label: 'Card expiry date', formPurposes: [] }))).toBe('cc-exp');
+      expect(
+        inferPurpose(
+          field({ group: 'Expiry date', label: 'Month', formPurposes: ['cc-number', 'cc-csc'] }),
+        ),
+      ).toBe('cc-exp-month');
+      expect(
+        inferPurpose(field({ group: 'Payment card expiry', label: 'Year', formPurposes: [] })),
+      ).toBe('cc-exp-year');
+      expect(
+        inferPurpose(field({ group: 'Expiry date', label: 'Month', formPurposes: ['email'] })),
+      ).toBeUndefined();
+      // With no form known (the repo layer), an expiry date is still read as the card's.
+      expect(inferPurpose(field({ label: 'Date of expiry' }))).toBe('cc-exp');
+    });
+
+    it("doesn't read a store finder's lone Country select as the user's country", () => {
+      const finder = field({
+        type: 'select',
+        label: 'Country',
+        name: 'country',
+        id: 'country',
+        options: ['Belgium', 'Netherlands', 'Luxembourg'],
+        formPurposes: [],
+      });
+      expect(inferPurpose(finder)).toBeUndefined();
+      expect(detectAutocompleteMissing(finder)).toBeUndefined();
+      expect(
+        detectAutocompleteMissing({ ...finder, formPurposes: ['one-time-code', 'cc-exp'] }),
+      ).toBeUndefined();
+      expect(detectAutocompleteMissing({ ...finder, lang: 'de', label: 'Land' })).toBeUndefined();
+    });
+
+    it('still reads Country as the address country beside personal data, or as a question', () => {
+      const country = field({ type: 'select', label: 'Country', formPurposes: ['postal-code'] });
+      expect(detectAutocompleteMissing(country)).toBe('country');
+      expect(
+        detectAutocompleteMissing(
+          field({ type: 'select', label: 'Which country do you live in?', formPurposes: [] }),
+        ),
+      ).toBe('country');
+      expect(detectAutocompleteMissing(field({ type: 'select', label: 'Country' }))).toBe(
+        'country',
+      );
+    });
+
+    it('lists the purposes of the other fields in each form', () => {
+      const fields = [
+        { ...field({ label: 'Card number' }), formKey: '1' },
+        { ...field({ label: 'Date of expiry' }), formKey: '1' },
+        { ...field({ label: 'Nickname', autocomplete: 'nickname' }), formKey: '1' },
+        { ...field({ type: 'select', label: 'Country' }), formKey: '2' },
+        { ...field({ label: 'Search' }), formKey: '2' },
+      ];
+      expect(formPurposes(fields)).toEqual([
+        ['cc-exp', 'nickname'],
+        ['cc-number', 'nickname'],
+        ['cc-number', 'cc-exp'],
+        [],
+        ['country'],
+      ]);
     });
   });
 });

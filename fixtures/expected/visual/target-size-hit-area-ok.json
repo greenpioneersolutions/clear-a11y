@@ -1,0 +1,6 @@
+{
+  "page": "visual/target-size-hit-area-ok.html",
+  "title": "Correct pattern: a small clear button with a larger hit area",
+  "correctPattern": true,
+  "issues": []
+}

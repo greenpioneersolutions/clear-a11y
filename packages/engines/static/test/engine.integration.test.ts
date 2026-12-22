@@ -113,6 +113,24 @@ describe('engine-static (integration)', () => {
     }
   });
 
+  it('asks once about colors set in HTML without the other half of the pair (F24, #188)', async () => {
+    const found = await scan('static/color-without-background.html');
+    const f = expectFinding(found, {
+      ruleId: 'static/color-without-background',
+      selector: '#hours-note',
+    });
+    expect(f.tier).toBe('needs-review');
+    expect(f.wcag).toEqual(['1.4.3', '1.4.8']);
+    expect(f.evidence.data?.['count']).toBe(2);
+    expect(f.question).toMatch(/\?$/);
+    expect(found.filter((x) => x.ruleId === 'static/color-without-background')).toHaveLength(1);
+    expect(await scan('static/color-without-background-ok.html')).toEqual([]);
+    // Pages that set `body { color }` in CSS on the default white canvas get no such question.
+    for (const path of ['static/color-contrast-ok.html', 'static/ok.html']) {
+      expectNoFinding(await scan(path), { ruleId: 'static/color-without-background' });
+    }
+  });
+
   it('produces no violations on the correct-pattern page', async () => {
     expectNoFinding(await scan('static/ok.html'), { tier: 'violation' });
   });

@@ -35,6 +35,12 @@
       "types": "./dist/images-of-text.d.ts",
       "import": "./dist/images-of-text.js",
       "default": "./dist/images-of-text.js"
+    },
+    "./link-text": {
+      "@clear-a11y/source": "./src/link-text.ts",
+      "types": "./dist/link-text.d.ts",
+      "import": "./dist/link-text.js",
+      "default": "./dist/link-text.js"
     }
   },
   "files": [

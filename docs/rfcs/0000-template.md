@@ -37,7 +37,7 @@ Does it handle untrusted page or repo content, credentials, or send data to a mo
 
 ## Accessibility of anything we ship
 
-If it adds or changes a UI, how will it pass Clear A11Y with zero `violation` findings?
+If it adds or changes a UI, how will it pass Clear A11Y with zero `violation` findings? (The website's marketing pages are the only exception: they must match their expected-findings list exactly. See [ADR 0033](../adr/0033-website-demo-target.md).)
 
 ## Drawbacks
 

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Notes: a toolbar that shrinks on phones</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      .toolbar { display: flex; gap: 8px; padding: 8px 0; }
+      .toolbar button {
+        width: 32px; height: 32px; padding: 0; border: 1px solid #1a1a1a; border-radius: 4px;
+        background: #fff; color: #1a1a1a;
+      }
+      .toolbar svg { display: block; margin: auto; width: 16px; height: 16px; }
+      /* Seeded barrier (#207 item 4): on narrow screens the toolbar packs its buttons into 16px
+         squares 2px apart. At 1280px wide they are 32px; at a phone width the 24px circles
+         overlap (2.5.8). Found with visual.targetSizeNarrow on, which is off by default, so
+         the benchmark doesn't score this page (no expected file; see NOT_SCORED in
+         fixtures/src/fixtures.test.ts). engine-visual's integration test turns it on. */
+      @media (max-width: 600px) {
+        .toolbar { gap: 2px; }
+        .toolbar button { width: 16px; height: 16px; border-radius: 2px; }
+        .toolbar svg { width: 10px; height: 10px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Notes</h1>
+      <div class="toolbar" role="toolbar" aria-label="Formatting">
+        <button id="tool-bold" type="button" aria-label="Bold"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="2" y="2" width="12" height="12" fill="#1a1a1a" /></svg></button>
+        <button id="tool-italic" type="button" aria-label="Italic"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6" fill="#1a1a1a" /></svg></button>
+        <button id="tool-list" type="button" aria-label="Bulleted list"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 4 H14 M2 8 H14 M2 12 H14" stroke="#1a1a1a" stroke-width="2" /></svg></button>
+      </div>
+      <p>Write your note here.</p>
+    </main>
+  </body>
+</html>

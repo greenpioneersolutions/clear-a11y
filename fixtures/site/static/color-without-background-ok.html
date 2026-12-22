@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Opening hours: library notice (colors set in pairs)</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+        margin: 0;
+        padding: 1rem;
+      }
+      main {
+        max-width: 40rem;
+      }
+      .notice {
+        color: #1f3a5f;
+      }
+      table {
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        border: 1px solid #5c5c5c;
+        padding: 0.25rem 0.5rem;
+        text-align: start;
+      }
+      td.closed {
+        color: #6b1d00;
+        font-weight: bold;
+      }
+      :focus-visible {
+        outline: 3px solid #1a5fb4;
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <!-- Correct pattern: this page must produce zero findings. Colors set in HTML come in pairs on
+       the same element: <body text bgcolor>, and a bgcolor cell whose text color is set in CSS.
+       The notice's text color is set in CSS on the default page background, as on most pages;
+       static/color-without-background never reads colors set only in CSS. -->
+  <body text="#1a1a1a" bgcolor="#ffffff">
+    <main>
+      <h1>Opening hours</h1>
+      <p class="notice">
+        From 6 January the library opens at 9:30 on weekdays and closes at 17:00 on Saturdays.
+      </p>
+      <table>
+        <caption>
+          Opening hours from 6 January
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Day</th>
+            <th scope="col">Hours</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Weekdays</td>
+            <td>9:30 to 19:00</td>
+          </tr>
+          <tr>
+            <td>Sunday</td>
+            <td class="closed" bgcolor="#fff3c4">Closed</td>
+          </tr>
+        </tbody>
+      </table>
+    </main>
+  </body>
+</html>

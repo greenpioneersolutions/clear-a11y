@@ -19,7 +19,10 @@
       <p><a href="#help">Help</a></p>
     </main>
     <!-- Seeded barriers: focus stays behind the dialog when it opens (2.4.3), Tab escapes the
-         modal into the page behind it, Escape doesn't close it, and closing drops focus to <body>. -->
+         modal into the page behind it, and closing drops focus to <body>. Escape doesn't close it
+         either, but its Close button is visible and Tab reaches it, so that is a question
+         (keyboard/escape-does-not-close, needs-review), not an expected issue
+         (docs/decisions/2026-12-21-escape-with-close-button-is-a-question.md). -->
     <div class="backdrop" id="backdrop" hidden>
       <div id="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title">
         <h2 id="settings-title">Settings</h2>

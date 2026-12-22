@@ -37,7 +37,12 @@ import {
   type Viewport,
 } from '@clear-a11y/core';
 import { browserLinkSource, browserTextSource, crawl, readPageLinks } from '@clear-a11y/crawler';
-import { dropStateDuplicates, finalizeFindings, mergeOverlappingRules } from './dedupe.js';
+import {
+  dropStateDuplicates,
+  finalizeFindings,
+  mergeOverlappingRules,
+  settleOverlapsWithPasses,
+} from './dedupe.js';
 import { settleScrollRegions } from './scroll-regions.js';
 import { assertLandedOnTarget } from './egress.js';
 import { createEngines } from './engines.js';
@@ -59,6 +64,7 @@ import { expandStatesIncomplete } from './states-incomplete.js';
 import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
 import { runEngine, takeDocuments } from './run-engine.js';
 import { siteTitlePass, type PageTitleView } from './page-titles.js';
+import { linkDestinationPass } from './link-destinations.js';
 import { incomingLinkTitlePass, type PageLinksView } from './incoming-link-titles.js';
 import { createRouteTitleCheck, readTitleView, routeTitleCheckEnabled } from './route-titles.js';
 import {
@@ -127,7 +133,8 @@ export interface PageScanResult {
   incompletePages?: IncompletePage[];
   /**
    * The page's title, main heading and a content hash, read once in the default state of the first
-   * viewport when engine-at runs. `collectScan` compares them across pages (`siteTitlePass`).
+   * viewport when engine-at runs. `collectScan` compares them across pages (`siteTitlePass`) and
+   * looks link destinations up among them (`linkDestinationPass`).
    */
   titleViews?: PageTitleView[];
   /**
@@ -373,8 +380,16 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
         mergeOverlappingRules(dropStateDuplicates(foldTabWalkLosses(out.findings))),
         passes,
       );
-      const { findings, resolved } = resolveWithPasses(scroll.findings, scroll.passes);
-      return { ...out, passes, resolved, findings: finalizeFindings(findings) };
+      // A deterministic pass from a settling rule (ADR 0034) resolves an overlapping rule's
+      // finding on the same target.
+      const settled = settleOverlapsWithPasses(scroll.findings, scroll.passes);
+      const { findings, resolved } = resolveWithPasses(settled.findings, scroll.passes);
+      return {
+        ...out,
+        passes,
+        resolved: [...settled.resolved, ...resolved],
+        findings: finalizeFindings(findings),
+      };
     },
     async close() {
       if (ownSession) await session.close();
@@ -491,8 +506,14 @@ export async function collectScan(
   const bypass = repeatedBlockCheckEnabled(scanner.engines)
     ? repeatedBlockPass(titled, controlNames)
     : { findings: titled, resolved: [] };
-  const findings = bypass.findings;
   all.resolved.push(...bypass.resolved);
+  // Link destinations the scan visited: evidence for link findings, and same-name questions
+  // settled when the links open one page (#195). Only pages already scanned are used.
+  const linked = routeTitleCheckEnabled(scanner.engines)
+    ? linkDestinationPass(bypass.findings, titleViews)
+    : { findings: bypass.findings, resolved: [] };
+  const findings = linked.findings;
+  all.resolved.push(...linked.resolved);
   return {
     ...all,
     findings: finalizeFindings(findings),

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: a small clear button with a larger hit area</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      label { display: block; }
+      .field { position: relative; display: inline-block; }
+      .field input {
+        width: 280px; height: 40px; box-sizing: border-box; padding: 0 40px 0 8px;
+        border: 1px solid #1a1a1a; border-radius: 4px; font: inherit;
+      }
+      /* Correct pattern (#207 item 3): the clear button draws a 16px icon inside the search field,
+         but its ::after takes clicks over 28 x 28 CSS px. Its own box fails the 2.5.8 spacing test
+         (the field is right there); the area that takes the click passes the size test. */
+      .field .clear {
+        position: absolute; right: 12px; top: 12px; width: 16px; height: 16px; padding: 0;
+        border: 0; background: none; color: #1a1a1a;
+      }
+      .field .clear::after { content: ''; position: absolute; inset: -6px; }
+      .field .clear svg { display: block; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Search the help centre</h1>
+      <label for="q">Search</label>
+      <div class="field">
+        <input id="q" type="search" value="returns" />
+        <button id="clear-search" class="clear" type="button" aria-label="Clear search"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 3 L13 13 M13 3 L3 13" stroke="#1a1a1a" stroke-width="2" /></svg></button>
+      </div>
+    </main>
+  </body>
+</html>

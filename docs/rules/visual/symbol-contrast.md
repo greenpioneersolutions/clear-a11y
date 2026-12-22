@@ -18,7 +18,7 @@ An element that shows only symbols, such as an arrow link (`→`), a check mark 
 
 WCAG defines text as characters "expressing something in human language". The Understanding documents for [SC 1.4.3](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) and [SC 1.4.11](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) both say that text characters used as symbols, for their visual appearance rather than to express something in human language, fall under the definition of non-text content. Their example is a close button "X" and a ">" arrow: "they count as non-text characters/symbols". So SC 1.4.3 doesn't apply to them, and SC 1.4.11 asks for 3:1 when the symbol is needed to understand the content or use the control.
 
-axe-core leaves these elements open ("Element content contains only non-text characters"), and `static/color-contrast` asks a `needs-review` question for each. This rule settles that question with a measurement.
+axe-core leaves these elements open ("Element content contains only non-text characters"), and `static/color-contrast` asks a `needs-review` question for each. This rule settles that question with a measurement: a symbol that reaches 3:1 drops the question, and a symbol under 3:1 is reported once, as this rule's finding, with axe's question folded in (`evidence.data.alsoReportedBy`, [ADR 0005](../../adr/0005-overlapping-rules.md)).
 
 ## Who it affects
 

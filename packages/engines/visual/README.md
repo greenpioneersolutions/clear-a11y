@@ -23,38 +23,38 @@ The engine changes the viewport, injects styles and moves the mouse, so it keeps
 
 ## Rules
 
-| Rule                                   | WCAG          | Tier                                    | Measures                                                               |
-| -------------------------------------- | ------------- | --------------------------------------- | ---------------------------------------------------------------------- |
-| `visual/reflow-horizontal-scroll`      | 1.4.10        | violation                               | Page scrolls sideways at 320 × 256 CSS px; reports root causes         |
-| `visual/reflow-two-dimensional`        | 1.4.10        | needs-review                            | Sideways-scrolling regions that aren't tables, code, maps, media       |
-| `visual/reflow-clipped`                | 1.4.10        | violation / needs-review (truncation)   | Text cut off by fixed-size boxes at 320 CSS px wide                    |
-| `visual/reflow-content-lost`           | 1.4.10        | likely / needs-review                   | Links, buttons and fields gone at 320 px with nothing leading there    |
-| `visual/reflow-fixed-cut-off`          | 1.4.10        | violation                               | Fixed banners, panels and dialogs whose content runs past the edge     |
-| `visual/reflow-fixed-too-tall`         | 1.4.10        | violation / needs-review (scrolls)      | Fixed dialogs and banners taller than 256 px with content out of reach |
-| `visual/reflow-vertical-text`          | 1.4.10        | violation / needs-review (block)        | Vertical writing that scrolls down at 256 px tall, or widens the page  |
-| `visual/reflow-sticky-bars`            | 1.4.10        | needs-review                            | Fixed or sticky bars covering over half of a 320 × 256 screen          |
-| `visual/text-resize-clipped`           | 1.4.4         | violation (zoom) / likely (text-only)   | Text cut off at the 200% zoom layouts or with the text size doubled    |
-| `visual/text-not-resizable`            | 1.4.4         | violation / needs-review                | Text that doesn't grow with zoom or text size (F94, `vw` text)         |
-| `visual/control-text-not-resized`      | 1.4.4         | likely                                  | Form control text fixed in px/pt while the page text grows (F80)       |
-| `visual/text-spacing-clipped`          | 1.4.12        | violation / needs-review / likely       | Text cut off or overlapping with the WCAG text-spacing overrides       |
-| `visual/text-spacing-inline-important` | 1.4.12        | likely                                  | Spacing below the minimums locked by an inline `!important`            |
-| `visual/text-overlap`                  | 1.4.4, 1.4.10 | likely                                  | Text running into other text or controls after resize or reflow        |
-| `visual/resize-content-lost`           | 1.4.4         | needs-review                            | Links or controls gone at 200% zoom with nothing in their place        |
-| `visual/zoom-shortcut-blocked`         | 1.4.4         | needs-review                            | A script cancels Ctrl/Cmd + "+" or Ctrl + wheel for the whole page     |
-| `visual/contrast-over-background`      | 1.4.3         | violation (median) / likely (worst 10%) | Real-pixel contrast of text over images, gradients, overlaps           |
-| `visual/placeholder-contrast`          | 1.4.3         | violation (median) / likely (worst 10%) | Real-pixel contrast of form field placeholders (any background)        |
-| `visual/generated-text-contrast`       | 1.4.3         | violation (median) / likely (worst 10%) | Real-pixel contrast of words added with `::before` / `::after`         |
-| `visual/non-text-contrast`             | 1.4.11        | likely                                  | Border, fill and icon contrast of fields, icon buttons, custom toggles |
-| `visual/state-change-contrast`         | 1.4.11        | likely                                  | Checked state or slider value of native custom controls under 3:1      |
-| `visual/symbol-contrast`               | 1.4.11        | likely / needs-review                   | Real-pixel contrast of content that is only symbols (→, ✓, ×), 3:1     |
-| `visual/link-color-only`               | 1.4.1         | violation (under 3:1) / needs-review    | Links in text set apart from the text by color alone                   |
-| `visual/target-size`                   | 2.5.8         | violation                               | Targets under 24 × 24 CSS px failing the 24px circle test              |
-| `visual/hover-content-not-dismissible` | 1.4.13        | violation / likely (nothing on screen)  | Covering hover/focus content that Escape doesn't close                 |
-| `visual/hover-content-not-hoverable`   | 1.4.13        | violation (no gap) / likely             | Hover content that vanishes when the pointer moves onto it             |
-| `visual/hover-content-not-persistent`  | 1.4.13        | likely / needs-review (live message)    | Hover/focus content that hides itself (controlled clock, 10 s)         |
-| `visual/motion-without-pause`          | 2.2.2         | likely / needs-review                   | Content moving or updating for 5+ s with no working pause control      |
-| `visual/animated-image-without-pause`  | 2.2.2         | likely / needs-review                   | Animated GIF/APNG/WebP looping or playing 5+ s with no pause control   |
-| `visual/orientation-locked`            | 1.3.4         | violation (rotate message) / likely     | Content hidden or turned in portrait or landscape                      |
+| Rule                                   | WCAG          | Tier                                    | Measures                                                                        |
+| -------------------------------------- | ------------- | --------------------------------------- | ------------------------------------------------------------------------------- |
+| `visual/reflow-horizontal-scroll`      | 1.4.10        | violation                               | Page scrolls sideways at 320 × 256 CSS px; reports root causes                  |
+| `visual/reflow-two-dimensional`        | 1.4.10        | needs-review                            | Sideways-scrolling regions that aren't tables, code, maps, media                |
+| `visual/reflow-clipped`                | 1.4.10        | violation / needs-review (truncation)   | Text cut off by fixed-size boxes at 320 CSS px wide                             |
+| `visual/reflow-content-lost`           | 1.4.10        | likely / needs-review                   | Links, buttons and fields gone at 320 px with nothing leading there             |
+| `visual/reflow-fixed-cut-off`          | 1.4.10        | violation                               | Fixed banners, panels and dialogs whose content runs past the edge              |
+| `visual/reflow-fixed-too-tall`         | 1.4.10        | violation / needs-review (scrolls)      | Fixed dialogs and banners taller than 256 px with content out of reach          |
+| `visual/reflow-vertical-text`          | 1.4.10        | violation / needs-review (block)        | Vertical writing that scrolls down at 256 px tall, or widens the page           |
+| `visual/reflow-sticky-bars`            | 1.4.10        | needs-review                            | Fixed or sticky bars covering over half of a 320 × 256 screen                   |
+| `visual/text-resize-clipped`           | 1.4.4         | violation (zoom) / likely (text-only)   | Text cut off at the 200% zoom layouts or with the text size doubled             |
+| `visual/text-not-resizable`            | 1.4.4         | violation / needs-review                | Text that doesn't grow with zoom or text size (F94, `vw` text)                  |
+| `visual/control-text-not-resized`      | 1.4.4         | likely                                  | Form control text fixed in px/pt while the page text grows (F80)                |
+| `visual/text-spacing-clipped`          | 1.4.12        | violation / needs-review / likely       | Text cut off or overlapping with the WCAG text-spacing overrides                |
+| `visual/text-spacing-inline-important` | 1.4.12        | likely                                  | Spacing below the minimums locked by an inline `!important`                     |
+| `visual/text-overlap`                  | 1.4.4, 1.4.10 | likely                                  | Text running into other text or controls after resize or reflow                 |
+| `visual/resize-content-lost`           | 1.4.4         | needs-review                            | Links or controls gone at 200% zoom with nothing in their place                 |
+| `visual/zoom-shortcut-blocked`         | 1.4.4         | needs-review                            | A script cancels Ctrl/Cmd + "+" or Ctrl + wheel for the whole page              |
+| `visual/contrast-over-background`      | 1.4.3         | violation (median) / likely (worst 10%) | Real-pixel contrast of text over images, gradients, overlaps                    |
+| `visual/placeholder-contrast`          | 1.4.3         | violation (median) / likely (worst 10%) | Real-pixel contrast of form field placeholders (any background)                 |
+| `visual/generated-text-contrast`       | 1.4.3         | violation (median) / likely (worst 10%) | Real-pixel contrast of words added with `::before` / `::after`                  |
+| `visual/non-text-contrast`             | 1.4.11        | likely                                  | Border, fill and icon contrast of fields, icon buttons, custom toggles          |
+| `visual/state-change-contrast`         | 1.4.11        | likely                                  | Checked state or slider value of native custom controls under 3:1               |
+| `visual/symbol-contrast`               | 1.4.11        | likely / needs-review                   | Real-pixel contrast of content that is only symbols (→, ✓, ×), 3:1              |
+| `visual/link-color-only`               | 1.4.1         | violation (under 3:1) / needs-review    | Links in text set apart from the text by color alone                            |
+| `visual/target-size`                   | 2.5.8         | violation / needs-review                | Targets whose click area is under 24 × 24 CSS px and fails the 24px circle test |
+| `visual/hover-content-not-dismissible` | 1.4.13        | violation / likely (nothing on screen)  | Covering hover/focus content that Escape doesn't close                          |
+| `visual/hover-content-not-hoverable`   | 1.4.13        | violation (no gap) / likely             | Hover content that vanishes when the pointer moves onto it                      |
+| `visual/hover-content-not-persistent`  | 1.4.13        | likely / needs-review (live message)    | Hover/focus content that hides itself (controlled clock, 10 s)                  |
+| `visual/motion-without-pause`          | 2.2.2         | likely / needs-review                   | Content moving or updating for 5+ s with no working pause control               |
+| `visual/animated-image-without-pause`  | 2.2.2         | likely / needs-review                   | Animated GIF/APNG/WebP looping or playing 5+ s with no pause control            |
+| `visual/orientation-locked`            | 1.3.4         | violation (rotate message) / likely     | Content hidden or turned in portrait or landscape                               |
 
 Each rule has a page in [`docs/rules/visual/`](../../../docs/rules/visual/) with the measurement method and its limits. Plain solid-color text contrast is left to axe-core in `@clear-a11y/engine-static`, so findings are never duplicated. Content that is only symbols is the exception: axe-core leaves it open ("only non-text characters"), so it is measured on any background against SC 1.4.11's 3:1, and a pass settles axe's question. Text axe-core doesn't check is measured on any background too: placeholders, words added with `::before`/`::after`, and gradient text (`background-clip: text`, measured from the gradient that fills each glyph pixel). Candidates are measured one per color pair first, then in kind order (text axe asks about, text no scanner measures, symbols), and identical placeholders, generated text and symbols on the same solid CSS background are measured once (`src/lib/contrast-plan.ts`). Past `maxContrastCandidates` the pass goes on to four times that number within a quarter of the time left (at most 20 s). Each contrast finding's fix names the nearest passing color of the same hue (`suggestTextColor`) and the CSS rule, file line and custom property that set the color (`colorSource`, CDP `CSS.getMatchedStylesForNode`). Text the pass can't measure (outlined text, a fill over a clipped background, a color it can't read) and candidates left over after the cap mark the page view incomplete (ADR 0026) instead of passing silently.
 
@@ -94,12 +94,13 @@ Options live under `visual` in the Clear A11Y config. All are optional.
     "maxNonTextCandidates": 40,
     "maxHoverTriggers": 6,
     "hoverPersistMs": 10000,
-    "targetSizeEquivalent": ["#pager-compact a"]
+    "targetSizeEquivalent": ["#pager-compact a"],
+    "targetSizeNarrow": false
   }
 }
 ```
 
-`targetSizeEquivalent` lists small targets that have a large-enough equivalent elsewhere on the page; their target-size findings become `needs-review`. Slow checks (contrast, non-text contrast, hover) stop early when the engine's time budget (80% of `timeoutMs`, at least 5 seconds) is nearly used up. The engine then reports the page view as cut short, and the scan result lists it in `incompletePages`, so findings missing there don't count as fixed (ADR 0026).
+`targetSizeEquivalent` lists small targets that have a large-enough equivalent elsewhere on the page; their target-size findings become `needs-review` (a link to the same address as a large target is found on its own). `targetSizeNarrow` measures targets again at a phone width (375 × 812); it is off by default until its cost is benchmarked. Target size is measured by the area that takes the click (`::before`/`::after` hit areas, labels of checkboxes and radios), plain links and buttons at the browser's default size are `needs-review`, and the rule settles axe's `target-size` on the same target (ADR 0034). Slow checks (contrast, non-text contrast, hover) stop early when the engine's time budget (80% of `timeoutMs`, at least 5 seconds) is nearly used up. The engine then reports the page view as cut short, and the scan result lists it in `incompletePages`, so findings missing there don't count as fixed (ADR 0026).
 
 The pure measurement helpers are exported for reuse and testing: `contrastRatio`, `relativeLuminance`, `isLargeText`, `failsSpacing`, `overlappingPairs`, `newlyClipped`, `effectiveGrowth`, `zoomLayouts`, `glyphContrast`, `decodePng`, `readImageAnimation`, `pointerPath`, `gapBetween`, `pickTriggers`, `coverConfirmed`, `installHoverClock` and more.
 
