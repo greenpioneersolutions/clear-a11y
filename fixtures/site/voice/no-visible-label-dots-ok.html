@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: carousel and pager dots named by number</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .carousel { max-width: 26rem; }
+      .track { box-sizing: border-box; border: 2px solid #767676; padding: 16px; }
+      .slide h2 { margin: 0 0 8px; }
+      /* Dots 24x24 CSS px, 12px apart, so each has room to be touched (2.5.8). */
+      .dots { display: flex; flex-wrap: wrap; gap: 12px; list-style: none; margin: 12px 0 0; padding: 0; }
+      .dot {
+        display: inline-block; box-sizing: border-box; width: 24px; height: 24px; padding: 0;
+        border: 2px solid #1a1a1a; border-radius: 50%; background: #fff; cursor: pointer;
+      }
+      /* The current dot is filled dark: a lightness change far above 3:1, not a hue change. */
+      .dot[aria-current] { background: #1a1a1a; border-width: 4px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Featured trips</h1>
+      <!-- Correct pattern: a row of carousel dots whose names differ only by a number. A voice
+           control user says "click show trip 2" (the names are predictable) or "show numbers";
+           no dot needs its own question. -->
+      <section class="carousel" aria-label="Featured trips">
+        <div class="track" id="trips" aria-live="polite">
+          <div class="slide"><h2>Lake district walks</h2><p>Five days on quiet paths between the lakes.</p></div>
+          <div class="slide" hidden><h2>Coast to coast</h2><p>Two weeks from the Irish Sea to the North Sea.</p></div>
+          <div class="slide" hidden><h2>Highland glens</h2><p>Bothies, rivers and long summer evenings.</p></div>
+          <div class="slide" hidden><h2>Island hopping</h2><p>Ferries and short walks on the western isles.</p></div>
+        </div>
+        <div class="dots">
+          <button class="dot" type="button" aria-label="Show trip 1" aria-current="true"></button>
+          <button class="dot" type="button" aria-label="Show trip 2"></button>
+          <button class="dot" type="button" aria-label="Show trip 3"></button>
+          <button class="dot" type="button" aria-label="Show trip 4"></button>
+        </div>
+      </section>
+      <h2>Walker reviews</h2>
+      <p>"The paths were quiet and the views were worth every climb."</p>
+      <!-- Correct pattern: pager dots as links in a list, named "Reviews page 1", "Reviews page 2"... -->
+      <nav aria-label="Review pages">
+        <ul class="dots">
+          <li><a class="dot" href="?page=1" aria-label="Reviews page 1" aria-current="page"></a></li>
+          <li><a class="dot" href="?page=2" aria-label="Reviews page 2"></a></li>
+          <li><a class="dot" href="?page=3" aria-label="Reviews page 3"></a></li>
+        </ul>
+      </nav>
+    </main>
+    <script>
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const dots = Array.from(document.querySelectorAll('button.dot'));
+      dots.forEach((dot, i) =>
+        dot.addEventListener('click', () => {
+          slides.forEach((s, n) => (s.hidden = n !== i));
+          dots.forEach((d, n) => (n === i ? d.setAttribute('aria-current', 'true') : d.removeAttribute('aria-current')));
+        }),
+      );
+    </script>
+  </body>
+</html>

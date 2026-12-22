@@ -1,0 +1,6 @@
+{
+  "page": "voice/no-visible-label-dots-ok.html",
+  "title": "Correct pattern: carousel and pager dots named by number",
+  "correctPattern": true,
+  "issues": []
+}
