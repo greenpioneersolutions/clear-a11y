@@ -107,6 +107,7 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/skip-link-broken-translated-ok.html',
       'keyboard/skip-link-missing-main-after-nav-ok.html',
       'keyboard/skip-link-missing-toggle-ok.html',
+      'keyboard/skip-link-missing-toggle-between-ok.html',
       'keyboard/skip-link-missing-content-first-ok.html',
       'keyboard/skip-link-missing-hamburger-ok.html',
       'keyboard/context-change-on-focus-ok.html',
@@ -1170,6 +1171,21 @@ describe('engine-keyboard (integration)', () => {
     it('presses a button that hides the menu and records the pass it verified (SCR28)', async () => {
       const { findings, passes } = await scanWithPasses(
         'keyboard/skip-link-missing-toggle-ok.html',
+      );
+      expect(summary(findings)).toEqual([]);
+      expect(passes).toEqual([
+        expect.objectContaining({ ruleId: 'keyboard/skip-link-missing', selector: 'html' }),
+      ]);
+      expect(passes[0]?.evidence?.data).toMatchObject({
+        mechanism: 'toggle',
+        toggle: '#menu-toggle',
+        collapsedStops: 7,
+      });
+    });
+
+    it('steps over another button between the hide-menu button and the menu (ACT 3e12e1)', async () => {
+      const { findings, passes } = await scanWithPasses(
+        'keyboard/skip-link-missing-toggle-between-ok.html',
       );
       expect(summary(findings)).toEqual([]);
       expect(passes).toEqual([

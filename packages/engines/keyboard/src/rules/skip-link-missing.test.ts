@@ -183,6 +183,14 @@ describe('isBlockToggleCandidate', () => {
     expect(isBlockToggleCandidate({ ...base, name: 'Collapse navigation' })).toBe(true);
   });
 
+  it('takes a control that toggles the repeated content (ACT 3e12e1 passed examples 2 and 4)', () => {
+    expect(isBlockToggleCandidate({ ...base, name: 'Toggle repeated content' })).toBe(true);
+    expect(isBlockToggleCandidate({ ...base, name: 'Hide repeated blocks' })).toBe(true);
+    // Content that isn't the repeated block is not what SCR28 hides.
+    expect(isBlockToggleCandidate({ ...base, name: 'Toggle extra content' })).toBe(false);
+    expect(isBlockToggleCandidate({ ...base, name: 'Hide content' })).toBe(false);
+  });
+
   it('takes an expanded control that names a menu, or one that controls the block', () => {
     expect(isBlockToggleCandidate({ ...base, name: 'Menu', expanded: 'true' })).toBe(true);
     expect(isBlockToggleCandidate({ ...base, name: '☰', controlsBlock: true })).toBe(true);

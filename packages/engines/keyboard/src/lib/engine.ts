@@ -142,6 +142,7 @@ import {
   type TabPresses,
 } from '../rules/skip-link-missing.js';
 import { isContentSkip, pointsAtContent } from '../rules/skip-phrases.js';
+import { toggledBlock } from './block-toggle.js';
 import { compositeMove } from './composite.js';
 import {
   readFocusMovers,
@@ -2454,9 +2455,10 @@ async function reportLateSkip(
 }
 
 /**
- * A control among the first three stops that may hide the navigation block right after it
- * (`isBlockToggleCandidate`), with the stops it should take out of the Tab order. Null when there
- * is none.
+ * A control among the first three stops that may hide the navigation block after it
+ * (`isBlockToggleCandidate`), with the stops it should take out of the Tab order. The block starts
+ * right after the control or past a few unrelated controls packed in beside it (`toggledBlock`).
+ * Null when there is none.
  */
 async function findBlockToggle(
   page: Page,
@@ -2465,9 +2467,9 @@ async function findBlockToggle(
 ): Promise<{ toggle: string; block: string[] } | null> {
   for (let t = 0; t < Math.min(HOP_WINDOW, ahead.length - 1); t++) {
     const selector = ahead[t] as string;
-    const length = leadingBlockLength(facts.slice(t + 1));
-    if (length === 0) continue;
-    const block = ahead.slice(t + 1, t + 1 + length);
+    const found = toggledBlock(facts, t);
+    if (!found) continue;
+    const block = ahead.slice(found.start, found.start + found.length);
     const toggle = await page.evaluate(toggleFacts, [selector, block] as [string, string[]]);
     if (!toggle || !isBlockToggleCandidate(toggle)) continue;
     if (!(await page.evaluate(safeToPress, selector))) continue;

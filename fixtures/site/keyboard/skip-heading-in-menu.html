@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop home: the only heading is in the menu</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 16px; }
+      nav ul { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; }
+      .menu-title { font-size: 16px; margin: 8px 0 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Seeded barrier: eight header and menu links come before the content, with no skip link and
+         no main landmark. The page's only heading, "Shop by category", is inside the menu, so it
+         sits after the start of the block, but jumping to it lands in front of the same links,
+         not in the content. Heading navigation is no way past the menu (2.4.1, needs review). -->
+    <header id="site-header">
+      <a href="#home">Trail Shop</a>
+      <nav id="site-nav" aria-label="Main">
+        <h2 class="menu-title">Shop by category</h2>
+        <ul>
+          <li><a href="#shoes">Shoes</a></li>
+          <li><a href="#clothing">Clothing</a></li>
+          <li><a href="#accessories">Accessories</a></li>
+          <li><a href="#sale">Sale</a></li>
+          <li><a href="#stores">Stores</a></li>
+          <li><a href="#blog">Blog</a></li>
+          <li><a href="#help">Help</a></li>
+        </ul>
+      </nav>
+    </header>
+    <div class="content">
+      <p>New this week: the <a href="#trail">Trail running shoe</a>, 120 euros.</p>
+    </div>
+  </body>
+</html>

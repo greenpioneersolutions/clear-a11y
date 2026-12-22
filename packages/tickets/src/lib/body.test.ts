@@ -152,6 +152,45 @@ describe('ticket body', () => {
     expect(toPlainText(other!.doc)).not.toContain('Virtual screen reader:');
   });
 
+  it('shows what a real screen reader said when it confirmed a finding, apart from the virtual reading', () => {
+    // A virtual screen reader finding confirmed by NVDA (engine-at confirmFindings, ADR 0015, #398).
+    const confirmed = finding({
+      ruleId: 'at/reading-order',
+      engine: 'engine-at',
+      evidence: {
+        announcement: 'Step 3: Post it / Step 1: Pack it',
+        data: {
+          source: 'virtual-screen-reader',
+          confirmedBy: 'nvda',
+          confirmedSpeech: 'Step 3: Post it\nStep 1: Pack it',
+        },
+      },
+    });
+    const [ticket] = buildTickets(inputOf([confirmed]), {
+      config: config(),
+      reportPath: 'report.json',
+      attachScreenshots: false,
+    });
+    const md = toMarkdown(ticket!.doc, keyMarker(ticket!.key));
+    expect(md).toContain('**What NVDA said:**');
+    expect(md).toContain('```\nStep 3: Post it\nStep 1: Pack it\n```');
+    expect(md).toContain('**Announcement:**');
+    // Shown once, as its own block, not again in the measurements.
+    expect(md).not.toContain('"confirmedSpeech"');
+    expect(md).toContain('"confirmedBy": "nvda"');
+
+    // An unknown reader's words are not presented as a real screen reader's.
+    const unknown = finding({
+      evidence: { data: { confirmedBy: 'jaws', confirmedSpeech: 'Pay' } },
+    });
+    const [other] = buildTickets(inputOf([unknown]), {
+      config: config(),
+      reportPath: 'report.json',
+      attachScreenshots: false,
+    });
+    expect(toPlainText(other!.doc)).not.toContain('What JAWS said');
+  });
+
   it("never names the tester in any tracker's body: GitHub, Jira, Azure DevOps or CSV", () => {
     // A logged issue as guided review stores it (`createManualFinding`, #182), alone and grouped.
     const tester = 'Robin Quist-Tester';

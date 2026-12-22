@@ -109,6 +109,9 @@ function screenReaderRows(f: Finding, options: { axTree: boolean }): [string, st
       'Screen reader',
       `<div class="speech"><p class="sr-note">${escapeHtml(view.note)}</p>` +
         (view.confirmed ? `<p>${escapeHtml(view.confirmed)}</p>` : '') +
+        (view.confirmedSpeechLabel
+          ? labelledList(escapeHtml(view.confirmedSpeechLabel), view.confirmedSpeech, 'lines')
+          : '') +
         `${said}</div>`,
     ]);
   if (view.axTree)

@@ -188,6 +188,11 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
         <summary class="speech-sum">Screen reader</summary>
         <p class="ctx-note speech-note"></p>
         <p class="speech-confirmed" hidden></p>
+        <div class="speech-real" hidden>
+          <p class="speech-h" id="cr-speech-real"></p>
+          <ol class="ctx-list speech-real-lines" aria-labelledby="cr-speech-real"></ol>
+          <p class="ctx-note speech-real-lines-more" hidden></p>
+        </div>
         <div class="speech-said" hidden>
           <p class="speech-h" id="cr-speech-said">What it says:</p>
           <ol class="ctx-list speech-lines" aria-labelledby="cr-speech-said"></ol>
@@ -486,6 +491,10 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
       confirmed.textContent = s?.confirmed ?? '';
     }
     const kept = "in the finding's evidence";
+    // What the real screen reader said (ADR 0015, #398): its own list, apart from the virtual one.
+    text('#cr-speech-real', s?.confirmedSpeechLabel ? `${s.confirmedSpeechLabel}:` : '');
+    const real = s?.confirmedSpeechLabel ? s.confirmedSpeech : undefined;
+    showPart('.speech-real', fillList('.speech-real-lines', real, `lines, ${kept}`));
     showPart('.speech-said', fillList('.speech-lines', s?.speech, `lines, ${kept}`));
     const read = fillList('.speech-read', s?.order?.read, `items, ${kept}`);
     const shown = fillList('.speech-shown', s?.order?.shown, `items, ${kept}`);

@@ -12,8 +12,8 @@ import { MANUAL_RULE_ID } from './manual.js';
  * overlay and the audit report. Built only from evidence the finding already carries: the
  * announcement text (`evidence.announcement`), the accessibility-tree snippet (`evidence.axTree`)
  * and what engine-at's virtual screen reader wrote in `evidence.data` (the order it read things
- * in, the landmarks it listed, and `confirmedBy` when the opt-in real screen reader said the same,
- * ADR 0015). Nothing is run again. Display only: nothing here creates, changes or clears a finding.
+ * in, the landmarks it listed, and `confirmedBy` and `confirmedSpeech` when the opt-in real screen
+ * reader said the same, ADR 0015). Nothing is run again. Display only: nothing here creates, changes or clears a finding.
  */
 
 /** `evidence.data.source` of findings from engine-at's virtual screen reader. */
@@ -56,6 +56,14 @@ export interface ScreenReaderView {
   confirmedBy?: string;
   /** The sentence that says so, when `confirmedBy` is set. */
   confirmed?: string;
+  /**
+   * What the real screen reader said when it confirmed the finding (`evidence.data.confirmedSpeech`,
+   * #398): the phrases that held the matched words, one per line. Only with `confirmedBy`, and kept
+   * apart from `speech`, which is the virtual screen reader's.
+   */
+  confirmedSpeech?: CappedList;
+  /** The label for `confirmedSpeech`, naming the reader ("What VoiceOver said"). */
+  confirmedSpeechLabel?: string;
   /** The accessibility-tree snippet, clipped. */
   axTree?: string;
 }
@@ -130,6 +138,7 @@ export function screenReaderView(
     virtual && typeof reader === 'string' && Object.hasOwn(REAL_READERS, reader)
       ? REAL_READERS[reader]
       : undefined;
+  const realSpeech = confirmedBy ? confirmedSpeechLines(data['confirmedSpeech']) : undefined;
   const hasSpeech = speech.items.length > 0;
   const order = read && shown ? { read, shown } : undefined;
   if (!hasSpeech && !order && !landmarks && !axTree) return undefined;
@@ -147,8 +156,27 @@ export function screenReaderView(
     ...(order ? { order } : {}),
     ...(landmarks ? { landmarks } : {}),
     ...(confirmedBy ? { confirmedBy, confirmed: confirmedSentence(confirmedBy) } : {}),
+    ...(confirmedBy && realSpeech
+      ? { confirmedSpeech: realSpeech, confirmedSpeechLabel: `What ${confirmedBy} said` }
+      : {}),
     ...(axTree ? { axTree } : {}),
   };
+}
+
+/**
+ * The real screen reader's phrases (`evidence.data.confirmedSpeech`, one per line) as lines, clipped
+ * as a logged issue's virtual reading is (`MAX_ANNOUNCEMENT_LINES` lines, `MAX_ANNOUNCEMENT_CHARS`
+ * characters). Undefined when it is not a string or holds no text. Pure.
+ */
+export function confirmedSpeechLines(value: unknown): CappedList | undefined {
+  if (typeof value !== 'string') return undefined;
+  const clipped = clipAxSnapshot(
+    value.slice(0, MAX_ANNOUNCEMENT),
+    MAX_ANNOUNCEMENT_LINES,
+    MAX_ANNOUNCEMENT_CHARS,
+  );
+  const lines = speechLines(clipped, false);
+  return lines.items.length ? lines : undefined;
 }
 
 /** "VoiceOver said the same words ...": the sentence for a confirmed virtual finding. Pure. */

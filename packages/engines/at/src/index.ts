@@ -25,7 +25,15 @@ export {
   readAloud,
   type ScreenReaderAdapter,
 } from './lib/guidepup.js';
-export { confirmFindings, expectedSpeech, spokenInOrder } from './lib/confirm.js';
+export {
+  confirmFindings,
+  confirmedSpeech,
+  expectedSpeech,
+  matchSpoken,
+  spokenInOrder,
+  MAX_CONFIRMED_SPEECH_CHARS,
+  MAX_CONFIRMED_SPEECH_LINES,
+} from './lib/confirm.js';
 export {
   loadLanguageSwitchPicker,
   switcherTarget,

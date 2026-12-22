@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/skip-heading-in-menu.html",
+  "title": "Shop home: the only heading is in the menu",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/skip-heading-in-menu#1",
+      "wcag": ["2.4.1"],
+      "selector": "#site-header | #site-nav",
+      "layer": "keyboard",
+      "description": "Eight header and menu links come before the content, with no skip link and no main landmark. The only heading after the start of the block is inside the menu, so jumping by heading lands in front of the same links.",
+      "ruleId": "keyboard/skip-link-missing"
+    }
+  ]
+}
