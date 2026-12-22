@@ -167,7 +167,7 @@ Finding histories are worked out from the stored runs whenever you ask for them,
 
 ### Upgrading
 
-- **Upgrade the server before the clients.** Current clients send version 2 events, which older servers refuse.
+- **Upgrade the server before the clients.** Current clients send version 2 events, which older servers refuse. Servers from before `coverage.unchecked` ([ADR 0026](adr/0026-run-analytics-v2.md), Amendment 2) also refuse the events that carry it (runs where a rule had too little text to judge a page). The first start of a newer server adds an `unchecked` column to the analytics database; runs stored before it keep working.
 - **The database migrates itself.** The first start of a new server adds the new columns to an existing `analytics.db` and rewrites stored timestamps to UTC. Back up `analytics.db` before you upgrade. Runs stored before the upgrade count as `partial` CLI runs, so they never mark a finding fixed on their own.
 - **Body size.** Clients keep each event under 95 000 bytes, below the default `CLEAR_A11Y_MAX_BODY_BYTES` of 100 000. If you lower that limit, large events are refused.
 

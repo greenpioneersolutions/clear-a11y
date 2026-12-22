@@ -21,6 +21,11 @@ export const RUN_EVENT_V1_SCHEMA_VERSION = 1 as const;
 export const RUN_EVENT_MAX_FINDINGS = 1000;
 /** Cap on page hashes in `coverage.pages` (32 hex characters each). */
 export const RUN_EVENT_MAX_PAGES = 1000;
+/**
+ * Cap on `coverage.unchecked` entries (rule and page pairs a rule had too little to judge, ADR 0026
+ * Amendment 2). A run with more falls back to `partial` without those page views' hashes.
+ */
+export const RUN_EVENT_MAX_UNCHECKED = 1000;
 /** Cap on ids in `retest.fixed`. */
 export const RUN_EVENT_MAX_FIXED_IDS = 1000;
 /** Builders keep a serialized event under this size (the server's default body limit is 100 000). */
@@ -160,6 +165,19 @@ const RunEventFindingV2Schema = RunEventFindingSchema.extend({
   page: z.number().int().nonnegative().optional(),
 });
 
+/**
+ * A rule that finished but couldn't judge a page view (an `incompletePages` entry whose reason is
+ * not a gap, such as `too-little-text`; ADR 0026 Amendment 2). `page` is an index into
+ * `coverage.pages`; without it, the rule couldn't judge some page view of the run.
+ */
+export const RunEventUncheckedSchema = z.strictObject({
+  ruleId: z.string().regex(RULE_ID),
+  page: z.number().int().nonnegative().optional(),
+});
+export type RunEventUnchecked = z.infer<typeof RunEventUncheckedSchema>;
+
+const uncheckedKey = (u: RunEventUnchecked): string => `${u.ruleId} ${u.page ?? ''}`;
+
 const retestCounts = z.strictObject(
   Object.fromEntries(RETEST_STATUSES.map((s) => [s, count])) as Record<RetestStatus, typeof count>,
 );
@@ -187,6 +205,18 @@ const RunEventV2BaseSchema = z.strictObject({
       .max(OPT_IN_FAMILIES.length)
       .refine((list) => new Set(list).size === list.length, { message: 'duplicate family' })
       .optional(),
+    /**
+     * Rules that couldn't judge a page view (ADR 0026 Amendment 2): their findings missing from
+     * this run don't count as fixed there. Each rule and page at most once. Omitted when empty, so
+     * runs without such page views still reach servers that predate the field.
+     */
+    unchecked: z
+      .array(RunEventUncheckedSchema)
+      .max(RUN_EVENT_MAX_UNCHECKED)
+      .refine((list) => new Set(list.map(uncheckedKey)).size === list.length, {
+        message: 'duplicate rule and page',
+      })
+      .optional(),
   }),
   counts: CountsSchema,
   findings: z.array(RunEventFindingV2Schema).max(RUN_EVENT_MAX_FINDINGS),
@@ -206,7 +236,7 @@ const RunEventV2BaseSchema = z.strictObject({
     .optional(),
 });
 
-/** Every finding's page index must point into `coverage.pages`. */
+/** Every finding's and unchecked entry's page index must point into `coverage.pages`. */
 function checkPageIndexes(
   e: RunEventV1 | z.infer<typeof RunEventV2BaseSchema>,
   ctx: z.RefinementCtx,
@@ -218,6 +248,15 @@ function checkPageIndexes(
       ctx.addIssue({
         code: 'custom',
         path: ['findings', i, 'page'],
+        message: 'page index is outside coverage.pages',
+      });
+    }
+  });
+  e.coverage.unchecked?.forEach((u, i) => {
+    if (u.page !== undefined && u.page >= n) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['coverage', 'unchecked', i, 'page'],
         message: 'page index is outside coverage.pages',
       });
     }
