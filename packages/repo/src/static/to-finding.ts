@@ -38,7 +38,7 @@ export function toFinding(
   return createFinding({
     id: stableHash([ruleId, msg.file, selector, String(occurrence)].join('|')),
     ruleId,
-    wcag: [...entry.wcag],
+    wcag: [...(entry.wcagFor?.(ctx) ?? entry.wcag)],
     tier,
     confidence: CONFIDENCE[tier],
     engine: REPO_ESLINT_ENGINE,
@@ -62,7 +62,7 @@ export function toFinding(
       column: msg.column,
       ...(msg.component ? { component: msg.component } : {}),
     },
-    message: entry.message,
+    message: entry.messageFor?.(ctx) ?? entry.message,
     fix: entry.fixFor?.(ctx) ?? entry.fix,
     ...(tier === 'needs-review' ? { question: entry.question } : {}),
   });

@@ -308,6 +308,9 @@ describe('buildIndex', () => {
     expect(new URL(lintRuleDocUrl('vuejs-accessibility/alt-text') ?? '').hostname).toBe(
       'vue-a11y.github.io',
     );
+    expect(lintRuleDocUrl('svelte/a11y_autofocus')).toBe(
+      'https://svelte.dev/docs/svelte/compiler-warnings#a11y_autofocus',
+    );
     expect(lintRuleDocUrl('unknown')).toBeUndefined();
   });
 });

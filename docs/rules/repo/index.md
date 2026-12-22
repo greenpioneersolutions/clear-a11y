@@ -4,17 +4,21 @@ engine: repo-eslint
 
 # Repo rules (static source lint)
 
-The repo static layer lints a source repository's components with [eslint-plugin-jsx-a11y](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y) (React family), [eslint-plugin-vuejs-accessibility](https://github.com/vue-a11y/eslint-plugin-vuejs-accessibility) (Vue), our own React Native rules (repos that depend on `react-native`), our own input-purpose, page-language, context-change and images-of-text rules and, when you opt in, the Angular template accessibility rules. It runs under a fixed configuration and never runs code or config from the repo.
+The repo static layer lints a source repository's components with [eslint-plugin-jsx-a11y](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y) (React family), [eslint-plugin-vuejs-accessibility](https://github.com/vue-a11y/eslint-plugin-vuejs-accessibility) (Vue), the Svelte compiler's accessibility warnings (Svelte and SvelteKit, when `svelte` is installed next to Clear A11Y), our own React Native rules (repos that depend on `react-native`), our own input-purpose, page-language, context-change and images-of-text rules and, when you opt in, the Angular template accessibility rules. It runs under a fixed configuration and never runs code or config from the repo.
 
-Rule ids are `repo/<plugin>/<rule>`, for example `repo/jsx-a11y/alt-text`, `repo/vuejs-accessibility/form-control-has-label`, `repo/react-native/pressable-label`, `repo/input-purpose/autocomplete-missing` or `repo/angular-template/alt-text`. The engine is `repo-eslint`. Every finding has `source.file`, `source.line` and `source.column`.
+Rule ids are `repo/<plugin>/<rule>`, for example `repo/jsx-a11y/alt-text`, `repo/vuejs-accessibility/form-control-has-label`, `repo/svelte/a11y_missing_attribute`, `repo/react-native/pressable-label`, `repo/input-purpose/autocomplete-missing` or `repo/angular-template/alt-text`. The engine is `repo-eslint`. Every finding has `source.file`, `source.line` and `source.column`.
 
-| Lint result                                                                      | Clear A11Y tier                        | Confidence |
-| -------------------------------------------------------------------------------- | -------------------------------------- | ---------- |
-| Unambiguous in source (literal DOM element, no spread props; see the table)      | `violation`                            | 0.95       |
-| Default                                                                          | `likely`                               | 0.7        |
-| Context-dependent (`no-autofocus`, `img-redundant-alt`, `anchor-ambiguous-text`) | `needs-review`, with a yes/no question | 0.5        |
+| Lint result                                                                                                                  | Clear A11Y tier                        | Confidence |
+| ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ---------- |
+| Unambiguous in source (literal DOM element, no spread props; see the table)                                                  | `violation`                            | 0.95       |
+| Default                                                                                                                      | `likely`                               | 0.7        |
+| Context-dependent (`no-autofocus`, `img-redundant-alt`, `anchor-ambiguous-text`, Svelte's `a11y_autoplay` and `a11y_hidden`) | `needs-review`, with a yes/no question | 0.5        |
 
 The complete rule → WCAG mapping, the tier policy and the rules we deliberately don't run are in [Repo scanning](../../repo-scanning.md#rule-mapping). The machine-readable source of truth is `packages/repo/src/static/rule-map.ts`.
+
+## Svelte
+
+When a repo depends on `svelte` (or `@sveltejs/kit`) and `svelte` 4 or 5 is installed next to Clear A11Y (it is an optional peer dependency), `.svelte` files are linted with the Svelte compiler's own accessibility warnings, as `repo/svelte/<code>` with Svelte 5's code names (Svelte 4's are normalized to them). The compiler comes from Clear A11Y's own install, never from the scanned repo; `svelte.config.js` and `<!-- svelte-ignore -->` comments are ignored. Without `svelte` installed, the report notes that Svelte components were not linted. Mapping, tiers and limits: [Repo scanning: Svelte](../../repo-scanning.md#svelte).
 
 ## React Native
 

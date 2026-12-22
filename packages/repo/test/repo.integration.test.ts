@@ -18,7 +18,7 @@ const matches = (f: Finding, issue: Expected['issues'][number]) =>
   Math.abs(f.source.line - issue.line) <= 2 &&
   f.wcag.some((sc) => issue.wcag.includes(sc));
 
-describe.each(['react-sample', 'vue-sample'])('scanRepo(%s)', (name) => {
+describe.each(['react-sample', 'vue-sample', 'svelte-sample'])('scanRepo(%s)', (name) => {
   it('reports every seeded issue at its file and line, and nothing in correct files', async () => {
     const { result, notices, lintTruncated } = await scanRepo({
       path: repoDir(name),
@@ -194,6 +194,14 @@ describe('repo safety', () => {
     expect(result.findings.length).toBeGreaterThan(0);
     // The config file itself is only read as text and linted: no findings, no execution.
     expect(result.findings.some((f) => f.source?.file === 'eslint.config.js')).toBe(false);
+  });
+
+  it("never loads the scanned repo's svelte.config.js (it throws when executed)", async () => {
+    const g = globalThis as { __clearA11yLoadedRepoSvelteConfig?: boolean };
+    delete g.__clearA11yLoadedRepoSvelteConfig;
+    const { result } = await scanRepo({ path: repoDir('svelte-sample') });
+    expect(g.__clearA11yLoadedRepoSvelteConfig).toBeUndefined();
+    expect(result.findings.some((f) => f.ruleId.startsWith('repo/svelte/'))).toBe(true);
   });
 
   it('rejects include paths that leave the repo', async () => {
