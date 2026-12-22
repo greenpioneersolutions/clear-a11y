@@ -127,7 +127,7 @@ Page hashes are opt-in (`analytics.pageHashes`, with `analytics.pageHashSaltEnv`
 
 ## Amendment 1 (2026-12-21): too little text is listed apart from gaps
 
-- Status: Proposed
+- Status: Accepted (2026-12-22, accepted by the maintainer)
 
 ### Context
 
