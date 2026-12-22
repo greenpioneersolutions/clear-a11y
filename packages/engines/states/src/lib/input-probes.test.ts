@@ -1,5 +1,5 @@
 import type { Candidate } from './classify.js';
-import { inputStop, pickStateOpeners } from './input-probes.js';
+import { inputStop, pickStateOpeners, skipAfterFocus } from './input-probes.js';
 
 const candidate = (selector: string, reason: Candidate['reason']): Candidate => ({
   selector,
@@ -51,5 +51,34 @@ describe('inputStop', () => {
   it('reports the time budget before the cap', () => {
     expect(inputStop(300, 200, 25, 25)).toBe('time-budget');
     expect(inputStop(100, 200, 25, 25)).toBe('cap');
+  });
+});
+
+describe('skipAfterFocus', () => {
+  const seen = { gotFocus: true, focusKept: true, focusMovedTo: null };
+
+  it('probes a control that kept focus', () => {
+    expect(skipAfterFocus(seen)).toBeNull();
+  });
+
+  it('skips a control whose focus handler moved focus to another element (3.2.1, not 3.2.2)', () => {
+    expect(skipAfterFocus({ ...seen, focusKept: false, focusMovedTo: '#postcode' })).toBe(
+      'focus-moved',
+    );
+  });
+
+  it('skips a control that loses focus as soon as it gets it (F55)', () => {
+    expect(skipAfterFocus({ ...seen, focusKept: false })).toBe('focus-lost');
+  });
+
+  it('skips a control whose focus loaded the page (the recorder is gone)', () => {
+    expect(skipAfterFocus(null)).toBe('page-changed');
+  });
+
+  it('still probes a control that never took focus (a custom control changed with a click)', () => {
+    expect(skipAfterFocus({ gotFocus: false, focusKept: false, focusMovedTo: null })).toBeNull();
+    expect(
+      skipAfterFocus({ gotFocus: false, focusKept: false, focusMovedTo: '#other' }),
+    ).toBeNull();
   });
 });

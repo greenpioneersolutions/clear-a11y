@@ -51,3 +51,32 @@ export function inputStop(
   if (probed >= max) return 'cap';
   return null;
 }
+
+/** What the page showed right after the probe focused a control, before it changed anything. */
+export interface AfterFocus {
+  /** The control (or the element the probe focuses for it) received focus. */
+  gotFocus: boolean;
+  /** Focus is still on the control, inside it, or in its own popup or radio group. */
+  focusKept: boolean;
+  /** Another element on the page that has focus now, or null (focus went back to the page). */
+  focusMovedTo: string | null;
+}
+
+/** Why a control is skipped before it is changed. */
+export type FocusSkip = 'page-changed' | 'focus-moved' | 'focus-lost';
+
+/**
+ * Whether to skip a control because of what focusing it did, before any value changed. A focus
+ * handler that moves focus to another element (`focus-moved`), takes it away (`focus-lost`, F55)
+ * or loads the page (`page-changed`: the recorder is gone) changes the context on focus: that is
+ * SC 3.2.1, reported by engine-keyboard. The keys the probe would press then go somewhere else, so
+ * the value never really changes and whatever happens next can't be blamed on input (SC 3.2.2).
+ * A control that never took focus (a custom control nothing in which is focusable, changed with a
+ * click) is still probed. Submits, windows and modals that focusing caused are not a reason to
+ * skip: the probe clears them before the change, so only what the change does is recorded. Pure.
+ */
+export function skipAfterFocus(seen: AfterFocus | null): FocusSkip | null {
+  if (!seen) return 'page-changed';
+  if (!seen.gotFocus || seen.focusKept) return null;
+  return seen.focusMovedTo !== null ? 'focus-moved' : 'focus-lost';
+}

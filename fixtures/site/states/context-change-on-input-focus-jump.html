@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Garden chair: the size list jumps on focus, the sort list reloads the page</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      form { display: grid; gap: 12px; margin: 0 0 16px; }
+      label { display: block; font-weight: 600; }
+      input, select { font: inherit; padding: 8px; min-height: 44px; border: 1px solid #595959; width: 100%; box-sizing: border-box; }
+      button { font: inherit; padding: 8px 16px; min-height: 44px; justify-self: start; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Garden chair</h1>
+      <!-- Seeded barrier (SC 3.2.1, not 3.2.2): only one size is in stock, so the Size list's
+           focus handler moves focus straight on to Quantity. Focusing the list is what changes the
+           context; the list's value never changes, so nothing here is an input change. -->
+      <form id="buy" action="#">
+        <div>
+          <label for="size">Size</label>
+          <select id="size" name="size">
+            <option value="m" selected>Medium</option>
+            <option value="l">Large</option>
+          </select>
+        </div>
+        <div>
+          <label for="quantity">Quantity</label>
+          <input id="quantity" name="quantity" type="text" inputmode="numeric" value="1" />
+        </div>
+        <button type="submit">Add to basket</button>
+      </form>
+      <h2>Reviews</h2>
+      <!-- Seeded barrier (SC 3.2.2): choosing another order reloads the page straight away, with
+           no Sort button and no text that says so. -->
+      <form id="sort-form" action="#">
+        <div>
+          <label for="sort">Sort reviews by</label>
+          <select id="sort" name="sort">
+            <option value="newest" selected>Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="rating">Highest rating</option>
+          </select>
+        </div>
+      </form>
+      <ul>
+        <li>Comfortable, and it folds flat for the winter.</li>
+        <li>Sturdy frame, but the cushion is sold separately.</li>
+      </ul>
+    </main>
+    <script>
+      const quantity = document.getElementById('quantity');
+      document.getElementById('size').addEventListener('focus', () => quantity.focus());
+      document.getElementById('buy').addEventListener('submit', (e) => e.preventDefault());
+      document.getElementById('sort').addEventListener('change', (e) => {
+        window.location.href = 'context-change-on-input-focus-jump.html?sort=' + e.target.value;
+      });
+    </script>
+  </body>
+</html>

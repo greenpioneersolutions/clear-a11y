@@ -1,0 +1,23 @@
+{
+  "page": "states/context-change-on-input-focus-jump.html",
+  "title": "Garden chair: the size list jumps on focus, the sort list reloads the page",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/context-change-on-input-focus-jump#1",
+      "wcag": ["3.2.1"],
+      "selector": "#size",
+      "layer": "keyboard",
+      "description": "Tabbing onto the Size list moves focus straight to the Quantity field, although the user changed nothing. This is a change of context on focus, not on input.",
+      "ruleId": "keyboard/context-change-on-focus"
+    },
+    {
+      "id": "states/context-change-on-input-focus-jump#2",
+      "wcag": ["3.2.2"],
+      "selector": "#sort",
+      "layer": "states",
+      "description": "Choosing another order in the Sort reviews by list reloads the page straight away. There is no Sort button and no text that warns about it.",
+      "ruleId": "states/context-change-on-input"
+    }
+  ]
+}
