@@ -49,7 +49,7 @@ Each ticket has:
 - the finding's message, rule, WCAG success criteria (linked to the W3C Understanding documents), tier and confidence, and the engine that found it,
 - the page, state and viewport, the element's selector, role and accessible name,
 - the **source file and line** (and component) for repo findings,
-- the **evidence**: the screenshot (attached in Jira and Azure DevOps; named in GitHub, whose API can't upload files), the keyboard focus path as a numbered list, the announcement, the HTML snippet, the accessibility-tree snippet and the measurements,
+- the **evidence**: the screenshot (attached in Jira and Azure DevOps; named in GitHub, whose API can't upload files), the keyboard focus path as a numbered list, the announcement, what a real screen reader said when the opt-in check confirmed the finding ("What VoiceOver said", [ADR 0015](adr/0015-real-screen-reader-confirmation.md)), the HTML snippet, the accessibility-tree snippet and the measurements,
 - **how to fix it**: the finding's own fix, the rule's guidance with a code example, and links to the rule page and its correct-pattern fixture (the same guidance as `clear-a11y explain` and the MCP `fix_guidance` tool),
 - **how to verify**: the `clear-a11y retest <report.json>` command (with `--repo .` for repo reports), and a re-scan of just that rule,
 - when a reviewer confirmed the finding in [guided review](review.md), a **Review** line that says so (see [verdicts from guided review](#verdicts-from-guided-review)).

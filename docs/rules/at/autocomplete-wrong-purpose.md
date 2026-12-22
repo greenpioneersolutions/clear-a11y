@@ -18,10 +18,18 @@ The field's purpose is worked out the same way as [`at/autocomplete-missing`](au
 
 Tokens that fit the purpose are not reported:
 
-- A whole and its parts: a "Full name" field with `given-name`, a "Date of birth" field with `bday`, a "Birthday day" field with `bday-day`, an "Address" field with `address-line1`.
+- A whole and its parts, when the field doesn't clearly ask for the whole: a "Name" field with `given-name`, a "Date of birth" field with `bday`, a "Birthday day" field with `bday-day`, a one-line "Address" field with `address-line1`, a "UK phone number" field with `tel-national`.
 - `username` on an email or phone field that people sign in with, which password managers need.
 - `current-password` or `new-password` on a field labelled just "Password".
 - `name` on a "Name on card" field, and `country-name` on a "Country" field.
+
+A part is reported when the field clearly asks for the whole (English labels and hints only; these cases come from the [GOV.UK Design System](https://design-system.service.gov.uk/patterns/) patterns in the external benchmark):
+
+- A label that names the whole name in one field ("Full name", "First and last name", "Name and surname") with `given-name`, `additional-name` or `family-name`: the browser fills in only that part. A plain "Name" or "Your name" is not clear enough and stays accepted.
+- A multi-line text area for the address ("What is your address?") with `address-line1`, `address-line2` or `address-line3`: each names one line, and `street-address` is the whole street address over several lines.
+- A phone field whose label or hint (the text its `aria-describedby` points to) asks for the country code ("For international numbers include the country code", "International phone number") with `tel-national` or `tel-local`: both leave the country code out, and `tel` is the full number. A hint that says not to include the code ("Do not include the country code") or that it is optional asks nothing, so the token stays accepted.
+
+The message says which part the token names, and the finding's evidence carries the hint it read.
 
 Fields about someone else are skipped, and a label in a language we have no word list for gives no purpose unless English words in it name one, as in `at/autocomplete-missing`. Axe-core's `autocomplete-valid` checks that a token is valid; it can't tell that a valid token names the wrong purpose.
 
@@ -40,6 +48,13 @@ Fields about someone else are skipped, and a label in a language we have no word
 Use the token that matches what the field asks for, keeping any section or contact token that applies:
 
 ```html
+<label for="full-name">Full name</label>
+<input id="full-name" autocomplete="name" />
+<label for="address">What is your address?</label>
+<textarea id="address" rows="5" autocomplete="street-address"></textarea>
+<label for="mobile">Phone number</label>
+<div id="mobile-hint">For international numbers include the country code</div>
+<input id="mobile" type="tel" aria-describedby="mobile-hint" autocomplete="tel" />
 <label for="phone">Work phone number</label>
 <input id="phone" type="tel" autocomplete="work tel" />
 <label for="first-name">First name</label>
@@ -52,3 +67,5 @@ Use the token that matches what the field asks for, keeping any section or conta
 
 - Barrier: [`fixtures/site/at/autocomplete-wrong-purpose.html`](../../../fixtures/site/at/autocomplete-wrong-purpose.html)
 - Correct pattern: [`fixtures/site/at/autocomplete-wrong-purpose-ok.html`](../../../fixtures/site/at/autocomplete-wrong-purpose-ok.html)
+- Barrier (a token that names only part of the field): [`fixtures/site/at/autocomplete-whole-or-part.html`](../../../fixtures/site/at/autocomplete-whole-or-part.html)
+- Correct pattern: [`fixtures/site/at/autocomplete-whole-or-part-ok.html`](../../../fixtures/site/at/autocomplete-whole-or-part-ok.html)

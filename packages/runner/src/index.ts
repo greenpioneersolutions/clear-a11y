@@ -181,3 +181,29 @@ export {
   type ReflowMenuDeps,
 } from './reflow-menu.js';
 export { reflowMenuPageDeps, shownItems, triggerNameOf } from './reflow-menu-page.js';
+export {
+  bypassNavigationCheckEnabled,
+  bypassNavigationVerdict,
+  createBypassNavigationCheck,
+  firstDefaultView,
+  jumpEvidence,
+  jumpsSentence,
+  menuHeadingFinding,
+  navigationPassData,
+  needsNavigationCheck,
+  reachesContent,
+  BYPASS_NAVIGATION_CONFIDENCE,
+  BYPASS_NAVIGATION_RULE,
+  BYPASS_WALK_STOPS,
+  HEADING_PRESSES,
+  type BlockHeadingFacts,
+  type BlockView,
+  type BypassNavigationDeps,
+  type BypassNavigationVerdict,
+  type LandingFacts,
+} from './bypass-navigation.js';
+export {
+  blockHeadingFacts,
+  bypassNavigationPageDeps,
+  bypassNavigationPrecheck,
+} from './bypass-navigation-page.js';

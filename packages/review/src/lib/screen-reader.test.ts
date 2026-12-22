@@ -5,6 +5,7 @@ import { createManualFinding } from './manual.js';
 import { MAX_ANNOUNCEMENT_LINES } from './evidence.js';
 import {
   confirmedSentence,
+  confirmedSpeechLines,
   LIVE_READING_NOTE,
   liveReading,
   MAX_ORDER_ITEMS,
@@ -140,6 +141,45 @@ describe('screen reader panel (#182 item 3)', () => {
     expect(screenReaderView(notVirtual)?.confirmedBy).toBeUndefined();
   });
 
+  it('shows what the real screen reader said, named and apart from the virtual reading', () => {
+    // Recorded NVDA output stored by engine-at's confirmFindings.
+    const view = screenReaderView(
+      readingOrder({ confirmedBy: 'nvda', confirmedSpeech: 'Pay  link\nShip, clickable' }),
+    );
+    expect(view?.confirmedSpeechLabel).toBe('What NVDA said');
+    expect(view?.confirmedSpeech).toEqual({ items: ['Pay link', 'Ship, clickable'], more: 0 });
+    // The virtual screen reader's lines stay as they were.
+    expect(view?.speech?.items).toEqual(['Pay', 'Ship']);
+    // Without a known reader, or with no text, nothing is shown.
+    expect(
+      screenReaderView(readingOrder({ confirmedSpeech: 'Pay' }))?.confirmedSpeech,
+    ).toBeUndefined();
+    expect(
+      screenReaderView(readingOrder({ confirmedBy: 'jaws', confirmedSpeech: 'Pay' }))
+        ?.confirmedSpeech,
+    ).toBeUndefined();
+    const empty = screenReaderView(readingOrder({ confirmedBy: 'nvda', confirmedSpeech: ' \n ' }));
+    expect(empty?.confirmedSpeech).toBeUndefined();
+    expect(empty?.confirmedSpeechLabel).toBeUndefined();
+    expect(
+      screenReaderView(readingOrder({ confirmedBy: 'nvda', confirmedSpeech: ['Pay'] }))
+        ?.confirmedSpeech,
+    ).toBeUndefined();
+  });
+
+  it('clips what the real screen reader said as a logged reading is clipped', () => {
+    const long = Array.from({ length: 50 }, (_, i) => `phrase ${i}`).join('\n');
+    const lines = confirmedSpeechLines(long)!;
+    // MAX_ANNOUNCEMENT_LINES phrases and the line that counts the rest.
+    expect(lines.items).toHaveLength(MAX_ANNOUNCEMENT_LINES + 1);
+    expect(lines.items.at(-1)).toBe('… (30 more lines)');
+    // Bounded on a long adversarial string.
+    const start = Date.now();
+    expect(confirmedSpeechLines(' \n'.repeat(200_000))).toBeUndefined();
+    expect(confirmedSpeechLines('a'.repeat(500_000))!.items[0]!.length).toBeLessThanOrEqual(300);
+    expect(Date.now() - start).toBeLessThan(2000);
+  });
+
   it('has only the tree when that is all the finding carries, and nothing without evidence', () => {
     const tree = screenReaderView(finding({ evidence: { axTree: '- button "Pay now"' } }));
     expect(tree).toEqual({
@@ -235,6 +275,7 @@ describe('screen reader panel (#182 item 3)', () => {
     const hostile = readingOrder({
       spokenOrder: ['<img src=x onerror=alert(1)>', 'Ship'],
       confirmedBy: 'nvda',
+      confirmedSpeech: '<b>Pay</b>\nShip',
     });
     let s = createSession({
       result: scanResult([hostile, statusMessage]),
@@ -269,6 +310,9 @@ describe('screen reader panel (#182 item 3)', () => {
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
     expect(html).not.toContain('<img src=x');
     expect(html).toContain(confirmedSentence('NVDA'));
+    expect(html).toContain(
+      '<p><strong>What NVDA said:</strong></p><ol><li>&lt;b&gt;Pay&lt;/b&gt;</li><li>Ship</li></ol>',
+    );
     expect(html).toContain('<li>polite: &quot;Saved&quot;</li>');
     expect(html).toContain('<pre class="ax">- status:');
     expect(html.match(/<pre class="ax">- link &quot;More&quot;<\/pre>/g)).toHaveLength(1);

@@ -1,0 +1,6 @@
+{
+  "page": "at/autocomplete-whole-or-part-ok.html",
+  "title": "Autocomplete tokens that name the whole of what the field asks for",
+  "correctPattern": true,
+  "issues": []
+}

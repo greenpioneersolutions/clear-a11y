@@ -4,6 +4,7 @@ import {
   RUN_EVENT_MAX_BYTES,
   RUN_EVENT_MAX_FINDINGS,
   RUN_EVENT_MAX_PAGES,
+  RUN_EVENT_MAX_UNCHECKED,
   RunEventSchema,
   RunEventV2Schema,
   SCAN_RESULT_SCHEMA_VERSION,
@@ -357,23 +358,167 @@ describe('buildRunEvent', () => {
       });
     });
 
-    it('keeps the run full and the page hash for too-little-text (ADR 0026 Amendment 1)', () => {
-      const input = scanned();
-      input.errors = [];
-      input.incompletePages = [
-        {
-          url: cart,
-          state: 'default',
+    describe('too-little-text: not a gap, but listed as unchecked (ADR 0026 Amendments 1 and 2)', () => {
+      const LANG = 'at/page-language-mismatch';
+      const short = (url: string, viewport = 'desktop', over: Record<string, unknown> = {}) => ({
+        url,
+        state: 'default',
+        viewport,
+        engine: 'engine-at',
+        reason: 'too-little-text' as const,
+        ruleId: LANG,
+        ...over,
+      });
+      const shortCart = () => {
+        const input = scanned();
+        input.errors = [];
+        input.incompletePages = [short(cart)];
+        return input;
+      };
+      const hashOf = (input: ScanResult, part: string) =>
+        hashPage(
+          salt,
+          coveredPageKeys(input).find((k) => k.includes(part))!,
+        );
+
+      it('keeps the run full and the page hash, and lists the rule on that page', () => {
+        const input = shortCart();
+        const event = buildRunEvent(input, { ...context, scope: 'full', pageHashSalt: salt });
+        expect(event.coverage.scope).toBe('full');
+        expect(event.coverage.pages).toHaveLength(3);
+        expect(event.findings[2]?.page).toBeDefined();
+        const cartIndex = event.coverage.pages?.indexOf(hashOf(input, '/cart'));
+        expect(cartIndex).toBeGreaterThanOrEqual(0);
+        expect(event.coverage.unchecked).toEqual([{ ruleId: LANG, page: cartIndex }]);
+        expect(RunEventV2Schema.safeParse(event).success).toBe(true);
+        // Still nothing from the page: no URL, engine name or reason.
+        const json = JSON.stringify(event);
+        expect(json).not.toContain('shop.example.test');
+        expect(json).not.toContain('engine-at');
+        expect(json).not.toContain('too-little-text');
+      });
+
+      it('without a salt, lists the rule once with no page', () => {
+        const input = shortCart();
+        input.incompletePages = [short(cart), short(SECRETS.url, 'mobile')];
+        const event = buildRunEvent(input, { ...context, scope: 'full' });
+        expect(event.coverage.scope).toBe('full');
+        expect(event.coverage.pages).toBeUndefined();
+        expect(event.coverage.unchecked).toEqual([{ ruleId: LANG }]);
+      });
+
+      it('lists each rule and page once, sorted, and only pages the run covered', () => {
+        const input = scanned(); // the desktop page of SECRETS.url has an engine error
+        input.incompletePages = [
+          short(cart, 'desktop', { ruleId: 'at/z-rule' }),
+          short(cart),
+          short(SECRETS.url, 'mobile'),
+          short(SECRETS.url, 'desktop'),
+        ];
+        const event = buildRunEvent(input, { ...context, scope: 'full', pageHashSalt: salt });
+        expect(event.coverage.scope).toBe('partial'); // the engine error
+        const cartIndex = event.coverage.pages?.indexOf(hashOf(input, '/cart')) as number;
+        const mobileIndex = event.coverage.pages?.indexOf(hashOf(input, 'mobile')) as number;
+        expect(event.coverage.unchecked).toEqual([
+          { ruleId: LANG, page: Math.min(cartIndex, mobileIndex) },
+          { ruleId: LANG, page: Math.max(cartIndex, mobileIndex) },
+          { ruleId: 'at/z-rule', page: cartIndex },
+        ]);
+      });
+
+      it('lists no page when the page hashes were dropped for size', () => {
+        const input = shortCart();
+        const longRule = `static/${'a'.repeat(100)}`;
+        input.findings = Array.from({ length: RUN_EVENT_MAX_FINDINGS }, (_, i) =>
+          leakyFinding(i, {
+            ruleId: longRule,
+            page: { url: cart, state: 'default', viewport: 'desktop' },
+          }),
+        );
+        const event = buildRunEvent(input, { ...context, scope: 'full', pageHashSalt: salt });
+        expect(event.coverage.pages).toBeUndefined();
+        expect(event.coverage.unchecked).toEqual([{ ruleId: LANG }]);
+        expect(JSON.stringify(event).length).toBeLessThanOrEqual(RUN_EVENT_MAX_BYTES);
+      });
+
+      it('sends no list when nothing was unchecked, so older servers still take the event', () => {
+        const input = scanned();
+        input.errors = [];
+        const event = buildRunEvent(input, { ...context, scope: 'full', pageHashSalt: salt });
+        expect(event.coverage).not.toHaveProperty('unchecked');
+        // Gap entries and opt-in engines' entries are not listed.
+        input.incompletePages = [
+          {
+            url: cart,
+            state: 'default',
+            viewport: 'desktop',
+            engine: 'engine-at',
+            reason: 'cap',
+            ruleId: LANG,
+          },
+          short(cart, 'desktop', { engine: 'ai-judges', ruleId: 'ai/alt-text' }),
+        ];
+        expect(
+          buildRunEvent(input, { ...context, scope: 'full', pageHashSalt: salt }).coverage,
+        ).not.toHaveProperty('unchecked');
+      });
+
+      it('treats an entry without a rule id as a gap, as before Amendment 1', () => {
+        const input = shortCart();
+        input.incompletePages = [short(cart, 'desktop', { ruleId: undefined })];
+        const event = buildRunEvent(input, { ...context, scope: 'full', pageHashSalt: salt });
+        expect(event.coverage.scope).toBe('partial');
+        expect(event.coverage.pages).toHaveLength(2);
+        expect(event.findings[2]?.page).toBeUndefined();
+        expect(event.coverage).not.toHaveProperty('unchecked');
+      });
+
+      it('over the cap, falls back to partial without those page hashes and sends no list', () => {
+        const input = scanned();
+        input.errors = [];
+        input.pages = Array.from({ length: RUN_EVENT_MAX_UNCHECKED + 1 }, (_, i) => ({
+          url: `https://shop.example.test/p${i}`,
           viewport: 'desktop',
-          engine: 'engine-at',
-          reason: 'too-little-text',
-          ruleId: 'at/page-language-mismatch',
-        },
-      ];
-      const event = buildRunEvent(input, { ...context, scope: 'full', pageHashSalt: salt });
-      expect(event.coverage.scope).toBe('full');
-      expect(event.coverage.pages).toHaveLength(3);
-      expect(event.findings[2]?.page).toBeDefined();
+          states: ['default'],
+        }));
+        input.incompletePages = input.pages.map((p) => short(p.url));
+        // Too many page views to hash: one rule, no page, under the cap.
+        const unhashed = buildRunEvent(input, { ...context, scope: 'full', pageHashSalt: salt });
+        expect(unhashed.coverage.scope).toBe('full');
+        expect(unhashed.coverage.pages).toBeUndefined();
+        expect(unhashed.coverage.unchecked).toEqual([{ ruleId: LANG }]);
+        // Hashable, but more rule and page pairs than the cap.
+        input.pages = input.pages.slice(0, RUN_EVENT_MAX_PAGES);
+        input.incompletePages = input.pages.flatMap((p) => [
+          short(p.url),
+          short(p.url, 'desktop', { ruleId: 'at/other-rule' }),
+        ]);
+        expect(input.incompletePages.length).toBeGreaterThan(RUN_EVENT_MAX_UNCHECKED);
+        const capped = buildRunEvent(input, { ...context, scope: 'full', pageHashSalt: salt });
+        expect(capped.coverage.scope).toBe('partial');
+        expect(capped.coverage.pages).toBeUndefined();
+        expect(capped.coverage).not.toHaveProperty('unchecked');
+        expect(RunEventV2Schema.safeParse(capped).success).toBe(true);
+        // Exactly at the cap: the list is sent and the run stays full.
+        input.pages = input.pages.slice(0, RUN_EVENT_MAX_UNCHECKED / 2);
+        input.incompletePages = input.pages.flatMap((p) => [
+          short(p.url),
+          short(p.url, 'desktop', { ruleId: 'at/other-rule' }),
+        ]);
+        const atCap = buildRunEvent(input, { ...context, scope: 'full', pageHashSalt: salt });
+        expect(atCap.coverage.scope).toBe('full');
+        expect(atCap.coverage.unchecked).toHaveLength(RUN_EVENT_MAX_UNCHECKED);
+      });
+
+      it('falls back to partial for a run without a salt that lists more rules than the cap', () => {
+        const input = shortCart();
+        input.incompletePages = Array.from({ length: RUN_EVENT_MAX_UNCHECKED + 1 }, (_, i) =>
+          short(cart, 'desktop', { ruleId: `at/r${i}` }),
+        );
+        const event = buildRunEvent(input, { ...context, scope: 'full' });
+        expect(event.coverage.scope).toBe('partial');
+        expect(event.coverage).not.toHaveProperty('unchecked');
+      });
     });
 
     it('sends no hashes and no page indexes without a salt', () => {

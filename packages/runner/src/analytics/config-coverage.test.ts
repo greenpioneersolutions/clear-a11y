@@ -137,6 +137,7 @@ describe('enginesNarrowedByConfig', () => {
       ['visual', 'maxContrastCandidates'],
       ['visual', 'maxNonTextCandidates'],
       ['visual', 'maxHoverTriggers'],
+      ['visual', 'maxHoverFocusContrast'],
       ['at', 'probeButtons'],
       ['at', 'probeForms'],
       ['at', 'probeFields'],

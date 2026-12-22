@@ -345,6 +345,15 @@ export function actGroup(ruleId, groups) {
   return g.group;
 }
 
+/**
+ * The kind (split recall, RECALL_KINDS in packages/core/src/expected.ts) of every failed example of
+ * an ACT rule whose primary criterion is split by kind. 73f2c2 "autocomplete attribute has valid
+ * value": all ten failed examples are values the HTML autofill grammar rejects (an unknown term, a
+ * `work` or `shipping` term in the wrong place or order, a comma, no field name, two field names,
+ * an extra token), so they are `invalid`, like the seeded `static/autocomplete-invalid` page.
+ */
+export const ACT_KINDS = { '73f2c2': 'invalid' };
+
 export function buildAct(dir = join(EXTERNAL_DIR, 'act-rules')) {
   const site = join(dir, 'site');
   const prefix = 'WAI/content-assets/wcag-act-rules/';
@@ -438,6 +447,7 @@ export function buildAct(dir = join(EXTERNAL_DIR, 'act-rules')) {
                 layer: layerOf(scope[0]),
                 description: `${ruleName}: ${t.testcaseTitle}`,
                 source,
+                ...(ACT_KINDS[t.ruleId] ? { kind: ACT_KINDS[t.ruleId] } : {}),
               },
             ]
           : [],

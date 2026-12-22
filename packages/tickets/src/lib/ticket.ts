@@ -282,6 +282,24 @@ const PERSON_KEYS: ReadonlySet<string> = new Set(['tester']);
  */
 const isLoggedReading = (f: Finding) => f.engine === 'human' && f.ruleId === 'human/manual';
 
+/** Real screen readers engine-at's opt-in confirmation drives (ADR 0015), by `confirmedBy`. */
+const REAL_READERS: Readonly<Record<string, string>> = { voiceover: 'VoiceOver', nvda: 'NVDA' };
+
+/**
+ * What a real screen reader said when it confirmed a virtual screen reader finding (ADR 0015,
+ * #398): the reader's name and `evidence.data.confirmedSpeech`, its phrases one per line. Shown as
+ * its own block, apart from the virtual screen reader's announcement, so it is left out of the
+ * measurements. Undefined unless both are there and the reader is one we drive.
+ */
+function realReaderSpeech(f: Finding): { reader: string; text: string } | undefined {
+  const data = f.evidence.data ?? {};
+  const by = data['confirmedBy'];
+  const said = data['confirmedSpeech'];
+  if (typeof by !== 'string' || !Object.hasOwn(REAL_READERS, by)) return undefined;
+  if (typeof said !== 'string' || !said.trim()) return undefined;
+  return { reader: REAL_READERS[by]!, text: said };
+}
+
 function evidenceBlocks(f: Finding, attachScreenshots: boolean): Block[] {
   const e = f.evidence;
   const blocks: Block[] = [];
@@ -339,6 +357,20 @@ function evidenceBlocks(f: Finding, attachScreenshots: boolean): Block[] {
       },
       { type: 'code', lang: '', text: clip(e.announcement, 1500) },
     );
+  const real = realReaderSpeech(f);
+  if (real)
+    blocks.push(
+      {
+        type: 'paragraph',
+        content: [
+          strong(`What ${real.reader} said:`),
+          text(
+            " the real screen reader said these words when it confirmed this finding, in the opt-in screen reader check. These are its words, not the virtual screen reader's.",
+          ),
+        ],
+      },
+      { type: 'code', lang: '', text: clip(real.text, 1500) },
+    );
   if (e.html)
     blocks.push(
       { type: 'paragraph', content: [strong('HTML:')] },
@@ -353,7 +385,10 @@ function evidenceBlocks(f: Finding, attachScreenshots: boolean): Block[] {
   // the tester who logged an issue is left out: tickets name the review session, not a person.
   const data = Object.fromEntries(
     Object.entries(e.data ?? {}).filter(
-      ([k, v]) => !PERSON_KEYS.has(k) && !(typeof v === 'string' && v.startsWith('data:image/')),
+      ([k, v]) =>
+        !PERSON_KEYS.has(k) &&
+        !(k === 'confirmedSpeech' && real) &&
+        !(typeof v === 'string' && v.startsWith('data:image/')),
     ),
   );
   if (Object.keys(data).length)

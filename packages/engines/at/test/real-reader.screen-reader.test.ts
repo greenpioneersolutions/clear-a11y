@@ -15,6 +15,7 @@ import {
   confirmFindings,
   createAtEngine,
   loadGuidepup,
+  MAX_CONFIRMED_SPEECH_CHARS,
   readAloud,
   spokenInOrder,
 } from '../src/index.js';
@@ -108,6 +109,7 @@ describe.each(PAGES)('real screen reader on %s', (path) => {
         tier: f.tier,
         confidence: f.confidence,
         confirmedBy: f.evidence.data?.['confirmedBy'] ?? null,
+        confirmedSpeech: f.evidence.data?.['confirmedSpeech'] ?? null,
       })),
     });
 
@@ -118,6 +120,12 @@ describe.each(PAGES)('real screen reader on %s', (path) => {
     confirmed.forEach((f, i) =>
       expect(f.confidence).toBeGreaterThanOrEqual(findings[i]!.confidence),
     );
+    // A confirmed finding keeps the reader's own words, clipped (#398).
+    for (const f of confirmed.filter((c) => c.evidence.data?.['confirmedBy'])) {
+      const said = f.evidence.data?.['confirmedSpeech'];
+      expect(typeof said).toBe('string');
+      expect((said as string).length).toBeLessThanOrEqual(MAX_CONFIRMED_SPEECH_CHARS + 40);
+    }
   });
 
   it('with at.guidepup on, the engine reports the same findings as without it', async () => {

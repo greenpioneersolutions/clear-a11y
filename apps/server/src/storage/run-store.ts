@@ -26,6 +26,26 @@ function parseOptIn(text: string): OptInFamily[] {
   }
 }
 
+/**
+ * The stored `unchecked` JSON array (ADR 0026 Amendment 2), with `page` as a page hash. A malformed
+ * entry is dropped; an entry with a malformed page keeps its rule and loses the page, which matches
+ * more findings (claim less).
+ */
+function parseUnchecked(text: string): { ruleId: string; page?: string }[] {
+  try {
+    const list = JSON.parse(text) as unknown;
+    if (!Array.isArray(list)) return [];
+    return list.flatMap((v: unknown) => {
+      if (typeof v !== 'object' || v === null) return [];
+      const { ruleId, page } = v as { ruleId?: unknown; page?: unknown };
+      if (typeof ruleId !== 'string' || ruleId === '') return [];
+      return [{ ruleId, ...(typeof page === 'string' ? { page } : {}) }];
+    });
+  } catch {
+    return [];
+  }
+}
+
 /** `GET /runs/summary`. */
 export interface RunsSummary {
   /** Runs received in total. */
@@ -53,7 +73,7 @@ function addCounts(into: Record<string, number> | null, block: unknown): Record<
   return out;
 }
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS runs (
@@ -77,7 +97,8 @@ CREATE TABLE IF NOT EXISTS runs (
   retest       TEXT,
   review       TEXT,
   fix          TEXT,
-  opt_in       TEXT
+  opt_in       TEXT,
+  unchecked    TEXT
 );
 CREATE INDEX IF NOT EXISTS runs_repo ON runs (repo);
 CREATE INDEX IF NOT EXISTS runs_timestamp ON runs (timestamp);
@@ -111,6 +132,14 @@ CREATE INDEX IF NOT EXISTS runs_repo_timestamp ON runs (repo, timestamp);
 `;
 
 /**
+ * v2 -> v3: `unchecked` (a JSON array of `{ ruleId, page? }`, `page` a page hash; ADR 0026
+ * Amendment 2) is null for runs stored before it and for events that did not list any.
+ */
+const MIGRATE_V2_TO_V3 = `
+ALTER TABLE runs ADD COLUMN unchecked TEXT;
+`;
+
+/**
  * Run analytics events (ADR 0004) in SQLite, through Node's built-in `node:sqlite`. Stores only
  * what a validated `RunEvent` holds: counts, repo name, commit, finding ids, rule ids and tiers.
  */
@@ -131,7 +160,7 @@ export class RunStore {
       db.close();
       throw new Error(`Analytics database ${path} is from a newer server (schema ${version}).`);
     }
-    if (version === 1) {
+    if (version === 1 || version === 2) {
       db.exec('BEGIN IMMEDIATE');
       try {
         // Another process may have migrated while we waited for the write lock.
@@ -140,6 +169,9 @@ export class RunStore {
           db.exec(MIGRATE_V1_TO_V2);
           // v1 stored timestamps raw; normalize offsets and missing milliseconds to UTC.
           db.exec("UPDATE runs SET timestamp = strftime('%Y-%m-%dT%H:%M:%fZ', timestamp)");
+        }
+        if (current.user_version === 1 || current.user_version === 2) {
+          db.exec(MIGRATE_V2_TO_V3);
           db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
         }
         db.exec('COMMIT');
@@ -160,14 +192,20 @@ export class RunStore {
     const event = normalizeRunEvent(input);
     const pages = event.coverage.pages;
     const json = (v: unknown) => (v === undefined ? null : JSON.stringify(v));
+    // Stored with page hashes, not indexes, like findings. An index the schema let through but that
+    // points nowhere loses its page, which matches more findings (claim less).
+    const unchecked = event.coverage.unchecked?.map((u) => {
+      const hash = u.page === undefined ? undefined : pages?.[u.page];
+      return { ruleId: u.ruleId, ...(hash ? { page: hash } : {}) };
+    });
     db.exec('BEGIN IMMEDIATE');
     try {
       const inserted = db
         .prepare(
           `INSERT OR IGNORE INTO runs (run_id, received_at, timestamp, tool_version, repo, git_commit,
              target_type, pages, total, violation, likely, needs_review, by_sc, truncated,
-             source, scope, page_hashes, retest, review, fix, opt_in)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             source, scope, page_hashes, retest, review, fix, opt_in, unchecked)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           event.runId,
@@ -192,6 +230,7 @@ export class RunStore {
           json(event.review),
           json(event.fix),
           json(event.coverage.optIn),
+          unchecked?.length ? JSON.stringify(unchecked) : null,
         );
       if (Number(inserted.changes) === 0) {
         db.exec('ROLLBACK');
@@ -220,7 +259,7 @@ export class RunStore {
     const rows = db
       .prepare(
         `SELECT run_id, repo, target_type, timestamp, source, scope, truncated, page_hashes,
-           retest, opt_in
+           retest, opt_in, unchecked
          FROM runs WHERE (? IS NULL OR repo = ?) AND (? IS NULL OR timestamp <= ?)
          ORDER BY timestamp, run_id`,
       )
@@ -235,6 +274,7 @@ export class RunStore {
       page_hashes: string | null;
       retest: string | null;
       opt_in: string | null;
+      unchecked: string | null;
     }[];
     const findings = db
       .prepare(
@@ -273,6 +313,8 @@ export class RunStore {
         truncated: Number(r.truncated) === 1,
         ...(r.opt_in === null ? {} : { optIn: parseOptIn(r.opt_in) }),
         ...(r.page_hashes ? { pages: JSON.parse(r.page_hashes) as string[] } : {}),
+        // Runs stored before ADR 0026 Amendment 2 have none.
+        ...(r.unchecked ? { unchecked: parseUnchecked(r.unchecked) } : {}),
         findings: byRun.get(r.run_id) ?? [],
         ...(retest?.fixed ? { retestFixed: retest.fixed } : {}),
       };

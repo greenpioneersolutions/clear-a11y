@@ -113,9 +113,9 @@ describe('RunStore v2', () => {
       const check = new DatabaseSync(path);
       expect(
         (check.prepare('PRAGMA user_version').get() as { user_version: number }).user_version,
-      ).toBe(2);
+      ).toBe(3);
       check.close();
-      // Reopening a v2 database is a no-op.
+      // Reopening a migrated database is a no-op.
       (await RunStore.open(path)).close();
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -138,7 +138,7 @@ describe('RunStore v2', () => {
     try {
       const path = join(dir, 'analytics.db');
       const db = new DatabaseSync(path);
-      db.exec('PRAGMA user_version = 3');
+      db.exec('PRAGMA user_version = 4');
       db.close();
       await expect(RunStore.open(path)).rejects.toThrow(/newer server/);
     } finally {
@@ -188,6 +188,125 @@ describe('RunStore v2', () => {
       ['url', undefined],
     ]);
     expect(runs[2]).not.toHaveProperty('optIn');
+    store.close();
+  });
+
+  it('round-trips coverage.unchecked with page indexes stored as hashes (ADR 0026 Amendment 2)', async () => {
+    const store = await RunStore.open(':memory:');
+    const e = v2({
+      coverage: {
+        scope: 'full',
+        pages: [HASH_A, HASH_B],
+        unchecked: [{ ruleId: 'at/page-language-mismatch', page: 1 }, { ruleId: 'at/other-rule' }],
+      },
+    });
+    expect(store.add(e)).toBe(true);
+    // An empty list is stored as none, like an event without it.
+    store.add(
+      v2({
+        timestamp: '2026-12-06T10:00:00.000Z',
+        coverage: { scope: 'full', unchecked: [] },
+        findings: [],
+      }),
+    );
+    const [run, empty] = store.lifecycleRuns({});
+    expect(run?.unchecked).toEqual([
+      { ruleId: 'at/page-language-mismatch', page: HASH_B },
+      { ruleId: 'at/other-rule' },
+    ]);
+    expect(run?.pages).toEqual([HASH_A, HASH_B]);
+    expect(empty).not.toHaveProperty('unchecked');
+    store.close();
+  });
+
+  it('migrates a v2 database: older runs have no unchecked list and keep working', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'clear-a11y-migrate-v2-'));
+    try {
+      const path = join(dir, 'analytics.db');
+      // A database as a v2 server left it: every v2 column, no `unchecked`.
+      const old = new DatabaseSync(path);
+      old.exec(V1_SCHEMA.replace('PRAGMA user_version = 1;', ''));
+      old.exec(`
+ALTER TABLE runs ADD COLUMN source TEXT NOT NULL DEFAULT 'cli';
+ALTER TABLE runs ADD COLUMN scope TEXT NOT NULL DEFAULT 'partial';
+ALTER TABLE runs ADD COLUMN page_hashes TEXT;
+ALTER TABLE runs ADD COLUMN retest TEXT;
+ALTER TABLE runs ADD COLUMN review TEXT;
+ALTER TABLE runs ADD COLUMN fix TEXT;
+ALTER TABLE runs ADD COLUMN opt_in TEXT;
+ALTER TABLE run_findings ADD COLUMN page_hash TEXT;
+PRAGMA user_version = 2;
+`);
+      old
+        .prepare(
+          `INSERT INTO runs (run_id, received_at, timestamp, tool_version, repo, git_commit,
+             target_type, pages, total, violation, likely, needs_review, by_sc, truncated,
+             source, scope, page_hashes)
+           VALUES ('r1','2026-12-01T00:00:00.000Z','2026-12-01T00:00:00.000Z','0.2.0','acme/web',
+             NULL,'url',1,1,0,0,1,'{}',0,'cli','full',?)`,
+        )
+        .run(JSON.stringify([HASH_A]));
+      old
+        .prepare(
+          `INSERT INTO run_findings VALUES ('r1','f1','at/page-language-mismatch','needs-review',?)`,
+        )
+        .run(HASH_A);
+      old.close();
+
+      const store = await RunStore.open(path);
+      const [before] = store.lifecycleRuns({});
+      expect(before).toMatchObject({ runId: 'r1', scope: 'full', pages: [HASH_A] });
+      expect(before).not.toHaveProperty('unchecked');
+      // The migrated table takes events with the list.
+      expect(
+        store.add(
+          v2({
+            timestamp: '2026-12-02T00:00:00.000Z',
+            source: 'cli',
+            coverage: {
+              scope: 'full',
+              pages: [HASH_A],
+              unchecked: [{ ruleId: 'at/page-language-mismatch', page: 0 }],
+            },
+            findings: [],
+            retest: undefined,
+          }),
+        ),
+      ).toBe(true);
+      expect(store.lifecycleRuns({}).at(-1)?.unchecked).toEqual([
+        { ruleId: 'at/page-language-mismatch', page: HASH_A },
+      ]);
+      store.close();
+
+      const check = new DatabaseSync(path);
+      expect(
+        (check.prepare('PRAGMA user_version').get() as { user_version: number }).user_version,
+      ).toBe(3);
+      check.close();
+      (await RunStore.open(path)).close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('drops malformed stored unchecked entries, and a malformed page claims less', async () => {
+    const store = await RunStore.open(':memory:');
+    const e = v2({ findings: [], retest: undefined });
+    store.add(e);
+    const db = (store as unknown as { db: DatabaseSync }).db;
+    db.prepare('UPDATE runs SET unchecked = ? WHERE run_id = ?').run(
+      JSON.stringify([
+        { ruleId: 'at/a', page: 3 },
+        { page: HASH_A },
+        'x',
+        null,
+        { ruleId: 'at/b' },
+      ]),
+      e.runId,
+    );
+    expect(store.lifecycleRuns({})[0]?.unchecked).toEqual([{ ruleId: 'at/a' }, { ruleId: 'at/b' }]);
+    db.prepare('UPDATE runs SET unchecked = ? WHERE run_id = ?').run('not json', e.runId);
+    expect(store.lifecycleRuns({})[0]?.unchecked).toEqual([]);
     store.close();
   });
 
