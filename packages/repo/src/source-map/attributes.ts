@@ -72,9 +72,21 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 /** Longest snippet read for its first tag: snippets are short; this bounds the scan on any input. */
 export const MAX_SNIPPET_CHARS = 4_096;
 
-const isSpace = (c: string | undefined) => c !== undefined && /\s/.test(c);
-const isNameStart = (c: string | undefined) => c !== undefined && /[a-zA-Z]/.test(c);
-const isTagNameChar = (c: string | undefined) => c !== undefined && /[\w:-]/.test(c);
+// Character checks without a regex per character: the scan can visit each of up to
+// MAX_SNIPPET_CHARS characters once per `<`, so these run millions of times on hostile input.
+const isSpace = (c: string | undefined) =>
+  c === ' ' ||
+  c === '\t' ||
+  c === '\n' ||
+  c === '\r' ||
+  c === '\f' ||
+  c === '\v' ||
+  (c !== undefined && c > '~' && /\s/.test(c));
+const isAsciiLetter = (c: string) => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+const isNameStart = (c: string | undefined) => c !== undefined && isAsciiLetter(c);
+const isTagNameChar = (c: string | undefined) =>
+  c !== undefined &&
+  (isAsciiLetter(c) || (c >= '0' && c <= '9') || c === '_' || c === ':' || c === '-');
 
 /**
  * The attributes of a start tag at `at` (the `<`), or undefined when no well-formed start tag
