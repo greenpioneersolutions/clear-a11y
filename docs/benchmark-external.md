@@ -142,6 +142,8 @@ The benchmark refresh of 20 December 2026 (#278) had GDS precision of `violation
 
 From the next run these findings count outside the source's scope, as above.
 
+The hover and focus contrast rule (#424) found one more on `tests/links-identifying-links-by-colour-alone`: both links turn `#2e8aca` on hover (`.links-by-colour-alone a:hover` in `tests.css`), 3.75:1 on white, under the 4.5:1 that 1.4.3 asks for. The 1.4.3 Understanding doc says text shown on hover needs sufficient contrast. The page is built to show the 1.4.1 barrier, so both `visual/hover-focus-text-contrast` findings are recorded as `unlisted` 1.4.3.
+
 The unmatched `likely` findings of the refresh of 21 December 2026 (#359) were checked the same way (#187). Four GDS pages have a real barrier they weren't built to show, now recorded as `unlisted`:
 
 | Page                                                                                  | Rule and selector                                         | Barrier                                                                                                                   | SC    |
