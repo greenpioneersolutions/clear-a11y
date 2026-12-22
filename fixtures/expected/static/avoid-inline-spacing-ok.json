@@ -1,0 +1,6 @@
+{
+  "page": "static/avoid-inline-spacing-ok.html",
+  "title": "Correct pattern: text spacing that people can change",
+  "correctPattern": true,
+  "issues": []
+}

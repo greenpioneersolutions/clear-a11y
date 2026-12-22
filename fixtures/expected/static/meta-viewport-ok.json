@@ -1,0 +1,6 @@
+{
+  "page": "static/meta-viewport-ok.html",
+  "title": "Correct pattern: a viewport tag that lets people zoom",
+  "correctPattern": true,
+  "issues": []
+}

@@ -1,0 +1,15 @@
+{
+  "page": "static/list-role-link-children.html",
+  "title": "Help centre: a custom list that holds links directly",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/list-role-link-children#1",
+      "wcag": ["1.3.1"],
+      "selector": "#related",
+      "layer": "static",
+      "description": "The Related guides list (role=list) holds links directly, with no role=listitem around them, so screen readers can't announce it as a list with a count.",
+      "ruleId": "static/aria-required-children"
+    }
+  ]
+}
