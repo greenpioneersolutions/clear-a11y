@@ -46,7 +46,7 @@ export const LAYER_BY_SC = {
   '2.4.2': 'static',
   '2.4.3': 'keyboard',
   '2.4.4': 'ai',
-  '2.4.5': 'persona',
+  '2.4.5': 'at',
   '2.4.6': 'ai',
   '2.4.7': 'keyboard',
   '2.4.11': 'keyboard',

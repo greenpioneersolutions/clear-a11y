@@ -79,6 +79,13 @@ export {
   type PageConsistencyView,
 } from './consistency.js';
 export { readConsistencyView } from './consistency-page.js';
+export {
+  multipleWaysFindings,
+  multipleWaysPass,
+  multipleWaysRules,
+  processStepOf,
+  type PageWayMarkers,
+} from './multiple-ways.js';
 export { staleTitleFindings, titleChecksSelected, titleViewsOfSteps } from './title-steps.js';
 export { readConfigFile } from './config-file.js';
 export { scanRepo, waitForStory, REPO_RUNTIME_ENGINE } from './repo.js';

@@ -13,6 +13,7 @@ import { pageTitleSiteRules } from './page-titles.js';
 import { incomingLinkTitleRules } from './incoming-link-titles.js';
 import { tabWalkZoomRules } from './tab-walk-zoom.js';
 import { consistencyRules } from './consistency.js';
+import { multipleWaysRules } from './multiple-ways.js';
 
 /**
  * Rule metadata from every registered engine, sorted by id. Reporters take this as input (they
@@ -34,6 +35,9 @@ export function allRules(): RuleMeta[] {
     // Navigation order, names and help compared across pages: the runner's site pass, run when
     // engine-at runs (3.2.3, 3.2.4, 3.2.6, #119).
     ...consistencyRules,
+    // A navigation block, search or site map across the linked pages of a site: the runner's
+    // site pass, run when engine-at runs (2.4.5, #119).
+    ...multipleWaysRules,
     ...widgetsRules,
     ...voiceRules,
     ...pdfRules,

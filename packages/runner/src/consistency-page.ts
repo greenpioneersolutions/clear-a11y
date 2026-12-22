@@ -8,6 +8,7 @@ import {
   type RawNav,
   type Slot,
 } from './consistency.js';
+import { readWayMarkers } from './multiple-ways-page.js';
 
 /** Limits of one page read. */
 export interface ConsistencyReadLimits {
@@ -181,7 +182,10 @@ export function readConsistency(limits: ConsistencyReadLimits): RawConsistencyVi
   return { controls, navs };
 }
 
-/** Reads a page's links, buttons and navigations for the consistency pass. */
+/**
+ * Reads a page's links, buttons and navigations for the consistency pass, and its search and
+ * process-step markers for the 2.4.5 pass (`multipleWaysPass`).
+ */
 export async function readConsistencyView(
   page: Page,
   url: string,
@@ -190,5 +194,8 @@ export async function readConsistencyView(
 ): Promise<PageConsistencyView> {
   await ensureHelpers(page);
   const raw = await page.evaluate(readConsistency, limits);
-  return toConsistencyView(url, viewport, raw);
+  // The 2.4.5 markers (search, process step) are read beside the links; a page that fails to give
+  // them is judged on its links alone.
+  const ways = await page.evaluate(readWayMarkers).catch(() => undefined);
+  return toConsistencyView(url, viewport, ways ? { ...raw, ways } : raw);
 }
