@@ -1,48 +1,48 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-21T16:34:28.770Z",
+  "generatedAt": "2026-12-22T06:53:08.335Z",
   "overall": {
-    "generatedAt": "2026-12-21T16:34:28.770Z",
+    "generatedAt": "2026-12-22T06:53:08.335Z",
     "pages": 691,
     "correctPatternPages": 337,
     "expectedIssues": 426,
-    "matchedIssues": 370,
-    "recall": 0.869,
+    "matchedIssues": 376,
+    "recall": 0.883,
     "violation": {
-      "total": 447,
-      "truePositive": 447,
+      "total": 421,
+      "truePositive": 421,
       "falsePositive": 0,
       "precision": 1
     },
     "findings": {
-      "total": 708,
+      "total": 711,
       "byTier": {
-        "violation": 447,
-        "likely": 82,
-        "needs-review": 179
+        "violation": 421,
+        "likely": 78,
+        "needs-review": 212
       }
     },
     "precisionByTier": {
       "violation": {
-        "total": 447,
-        "matched": 447,
+        "total": 421,
+        "matched": 421,
         "unmatched": 0,
         "onCorrectPatternPages": 0,
         "precision": 1
       },
       "likely": {
-        "total": 82,
+        "total": 78,
         "matched": 64,
-        "unmatched": 11,
-        "onCorrectPatternPages": 7,
-        "precision": 0.78
+        "unmatched": 10,
+        "onCorrectPatternPages": 4,
+        "precision": 0.821
       },
       "needs-review": {
-        "total": 179,
-        "matched": 143,
-        "unmatched": 10,
+        "total": 212,
+        "matched": 177,
+        "unmatched": 9,
         "onCorrectPatternPages": 26,
-        "precision": 0.799
+        "precision": 0.835
       }
     },
     "precisionBySc": {
@@ -153,7 +153,7 @@
           "precision": 1
         },
         "likely": {
-          "total": 3,
+          "total": 2,
           "matched": 0,
           "precision": 0
         }
@@ -189,9 +189,9 @@
           "precision": 1
         },
         "needs-review": {
-          "total": 5,
-          "matched": 3,
-          "precision": 0.6
+          "total": 9,
+          "matched": 7,
+          "precision": 0.778
         }
       },
       "1.4.4": {
@@ -211,6 +211,13 @@
           "total": 24,
           "matched": 23,
           "precision": 0.958
+        }
+      },
+      "1.4.8": {
+        "needs-review": {
+          "total": 4,
+          "matched": 4,
+          "precision": 1
         }
       },
       "1.4.10": {
@@ -313,9 +320,9 @@
           "precision": 1
         },
         "likely": {
-          "total": 7,
+          "total": 4,
           "matched": 2,
-          "precision": 0.286
+          "precision": 0.5
         }
       },
       "2.4.1": {
@@ -349,9 +356,9 @@
           "precision": 0.5
         },
         "needs-review": {
-          "total": 11,
+          "total": 10,
           "matched": 7,
-          "precision": 0.636
+          "precision": 0.7
         }
       },
       "2.4.4": {
@@ -410,7 +417,7 @@
         }
       },
       "2.5.8": {
-        "violation": {
+        "needs-review": {
           "total": 26,
           "matched": 26,
           "precision": 1
@@ -464,6 +471,13 @@
           "precision": 1
         }
       },
+      "3.2.4": {
+        "needs-review": {
+          "total": 4,
+          "matched": 4,
+          "precision": 1
+        }
+      },
       "3.3.1": {
         "likely": {
           "total": 4,
@@ -498,11 +512,11 @@
     },
     "questionsPerPage": {
       "pages": 691,
-      "pagesWithQuestions": 260,
-      "questions": 427,
-      "mean": 0.618,
-      "max": 15,
-      "maxPage": "w3c-bad/WAI/demos/bad/before/home.html"
+      "pagesWithQuestions": 264,
+      "questions": 483,
+      "mean": 0.699,
+      "max": 26,
+      "maxPage": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html"
     },
     "instanceRecall": {
       "expected": 0,
@@ -512,8 +526,8 @@
     },
     "issueTypeRecall": {
       "expected": 426,
-      "matched": 370,
-      "recall": 0.869
+      "matched": 376,
+      "recall": 0.883
     },
     "byGroup": {
       "objective": {
@@ -537,11 +551,11 @@
             "precision": 1
           },
           "likely": {
-            "total": 14,
+            "total": 11,
             "matched": 9,
             "unmatched": 0,
-            "onCorrectPatternPages": 5,
-            "precision": 0.643
+            "onCorrectPatternPages": 2,
+            "precision": 0.818
           },
           "needs-review": {
             "total": 29,
@@ -551,8 +565,8 @@
             "precision": 0.621
           }
         },
-        "correctPatternNoise": 16,
-        "correctPatternPagesWithNoise": 16,
+        "correctPatternNoise": 13,
+        "correctPatternPagesWithNoise": 13,
         "matchedByTier": {
           "violation": 175,
           "likely": 8,
@@ -852,8 +866,8 @@
       },
       "1.4.3": {
         "expected": 18,
-        "matched": 16,
-        "recall": 0.889
+        "matched": 18,
+        "recall": 1
       },
       "1.4.4": {
         "expected": 14,
@@ -972,8 +986,8 @@
       },
       "3.2.4": {
         "expected": 4,
-        "matched": 0,
-        "recall": 0
+        "matched": 4,
+        "recall": 1
       },
       "3.3.1": {
         "expected": 7,
@@ -1003,19 +1017,14 @@
         "recall": 0.681
       },
       "at": {
-        "expected": 141,
-        "matched": 135,
-        "recall": 0.957
+        "expected": 145,
+        "matched": 139,
+        "recall": 0.959
       },
       "keyboard": {
         "expected": 39,
         "matched": 39,
         "recall": 1
-      },
-      "persona": {
-        "expected": 4,
-        "matched": 0,
-        "recall": 0
       },
       "states": {
         "expected": 11,
@@ -1029,8 +1038,8 @@
       },
       "visual": {
         "expected": 56,
-        "matched": 54,
-        "recall": 0.964
+        "matched": 56,
+        "recall": 1
       },
       "voice": {
         "expected": 16,
@@ -1041,8 +1050,9 @@
     "foundBy": {
       "at": 100,
       "keyboard": 35,
+      "runner": 4,
       "states": 7,
-      "static": 225,
+      "static": 227,
       "visual": 23,
       "voice": 1,
       "widgets": 2
@@ -2649,7 +2659,7 @@
       },
       {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/b4f0c3/8735b02e59dd802a5a9e9a7ea1934a106d2963eb.html",
-        "id": "act-rules/b4f0c3/failed-example-2",
+        "id": "act-rules/b4f0c3/failed-example-2-8735b02",
         "wcag": [
           "1.4.4"
         ],
@@ -2673,7 +2683,7 @@
       },
       {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/b4f0c3/a1240b31761f65c92a8f6d08ed7105ee822d0ebc.html",
-        "id": "act-rules/b4f0c3/failed-example-2",
+        "id": "act-rules/b4f0c3/failed-example-2-a1240b3",
         "wcag": [
           "1.4.4"
         ],
@@ -2697,7 +2707,7 @@
       },
       {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/b4f0c3/c7e4980eb42d0b138684ac1e28318a197d86ccfc.html",
-        "id": "act-rules/b4f0c3/failed-example-3",
+        "id": "act-rules/b4f0c3/failed-example-3-c7e4980",
         "wcag": [
           "1.4.4"
         ],
@@ -2709,7 +2719,7 @@
       },
       {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/b4f0c3/c94a59f8c3b17d722781af36da3556ff4b418776.html",
-        "id": "act-rules/b4f0c3/failed-example-3",
+        "id": "act-rules/b4f0c3/failed-example-3-c94a59f",
         "wcag": [
           "1.4.4"
         ],
@@ -4963,7 +4973,8 @@
         "layer": "visual",
         "description": "1.4.3 Contrast (Minimum): The visual presentation of text does not have a contrast ratio of at least 4.5:1; Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa",
         "rules": [
-          "static/color-contrast"
+          "static/color-contrast",
+          "static/color-without-background"
         ]
       },
       {
@@ -5066,6 +5077,18 @@
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/home.html",
+        "id": "w3c-bad/before-home/3.2.4",
+        "wcag": [
+          "3.2.4"
+        ],
+        "layer": "at",
+        "description": "3.2.4 Consistent Identification: fail",
+        "rules": [
+          "at/repeated-control-unnamed"
+        ]
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/home.html",
         "id": "w3c-bad/before-home/3.3.2",
         "wcag": [
           "3.3.2"
@@ -5137,6 +5160,18 @@
         "description": "1.4.1 Use of Color: fail",
         "rules": [
           "visual/link-color-only"
+        ]
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/news.html",
+        "id": "w3c-bad/before-news/1.4.3",
+        "wcag": [
+          "1.4.3"
+        ],
+        "layer": "visual",
+        "description": "1.4.3 Contrast (Minimum): The visual presentation of text does not have a contrast ratio of at least 4.5:1; Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa",
+        "rules": [
+          "static/color-without-background"
         ]
       },
       {
@@ -5238,6 +5273,18 @@
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/news.html",
+        "id": "w3c-bad/before-news/3.2.4",
+        "wcag": [
+          "3.2.4"
+        ],
+        "layer": "at",
+        "description": "3.2.4 Consistent Identification: fail",
+        "rules": [
+          "at/repeated-control-unnamed"
+        ]
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/news.html",
         "id": "w3c-bad/before-news/3.3.2",
         "wcag": [
           "3.3.2"
@@ -5311,7 +5358,8 @@
         "layer": "visual",
         "description": "1.4.3 Contrast (Minimum): Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa",
         "rules": [
-          "static/color-contrast"
+          "static/color-contrast",
+          "static/color-without-background"
         ]
       },
       {
@@ -5413,6 +5461,18 @@
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
+        "id": "w3c-bad/before-tickets/3.2.4",
+        "wcag": [
+          "3.2.4"
+        ],
+        "layer": "at",
+        "description": "3.2.4 Consistent Identification: fail",
+        "rules": [
+          "at/repeated-control-unnamed"
+        ]
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
         "id": "w3c-bad/before-tickets/3.3.2",
         "wcag": [
           "3.3.2"
@@ -5475,6 +5535,18 @@
         "description": "1.3.2 Meaningful Sequence: fail",
         "rules": [
           "at/layout-table-reading-order"
+        ]
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/survey.html",
+        "id": "w3c-bad/before-survey/1.4.3",
+        "wcag": [
+          "1.4.3"
+        ],
+        "layer": "visual",
+        "description": "1.4.3 Contrast (Minimum): The visual presentation of text does not have a contrast ratio of at least 4.5:1; Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa",
+        "rules": [
+          "static/color-without-background"
         ]
       },
       {
@@ -5585,6 +5657,18 @@
         "description": "3.2.2 On Input: fail",
         "rules": [
           "states/context-change-on-input"
+        ]
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/survey.html",
+        "id": "w3c-bad/before-survey/3.2.4",
+        "wcag": [
+          "3.2.4"
+        ],
+        "layer": "at",
+        "description": "3.2.4 Consistent Identification: fail",
+        "rules": [
+          "at/repeated-control-unnamed"
         ]
       },
       {
@@ -5996,24 +6080,6 @@
         "description": "2.4.6 Headings and Labels: fail"
       },
       {
-        "page": "w3c-bad/WAI/demos/bad/before/home.html",
-        "id": "w3c-bad/before-home/3.2.4",
-        "wcag": [
-          "3.2.4"
-        ],
-        "layer": "persona",
-        "description": "3.2.4 Consistent Identification: fail"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/news.html",
-        "id": "w3c-bad/before-news/1.4.3",
-        "wcag": [
-          "1.4.3"
-        ],
-        "layer": "visual",
-        "description": "1.4.3 Contrast (Minimum): The visual presentation of text does not have a contrast ratio of at least 4.5:1; Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa"
-      },
-      {
         "page": "w3c-bad/WAI/demos/bad/before/news.html",
         "id": "w3c-bad/before-news/2.4.2",
         "wcag": [
@@ -6030,15 +6096,6 @@
         ],
         "layer": "ai",
         "description": "2.4.6 Headings and Labels: fail"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/news.html",
-        "id": "w3c-bad/before-news/3.2.4",
-        "wcag": [
-          "3.2.4"
-        ],
-        "layer": "persona",
-        "description": "3.2.4 Consistent Identification: fail"
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
@@ -6068,15 +6125,6 @@
         "description": "2.4.6 Headings and Labels: fail"
       },
       {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "id": "w3c-bad/before-tickets/3.2.4",
-        "wcag": [
-          "3.2.4"
-        ],
-        "layer": "persona",
-        "description": "3.2.4 Consistent Identification: fail"
-      },
-      {
         "page": "w3c-bad/WAI/demos/bad/before/survey.html",
         "id": "w3c-bad/before-survey/1.4.1",
         "wcag": [
@@ -6084,15 +6132,6 @@
         ],
         "layer": "static",
         "description": "1.4.1 Use of Color: Failure F73 - Failure of Success Criterion 1.4.1 due to creating links that are not visually evident without color vision; Failure F81 - Failure of Success Criterion 1.4.1 due to identifying required or error fields using color differences only"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/survey.html",
-        "id": "w3c-bad/before-survey/1.4.3",
-        "wcag": [
-          "1.4.3"
-        ],
-        "layer": "visual",
-        "description": "1.4.3 Contrast (Minimum): The visual presentation of text does not have a contrast ratio of at least 4.5:1; Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa"
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/survey.html",
@@ -6111,15 +6150,6 @@
         ],
         "layer": "ai",
         "description": "2.4.6 Headings and Labels: fail"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/survey.html",
-        "id": "w3c-bad/before-survey/3.2.4",
-        "wcag": [
-          "3.2.4"
-        ],
-        "layer": "persona",
-        "description": "3.2.4 Consistent Identification: fail"
       }
     ],
     "falsePositives": [],
@@ -6168,17 +6198,6 @@
         ],
         "state": "default",
         "message": "Heading navigation reveals a problem in this page's outline: h4 \"3-Step Skin Care\" comes straight after h1 \"Content is not in correct reading order…\", with no h2 between. Screen reader users who skim by heading, and anyone scanning the page, rely on headings to say what each section is about and how sections nest."
-      },
-      {
-        "page": "alphagov/tests/forms-errors-identified-by-colour-only.html",
-        "ruleId": "at/autocomplete-missing",
-        "selector": "body > main > form > label:nth-of-type(3) > input",
-        "tier": "likely",
-        "wcag": [
-          "1.3.5"
-        ],
-        "state": "default",
-        "message": "The field \"Date of expiry\" asks for personal data (cc-exp) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
       },
       {
         "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
@@ -6346,17 +6365,6 @@
         ],
         "state": "default",
         "message": "Elements must meet minimum color contrast ratio thresholds: Element's background color could not be determined because it is overlapped by another element"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/home.html",
-        "ruleId": "keyboard/focus-order-backward",
-        "selector": "#content > div:nth-of-type(2) > div:nth-of-type(1) > a",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.3"
-        ],
-        "state": "default",
-        "message": "Tab leaves the row of `#tickets > a` for `#survey > a` below it, then goes back up to \"Heat wave linked to temperatures\", drawn beside `#tickets > a` on that row. If the row reads across, keyboard-only and switch users fill in the fields out of order and may miss one."
       }
     ],
     "correctPatternNoise": [
@@ -6523,18 +6531,6 @@
         "tier": "needs-review"
       },
       {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/efbfc7/18adb94ce561c2d1f29dec32d91f3dd39a8e45b2.html",
-        "ruleId": "visual/motion-without-pause",
-        "selector": "#target",
-        "tier": "likely"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/efbfc7/337477ac8e969c4d134079babf891b0f1fd33eba.html",
-        "ruleId": "visual/motion-without-pause",
-        "selector": "#target",
-        "tier": "likely"
-      },
-      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/efbfc7/9f538bf383d5cffaacb52ef47102b7b00ac9b5f4.html",
         "ruleId": "visual/motion-without-pause",
         "selector": "#target",
@@ -6547,20 +6543,14 @@
         "tier": "likely"
       },
       {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/efbfc7/fd32eba89caf3d650173b950eca075414f205494.html",
-        "ruleId": "visual/motion-without-pause",
-        "selector": "#target",
-        "tier": "likely"
-      },
-      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/e0d32d9583b2b545ca76295cff78e016a44854b6.html",
         "ruleId": "at/link-same-name-different-destination",
         "selector": "body > div > a:nth-of-type(1)",
         "tier": "needs-review"
       }
     ],
-    "correctPatternPagesWithNoise": 31,
-    "outsideScope": 632,
+    "correctPatternPagesWithNoise": 28,
+    "outsideScope": 628,
     "gaps": {
       "scans": 691,
       "scansPartial": 113,
@@ -7184,7 +7174,7 @@
       },
       "excluded": 33,
       "result": {
-        "generatedAt": "2026-12-21T16:34:28.770Z",
+        "generatedAt": "2026-12-22T06:53:08.335Z",
         "pages": 605,
         "correctPatternPages": 333,
         "expectedIssues": 272,
@@ -7197,10 +7187,10 @@
           "precision": 1
         },
         "findings": {
-          "total": 309,
+          "total": 306,
           "byTier": {
             "violation": 193,
-            "likely": 29,
+            "likely": 26,
             "needs-review": 87
           }
         },
@@ -7213,11 +7203,11 @@
             "precision": 1
           },
           "likely": {
-            "total": 29,
+            "total": 26,
             "matched": 22,
             "unmatched": 0,
-            "onCorrectPatternPages": 7,
-            "precision": 0.759
+            "onCorrectPatternPages": 4,
+            "precision": 0.846
           },
           "needs-review": {
             "total": 87,
@@ -7415,9 +7405,9 @@
           },
           "2.2.2": {
             "likely": {
-              "total": 6,
+              "total": 3,
               "matched": 1,
-              "precision": 0.167
+              "precision": 0.333
             }
           },
           "2.4.1": {
@@ -7545,11 +7535,11 @@
         },
         "questionsPerPage": {
           "pages": 605,
-          "pagesWithQuestions": 225,
-          "questions": 333,
-          "mean": 0.55,
+          "pagesWithQuestions": 227,
+          "questions": 354,
+          "mean": 0.585,
           "max": 6,
-          "maxPage": "act-rules/WAI/content-assets/wcag-act-rules/testcases/ffbc54/bd5c8ee943fe77cf5cd46ce0e810bd949b537050.html"
+          "maxPage": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/83cffb1ea6a8411d7c4a021e64f4dead893f4875.html"
         },
         "instanceRecall": {
           "expected": 0,
@@ -7584,11 +7574,11 @@
                 "precision": 1
               },
               "likely": {
-                "total": 14,
+                "total": 11,
                 "matched": 9,
                 "unmatched": 0,
-                "onCorrectPatternPages": 5,
-                "precision": 0.643
+                "onCorrectPatternPages": 2,
+                "precision": 0.818
               },
               "needs-review": {
                 "total": 29,
@@ -7598,8 +7588,8 @@
                 "precision": 0.621
               }
             },
-            "correctPatternNoise": 16,
-            "correctPatternPagesWithNoise": 16,
+            "correctPatternNoise": 13,
+            "correctPatternPagesWithNoise": 13,
             "matchedByTier": {
               "violation": 175,
               "likely": 8,
@@ -9633,7 +9623,7 @@
           },
           {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/b4f0c3/8735b02e59dd802a5a9e9a7ea1934a106d2963eb.html",
-            "id": "act-rules/b4f0c3/failed-example-2",
+            "id": "act-rules/b4f0c3/failed-example-2-8735b02",
             "wcag": [
               "1.4.4"
             ],
@@ -9657,7 +9647,7 @@
           },
           {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/b4f0c3/a1240b31761f65c92a8f6d08ed7105ee822d0ebc.html",
-            "id": "act-rules/b4f0c3/failed-example-2",
+            "id": "act-rules/b4f0c3/failed-example-2-a1240b3",
             "wcag": [
               "1.4.4"
             ],
@@ -9681,7 +9671,7 @@
           },
           {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/b4f0c3/c7e4980eb42d0b138684ac1e28318a197d86ccfc.html",
-            "id": "act-rules/b4f0c3/failed-example-3",
+            "id": "act-rules/b4f0c3/failed-example-3-c7e4980",
             "wcag": [
               "1.4.4"
             ],
@@ -9693,7 +9683,7 @@
           },
           {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/b4f0c3/c94a59f8c3b17d722781af36da3556ff4b418776.html",
-            "id": "act-rules/b4f0c3/failed-example-3",
+            "id": "act-rules/b4f0c3/failed-example-3-c94a59f",
             "wcag": [
               "1.4.4"
             ],
@@ -11404,18 +11394,6 @@
             "tier": "needs-review"
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/efbfc7/18adb94ce561c2d1f29dec32d91f3dd39a8e45b2.html",
-            "ruleId": "visual/motion-without-pause",
-            "selector": "#target",
-            "tier": "likely"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/efbfc7/337477ac8e969c4d134079babf891b0f1fd33eba.html",
-            "ruleId": "visual/motion-without-pause",
-            "selector": "#target",
-            "tier": "likely"
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/efbfc7/9f538bf383d5cffaacb52ef47102b7b00ac9b5f4.html",
             "ruleId": "visual/motion-without-pause",
             "selector": "#target",
@@ -11428,20 +11406,14 @@
             "tier": "likely"
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/efbfc7/fd32eba89caf3d650173b950eca075414f205494.html",
-            "ruleId": "visual/motion-without-pause",
-            "selector": "#target",
-            "tier": "likely"
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/e0d32d9583b2b545ca76295cff78e016a44854b6.html",
             "ruleId": "at/link-same-name-different-destination",
             "selector": "body > div > a:nth-of-type(1)",
             "tier": "needs-review"
           }
         ],
-        "correctPatternPagesWithNoise": 31,
-        "outsideScope": 562,
+        "correctPatternPagesWithNoise": 28,
+        "outsideScope": 558,
         "gaps": {
           "scans": 605,
           "scansPartial": 111,
@@ -12046,47 +12018,47 @@
       },
       "excluded": 61,
       "result": {
-        "generatedAt": "2026-12-21T16:34:28.770Z",
+        "generatedAt": "2026-12-22T06:53:08.335Z",
         "pages": 78,
         "correctPatternPages": 0,
         "expectedIssues": 81,
         "matchedIssues": 74,
         "recall": 0.914,
         "violation": {
-          "total": 60,
-          "truePositive": 60,
+          "total": 34,
+          "truePositive": 34,
           "falsePositive": 0,
           "precision": 1
         },
         "findings": {
-          "total": 140,
+          "total": 139,
           "byTier": {
-            "violation": 60,
-            "likely": 38,
-            "needs-review": 42
+            "violation": 34,
+            "likely": 37,
+            "needs-review": 68
           }
         },
         "precisionByTier": {
           "violation": {
-            "total": 60,
-            "matched": 60,
+            "total": 34,
+            "matched": 34,
             "unmatched": 0,
             "onCorrectPatternPages": 0,
             "precision": 1
           },
           "likely": {
-            "total": 38,
+            "total": 37,
             "matched": 27,
-            "unmatched": 11,
+            "unmatched": 10,
             "onCorrectPatternPages": 0,
-            "precision": 0.711
+            "precision": 0.73
           },
           "needs-review": {
-            "total": 42,
-            "matched": 33,
+            "total": 68,
+            "matched": 59,
             "unmatched": 9,
             "onCorrectPatternPages": 0,
-            "precision": 0.786
+            "precision": 0.868
           }
         },
         "precisionBySc": {
@@ -12175,7 +12147,7 @@
           },
           "1.3.5": {
             "likely": {
-              "total": 3,
+              "total": 2,
               "matched": 0,
               "precision": 0
             }
@@ -12353,7 +12325,7 @@
             }
           },
           "2.5.8": {
-            "violation": {
+            "needs-review": {
               "total": 26,
               "matched": 26,
               "precision": 1
@@ -12424,11 +12396,11 @@
         },
         "questionsPerPage": {
           "pages": 78,
-          "pagesWithQuestions": 30,
-          "questions": 43,
-          "mean": 0.551,
-          "max": 3,
-          "maxPage": "alphagov/tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html"
+          "pagesWithQuestions": 32,
+          "questions": 71,
+          "mean": 0.91,
+          "max": 26,
+          "maxPage": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html"
         },
         "instanceRecall": {
           "expected": 0,
@@ -13700,17 +13672,6 @@
             "message": "Heading navigation reveals a problem in this page's outline: h4 \"3-Step Skin Care\" comes straight after h1 \"Content is not in correct reading order…\", with no h2 between. Screen reader users who skim by heading, and anyone scanning the page, rely on headings to say what each section is about and how sections nest."
           },
           {
-            "page": "alphagov/tests/forms-errors-identified-by-colour-only.html",
-            "ruleId": "at/autocomplete-missing",
-            "selector": "body > main > form > label:nth-of-type(3) > input",
-            "tier": "likely",
-            "wcag": [
-              "1.3.5"
-            ],
-            "state": "default",
-            "message": "The field \"Date of expiry\" asks for personal data (cc-exp) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-          },
-          {
             "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
             "ruleId": "at/autocomplete-missing",
             "selector": "body > main > form > label:nth-of-type(2) > input",
@@ -13926,12 +13887,12 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-21T16:34:28.770Z",
+        "generatedAt": "2026-12-22T06:53:08.335Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,
-        "matchedIssues": 57,
-        "recall": 0.781,
+        "matchedIssues": 63,
+        "recall": 0.863,
         "violation": {
           "total": 194,
           "truePositive": 194,
@@ -13939,11 +13900,11 @@
           "precision": 1
         },
         "findings": {
-          "total": 259,
+          "total": 266,
           "byTier": {
             "violation": 194,
             "likely": 15,
-            "needs-review": 50
+            "needs-review": 57
           }
         },
         "precisionByTier": {
@@ -13962,11 +13923,11 @@
             "precision": 1
           },
           "needs-review": {
-            "total": 50,
-            "matched": 49,
-            "unmatched": 1,
+            "total": 57,
+            "matched": 57,
+            "unmatched": 0,
             "onCorrectPatternPages": 0,
-            "precision": 0.98
+            "precision": 1
           }
         },
         "precisionBySc": {
@@ -14008,12 +13969,24 @@
               "total": 11,
               "matched": 11,
               "precision": 1
+            },
+            "needs-review": {
+              "total": 4,
+              "matched": 4,
+              "precision": 1
             }
           },
           "1.4.5": {
             "needs-review": {
               "total": 18,
               "matched": 18,
+              "precision": 1
+            }
+          },
+          "1.4.8": {
+            "needs-review": {
+              "total": 4,
+              "matched": 4,
               "precision": 1
             }
           },
@@ -14038,9 +14011,9 @@
           },
           "2.4.3": {
             "needs-review": {
-              "total": 2,
+              "total": 1,
               "matched": 1,
-              "precision": 0.5
+              "precision": 1
             }
           },
           "2.4.4": {
@@ -14083,6 +14056,13 @@
               "precision": 1
             }
           },
+          "3.2.4": {
+            "needs-review": {
+              "total": 4,
+              "matched": 4,
+              "precision": 1
+            }
+          },
           "3.3.2": {
             "likely": {
               "total": 5,
@@ -14106,9 +14086,9 @@
         "questionsPerPage": {
           "pages": 8,
           "pagesWithQuestions": 5,
-          "questions": 51,
-          "mean": 6.375,
-          "max": 15,
+          "questions": 58,
+          "mean": 7.25,
+          "max": 16,
           "maxPage": "w3c-bad/WAI/demos/bad/before/home.html"
         },
         "instanceRecall": {
@@ -14119,8 +14099,8 @@
         },
         "issueTypeRecall": {
           "expected": 73,
-          "matched": 57,
-          "recall": 0.781
+          "matched": 63,
+          "recall": 0.863
         },
         "bySc": {
           "1.1.1": {
@@ -14145,8 +14125,8 @@
           },
           "1.4.3": {
             "expected": 4,
-            "matched": 2,
-            "recall": 0.5
+            "matched": 4,
+            "recall": 1
           },
           "1.4.5": {
             "expected": 4,
@@ -14205,8 +14185,8 @@
           },
           "3.2.4": {
             "expected": 4,
-            "matched": 0,
-            "recall": 0
+            "matched": 4,
+            "recall": 1
           },
           "3.3.2": {
             "expected": 4,
@@ -14226,19 +14206,14 @@
             "recall": 0.667
           },
           "at": {
-            "expected": 16,
-            "matched": 16,
+            "expected": 20,
+            "matched": 20,
             "recall": 1
           },
           "keyboard": {
             "expected": 17,
             "matched": 17,
             "recall": 1
-          },
-          "persona": {
-            "expected": 4,
-            "matched": 0,
-            "recall": 0
           },
           "states": {
             "expected": 4,
@@ -14252,15 +14227,16 @@
           },
           "visual": {
             "expected": 4,
-            "matched": 2,
-            "recall": 0.5
+            "matched": 4,
+            "recall": 1
           }
         },
         "foundBy": {
           "at": 24,
           "keyboard": 17,
+          "runner": 4,
           "states": 4,
-          "static": 18,
+          "static": 20,
           "visual": 2
         },
         "matched": [
@@ -14322,7 +14298,8 @@
             "layer": "visual",
             "description": "1.4.3 Contrast (Minimum): The visual presentation of text does not have a contrast ratio of at least 4.5:1; Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa",
             "rules": [
-              "static/color-contrast"
+              "static/color-contrast",
+              "static/color-without-background"
             ]
           },
           {
@@ -14425,6 +14402,18 @@
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/home.html",
+            "id": "w3c-bad/before-home/3.2.4",
+            "wcag": [
+              "3.2.4"
+            ],
+            "layer": "at",
+            "description": "3.2.4 Consistent Identification: fail",
+            "rules": [
+              "at/repeated-control-unnamed"
+            ]
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/before/home.html",
             "id": "w3c-bad/before-home/3.3.2",
             "wcag": [
               "3.3.2"
@@ -14496,6 +14485,18 @@
             "description": "1.4.1 Use of Color: fail",
             "rules": [
               "visual/link-color-only"
+            ]
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/before/news.html",
+            "id": "w3c-bad/before-news/1.4.3",
+            "wcag": [
+              "1.4.3"
+            ],
+            "layer": "visual",
+            "description": "1.4.3 Contrast (Minimum): The visual presentation of text does not have a contrast ratio of at least 4.5:1; Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa",
+            "rules": [
+              "static/color-without-background"
             ]
           },
           {
@@ -14597,6 +14598,18 @@
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/news.html",
+            "id": "w3c-bad/before-news/3.2.4",
+            "wcag": [
+              "3.2.4"
+            ],
+            "layer": "at",
+            "description": "3.2.4 Consistent Identification: fail",
+            "rules": [
+              "at/repeated-control-unnamed"
+            ]
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/before/news.html",
             "id": "w3c-bad/before-news/3.3.2",
             "wcag": [
               "3.3.2"
@@ -14670,7 +14683,8 @@
             "layer": "visual",
             "description": "1.4.3 Contrast (Minimum): Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa",
             "rules": [
-              "static/color-contrast"
+              "static/color-contrast",
+              "static/color-without-background"
             ]
           },
           {
@@ -14772,6 +14786,18 @@
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
+            "id": "w3c-bad/before-tickets/3.2.4",
+            "wcag": [
+              "3.2.4"
+            ],
+            "layer": "at",
+            "description": "3.2.4 Consistent Identification: fail",
+            "rules": [
+              "at/repeated-control-unnamed"
+            ]
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
             "id": "w3c-bad/before-tickets/3.3.2",
             "wcag": [
               "3.3.2"
@@ -14834,6 +14860,18 @@
             "description": "1.3.2 Meaningful Sequence: fail",
             "rules": [
               "at/layout-table-reading-order"
+            ]
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/before/survey.html",
+            "id": "w3c-bad/before-survey/1.4.3",
+            "wcag": [
+              "1.4.3"
+            ],
+            "layer": "visual",
+            "description": "1.4.3 Contrast (Minimum): The visual presentation of text does not have a contrast ratio of at least 4.5:1; Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa",
+            "rules": [
+              "static/color-without-background"
             ]
           },
           {
@@ -14948,6 +14986,18 @@
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/survey.html",
+            "id": "w3c-bad/before-survey/3.2.4",
+            "wcag": [
+              "3.2.4"
+            ],
+            "layer": "at",
+            "description": "3.2.4 Consistent Identification: fail",
+            "rules": [
+              "at/repeated-control-unnamed"
+            ]
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/before/survey.html",
             "id": "w3c-bad/before-survey/3.3.2",
             "wcag": [
               "3.3.2"
@@ -14995,24 +15045,6 @@
             "description": "2.4.6 Headings and Labels: fail"
           },
           {
-            "page": "w3c-bad/WAI/demos/bad/before/home.html",
-            "id": "w3c-bad/before-home/3.2.4",
-            "wcag": [
-              "3.2.4"
-            ],
-            "layer": "persona",
-            "description": "3.2.4 Consistent Identification: fail"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/news.html",
-            "id": "w3c-bad/before-news/1.4.3",
-            "wcag": [
-              "1.4.3"
-            ],
-            "layer": "visual",
-            "description": "1.4.3 Contrast (Minimum): The visual presentation of text does not have a contrast ratio of at least 4.5:1; Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa"
-          },
-          {
             "page": "w3c-bad/WAI/demos/bad/before/news.html",
             "id": "w3c-bad/before-news/2.4.2",
             "wcag": [
@@ -15029,15 +15061,6 @@
             ],
             "layer": "ai",
             "description": "2.4.6 Headings and Labels: fail"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/news.html",
-            "id": "w3c-bad/before-news/3.2.4",
-            "wcag": [
-              "3.2.4"
-            ],
-            "layer": "persona",
-            "description": "3.2.4 Consistent Identification: fail"
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
@@ -15067,15 +15090,6 @@
             "description": "2.4.6 Headings and Labels: fail"
           },
           {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "id": "w3c-bad/before-tickets/3.2.4",
-            "wcag": [
-              "3.2.4"
-            ],
-            "layer": "persona",
-            "description": "3.2.4 Consistent Identification: fail"
-          },
-          {
             "page": "w3c-bad/WAI/demos/bad/before/survey.html",
             "id": "w3c-bad/before-survey/1.4.1",
             "wcag": [
@@ -15083,15 +15097,6 @@
             ],
             "layer": "static",
             "description": "1.4.1 Use of Color: Failure F73 - Failure of Success Criterion 1.4.1 due to creating links that are not visually evident without color vision; Failure F81 - Failure of Success Criterion 1.4.1 due to identifying required or error fields using color differences only"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/survey.html",
-            "id": "w3c-bad/before-survey/1.4.3",
-            "wcag": [
-              "1.4.3"
-            ],
-            "layer": "visual",
-            "description": "1.4.3 Contrast (Minimum): The visual presentation of text does not have a contrast ratio of at least 4.5:1; Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa"
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/survey.html",
@@ -15110,31 +15115,10 @@
             ],
             "layer": "ai",
             "description": "2.4.6 Headings and Labels: fail"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/survey.html",
-            "id": "w3c-bad/before-survey/3.2.4",
-            "wcag": [
-              "3.2.4"
-            ],
-            "layer": "persona",
-            "description": "3.2.4 Consistent Identification: fail"
           }
         ],
         "falsePositives": [],
-        "unmatchedFindings": [
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/home.html",
-            "ruleId": "keyboard/focus-order-backward",
-            "selector": "#content > div:nth-of-type(2) > div:nth-of-type(1) > a",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.3"
-            ],
-            "state": "default",
-            "message": "Tab leaves the row of `#tickets > a` for `#survey > a` below it, then goes back up to \"Heat wave linked to temperatures\", drawn beside `#tickets > a` on that row. If the row reads across, keyboard-only and switch users fill in the fields out of order and may miss one."
-          }
-        ],
+        "unmatchedFindings": [],
         "correctPatternNoise": [],
         "correctPatternPagesWithNoise": 0,
         "outsideScope": 56,

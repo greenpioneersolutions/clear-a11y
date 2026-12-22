@@ -1,45 +1,45 @@
 {
-  "generatedAt": "2026-12-21T16:22:32.545Z",
-  "pages": 767,
-  "correctPatternPages": 404,
-  "expectedIssues": 580,
-  "matchedIssues": 564,
-  "recall": 0.972,
+  "generatedAt": "2026-12-22T06:39:43.539Z",
+  "pages": 799,
+  "correctPatternPages": 422,
+  "expectedIssues": 596,
+  "matchedIssues": 583,
+  "recall": 0.978,
   "violation": {
-    "total": 163,
-    "truePositive": 163,
+    "total": 180,
+    "truePositive": 180,
     "falsePositive": 0,
     "precision": 1
   },
   "findings": {
-    "total": 711,
+    "total": 745,
     "byTier": {
-      "violation": 163,
-      "likely": 338,
-      "needs-review": 210
+      "violation": 180,
+      "likely": 349,
+      "needs-review": 216
     }
   },
   "precisionByTier": {
     "violation": {
-      "total": 163,
-      "matched": 163,
+      "total": 180,
+      "matched": 180,
       "unmatched": 0,
       "onCorrectPatternPages": 0,
       "precision": 1
     },
     "likely": {
-      "total": 338,
-      "matched": 335,
-      "unmatched": 3,
+      "total": 349,
+      "matched": 342,
+      "unmatched": 7,
       "onCorrectPatternPages": 0,
-      "precision": 0.991
+      "precision": 0.98
     },
     "needs-review": {
-      "total": 210,
-      "matched": 200,
-      "unmatched": 10,
+      "total": 216,
+      "matched": 207,
+      "unmatched": 9,
       "onCorrectPatternPages": 0,
-      "precision": 0.952
+      "precision": 0.958
     }
   },
   "precisionBySc": {
@@ -119,9 +119,9 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 16,
-        "matched": 13,
-        "precision": 0.813
+        "total": 14,
+        "matched": 14,
+        "precision": 1
       }
     },
     "1.3.3": {
@@ -145,9 +145,9 @@
         "precision": 1
       },
       "likely": {
-        "total": 49,
+        "total": 48,
         "matched": 48,
-        "precision": 0.98
+        "precision": 1
       },
       "needs-review": {
         "total": 3,
@@ -190,10 +190,15 @@
         "matched": 12,
         "precision": 1
       },
+      "likely": {
+        "total": 1,
+        "matched": 1,
+        "precision": 1
+      },
       "needs-review": {
         "total": 9,
-        "matched": 8,
-        "precision": 0.889
+        "matched": 9,
+        "precision": 1
       }
     },
     "1.4.4": {
@@ -203,9 +208,9 @@
         "precision": 1
       },
       "likely": {
-        "total": 4,
+        "total": 11,
         "matched": 4,
-        "precision": 1
+        "precision": 0.364
       },
       "needs-review": {
         "total": 4,
@@ -217,6 +222,13 @@
       "needs-review": {
         "total": 9,
         "matched": 9,
+        "precision": 1
+      }
+    },
+    "1.4.8": {
+      "needs-review": {
+        "total": 1,
+        "matched": 1,
         "precision": 1
       }
     },
@@ -239,14 +251,14 @@
     },
     "1.4.11": {
       "likely": {
-        "total": 12,
-        "matched": 12,
+        "total": 13,
+        "matched": 13,
         "precision": 1
       },
       "needs-review": {
-        "total": 1,
+        "total": 2,
         "matched": 1,
-        "precision": 1
+        "precision": 0.5
       }
     },
     "1.4.12": {
@@ -291,8 +303,8 @@
       },
       "needs-review": {
         "total": 14,
-        "matched": 14,
-        "precision": 1
+        "matched": 11,
+        "precision": 0.786
       }
     },
     "2.1.2": {
@@ -393,8 +405,8 @@
     },
     "2.4.4": {
       "violation": {
-        "total": 2,
-        "matched": 2,
+        "total": 4,
+        "matched": 4,
         "precision": 1
       },
       "likely": {
@@ -403,8 +415,8 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 3,
-        "matched": 3,
+        "total": 4,
+        "matched": 4,
         "precision": 1
       }
     },
@@ -415,9 +427,9 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 16,
-        "matched": 14,
-        "precision": 0.875
+        "total": 20,
+        "matched": 15,
+        "precision": 0.75
       }
     },
     "2.4.7": {
@@ -432,9 +444,9 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 4,
+        "total": 5,
         "matched": 4,
-        "precision": 1
+        "precision": 0.8
       }
     },
     "2.4.11": {
@@ -496,8 +508,13 @@
     },
     "2.5.8": {
       "violation": {
-        "total": 4,
-        "matched": 4,
+        "total": 19,
+        "matched": 19,
+        "precision": 1
+      },
+      "needs-review": {
+        "total": 3,
+        "matched": 3,
         "precision": 1
       }
     },
@@ -542,18 +559,44 @@
         "precision": 1
       },
       "likely": {
-        "total": 3,
-        "matched": 3,
+        "total": 4,
+        "matched": 4,
         "precision": 1
       }
     },
     "3.2.2": {
       "likely": {
         "total": 22,
-        "matched": 21,
-        "precision": 0.955
+        "matched": 22,
+        "precision": 1
       },
       "needs-review": {
+        "total": 1,
+        "matched": 1,
+        "precision": 1
+      }
+    },
+    "3.2.3": {
+      "likely": {
+        "total": 1,
+        "matched": 1,
+        "precision": 1
+      }
+    },
+    "3.2.4": {
+      "likely": {
+        "total": 1,
+        "matched": 1,
+        "precision": 1
+      },
+      "needs-review": {
+        "total": 3,
+        "matched": 3,
+        "precision": 1
+      }
+    },
+    "3.2.6": {
+      "likely": {
         "total": 1,
         "matched": 1,
         "precision": 1
@@ -574,13 +617,13 @@
     "3.3.2": {
       "likely": {
         "total": 12,
-        "matched": 11,
-        "precision": 0.917
+        "matched": 12,
+        "precision": 1
       },
       "needs-review": {
-        "total": 10,
+        "total": 6,
         "matched": 6,
-        "precision": 0.6
+        "precision": 1
       }
     },
     "3.3.8": {
@@ -592,8 +635,8 @@
     },
     "4.1.2": {
       "violation": {
-        "total": 54,
-        "matched": 54,
+        "total": 56,
+        "matched": 56,
         "precision": 1
       },
       "likely": {
@@ -621,23 +664,23 @@
     }
   },
   "questionsPerPage": {
-    "pages": 767,
-    "pagesWithQuestions": 140,
-    "questions": 210,
-    "mean": 0.274,
+    "pages": 799,
+    "pagesWithQuestions": 141,
+    "questions": 216,
+    "mean": 0.27,
     "max": 8,
     "maxPage": "at/image-of-text.html"
   },
   "instanceRecall": {
-    "expected": 580,
-    "matched": 564,
-    "recall": 0.972,
+    "expected": 596,
+    "matched": 583,
+    "recall": 0.978,
     "pageLevel": 0
   },
   "issueTypeRecall": {
-    "expected": 405,
-    "matched": 394,
-    "recall": 0.973
+    "expected": 422,
+    "matched": 414,
+    "recall": 0.981
   },
   "recallByKind": {
     "1.3.5": {
@@ -732,13 +775,13 @@
       "recall": 1
     },
     "1.3.1": {
-      "expected": 44,
+      "expected": 42,
       "matched": 38,
-      "recall": 0.864
+      "recall": 0.905
     },
     "1.3.2": {
-      "expected": 18,
-      "matched": 18,
+      "expected": 19,
+      "matched": 19,
       "recall": 1
     },
     "1.3.3": {
@@ -767,8 +810,8 @@
       "recall": 1
     },
     "1.4.3": {
-      "expected": 15,
-      "matched": 15,
+      "expected": 16,
+      "matched": 16,
       "recall": 1
     },
     "1.4.4": {
@@ -781,14 +824,19 @@
       "matched": 9,
       "recall": 1
     },
+    "1.4.8": {
+      "expected": 1,
+      "matched": 1,
+      "recall": 1
+    },
     "1.4.10": {
       "expected": 23,
       "matched": 22,
       "recall": 0.957
     },
     "1.4.11": {
-      "expected": 11,
-      "matched": 11,
+      "expected": 12,
+      "matched": 12,
       "recall": 1
     },
     "1.4.12": {
@@ -802,9 +850,9 @@
       "recall": 1
     },
     "2.1.1": {
-      "expected": 58,
-      "matched": 57,
-      "recall": 0.983
+      "expected": 55,
+      "matched": 54,
+      "recall": 0.982
     },
     "2.1.2": {
       "expected": 5,
@@ -847,9 +895,9 @@
       "recall": 1
     },
     "2.4.4": {
-      "expected": 14,
-      "matched": 13,
-      "recall": 0.929
+      "expected": 17,
+      "matched": 16,
+      "recall": 0.941
     },
     "2.4.5": {
       "expected": 1,
@@ -857,9 +905,9 @@
       "recall": 0
     },
     "2.4.6": {
-      "expected": 19,
-      "matched": 17,
-      "recall": 0.895
+      "expected": 20,
+      "matched": 18,
+      "recall": 0.9
     },
     "2.4.7": {
       "expected": 16,
@@ -897,8 +945,8 @@
       "recall": 1
     },
     "2.5.8": {
-      "expected": 1,
-      "matched": 1,
+      "expected": 7,
+      "matched": 7,
       "recall": 1
     },
     "3.1.1": {
@@ -912,29 +960,29 @@
       "recall": 1
     },
     "3.2.1": {
-      "expected": 9,
-      "matched": 9,
+      "expected": 10,
+      "matched": 10,
       "recall": 1
     },
     "3.2.2": {
-      "expected": 22,
-      "matched": 22,
+      "expected": 23,
+      "matched": 23,
       "recall": 1
     },
     "3.2.3": {
       "expected": 1,
-      "matched": 0,
-      "recall": 0
+      "matched": 1,
+      "recall": 1
     },
     "3.2.4": {
-      "expected": 1,
-      "matched": 0,
-      "recall": 0
+      "expected": 4,
+      "matched": 4,
+      "recall": 1
     },
     "3.2.6": {
       "expected": 1,
-      "matched": 0,
-      "recall": 0
+      "matched": 1,
+      "recall": 1
     },
     "3.3.1": {
       "expected": 8,
@@ -942,9 +990,9 @@
       "recall": 1
     },
     "3.3.2": {
-      "expected": 20,
-      "matched": 16,
-      "recall": 0.8
+      "expected": 19,
+      "matched": 17,
+      "recall": 0.895
     },
     "3.3.3": {
       "expected": 1,
@@ -967,9 +1015,9 @@
       "recall": 1
     },
     "4.1.2": {
-      "expected": 87,
-      "matched": 85,
-      "recall": 0.977
+      "expected": 89,
+      "matched": 87,
+      "recall": 0.978
     },
     "4.1.3": {
       "expected": 25,
@@ -984,38 +1032,38 @@
       "recall": 0.526
     },
     "at": {
-      "expected": 217,
-      "matched": 217,
+      "expected": 225,
+      "matched": 225,
       "recall": 1
     },
     "keyboard": {
-      "expected": 93,
-      "matched": 93,
+      "expected": 91,
+      "matched": 91,
       "recall": 1
     },
     "persona": {
-      "expected": 10,
+      "expected": 7,
       "matched": 4,
-      "recall": 0.4
+      "recall": 0.571
     },
     "states": {
-      "expected": 59,
-      "matched": 59,
+      "expected": 61,
+      "matched": 61,
       "recall": 1
     },
     "static": {
-      "expected": 41,
-      "matched": 41,
+      "expected": 44,
+      "matched": 44,
       "recall": 1
     },
     "visual": {
-      "expected": 84,
-      "matched": 83,
-      "recall": 0.988
+      "expected": 91,
+      "matched": 90,
+      "recall": 0.989
     },
     "voice": {
-      "expected": 16,
-      "matched": 16,
+      "expected": 17,
+      "matched": 17,
       "recall": 1
     },
     "widgets": {
@@ -1025,14 +1073,14 @@
     }
   },
   "foundBy": {
-    "at": 223,
-    "keyboard": 97,
+    "at": 225,
+    "keyboard": 95,
     "persona": 4,
-    "runner": 6,
-    "states": 64,
-    "static": 72,
-    "visual": 78,
-    "voice": 28,
+    "runner": 12,
+    "states": 66,
+    "static": 75,
+    "visual": 85,
+    "voice": 29,
     "widgets": 49
   },
   "matched": [
@@ -1827,6 +1875,18 @@
       ]
     },
     {
+      "page": "at/icon-name-inconsistent/offers.html",
+      "id": "at/icon-name-inconsistent/offers#1",
+      "wcag": [
+        "3.2.4"
+      ],
+      "layer": "at",
+      "description": "The search button shows the same icon as on the home page, but is named \"Find\" here and \"Search\" there; the same function is not identified consistently.",
+      "rules": [
+        "at/icon-name-inconsistent"
+      ]
+    },
+    {
       "page": "at/image-hidden-informative.html",
       "id": "at/image-hidden-informative#1",
       "wcag": [
@@ -2191,36 +2251,24 @@
       "page": "at/layout-table-reading-order-split.html",
       "id": "at/layout-table-reading-order-split#3",
       "wcag": [
-        "1.3.1",
-        "3.3.2",
         "4.1.2"
       ],
       "layer": "static",
       "description": "The text \"Adults\" under the field names it for sighted users but isn't its label, so the field has no accessible name (axe's label rule).",
       "rules": [
         "static/label"
-      ],
-      "uncited": [
-        "1.3.1",
-        "3.3.2"
       ]
     },
     {
       "page": "at/layout-table-reading-order-split.html",
       "id": "at/layout-table-reading-order-split#4",
       "wcag": [
-        "1.3.1",
-        "3.3.2",
         "4.1.2"
       ],
       "layer": "static",
       "description": "The text \"Children\" under the field names it for sighted users but isn't its label, so the field has no accessible name (axe's label rule).",
       "rules": [
         "static/label"
-      ],
-      "uncited": [
-        "1.3.1",
-        "3.3.2"
       ]
     },
     {
@@ -2245,6 +2293,18 @@
       "description": "Numbered steps run down the columns of a layout table, so a screen reader reads them 1, 4, 2, 5, 3, 6 (F49).",
       "rules": [
         "at/layout-table-reading-order"
+      ]
+    },
+    {
+      "page": "at/link-destination/index.html",
+      "id": "at/link-destination/index#1",
+      "wcag": [
+        "2.4.4"
+      ],
+      "layer": "at",
+      "description": "Two \"Contact us\" links, each alone in its paragraph under the same heading, open different pages (\"Ghent office\" and \"Leeds office\"). Scanned with the set, the runner adds both destinations' headings to the question.",
+      "rules": [
+        "at/link-same-name-different-destination"
       ]
     },
     {
@@ -2876,6 +2936,18 @@
       ]
     },
     {
+      "page": "at/reading-order-sentence.html",
+      "id": "at/reading-order-sentence#1",
+      "wcag": [
+        "1.3.2"
+      ],
+      "layer": "at",
+      "description": "One sentence is split over two paragraphs written end first and put back in order with the CSS order property, so a screen reader reads \"the parcel goes back to the depot…\" before \"If nobody is home to sign for it…\".",
+      "rules": [
+        "at/reading-order"
+      ]
+    },
+    {
       "page": "at/reading-order.html",
       "id": "at/reading-order#1",
       "wcag": [
@@ -2885,6 +2957,56 @@
       "description": "The return steps are shown 1, 2, 3 but are in the DOM as 3, 2, 1 (flex-direction: column-reverse), so a screen reader reads the last step first.",
       "rules": [
         "at/reading-order"
+      ]
+    },
+    {
+      "page": "at/repeated-control-unnamed/index.html",
+      "id": "at/repeated-control-unnamed/index#1",
+      "wcag": [
+        "3.2.4"
+      ],
+      "layer": "at",
+      "description": "The basket link repeats on every page of the set with no accessible name on any of them, so it is not identified at all.",
+      "rules": [
+        "at/repeated-control-unnamed"
+      ]
+    },
+    {
+      "page": "at/repeated-control-unnamed/index.html",
+      "id": "at/repeated-control-unnamed/index#2",
+      "wcag": [
+        "2.4.4",
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "The basket link holds only a hidden icon, so it has no accessible name.",
+      "rules": [
+        "static/link-name"
+      ]
+    },
+    {
+      "page": "at/repeated-control-unnamed/news.html",
+      "id": "at/repeated-control-unnamed/news#1",
+      "wcag": [
+        "3.2.4"
+      ],
+      "layer": "at",
+      "description": "The basket link repeats on every page of the set with no accessible name on any of them, so it is not identified at all.",
+      "rules": [
+        "at/repeated-control-unnamed"
+      ]
+    },
+    {
+      "page": "at/repeated-control-unnamed/news.html",
+      "id": "at/repeated-control-unnamed/news#2",
+      "wcag": [
+        "2.4.4",
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "The basket link holds only a hidden icon, so it has no accessible name.",
+      "rules": [
+        "static/link-name"
       ]
     },
     {
@@ -3624,7 +3746,7 @@
         "2.1.1"
       ],
       "layer": "keyboard",
-      "description": "Pressing Escape does not close the Filters dialog; keyboard users have to find the Close button.",
+      "description": "Pressing Escape does not close the Filters dialog, and it has no close button: Escape is the only keyboard way out it could offer, so keyboard users can't dismiss it (only a mouse click outside it closes it).",
       "rules": [
         "keyboard/escape-does-not-close"
       ]
@@ -4168,7 +4290,7 @@
     },
     {
       "page": "keyboard/overlay-without-role.html",
-      "id": "keyboard/overlay-focus-not-moved#2",
+      "id": "keyboard/overlay-without-role#1",
       "wcag": [
         "2.4.3"
       ],
@@ -4180,7 +4302,7 @@
     },
     {
       "page": "keyboard/overlay-without-role.html",
-      "id": "keyboard/click-not-focusable#2",
+      "id": "keyboard/overlay-without-role#2",
       "wcag": [
         "2.1.1"
       ],
@@ -4860,6 +4982,30 @@
       ]
     },
     {
+      "page": "states/context-change-on-input-focus-jump.html",
+      "id": "states/context-change-on-input-focus-jump#1",
+      "wcag": [
+        "3.2.1"
+      ],
+      "layer": "keyboard",
+      "description": "Tabbing onto the Size list moves focus straight to the Quantity field, although the user changed nothing. This is a change of context on focus, not on input.",
+      "rules": [
+        "keyboard/context-change-on-focus"
+      ]
+    },
+    {
+      "page": "states/context-change-on-input-focus-jump.html",
+      "id": "states/context-change-on-input-focus-jump#2",
+      "wcag": [
+        "3.2.2"
+      ],
+      "layer": "states",
+      "description": "Choosing another order in the Sort reviews by list reloads the page straight away. There is no Sort button and no text that warns about it.",
+      "rules": [
+        "states/context-change-on-input"
+      ]
+    },
+    {
       "page": "states/context-change-on-input-frameworks.html",
       "id": "states/context-change-on-input-frameworks#1",
       "wcag": [
@@ -5093,6 +5239,18 @@
       ]
     },
     {
+      "page": "states/error-not-associated.html",
+      "id": "states/error-not-associated#3",
+      "wcag": [
+        "3.3.2"
+      ],
+      "layer": "states",
+      "description": "The phone field only accepts digits, at least 7 (its pattern attribute), but the label says only \"Phone (optional)\": the rule appears in the error message after submitting, and nothing before input gives it.",
+      "rules": [
+        "states/format-cue-missing"
+      ]
+    },
+    {
       "page": "states/error-not-in-text.html",
       "id": "states/error-not-in-text#1",
       "wcag": [
@@ -5219,18 +5377,6 @@
         "keyboard/overlay-focus-not-contained",
         "keyboard/overlay-focus-not-moved",
         "widgets/dialog-initial-focus"
-      ]
-    },
-    {
-      "page": "states/modal-focus.html",
-      "id": "states/modal-focus#4",
-      "wcag": [
-        "2.1.1"
-      ],
-      "layer": "keyboard",
-      "description": "Pressing Escape does not close the settings dialog; keyboard users have to find the Close button.",
-      "rules": [
-        "keyboard/escape-does-not-close"
       ]
     },
     {
@@ -5502,6 +5648,19 @@
       "description": "The custom checkbox has role=checkbox but no aria-checked, so screen readers can't tell whether the newsletter is ticked.",
       "rules": [
         "static/aria-required-attr"
+      ]
+    },
+    {
+      "page": "static/color-without-background.html",
+      "id": "static/color-without-background#1",
+      "wcag": [
+        "1.4.3",
+        "1.4.8"
+      ],
+      "layer": "static",
+      "description": "The page sets its background with <body bgcolor> and no text color, and the notice's text color with <font color> and no background color (W3C failure F24). A reader whose browser uses light text on a dark background gets their light text on the page's white background.",
+      "rules": [
+        "static/color-without-background"
       ]
     },
     {
@@ -6248,6 +6407,18 @@
       ]
     },
     {
+      "page": "visual/non-text-contrast-ring.html",
+      "id": "visual/non-text-contrast-ring#1",
+      "wcag": [
+        "1.4.11"
+      ],
+      "layer": "visual",
+      "description": "The email field has no border and draws its boundary with a 1px #ddd box-shadow ring on white (about 1.4:1), and no fill, so its boundary is not visible enough.",
+      "rules": [
+        "visual/non-text-contrast"
+      ]
+    },
+    {
       "page": "visual/non-text-contrast-shadow.html",
       "id": "visual/non-text-contrast-shadow#1",
       "wcag": [
@@ -6454,7 +6625,7 @@
     },
     {
       "page": "visual/reflow-vertical-text-block.html",
-      "id": "visual/reflow-vertical-text#1",
+      "id": "visual/reflow-vertical-text-block#1",
       "wcag": [
         "1.4.10"
       ],
@@ -6478,7 +6649,7 @@
     },
     {
       "page": "visual/reflow-vertical-text.html",
-      "id": "visual/reflow-sticky-bars#1",
+      "id": "visual/reflow-vertical-text#2",
       "wcag": [
         "1.4.10"
       ],
@@ -6546,6 +6717,78 @@
       "description": "The arrow is the link's only visible content and its light gray reaches about 1.7:1 on white. Characters used as symbols are non-text content, so it needs 3:1 (SC 1.4.11).",
       "rules": [
         "visual/symbol-contrast"
+      ]
+    },
+    {
+      "page": "visual/target-size-carousel-dots.html",
+      "id": "visual/target-size-carousel-dots#1",
+      "wcag": [
+        "2.5.8"
+      ],
+      "layer": "visual",
+      "description": "The slide dots are 10px buttons 6px apart, below the 24px minimum with no spacing.",
+      "rules": [
+        "visual/target-size"
+      ]
+    },
+    {
+      "page": "visual/target-size-custom-checkbox.html",
+      "id": "visual/target-size-custom-checkbox#1",
+      "wcag": [
+        "2.5.8"
+      ],
+      "layer": "visual",
+      "description": "The checkboxes are hidden and drawn by their labels, which are 16px tall and stacked with no gap, below the 24px minimum with no spacing.",
+      "rules": [
+        "visual/target-size"
+      ]
+    },
+    {
+      "page": "visual/target-size-default-links.html",
+      "id": "visual/target-size-default-links#1",
+      "wcag": [
+        "2.5.8"
+      ],
+      "layer": "visual",
+      "description": "Plain links at the browser default text size are stacked about 18px apart in a list, so their 24px circles overlap. The size is the browser's, so a person decides whether the user-agent exception applies (needs-review).",
+      "rules": [
+        "visual/target-size"
+      ]
+    },
+    {
+      "page": "visual/target-size-sort-icons.html",
+      "id": "visual/target-size-sort-icons#1",
+      "wcag": [
+        "2.5.8"
+      ],
+      "layer": "visual",
+      "description": "Two 10px sort buttons are stacked with no space between them in the table header, below the 24px minimum.",
+      "rules": [
+        "visual/target-size"
+      ]
+    },
+    {
+      "page": "visual/target-size-star-rating.html",
+      "id": "visual/target-size-star-rating#1",
+      "wcag": [
+        "2.5.8"
+      ],
+      "layer": "visual",
+      "description": "The rating stars are 14px labels of hidden radio buttons, side by side with no space, below the 24px minimum.",
+      "rules": [
+        "visual/target-size"
+      ]
+    },
+    {
+      "page": "visual/target-size-toast-close.html",
+      "id": "visual/target-size-toast-close#1",
+      "wcag": [
+        "2.5.8"
+      ],
+      "layer": "visual",
+      "description": "The toast's 14px close button sits 2px from the Undo button, so its 24px circle reaches into Undo.",
+      "rules": [
+        "visual/target-size"
       ]
     },
     {
@@ -7321,6 +7564,42 @@
       ]
     },
     {
+      "page": "wcag/3-2-3-consistent-navigation/products.html",
+      "id": "wcag/3-2-3-consistent-navigation/products#1",
+      "wcag": [
+        "3.2.3"
+      ],
+      "layer": "at",
+      "description": "The main navigation links appear in a different relative order on the products page than on the home page.",
+      "rules": [
+        "at/navigation-order-inconsistent"
+      ]
+    },
+    {
+      "page": "wcag/3-2-4-consistent-identification/products.html",
+      "id": "wcag/3-2-4-consistent-identification/products#1",
+      "wcag": [
+        "3.2.4"
+      ],
+      "layer": "at",
+      "description": "The same basket link is labelled \"Basket\" on the home page and \"Your bag\" on the products page; components with the same function are not identified consistently.",
+      "rules": [
+        "at/identification-inconsistent"
+      ]
+    },
+    {
+      "page": "wcag/3-2-6-consistent-help/products.html",
+      "id": "wcag/3-2-6-consistent-help/products#1",
+      "wcag": [
+        "3.2.6"
+      ],
+      "layer": "at",
+      "description": "The \"Help and contact\" link is in the header on the home page but in the footer on the products page, so it is not in the same relative order across pages.",
+      "rules": [
+        "at/help-order-inconsistent"
+      ]
+    },
+    {
       "page": "wcag/3-3-3-error-suggestion.html",
       "id": "wcag/3-3-3-error-suggestion#1",
       "wcag": [
@@ -7488,30 +7767,6 @@
       ]
     },
     {
-      "page": "widgets/dialog-initial-focus.html",
-      "id": "widgets/dialog-initial-focus#5",
-      "wcag": [
-        "2.1.1"
-      ],
-      "layer": "keyboard",
-      "description": "Pressing Escape does not close the Filters dialog; keyboard users have to find the Show results button.",
-      "rules": [
-        "keyboard/escape-does-not-close"
-      ]
-    },
-    {
-      "page": "widgets/dialog-initial-focus.html",
-      "id": "widgets/dialog-initial-focus#6",
-      "wcag": [
-        "2.1.1"
-      ],
-      "layer": "keyboard",
-      "description": "Pressing Escape does not close the Share dialog; keyboard users have to find the Done button.",
-      "rules": [
-        "keyboard/escape-does-not-close"
-      ]
-    },
-    {
       "page": "widgets/disclosure-keyboard.html",
       "id": "widgets/disclosure-keyboard#1",
       "wcag": [
@@ -7616,6 +7871,18 @@
       "description": "Seeded copy of the GDS audit row \"Buttons: Empty alt attribute on image button\": the search image button has alt=\"\", so it has no accessible name and screen readers announce only \"button\".",
       "rules": [
         "static/input-image-alt"
+      ]
+    },
+    {
+      "page": "widgets/gds-image-button-empty-alt.html",
+      "id": "widgets/gds-image-button-empty-alt#2",
+      "wcag": [
+        "2.4.6"
+      ],
+      "layer": "voice",
+      "description": "The search button shows only a magnifier icon and has no name at all, so a voice control user who says \"click search\" reaches nothing.",
+      "rules": [
+        "voice/no-visible-label"
       ]
     },
     {
@@ -8077,33 +8344,6 @@
       "description": "The help pages (home, delivery, returns) can only be reached by following \"Next\" links in sequence; there is no navigation, search or site map, so there is only one way to find a page."
     },
     {
-      "page": "wcag/3-2-3-consistent-navigation/products.html",
-      "id": "wcag/3-2-3-consistent-navigation/products#1",
-      "wcag": [
-        "3.2.3"
-      ],
-      "layer": "persona",
-      "description": "The main navigation links appear in a different relative order on the products page than on the home page."
-    },
-    {
-      "page": "wcag/3-2-4-consistent-identification/products.html",
-      "id": "wcag/3-2-4-consistent-identification/products#1",
-      "wcag": [
-        "3.2.4"
-      ],
-      "layer": "persona",
-      "description": "The same basket link is labelled \"Basket\" on the home page and \"Your bag\" on the products page; components with the same function are not identified consistently."
-    },
-    {
-      "page": "wcag/3-2-6-consistent-help/products.html",
-      "id": "wcag/3-2-6-consistent-help/products#1",
-      "wcag": [
-        "3.2.6"
-      ],
-      "layer": "persona",
-      "description": "The \"Help and contact\" link is in the header on the home page but in the footer on the products page, so it is not in the same relative order across pages."
-    },
-    {
       "page": "wcag/3-3-4-error-prevention/checkout.html",
       "id": "wcag/3-3-4-error-prevention/checkout#1",
       "wcag": [
@@ -8125,155 +8365,189 @@
   "falsePositives": [],
   "unmatchedFindings": [
     {
-      "page": "keyboard/context-change-on-focus-moved.html",
-      "ruleId": "states/context-change-on-input",
-      "selector": "#country",
-      "tier": "likely",
-      "wcag": [
-        "3.2.2"
-      ],
-      "state": "default",
-      "message": "Pressing Down Arrow on \"Country\" while its list is closed (it selects \"Ireland\") moves focus to `#postcode`, without the user pressing a submit button and with no warning on the page. Keyboard and screen reader users who change a value to explore the options are taken somewhere they did not choose to go."
-    },
-    {
-      "page": "keyboard/focus-order-backward.html",
-      "ruleId": "at/reading-order",
-      "selector": "body > main > form",
-      "tier": "needs-review",
-      "wcag": [
-        "1.3.2"
-      ],
-      "state": "default",
-      "message": "A screen reader reads these items as \"First name\", \"Country\", \"Last name\", \"button, Continue\", but the page shows them as \"First name\", \"Last name\", \"Country\", \"button, Continue\" (grid placement). A blind user hears them in a different order than everyone else sees them."
-    },
-    {
-      "page": "keyboard/focus-order-row-reverse.html",
-      "ruleId": "at/reading-order",
-      "selector": "body > main > form > div:nth-of-type(2)",
-      "tier": "needs-review",
-      "wcag": [
-        "1.3.2"
-      ],
-      "state": "default",
-      "message": "A screen reader reads these items as \"button, Continue\", \"button, Back\", but the page shows them as \"button, Back\", \"button, Continue\" (flex-direction: row-reverse). A blind user hears them in a different order than everyone else sees them."
-    },
-    {
-      "page": "keyboard/focus-order-rtl.html",
-      "ruleId": "at/reading-order",
-      "selector": "body > main > form > div:nth-of-type(2)",
-      "tier": "needs-review",
-      "wcag": [
-        "1.3.2"
-      ],
-      "state": "default",
-      "message": "A screen reader reads these items as \"button, رجوع\", \"button, متابعة\", but the page shows them as \"button, متابعة\", \"button, رجوع\" (flex-direction: row-reverse). A blind user hears them in a different order than everyone else sees them."
-    },
-    {
-      "page": "states/context-change-on-input-otp.html",
-      "ruleId": "at/label-purpose-mismatch",
-      "selector": "#otp-1",
-      "tier": "needs-review",
-      "wcag": [
-        "2.4.6"
-      ],
-      "state": "default",
-      "message": "This field's code says it asks for one-time-code (autocomplete=\"one-time-code\"), but its label \"Digit 1\" doesn't say so. People read the label, not the code, so they may not know what to enter."
-    },
-    {
-      "page": "states/context-change-on-input.html",
-      "ruleId": "at/autocomplete-missing",
-      "selector": "#country",
-      "tier": "likely",
-      "wcag": [
-        "1.3.5"
-      ],
-      "state": "default",
-      "message": "The field \"Country\" asks for personal data (country) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-    },
-    {
-      "page": "states/error-not-associated.html",
-      "ruleId": "states/format-cue-missing",
-      "selector": "#news-phone",
-      "tier": "likely",
-      "wcag": [
-        "3.3.2"
-      ],
-      "state": "form-invalid#newsletter",
-      "message": "After submitting the form, the error for \"Phone (optional)\" says \"digits only\", but nothing shown before the submit gave that rule: not the label, a hint or the placeholder. People learn the format only after they get it wrong."
-    },
-    {
-      "page": "states/required-color-only-de.html",
-      "ruleId": "at/required-cue-missing",
-      "selector": "#konto-email",
-      "tier": "needs-review",
-      "wcag": [
-        "3.3.2"
-      ],
-      "state": "default",
-      "message": "This field \"E-Mail-Adresse\" is required, but nothing visible says so: its label has no asterisk or \"required\", other fields in the form are marked differently, and no note says all fields are required. People learn it was required only from the error after they submit."
-    },
-    {
-      "page": "states/required-color-only-de.html",
-      "ruleId": "at/required-cue-missing",
-      "selector": "#konto-name",
-      "tier": "needs-review",
-      "wcag": [
-        "3.3.2"
-      ],
-      "state": "default",
-      "message": "This field \"Vollständiger Name\" is required, but nothing visible says so: its label has no asterisk or \"required\", other fields in the form are marked differently, and no note says all fields are required. People learn it was required only from the error after they submit."
-    },
-    {
-      "page": "states/required-color-only.html",
-      "ruleId": "at/required-cue-missing",
-      "selector": "#register-email",
-      "tier": "needs-review",
-      "wcag": [
-        "3.3.2"
-      ],
-      "state": "default",
-      "message": "This field \"Email address\" is required, but nothing visible says so: its label has no asterisk or \"required\", other fields in the form are marked differently, and no note says all fields are required. People learn it was required only from the error after they submit."
-    },
-    {
-      "page": "states/required-color-only.html",
-      "ruleId": "at/required-cue-missing",
-      "selector": "#register-name",
-      "tier": "needs-review",
-      "wcag": [
-        "3.3.2"
-      ],
-      "state": "default",
-      "message": "This field \"Full name\" is required, but nothing visible says so: its label has no asterisk or \"required\", other fields in the form are marked differently, and no note says all fields are required. People learn it was required only from the error after they submit."
-    },
-    {
-      "page": "visual/symbol-contrast.html",
-      "ruleId": "static/color-contrast",
-      "selector": "#next-offers",
-      "tier": "needs-review",
-      "wcag": [
-        "1.4.3"
-      ],
-      "state": "default",
-      "message": "Elements must meet minimum color contrast ratio thresholds: Element content contains only non-text characters"
-    },
-    {
-      "page": "widgets/gds-image-button-empty-alt.html",
+      "page": "at/icon-name-inconsistent/offers.html",
       "ruleId": "voice/no-visible-label",
-      "selector": "#search-go",
+      "selector": "#search-button",
       "tier": "needs-review",
       "wcag": [
         "2.4.6"
       ],
       "state": "default",
-      "message": "This button shows only an icon. Its name is \"Submit\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 2 of 2."
+      "message": "This button shows only an icon. Its name is \"Find\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 2 of 4."
+    },
+    {
+      "page": "states/modal-focus.html",
+      "ruleId": "keyboard/escape-does-not-close",
+      "selector": "#settings-dialog",
+      "tier": "needs-review",
+      "wcag": [
+        "2.1.1"
+      ],
+      "state": "dialog:open#settings-dialog",
+      "message": "Pressing Escape inside this dialog does not close it. Keyboard-only and switch users can Tab to its close button (`#close-settings`), which closes it, but many expect Escape to work too."
+    },
+    {
+      "page": "visual/target-size-carousel-dots.html",
+      "ruleId": "keyboard/focus-not-visible",
+      "selector": "#dot-1",
+      "tier": "needs-review",
+      "wcag": [
+        "2.4.7",
+        "1.4.11"
+      ],
+      "state": "default",
+      "message": "The focus indicator on \"Show trip 1\" is very small or faint (0 pixels with 3:1 contrast change, largest change 2.13:1). Sighted keyboard-only and switch users and people with low vision may not see where focus is. 3 more controls with the same focus style look the same: \"Show trip 2\", \"Show trip 3\", \"Show trip 4\"."
+    },
+    {
+      "page": "visual/target-size-carousel-dots.html",
+      "ruleId": "voice/no-visible-label",
+      "selector": "#dot-1",
+      "tier": "needs-review",
+      "wcag": [
+        "2.4.6"
+      ],
+      "state": "default",
+      "message": "This button shows only an icon. Its name is \"Show trip 1\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 1 of 4."
+    },
+    {
+      "page": "visual/target-size-carousel-dots.html",
+      "ruleId": "voice/no-visible-label",
+      "selector": "#dot-2",
+      "tier": "needs-review",
+      "wcag": [
+        "2.4.6"
+      ],
+      "state": "default",
+      "message": "This button shows only an icon. Its name is \"Show trip 2\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 2 of 4."
+    },
+    {
+      "page": "visual/target-size-carousel-dots.html",
+      "ruleId": "voice/no-visible-label",
+      "selector": "#dot-3",
+      "tier": "needs-review",
+      "wcag": [
+        "2.4.6"
+      ],
+      "state": "default",
+      "message": "This button shows only an icon. Its name is \"Show trip 3\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 3 of 4."
+    },
+    {
+      "page": "visual/target-size-carousel-dots.html",
+      "ruleId": "voice/no-visible-label",
+      "selector": "#dot-4",
+      "tier": "needs-review",
+      "wcag": [
+        "2.4.6"
+      ],
+      "state": "default",
+      "message": "This button shows only an icon. Its name is \"Show trip 4\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 4 of 4."
+    },
+    {
+      "page": "visual/target-size-custom-checkbox.html",
+      "ruleId": "visual/text-overlap",
+      "selector": "#pick-1",
+      "tier": "likely",
+      "wcag": [
+        "1.4.4"
+      ],
+      "state": "default",
+      "message": "Text in #pick-1 overlaps the text in #pick-2 when text is enlarged to 200%, so parts of it can't be read."
+    },
+    {
+      "page": "visual/target-size-custom-checkbox.html",
+      "ruleId": "visual/text-overlap",
+      "selector": "#pick-2",
+      "tier": "likely",
+      "wcag": [
+        "1.4.4"
+      ],
+      "state": "default",
+      "message": "Text in #pick-2 overlaps the text in #pick-3 when text is enlarged to 200%, so parts of it can't be read."
+    },
+    {
+      "page": "visual/target-size-sort-icons.html",
+      "ruleId": "visual/text-overlap",
+      "selector": "#sort-date-down",
+      "tier": "likely",
+      "wcag": [
+        "1.4.4"
+      ],
+      "state": "default",
+      "message": "Text in #sort-date-down overlaps the control #sort-date-up when text is enlarged to 200%, so parts of it can't be read."
+    },
+    {
+      "page": "visual/target-size-star-rating.html",
+      "ruleId": "visual/text-overlap",
+      "selector": "#star-1 > span:nth-of-type(1)",
+      "tier": "likely",
+      "wcag": [
+        "1.4.4"
+      ],
+      "state": "default",
+      "message": "Text in #star-1 > span:nth-of-type(1) overlaps the text in #star-2 > span:nth-of-type(1) when text is enlarged to 200%, so parts of it can't be read."
+    },
+    {
+      "page": "visual/target-size-star-rating.html",
+      "ruleId": "visual/text-overlap",
+      "selector": "#star-2 > span:nth-of-type(1)",
+      "tier": "likely",
+      "wcag": [
+        "1.4.4"
+      ],
+      "state": "default",
+      "message": "Text in #star-2 > span:nth-of-type(1) overlaps the text in #star-3 > span:nth-of-type(1) when text is enlarged to 200%, so parts of it can't be read."
+    },
+    {
+      "page": "visual/target-size-star-rating.html",
+      "ruleId": "visual/text-overlap",
+      "selector": "#star-3 > span:nth-of-type(1)",
+      "tier": "likely",
+      "wcag": [
+        "1.4.4"
+      ],
+      "state": "default",
+      "message": "Text in #star-3 > span:nth-of-type(1) overlaps the text in #star-4 > span:nth-of-type(1) when text is enlarged to 200%, so parts of it can't be read."
+    },
+    {
+      "page": "visual/target-size-star-rating.html",
+      "ruleId": "visual/text-overlap",
+      "selector": "#star-4 > span:nth-of-type(1)",
+      "tier": "likely",
+      "wcag": [
+        "1.4.4"
+      ],
+      "state": "default",
+      "message": "Text in #star-4 > span:nth-of-type(1) overlaps the text in #star-5 > span:nth-of-type(1) when text is enlarged to 200%, so parts of it can't be read."
+    },
+    {
+      "page": "widgets/dialog-initial-focus.html",
+      "ruleId": "keyboard/escape-does-not-close",
+      "selector": "#filters-dialog",
+      "tier": "needs-review",
+      "wcag": [
+        "2.1.1"
+      ],
+      "state": "dialog:open#filters-dialog",
+      "message": "Pressing Escape inside this dialog does not close it, and the engine found no close button inside it. Keyboard-only and switch users may have no way to dismiss it from the keyboard."
+    },
+    {
+      "page": "widgets/dialog-initial-focus.html",
+      "ruleId": "keyboard/escape-does-not-close",
+      "selector": "#share-dialog",
+      "tier": "needs-review",
+      "wcag": [
+        "2.1.1"
+      ],
+      "state": "dialog:open#share-dialog",
+      "message": "Pressing Escape inside this dialog does not close it. Keyboard-only and switch users can Tab to its close button (`#close-share`), which closes it, but many expect Escape to work too."
     }
   ],
   "correctPatternNoise": [],
   "correctPatternPagesWithNoise": 0,
   "gaps": {
-    "scans": 767,
+    "scans": 799,
     "scansPartial": 17,
-    "pageViews": 1064,
+    "pageViews": 1096,
     "pageViewsWithGap": 17,
     "pageViewsPartial": 17,
     "partialByReason": {
@@ -8389,10 +8663,10 @@
   },
   "repo": {
     "repos": 8,
-    "files": 148,
+    "files": 150,
     "stories": 8,
-    "expectedIssues": 74,
-    "matchedIssues": 74,
+    "expectedIssues": 75,
+    "matchedIssues": 75,
     "recall": 1,
     "violation": {
       "total": 13,
@@ -8401,11 +8675,11 @@
       "precision": 1
     },
     "findings": {
-      "total": 82,
+      "total": 83,
       "byTier": {
         "violation": 13,
         "likely": 37,
-        "needs-review": 32
+        "needs-review": 33
       }
     },
     "bySc": {
@@ -8450,9 +8724,9 @@
         "recall": 1
       },
       "2.4.4": {
-        "expected": 3,
-        "matched": 2,
-        "recall": 0.667
+        "expected": 4,
+        "matched": 3,
+        "recall": 0.75
       },
       "3.1.1": {
         "expected": 16,
@@ -8497,8 +8771,8 @@
         "recall": 1
       },
       "react-sample": {
-        "expected": 14,
-        "matched": 14,
+        "expected": 15,
+        "matched": 15,
         "recall": 1
       },
       "route-titles-sample": {
@@ -8524,8 +8798,8 @@
         "recall": 1
       },
       "repo": {
-        "expected": 68,
-        "matched": 68,
+        "expected": 69,
+        "matched": 69,
         "recall": 1
       },
       "static": {
