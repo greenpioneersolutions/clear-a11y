@@ -170,7 +170,7 @@ describe('toCoverageHtml', () => {
     );
     // The represented row names its sampled page, says never scanned and checked by nobody.
     expect(html).toContain(
-      `<td><strong>Represented, not scanned</strong><br>By the sampled page <span class="rep"><a href="${rep}">${rep}</a></span></td><td>Never</td><td>Nobody yet</td>`,
+      `<td><strong>Repre&shy;sented, not scanned</strong><br>By the sampled page <span class="rep"><a href="${rep}">${rep}</a></span></td><td>Never</td><td>Nobody yet</td>`,
     );
     expect(html).toContain(
       '<caption>Page views of this page: 1 represented, not scanned</caption>',

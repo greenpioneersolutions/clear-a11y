@@ -145,7 +145,13 @@ function statusCell(view: CoverageView): string {
     state === 'represented' && view.representedBy
       ? `<br>By the sampled page <span class="rep">${linkOrText(view.representedBy)}</span>`
       : '';
-  return `<td><strong>${shownLabel(state)}</strong>${by}</td>`;
+  // A soft hyphen lets "Represented," break at 320 px, where the four columns are otherwise too
+  // wide for the page (1.4.10). It shows only when the line breaks there.
+  const label =
+    state === 'represented'
+      ? REPRESENTED_LABEL.replace('Represented', 'Repre&shy;sented')
+      : shownLabel(state);
+  return `<td><strong>${label}</strong>${by}</td>`;
 }
 
 function pageSection(page: CoveragePage, i: number): string {
