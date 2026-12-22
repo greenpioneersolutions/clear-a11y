@@ -115,6 +115,47 @@ describe('engine-states (integration)', () => {
     expectNoFinding(findings, { ruleId: 'states/error-color-only', selector: '#permit-email' });
   });
 
+  it('asks about an error message that names no field after a submit (3.3.1)', async () => {
+    const findings = await run('states/error-names-no-field.html');
+    const f = expectFinding(findings, {
+      ruleId: 'states/error-names-no-field',
+      selector: '#ask-problem',
+    });
+    expect(f.tier).toBe('needs-review');
+    expect(f.wcag).toEqual(['3.3.1']);
+    expect(f.page.state).toBe('form-empty#ask');
+    expect(f.evidence.data?.['mode']).toBe('submitted');
+    expect(f.question?.endsWith('?')).toBe(true);
+    // Nothing marks a field, so the field rules stay quiet.
+    expectNoFinding(findings, { ruleId: 'states/error-color-only' });
+    expectNoFinding(findings, { ruleId: 'states/error-not-in-text' });
+    expectNoFinding(findings, { ruleId: 'states/error-not-associated' });
+  });
+
+  it('asks about an error message a page loads with that names no field (3.3.1)', async () => {
+    const findings = await run('states/error-names-no-field-rendered.html');
+    const f = expectFinding(findings, {
+      ruleId: 'states/error-names-no-field',
+      selector: '#renew-errors',
+    });
+    expect(f.page.state).toBe('default');
+    expect(f.evidence.data?.['mode']).toBe('rendered');
+    expect(f.evidence.data?.['errorText']).toContain('Please fix the errors');
+  });
+
+  it('leaves forms whose errors name or mark the field to the other rules (3.3.1)', async () => {
+    const ruleId = 'states/error-names-no-field';
+    for (const page of [
+      'states/error-names-no-field-ok.html',
+      'states/error-color-only.html',
+      'states/error-color-only-rendered.html',
+      'states/error-color-only-inline-ok.html',
+      'states/form-errors.html',
+    ]) {
+      expectNoFinding(await run(page), { ruleId });
+    }
+  });
+
   it('finds errors marked only in orange (#200)', async () => {
     const findings = await run('states/error-color-only-amber.html');
     for (const selector of ['#swim-name', '#swim-phone']) {

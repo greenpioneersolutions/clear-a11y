@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bus pass renewal: sent back with an error message that names no field</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .field { display: flex; flex-direction: column; max-width: 100%; width: 22rem; margin-bottom: 16px; }
+      input { border: 2px solid #5e5c64; padding: 4px; font: inherit; max-width: 100%; box-sizing: border-box; }
+      .error-summary { border: 2px solid #b3261e; padding: 8px 12px; margin-bottom: 16px; max-width: 22rem; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Renew a bus pass</h1>
+      <!-- Seeded barrier (3.3.1): the server sent the form back with an error message above it.
+           The message names none of the three fields, and no field is marked: no aria-invalid, no
+           message next to it, no change of colour or border. This is the pattern of the GOV.UK
+           test "Errors are not identified" and of ACT rule 36b590, Failed Example 1.
+           Expected findings: fixtures/expected/states/error-names-no-field-rendered.json -->
+      <div class="error-summary" id="renew-errors" role="alert">
+        <p>Your application could not be sent. Please fix the errors and send it again.</p>
+      </div>
+      <form id="renew" action="#" novalidate>
+        <div class="field">
+          <label for="renew-pass">Pass reference</label>
+          <input id="renew-pass" type="text" value="BP-1" />
+        </div>
+        <div class="field">
+          <label for="renew-given">Given name</label>
+          <input id="renew-given" type="text" autocomplete="given-name" value="Sam" />
+        </div>
+        <div class="field">
+          <label for="renew-postcode">Postcode</label>
+          <input id="renew-postcode" type="text" autocomplete="postal-code" />
+        </div>
+        <button type="submit">Send application</button>
+      </form>
+    </main>
+    <script>
+      // The answers are checked on the server: submitting here keeps the page as it is.
+      document.getElementById('renew').addEventListener('submit', (event) => event.preventDefault());
+    </script>
+  </body>
+</html>

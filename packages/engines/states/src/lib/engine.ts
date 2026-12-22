@@ -51,6 +51,20 @@ import { stateId } from './state-id.js';
 import { visibleSetDiff } from './visible-set-diff.js';
 import { detectErrorNotAssociated, errorNotAssociatedRule } from '../rules/error-not-associated.js';
 import {
+  describeErrorNamesNoField,
+  detectErrorNamesNoField,
+  errorNamesNoFieldRule,
+  isErrorBox,
+  nearbyErrorText,
+  type FieldMarks,
+} from '../rules/error-names-no-field.js';
+import {
+  collectRenderedErrorForms,
+  readErrorFields,
+  type FieldRaw,
+  type MessageRaw,
+} from './error-messages-in-page.js';
+import {
   detectErrorNotInText,
   errorNotInTextRule,
   turnedGreen,
@@ -586,13 +600,14 @@ async function reportValidColorOnly(
  * On the default page: fields the page loads with in an error colour (a form the server sent
  * back), compared with the other fields of the same kind in the same form.
  */
-async function checkRenderedErrors(ex: Explorer): Promise<void> {
-  if (ex.opts.maxForms === 0 || outOfTime(ex)) return;
+async function checkRenderedErrors(ex: Explorer): Promise<Set<string>> {
+  if (ex.opts.maxForms === 0 || outOfTime(ex)) return new Set();
   try {
-    await findRenderedErrors(ex);
+    return await findRenderedErrors(ex);
   } catch (err) {
     // A navigation or a reload in the page can destroy the context: skip this check, keep the rest.
     ex.ctx.log.debug('states: could not check errors shown on load', { error: String(err) });
+    return new Set();
   }
 }
 
@@ -608,12 +623,16 @@ function cueInput(cue: FieldCues) {
   };
 }
 
-async function findRenderedErrors(ex: Explorer): Promise<void> {
+/**
+ * Reports fields shown in an error colour on load (states/error-color-only) and returns the
+ * selectors of every field shown in an error colour, reported or not.
+ */
+async function findRenderedErrors(ex: Explorer): Promise<Set<string>> {
   const fields = await ex.page.evaluate(collectRenderedFields, {
     maxForms: ex.opts.maxForms,
     maxFields: 50,
   });
-  if (fields.length < 2) return;
+  if (fields.length < 2) return new Set();
   const looks = await ex.page.evaluate(
     readLooks,
     fields.map((f) => f.selector),
@@ -621,7 +640,8 @@ async function findRenderedErrors(ex: Explorer): Promise<void> {
   const candidates = pickRenderedErrors(
     fields.flatMap((f) => (looks[f.selector] ? [{ ...f, look: looks[f.selector]! }] : [])),
   );
-  if (candidates.length === 0) return;
+  const red = new Set(candidates.map((c) => c.selector));
+  if (candidates.length === 0) return red;
   const cues = await ex.page.evaluate(fieldCues, {
     fields: candidates.map((c) => c.selector),
     phase: 'rendered' as const,
@@ -636,6 +656,103 @@ async function findRenderedErrors(ex: Explorer): Promise<void> {
       state: 'default',
       lead: `{field} is shown in {color} ({what}), unlike the other fields of the form, which marks it as wrong.`,
       data: { mode: 'rendered', reference: c.reference, ...colorEvidence(c.valid, c.error) },
+    });
+  }
+  return red;
+}
+
+/** True when a message links to the field (`href="#id"`). */
+function linkedFrom(messages: readonly MessageRaw[], raw: FieldRaw): boolean {
+  return raw.id !== '' && messages.some((m) => m.links.includes(raw.id));
+}
+
+/**
+ * Reports a form whose error message names none of its fields while nothing marks a field
+ * (states/error-names-no-field), when `detectErrorNamesNoField` finds one.
+ */
+async function reportNamesNoField(
+  ex: Explorer,
+  input: {
+    state: string;
+    form: string;
+    mode: 'submitted' | 'rendered';
+    messages: readonly MessageRaw[];
+    fields: readonly FieldMarks[];
+    data?: Record<string, unknown>;
+  },
+): Promise<void> {
+  const i = detectErrorNamesNoField({
+    messages: input.messages.map((m) => m.text),
+    fields: input.fields,
+  });
+  const shown = i === undefined ? undefined : input.messages[i];
+  if (!shown) return;
+  const text = describeErrorNamesNoField(shown.text, input.fields, input.mode);
+  const f = finding(ex, errorNamesNoFieldRule, {
+    tier: 'needs-review',
+    state: input.state,
+    selector: shown.selector,
+    message: text.message,
+    question: text.question,
+    html: shown.html,
+    data: {
+      mode: input.mode,
+      form: input.form,
+      errorText: shown.text,
+      fields: input.fields.map((x) => ({ selector: x.selector, names: x.names })),
+      ...input.data,
+    },
+  });
+  // The whole form, as it looks with the message shown, so a reviewer sees what people see.
+  const shot = await captureElement(ex.ctx, input.form, 'states-error-names-no-field').catch(
+    () => undefined,
+  );
+  keep(ex, shot ? { ...f, evidence: { ...f.evidence, screenshot: shot } } : f);
+}
+
+/**
+ * On the default page: forms that load with an error message (an alert or error box in the form
+ * or just before it) that names none of their fields while no field is marked
+ * (states/error-names-no-field). `red` holds the fields shown in an error colour, which
+ * states/error-color-only judges.
+ */
+async function checkRenderedMessages(ex: Explorer, red: ReadonlySet<string>): Promise<void> {
+  if (ex.opts.maxForms === 0 || outOfTime(ex)) return;
+  try {
+    const forms = await ex.page.evaluate(collectRenderedErrorForms, {
+      maxForms: ex.opts.maxForms,
+      maxFields: 50,
+    });
+    for (const form of forms) {
+      const messages = form.messages.filter(isErrorBox);
+      if (messages.length === 0) continue;
+      const { fields } = await ex.page.evaluate(readErrorFields, {
+        fields: form.fields,
+        rendered: true,
+        newTextKeys: [] as number[],
+      });
+      await reportNamesNoField(ex, {
+        state: 'default',
+        form: form.selector,
+        mode: 'rendered',
+        messages,
+        fields: fields.map((raw) => ({
+          selector: raw.selector,
+          group: raw.group,
+          names: raw.names,
+          ariaInvalid: raw.ariaInvalid,
+          linkedMessage: raw.linkedMessage,
+          nearbyText: nearbyErrorText(raw.nearby),
+          // Icons beside fields on load are usually decoration (a calendar, a search glass).
+          icon: false,
+          look: raw.errorClass || red.has(raw.selector),
+          linkedFromMessage: linkedFrom(messages, raw),
+        })),
+      });
+    }
+  } catch (err) {
+    ex.ctx.log.debug('states: could not check error messages shown on load', {
+      error: String(err),
     });
   }
 }
@@ -1078,6 +1195,31 @@ async function checkForms(ex: Explorer): Promise<void> {
         form.id || form.selector,
       );
       checkFormatAfter(ex, state, obs.fields, obs.instructionsBefore, obs.instructionsAfter);
+      if (!obs.nativeInvalid && obs.messages.length > 0) {
+        await reportNamesNoField(ex, {
+          state,
+          form: form.selector,
+          mode: 'submitted',
+          messages: obs.messages,
+          fields: obs.errorFields.map((raw) => {
+            const cue = obs.cues.find((c) => c.selector === raw.selector);
+            const seen = obs.fields.find((x) => x.selector === raw.selector);
+            return {
+              selector: raw.selector,
+              group: raw.group,
+              names: raw.names,
+              ariaInvalid: raw.ariaInvalid,
+              linkedMessage: raw.linkedMessage,
+              nearbyText: (cue?.nearbyText ?? false) || (seen?.texts.length ?? 0) > 0,
+              icon: cue?.icon ?? false,
+              look: seen?.styleChanged ?? false,
+              linkedFromMessage:
+                linkedFrom(obs.messages, raw) || (cue?.linkedFromElsewhere ?? false),
+            };
+          }),
+          data: { filled: action.fill },
+        });
+      }
       for (const field of obs.fields) {
         const tier = detectErrorNotAssociated(field);
         if (tier) {
@@ -1710,7 +1852,8 @@ export function createStatesEngine(): Engine {
       });
       await checkColorCues(ex);
       await checkCharts(ex);
-      await checkRenderedErrors(ex);
+      const red = await checkRenderedErrors(ex);
+      await checkRenderedMessages(ex, red);
       await checkExpanded(ex, candidates);
       await checkImageSwaps(ex, candidates);
       await checkFocusLoss(ex, candidates);
