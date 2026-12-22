@@ -4,7 +4,7 @@
   "correctPattern": false,
   "issues": [
     {
-      "id": "keyboard/overlay-focus-not-moved#2",
+      "id": "keyboard/overlay-without-role#1",
       "wcag": ["2.4.3"],
       "selector": "#map-panel | #show-map",
       "layer": "keyboard",
@@ -12,7 +12,7 @@
       "ruleId": "keyboard/overlay-focus-not-moved"
     },
     {
-      "id": "keyboard/click-not-focusable#2",
+      "id": "keyboard/overlay-without-role#2",
       "wcag": ["2.1.1"],
       "selector": "#close-map",
       "layer": "keyboard",

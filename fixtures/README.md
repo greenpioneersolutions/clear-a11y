@@ -39,6 +39,7 @@ The seeded suite (`site/` + `expected/`) and the external suite (`external/` + `
 }
 ```
 
+- `id`: the page path without `.html`, then `#` and a number (`keyboard/focus-order-backward#1`), even when the issue is about another rule. Ids are unique across every expected file (seeded pages, PDFs, native screens, sample repos and the external suites); `src/expected-ids.test.ts` fails on a duplicate, so give a copied entry its new page's id.
 - `wcag`: every SC the barrier fails. A finding that cites any of them can match. Recall by SC counts the issue under each listed SC, and as matched under an SC only when a matching finding cites that SC (overall recall counts it once), so list only criteria the barrier really fails.
 - `selector`: alternatives are separated by `|`. A finding matches when its selector equals or contains one of them (or vice versa). `*` matches any element.
 - `layer`: the engine layer we expect to catch it: `static`, `keyboard`, `states`, `visual`, `at`, `widgets`, `ai`, `persona`, `repo`.

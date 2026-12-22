@@ -5451,7 +5451,7 @@
       "correctPattern": false,
       "issues": [
         {
-          "id": "act-rules/b4f0c3/failed-example-2",
+          "id": "act-rules/b4f0c3/failed-example-2-8735b02",
           "wcag": [
             "1.4.4"
           ],
@@ -5495,7 +5495,7 @@
       "correctPattern": false,
       "issues": [
         {
-          "id": "act-rules/b4f0c3/failed-example-2",
+          "id": "act-rules/b4f0c3/failed-example-2-a1240b3",
           "wcag": [
             "1.4.4"
           ],
@@ -5539,7 +5539,7 @@
       "correctPattern": false,
       "issues": [
         {
-          "id": "act-rules/b4f0c3/failed-example-3",
+          "id": "act-rules/b4f0c3/failed-example-3-c7e4980",
           "wcag": [
             "1.4.4"
           ],
@@ -5561,7 +5561,7 @@
       "correctPattern": false,
       "issues": [
         {
-          "id": "act-rules/b4f0c3/failed-example-3",
+          "id": "act-rules/b4f0c3/failed-example-3-c94a59f",
           "wcag": [
             "1.4.4"
           ],
