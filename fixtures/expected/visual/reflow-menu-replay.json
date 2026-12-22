@@ -1,0 +1,15 @@
+{
+  "page": "visual/reflow-menu-replay.html",
+  "title": "Trailhead: quick links the menu leaves out",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/reflow-menu-replay#1",
+      "wcag": ["1.4.10"],
+      "selector": "#site-header",
+      "layer": "visual",
+      "description": "At 320 CSS px wide the header's quick links (\"Gift cards\", \"Help and returns\") are hidden, and the \"Menu\" button shown at every width opens a list that leaves them out, so people who zoom in can't reach those pages (failure F102).",
+      "ruleId": "visual/reflow-content-lost"
+    }
+  ]
+}

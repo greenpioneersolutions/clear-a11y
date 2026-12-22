@@ -127,3 +127,17 @@ ACT rule fd3a94 passes links with the same name and context that go to different
 - Anything else keeps the question. Pages not part of the scan are never fetched.
 
 Like Amendment 3, this pass record is not recorded by an engine during a page view. It resolves only this one rule's `needs-review` questions, it is built from measurements read from each page, and it is auditable in the report. `likely` findings (`at/link-text-generic`) are never dropped: the runner only adds the destinations to their evidence.
+
+## Amendment 5 (2026-12-22, #197): the runner settles lost-content questions whose items show in a menu at 320 px
+
+- Status: Proposed
+
+engine-visual's [`visual/reflow-content-lost`](../rules/visual/reflow-content-lost.md) (F102) asks whether links, buttons or fields gone at 320 CSS px can still be reached. It opens only toggles that are new at that width and say they toggle, so a menu button shown at every width, or one without `aria-expanded`, is never opened. engine-states finds and replays such menus; engines never import each other, so the runner joins them (`reflowMenuPass` in `packages/runner`). For each `needs-review` finding in the page's own state, after the page's engines ran, the runner loads the page at 320 × 256 CSS px, discovers its states with engine-states (no forms submitted), and replays up to four menus, dialogs, disclosures and popovers on fresh loads, checking which of the finding's listed items each shows (the element, a link to the same address, or an item with the same name):
+
+- **Every listed item shows in an opened state, and the list is not at engine-visual's cap of 20**: the content is reachable at 320 px, so the question is dropped and listed in `ScanResult.resolved`. Its `resolvedBy` is a pass record with engine `runner`, rule `visual/reflow-content-lost`, SC 1.4.10, the finding's selector and page, and `evidence.data` with `mechanism: 'menu-replay'`, the layout, the states that showed the items and the items' selectors.
+- **Items are still missing after every discovered menu, dialog, disclosure and popover was replayed, and at least one is a menu** (engine-states' `menu` kind, or a dialog, disclosure or popover whose trigger is named like a menu button): the finding becomes `likely` (confidence 0.75), keeps engine-visual as its engine, drops its question and lists the menus and the missing items in `evidence.data.menuReplay`, as Amendment 3 raises a tier.
+- Anything else keeps the question.
+
+Like Amendments 3 and 4, the pass record is not recorded by an engine during a page view, it resolves only this one rule's `needs-review` questions, it is built from measurements (what a replayed state shows), and it is auditable in the report.
+
+One consequence to accept with it: the runner folds its own 320 px Tab-walk losses ([`keyboard/reflow-tab-stop-lost`](../rules/keyboard/reflow-tab-stop-lost.md), `likely`) into visual's finding when visual lists the same control (`foldTabWalkLosses`, which already reports one barrier once, at visual's tier). The menu pass runs after that fold, so when it settles the question, the folded losses go with it into `resolved` (kept in the finding's `evidence.data.tabWalk`). Those losses come from a walk that opens only toggles new at 320 px; the replay shows the same controls in a menu the page offers at that width. No `likely` or `violation` finding that wasn't folded is dropped.

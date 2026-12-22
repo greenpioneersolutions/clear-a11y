@@ -154,3 +154,28 @@ export {
   type ZoomWalkOptions,
 } from './tab-walk-zoom.js';
 export { textFollowsSetting, withDefaultTextSize, zoomWalkPageDeps } from './tab-walk-zoom-page.js';
+export {
+  applyMenuReplays,
+  isMenuKind,
+  isMenuLike,
+  isReflowMenuCandidate,
+  menuReplayRecord,
+  menuVerdict,
+  missingItems,
+  pageMissing,
+  raiseStillMissing,
+  reflowMenuBudgetMs,
+  reflowMenuCheckEnabled,
+  reflowMenuPass,
+  LISTED_MAX,
+  MAX_MENU_STATES,
+  MENU_STATE_KINDS,
+  REFLOW_MENU_RULE,
+  type MenuReplay,
+  type MenuStateView,
+  type MenuVerdict,
+  type MissingItem,
+  type PageReplays,
+  type ReflowMenuDeps,
+} from './reflow-menu.js';
+export { reflowMenuPageDeps, shownItems, triggerNameOf } from './reflow-menu-page.js';
