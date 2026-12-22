@@ -156,7 +156,7 @@ Since #209 (decision of 2026-12-20, "Pages the language check can't judge"), eng
 
 ## Amendment 2 (2026-12-22): rules that couldn't judge a page are listed in the run event
 
-- Status: Proposed (needs the maintainer's acceptance: it changes the public run event schema)
+- Status: Accepted (2026-12-22, accepted by the maintainer)
 
 ### Context
 
