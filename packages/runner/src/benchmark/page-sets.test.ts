@@ -187,6 +187,47 @@ const consistencyView = (page: string, order: readonly number[]): PageConsistenc
   };
 };
 
+describe('applySitePasses and 2.4.5', () => {
+  const chain = [
+    { page: 'wcag/2-4-5-multiple-ways/delivery.html' },
+    { page: 'wcag/2-4-5-multiple-ways/index.html' },
+    { page: 'wcag/2-4-5-multiple-ways/returns.html' },
+  ];
+  /** A page with one link in its content, as the page reader keys it (`documentKey`). */
+  const linking = (page: string, to: string): PageConsistencyView => ({
+    url: `${BASE}${page}`,
+    viewport: 'desktop',
+    navs: [],
+    controls: [
+      {
+        key: `${BASE}wcag/2-4-5-multiple-ways${to}`,
+        name: 'Next',
+        selector: 'main a',
+        repeatedPart: false,
+        rendered: true,
+        slot: 'main',
+      },
+    ],
+  });
+
+  it('asks about a set joined only by a chain of links, on the page closest to the root', () => {
+    const [delivery, index, returns] = chain.map((p) => p.page) as [string, string, string];
+    // delivery -> returns -> index (the folder, as `documentKey` keys index.html) -> delivery.
+    const views = new Map([
+      [delivery, [linking(delivery, '/returns.html')]],
+      [index, [linking(index, '/delivery.html')]],
+      [returns, [linking(returns, '')]],
+    ]);
+    const byPage = new Map<string, Finding[]>(chain.map((p) => [p.page, []]));
+    const out = applySitePasses(byPage, chain, new Map(), BASE, new Map(), new Map(), views);
+    expect(out.get('wcag/2-4-5-multiple-ways/index.html')?.map((f) => f.ruleId)).toEqual([
+      'at/multiple-ways-missing',
+    ]);
+    expect(out.get('wcag/2-4-5-multiple-ways/delivery.html')).toEqual([]);
+    expect(out.get('wcag/2-4-5-multiple-ways/returns.html')).toEqual([]);
+  });
+});
+
 describe('applyConsistencyPass', () => {
   const site = [
     { page: 'WAI/demos/bad/before/home.html' },

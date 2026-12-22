@@ -10,6 +10,14 @@
       "layer": "at",
       "description": "Two \"Contact us\" links, each alone in its paragraph under the same heading, open different pages (\"Ghent office\" and \"Leeds office\"). Scanned with the set, the runner adds both destinations' headings to the question.",
       "ruleId": "at/link-same-name-different-destination"
+    },
+    {
+      "id": "at/link-destination/index#2",
+      "wcag": ["2.4.5"],
+      "selector": "html",
+      "layer": "at",
+      "description": "The three office pages link to each other (the offices page lists both offices, each office page links back), but they share no navigation block, have no search and link to no site map: following these links is the only way to find a page. Scanned as a set, the runner asks whether each page can be found another way.",
+      "ruleId": "at/multiple-ways-missing"
     }
   ]
 }

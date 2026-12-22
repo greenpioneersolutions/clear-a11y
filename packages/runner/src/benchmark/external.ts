@@ -53,8 +53,8 @@ export async function loadExternalSuites(
 
 /**
  * External sources whose page folders are pages of one site (W3C BAD: the four "before" pages share
- * one site, and so do the four "after" pages). The consistency checks (3.2.3, 3.2.4, 3.2.6) compare
- * the pages of each folder. Other sources' folders hold unrelated test pages (ACT test cases,
+ * one site, and so do the four "after" pages). The consistency checks (3.2.3, 3.2.4, 3.2.6) and the
+ * 2.4.5 Multiple Ways check compare the pages of each folder. Other sources' folders hold unrelated test pages (ACT test cases,
  * GOV.UK example pages), which are not a site.
  */
 export const SITE_SOURCES: ReadonlySet<string> = new Set(['w3c-bad']);

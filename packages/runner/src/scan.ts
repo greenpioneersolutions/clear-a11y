@@ -79,6 +79,7 @@ import {
   type PageConsistencyView,
 } from './consistency.js';
 import { readConsistencyView } from './consistency-page.js';
+import { multipleWaysPass } from './multiple-ways.js';
 import { withTimeout } from './timeout.js';
 import { createZoomWalkCheck, foldTabWalkLosses, zoomWalkCheckEnabled } from './tab-walk-zoom.js';
 import { zoomWalkPageDeps } from './tab-walk-zoom-page.js';
@@ -158,7 +159,8 @@ export interface PageScanResult {
   /**
    * The page's links, buttons and navigations, read once in the default state of the first
    * viewport when engine-at runs. `collectScan` compares them across pages
-   * (`siteConsistencyPass`: 3.2.3, 3.2.4, 3.2.6, #119).
+   * (`siteConsistencyPass`: 3.2.3, 3.2.4, 3.2.6, #119) and judge whether a site offers more than
+   * one way to find its pages (`multipleWaysPass`: 2.4.5).
    */
   consistencyViews?: PageConsistencyView[];
 }
@@ -533,9 +535,10 @@ export async function collectScan(
     ? linkDestinationPass(bypass.findings, titleViews)
     : { findings: bypass.findings, resolved: [] };
   all.resolved.push(...linked.resolved);
-  // Navigation order, names and help compared across the pages of each site (#119).
+  // Navigation order, names and help compared across the pages of each site, then whether the
+  // linked pages of each site offer a navigation block, search or site map (2.4.5) (#119).
   const findings = consistencyCheckEnabled(scanner.engines)
-    ? siteConsistencyPass(linked.findings, consistencyViews)
+    ? multipleWaysPass(siteConsistencyPass(linked.findings, consistencyViews), consistencyViews)
     : linked.findings;
   return {
     ...all,

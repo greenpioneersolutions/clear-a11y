@@ -83,6 +83,16 @@ Where pages disagree, they are grouped by what they agree on, the largest group 
 
 The benchmark runs the pass on fixture page sets (`applySitePasses`), and on the external sources whose folders are one site (`SITE_SOURCES`: W3C BAD's `before/` and `after/` pages, with `applyConsistencyPass`; ACT and GOV.UK folders hold unrelated pages).
 
+## Multiple ways across pages
+
+2.4.5 Multiple Ways asks for more than one way to find a page within a set of pages, so one page view can't judge it either (#119). `multipleWaysPass` runs in `collectScan` right after `siteConsistencyPass`, from the same page views (`readConsistencyView` also reads each page's search landmark or field and process-step markers, `PageConsistencyView.ways`). For each origin it leaves out pages that are a step in, or the result of, a process (`aria-current="step"`, "Step 2 of 4", checkout, payment and confirmation addresses or headings), keeps the largest group of pages that link to each other, and, when that group has **at least 3 pages** (`MIN_PAGES`), looks for a navigation block the pages share (3 or more links to the same pages on at least half of them), a search (a search landmark or field, or a link or button named Search) and a link to a site map, A–Z or site index. With none of them it asks one question for the site, on the page closest to the site root:
+
+| Rule                                                                       | WCAG  | Tier           | Catches                                                                                |
+| -------------------------------------------------------------------------- | ----- | -------------- | -------------------------------------------------------------------------------------- |
+| [`at/multiple-ways-missing`](../../docs/rules/at/multiple-ways-missing.md) | 2.4.5 | `needs-review` | Linked pages of a site with no shared navigation block, no search and no site map link |
+
+It is never a `violation`: links between related pages, a table of contents or a home page listing every page are ways too, and a person decides. Fewer than 3 linked pages of one site add nothing. The benchmark runs it with the consistency pass, on fixture page sets (`applySitePasses`) and on W3C BAD's folders (`applyConsistencyPass`).
+
 ## Repo scans
 
 `scanRepo({ path, config, repo })` scans a source repo: static lint from `@clear-a11y/repo`, then the runtime layer. With a built Storybook (or `repo.storybookUrl` on localhost) every story's `iframe.html?id=<id>&viewMode=story` goes through the same pipeline (the scanner waits for `#storybook-root` to render via the `prepare` hook); with `repo.boot: true` the dev server is started, crawled same-origin and always stopped. Runtime findings are mapped to source (attributes and React debug info read from the live page, then literal search, then the story file) and merged with the static ones into one `ScanResult`. `result.runtime` says what ran. See [docs/repo-scanning.md](../../docs/repo-scanning.md).

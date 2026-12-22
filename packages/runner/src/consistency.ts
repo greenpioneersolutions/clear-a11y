@@ -2,6 +2,7 @@ import type { Engine } from '@clear-a11y/browser';
 import { createFinding, type Finding, type RuleMeta } from '@clear-a11y/core';
 import { ENGINE_NAME as AT_ENGINE } from '@clear-a11y/engine-at';
 import { documentKey } from './link-destinations.js';
+import type { PageWayMarkers } from './multiple-ways.js';
 import { pageKey, quote, RUNNER_ENGINE, shortPath } from './page-titles.js';
 
 /**
@@ -158,6 +159,8 @@ export interface RawNav {
 export interface RawConsistencyView {
   controls: RawControl[];
   navs: RawNav[];
+  /** Search, process-step marker, title and heading, for the 2.4.5 pass (multiple-ways-page.ts). */
+  ways?: PageWayMarkers;
 }
 
 /** One link or button, as the pass compares it. */
@@ -185,6 +188,8 @@ export interface PageConsistencyView {
   viewport: string;
   controls: ConsistencyControl[];
   navs: ConsistencyNav[];
+  /** Search, process-step marker, title and heading, for the 2.4.5 pass (`multipleWaysPass`). */
+  ways?: PageWayMarkers;
 }
 
 /** True when the scan runs engine-at: the consistency checks run with it. */
@@ -253,7 +258,19 @@ export function toConsistencyView(
     }
     return { selector: n.selector, label: clipName(n.label), links };
   });
-  return { url, viewport, controls, navs };
+  const ways = raw.ways ? clipWays(raw.ways) : undefined;
+  return { url, viewport, controls, navs, ...(ways ? { ways } : {}) };
+}
+
+/** The 2.4.5 markers with their text cut to size. Pure. */
+function clipWays(raw: PageWayMarkers): PageWayMarkers {
+  const cut = (s: string) => clipName(s).slice(0, 120);
+  return {
+    ...(raw.search ? { search: raw.search.slice(0, 300) } : {}),
+    ...(raw.step ? { step: cut(raw.step) } : {}),
+    title: cut(raw.title),
+    heading: cut(raw.heading),
+  };
 }
 
 /**
