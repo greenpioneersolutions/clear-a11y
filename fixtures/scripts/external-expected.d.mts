@@ -11,6 +11,8 @@ export declare function actScope(testcase: {
 }): string[];
 /** Input aspects that mean a person must read for meaning, listen or watch (#187). */
 export declare const JUDGMENT_ASPECTS: Set<string>;
+/** The split-recall kind of every failed example of an ACT rule, keyed by rule id (#208). */
+export declare const ACT_KINDS: Record<string, string>;
 /** The group ("objective" or "subjective") of an ACT rule from rule-groups.json; throws when it is inconsistent. */
 export declare function actGroup(
   ruleId: string,

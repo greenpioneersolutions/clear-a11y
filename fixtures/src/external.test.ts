@@ -58,14 +58,13 @@ describe('external suites', () => {
             issue.wcag.some((sc) => page.scope?.includes(sc)),
             issue.id,
           ).toBe(true);
-        // Split recall (#204, #208): a kind must be one of its primary criterion's kinds.
-        if (issue.kind)
-          expect(
-            Object.keys(
-              (RECALL_KINDS as Record<string, Record<string, string>>)[issue.wcag[0] ?? ''] ?? {},
-            ),
-            `${issue.id}: kind "${issue.kind}"`,
-          ).toContain(issue.kind);
+        // Split recall (#204, #208): an issue of a criterion in RECALL_KINDS names its kind, and a
+        // kind must be one of its primary criterion's kinds.
+        const kinds = (RECALL_KINDS as Record<string, Record<string, string>>)[issue.wcag[0] ?? ''];
+        if (kinds || issue.kind)
+          expect(Object.keys(kinds ?? {}), `${issue.id}: kind "${issue.kind}"`).toContain(
+            issue.kind,
+          );
       }
     }
     for (const e of suite.excluded) expect(e.reason.length, e.item).toBeGreaterThan(10);

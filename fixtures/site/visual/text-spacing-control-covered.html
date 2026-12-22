@@ -10,11 +10,13 @@
       :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
       .promo { position: relative; max-width: 18rem; box-sizing: border-box; border: 1px solid #555; padding: 12px; }
       /* Seeded barrier: the note is laid over the banner, and the link sits at a fixed offset
-         under the note's five lines, worked out for a line height of 1. With the WCAG line height
-         of 1.5 the note grows by half and is drawn over the whole link: it can't be clicked
-         (1.4.12, lost functionality). */
-      #sale-note { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 1; margin: 0; line-height: 1; background: #ffffff; }
-      #sale-link { display: inline-block; margin-top: 5.25em; padding: 0.25em 0; line-height: 1.2; color: #0b4f9c; }
+         under the note's five lines, worked out for a line height of 1 (5em of lines plus 0.5em
+         of padding, then a 0.25em gap). With the WCAG line height of 1.5 the note grows by 2.5em
+         and is drawn over the whole link: it can't be clicked (1.4.12, lost functionality).
+         The note's padding keeps its glyphs inside its own box at a line height of 1, so axe can
+         read its white background (the text is #1a1a1a on #ffffff, 17.4:1). */
+      #sale-note { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 1; margin: 0; padding: 0.25em 0; line-height: 1; background: #ffffff; }
+      #sale-link { display: inline-block; margin-top: 5.75em; padding: 0.25em 0; line-height: 1.2; color: #0b4f9c; }
     </style>
   </head>
   <body>

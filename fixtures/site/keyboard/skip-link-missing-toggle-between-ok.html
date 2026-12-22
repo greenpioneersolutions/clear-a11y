@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop home: a hide-menu button with another button before the menu</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 16px; }
+      nav ul, .tools { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; }
+      .tools button { font: inherit; margin: 8px 0; }
+      .title { margin: 16px 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern: the "Hide menu" button takes the menu out of the page, links and all
+         (SCR28), like ACT rule 3e12e1 Passed Example 3. A second button, for the shop notes, sits
+         between it and the menu. There is no in-page link, heading or main landmark, so axe-core
+         can't tell and asks; the keyboard engine steps over the notes button to find the menu,
+         presses "Hide menu", sees the links leave the Tab order and records a pass that settles
+         the question (ADR 0003). -->
+    <div class="tools">
+      <button type="button" id="menu-toggle" aria-expanded="true" aria-controls="site-menu">
+        Hide menu
+      </button>
+      <button type="button" id="notes-toggle" aria-expanded="true" aria-controls="shop-notes">
+        Hide shop notes
+      </button>
+    </div>
+    <nav id="site-menu" aria-label="Main">
+      <ul>
+        <li><a href="?section=shoes">Shoes</a></li>
+        <li><a href="?section=clothing">Clothing</a></li>
+        <li><a href="?section=accessories">Accessories</a></li>
+        <li><a href="?section=sale">Sale</a></li>
+        <li><a href="?section=stores">Stores</a></li>
+        <li><a href="?section=blog">Blog</a></li>
+        <li><a href="?section=help">Help</a></li>
+      </ul>
+    </nav>
+    <div id="shop-notes">
+      <p>Trail Shop sells running gear made by small workshops, and every order is packed by hand.</p>
+    </div>
+    <div class="content">
+      <div class="title">New this week</div>
+      <p><a href="?product=trail">Trail running shoe</a>, a light shoe for rocky paths.</p>
+    </div>
+    <script>
+      for (const id of ['menu-toggle', 'notes-toggle']) {
+        const toggle = document.getElementById(id);
+        const region = document.getElementById(toggle.getAttribute('aria-controls'));
+        toggle.addEventListener('click', () => {
+          const open = toggle.getAttribute('aria-expanded') === 'true';
+          toggle.setAttribute('aria-expanded', String(!open));
+          toggle.textContent = open ? toggle.textContent.replace('Hide', 'Show') : toggle.textContent.replace('Show', 'Hide');
+          region.hidden = open;
+        });
+      }
+    </script>
+  </body>
+</html>
