@@ -303,6 +303,20 @@ describe('engine-keyboard (integration)', () => {
       });
     });
 
+    it('confirms a timed focus move that only happens while the element keeps focus (#397)', async () => {
+      const findings = await scan('keyboard/context-change-on-focus-delayed-guarded.html');
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/context-change-on-focus',
+        selector: '#colour',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({
+        change: 'focus-moved',
+        detail: '#engraving',
+        confirmed: true,
+      });
+    });
+
     it('catches windows opened on a timer after focus and through a script-clicked link (#231)', async () => {
       const fx = await harness.open('keyboard/context-change-on-focus-late.html');
       const findings = await createKeyboardEngine().run(fx.ctx);
