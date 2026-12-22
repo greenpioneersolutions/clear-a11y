@@ -1,0 +1,15 @@
+{
+  "page": "static/summary-no-name.html",
+  "title": "Delivery: a details summary that shows only an icon",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/summary-no-name#1",
+      "wcag": ["4.1.2"],
+      "selector": "#delivery-help",
+      "layer": "static",
+      "description": "The delivery help summary shows only an information icon that is hidden from screen readers, so the control that opens it has no name.",
+      "ruleId": "static/summary-name"
+    }
+  ]
+}

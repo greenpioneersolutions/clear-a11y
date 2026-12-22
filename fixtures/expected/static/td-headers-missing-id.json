@@ -1,0 +1,15 @@
+{
+  "page": "static/td-headers-missing-id.html",
+  "title": "Pool opening hours: table cells whose headers point at renamed ids",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/td-headers-missing-id#1",
+      "wcag": ["1.3.1"],
+      "selector": "#hours",
+      "layer": "static",
+      "description": "The time cells' headers attributes name the ids open and close, which no cell of the table has, so screen readers read the times without their Opens and Closes headers.",
+      "ruleId": "static/td-headers-attr"
+    }
+  ]
+}

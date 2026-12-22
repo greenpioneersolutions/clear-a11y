@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rain jacket: terms and descriptions with no description list</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .specs { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Rain jacket</h1>
+      <p>A light jacket for wet walks.</p>
+      <!-- Seeded barrier (WCAG 1.3.1): the product details are <dt> and <dd> pairs, but the component
+           puts them in a plain <div> instead of a <dl>, so they belong to no description list.
+           axe-core's dlitem reports each term and description. -->
+      <!-- WCAG: 1.3.1. Expected findings live in fixtures/expected/static/dt-dd-no-dl.json -->
+      <h2>Rain jacket details</h2>
+      <div class="specs">
+        <dt id="weight-term">Weight</dt>
+        <dd id="weight">1.2 kg</dd>
+        <dt id="fabric-term">Fabric</dt>
+        <dd id="fabric">Recycled nylon</dd>
+      </div>
+    </main>
+  </body>
+</html>

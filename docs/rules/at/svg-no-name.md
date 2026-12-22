@@ -22,7 +22,7 @@ An inline `<svg>` picture (a logo, an illustration, a rating, a small chart) wit
 </svg>
 ```
 
-axe-core's `svg-img-alt` only checks SVGs that have `role="img"`, so it passes this one. A screen reader skips it or announces an unnamed graphic.
+axe-core's [`svg-img-alt`](../static/svg-img-alt.md) only checks SVGs that have `role="img"`, so it passes this one. A screen reader skips it or announces an unnamed graphic.
 
 The rule looks at visible, top-level inline SVGs. It reports one when all of these are true:
 

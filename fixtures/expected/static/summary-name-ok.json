@@ -1,0 +1,6 @@
+{
+  "page": "static/summary-name-ok.html",
+  "title": "Correct pattern: a details summary with a name",
+  "correctPattern": true,
+  "issues": []
+}
