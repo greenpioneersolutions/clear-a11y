@@ -130,7 +130,7 @@ Like Amendment 3, this pass record is not recorded by an engine during a page vi
 
 ## Amendment 5 (2026-12-22, #197): the runner settles lost-content questions whose items show in a menu at 320 px
 
-- Status: Proposed
+- Status: Accepted (2026-12-22, accepted by the maintainer)
 
 engine-visual's [`visual/reflow-content-lost`](../rules/visual/reflow-content-lost.md) (F102) asks whether links, buttons or fields gone at 320 CSS px can still be reached. It opens only toggles that are new at that width and say they toggle, so a menu button shown at every width, or one without `aria-expanded`, is never opened. engine-states finds and replays such menus; engines never import each other, so the runner joins them (`reflowMenuPass` in `packages/runner`). For each `needs-review` finding in the page's own state, after the page's engines ran, the runner loads the page at 320 × 256 CSS px, discovers its states with engine-states (no forms submitted), and replays up to four menus, dialogs, disclosures and popovers on fresh loads, checking which of the finding's listed items each shows (the element, a link to the same address, or an item with the same name):
 
