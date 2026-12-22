@@ -200,6 +200,145 @@ describe('clear-a11y coverage', () => {
     expect(bad.discovered).toEqual([]);
   });
 
+  it('--sample lists the sample pages, fetches nothing and marks pages it left out as represented', async () => {
+    const t = await setup([entry({ pages: [view('https://a.test/products/1')] })]);
+    const file = join(t.dir, 'sample.json');
+    await writeFile(
+      file,
+      JSON.stringify({
+        v: 1,
+        site: 'https://a.test/',
+        seed: 'abc123',
+        perTemplate: 1,
+        randomShare: 0,
+        pages: 4,
+        templates: [
+          { id: 't1', patterns: ['/'], members: [{ url: 'https://a.test/' }] },
+          {
+            id: 't2',
+            patterns: ['/products/:n'],
+            members: [
+              { url: 'https://a.test/products/1' },
+              { url: 'https://a.test/products/2' },
+              { url: 'https://a.test/products/3' },
+            ],
+          },
+        ],
+        sample: [
+          { url: 'https://a.test/', template: 't1', reasons: ['common'], kind: 'home' },
+          { url: 'https://a.test/products/1', template: 't2', reasons: ['template'] },
+        ],
+        coveredBy: {
+          'https://a.test/products/2': 'https://a.test/products/1',
+          'https://a.test/products/3': 'https://a.test/products/1',
+        },
+        discovery: { method: 'crawl', capped: false },
+        unreadable: [],
+      }),
+    );
+    const r = await runCoverage([
+      'https://a.test/',
+      '--sample',
+      file,
+      '--index',
+      t.index,
+      '-o',
+      t.out,
+    ]);
+    expect(r.code).toBe(0);
+    expect(r.discovered).toEqual([]);
+    expect(r.out).toContain(
+      '1 covered, 0 partial, 0 stale, 3 not scanned (2 of them represented by a scanned sampled page of the same template).',
+    );
+    const report = await readReport(t.out);
+    expect(report.discovery.method).toBe('urls');
+    expect(report.sample).toEqual({ file, seed: 'abc123' });
+    expect(report.summary.represented).toBe(2);
+    expect(report.pages.map((p) => [p.url, p.views[0]?.status, p.views[0]?.representedBy])).toEqual(
+      [
+        ['https://a.test/', 'not-scanned', undefined],
+        ['https://a.test/products/1', 'covered', undefined],
+        ['https://a.test/products/2', 'not-scanned', 'https://a.test/products/1'],
+        ['https://a.test/products/3', 'not-scanned', 'https://a.test/products/1'],
+      ],
+    );
+    const html = await readFile(join(t.out, 'coverage.html'), 'utf-8');
+    expect(html).toContain('<td><strong>Represented, not scanned</strong><br>By the sampled page');
+  });
+
+  it('--sample with --urls takes the pages from the list and only representatives from the sample', async () => {
+    const t = await setup([entry({ pages: [view('https://a.test/p/1')] })]);
+    const file = join(t.dir, 'sample.json');
+    await writeFile(
+      file,
+      JSON.stringify({
+        site: 'https://a.test/',
+        seed: 's',
+        templates: [{ members: [{ url: 'https://a.test/p/1' }, { url: 'https://a.test/p/2' }] }],
+        sample: [{ url: 'https://a.test/p/1' }],
+        coveredBy: { 'https://a.test/p/2': 'https://a.test/p/1' },
+      }),
+    );
+    const list = join(t.dir, 'urls.txt');
+    await writeFile(list, 'https://a.test/p/2\n');
+    const r = await runCoverage([
+      'https://a.test/',
+      '--urls',
+      list,
+      '--sample',
+      file,
+      '--index',
+      t.index,
+      '-o',
+      t.out,
+    ]);
+    expect(r.code).toBe(0);
+    const report = await readReport(t.out);
+    expect(report.pages.map((p) => [p.url, p.views[0]?.representedBy])).toEqual([
+      ['https://a.test/p/2', 'https://a.test/p/1'],
+    ]);
+  });
+
+  it('rejects a sample file that is not a sample, or is a sample of another site', async () => {
+    const t = await setup();
+    const bad = join(t.dir, 'bad.json');
+    await writeFile(bad, JSON.stringify({ hello: 'world' }));
+    const r = await runCoverage([
+      'https://a.test/',
+      '--sample',
+      bad,
+      '--index',
+      t.index,
+      '-o',
+      t.out,
+    ]);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain('is not a sample.json from clear-a11y sample');
+    const other = join(t.dir, 'other.json');
+    await writeFile(
+      other,
+      JSON.stringify({
+        site: 'https://b.test/',
+        seed: 's',
+        templates: [],
+        sample: [{ url: 'https://b.test/' }],
+        coveredBy: {},
+      }),
+    );
+    const o = await runCoverage([
+      'https://a.test/',
+      '--sample',
+      other,
+      '--index',
+      t.index,
+      '-o',
+      t.out,
+    ]);
+    expect(o.code).toBe(1);
+    expect(o.err).toContain('is a sample of https://b.test/, not https://a.test.');
+    expect(o.discovered).toEqual([]);
+  });
+
   it('rejects unknown formats and a non-positive --max-age', async () => {
     await expect(runCoverage(['https://a.test/', '--format', 'sarif'])).rejects.toThrow(
       /Unknown coverage format "sarif"/,

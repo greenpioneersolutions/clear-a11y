@@ -122,4 +122,66 @@ describe('toCoverageHtml', () => {
   it('is deterministic', () => {
     expect(toCoverageHtml(sample())).toBe(toCoverageHtml(sample()));
   });
+
+  it('shows represented page views as their own state, never as scanned', () => {
+    const rep = 'https://a.test/products/1';
+    const report: CoverageReport = {
+      ...sample(),
+      sample: { file: '.clear-a11y/sample/sample.json', seed: 'abc123' },
+      summary: {
+        pages: 3,
+        views: 3,
+        covered: 1,
+        partial: 0,
+        stale: 0,
+        'not-scanned': 2,
+        represented: 1,
+      },
+      pages: [
+        {
+          url: rep,
+          views: [
+            view(rep, {
+              status: 'covered',
+              sources: ['cli'],
+              lastScannedAt: '2026-12-09T10:05:00.000Z',
+              report: 'reports/one/report.json',
+            }),
+          ],
+        },
+        {
+          url: 'https://a.test/products/2',
+          views: [view('https://a.test/products/2', { representedBy: rep })],
+        },
+        { url: 'https://a.test/contact', views: [view('https://a.test/contact')] },
+      ],
+    };
+    const html = toCoverageHtml(report);
+    // The summary splits not scanned into the rest and the represented ones; rows add up.
+    expect(html).toContain(
+      '<tr><th scope="row">Not scanned</th><td class="num">1</td><td>No saved scan lists this page view, and no scanned sampled page stands for it.</td></tr>',
+    );
+    expect(html).toMatch(
+      /<tr><th scope="row">Represented, not scanned<\/th><td class="num">1<\/td><td>Not scanned itself\./,
+    );
+    expect(html).toContain('A represented page was not scanned at all');
+    expect(html).toContain(
+      'Represented pages come from the page sample <code>.clear-a11y/sample/sample.json</code> (seed <code>abc123</code>).',
+    );
+    // The represented row names its sampled page, says never scanned and checked by nobody.
+    expect(html).toContain(
+      `<td><strong>Represented, not scanned</strong><br>By the sampled page <span class="rep"><a href="${rep}">${rep}</a></span></td><td>Never</td><td>Nobody yet</td>`,
+    );
+    expect(html).toContain(
+      '<caption>Page views of this page: 1 represented, not scanned</caption>',
+    );
+    expect(html).not.toContain('<td><strong>Covered</strong><br>By');
+    // A not-scanned view nobody stands for stays plain "Not scanned".
+    expect(html).toContain('<td><strong>Not scanned</strong></td><td>Never</td>');
+  });
+
+  it('leaves the represented state out of a map drawn without a sample', () => {
+    const html = toCoverageHtml(sample());
+    expect(html).not.toContain('Represented');
+  });
 });

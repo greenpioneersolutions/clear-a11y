@@ -110,9 +110,11 @@ export { buildIndexEntry, type IndexEntryContext, type IndexEntryResult } from '
 export {
   computeCoverage,
   pagesInIndex,
+  readCoverageSample,
   DEFAULT_COVERAGE_MAX_AGE_DAYS,
   type CoverageOptions,
   type CoverageResult,
+  type CoverageSample,
 } from './coverage.js';
 export { discoverPages, type DiscoverDeps, type DiscoveredPages } from './discover.js';
 export {

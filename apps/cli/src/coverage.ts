@@ -15,6 +15,8 @@ import {
   discoverPages,
   pagesInIndex,
   readConfigFile,
+  readCoverageSample,
+  type CoverageSample,
   type DiscoveredPages,
 } from '@clear-a11y/runner';
 import { InvalidArgumentError, type Command } from 'commander';
@@ -26,6 +28,7 @@ export type CoverageFormat = (typeof COVERAGE_FORMATS)[number];
 
 export interface CoverageFlags {
   urls?: string;
+  sample?: string;
   /** Commander sets this to false for `--no-discover`. */
   discover: boolean;
   maxAge?: number;
@@ -126,6 +129,10 @@ export function addCoverageCommand(program: Command, io: Io, deps: CoverageDeps 
     )
     .option('--no-discover', 'use only the pages already in the scan index; fetch nothing')
     .option(
+      '--sample <file>',
+      "a sample.json from clear-a11y sample: show the pages it left out as represented by their template's sampled page once that page is scanned. Without --urls or --no-discover, the map lists the sample's pages and fetches nothing",
+    )
+    .option(
       '--max-age <days>',
       `scans older than this many days count as stale (default: ${DEFAULT_COVERAGE_MAX_AGE_DAYS})`,
       maxAgeArg,
@@ -160,6 +167,24 @@ export function addCoverageCommand(program: Command, io: Io, deps: CoverageDeps 
           `clear-a11y coverage: skipped ${plural(skipped, 'line')} of ${indexPath} that did not parse.\n`,
         );
 
+      let sample: CoverageSample | undefined;
+      if (flags.sample) {
+        try {
+          const text = await readFile(resolve(cwd, flags.sample), 'utf-8');
+          sample = readCoverageSample(JSON.parse(text) as unknown, flags.sample);
+        } catch (err) {
+          return fail((err as Error).message);
+        }
+        let sampleOrigin: string | undefined;
+        try {
+          sampleOrigin = new URL(sample.site).origin;
+        } catch {
+          sampleOrigin = undefined;
+        }
+        if (sampleOrigin !== siteUrl.origin)
+          return fail(`${flags.sample} is a sample of ${sample.site}, not ${siteUrl.origin}.`);
+      }
+
       let pages: string[];
       let method: CoverageDiscoveryMethod;
       let capped = false;
@@ -178,6 +203,17 @@ export function addCoverageCommand(program: Command, io: Io, deps: CoverageDeps 
       } else if (!flags.discover) {
         pages = pagesInIndex(entries, siteUrl.href);
         method = 'index';
+      } else if (sample) {
+        // The pages the sample was drawn from: a list of URLs, so nothing is fetched.
+        pages = sample.pages.filter((p) => {
+          try {
+            return new URL(p).origin === siteUrl.origin;
+          } catch {
+            return false;
+          }
+        });
+        capped = sample.capped;
+        method = 'urls';
       } else {
         const found = await (deps.discover ?? discoverPages)(siteUrl.href, config);
         pages = found.pages;
@@ -192,6 +228,7 @@ export function addCoverageCommand(program: Command, io: Io, deps: CoverageDeps 
         viewports,
         now,
         maxAgeDays,
+        ...(sample ? { representedBy: sample.coveredBy } : {}),
       });
       const report: CoverageReport = CoverageReportSchema.parse({
         v: COVERAGE_SCHEMA_VERSION,
@@ -201,6 +238,7 @@ export function addCoverageCommand(program: Command, io: Io, deps: CoverageDeps 
         maxAgeDays,
         viewports,
         discovery: { method, capped },
+        ...(sample && flags.sample ? { sample: { file: flags.sample, seed: sample.seed } } : {}),
         summary,
         pages: covered,
       });
@@ -219,7 +257,10 @@ export function addCoverageCommand(program: Command, io: Io, deps: CoverageDeps 
 
       io.out(
         `Coverage of ${siteUrl.href}: ${plural(summary.pages, 'page')}, ${plural(summary.views, 'page view')}. ` +
-          `${summary.covered} covered, ${summary.partial} partial, ${summary.stale} stale, ${summary['not-scanned']} not scanned.\n`,
+          `${summary.covered} covered, ${summary.partial} partial, ${summary.stale} stale, ${summary['not-scanned']} not scanned` +
+          (summary.represented !== undefined
+            ? ` (${summary.represented} of them represented by a scanned sampled page of the same template).\n`
+            : '.\n'),
       );
       if (entries.every((e) => e.target !== 'url'))
         io.out(`The scan index ${indexPath} lists no URL scans yet.\n`);

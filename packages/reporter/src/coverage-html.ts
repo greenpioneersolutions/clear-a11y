@@ -20,6 +20,23 @@ export const COVERAGE_STATUS_LABEL: Record<CoverageStatus, string> = {
   'not-scanned': 'Not scanned',
 };
 
+/**
+ * A `not-scanned` page view with `representedBy` (#362) is shown as its own state, so nobody reads
+ * a page its template's sampled page stands for as tested.
+ */
+export const REPRESENTED_LABEL = 'Represented, not scanned';
+
+const REPRESENTED_MEANING =
+  "Not scanned itself. The page sample left this page out, and the sampled page of its template was scanned at this viewport. This page's own content (its images, headings and link text) still needs checking.";
+
+/** A page view's shown state: its status, or `represented` for a represented not-scanned view. */
+type ShownState = CoverageStatus | 'represented';
+const SHOWN_STATES: readonly ShownState[] = [...COVERAGE_STATUSES, 'represented'];
+const shownState = (view: CoverageView): ShownState =>
+  view.status === 'not-scanned' && view.representedBy ? 'represented' : view.status;
+const shownLabel = (state: ShownState): string =>
+  state === 'represented' ? REPRESENTED_LABEL : COVERAGE_STATUS_LABEL[state];
+
 const meaning = (status: CoverageStatus, maxAgeDays: number): string => {
   const days = `${maxAgeDays} day${maxAgeDays === 1 ? '' : 's'}`;
   switch (status) {
@@ -59,9 +76,9 @@ const minute = (iso: string) => {
 
 /** "1 covered, 2 not scanned", in status order, leaving out zeros. */
 function countsText(views: readonly CoverageView[]): string {
-  return COVERAGE_STATUSES.map((status) => {
-    const n = views.filter((v) => v.status === status).length;
-    return n ? `${num(n)} ${COVERAGE_STATUS_LABEL[status].toLowerCase()}` : '';
+  return SHOWN_STATES.map((state) => {
+    const n = views.filter((v) => shownState(v) === state).length;
+    return n ? `${num(n)} ${shownLabel(state).toLowerCase()}` : '';
   })
     .filter(Boolean)
     .join(', ');
@@ -69,10 +86,22 @@ function countsText(views: readonly CoverageView[]): string {
 
 function summarySection(report: CoverageReport): string {
   const { summary } = report;
-  const rows = COVERAGE_STATUSES.map(
-    (status) =>
-      `<tr><th scope="row">${COVERAGE_STATUS_LABEL[status]}</th><td class="num">${num(summary[status])}</td><td>${escapeHtml(meaning(status, report.maxAgeDays))}</td></tr>`,
-  ).join('');
+  // Represented page views are not scanned: with a sample, the "Not scanned" row counts the rest
+  // and a row of its own counts them, so the rows still add up to all page views.
+  const represented = summary.represented;
+  const row = (label: string, n: number, text: string) =>
+    `<tr><th scope="row">${label}</th><td class="num">${num(n)}</td><td>${escapeHtml(text)}</td></tr>`;
+  const rows =
+    COVERAGE_STATUSES.map((status) =>
+      status === 'not-scanned' && represented !== undefined
+        ? row(
+            COVERAGE_STATUS_LABEL[status],
+            summary[status] - represented,
+            'No saved scan lists this page view, and no scanned sampled page stands for it.',
+          )
+        : row(COVERAGE_STATUS_LABEL[status], summary[status], meaning(status, report.maxAgeDays)),
+    ).join('') +
+    (represented !== undefined ? row(REPRESENTED_LABEL, represented, REPRESENTED_MEANING) : '');
   const total = `<tr><th scope="row">All page views</th><td class="num">${num(summary.views)}</td><td>Each page at each viewport, in every state a scan found on it.</td></tr>`;
   const capped = report.discovery.capped
     ? ' Discovery stopped at <code>crawl.maxPages</code>, so the site may have more pages than this map lists. Raise it in your config to see more.'
@@ -84,9 +113,14 @@ function summarySection(report: CoverageReport): string {
     `<table><caption id="summary-caption">Page views by status</caption>` +
     `<thead><tr><th scope="col">Status</th><th scope="col" class="num">Page views</th><th scope="col">What it means</th></tr></thead>` +
     `<tbody>${rows}${total}</tbody></table>` +
-    `<p class="caveat"><strong>Covered is not the same as accessible.</strong> It means someone checked this page view with Clear A11Y recently, not that it passes WCAG. Automated checks find only part of what a human audit finds, and the findings are in each scan's report.</p>` +
+    `<p class="caveat"><strong>Covered is not the same as accessible.</strong> It means someone checked this page view with Clear A11Y recently, not that it passes WCAG. Automated checks find only part of what a human audit finds, and the findings are in each scan's report.${represented !== undefined ? ' A represented page was not scanned at all: a page of the same template was.' : ''}</p>` +
     `</section>`
   );
+}
+
+function sampleLead(report: CoverageReport): string {
+  if (!report.sample) return '';
+  return `\n<p class="lead">Represented pages come from the page sample <code>${escapeHtml(report.sample.file)}</code> (seed <code>${escapeHtml(report.sample.seed)}</code>).</p>`;
 }
 
 function checkedBy(view: CoverageView): string {
@@ -104,13 +138,23 @@ function lastScan(view: CoverageView): string {
   return `${escapeHtml(minute(view.lastScannedAt))}${report}`;
 }
 
+/** The status cell: the shown state as text, and the sampled page for a represented view. */
+function statusCell(view: CoverageView): string {
+  const state = shownState(view);
+  const by =
+    state === 'represented' && view.representedBy
+      ? `<br>By the sampled page <span class="rep">${linkOrText(view.representedBy)}</span>`
+      : '';
+  return `<td><strong>${shownLabel(state)}</strong>${by}</td>`;
+}
+
 function pageSection(page: CoveragePage, i: number): string {
   const id = `page-${i + 1}`;
   const rows = page.views
     .map(
       (view) =>
         `<tr><th scope="row"><code>${escapeHtml(view.state)}</code> state, <code>${escapeHtml(view.viewport)}</code></th>` +
-        `<td><strong>${COVERAGE_STATUS_LABEL[view.status]}</strong></td>` +
+        statusCell(view) +
         `<td>${lastScan(view)}</td>` +
         `<td>${checkedBy(view)}</td></tr>`,
     )
@@ -141,7 +185,7 @@ function pagesSection(report: CoverageReport): string {
 const COVERAGE_STYLES = `
 .caveat { border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem; }
 .empty { border: 1px solid var(--border); border-left: 6px solid var(--review-bg); border-radius: 6px; padding: 0.75rem; }
-section.page h3 { overflow-wrap: anywhere; }
+section.page h3, .rep { overflow-wrap: anywhere; }
 /* Break between words, not inside them: only URLs and paths (in <code>) break anywhere. */
 main th, main td, main th code { overflow-wrap: break-word; }
 @media (max-width: 34rem) {
@@ -181,7 +225,7 @@ export function toCoverageHtml(report: CoverageReport): string {
 <p class="brand">Clear A11Y</p>
 <h1>Coverage map</h1>
 <p class="lead">Site <code>${escapeHtml(report.site)}</code>, computed ${escapeHtml(minute(report.generatedAt))} from the scan index <code>${escapeHtml(report.index)}</code>.</p>
-<p class="lead">Scans older than ${plural(report.maxAgeDays, 'day')} count as stale.</p>
+<p class="lead">Scans older than ${plural(report.maxAgeDays, 'day')} count as stale.</p>${sampleLead(report)}
 </div></header>
 <nav class="toc" aria-label="Coverage map sections"><div class="wrap"><ul>
 ${nav}
