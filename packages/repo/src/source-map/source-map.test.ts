@@ -10,7 +10,14 @@ import {
 } from './attributes.js';
 import { mapFindingsToSource, normalizeRepoPath } from './map-findings.js';
 import { fileFromReactSource, reactDebugSourceProbe } from './react-fiber.js';
-import { cluesFromFinding, scoreCandidates, searchClues } from './search.js';
+import {
+  cluesFromFinding,
+  lastCompound,
+  scoreCandidates,
+  searchClues,
+  stripTags,
+  testIdFromSelector,
+} from './search.js';
 
 const runtime = (selector: string, html?: string, name?: string): Finding =>
   createFinding({
@@ -87,6 +94,24 @@ describe('attribute convention', () => {
       title: '"Q" & A',
     });
     expect(attributesFromHtml(undefined)).toEqual({});
+    // The first well-formed start tag wins; self-closing and bare tags too.
+    expect(attributesFromHtml('a < b <input id="q" disabled/>')).toEqual({ id: 'q', disabled: '' });
+    expect(attributesFromHtml('<br/><p id="x">')).toEqual({});
+    expect(attributesFromHtml('<a href=/x/>go</a>')).toEqual({ href: '/x/' });
+    expect(attributesFromHtml('<a title="x"id="y">')).toEqual({ title: '"x"id="y"' });
+    expect(attributesFromHtml('<a title=">" id=b c>')).toEqual({ title: '>', id: 'b', c: '' });
+  });
+
+  it('reads attributes from long adversarial snippets quickly', () => {
+    const started = Date.now();
+    for (const html of [
+      '<A\t'.repeat(50_000),
+      `=<A\t${'!\t'.repeat(50_000)}`,
+      `<a ${'"\t!="'.repeat(50_000)}`,
+      '<'.repeat(100_000),
+    ])
+      attributesFromHtml(html);
+    expect(Date.now() - started).toBeLessThan(1_000);
   });
 
   it('sourceAttributesProbe returns the nearest ancestor-or-self with source attributes', () => {
@@ -189,6 +214,31 @@ describe('literal search', () => {
       ),
     ).toEqual({ testId: 'signup-submit', classes: ['btn'], text: 'Create account' });
     expect(cluesFromFinding(runtime('#a\\:b'))).toMatchObject({ id: 'a:b' });
+  });
+
+  it('reads selectors and snippets in one pass', () => {
+    expect(lastCompound('main > .card  #buy')).toBe('#buy');
+    expect(lastCompound('form [title="a > b"]')).toBe('[title="a > b"]');
+    expect(lastCompound('ul + li~a')).toBe('a');
+    expect(testIdFromSelector('div > [data-testid="buy"]')).toBe('buy');
+    expect(testIdFromSelector('[data-cy=buy] span')).toBe('buy');
+    expect(testIdFromSelector('[data-other="x"][data-qa=\'y\']')).toBe('y');
+    expect(testIdFromSelector('[data-testid=]')).toBeUndefined();
+    expect(testIdFromSelector('#buy')).toBeUndefined();
+    expect(stripTags('<b>Buy</b> now')).toBe(' Buy  now');
+    expect(stripTags('a <b c')).toBe('a <b c');
+    expect(stripTags('<a<b>x')).toBe(' x');
+  });
+
+  it('extracts clues from long adversarial selectors and snippets quickly', () => {
+    const started = Date.now();
+    for (const selector of [
+      `a${'\t'.repeat(100_000)}b`,
+      '[data-cy=!'.repeat(20_000),
+      `${'[a'.repeat(50_000)}=`,
+    ])
+      cluesFromFinding(runtime(selector, '<'.repeat(100_000)));
+    expect(Date.now() - started).toBeLessThan(1_000);
   });
 
   it('scores a unique id high enough to map, and ambiguous clues low', () => {

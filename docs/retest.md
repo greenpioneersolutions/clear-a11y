@@ -75,6 +75,8 @@ For each finding in the previous report, retest:
 
 4. **Assigns a status** and lists the findings in the new report that were not in the previous one.
 
+   In a repo retest, a repo finding that the new scan folded into a runtime finding (a change of context that both the repo rule and the running app found, see [Changes of context: the handler line](repo-scanning.md#changes-of-context-the-handler-line)) is `still-open`, with the runtime finding as its current finding. That runtime finding is not counted as new. This also holds when the previous report was made without the runtime layer.
+
 The new report records which report it was compared against (file name, scan date and tool version), so each retest can point at the one before it.
 
 ## Manual findings from a guided review

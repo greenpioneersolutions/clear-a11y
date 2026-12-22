@@ -2,6 +2,7 @@ import {
   DEFAULT_STATE_ONLY_ENGINES,
   diffScans,
   engineStoppedOn,
+  foldedIdsOf,
   RunDiffSchema,
   stopCoversFinding,
 } from './diff.js';
@@ -74,6 +75,36 @@ describe('diffScans', () => {
     const after = finding('#kept', { message: 'new wording' });
     expect(before.id).toBe(after.id);
     expect(diffScans(result([before]), result([after])).recurring[0]?.message).toBe('new wording');
+  });
+
+  it('does not call a repo finding fixed when a runtime finding now holds it (foldedIds)', () => {
+    // Earlier repo scan without the runtime layer: only the repo rule's finding.
+    const repoPage = page('repo:src/Picker.tsx', { viewport: 'none', states: ['source'] });
+    const repo = finding('<select id="country" onChange>', {
+      ruleId: 'repo/context-change/on-input',
+      wcag: ['3.2.2'],
+      tier: 'needs-review',
+      question: 'Does text before the control say so?',
+      engine: 'repo-eslint',
+      page: { url: 'repo:src/Picker.tsx', state: 'source', viewport: 'none' },
+    });
+    // Later scan with the runtime layer: the repo finding is folded into the runtime one.
+    const runtime = finding('#country', {
+      ruleId: 'states/context-change-on-input',
+      wcag: ['3.2.2'],
+      engine: 'engine-states',
+      evidence: { data: { foldedIds: [repo.id], alsoReportedBy: [repo.ruleId] } },
+    });
+    const diff = diffScans(
+      result([repo], [repoPage, page(URL_A)]),
+      result([runtime], [repoPage, page(URL_A)]),
+    );
+    expect(diff.fixed).toEqual([]);
+    expect(diff.unverified).toEqual([]);
+    expect(diff.new).toEqual([]);
+    expect(diff.recurring.map((f) => f.id)).toEqual([runtime.id]);
+    expect(foldedIdsOf(runtime)).toEqual([repo.id]);
+    expect(foldedIdsOf(repo)).toEqual([]);
   });
 
   it('treats everything as new when there is no baseline', () => {

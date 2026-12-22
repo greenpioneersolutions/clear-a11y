@@ -6,7 +6,12 @@ import { COMPUTED, type AstNode, type ElementInfo } from '../element.js';
 import type { LintMessage } from '../lint.js';
 import { readSmall } from '../page-language/templates.js';
 import { calleeName, parseSource, propertyValue, stringValue, walk } from '../page-title/ast.js';
-import { handlerActions, indexFunctions, type FunctionIndex } from './handlers.js';
+import {
+  handlerActions,
+  indexFunctions,
+  type ContextChangeAction,
+  type FunctionIndex,
+} from './handlers.js';
 import { contextChangeMessage } from './plugin.js';
 
 /**
@@ -195,15 +200,34 @@ function positionIn(text: string, offset: number): { line: number; column: numbe
 }
 
 /**
+ * Where a handler's code is, for the message: only for code in a class method (the line of a
+ * template expression is relative to the expression, not to any file).
+ */
+function handlerAt(
+  action: ContextChangeAction,
+  file: string,
+  componentFile: string | undefined,
+): { file?: string; line: number } | undefined {
+  if (!componentFile || !action.followed || !action.line) return undefined;
+  return componentFile === file
+    ? { line: action.line }
+    : { file: componentFile, line: action.line };
+}
+
+/**
  * Pure: the context-change messages of one Angular template. `index` holds the component class's
  * methods; `file` is where findings are reported, and `at` where the template starts in it (line
- * and column, 1-based) for an inline template.
+ * and column, 1-based) for an inline template. `componentFile` is the file `index` was read from:
+ * when given, a message whose code is in a class method names that method's line (`at line 12`,
+ * or `at src/app/x.component.ts:12` for a `templateUrl`), so a runtime finding on the same element
+ * can point at it.
  */
 export function analyzeAngularTemplate(
   html: string,
   index: FunctionIndex,
   file: string,
   at: { line: number; column: number } = { line: 1, column: 1 },
+  componentFile?: string,
 ): LintMessage[] {
   const out: LintMessage[] = [];
   for (const tag of templateTags(html)) {
@@ -225,7 +249,13 @@ export function analyzeAngularTemplate(
           lintRuleId: `context-change/${rule}`,
           line: at.line + pos.line - 1,
           column: pos.line === 1 ? at.column + pos.column - 1 : pos.column,
-          message: contextChangeMessage(rule, what, attr.name, action),
+          message: contextChangeMessage(
+            rule,
+            what,
+            attr.name,
+            action,
+            handlerAt(action, file, componentFile),
+          ),
           element: elementOf(tag),
           snippet: tag.snippet,
         });
@@ -331,10 +361,13 @@ export async function checkAngularContextChanges(
       if (t.inline) {
         result.files.push(file);
         result.messages.push(
-          ...analyzeAngularTemplate(t.inline.html, index, file, {
-            line: t.inline.line,
-            column: t.inline.column,
-          }),
+          ...analyzeAngularTemplate(
+            t.inline.html,
+            index,
+            file,
+            { line: t.inline.line, column: t.inline.column },
+            file,
+          ),
         );
       } else if (t.url) {
         const target = posix.normalize(posix.join(posix.dirname(file), t.url));
@@ -342,7 +375,7 @@ export async function checkAngularContextChanges(
         const html = await readSmall(root, target, config.maxFileBytes);
         if (html === undefined) continue;
         result.files.push(target);
-        result.messages.push(...analyzeAngularTemplate(html, index, target));
+        result.messages.push(...analyzeAngularTemplate(html, index, target, undefined, file));
       }
     }
   });

@@ -129,19 +129,31 @@ const DOES: Record<ContextChangeKind, string> = {
 
 /**
  * The lint messages end with ``Change: <kind>, `<code>`.`` so the rule map can put the change and
- * the code that starts it into the finding's evidence (`contextChangeParts`).
+ * the code that starts it into the finding's evidence (`contextChangeParts`). When the handler's
+ * line is known, `at` adds where the code is: ``at line 12`` (in the reported file) or
+ * ``at src/app/picker.component.ts:12`` (another file, for an Angular `templateUrl`).
  */
 export function contextChangeMessage(
   rule: 'on-input' | 'on-focus',
   what: string,
   event: string,
   action: ContextChangeAction,
+  at?: { file?: string; line: number },
 ): string {
   const subject = rule === 'on-input' ? `Changing this ${what}` : `Focusing this ${what}`;
-  return `${subject} runs ${event} code that ${DOES[action.kind]}. Change: ${action.kind}, \`${action.code}\`.`;
+  const where = at ? ` at ${at.file ? `${at.file}:${at.line}` : `line ${at.line}`}` : '';
+  return `${subject} runs ${event} code that ${DOES[action.kind]}. Change: ${action.kind}, \`${action.code}\`${where}.`;
 }
 
-const messageOf = (hit: Hit) => contextChangeMessage(hit.rule, hit.what, hit.event, hit.action);
+// The handler is in the same file as the template (JSX, or a Vue file's script).
+const messageOf = (hit: Hit) =>
+  contextChangeMessage(
+    hit.rule,
+    hit.what,
+    hit.event,
+    hit.action,
+    hit.action.line ? { line: hit.action.line } : undefined,
+  );
 
 function ruleFor(which: Which, description: string): Rule.RuleModule {
   return {
@@ -175,13 +187,27 @@ export const contextChangePlugin: ESLint.Plugin = {
 };
 
 /**
- * The change and the code from a lint message of this plugin (``Change: navigation,
- * `router.push()`.``). Bounded and with one character class each, so it stays linear on any input.
+ * The change, the code and, when the message names it, where the handler code is, from a lint
+ * message of this plugin (``Change: navigation, `router.push()` at line 12.``). Bounded and with
+ * one character class each, none of which overlaps the text after it, so it stays linear on any
+ * input. `handlerFile` is only set when the code is in another file than the finding.
  */
 export function contextChangeParts(lintMessage: string): {
   kind?: ContextChangeKind;
   code?: string;
+  handlerFile?: string;
+  handlerLine?: number;
 } {
-  const m = /Change: (navigation|new-window|submit), `([^`\n]{1,80})`/.exec(lintMessage);
-  return m ? { kind: m[1] as ContextChangeKind, code: m[2] } : {};
+  const m =
+    /Change: (navigation|new-window|submit), `([^`\n]{1,80})`(?: at (?:line (\d{1,7})|([^\s`:]{1,300}):(\d{1,7})))?/.exec(
+      lintMessage,
+    );
+  if (!m) return {};
+  const line = Number(m[3] ?? m[5]);
+  return {
+    kind: m[1] as ContextChangeKind,
+    code: m[2],
+    ...(m[4] ? { handlerFile: m[4] } : {}),
+    ...(line > 0 ? { handlerLine: line } : {}),
+  };
 }

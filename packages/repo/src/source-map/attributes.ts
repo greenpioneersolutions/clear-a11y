@@ -69,20 +69,78 @@ export function sourceRefFromAttributes(
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 
+/** Longest snippet read for its first tag: snippets are short; this bounds the scan on any input. */
+export const MAX_SNIPPET_CHARS = 4_096;
+
+const isSpace = (c: string | undefined) => c !== undefined && /\s/.test(c);
+const isNameStart = (c: string | undefined) => c !== undefined && /[a-zA-Z]/.test(c);
+const isTagNameChar = (c: string | undefined) => c !== undefined && /[\w:-]/.test(c);
+
+/**
+ * The attributes of a start tag at `at` (the `<`), or undefined when no well-formed start tag
+ * begins there. A hand-written scan, not a regex, so it can't backtrack: each attribute needs
+ * whitespace before it, a value is `"…"`, `'…'` or unquoted text up to whitespace or `>`, and the
+ * tag ends with `>` or `/>`. Later duplicates win.
+ */
+function startTagAt(html: string, at: number): Array<[string, string]> | undefined {
+  const n = html.length;
+  let j = at + 1;
+  if (!isNameStart(html[j])) return undefined;
+  while (j < n && isTagNameChar(html[j])) j++;
+  const attrs: Array<[string, string]> = [];
+  for (;;) {
+    const gap = j;
+    while (j < n && isSpace(html[j])) j++;
+    if (html[j] === '>' || (html[j] === '/' && html[j + 1] === '>')) return attrs;
+    if (j === gap || j >= n) return undefined;
+    const nameStart = j;
+    while (j < n && !isSpace(html[j]) && html[j] !== '=' && html[j] !== '>' && html[j] !== '/') j++;
+    if (j === nameStart) return undefined;
+    const name = html.slice(nameStart, j);
+    let k = j;
+    while (k < n && isSpace(html[k])) k++;
+    if (html[k] !== '=') {
+      attrs.push([name, '']);
+      continue;
+    }
+    k++;
+    while (k < n && isSpace(html[k])) k++;
+    const quote = html[k];
+    const close = quote === '"' || quote === "'" ? html.indexOf(quote, k + 1) : -1;
+    const after = html[close + 1];
+    // A quoted value is followed by whitespace, `>` or `/>`; otherwise it is read unquoted.
+    if (
+      close !== -1 &&
+      (isSpace(after) || after === '>' || (after === '/' && html[close + 2] === '>'))
+    ) {
+      attrs.push([name, html.slice(k + 1, close)]);
+      j = close + 1;
+      continue;
+    }
+    // Unquoted, also a quote that is never closed or not followed by a separator (as the old
+    // pattern read it): up to whitespace or `>`.
+    const valueStart = k;
+    while (k < n && !isSpace(html[k]) && html[k] !== '>') k++;
+    if (k === valueStart) return undefined;
+    attrs.push([name, html.slice(valueStart, k)]);
+    j = k;
+  }
+}
+
 /** Attributes of the first tag in an HTML snippet (a finding's `evidence.html`). */
 export function attributesFromHtml(html: string | undefined): Record<string, string> {
   const out: Record<string, string> = {};
-  const tag = html
-    ? /<[a-zA-Z][\w:-]*((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>/.exec(html)
-    : null;
-  if (!tag?.[1]) return out;
-  const attr = /([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
-  for (let m = attr.exec(tag[1]); m; m = attr.exec(tag[1])) {
-    const raw = m[2] ?? m[3] ?? m[4] ?? '';
-    out[(m[1] as string).toLowerCase()] = raw.replace(
-      /&(amp|lt|gt|quot|apos);/g,
-      (_, e: string) => ENTITIES[e] ?? _,
-    );
+  if (!html) return out;
+  const text = html.length > MAX_SNIPPET_CHARS ? html.slice(0, MAX_SNIPPET_CHARS) : html;
+  for (let at = text.indexOf('<'); at !== -1; at = text.indexOf('<', at + 1)) {
+    const attrs = startTagAt(text, at);
+    if (!attrs) continue;
+    for (const [name, raw] of attrs)
+      out[name.toLowerCase()] = raw.replace(
+        /&(amp|lt|gt|quot|apos);/g,
+        (_, e: string) => ENTITIES[e] ?? _,
+      );
+    return out;
   }
   return out;
 }

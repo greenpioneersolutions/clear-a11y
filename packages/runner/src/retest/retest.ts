@@ -44,6 +44,7 @@ import {
   type ScannerOptions,
 } from '../scan.js';
 import { appRetestFacts, createAppElementIndex } from './app.js';
+import { foldedInto } from './folded.js';
 import { locateElement, type Location } from './locate.js';
 import { FIX_VERIFIERS, type FixVerifier } from './verifiers.js';
 
@@ -452,6 +453,52 @@ async function retestApp(
 /** Lines around a previous source finding where a new, different rule counts as `changed`. */
 const CHANGED_LINE_WINDOW = 2;
 
+/**
+ * The retest item of one previous source finding (repo lint), from the current repo scan. Pure.
+ * `match` is the current finding of the same rule `matchSourceFindings` paired it with. Without
+ * one, a current finding that holds it folded in (a runtime 3.2.1/3.2.2 finding that took the
+ * repo rule's handler line, `foldedInto`) keeps it `still-open`: the barrier is still reported.
+ */
+export function retestSourceFinding(
+  f: Finding,
+  scan: {
+    current: readonly Finding[];
+    previous: readonly Finding[];
+    match?: Finding;
+    fileExists: boolean;
+  },
+): RetestItem {
+  const line = f.source?.line ?? 0;
+  const other = scan.current.filter(
+    (c) =>
+      c.page.url === f.page.url &&
+      c.page.state === 'source' &&
+      c.ruleId !== f.ruleId &&
+      Math.abs((c.source?.line ?? 0) - line) <= CHANGED_LINE_WINDOW &&
+      !scan.previous.some((p) => p.ruleId === c.ruleId && p.page.url === c.page.url),
+  );
+  const into = scan.match ? undefined : foldedInto(f, scan.current);
+  const same = scan.match ?? into;
+  return item(
+    f,
+    {
+      engineRan: true,
+      stateReached: true,
+      locatedBy: scan.fileExists ? 'source' : 'none',
+      sameRule: same ? [same] : [],
+      otherRules: other,
+    },
+    {
+      ...(same ? { currentSelector: same.target.selector } : {}),
+      ...(into
+        ? {
+            note: `${f.ruleId} is still reported: it is folded into ${into.ruleId}, which proves the same change of context on the running page and points at the handler line.`,
+          }
+        : {}),
+    },
+  );
+}
+
 async function retestRepo(
   options: RetestOptions,
   checkable: Finding[],
@@ -490,29 +537,13 @@ async function retestRepo(
   const items: RetestItem[] = [];
   for (const f of source) {
     const file = f.source?.file ?? f.page.url.slice(REPO_PREFIX.length);
-    const exists = existsSync(join(root, file));
-    const match = matched.get(f.id);
-    const line = f.source?.line ?? 0;
-    const other = current.filter(
-      (c) =>
-        c.page.url === f.page.url &&
-        c.page.state === 'source' &&
-        c.ruleId !== f.ruleId &&
-        Math.abs((c.source?.line ?? 0) - line) <= CHANGED_LINE_WINDOW &&
-        !options.previous.findings.some((p) => p.ruleId === c.ruleId && p.page.url === c.page.url),
-    );
     items.push(
-      item(
-        f,
-        {
-          engineRan: true,
-          stateReached: true,
-          locatedBy: exists ? 'source' : 'none',
-          sameRule: match ? [match] : [],
-          otherRules: other,
-        },
-        match ? { currentSelector: match.target.selector } : {},
-      ),
+      retestSourceFinding(f, {
+        current,
+        previous: options.previous.findings,
+        match: matched.get(f.id),
+        fileExists: existsSync(join(root, file)),
+      }),
     );
   }
   // Runtime findings (Storybook stories, dev-server pages): matched by selector on the same page.

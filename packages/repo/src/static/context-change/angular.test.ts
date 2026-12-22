@@ -60,6 +60,45 @@ describe('Angular templates: context-change rules', () => {
     expect(FindingSchema.safeParse(finding).success).toBe(true);
   });
 
+  it("names the class method's line, in the component file for a templateUrl", () => {
+    const html = '<select (change)="goToStore($any($event.target).value)"></select>\n';
+    const [external] = analyzeAngularTemplate(
+      html,
+      index,
+      'src/app/store-picker.component.html',
+      undefined,
+      'src/app/store-picker.component.ts',
+    );
+    expect(contextChangeParts(external?.message ?? '')).toEqual({
+      kind: 'navigation',
+      code: 'this.router.navigate()',
+      handlerFile: 'src/app/store-picker.component.ts',
+      handlerLine: 13,
+    });
+    expect(toFindings(external ? [external] : [])[0]?.evidence.data).toMatchObject({
+      handlerFile: 'src/app/store-picker.component.ts',
+      handlerLine: 13,
+    });
+    const [inline] = analyzeAngularTemplate(
+      '<a href="/sizes" (focus)="openHelp()">Sizes</a>',
+      index,
+      'src/app/store-picker.component.ts',
+      { line: 5, column: 3 },
+      'src/app/store-picker.component.ts',
+    );
+    expect(contextChangeParts(inline?.message ?? '')).toMatchObject({ handlerLine: 21 });
+    expect(contextChangeParts(inline?.message ?? '').handlerFile).toBeUndefined();
+    // Code written in the template itself has no line of its own: the element's line is it.
+    const [direct] = analyzeAngularTemplate(
+      '<form #f><input type="checkbox" (change)="f.submit()" /></form>',
+      index,
+      'src/app/store-picker.component.html',
+      undefined,
+      'src/app/store-picker.component.ts',
+    );
+    expect(contextChangeParts(direct?.message ?? '').handlerLine).toBeUndefined();
+  });
+
   it('reads ngModelChange, checkboxes, Angular Material and form.submit()', () => {
     expect(hits('<mat-select (selectionChange)="goToStore($event.value)"></mat-select>')).toEqual([
       'context-change/on-input 1:1',

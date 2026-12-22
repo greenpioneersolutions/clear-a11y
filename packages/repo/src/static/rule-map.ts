@@ -56,7 +56,7 @@ export interface RepoRuleEntry {
   /** A fix written for this hit (for example with the exact attribute to add), else `fix`. */
   fixFor?: (ctx: TierContext) => string | undefined;
   /** Extra `evidence.data` for this hit (for example the expected autocomplete token). */
-  dataFor?: (ctx: TierContext) => Record<string, string>;
+  dataFor?: (ctx: TierContext) => Record<string, string | number>;
   /**
    * The criteria for this hit when they depend on the element, else `wcag` (one Svelte warning
    * covers several elements: a missing `alt` is 1.1.1, a missing `lang` 3.1.1). `wcag` lists them
@@ -621,9 +621,18 @@ const defaultTitle: RepoRuleEntry = {
   },
 };
 
-const changeData = (ctx: TierContext): Record<string, string> => {
-  const { kind, code } = contextChangeParts(ctx.lintMessage);
-  return { ...(kind ? { change: kind } : {}), ...(code ? { code } : {}) };
+/**
+ * The change, the code and where the handler code is (`handlerLine`, and `handlerFile` when it is
+ * not the finding's file), so a runtime finding on the same element can point at it (#397).
+ */
+const changeData = (ctx: TierContext): Record<string, string | number> => {
+  const { kind, code, handlerFile, handlerLine } = contextChangeParts(ctx.lintMessage);
+  return {
+    ...(kind ? { change: kind } : {}),
+    ...(code ? { code } : {}),
+    ...(handlerFile ? { handlerFile } : {}),
+    ...(handlerLine ? { handlerLine } : {}),
+  };
 };
 
 /** A select, checkbox or radio button whose change handler changes the context (./context-change/). */

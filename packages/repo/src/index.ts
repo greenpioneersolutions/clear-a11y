@@ -86,6 +86,15 @@ export {
   type SearchStrategy,
   type SourceCandidate,
 } from './source-map/search.js';
+export {
+  HANDLER_RULE_PAIRS,
+  TAG_SPAN_LINES,
+  handlerSource,
+  linkHandlerSources,
+  matchHandler,
+  type HandlerMatch,
+  type HandlerMatchStrategy,
+} from './source-map/handler-links.js';
 
 // Runtime layer building blocks (S10). Browser work (serving, scanning) lives in @clear-a11y/runner.
 export {
