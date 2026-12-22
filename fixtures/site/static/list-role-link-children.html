@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Help centre: a custom list that holds links directly</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      .related { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Help centre</h1>
+      <p>Most orders arrive within three working days.</p>
+      <!-- Seeded barrier (WCAG 1.3.1): role="list" says the element is a list, but its children are
+           plain links with no role="listitem", so the list has no items. axe-core's
+           aria-required-children reports it. -->
+      <!-- WCAG: 1.3.1. Expected findings live in fixtures/expected/static/list-role-link-children.json -->
+      <h2 id="related-title">Related guides</h2>
+      <div id="related" class="related" role="list" aria-labelledby="related-title">
+        <a href="/guides/returns">Returning an item</a>
+        <a href="/guides/delivery">Delivery times</a>
+        <a href="/guides/sizes">Size charts</a>
+      </div>
+    </main>
+  </body>
+</html>

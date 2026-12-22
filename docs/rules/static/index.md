@@ -21,7 +21,7 @@ axe asks (`needs-review`) whenever it can't decide. For some questions the engin
 - [`color-contrast`](color-contrast.md): SVG text, list-box selects, text under a state's own popup, and text that starts out of view in a box that scrolls, measured from what the page draws.
 - [`frame-title-unique`](frame-title-unique.md): frames that share a name and show the same page, or advert slots that show adverts.
 - [`no-autoplay-audio`](no-autoplay-audio.md): media the page gives a pause, stop or mute control for.
-- `th-has-data-cells`: a table with header cells and no data cell at all, such as an orders table with only its header rows before there are any orders. With no data anywhere, no data can lose its link to a header (1.3.1), so the question is dropped. A table with any data cell keeps it.
+- [`th-has-data-cells`](th-has-data-cells.md): a table with header cells and no data cell at all, such as an orders table with only its header rows before there are any orders. With no data anywhere, no data can lose its link to a header (1.3.1), so the question is dropped. A table with any data cell keeps it.
 
 These checks only settle questions. They don't change axe's `violation` results.
 
@@ -32,8 +32,11 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 - [`aria-hidden-focus`](aria-hidden-focus.md): hidden content that keyboard focus can still reach.
 - [`aria-input-field-name`](aria-input-field-name.md): custom input without a name.
 - [`aria-required-attr`](aria-required-attr.md): role without the state it needs.
+- [`aria-required-children`](aria-required-children.md): role without the child roles it needs.
+- [`aria-required-parent`](aria-required-parent.md): role outside the parent role it needs.
 - [`aria-valid-attr-value`](aria-valid-attr-value.md): ARIA attribute with an invalid value.
 - [`autocomplete-valid`](autocomplete-valid.md): autocomplete value that browsers don't recognize.
+- [`avoid-inline-spacing`](avoid-inline-spacing.md): text spacing locked in a style attribute.
 - [`button-name`](button-name.md): button without a name.
 - [`bypass`](bypass.md): no way to skip the repeated header and menu.
 - [`color-contrast`](color-contrast.md): text with too little contrast against its background.
@@ -50,11 +53,14 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 - [`link-name`](link-name.md): link without a name.
 - [`list`](list.md): list with children that aren't list items.
 - [`meta-refresh`](meta-refresh.md): page that reloads or redirects on a timer.
+- [`meta-viewport`](meta-viewport.md): viewport tag that turns off or limits zoom.
 - [`nested-interactive`](nested-interactive.md): control inside another control.
 - [`no-autoplay-audio`](no-autoplay-audio.md): sound that plays on its own.
+- [`object-alt`](object-alt.md): embedded object without a text alternative.
 - [`scrollable-region-focusable`](scrollable-region-focusable.md): scrolling area that the keyboard can't reach.
 - [`select-name`](select-name.md): dropdown without a label.
 - [`target-size`](target-size.md): small target too close to its neighbors.
+- [`th-has-data-cells`](th-has-data-cells.md): table header with no data cells.
 - [`valid-lang`](valid-lang.md): invalid language code on part of a page.
 - [`video-caption`](video-caption.md): video without a captions track.
 

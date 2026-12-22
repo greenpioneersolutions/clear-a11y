@@ -1,0 +1,15 @@
+{
+  "page": "static/object-no-alt.html",
+  "title": "Quarterly report: a chart embedded without a text alternative",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/object-no-alt#1",
+      "wcag": ["1.1.1"],
+      "selector": "#sales-chart",
+      "layer": "static",
+      "description": "The sales chart is embedded with an object element that has no aria-label, aria-labelledby or title, so screen readers get no text alternative for it.",
+      "ruleId": "static/object-alt"
+    }
+  ]
+}
