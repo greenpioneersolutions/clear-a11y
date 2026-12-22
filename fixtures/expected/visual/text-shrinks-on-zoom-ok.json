@@ -1,0 +1,6 @@
+{
+  "page": "visual/text-shrinks-on-zoom-ok.html",
+  "title": "Delivery terms: small print sized in rem",
+  "correctPattern": true,
+  "issues": []
+}

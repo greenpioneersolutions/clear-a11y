@@ -1,0 +1,15 @@
+{
+  "page": "visual/text-shrinks-on-zoom.html",
+  "title": "Delivery terms: small print scaled by the pixel ratio",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/text-shrinks-on-zoom#1",
+      "wcag": ["1.4.4"],
+      "selector": "#small-print",
+      "layer": "visual",
+      "description": "A script divides the small print's px size by devicePixelRatio, so at 200% browser zoom its font size halves in CSS px and it stays the same size on screen; a larger default text size doesn't change it either.",
+      "ruleId": "visual/text-not-resizable"
+    }
+  ]
+}

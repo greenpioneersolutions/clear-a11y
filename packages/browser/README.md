@@ -69,6 +69,19 @@ const sizes = await withTextSize(page, 2, async () =>
 // "32px" when the body's text follows the setting; undefined when CDP isn't there
 ```
 
+### Browser zoom
+
+`withZoom(page, factor, fn, { window?, settle? })` runs `fn` with the page laid out the way browser zoom lays it out: the CSS viewport is the window divided by `factor` (`page.setViewportSize`), and `devicePixelRatio` is multiplied by `factor` (CDP `Emulation.setDeviceMetricsOverride` with `deviceScaleFactor`). Real zoom changes both, so `resolution` media queries, `srcset` and scripts that read `devicePixelRatio` see the zoom too. `window` is the window to zoom (default: the page's viewport), so `withZoom(page, 2, fn, { window: { width: 1024, height: 640 } })` gives the page 512 × 320 CSS px at a doubled ratio. `fn` receives the zoomed size, the ratio before and during the zoom, and `refresh()`, which puts the zoomed ratio back after a full-page screenshot (Chromium swaps in Playwright's own metrics while it captures). The ratio and viewport are always put back afterwards. It returns undefined without running `fn` when the page has no fixed viewport, there's no CDP session (not Chromium) or the page doesn't show the new ratio. Layout only: CSS px measurements are comparable with the unzoomed page, but screenshots taken inside `fn` have `factor` times the pixels. `readDevicePixelRatio` is the in-page read, for `page.evaluate`. engine-visual's 200% zoom layouts (1.4.4) use it.
+
+```ts
+import { withZoom } from '@clear-a11y/browser';
+
+const fontSize = await withZoom(page, 2, async () =>
+  page.evaluate(() => getComputedStyle(document.body).fontSize),
+);
+// "16px" for a body in px or rem; "8px" when a script halves it as devicePixelRatio grows
+```
+
 ## Egress guard (for servers)
 
 When a scan runs on behalf of someone else, launch the browser behind the egress guard. Every request (each redirect hop, image, frame, script, fetch and WebSocket) then goes through a local proxy that allows only listed origins or public addresses and connects to the address it checked:
