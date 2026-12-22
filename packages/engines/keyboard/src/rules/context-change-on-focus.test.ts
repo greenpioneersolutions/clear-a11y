@@ -5,6 +5,8 @@ import {
   describeContextChange,
   detectContextChangeOnFocus,
   detectSettledChange,
+  focusHandlerCandidates,
+  handlerMovesFocus,
   isRearranged,
   isRouteChange,
   lateCandidates,
@@ -599,5 +601,41 @@ describe('route changes and what they changed on screen (#397)', () => {
 
   it('stays likely when the view was not measured', () => {
     expect(detectSettledChange(route(), '#reports')).toMatchObject({ tier: 'likely' });
+  });
+});
+
+describe('focus handlers that move focus (#397)', () => {
+  it('recognises a handler that calls focus(), on a timer or not', () => {
+    expect(
+      handlerMovesFocus(
+        '() => { setTimeout(() => { if (document.activeElement === size) quantity.focus(); }, 150); }',
+      ),
+    ).toBe(true);
+    expect(handlerMovesFocus('function onfocus(event) { next.focus () }')).toBe(true);
+    expect(handlerMovesFocus('() => { hint.hidden = false; }')).toBe(false);
+    expect(handlerMovesFocus('() => select(tab)')).toBe(false);
+    expect(handlerMovesFocus('() => note.select()')).toBe(false);
+  });
+
+  it('reads a bounded part of a long adversarial source quickly', () => {
+    const started = Date.now();
+    expect(handlerMovesFocus('.focus'.repeat(50_000) + ' '.repeat(50_000))).toBe(false);
+    expect(handlerMovesFocus('x'.repeat(10_000) + '.focus(')).toBe(false);
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
+  it('names reached elements with such a handler, once, in walk order', () => {
+    const presses: PressWindow[] = [
+      { trigger: '#name', pressAt: 0 },
+      { trigger: '#size', pressAt: 100 },
+      { trigger: '#sentinel', pressAt: 200, tiny: true },
+      { trigger: '#country', pressAt: 300 },
+      { trigger: '#size', pressAt: 900 },
+    ];
+    const movers = new Set(['#size', '#sentinel', '#country', '#unreached']);
+    expect(focusHandlerCandidates(presses, movers)).toEqual(['#size', '#country']);
+    // Elements the walk already reported are not confirmed again.
+    expect(focusHandlerCandidates(presses, movers, new Set(['#country']))).toEqual(['#size']);
+    expect(focusHandlerCandidates(presses, new Set())).toEqual([]);
   });
 });

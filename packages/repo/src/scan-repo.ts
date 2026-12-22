@@ -49,8 +49,9 @@ export interface RepoScanResult {
   notices: string[];
   /**
    * True when the lint layer left source files out: `repo.maxFiles` cut the list, files over
-   * `repo.maxFileBytes` were skipped, or the repo's Angular templates were not linted (the
-   * template rules were not loaded). Run analytics narrows such a run to `pages`.
+   * `repo.maxFileBytes` were skipped, the repo's Angular templates were not linted (the
+   * template rules were not loaded), or its Svelte components were not (the optional Svelte
+   * compiler is not installed). Run analytics narrows such a run to `pages`.
    */
   lintTruncated: boolean;
 }
@@ -133,6 +134,6 @@ export async function scanRepo(options: ScanRepoOptions): Promise<RepoScanResult
     },
     detection,
     notices,
-    lintTruncated: lint.truncated || lint.angularSkipped,
+    lintTruncated: lint.truncated || lint.angularSkipped || lint.svelteSkipped,
   };
 }

@@ -1,0 +1,142 @@
+{
+  "repo": "svelte-sample",
+  "title": "Svelte components (Svelte 5 runes with TypeScript, and Svelte 4 syntax) with seeded source-level barriers",
+  "correctFiles": ["src/lib/ProductCardOk.svelte", "src/lib/MediaPanelOk.svelte"],
+  "issues": [
+    {
+      "id": "svelte-sample#product-image-no-alt",
+      "file": "src/lib/ProductCard.svelte",
+      "line": 13,
+      "rule": "svelte/a11y_missing_attribute",
+      "wcag": ["1.1.1"],
+      "layer": "repo",
+      "description": "Product image has no alt attribute."
+    },
+    {
+      "id": "svelte-sample#clickable-div",
+      "file": "src/lib/ProductCard.svelte",
+      "line": 15,
+      "rule": "svelte/a11y_click_events_have_key_events",
+      "wcag": ["2.1.1"],
+      "layer": "repo",
+      "description": "\"View details\" is a <div> with onclick only: no keyboard handler, no role, not focusable."
+    },
+    {
+      "id": "svelte-sample#autofocus-despite-ignore",
+      "file": "src/lib/ProductCard.svelte",
+      "line": 17,
+      "rule": "svelte/a11y_autofocus",
+      "wcag": ["2.4.3"],
+      "layer": "repo",
+      "description": "Quantity input grabs focus on load; a svelte-ignore comment above it must not hide the warning from an audit."
+    },
+    {
+      "id": "svelte-sample#hash-link",
+      "file": "src/lib/ProductCard.svelte",
+      "line": 18,
+      "rule": "svelte/a11y_invalid_attribute",
+      "wcag": ["2.4.4"],
+      "layer": "repo",
+      "description": "\"Add to wishlist\" is a link with href=\"#\": it goes nowhere and acts as a button."
+    },
+    {
+      "id": "svelte-sample#icon-button-no-name",
+      "file": "src/lib/ProductCard.svelte",
+      "line": 19,
+      "rule": "svelte/a11y_consider_explicit_label",
+      "wcag": ["4.1.2"],
+      "layer": "repo",
+      "description": "Icon-only add-to-cart button with no text, aria-label or title."
+    },
+    {
+      "id": "svelte-sample#misspelled-role",
+      "file": "src/lib/ProductCard.svelte",
+      "line": 20,
+      "rule": "svelte/a11y_unknown_role",
+      "wcag": ["4.1.2"],
+      "layer": "repo",
+      "description": "role=\"buton\" is not an ARIA role."
+    },
+    {
+      "id": "svelte-sample#misspelled-aria-attribute",
+      "file": "src/lib/ProductCard.svelte",
+      "line": 21,
+      "rule": "svelte/a11y_unknown_aria_attribute",
+      "wcag": ["4.1.2"],
+      "layer": "repo",
+      "description": "aria-labeledby is a misspelling of aria-labelledby, so the price has no label."
+    },
+    {
+      "id": "svelte-sample#heading-hidden",
+      "file": "src/lib/MediaPanel.svelte",
+      "line": 10,
+      "rule": "svelte/a11y_hidden",
+      "wcag": ["1.3.1"],
+      "layer": "repo",
+      "description": "The section heading is aria-hidden, so screen reader users can't find it by heading."
+    },
+    {
+      "id": "svelte-sample#video-autoplay",
+      "file": "src/lib/MediaPanel.svelte",
+      "line": 11,
+      "rule": "svelte/a11y_autoplay",
+      "wcag": ["1.4.2"],
+      "layer": "repo",
+      "description": "The demo video plays on load without muted."
+    },
+    {
+      "id": "svelte-sample#video-no-captions",
+      "file": "src/lib/MediaPanel.svelte",
+      "line": 11,
+      "rule": "svelte/a11y_media_has_caption",
+      "wcag": ["1.2.2"],
+      "layer": "repo",
+      "description": "The demo video has no captions track."
+    },
+    {
+      "id": "svelte-sample#figcaption-in-middle",
+      "file": "src/lib/MediaPanel.svelte",
+      "line": 14,
+      "rule": "svelte/a11y_figcaption_index",
+      "wcag": ["1.3.1"],
+      "layer": "repo",
+      "description": "The figcaption sits between the image and a paragraph, so it isn't the figure's caption."
+    },
+    {
+      "id": "svelte-sample#label-no-control",
+      "file": "src/lib/MediaPanel.svelte",
+      "line": 17,
+      "rule": "svelte/a11y_label_has_associated_control",
+      "wcag": ["1.3.1"],
+      "layer": "repo",
+      "description": "The \"Size\" label is tied to no control."
+    },
+    {
+      "id": "svelte-sample#hover-only-hint",
+      "file": "src/lib/MediaPanel.svelte",
+      "line": 19,
+      "rule": "svelte/a11y_mouse_events_have_key_events",
+      "wcag": ["2.1.1"],
+      "layer": "repo",
+      "description": "The size guide opens on mouseover with no focus handler."
+    },
+    {
+      "id": "svelte-sample#positive-tabindex",
+      "file": "src/lib/MediaPanel.svelte",
+      "line": 20,
+      "rule": "svelte/a11y_positive_tabindex",
+      "wcag": ["2.4.3"],
+      "layer": "repo",
+      "description": "tabindex=\"3\" pulls the gallery ahead in the Tab order."
+    },
+    {
+      "id": "svelte-sample#empty-heading",
+      "file": "src/lib/MediaPanel.svelte",
+      "line": 21,
+      "rule": "svelte/a11y_missing_content",
+      "wcag": ["1.3.1"],
+      "layer": "repo",
+      "description": "An empty <h3> used as a divider."
+    }
+  ]
+}

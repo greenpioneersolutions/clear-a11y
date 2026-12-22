@@ -18,8 +18,11 @@ export type Framework = (typeof FRAMEWORKS)[number];
 
 export type PackageManager = 'pnpm' | 'yarn' | 'npm' | 'bun' | 'unknown';
 
-/** Which static lint layer applies to the repo. `react-native` runs on top of `jsx`. */
-export type Linter = 'jsx' | 'vue' | 'angular' | 'react-native';
+/**
+ * Which static lint layer applies to the repo. `react-native` runs on top of `jsx`. `svelte` runs
+ * the Svelte compiler's accessibility warnings when svelte is installed next to Clear A11Y.
+ */
+export type Linter = 'jsx' | 'vue' | 'angular' | 'react-native' | 'svelte';
 
 export interface StorybookInfo {
   present: boolean;
@@ -45,7 +48,10 @@ export interface RepoDetection {
   sourceGlobs: string[];
   /** Static lint layers that apply. */
   linters: Linter[];
-  /** Frameworks we detected but the static layer cannot lint (for example Svelte). */
+  /**
+   * Frameworks we detected but the static layer has no rules for. Empty today: Svelte, the last
+   * one, is linted with the Svelte compiler (when it is installed; see `lintRepo`).
+   */
   unsupported: Framework[];
 }
 
@@ -157,11 +163,13 @@ export function detectFromInput(input: DetectInput): RepoDetection {
   if (frameworks.has('react-native')) linters.push('react-native');
   if (frameworks.has('vue')) linters.push('vue');
   if (frameworks.has('angular')) linters.push('angular');
+  if (frameworks.has('svelte')) linters.push('svelte');
 
   const extensions = [
     ...(linters.includes('jsx') ? ['jsx', 'tsx', 'js'] : []),
     ...(linters.includes('vue') ? ['vue'] : []),
     ...(linters.includes('angular') ? ['html'] : []),
+    ...(linters.includes('svelte') ? ['svelte'] : []),
   ];
   const ext = extensions.length > 1 ? `{${extensions.join(',')}}` : (extensions[0] ?? '*');
   const sourceGlobs = sourceDirs.map((d) => (d === '.' ? `**/*.${ext}` : `${d}/**/*.${ext}`));
@@ -181,7 +189,7 @@ export function detectFromInput(input: DetectInput): RepoDetection {
     sourceDirs,
     sourceGlobs,
     linters,
-    unsupported: frameworks.has('svelte') ? ['svelte'] : [],
+    unsupported: [],
   };
 }
 

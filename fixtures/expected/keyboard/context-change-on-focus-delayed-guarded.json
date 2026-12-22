@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/context-change-on-focus-delayed-guarded.html",
+  "title": "Order a pen: the Colour list sends focus on if it still has focus a moment later",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/context-change-on-focus-delayed-guarded#1",
+      "wcag": ["3.2.1"],
+      "selector": "#colour",
+      "layer": "keyboard",
+      "description": "150 ms after the Colour list receives keyboard focus, its focus handler moves focus on to Engraving when the list still has focus, with nothing pressed.",
+      "ruleId": "keyboard/context-change-on-focus"
+    }
+  ]
+}

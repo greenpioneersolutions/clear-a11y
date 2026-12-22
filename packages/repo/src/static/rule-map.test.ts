@@ -4,6 +4,12 @@ import vueA11y from 'eslint-plugin-vuejs-accessibility';
 import type { Linter } from 'eslint';
 import { jsxConfig, vueConfig } from './eslint-config.js';
 import { enabledRules, RULE_MAP, SKIPPED_RULES, tierFor } from './rule-map.js';
+import {
+  normalizeSvelteCode,
+  SVELTE4_A11Y_CODES,
+  SVELTE_A11Y_CODES,
+  svelteRuleId,
+} from './svelte/codes.js';
 
 const isOn = (v: unknown) =>
   (Array.isArray(v) ? v[0] : v) !== 'off' && (Array.isArray(v) ? v[0] : v) !== 0;
@@ -52,6 +58,79 @@ describe('rule map', () => {
         (vueA11y.rules as Record<string, unknown>)[id.slice('vuejs-accessibility/'.length)],
         id,
       ).toBeDefined();
+  });
+
+  it('accounts for every Svelte 4 and 5 accessibility warning (mapped or skipped with a reason)', () => {
+    const codes = [
+      ...SVELTE_A11Y_CODES,
+      ...SVELTE4_A11Y_CODES.map((c) => normalizeSvelteCode(c, 'first or last child') ?? c),
+      normalizeSvelteCode('a11y-structure', 'must be an immediate child') ?? '',
+    ];
+    for (const code of codes) {
+      const id = svelteRuleId(code);
+      expect(
+        RULE_MAP[id] ?? SKIPPED_RULES[id],
+        `${id} is neither mapped nor skipped`,
+      ).toBeDefined();
+    }
+  });
+
+  it('maps only Svelte codes the compiler has, to valid criteria', () => {
+    const known = new Set<string>(SVELTE_A11Y_CODES.map(svelteRuleId));
+    const svelteIds = enabledRules('svelte');
+    expect(svelteIds.length).toBeGreaterThan(35);
+    for (const id of svelteIds) {
+      expect(known.has(id), id).toBe(true);
+      for (const sc of RULE_MAP[id]?.wcag ?? []) {
+        expect(getSuccessCriterion(sc), `${id}: ${sc}`).toBeDefined();
+        expect(getSuccessCriterion(sc)?.removed).not.toBe(true);
+      }
+    }
+  });
+
+  it('gives a Svelte warning that covers several elements the criteria of each', () => {
+    const missing = RULE_MAP['svelte/a11y_missing_attribute'];
+    if (!missing?.wcagFor) throw new Error('missing');
+    const at = (tag: string, lintMessage = '') =>
+      missing.wcagFor?.({
+        element: { tag, attributes: {}, hasSpread: false, isDomElement: true, syntax: 'svelte' },
+        lintMessage,
+      });
+    expect(at('img')).toEqual(['1.1.1']);
+    expect(at('html')).toEqual(['3.1.1']);
+    expect(at('iframe')).toEqual(['4.1.2']);
+    expect(at('a')).toEqual(['2.1.1', '2.4.4']);
+    expect(at('object')).toEqual(['1.1.1']);
+    // No element located: the tag comes from the message.
+    expect(
+      missing.wcagFor({ lintMessage: '`<html>` element should have a lang attribute' }),
+    ).toEqual(['3.1.1']);
+    for (const tag of ['img', 'html', 'iframe', 'a', 'object'])
+      for (const sc of at(tag) ?? []) expect(missing.wcag).toContain(sc);
+    const content = RULE_MAP['svelte/a11y_missing_content'];
+    expect(
+      content?.wcagFor?.({
+        element: { tag: 'a', attributes: {}, hasSpread: false, isDomElement: true },
+        lintMessage: '',
+      }),
+    ).toEqual(['2.4.4', '4.1.2']);
+  });
+
+  it('upgrades a Svelte missing alt or lang to violation only on a plain element', () => {
+    const missing = RULE_MAP['svelte/a11y_missing_attribute'];
+    if (!missing) throw new Error('missing');
+    const el = (tag: string, hasSpread = false) => ({
+      element: { tag, attributes: {}, hasSpread, isDomElement: true, syntax: 'svelte' as const },
+      lintMessage: '',
+    });
+    expect(tierFor(missing, el('img'))).toBe('violation');
+    expect(tierFor(missing, el('html'))).toBe('violation');
+    expect(tierFor(missing, el('img', true))).toBe('likely');
+    expect(tierFor(missing, el('iframe'))).toBe('likely');
+    expect(tierFor(missing, el('a'))).toBe('likely');
+    expect(tierFor(missing, { lintMessage: '`<img>` element should have an alt attribute' })).toBe(
+      'likely',
+    );
   });
 
   it('gives every needs-review rule a yes/no question and never defaults to violation', () => {

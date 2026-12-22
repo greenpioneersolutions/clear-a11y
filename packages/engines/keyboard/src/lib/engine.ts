@@ -31,6 +31,7 @@ import {
   describeContextChange,
   detectContextChangeOnFocus,
   detectSettledChange,
+  focusHandlerCandidates,
   lateCandidates,
   pickPerTrigger,
   settledKinds,
@@ -142,7 +143,12 @@ import {
 } from '../rules/skip-link-missing.js';
 import { isContentSkip, pointsAtContent } from '../rules/skip-phrases.js';
 import { compositeMove } from './composite.js';
-import { SETTLE_MS, startContextWatch, type ContextWatch } from './context-watch.js';
+import {
+  readFocusMovers,
+  SETTLE_MS,
+  startContextWatch,
+  type ContextWatch,
+} from './context-watch.js';
 import { FocusStyleReader } from './css-sources.js';
 import { focusPanels } from './focus-evidence.js';
 import {
@@ -584,7 +590,8 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   // Route changes, popups, and navigations or new windows made outside a focus event (#231):
   // confirmed one element at a time, then the address the walk started on is put back.
   if (watch) {
-    const settled = await confirmSettledChanges(ctx, watch).catch((err: unknown) => {
+    const known = new Set(contextChanges.map((c) => c.trigger));
+    const settled = await confirmSettledChanges(ctx, watch, known).catch((err: unknown) => {
       ctx.log.debug('settle-window confirmation failed', { error: String(err) });
       return [];
     });
@@ -695,14 +702,28 @@ const BACKGROUND_WAIT_MS = 2 * CONFIRM_WAIT_MS;
  * route change, is confirmed after the walk. The engine first waits with nothing new focused, to
  * learn what the page does by itself, then focuses each candidate by script (no scrolling) and
  * watches for `CONFIRM_WAIT_MS`. Only what the element's focus does, and the page doesn't do
- * anyway, is reported.
+ * anyway, is reported. Elements the walk reached whose own focus handler moves focus are
+ * confirmed too (`readFocusMovers`): a handler that moves focus on a timer only while the element
+ * still has focus never fires during the walk, which blurs the stop to measure it and moves on.
+ * `known` are the elements the walk already reported.
  */
 async function confirmSettledChanges(
   ctx: PageContext,
   watch: ContextWatch,
+  known: ReadonlySet<string>,
 ): Promise<FocusContextChange[]> {
   const { presses, events } = await watch.late();
-  const candidates = lateCandidates(presses, events);
+  const late = lateCandidates(presses, events);
+  const movers = presses.length
+    ? await readFocusMovers(ctx.page).catch((err: unknown) => {
+        ctx.log.debug('focus handler read failed', { error: String(err) });
+        return new Set<string>();
+      })
+    : new Set<string>();
+  const candidates = [
+    ...late,
+    ...focusHandlerCandidates(presses, movers, known).filter((t) => !late.includes(t)),
+  ];
   if (!candidates.length) return [];
   if (candidates.length > MAX_SETTLE_CONFIRMATIONS) {
     ctx.reportIncomplete?.('cap', { ruleId: contextChangeOnFocusRule.id });
