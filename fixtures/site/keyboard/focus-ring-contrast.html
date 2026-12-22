@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trip planner: faint focus rings</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      .actions { display: flex; flex-wrap: wrap; gap: 16px; margin: 16px 0; }
+      .actions button {
+        font: inherit; color: #1a1a1a; background: #fff; border: 2px solid #1a1a1a;
+        border-radius: 4px; padding: 8px 16px;
+      }
+      /* Seeded barrier 1 (1.4.11): a light-gray ring outside the button, about 1.6:1 against the
+         white page and the white button. */
+      .actions button:focus { outline: none; }
+      .actions button:focus-visible { outline: 3px solid #cccccc; outline-offset: 2px; }
+
+      .band { background: #1a1a1a; color: #fff; padding: 16px; }
+      .band ul { display: flex; flex-wrap: wrap; gap: 24px; list-style: none; margin: 0; padding: 0; }
+      .band a { color: #fff; padding: 4px; }
+      /* Seeded barrier 2 (1.4.11): a dark-gray ring on a near-black band, about 1.6:1 against
+         the band on both sides. */
+      .band a:focus { outline: none; }
+      .band a:focus-visible { outline: 3px solid #3d3d3d; outline-offset: 2px; }
+
+      .field { display: flex; flex-direction: column; gap: 4px; margin: 16px 0; }
+      .field input {
+        font: inherit; width: 100%; max-width: 16rem; padding: 8px;
+        border: 2px solid #555555; border-radius: 4px; background: #fff; color: #1a1a1a;
+      }
+      /* Seeded barrier 3 (1.4.11): focus turns the dark field border light gray, about 1.6:1
+         against the white field and the white page. The change is easy to see, but the focused
+         field's ring has too little contrast with the colors next to it. */
+      .field input:focus { outline: none; border-color: #cfcfcf; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Plan a trip</h1>
+      <div class="actions">
+        <button id="save-trip" type="button">Save trip</button>
+        <button id="share-trip" type="button">Share trip</button>
+      </div>
+      <nav class="band" aria-label="Trip sections">
+        <ul>
+          <li><a id="band-days" href="#days">Days</a></li>
+          <li><a id="band-stays" href="#stays">Places to stay</a></li>
+        </ul>
+      </nav>
+      <div class="field">
+        <label for="trip-name">Trip name</label>
+        <input id="trip-name" type="text" autocomplete="off" />
+      </div>
+      <h2 id="days">Days</h2>
+      <p>Add the days of your trip here.</p>
+      <h2 id="stays">Places to stay</h2>
+      <p>Add the places you will stay here.</p>
+    </main>
+  </body>
+</html>

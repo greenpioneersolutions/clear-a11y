@@ -1,5 +1,6 @@
 import { ensureHelpers, padRect, type Page } from '@clear-a11y/browser';
 import type { Rect } from '@clear-a11y/core';
+import { detectFocusIndicatorContrast } from '../rules/focus-indicator-contrast.js';
 import { classifyFocusIndicator, type FocusIndicator } from '../rules/focus-not-visible.js';
 import { intersect, MIN_UNMASKED, sameRect, type CompositeMove } from './composite.js';
 import { copyRegion, cropImage } from './focus-evidence.js';
@@ -15,7 +16,13 @@ import {
   nextFrames,
   refocus,
 } from './page-scripts.js';
-import { focusChange, isOnlyShift, type FocusChange } from './pixels.js';
+import {
+  focusChange,
+  isOnlyShift,
+  ringContrast,
+  type FocusChange,
+  type RingContrast,
+} from './pixels.js';
 import { decodePng, encodePng, type RgbaImage } from './png.js';
 import {
   invisibleFocusStop,
@@ -80,11 +87,46 @@ export interface FocusMeasure {
    * side with the pixels that changed (#192 item 3).
    */
   crops?: { unfocused: RgbaImage; focused: RgbaImage };
+  /**
+   * The changed pixels measured against the colors next to them (`ringContrast`), for a Tab stop
+   * whose crop changed, unless the browser draws the ring or focus is in an iframe.
+   */
+  ring?: RingContrast;
+  /** The ring has under 3:1 against both adjacent colors (keyboard/focus-indicator-contrast). */
+  ringLow?: boolean;
 }
 
 /** Keeps both crops on a measure that may become a finding. */
 const withCrops = <T extends FocusMeasure>(m: T, unfocused: RgbaImage, focused: RgbaImage): T =>
-  m.indicator === 'visible' ? m : { ...m, crops: { unfocused, focused } };
+  m.indicator === 'visible' && !m.ringLow ? m : { ...m, crops: { unfocused, focused } };
+
+/**
+ * The ring measurement for a Tab stop's crops (keyboard/focus-indicator-contrast), or nothing
+ * when the browser draws the ring (its colors are exempt) or focus is in an iframe.
+ */
+function measureRing(
+  stop: WalkStop,
+  clip: Rect,
+  unfocused: RgbaImage,
+  focused: RgbaImage,
+): Pick<FocusMeasure, 'ring' | 'ringLow'> {
+  if (stop.outlineAuto || stop.frame) return {};
+  const box = {
+    x: stop.client.x - clip.x,
+    y: stop.client.y - clip.y,
+    width: stop.client.width,
+    height: stop.client.height,
+  };
+  const ring = ringContrast(unfocused, focused, box);
+  const ringLow = detectFocusIndicatorContrast({
+    ring,
+    shortSide: Math.min(stop.client.width, stop.client.height),
+    outlineAuto: false,
+    inFrame: false,
+    onlyShift: false, // shift-only crops are never measured here
+  });
+  return { ring, ...(ringLow ? { ringLow } : {}) };
+}
 
 /**
  * Compares the element's padded box while focused (reached with Tab) and after blur.
@@ -127,8 +169,9 @@ export async function measureFocusIndicator(
       );
     }
     if (plain !== 'none') {
+      const ring = measureRing(stop, clip, unfocused.image, focused.image);
       return withCrops(
-        { indicator: plain, change, focusedPng: focused.png, clip },
+        { indicator: plain, change, focusedPng: focused.png, clip, ...ring },
         unfocused.image,
         focused.image,
       );

@@ -9,6 +9,8 @@ export {
   diffStats,
   focusChange,
   maxContrastChange,
+  ringContrast,
+  type RingContrast,
 } from './lib/pixels.js';
 export { detectCycle, isStrictSubset } from './lib/trap.js';
 export {
