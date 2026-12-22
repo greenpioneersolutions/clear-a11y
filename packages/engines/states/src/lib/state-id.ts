@@ -14,11 +14,13 @@ export function slug(text: string): string {
 
 /**
  * Stable state id from its kind and the thing it opens, e.g. `dialog:open#settings-dialog`,
- * `form-invalid#signup`. Same input always gives the same id.
+ * `form-invalid#signup`, `language#fr`. Same input always gives the same id.
  */
 export function stateId(kind: StateKind, target: string): string {
   const t = slug(target) || kind;
-  return kind === 'form-empty' || kind === 'form-invalid' ? `${kind}#${t}` : `${kind}:open#${t}`;
+  return kind === 'form-empty' || kind === 'form-invalid' || kind === 'language'
+    ? `${kind}#${t}`
+    : `${kind}:open#${t}`;
 }
 
 /** Appends `-2`, `-3`, ... until the id is not in `taken`. */

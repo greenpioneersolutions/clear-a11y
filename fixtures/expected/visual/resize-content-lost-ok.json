@@ -1,0 +1,6 @@
+{
+  "page": "visual/resize-content-lost-ok.html",
+  "title": "Your account: menu behind a button when zoomed",
+  "correctPattern": true,
+  "issues": []
+}

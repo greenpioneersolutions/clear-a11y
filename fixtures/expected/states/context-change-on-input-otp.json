@@ -1,0 +1,39 @@
+{
+  "page": "states/context-change-on-input-otp.html",
+  "title": "Sign in: a code whose boxes move on and submit by themselves",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/context-change-on-input-otp#1",
+      "wcag": ["3.2.2"],
+      "selector": "#otp-1",
+      "layer": "states",
+      "description": "Typing a digit in the first code box moves focus to the next box by itself (auto-tab), and nothing says it will.",
+      "ruleId": "states/context-change-on-input"
+    },
+    {
+      "id": "states/context-change-on-input-otp#2",
+      "wcag": ["3.2.2"],
+      "selector": "#otp-2",
+      "layer": "states",
+      "description": "Typing a digit in the second code box moves focus to the next box by itself (auto-tab), and nothing says it will.",
+      "ruleId": "states/context-change-on-input"
+    },
+    {
+      "id": "states/context-change-on-input-otp#3",
+      "wcag": ["3.2.2"],
+      "selector": "#otp-3",
+      "layer": "states",
+      "description": "Typing a digit in the third code box moves focus to the next box by itself (auto-tab), and nothing says it will.",
+      "ruleId": "states/context-change-on-input"
+    },
+    {
+      "id": "states/context-change-on-input-otp#4",
+      "wcag": ["3.2.2"],
+      "selector": "#otp-4",
+      "layer": "states",
+      "description": "Typing the last digit submits the form at once (F36), with no Verify button and no warning.",
+      "ruleId": "states/context-change-on-input"
+    }
+  ]
+}

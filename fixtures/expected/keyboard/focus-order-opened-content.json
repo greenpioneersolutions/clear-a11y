@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/focus-order-opened-content.html",
+  "title": "Bakery: shop menu added at the end of the page",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/focus-order-opened-content#1",
+      "wcag": ["2.4.3"],
+      "selector": "#shop-menu",
+      "layer": "keyboard",
+      "description": "F85: the Shop button opens a menu that sits at the end of the page and leaves focus on the button, so the next Tab presses go to the rest of the menu bar and the page before the menu's links.",
+      "ruleId": "keyboard/focus-order-opened-content"
+    }
+  ]
+}

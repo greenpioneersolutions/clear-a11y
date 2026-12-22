@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Seeded barrier: maximum-scale=1 stops people zooming in past 100% on phones and tablets,
+         far short of 200% (1.4.4). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+    <title>Timetable: zoom capped at 100%</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Bus timetable</h1>
+      <!-- WCAG: 1.4.4. Expected findings live in fixtures/expected/static/meta-viewport-maximum-scale.json -->
+      <p>Buses to the hospital leave every 15 minutes from the station.</p>
+      <p>The last bus back leaves at 11pm.</p>
+    </main>
+  </body>
+</html>

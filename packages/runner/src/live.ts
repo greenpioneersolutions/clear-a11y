@@ -26,6 +26,7 @@ import {
   mergeOverlappingRules,
   settleOverlapsWithPasses,
 } from './dedupe.js';
+import { settleScrollRegions } from './scroll-regions.js';
 import { createEngines } from './engines.js';
 import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
 import { runEngine, takeDocuments } from './run-engine.js';
@@ -246,11 +247,12 @@ export async function scanLivePage(
   }
 
   const passes = out.passes ?? [];
-  const settled = settleOverlapsWithPasses(
+  const scroll = settleScrollRegions(
     mergeOverlappingRules(dropStateDuplicates(out.findings)),
     passes,
   );
-  const { findings, resolved } = resolveWithPasses(settled.findings, passes);
+  const settled = settleOverlapsWithPasses(scroll.findings, scroll.passes);
+  const { findings, resolved } = resolveWithPasses(settled.findings, scroll.passes);
   const incompleteFamilies = incompleteFamiliesOf(engines, out);
   return {
     ...out,

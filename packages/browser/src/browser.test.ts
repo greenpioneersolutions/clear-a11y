@@ -2,9 +2,9 @@ import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileArtifactSink, memoryArtifactSink } from './artifacts.js';
-import { captureElement, padRect, toPlaywrightSelector } from './screenshot.js';
+import { captureElement, captureElementPng, padRect, toPlaywrightSelector } from './screenshot.js';
 import type { PageContext } from './types.js';
-import { resolveInside } from './server.js';
+import { parseHeaderFile, resolveInside } from './server.js';
 import { createPageContext, isSameDocument } from './session.js';
 
 describe('toPlaywrightSelector', () => {
@@ -45,6 +45,33 @@ describe('captureElement', () => {
     } as unknown as PageContext;
     await expect(captureElement(ctx, '#email', 'static-label')).resolves.toBeDefined();
     expect(screenshot).toHaveBeenCalledWith(expect.objectContaining({ caret: 'initial' }));
+  });
+});
+
+describe('captureElementPng', () => {
+  const ctxWith = (screenshots: boolean, artifacts = memoryArtifactSink()) =>
+    ({
+      page: {
+        locator: () => ({
+          first: () => ({ boundingBox: async () => ({ x: 10, y: 10, width: 20, height: 20 }) }),
+        }),
+        evaluate: async () => ({ width: 100, height: 100, sx: 0, sy: 0 }),
+        screenshot: async () => new Uint8Array([7, 8]),
+      },
+      config: { output: { screenshots } },
+      artifacts,
+      log: { debug: () => undefined },
+    }) as unknown as PageContext;
+
+  it('returns the crop bytes without saving them', async () => {
+    const artifacts = memoryArtifactSink();
+    const bytes = await captureElementPng(ctxWith(true, artifacts), '#email');
+    expect([...(bytes ?? [])]).toEqual([7, 8]);
+    expect(artifacts.files.size).toBe(0);
+  });
+
+  it('returns nothing when screenshots are off', async () => {
+    await expect(captureElementPng(ctxWith(false), '#email')).resolves.toBeUndefined();
   });
 });
 
@@ -106,5 +133,34 @@ describe('createPageContext', () => {
     const ctx = createPageContext({ ...base, reportIncomplete: (reason) => seen.push(reason) });
     ctx.reportIncomplete?.('time-budget');
     expect(seen).toEqual(['time-budget']);
+  });
+});
+
+describe('parseHeaderFile', () => {
+  it('reads a JSON object of header names and string values, lower-casing the names', () => {
+    expect(parseHeaderFile('{ "Content-Language": "fr", "x-note": "a b" }')).toEqual({
+      'content-language': 'fr',
+      'x-note': 'a b',
+    });
+  });
+
+  it('drops non-strings, bad names, line breaks and framing headers', () => {
+    expect(
+      parseHeaderFile(
+        JSON.stringify({
+          'content-length': '1',
+          'Transfer-Encoding': 'chunked',
+          'bad name': 'x',
+          'x-split': 'a\r\nset-cookie: b',
+          'x-number': 3,
+          'content-language': 'de',
+        }),
+      ),
+    ).toEqual({ 'content-language': 'de' });
+  });
+
+  it('returns nothing for text that is not a JSON object', () => {
+    for (const text of ['', 'nope', '[]', 'null', '"fr"'])
+      expect(parseHeaderFile(text)).toEqual({});
   });
 });

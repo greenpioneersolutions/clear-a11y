@@ -2,6 +2,8 @@ import {
   detectErrorNotIdentified,
   errorNotIdentifiedRule,
   isGreen,
+  isGreenTint,
+  newTextAlternatives,
   turnedGreenOnly,
 } from './error-not-identified.js';
 
@@ -103,6 +105,58 @@ describe('at/error-not-identified', () => {
       const shadow =
         'rgb(94, 92, 100)|rgb(94, 92, 100)|2px|rgb(255, 255, 255)|rgb(26, 127, 55) 0px 0px 0px 2px';
       expect(turnedGreenOnly(shadow, grey)).toBe(false);
+    });
+  });
+
+  describe('success tints and image text (#200)', () => {
+    const grey = 'rgb(94, 92, 100)|rgb(94, 92, 100)|2px|rgb(255, 255, 255)|none';
+
+    it('treats a pale green background alone (Tailwind green-50) as a success look', () => {
+      const tinted = 'rgb(94, 92, 100)|rgb(94, 92, 100)|2px|rgb(240, 253, 244)|none';
+      expect(turnedGreenOnly(grey, tinted)).toBe(true);
+      expect(
+        detectErrorNotIdentified({
+          fields: [{ ...field, styleChanged: true, turnedGreen: turnedGreenOnly(grey, tinted) }],
+          newText: false,
+        }),
+      ).toEqual([]);
+    });
+
+    it('still reports a pale pink or a grey background change', () => {
+      expect(
+        turnedGreenOnly(grey, 'rgb(94, 92, 100)|rgb(94, 92, 100)|2px|rgb(255, 235, 235)|none'),
+      ).toBe(false);
+      expect(
+        turnedGreenOnly(grey, 'rgb(94, 92, 100)|rgb(94, 92, 100)|2px|rgb(245, 245, 245)|none'),
+      ).toBe(false);
+    });
+
+    it('isGreenTint: greens and pale green tints, not sage greys, teal or pinks', () => {
+      expect(isGreenTint('rgb(26, 127, 55)')).toBe(true);
+      expect(isGreenTint('rgb(240, 253, 244)')).toBe(true);
+      expect(isGreenTint('rgb(230, 244, 234)')).toBe(true);
+      expect(isGreenTint('rgb(140, 150, 140)')).toBe(false); // mid sage grey
+      expect(isGreenTint('rgb(250, 254, 251)')).toBe(false); // near white
+      expect(isGreenTint('rgb(0, 128, 128)')).toBe(false);
+      expect(isGreenTint('rgb(255, 235, 235)')).toBe(false);
+      expect(isGreenTint('rgba(240, 253, 244, 0.1)')).toBe(false);
+    });
+
+    it('counts a new image or icon text alternative as new text', () => {
+      expect(newTextAlternatives(['W3C logo'], ['W3C logo', 'Saved'])).toEqual(['Saved']);
+      expect(newTextAlternatives(['Saved'], ['saved'])).toEqual([]);
+      expect(newTextAlternatives([], ['', '  ', '—'])).toEqual([]);
+      expect(newTextAlternatives([], ['Gespeichert', 'Gespeichert'])).toEqual(['Gespeichert']);
+    });
+
+    it('does not report a field that changed when an image with alt text appeared', () => {
+      const alt = newTextAlternatives([], ['Saved']);
+      expect(
+        detectErrorNotIdentified({
+          fields: [{ ...field, styleChanged: true }],
+          newText: alt.length > 0,
+        }),
+      ).toEqual([]);
     });
   });
 

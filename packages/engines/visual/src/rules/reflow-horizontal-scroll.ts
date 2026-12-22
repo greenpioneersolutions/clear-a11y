@@ -16,8 +16,11 @@ export interface ReflowHorizontalScrollInput {
   viewportWidth: number;
   /** Largest scrollWidth of html and body. */
   scrollWidth: number;
-  /** Elements whose right edge passes the viewport, with their SC 1.4.10 classification. */
-  culprits: { kind: 'content' | 'exempt' | 'media' }[];
+  /**
+   * Elements whose right edge passes the viewport, with their SC 1.4.10 classification. A block of
+   * vertical text (`vertical`) is asked about by visual/reflow-vertical-text instead.
+   */
+  culprits: { kind: 'content' | 'exempt' | 'media' | 'vertical' }[];
 }
 
 /** True when the page scrolls horizontally by more than 1px. */

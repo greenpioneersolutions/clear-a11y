@@ -70,6 +70,7 @@ describe('clear-a11y MCP server over stdio', () => {
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
         'aria_pattern',
+        'check_widget',
         'explain_rule',
         'fix_context',
         'fix_guidance',

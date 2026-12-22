@@ -34,6 +34,8 @@ Dialogs (`dialog`, `role="dialog" | "alertdialog"`, `aria-modal="true"`), open p
 
 A docs-style layout with a 56px header and a 48px "On this page" bar covers 104px (41%) and is not reported.
 
+**Pages in vertical lines.** A page written in vertical lines (`writing-mode: vertical-rl | vertical-lr` on the body) scrolls sideways, so the same measure is taken across the width: the engine scrolls halfway along the page, and bars pinned to the left or right edge that together cover more than half of the 320px width are asked about, with the question worded for the width.
+
 **Limits.** Bars opened by the user (a help panel, a menu) are not measured, because the check only runs in the page's own state; [`keyboard/focus-obscured`](../keyboard/focus-obscured.md) (SC 2.4.11) checks whether they hide the focused element. The 50% threshold is a choice, not a WCAG rule.
 
 ## How to fix

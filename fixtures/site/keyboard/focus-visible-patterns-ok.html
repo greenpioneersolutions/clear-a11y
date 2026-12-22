@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: focus rings drawn with ::after, box-shadow and an inset outline</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .actions { display: flex; gap: 12px; list-style: none; padding: 0; }
+      /* Correct pattern 1: a component-library button whose ring is a two-color box-shadow (C40),
+         with a transparent outline that forced colors mode repaints when it drops the shadow. */
+      .btn { font: inherit; padding: 6px 16px; border: 1px solid #1a5fb4; border-radius: 6px; background: #1a5fb4; color: #fff; }
+      .btn:focus { outline: none; }
+      .btn:focus-visible { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1a1a1a; outline: 2px solid transparent; }
+      .tiles { display: flex; gap: 16px; list-style: none; padding: 0; }
+      /* Correct pattern 2: the ring is drawn by a ::after box around the link. */
+      .tile a { position: relative; display: inline-block; padding: 8px 12px; color: #1a1a1a; }
+      .tile a:focus { outline: none; }
+      .tile a:focus-visible::after { content: ''; position: absolute; inset: -4px; border: 3px solid #1a5fb4; border-radius: 6px; }
+      .cards { display: flex; gap: 16px; list-style: none; padding: 0; }
+      /* Correct pattern 3: the card clips its overflow, so the outline is drawn inside the link. */
+      .card { width: 180px; border: 1px solid #555; border-radius: 8px; overflow: hidden; }
+      .card a { display: block; padding: 16px; color: #1a1a1a; text-decoration: none; }
+      .card a:focus-visible { outline: 3px solid #1a5fb4; outline-offset: -3px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Hiking boots</h1>
+      <ul class="actions">
+        <li><button class="btn" id="save" type="button">Save search</button></li>
+        <li><button class="btn" id="compare" type="button">Compare</button></li>
+      </ul>
+      <h2>Brands</h2>
+      <ul class="tiles">
+        <li class="tile"><a id="brand-alpine" href="brands/alpine.html">Alpine</a></li>
+        <li class="tile"><a id="brand-fjord" href="brands/fjord.html">Fjord</a></li>
+      </ul>
+      <h2>Boots</h2>
+      <ul class="cards">
+        <li class="card"><a id="card-ridge" href="boots/ridge.html">Ridge Mid GTX</a></li>
+        <li class="card"><a id="card-summit" href="boots/summit.html">Summit Lite</a></li>
+      </ul>
+    </main>
+  </body>
+</html>

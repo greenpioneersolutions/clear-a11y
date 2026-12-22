@@ -1,0 +1,6 @@
+{
+  "page": "visual/hover-content-bootstrap-tooltip-ok.html",
+  "title": "Checkout: Bootstrap-style tooltip the pointer can move onto",
+  "correctPattern": true,
+  "issues": []
+}

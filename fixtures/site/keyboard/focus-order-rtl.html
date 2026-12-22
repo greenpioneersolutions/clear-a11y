@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ar">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>الدفع: زرّان بترتيب معكوس</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 24px; }
+      form { max-width: 480px; }
+      .field { display: flex; flex-direction: column; margin-bottom: 16px; }
+      input { max-width: 100%; }
+      /* The barrier: in a right-to-left page, row-reverse draws the first button on the left, so
+         the buttons read Continue (right), then Back (left), while Tab goes Back, then Continue. */
+      .actions { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 12px; }
+      button { font: inherit; padding: 0.5em 1em; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body dir="rtl">
+    <main>
+      <h1>تفاصيل التوصيل</h1>
+      <p>أدخل الرمز البريدي لعنوان التوصيل، ثم تابع إلى الدفع.</p>
+      <!-- Seeded barrier (2.4.3, right to left): `flex-direction: row-reverse` draws Back on the
+           left and Continue on the right. Arabic reads right to left, so Continue comes first on
+           screen, but Tab goes Back, then right to Continue, against the reading direction. -->
+      <form action="#">
+        <div class="field">
+          <label for="postcode">الرمز البريدي</label>
+          <input id="postcode" autocomplete="postal-code" />
+        </div>
+        <div class="actions">
+          <button id="back" type="button">رجوع</button>
+          <button id="continue" type="submit">متابعة</button>
+        </div>
+      </form>
+    </main>
+  </body>
+</html>

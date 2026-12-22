@@ -1,8 +1,10 @@
 import { FindingSchema, getSuccessCriterion, type Finding } from '@clear-a11y/core';
 import { z } from 'zod';
 import { orderFindings } from './queue.js';
+import { auditSample, AuditSampleSchema, samplePageOrder } from './sample.js';
 import { ReviewRunSchema, VerdictSchema, type ReviewSession } from './schema.js';
 import { inScope, sessionStats } from './session.js';
+import { PageTitleRowSchema } from './titles.js';
 
 export const AUDIT_FORMAT = 'clear-a11y-audit' as const;
 
@@ -71,6 +73,17 @@ export const AuditReportSchema = z.object({
   rejected: z.array(AuditItemSchema),
   skipped: z.array(AuditItemSchema),
   notReviewed: z.array(AuditItemSchema),
+  /**
+   * Every scanned page's title next to its main heading (2.4.2, #203), as the scan read it or as
+   * the live page showed it during review. Optional: sessions from before it have none.
+   */
+  titles: z.array(PageTitleRowSchema).optional(),
+  /**
+   * The WCAG-EM page sample the review walked (#183 item 4): each sampled page with its template,
+   * why it is in the sample, what was decided on it and whether the tester marked it reviewed, and
+   * how much of the sample and its templates that covers. Optional: reviews without a sample.
+   */
+  sample: AuditSampleSchema.optional(),
 });
 export type AuditReport = z.infer<typeof AuditReportSchema>;
 
@@ -90,7 +103,7 @@ export function buildAuditReport(
   now = new Date(),
 ): AuditReport {
   const stats = sessionStats(session);
-  const items = orderFindings(inScope(session)).map((finding) => {
+  const items = orderFindings(inScope(session), samplePageOrder(session)).map((finding) => {
     const verdict = session.verdicts[finding.id];
     return verdict ? { finding, verdict } : { finding };
   });
@@ -159,6 +172,8 @@ export function buildAuditReport(
     rejected,
     skipped,
     notReviewed,
+    ...(session.titles?.length ? { titles: session.titles } : {}),
+    ...(session.sample ? { sample: auditSample(session) } : {}),
   });
 }
 

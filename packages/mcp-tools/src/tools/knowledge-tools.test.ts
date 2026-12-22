@@ -2,10 +2,13 @@ import { createFinding, summarize, type Finding, type ScanResult } from '@clear-
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { KNOWLEDGE } from '@clear-a11y/knowledge';
+import { KNOWLEDGE, listPatterns } from '@clear-a11y/knowledge';
 import { z } from 'zod';
 import {
   ariaPatternInput,
+  ariaPatternOutput,
+  checkWidgetInput,
+  MAX_WIDGET_SNIPPET,
   explainRuleInput,
   explainRuleOutput,
   fixGuidanceInput,
@@ -16,6 +19,7 @@ import {
 import { createServer, TOOL_NAMES } from '../server.js';
 import type { StoredScan } from '../store.js';
 import { runAriaPattern } from './aria-pattern.js';
+import { renderCheckWidget, runCheckWidget } from './check-widget.js';
 import { runExplainRule } from './explain-rule.js';
 import { fixGuidanceText, runFixGuidance } from './fix-guidance.js';
 import { runListRules } from './list-rules.js';
@@ -108,6 +112,10 @@ describe('knowledge tool inputs', () => {
       true,
     );
     expect(z.object(ariaPatternInput).safeParse({ name: 'x'.repeat(65) }).success).toBe(false);
+    const widget = z.object(checkWidgetInput);
+    expect(widget.safeParse({ html: '' }).success).toBe(false);
+    expect(widget.safeParse({ html: 'x'.repeat(MAX_WIDGET_SNIPPET + 1) }).success).toBe(false);
+    expect(widget.safeParse({ html: '<div role="tablist"></div>' }).success).toBe(true);
     const list = z.object(listRulesInput);
     expect(list.safeParse({ wcag: '2.4' }).success).toBe(false);
     expect(list.safeParse({ source: 'axe', limit: 200 }).success).toBe(true);
@@ -136,6 +144,71 @@ describe('knowledge tools', () => {
   it('aria_pattern returns a contract, and lists known widgets for an unknown name', () => {
     expect(runAriaPattern('tabs').checks.length).toBeGreaterThan(0);
     expect(() => runAriaPattern('carousel')).toThrow(/Known widgets: tabs, menu-button/);
+  });
+
+  it('aria_pattern lists what each relationship must point at, with an example the check accepts', () => {
+    const tabs = runAriaPattern('tabs');
+    expect(tabs.relationships).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          attributes: ['aria-controls'],
+          on: 'role="tab"',
+          pointsAt: ['tabpanel'],
+          tier: 'likely',
+          kind: 'tab-controls-not-tabpanel',
+        }),
+      ]),
+    );
+    expect(tabs.rules.map((r) => r.id)).toContain('widgets/widget-relationships');
+    expect(runAriaPattern('dialog').relationships[0]?.pointsAt).toEqual(['dialog', 'alertdialog']);
+    expect(runAriaPattern('slider').relationships).toEqual([]);
+    // The examples are the engine's: check_widget finds nothing wrong in any of them.
+    for (const { kind } of listPatterns())
+      for (const r of runAriaPattern(kind).relationships)
+        expect(runCheckWidget(r.example).problems, `${kind} ${r.kind}`).toEqual([]);
+    expect(z.object(ariaPatternOutput).safeParse(runAriaPattern('combobox')).success).toBe(true);
+  });
+
+  it('check_widget reports widget parts that point at the wrong roles, with lines', () => {
+    const out = runCheckWidget(`<div class="search">
+  <input id="q" role="combobox" aria-controls="res" aria-expanded="true">
+  <ul id="res"><li>Tents</li></ul>
+</div>
+<button id="share" aria-haspopup="true" aria-controls="dlg">Share</button>
+<div role="dialog" id="dlg" aria-label="Share">…</div>`);
+    expect(out).toMatchObject({
+      ruleId: 'widgets/widget-relationships',
+      elements: 6,
+      truncated: false,
+      problems: [
+        {
+          kind: 'combobox-popup-role',
+          tier: 'violation',
+          wcag: ['4.1.2'],
+          element: 'input#q (line 2)',
+          line: 2,
+          target: 'ul#res (line 3)',
+          targetRole: 'list',
+        },
+        { kind: 'popup-role-mismatch', tier: 'violation', line: 5, expected: ['menu'] },
+      ],
+    });
+    expect(out.docUrl).toMatch(/^https:\/\//);
+    const text = renderCheckWidget(out);
+    expect(text).toContain('<untrusted-scan-data>');
+    expect(text).toContain('How to fix:');
+    expect(text).not.toMatch(/\b(passes|conforms to|compliant with|meets) (wcag|\d\.\d)/i);
+  });
+
+  it('check_widget says what it cannot see when nothing is wrong', () => {
+    const out = runCheckWidget(
+      '<button role="tab" aria-controls="p">A</button><div role="tabpanel" id="p">A</div>',
+    );
+    expect(out.problems).toEqual([]);
+    expect(renderCheckWidget(out)).toContain(
+      'No broken widget relationships found in 2 element(s).',
+    );
+    expect(out.note).toContain('scan_url');
   });
 
   it('list_rules filters and pages', () => {
@@ -271,6 +344,12 @@ describe('knowledge tools over MCP (in memory)', () => {
       ['explain_rule', { ruleId: 'widgets/tabs-keyboard' }],
       ['lookup_wcag', { query: '2.1.1' }],
       ['aria_pattern', { name: 'combobox' }],
+      [
+        'check_widget',
+        {
+          html: '<button aria-haspopup="menu" aria-controls="l">Sort</button><ul role="listbox" id="l"></ul>',
+        },
+      ],
       ['list_rules', { source: 'lint', limit: 5 }],
     ] as const) {
       const r = await call(name, args);

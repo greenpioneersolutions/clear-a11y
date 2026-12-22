@@ -23,10 +23,21 @@ The field is reported only when its label:
 
 - is short (at most three words) and has letters: longer labels describe the field in their own words, and labels with no words are [`at/label-no-text`](label-no-text.md);
 - names no purpose itself, in the field's language or English. A label that names a different purpose (a "Phone" label with `autocomplete="email"`) is [`at/autocomplete-wrong-purpose`](autocomplete-wrong-purpose.md);
+- is in a language we have purpose words for: Arabic, Dutch, English, French, German, Hebrew or Spanish (see [Languages](#languages));
 - uses no word of the purpose ("Display name" fits `name`, "Pairing code" fits `one-time-code`), and isn't a day, month, year or phone part;
 - isn't about someone else ("Recipient") or a service setting ("API key").
 
 Search fields are skipped.
+
+## Languages
+
+The rule decides that a label names nothing, so it only judges labels it can read. The language is the field's effective `lang` (the nearest `lang` attribute):
+
+- **A language with a word list** (Arabic, Dutch, English, French, German, Hebrew, Spanish): the label is read with that list and then with English, because forms in other languages often keep English words. "الرمز البريدي" on a field with `autocomplete="postal-code"` in a `lang="ar"` page names the purpose, so nothing is reported.
+- **No `lang` given:** the label is read with every list, and a purpose word in any of them counts. A label with Arabic or Hebrew letters is read with that list even when the page says `lang="en"`.
+- **A language with no word list** (`lang="ja"`, `lang="pl"`, `lang="fa"`), or a label with letters in a script no list is written in (Cyrillic, Greek, Chinese, Japanese, Thai and others): nothing is reported. The label may name the purpose in words we don't know.
+
+The word lists live in [`packages/engines/at/src/lib/input-purpose-words.ts`](../../../packages/engines/at/src/lib/input-purpose-words.ts); corrections from native speakers are welcome.
 
 ## Who it affects
 

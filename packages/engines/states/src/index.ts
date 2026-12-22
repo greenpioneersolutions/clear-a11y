@@ -1,5 +1,13 @@
 export { createStatesEngine, ENGINE_NAME } from './lib/engine.js';
-export { discoverStates, tryCandidate } from './lib/discover.js';
+export { discoverStates, tryCandidate, type DiscoverHooks } from './lib/discover.js';
+export {
+  planSwitches,
+  switchedText,
+  MAX_SWITCH_TRIES,
+  type LanguageTargetOf,
+  type SwitchPlan,
+} from './lib/language-switches.js';
+export type { SwitchControl, SelectSwitchControl } from './lib/language-in-page.js';
 export {
   discoverHoverMenus,
   hasHoverMenuTriggers,
@@ -10,7 +18,7 @@ export {
   type HoverMenuLink,
   type HoverMenuOptions,
 } from './lib/hover-menus.js';
-export type { StateDescriptor, StateKind, StateAction } from './lib/descriptor.js';
+export type { StateDescriptor, StateKind, StateAction, StepAction } from './lib/descriptor.js';
 export { STATE_KINDS } from './lib/descriptor.js';
 export {
   resolveStatesOptions,

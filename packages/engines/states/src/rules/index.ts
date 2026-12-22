@@ -1,4 +1,8 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { altNotUpdatedRule } from './alt-not-updated.js';
+import { formatCueMissingRule } from './format-cue-missing.js';
+import { vanishingLabelRule } from './vanishing-label.js';
+import { chartColorOnlyRule } from './chart-color-only.js';
 import { colorCodedContentRule } from './color-coded-content.js';
 import { requiredColorOnlyRule } from './required-color-only.js';
 import { selectedColorOnlyRule } from './selected-color-only.js';
@@ -11,6 +15,10 @@ import { errorNotAssociatedRule } from './error-not-associated.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  altNotUpdatedRule,
+  formatCueMissingRule,
+  vanishingLabelRule,
+  chartColorOnlyRule,
   colorCodedContentRule,
   requiredColorOnlyRule,
   selectedColorOnlyRule,

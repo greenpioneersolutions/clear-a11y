@@ -107,6 +107,67 @@ export function glyphContrast(
   };
 }
 
+/**
+ * Gradient text (#188): the glyphs are painted with the element's background image clipped to the
+ * text, so there is no one text color. `fill` is the same area with the image painted over the
+ * element's whole box (the color each glyph pixel is filled with, without anti-aliased edges) and
+ * `background` the area with the text hidden. Each glyph pixel's ratio is its fill against the
+ * background under it.
+ */
+export function fillContrast(
+  mask: readonly number[],
+  fill: RgbaImage,
+  background: RgbaImage,
+  maxSamples = 4000,
+): GlyphContrast | undefined {
+  if (mask.length === 0) return undefined;
+  if (fill.width !== background.width || fill.height !== background.height) return undefined;
+  const ratios = sampleEvenly(mask, maxSamples).map((i) => {
+    const x = i % background.width;
+    const y = Math.floor(i / background.width);
+    return contrastRatio(pixelAt(fill, x, y), pixelAt(background, x, y));
+  });
+  return {
+    samples: ratios.length,
+    median: percentile(ratios, 50),
+    p10: percentile(ratios, 10),
+    worst: Math.min(...ratios),
+  };
+}
+
+/**
+ * The glyph pixels whose background (in the shot with the text hidden) is `fill`, within
+ * `tolerance` levels per channel: for text drawn on a box with its own opaque color (#188), the
+ * pixels on the box. Edge pixels of the box, where it meets an image, can differ between the two
+ * shots without being glyphs; their background is not the box color, so they are left out.
+ */
+export function glyphsOnFill(
+  mask: readonly number[],
+  background: RgbaImage,
+  fill: Rgba,
+  tolerance = 12,
+): number[] {
+  return mask.filter((i) => {
+    const bg = pixelAt(background, i % background.width, Math.floor(i / background.width));
+    return (
+      Math.abs(bg.r - fill.r) <= tolerance &&
+      Math.abs(bg.g - fill.g) <= tolerance &&
+      Math.abs(bg.b - fill.b) <= tolerance
+    );
+  });
+}
+
+/** The background colors under an even sample of the glyph pixels (for a suggested color). */
+export function glyphBackgrounds(
+  mask: readonly number[],
+  background: RgbaImage,
+  maxSamples = 256,
+): Rgba[] {
+  return sampleEvenly(mask, maxSamples).map((i) =>
+    pixelAt(background, i % background.width, Math.floor(i / background.width)),
+  );
+}
+
 /** Pixels along a horizontal or vertical segment (clamped to the image). */
 export function lineSamples(
   img: RgbaImage,

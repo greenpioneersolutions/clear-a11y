@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: an A to Z index of single-letter links</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .letters, .pages { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+      .letters a, .pages a {
+        display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+        min-width: 44px; min-height: 44px; border: 2px solid #1a4f8b; border-radius: 4px;
+        font-weight: bold; text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Glossary of walking terms</h1>
+      <!-- Correct pattern: each index link shows a letter, and its name is that letter. A voice
+           control user reads "B" and says "click B"; it is text they can say, not an icon. -->
+      <nav aria-label="Glossary letters">
+        <ul class="letters">
+          <li><a href="#terms-a">A</a></li>
+          <li><a href="#terms-b">B</a></li>
+          <li><a href="#terms-c">C</a></li>
+        </ul>
+      </nav>
+      <section id="terms-a" aria-labelledby="heading-a">
+        <h2 id="heading-a">A</h2>
+        <p>Ascent: the total height you climb on a walk.</p>
+      </section>
+      <section id="terms-b" aria-labelledby="heading-b">
+        <h2 id="heading-b">B</h2>
+        <p>Bothy: a basic shelter left unlocked for walkers to use.</p>
+      </section>
+      <section id="terms-c" aria-labelledby="heading-c">
+        <h2 id="heading-c">C</h2>
+        <p>Cairn: a pile of stones that marks a path or a summit.</p>
+      </section>
+      <!-- Correct pattern: page numbers are digits people can say ("click 2"). -->
+      <nav aria-label="Glossary pages">
+        <ul class="pages">
+          <li><a href="?page=1">1</a></li>
+          <li><a href="?page=2">2</a></li>
+        </ul>
+      </nav>
+    </main>
+  </body>
+</html>

@@ -1,4 +1,11 @@
-import { findRedundancies, isDoubled, spokenText, type SpokenItem } from '../lib/spoken.js';
+import {
+  findRedundancies,
+  isDoubled,
+  spokenText,
+  withoutButtonValue,
+  type SpokenItem,
+} from '../lib/spoken.js';
+import { asRealReadersSay } from '../lib/virtual-reader.js';
 import { announcementRedundantRule } from './announcement-redundant.js';
 
 const it_ = (index: number, phrase: string, selector: string, text = false): SpokenItem => ({
@@ -56,5 +63,56 @@ describe('at/announcement-redundant', () => {
         it_(2, 'link, Cart', '#cart'),
       ]),
     ).toEqual([]);
+  });
+
+  it("takes a <button>'s value out of the phrase: real screen readers don't say it", () => {
+    expect(withoutButtonValue('button, Cancel, cancel', 'cancel')).toBe('button, Cancel');
+    expect(withoutButtonValue('button, Use this store, use', 'use')).toBe('button, Use this store');
+    // Description and states after the value stay.
+    expect(withoutButtonValue('button, Cancel, cancel, Closes the dialog', 'cancel')).toBe(
+      'button, Cancel, Closes the dialog',
+    );
+    // Same name and value: the reader said it once, as the name.
+    expect(withoutButtonValue('button, Cancel', 'Cancel')).toBe('button, Cancel');
+    // No name: the value right after the role is left alone.
+    expect(withoutButtonValue('button, cancel', 'cancel')).toBe('button, cancel');
+    // Only whole pieces of the phrase.
+    expect(withoutButtonValue('button, Cancel, cancelled', 'cancel')).toBe(
+      'button, Cancel, cancelled',
+    );
+    expect(withoutButtonValue('button, Cancel', undefined)).toBe('button, Cancel');
+    expect(withoutButtonValue('button', 'x')).toBe('button');
+  });
+
+  it('stays fast on a long phrase full of near matches', () => {
+    const phrase = `button, ${', cancel'.repeat(5_000)}x`;
+    const start = Date.now();
+    withoutButtonValue(phrase, 'cancel!');
+    expect(Date.now() - start).toBeLessThan(1_000);
+  });
+
+  it('does not ask about a dialog form\'s <button value="cancel">Cancel</button>', () => {
+    const reading = asRealReadersSay({
+      items: [
+        { index: 0, phrase: 'dialog, Change store', selector: '#store-dialog' },
+        {
+          index: 1,
+          phrase: 'button, Cancel, cancel',
+          selector: '#store-cancel',
+          buttonValue: 'cancel',
+        },
+      ],
+      headings: [],
+      landmarks: [],
+      truncated: false,
+    });
+    expect(reading.items[1]).toEqual({
+      index: 1,
+      phrase: 'button, Cancel',
+      selector: '#store-cancel',
+    });
+    expect(findRedundancies(reading.items)).toEqual([]);
+    // Before the fix the doubled name was reported.
+    expect(findRedundancies([it_(1, 'button, Cancel, cancel', '#store-cancel')])).toHaveLength(1);
   });
 });

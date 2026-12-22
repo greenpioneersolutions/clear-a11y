@@ -1,0 +1,9 @@
+{
+  "name": "i18n-sample",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Clear A11Y fixture: translated apps (next-intl, Next.js i18n, vue-i18n, react-intl, Nuxt i18n, Paraglide in SvelteKit, Astro i18n) whose <html lang> is or isn't set from the active locale, Nuxt apps with htmlAttrs.lang, and templates that keep a default <title>. Never installed or built.",
+  "workspaces": [
+    "apps/*"
+  ]
+}

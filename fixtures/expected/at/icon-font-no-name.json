@@ -1,0 +1,31 @@
+{
+  "page": "at/icon-font-no-name.html",
+  "title": "Trail Shop: header",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/icon-font-no-name#1",
+      "wcag": ["1.1.1"],
+      "selector": "#basket-button",
+      "layer": "at",
+      "description": "The basket button's only name is an icon-font character (U+F07A), so screen readers announce \"button\" and nothing else.",
+      "ruleId": "at/icon-font-no-name"
+    },
+    {
+      "id": "at/icon-font-no-name#2",
+      "wcag": ["1.1.1"],
+      "selector": "#search-link",
+      "layer": "at",
+      "description": "The search link's only name is an icon-font character (U+E8B6), which says nothing about where it goes.",
+      "ruleId": "at/icon-font-no-name"
+    },
+    {
+      "id": "at/icon-font-no-name#3",
+      "wcag": ["2.4.4"],
+      "selector": "#search-link",
+      "layer": "at",
+      "description": "The search link's name is only an icon-font character and nothing around it says where it goes, so its purpose can't be told from the link or its context.",
+      "ruleId": "at/link-purpose-unclear"
+    }
+  ]
+}

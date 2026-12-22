@@ -1,0 +1,6 @@
+{
+  "page": "voice/no-visible-label-pictures-ok.html",
+  "title": "Correct pattern: logo links whose pictures show their names",
+  "correctPattern": true,
+  "issues": []
+}

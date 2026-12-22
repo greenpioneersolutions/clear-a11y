@@ -4,21 +4,28 @@ import {
   MENU_KEYS,
   menuKeyboardRule,
   type MenuButtonObservation,
+  type MenuCheckPress,
+  type MenuCheckState,
   type MenuKey,
   type MenuOpenResult,
 } from '../../rules/menu-keyboard.js';
 import type { Driver } from '../driver.js';
 import type { RovingItem } from '../roving.js';
+import { isDestructiveName, PressGuard } from '../safety.js';
 import type { KeyboardContract, Problem, Step, Widget } from '../types.js';
 import { HORIZONTAL_KEYS, VERTICAL_KEYS } from './tabs.js';
 
 const MENU_ITEM_KEY = 'ArrowDown';
 const MENU_CLOSE_KEY = 'Escape';
+/** Keys pressed on a menuitemcheckbox or menuitemradio: Space first, Enter if Space did nothing. */
+export const MENU_CHECK_KEYS = ['Space', 'Enter'] as const;
 
 interface MenuRead extends MenuOpenResult {
   items: RovingItem[];
   focusOnButton: boolean;
   tabbable: boolean;
+  /** The popup's menuitemcheckbox and menuitemradio items, open or not. */
+  checks: Array<MenuCheckState & { name: string }>;
 }
 
 /** Runs in the page: the menu button, its popup and the popup's items. */
@@ -32,6 +39,7 @@ function readMenu(arg: { button: string; popup: string | null }): MenuRead {
     items: [],
     focusOnButton: false,
     tabbable: false,
+    checks: [],
   };
   if (!button) return empty;
   const sibling = button.nextElementSibling;
@@ -61,7 +69,90 @@ function readMenu(arg: { button: string; popup: string | null }): MenuRead {
     })),
     focusOnButton: active === button,
     tabbable: button.tabIndex >= 0 && shown(button),
+    checks: popup
+      ? Array.from(popup.querySelectorAll('[role~="menuitemcheckbox"], [role~="menuitemradio"]'))
+          .filter(
+            (i) =>
+              i.closest('[role~="menu"], [role~="menubar"]') === popup &&
+              i.getAttribute('aria-disabled') !== 'true',
+          )
+          .slice(0, 10)
+          .map((i) => ({
+            selector: h.selector(i),
+            checked: i.getAttribute('aria-checked'),
+            look: [i, ...Array.from(i.querySelectorAll('*'))]
+              .slice(0, 6)
+              .map(
+                (n) =>
+                  `${n.getAttribute('class') ?? ''}|${n.getAttribute('style') ?? ''}|${n.hasAttribute('hidden')}`,
+              )
+              .join(';'),
+            name: (i.getAttribute('aria-label') ?? i.textContent ?? '').trim().slice(0, 200),
+          }))
+      : [],
   };
+}
+
+const states = (r: MenuRead): MenuCheckState[] =>
+  r.checks.map(({ selector, checked, look }) => ({ selector, checked, look }));
+
+/**
+ * Opens the menu with `openKey` (unless it is open already), focuses `item` and reads the
+ * checkable items, so every read is taken in the same situation: menu open, item focused.
+ */
+async function openOnItem(
+  drv: Driver,
+  arg: { button: string; popup: string | null },
+  openKey: MenuKey,
+  item: string,
+): Promise<MenuRead | null> {
+  let r = await drv.evaluate(readMenu, arg);
+  if (!r.open) {
+    await drv.focus(arg.button);
+    await drv.press(openKey);
+    r = await drv.evaluate(readMenu, arg);
+    if (!r.open) return null;
+  }
+  await drv.focus(item);
+  return drv.evaluate(readMenu, arg);
+}
+
+/**
+ * Presses Space, then (if Space changed nothing) Enter on an unchecked menuitemcheckbox or
+ * menuitemradio, each on a fresh page under the press guard, and records the checkable items
+ * before and after. Returns the first press that changed anything, or null.
+ */
+async function pressCheckable(
+  drv: Driver,
+  arg: { button: string; popup: string | null },
+  openKey: MenuKey,
+  item: string,
+): Promise<MenuCheckPress | null> {
+  const guard = await PressGuard.install(drv);
+  try {
+    for (const key of MENU_CHECK_KEYS) {
+      await guard.fresh();
+      const before = await openOnItem(drv, arg, openKey, item);
+      if (!before) return null;
+      const navigations = guard.navigations;
+      try {
+        await drv.press(key);
+      } catch {
+        return null;
+      }
+      if (guard.navigations > navigations) return null;
+      const after = await openOnItem(drv, arg, openKey, item);
+      if (!after) return null;
+      const press = { item, key, before: states(before), after: states(after) };
+      const changed = press.before.some(
+        (b, i) => b.checked !== press.after[i]?.checked || b.look !== press.after[i]?.look,
+      );
+      if (changed) return press;
+    }
+    return null;
+  } finally {
+    await guard.dispose();
+  }
 }
 
 const opened = (r: MenuRead): MenuOpenResult => ({
@@ -115,6 +206,11 @@ export async function runMenuButton(drv: Driver, widget: Widget): Promise<Proble
     await drv.press(MENU_CLOSE_KEY);
     const after = await drv.evaluate(readMenu, arg);
     obs.escape = { closed: !after.open, focusOnButton: after.focusOnButton };
+    const target = initial.checks.find((c) => c.checked !== 'true' && !isDestructiveName(c.name));
+    if (target) {
+      // A failed press (the page went away, the item vanished) leaves the other checks standing.
+      obs.check = await pressCheckable(drv, arg, openKey, target.selector).catch(() => null);
+    }
   }
   return evaluateMenuButton(obs);
 }
@@ -163,7 +259,15 @@ export async function runMenubar(drv: Driver, widget: Widget): Promise<Problem[]
 export const MENU_BUTTON_CONTRACT: KeyboardContract = {
   kind: 'menu-button',
   title: 'Menu button',
-  roles: ['button[aria-haspopup="menu"]', 'button[aria-haspopup="true"]', 'menu', 'menuitem'],
+  roles: [
+    'button[aria-haspopup="menu"]',
+    'button[aria-haspopup="true"]',
+    'menubar menuitem[aria-haspopup="menu"]',
+    'menu',
+    'menuitem',
+    'menuitemcheckbox',
+    'menuitemradio',
+  ],
   apg: 'https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/',
   ruleIds: [menuKeyboardRule.id],
   checks: [
@@ -184,6 +288,11 @@ export const MENU_BUTTON_CONTRACT: KeyboardContract = {
     {
       keys: [MENU_CLOSE_KEY],
       expect: 'Escape closes the menu and puts focus back on the menu button.',
+    },
+    {
+      keys: [...MENU_CHECK_KEYS],
+      expect:
+        'On an unchecked menuitemcheckbox or menuitemradio, Space (or Enter) changes aria-checked together with the check mark. A mark that changes while aria-checked stays the same is a violation. Menubar items that open a submenu are tested as menu buttons.',
     },
   ],
 };

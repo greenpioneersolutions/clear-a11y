@@ -239,8 +239,16 @@ describe('scan (integration)', () => {
       only: ['static'],
     });
     expect(r.pages).toBe(staticPages.length);
-    // axe accepts a placeholder as a label; that issue belongs to the at layer.
-    expect(r.missed.map((m) => m.id)).toEqual(['static/form-missing-label#1']);
+    // axe accepts a placeholder as a label; that issue belongs to the at layer. The low-contrast
+    // tooltip only opens on hover, a state this static-only, default-state run never reaches.
+    // The image button with no visible label is a voice-layer issue and the fake list an at-layer
+    // one, so a static-only run misses them too.
+    expect(r.missed.map((m) => m.id)).toEqual([
+      'static/form-missing-label#1',
+      'static/image-button-no-alt#2',
+      'static/popup-text-low-contrast#1',
+      'static/scroll-region-not-focusable#2',
+    ]);
     expect(r.violation.precision).toBe(1);
   });
 
@@ -415,6 +423,50 @@ describe('state pipeline (integration)', () => {
       ),
     ).toEqual([]);
     expect(result.errors).toEqual([]);
+  });
+
+  describe('language switchers in menus and selects (#209)', () => {
+    const scanPage = async (path: string, only = ['at', 'states']) => {
+      const url = new URL(path, await harness.baseUrl()).href;
+      return scan({ targets: [url], only, config: { output: { screenshots: false } } });
+    };
+    const onLanguage = (result: Awaited<ReturnType<typeof scanPage>>) =>
+      result.findings.filter((f) => f.ruleId === 'at/page-language-mismatch');
+
+    it.each([
+      ['at/page-language-switcher-menu.html', '#lang-fr', 'menu'],
+      ['at/page-language-switcher-select.html', '#lang-picker', 'select'],
+    ])(
+      '%s: engine-at reports the switched state on the control that switched it',
+      async (path, selector, control) => {
+        const result = await scanPage(path);
+        expect(result.pages[0]?.states).toContain('language#fr');
+        const f = expectFinding(result.findings, { ruleId: 'at/page-language-mismatch', selector });
+        expect(f.page.state).toBe('language#fr');
+        expect(f.tier).toBe('likely');
+        expect(f.evidence.data).toMatchObject({
+          trigger: 'language-switcher',
+          control,
+          target: 'fr',
+          declared: 'en',
+        });
+        expect(onLanguage(result)).toHaveLength(1);
+      },
+    );
+
+    it.each(['at/page-language-switcher-menu-ok.html', 'at/page-language-switcher-select-ok.html'])(
+      '%s: no finding when the switcher updates lang',
+      async (path) => {
+        const result = await scanPage(path);
+        expect(result.pages[0]?.states).toContain('language#fr');
+        expect(onLanguage(result)).toEqual([]);
+      },
+    );
+
+    it('does not try language switchers when engine-at is not running', async () => {
+      const result = await scanPage('at/page-language-switcher-select.html', ['static', 'states']);
+      expect(result.pages[0]?.states).toEqual(['default']);
+    });
   });
 
   it('runs engine-states in the default state, where it finds unassociated form errors', async () => {

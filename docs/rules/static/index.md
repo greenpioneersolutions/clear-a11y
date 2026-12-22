@@ -21,7 +21,9 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 - [`aria-input-field-name`](aria-input-field-name.md): custom input without a name.
 - [`aria-required-attr`](aria-required-attr.md): role without the state it needs.
 - [`aria-valid-attr-value`](aria-valid-attr-value.md): ARIA attribute with an invalid value.
+- [`autocomplete-valid`](autocomplete-valid.md): autocomplete value that browsers don't recognize.
 - [`button-name`](button-name.md): button without a name.
+- [`bypass`](bypass.md): no way to skip the repeated header and menu.
 - [`color-contrast`](color-contrast.md): text with too little contrast against its background.
 - [`document-title`](document-title.md): page without a title.
 - [`frame-title`](frame-title.md): frame without a title.
@@ -134,6 +136,7 @@ Where axe misses a form of a barrier that can still be decided from the DOM alon
 
 - [`static/meta-viewport-zoom-blocked`](meta-viewport-zoom-blocked.md) (1.4.4): a viewport meta tag that blocks zoom with a value axe's `meta-viewport` doesn't read, such as `user-scalable=invalid` or `maximum-scale=no`. It only reports tags axe didn't already report.
 - [`static/frame-same-name-different-content`](frame-same-name-different-content.md) (4.1.2): frames that share an accessible name (from `title`, `aria-label` or `aria-labelledby`) but load different pages (ACT 4b1c6c). The engine opens the frames it can read; when they load the same page, axe's `frame-title-unique` question is dropped instead.
+- [`static/frame-name-mismatch`](frame-name-mismatch.md) (4.1.2, `needs-review`): a frame whose name shares no word with the page loaded in it (its title, first heading or the start of its text), such as a map titled "Newsletter sign-up". The engine opens the frames it can read and asks a person.
 
 ## Fixtures
 

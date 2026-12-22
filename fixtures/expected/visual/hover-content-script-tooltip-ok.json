@@ -1,0 +1,6 @@
+{
+  "page": "visual/hover-content-script-tooltip-ok.html",
+  "title": "Delivery options: a script-only tooltip that closes on Escape and can be hovered",
+  "correctPattern": true,
+  "issues": []
+}

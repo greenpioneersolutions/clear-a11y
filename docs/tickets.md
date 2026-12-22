@@ -109,12 +109,18 @@ Review session 20261204-101500-1a2b3c4d: 3 finding(s) a reviewer marked not a pr
 
 **Problems repeated on many pages.** When the reviewer judged a [repeated problem](review.md#the-same-problem-on-many-pages) once and applied the verdict to every instance, the ticket says so: "Confirmed by a reviewer for all 23 instances of this problem, in one decision, spot-checked on 2 other instances". An instance ticket (`--group instance`) whose instances were judged one by one says how many were confirmed ("Confirmed by a reviewer: 5 of 9 instances") and marks each confirmed instance in its list. Instances a reviewer rejected are left out of the ticket, and the ticket says how many. With `--close-resolved`, a grouped ticket (rule per page, or instance) is closed only when every finding of it that is still present was rejected; one that is not rejected keeps it open.
 
+**Issues the tester logged.** Issues a tester logged in guided review (**New issue**, rule `human/manual`) are filed with the findings, at tier `violation`, so the default tiers include them. Each ticket has the tester's description, the evidence captured when the issue was logged (the screenshot crop, the keyboard path and the accessibility tree; see [log an issue the scan missed](review.md#log-an-issue-the-scan-missed)) and a line: "Logged by a tester in guided review (session …, 2026-12-04): the automated scan did not report it." The ticket names the session, not the tester. A logged issue is tracked by its own key like any finding, so running `issues` again never files it twice. Logged issues are filed only from a session **of the same scan**: with `--review-session` pointing at a session of another scan, a note says how many were left out, and you file them with that scan's report. With `--close-resolved`, their tickets are never closed: nothing retests a logged issue.
+
+```text
+Review session 20261204-101500-1a2b3c4d: 3 finding(s) a reviewer marked not a problem are not filed; 12 filed finding(s) were confirmed by a reviewer. 2 issue(s) the tester logged are filed with the findings.
+```
+
 **Which session.** By default `issues` reads the most recently saved review session **of the same scan**: a session whose report finished at the same time and scanned the same targets as the input. It looks in `review/` next to the input file and in `.clear-a11y/review` (the review command's default folder). For a diff, that is a review of the diff's newer report. When several sessions reviewed the scan, it says which one it used.
 
 - `--review-session <path>` uses another session folder (or its `session.json`). A session of an earlier scan works too: its verdicts are used only for findings whose evidence has not changed since (the same check that [carries verdicts forward](review.md#answered-before-verdicts-carried-from-an-earlier-review)). A note says how many changed; they are filed by their tier, as without a review.
-- `--no-review-session` ignores review verdicts.
+- `--no-review-session` ignores review verdicts and logged issues.
 
-A verdict never changes a finding's tier or a retest status ([ADR 0019](adr/0019-human-verdict-layer.md)): it only decides whether the finding is filed and what the ticket says. Tickets name the session and the day, not the tester, and never include the tester's notes. Sessions are read from your own folders; nothing else leaves the machine.
+A verdict never changes a finding's tier or a retest status ([ADR 0019](adr/0019-human-verdict-layer.md)): it only decides whether the finding is filed and what the ticket says. Tickets name the session and the day, not the tester: the tester's name is left out of every ticket body (GitHub Issues, Jira Cloud, Azure DevOps and CSV), including the measurements of issues they logged, and tickets never include the tester's notes on verdicts. The tester's name stays on the [audit report](review.md#output), which is the tester's own record. Sessions are read from your own folders; nothing else leaves the machine.
 
 ### Only new findings
 

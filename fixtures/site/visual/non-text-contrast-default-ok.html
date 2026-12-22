@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Newsletter: browser-default field on a gray band</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #000000; background: #ffffff; }
+      main { padding: 16px; }
+      /* A mid-gray band: the browser's own white field with its gray border reaches less than 3:1
+         against it. */
+      .band { padding: 16px; background: #a0a0a0; }
+      label { display: block; margin-bottom: 4px; }
+      /* Correct pattern (the exception in Understanding 1.4.11): the field keeps the browser's own
+         border and background. Only its width and its focus outline are set, so its look is the
+         browser's, not the author's. */
+      #news-email { width: 280px; }
+      #news-email:focus-visible { outline: 3px solid #000000; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Newsletter</h1>
+      <form class="band">
+        <label for="news-email">Email address</label>
+        <input id="news-email" type="email" autocomplete="email" />
+      </form>
+    </main>
+  </body>
+</html>

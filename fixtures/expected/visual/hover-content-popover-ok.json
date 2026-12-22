@@ -1,0 +1,6 @@
+{
+  "page": "visual/hover-content-popover-ok.html",
+  "title": "Product page: popover that waits for the pointer",
+  "correctPattern": true,
+  "issues": []
+}

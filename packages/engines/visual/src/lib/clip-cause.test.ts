@@ -74,4 +74,40 @@ describe('clipCause', () => {
       }),
     ).toBe('`height: 20px !important` (set by the style attribute)');
   });
+
+  it('words the fix for enlarged text when the change is a text resize (F69, C28)', () => {
+    const c = clipCause(
+      { x: 0, y: 12 },
+      { height: rule('3em', '.card p'), overflow: rule('hidden', '.card p') },
+      { change: 'resize' },
+    );
+    expect(c?.fix).toContain('`min-height: 3em`');
+    expect(c?.fix).toContain('enlarged text');
+    expect(c?.fix).toContain('F69');
+    expect(c?.fix).not.toContain('spac');
+    const w = clipCause(
+      { x: 30, y: 0 },
+      { width: rule('24vw', '.button'), overflow: rule('hidden', '.button') },
+      { change: 'resize' },
+    );
+    expect(w?.fix).toContain('C28');
+  });
+
+  it('words the fix for reflow: grow in height, max-width instead of a fixed width (F102)', () => {
+    const c = clipCause(
+      { x: 0, y: 40 },
+      { height: rule('48px', '.promo'), overflow: rule('hidden', '.promo') },
+      { change: 'reflow' },
+    );
+    expect(c?.fix).toContain('`min-height: 48px`');
+    expect(c?.fix).toContain('narrow widths');
+    expect(c?.fix).toContain('F102');
+    const w = clipCause(
+      { x: 30, y: 0 },
+      { width: rule('400px', '.badge'), overflow: rule('hidden', '.badge') },
+      { change: 'reflow' },
+    );
+    expect(w?.fix).toContain('`max-width: 100%`');
+    expect(w?.fix).not.toContain('`min-width`');
+  });
 });

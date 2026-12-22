@@ -19,6 +19,13 @@ describe('nameContainsLabel', () => {
   it('treats an empty label as contained', () => {
     expect(nameContainsLabel('Close', '')).toBe(true);
   });
+
+  it('finds words of scripts written without spaces (Japanese, Chinese, Thai; #205)', () => {
+    expect(nameContainsLabel('商品を検索', '検索', 'ja')).toBe(true);
+    expect(nameContainsLabel('搜索商品', '搜索', 'zh')).toBe(true);
+    expect(nameContainsLabel('ค้นหาสินค้า', 'ค้นหา', 'th')).toBe(true);
+    expect(nameContainsLabel('商品を探す', '検索', 'ja')).toBe(false);
+  });
 });
 
 describe('hasReadableText', () => {

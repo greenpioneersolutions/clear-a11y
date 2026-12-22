@@ -3,7 +3,7 @@ import type { IncompletePageReason } from '@clear-a11y/core';
 import { parseVisualConfig } from './config.js';
 import { VisualRun } from './context.js';
 import { checkNonTextContrast, checkTextContrast } from './contrast.js';
-import { checkHoverContent } from './hover.js';
+import { checkHoverContent, HoverMemory } from './hover.js';
 import type {
   ContrastCandidate,
   ContrastCandidates,
@@ -16,12 +16,12 @@ import type {
  * Any call past the answers means a check went past the budget. The contrast checks save the
  * page's scroll positions first and put them back last (`SAVE` and `RESTORE`).
  */
-function fakeRun(deadline: number, answers: unknown[]) {
+function fakeRun(deadline: number, answers: unknown[], state = 'default') {
   const reports: IncompletePageReason[] = [];
   const queue = [...answers];
   const ctx = {
     url: 'https://a.test/',
-    state: 'default',
+    state,
     viewport: { name: 'desktop' },
     log: { debug: () => undefined, warn: () => undefined },
     page: {
@@ -63,7 +63,14 @@ const fieldCandidate: NonTextCandidate = {
   shadow: false,
   kind: 'input',
 };
-const trigger: HoverTrigger = { id: 1, selector: '#help', source: 'css' };
+const trigger: HoverTrigger = {
+  id: 1,
+  selector: '#help',
+  source: 'css',
+  signature: 'css|button.help|',
+};
+/** Trigger discovery stubbed out: it reads the page in many steps (#211). */
+const discovered = (list: HoverTrigger[]) => async () => list;
 
 describe('VisualRun.outOfTime', () => {
   it('reports the page view as cut short once, the first time the budget stops a check', () => {
@@ -120,10 +127,10 @@ describe('engine-visual time budget', () => {
       RESTORE,
     ]);
     await checkTextContrast(run);
-    expect(reports).toEqual(['cap', 'cap']);
+    expect(reports).toEqual(['cap', 'cap', 'cap', 'cap']);
   });
 
-  it('reports gradient text and colors it cannot read as incomplete, not as passed (#188)', async () => {
+  it('reports outlined text and colors it cannot read as incomplete, not as passed (#188)', async () => {
     const { run, reports } = fakeRun(Date.now() + 60_000, [
       SAVE,
       found([textCandidate('paint(sparkle)')], { unmeasured: 1 }),
@@ -140,8 +147,8 @@ describe('engine-visual time budget', () => {
   });
 
   it('reports a hover check stopped with triggers left', async () => {
-    const { run, reports } = fakeRun(spent(), [[trigger]]);
-    await checkHoverContent(run);
+    const { run, reports } = fakeRun(spent(), []);
+    await checkHoverContent(run, discovered([trigger]));
     expect(reports).toEqual(['time-budget']);
   });
 
@@ -153,19 +160,67 @@ describe('engine-visual time budget', () => {
       SAVE,
       [fieldCandidate],
       RESTORE,
-      [trigger],
     ]);
     await checkTextContrast(run);
     await checkNonTextContrast(run);
-    await checkHoverContent(run);
+    await checkHoverContent(run, discovered([trigger]));
     expect(reports).toEqual(['time-budget']);
   });
 
   it('does not report when there is nothing left to check', async () => {
-    const { run, reports } = fakeRun(spent(), [SAVE, found([]), RESTORE, SAVE, [], RESTORE, []]);
+    const { run, reports } = fakeRun(spent(), [SAVE, found([]), RESTORE, SAVE, [], RESTORE]);
     await checkTextContrast(run);
     await checkNonTextContrast(run);
-    await checkHoverContent(run);
+    await checkHoverContent(run, discovered([]));
     expect(reports).toEqual([]);
+  });
+
+  it('reports components the trigger cap left untested, but not copies of a tested one (#211)', async () => {
+    const copies = Array.from({ length: 20 }, (_, i) => ({ ...trigger, id: i + 1 }));
+    const { run, reports } = fakeRun(spent(), []);
+    await checkHoverContent(run, discovered(copies));
+    expect(reports).toEqual(['time-budget']);
+
+    const kinds = Array.from({ length: 8 }, (_, i) => ({
+      ...trigger,
+      id: i + 1,
+      signature: `css|button.kind-${i}|`,
+    }));
+    const other = fakeRun(spent(), []);
+    await checkHoverContent(other.run, discovered(kinds));
+    expect(other.reports).toEqual(['cap', 'cap', 'cap', 'time-budget']);
+  });
+});
+
+describe('HoverMemory (#211)', () => {
+  const ctx = (state: string, url = 'https://a.test/') =>
+    ({ url, state, viewport: { name: 'desktop' } }) as unknown as PageContext;
+
+  it('hands the components a page tested in its default state to its other states only', () => {
+    const memory = new HoverMemory();
+    expect(memory.testedInDefault(ctx('menu'))).toBeUndefined();
+    memory.record(ctx('default'), ['css|button.help|']);
+    memory.record(ctx('menu'), ['ignored']);
+    expect([...(memory.testedInDefault(ctx('menu')) ?? [])]).toEqual(['css|button.help|']);
+    expect(memory.testedInDefault(ctx('default'))).toBeUndefined();
+    expect(memory.testedInDefault(ctx('menu', 'https://b.test/'))).toBeUndefined();
+  });
+
+  it('keeps the most recent pages only', () => {
+    const memory = new HoverMemory(1);
+    memory.record(ctx('default'), ['a']);
+    memory.record(ctx('default', 'https://b.test/'), ['b']);
+    expect(memory.testedInDefault(ctx('menu'))).toBeUndefined();
+    expect([...(memory.testedInDefault(ctx('menu', 'https://b.test/')) ?? [])]).toEqual(['b']);
+  });
+
+  it('skips a component in another state once the default state tested it', async () => {
+    const memory = new HoverMemory();
+    memory.record(ctx('default'), [trigger.signature]);
+    // No page.evaluate answers: testing the trigger again would throw.
+    const { run, reports } = fakeRun(Date.now() + 60_000, [], 'menu');
+    await checkHoverContent(run, discovered([trigger]), memory);
+    expect(reports).toEqual([]);
+    expect(run.findings).toEqual([]);
   });
 });

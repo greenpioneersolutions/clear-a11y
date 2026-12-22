@@ -5,6 +5,8 @@ describe('parseVisualConfig', () => {
     const c = parseVisualConfig({});
     expect(c.reflow).toBe(true);
     expect(c.maxHoverTriggers).toBe(6);
+    // Moved forward on the page's controlled clock, not waited for (#211).
+    expect(c.hoverPersistMs).toBe(10_000);
     expect(c.targetSizeEquivalent).toEqual([]);
     expect(c.targetSizeNarrow).toBe(false);
   });

@@ -2,6 +2,7 @@ import type { RuleMeta } from '@clear-a11y/core';
 import {
   announcesTrigger,
   heardAnnouncements,
+  inControlDescription,
   isReadableText,
   looksLikeStatusText,
   messageAnnounced,
@@ -38,7 +39,10 @@ export interface SilentMessage extends ChangedElement {
 }
 
 export interface StatusMessageInput {
-  report: Pick<ProbeReport, 'announcements' | 'changedText' | 'shown' | 'nativeSubmit'>;
+  report: Pick<
+    ProbeReport,
+    'announcements' | 'changedText' | 'shown' | 'nativeSubmit' | 'descriptions'
+  >;
   /**
    * The button is a disclosure (a second press undid the first) or declares its own state
    * (aria-expanded, aria-controls): content it reveals is not a status message.
@@ -73,8 +77,9 @@ const vanishedMessage = (c: ChangedElement): boolean =>
 
 /**
  * Pure analysis for at/status-message-not-announced. Candidates are the silent messages
- * (visible, short, no controls, outside live regions, not focused), plus messages that vanished
- * before the probe ended. Each is matched with what a screen reader heard (`messageAnnounced`):
+ * (visible, short, no controls, outside live regions, not focused, not the acted-on or focused
+ * control's own description: `inControlDescription`), plus messages that vanished before the
+ * probe ended. Each is matched with what a screen reader heard (`messageAnnounced`):
  *
  * - If any candidate was announced, or something heard speaks about the control acted on
  *   (`announcesTrigger`), the action's feedback reached the user: nothing is reported (other
@@ -102,6 +107,10 @@ export function detectStatusMessageNotAnnounced(input: StatusMessageInput): Sile
     ...gone.map((c) => ({ c, vanished: true })),
   ];
   if (input.fieldTrigger) candidates = candidates.filter(({ c }) => looksLikeStatusText(c.text));
+  // The control's own description (a hint shown while its button has focus) is read with the
+  // control, so it counts as announced. It isn't the action's feedback, so it is dropped here and
+  // doesn't stand for the other messages.
+  candidates = candidates.filter(({ c }) => !inControlDescription(c.text, report.descriptions));
   if (!candidates.length) return [];
 
   const heard = heardAnnouncements(report.announcements);

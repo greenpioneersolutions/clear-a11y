@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: field names that start with the visible label</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      input, button { font: inherit; padding: 6px 10px; max-width: 100%; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Find a recipe</h1>
+      <form role="search" action="#">
+        <!-- Correct pattern: the <label> names the field and there is no aria-label, so saying
+             "click Search recipes" reaches it. -->
+        <label for="recipe-q">Search recipes</label>
+        <input id="recipe-q" type="search" name="q" />
+        <button type="submit">Search</button>
+      </form>
+      <form action="#">
+        <!-- Correct pattern: the aria-label starts with the visible <label> text and adds a hint,
+             so "click Servings" still reaches the field (2.5.3). -->
+        <label for="servings">Servings</label>
+        <input id="servings" type="number" name="servings" min="1" max="12" value="4" aria-label="Servings, 1 to 12" />
+        <button type="submit">Update</button>
+      </form>
+    </main>
+  </body>
+</html>

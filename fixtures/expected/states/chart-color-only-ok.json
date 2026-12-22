@@ -1,0 +1,6 @@
+{
+  "page": "states/chart-color-only-ok.html",
+  "title": "Shop report: chart series told apart by more than colour",
+  "correctPattern": true,
+  "issues": []
+}

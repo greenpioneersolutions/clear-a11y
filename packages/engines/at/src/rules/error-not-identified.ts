@@ -65,10 +65,51 @@ export function isGreen(color: string): boolean {
 }
 
 /**
+ * True for a green (`isGreen`) or a pale green tint too light for it: green the largest channel,
+ * at least 8 above the smallest, hue 75° to 165°, pale (lightness 0.85 or more) and nearly
+ * opaque. Success backgrounds such as
+ * Tailwind's green-50 (rgb(240, 253, 244), channels 13 apart) are tints like that. Only used to
+ * recognise a success look, never to report one. The same test as engine-states' `isGreenTint`
+ * (engines can't import each other; a candidate to move to `core`).
+ */
+export function isGreenTint(color: string): boolean {
+  const c = parseRgb(color);
+  if (!c) return false;
+  if (rgbaColorFamily(c) === 'green') return true;
+  if (c.a < 0.3) return false;
+  const max = Math.max(c.r, c.g, c.b);
+  const min = Math.min(c.r, c.g, c.b);
+  const chroma = max - min;
+  // Pale (lightness 0.85 or more): a mid sage grey is not a success tint.
+  if (max !== c.g || chroma < 8 || (max + min) / 2 / 255 < 0.85) return false;
+  const hue = 60 * ((c.b - c.r) / chroma) + 120;
+  return hue >= 75 && hue <= 165;
+}
+
+/**
+ * Pure: the text alternatives (an image's alt, an icon's aria-label) that are on the page after
+ * the submit and weren't before, with letters or digits in them. A tick image with alt "Saved" put
+ * in a status region is text for people who use a screen reader, and a visible icon for everyone
+ * else: the field's change is explained, so it is not an error shown only by styling.
+ */
+export function newTextAlternatives(before: readonly string[], after: readonly string[]): string[] {
+  const seen = new Set(before.map((t) => t.trim().toLowerCase()));
+  const out: string[] = [];
+  for (const t of after) {
+    const key = t.trim().toLowerCase();
+    if (!key || seen.has(key) || !/[\p{L}\p{N}]/u.test(key)) continue;
+    seen.add(key);
+    out.push(t.trim());
+  }
+  return out;
+}
+
+/**
  * Compares two style signatures from the form probe (`border-top colour | border-bottom colour |
  * border-top width | background | box-shadow`). True when the border width is unchanged and every
- * part that changed now shows only green colours: the field was marked as accepted, not as wrong.
- * Any other change (a red, a grey, a removed shadow, a thicker border) is not a green-only change.
+ * part that changed now shows only green colours or pale green tints (`isGreenTint`): the field
+ * was marked as accepted, not as wrong. Any other change (a red, a grey, a removed shadow, a
+ * thicker border) is not a green-only change.
  */
 export function turnedGreenOnly(before: string, after: string): boolean {
   const b = before.split('|');
@@ -79,7 +120,7 @@ export function turnedGreenOnly(before: string, after: string): boolean {
     changed.length > 0 &&
     changed.every((part) => {
       const colors = part.match(/rgba?\([^)]*\)/g) ?? [];
-      return colors.length > 0 && colors.every(isGreen);
+      return colors.length > 0 && colors.every(isGreenTint);
     })
   );
 }

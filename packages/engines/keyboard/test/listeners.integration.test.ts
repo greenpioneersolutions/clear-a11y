@@ -73,3 +73,56 @@ describe('collectClickCandidates (keyboard.maxClickCandidates)', () => {
     expect(truncated).toBe(true);
   });
 });
+
+describe('collectClickCandidates with delegation (#193)', () => {
+  it('finds the elements a document click handler and a list double-click handler react to', async () => {
+    const { page } = await harness.open('blank.html');
+    await page.evaluate(() => {
+      const main = document.createElement('main');
+      main.innerHTML = `
+        <div id="card-a" class="card">Alpine cabin</div>
+        <div id="card-b" class="card">Beach house</div>
+        <p id="note">Prices include cleaning.</p>
+        <ul id="list"><li><span id="item-1" class="item">Pick up oat milk</span></li></ul>
+        <div id="cell" ondblclick="void 0">Total</div>`;
+      document.body.append(main);
+      document.addEventListener('click', (event) => {
+        const card = (event.target as Element).closest('.card');
+        if (card) card.classList.toggle('open');
+      });
+      document.getElementById('list')?.addEventListener('dblclick', (event) => {
+        const item = (event.target as Element).closest('.item');
+        if (item) item.classList.add('editing');
+      });
+    });
+    await ensureHelpers(page);
+    const read = await collectClickCandidates(page, 50, { delegation: true });
+    const delegated = read.candidates.filter((c) => c.delegated).map((c) => c.selector);
+    expect(delegated).toEqual(['#card-a', '#card-b']);
+    expect(read.candidates.find((c) => c.selector === '#card-a')?.delegatedSelector).toBe('.card');
+    expect(read.candidates.some((c) => c.selector === '#note')).toBe(false);
+    const doubles = read.doubleClick?.map((d) => [d.selector, d.delegatedSelector]) ?? [];
+    expect(doubles).toHaveLength(2);
+    expect(doubles).toEqual(
+      expect.arrayContaining([
+        ['#item-1', '.item'],
+        ['#cell', ''],
+      ]),
+    );
+    expect(read.delegationFailed).toBeUndefined();
+  });
+
+  it('reads no delegation without the option', async () => {
+    const { page } = await harness.open('blank.html');
+    await page.evaluate(() => {
+      document.body.innerHTML = '<div id="card" class="card">Alpine cabin</div>';
+      document.addEventListener('click', (event) => {
+        (event.target as Element).closest('.card')?.classList.toggle('open');
+      });
+    });
+    await ensureHelpers(page);
+    const read = await collectClickCandidates(page, 50);
+    expect(read.candidates).toEqual([]);
+    expect(read.doubleClick).toBeUndefined();
+  });
+});

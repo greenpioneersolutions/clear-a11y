@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/context-change-on-focus-route.html",
+  "title": "Dashboard: tabbing onto Reports changes the route",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/context-change-on-focus-route#1",
+      "wcag": ["3.2.1"],
+      "selector": "#reports-link",
+      "layer": "keyboard",
+      "description": "The Reports link changes the app's route (pushState to ?view=reports) and redraws the view as soon as it receives keyboard focus.",
+      "ruleId": "keyboard/context-change-on-focus"
+    }
+  ]
+}

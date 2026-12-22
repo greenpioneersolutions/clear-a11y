@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Harbour Web Studio: CSS fly-out menu with a gap and no Escape</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      header { padding: 8px 16px; border-bottom: 1px solid #595959; }
+      .menu { display: flex; gap: 24px; list-style: none; margin: 0; padding: 0; }
+      .menu > li { position: relative; }
+      .menu a { display: inline-block; padding: 8px 4px; color: #1a5fb4; }
+      .menu > li > ul {
+        display: none;
+        position: absolute;
+        top: calc(100% + 8px);
+        left: 0;
+        z-index: 10;
+        min-width: 200px;
+        margin: 0;
+        padding: 4px 0;
+        list-style: none;
+        background: #ffffff;
+        border: 1px solid #595959;
+      }
+      .menu > li:hover > ul,
+      .menu > li:focus-within > ul { display: block; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Seeded barriers (1.4.13), the usual CSS-only fly-out: the submenu opens on :hover and
+         :focus-within, 8px below its item. Crossing the gap leaves the item, so the submenu closes
+         before the pointer reaches it, and nothing closes it while it covers the page text except
+         moving the pointer or focus away (no Escape). Links stay reachable with Tab. -->
+    <header>
+      <nav aria-label="Main">
+        <ul class="menu">
+          <li id="nav-services">
+            <a href="/services/">Services</a>
+            <ul id="sub-services">
+              <li><a href="/services/web-design/">Web design</a></li>
+              <li><a href="/services/hosting/">Hosting</a></li>
+              <li><a href="/services/support/">Support plans</a></li>
+            </ul>
+          </li>
+          <li><a href="/about/">About</a></li>
+          <li><a href="/contact/">Contact</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Websites for small harbours and marinas</h1>
+      <p>We design, host and look after websites for boat clubs, chandlers and marinas, from a single page to a full booking system.</p>
+      <p>Every site is tested with a keyboard, a screen reader and a screen magnifier before launch.</p>
+    </main>
+  </body>
+</html>

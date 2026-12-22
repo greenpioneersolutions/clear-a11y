@@ -1,0 +1,137 @@
+{
+  "repo": "context-images-sample",
+  "title": "Controls whose change or focus handlers load a page, open a window or submit a form, and images that may show text, in React, Vue and Angular apps",
+  "correctFiles": [
+    "apps/react-store/src/components/StoreJumpOk.tsx",
+    "apps/react-store/src/components/StockFilterOk.tsx",
+    "apps/react-store/src/components/HelpLinkOk.tsx",
+    "apps/react-store/src/components/PromoNavOk.tsx",
+    "apps/vue-store/src/components/SortJumpOk.vue",
+    "apps/vue-store/src/components/SaleHeadingOk.vue",
+    "apps/angular-store/src/app/store-jump-ok/store-jump-ok.component.html",
+    "apps/angular-store/src/app/store-jump-ok/store-jump-ok.component.ts"
+  ],
+  "issues": [
+    {
+      "id": "context-images-sample#store-jump-menu",
+      "file": "apps/react-store/src/components/StoreJump.tsx",
+      "line": 12,
+      "rule": "context-change/on-input",
+      "wcag": [
+        "3.2.2"
+      ],
+      "layer": "repo",
+      "description": "Choosing a store in the select calls navigate() through goToStore, so the store page loads as soon as the value changes, with no Go button and no warning."
+    },
+    {
+      "id": "context-images-sample#stock-checkbox-submits",
+      "file": "apps/react-store/src/components/StockFilter.tsx",
+      "line": 6,
+      "rule": "context-change/on-input",
+      "wcag": [
+        "3.2.2"
+      ],
+      "layer": "repo",
+      "description": "Ticking \"Only show items in stock\" submits the filter form (event.target.form.submit()), which reloads the page."
+    },
+    {
+      "id": "context-images-sample#help-link-window-on-focus",
+      "file": "apps/react-store/src/components/HelpLink.tsx",
+      "line": 9,
+      "rule": "context-change/on-focus",
+      "wcag": [
+        "3.2.1"
+      ],
+      "layer": "repo",
+      "description": "Tabbing onto \"Read the size guide\" calls window.open() through openSizeGuide, opening a new window on focus."
+    },
+    {
+      "id": "context-images-sample#nav-image-link",
+      "file": "apps/react-store/src/components/PromoNav.tsx",
+      "line": 6,
+      "rule": "images-of-text/image-of-text",
+      "wcag": [
+        "1.4.5"
+      ],
+      "layer": "repo",
+      "description": "The \"Boots\" navigation link is a picture of the word (nav_boots.gif) and nothing else."
+    },
+    {
+      "id": "context-images-sample#subscribe-image-button",
+      "file": "apps/react-store/src/components/PromoNav.tsx",
+      "line": 10,
+      "rule": "images-of-text/image-of-text",
+      "wcag": [
+        "1.4.5"
+      ],
+      "layer": "repo",
+      "description": "The Subscribe button shows only a picture of its label (btn-subscribe.png)."
+    },
+    {
+      "id": "context-images-sample#promo-svg-text",
+      "file": "apps/react-store/src/components/PromoNav.tsx",
+      "line": 13,
+      "rule": "images-of-text/image-of-text",
+      "wcag": [
+        "1.4.5"
+      ],
+      "layer": "repo",
+      "description": "The promotion is public/img/promo-free-returns.svg, an SVG that draws \"Free returns, always\" in <text>."
+    },
+    {
+      "id": "context-images-sample#vue-category-jump-menu",
+      "file": "apps/vue-store/src/components/SortJump.vue",
+      "line": 4,
+      "rule": "context-change/on-input",
+      "wcag": [
+        "3.2.2"
+      ],
+      "layer": "repo",
+      "description": "Choosing a category calls this.$router.push() in the openCategory method, so its page loads as soon as the value changes."
+    },
+    {
+      "id": "context-images-sample#vue-heading-image",
+      "file": "apps/vue-store/src/components/SaleHeading.vue",
+      "line": 4,
+      "rule": "images-of-text/image-of-text",
+      "wcag": [
+        "1.4.5"
+      ],
+      "layer": "repo",
+      "description": "The \"New arrivals\" heading is only a picture of the words (heading-new-arrivals.png)."
+    },
+    {
+      "id": "context-images-sample#vue-sale-banner-svg",
+      "file": "apps/vue-store/src/components/SaleHeading.vue",
+      "line": 5,
+      "rule": "images-of-text/image-of-text",
+      "wcag": [
+        "1.4.5"
+      ],
+      "layer": "repo",
+      "description": "The sale banner is an imported SVG (sale-banner.svg) that draws \"Winter sale: 30% off\" in <text>, marked as decoration with alt=\"\"."
+    },
+    {
+      "id": "context-images-sample#angular-store-jump-menu",
+      "file": "apps/angular-store/src/app/store-jump/store-jump.component.html",
+      "line": 2,
+      "rule": "context-change/on-input",
+      "wcag": [
+        "3.2.2"
+      ],
+      "layer": "repo",
+      "description": "Choosing a store in the Angular select runs (change)=\"goToStore(…)\", whose method calls this.router.navigate(), so the store page loads as soon as the value changes."
+    },
+    {
+      "id": "context-images-sample#angular-help-window-on-focus",
+      "file": "apps/angular-store/src/app/size-help/size-help.component.ts",
+      "line": 8,
+      "rule": "context-change/on-focus",
+      "wcag": [
+        "3.2.1"
+      ],
+      "layer": "repo",
+      "description": "Tabbing onto \"Read the size guide\" runs (focus)=\"openSizeGuide()\" in the inline template, which calls window.open() and opens a new window on focus."
+    }
+  ]
+}

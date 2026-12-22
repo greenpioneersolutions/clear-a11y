@@ -2,7 +2,9 @@ import {
   evaluateMenubar,
   evaluateMenuButton,
   menuKeyboardRule,
+  staleCheck,
   type MenuButtonObservation,
+  type MenuCheckPress,
   type MenuOpenResult,
 } from './menu-keyboard.js';
 
@@ -101,6 +103,78 @@ describe('widgets/menu-keyboard', () => {
         escape: null,
       }),
     ).toEqual([]);
+  });
+
+  describe('menuitemcheckbox and menuitemradio', () => {
+    const press = (
+      after: Array<[string | null, string]>,
+      before: Array<[string | null, string]> = [
+        ['false', 'a'],
+        ['false', 'a'],
+      ],
+    ): MenuCheckPress => ({
+      item: '#grid',
+      key: 'Space',
+      before: before.map(([checked, look], i) => ({
+        selector: i ? '#rulers' : '#grid',
+        checked,
+        look,
+      })),
+      after: after.map(([checked, look], i) => ({
+        selector: i ? '#rulers' : '#grid',
+        checked,
+        look,
+      })),
+    });
+
+    it('flags a check mark that changes while aria-checked stays the same', () => {
+      const check = press([
+        ['false', 'a on'],
+        ['false', 'a'],
+      ]);
+      const problems = evaluateMenuButton({ ...good, check });
+      expect(problems).toMatchObject([{ tier: 'violation', wcag: ['4.1.2'], selector: '#grid' }]);
+      expect(problems[0]?.message).toContain('aria-checked stays "false"');
+    });
+
+    it('flags a radio mark that moves while aria-checked stays on the old item', () => {
+      const check = press(
+        [
+          ['false', 'a on'],
+          ['true', 'a'],
+        ],
+        [
+          ['false', 'a'],
+          ['true', 'a on'],
+        ],
+      );
+      expect(staleCheck(check)).toEqual({ item: '#grid', key: 'Space', checked: 'false' });
+    });
+
+    it('accepts aria-checked that changes with the mark', () => {
+      const check = press([
+        ['true', 'a on'],
+        ['false', 'a'],
+      ]);
+      expect(evaluateMenuButton({ ...good, check })).toEqual([]);
+    });
+
+    it('accepts a mark drawn from aria-checked, where only the attribute changes', () => {
+      expect(
+        staleCheck(
+          press([
+            ['true', 'a'],
+            ['false', 'a'],
+          ]),
+        ),
+      ).toBeNull();
+    });
+
+    it('stays quiet when the items changed between reads, or there was no press', () => {
+      expect(staleCheck(press([['false', 'a on']]))).toBeNull();
+      expect(staleCheck(null)).toBeNull();
+      expect(staleCheck(undefined)).toBeNull();
+    });
   });
 
   describe('menubar', () => {

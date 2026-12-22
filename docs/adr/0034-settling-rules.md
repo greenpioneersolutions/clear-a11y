@@ -1,7 +1,7 @@
 # ADR 0034: A rule that measures a criterion's exceptions settles its overlap group
 
-- Status: Proposed
-- Date: 2026-12-20
+- Status: Accepted (accepted by the maintainer on 2026-12-21)
+- Date: 2026-12-21
 
 ## Context
 

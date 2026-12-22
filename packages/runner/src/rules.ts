@@ -10,6 +10,8 @@ import { rules as voiceRules } from '@clear-a11y/engine-voice';
 import { rules as pdfRules } from '@clear-a11y/engine-pdf';
 import { rules as nativeRules } from '@clear-a11y/engine-native';
 import { pageTitleSiteRules } from './page-titles.js';
+import { incomingLinkTitleRules } from './incoming-link-titles.js';
+import { tabWalkZoomRules } from './tab-walk-zoom.js';
 
 /**
  * Rule metadata from every registered engine, sorted by id. Reporters take this as input (they
@@ -19,11 +21,15 @@ export function allRules(): RuleMeta[] {
   return [
     ...staticRules,
     ...keyboardRules,
+    // The Tab walk at 320 CSS px and at 200% text: the runner's step, run when engine-keyboard
+    // and engine-visual run (#197, #198).
+    ...tabWalkZoomRules,
     ...statesRules,
     ...visualRules,
     ...atRules,
     // Title rules that compare pages: the runner's site pass, run when engine-at runs (#203).
     ...pageTitleSiteRules,
+    ...incomingLinkTitleRules,
     ...widgetsRules,
     ...voiceRules,
     ...pdfRules,

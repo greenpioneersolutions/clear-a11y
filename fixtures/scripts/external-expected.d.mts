@@ -9,6 +9,13 @@ export declare function parseBadReport(
 export declare function actScope(testcase: {
   ruleAccessibilityRequirements?: Record<string, { forConformance?: boolean }> | null;
 }): string[];
+/** Input aspects that mean a person must read for meaning, listen or watch (#187). */
+export declare const JUDGMENT_ASPECTS: Set<string>;
+/** The group ("objective" or "subjective") of an ACT rule from rule-groups.json; throws when it is inconsistent. */
+export declare function actGroup(
+  ruleId: string,
+  groups: Record<string, { group: string; inputAspects?: string[]; override?: string }>,
+): string;
 export declare const EXTERNAL_BUILDERS: Record<string, () => unknown>;
 /** Every external suite, keyed by source id, as the JSON text it should have on disk. */
 export declare function buildExternalExpected(): Record<string, string>;

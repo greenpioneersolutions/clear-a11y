@@ -51,7 +51,7 @@ beforeAll(async () => {
 afterAll(() => server.close());
 
 describe('@clear-a11y/playwright in a real Playwright run (integration)', () => {
-  it('runs the sample suite: fixture, matcher, auto scans, tiers, baseline and the reporter', async () => {
+  it('runs the sample suite: fixture, matchers, auto scans, status checks, tiers, baseline and the reporter', async () => {
     const seed = await runSuite('seed', ['--grep', '@seed']);
     expect(seed.status, seed.stdout + seed.stderr).toBe(0);
     const baseline = join(out, 'baseline.json');
@@ -64,7 +64,7 @@ describe('@clear-a11y/playwright in a real Playwright run (integration)', () => 
       suites: JsonSuite[];
     };
     const byTitle = statuses(results.suites);
-    expect(Object.keys(byTitle)).toHaveLength(13);
+    expect(Object.keys(byTitle)).toHaveLength(17);
     expect(Object.values(byTitle).every((s) => s === 'expected')).toBe(true);
 
     // The reporter merged every test's scans into one report in each format.
@@ -93,7 +93,20 @@ describe('@clear-a11y/playwright in a real Playwright run (integration)', () => 
         'keyboard/focus-order-backward',
         // A client-side route change that kept the title, from the steps the fixture recorded.
         'at/page-title-route-unchanged',
+        // A save confirmation shown without an announcement, from a status check around a click.
+        'at/status-message-not-announced',
       ]),
+    );
+    // Links the fixture read on each page, compared with titles across tests by the reporter.
+    const unlike = report.findings.filter(
+      (f) =>
+        f.ruleId === 'at/page-title-unlike-links' &&
+        f.page.url === server.url('at/page-title-unlike-links/returns.html'),
+    );
+    expect(unlike).toHaveLength(1);
+    expect(unlike[0]?.tier).toBe('needs-review');
+    expect(JSON.stringify(unlike[0]?.evidence.data?.['incomingLinks'])).toContain(
+      'Returns and refunds',
     );
     expect(run.stdout).toMatch(
       /Clear A11Y: \d+ findings? \(.*already in the baseline\) on \d+ pages?/,

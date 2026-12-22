@@ -10,11 +10,17 @@ import axe from 'axe-core';
 import type { AxeResults, RunOptions } from 'axe-core';
 import { AXE_TAGS, ENGINE_NAME, mapAxeResults } from './map-axe.js';
 import {
+  collectLabelContexts,
   collectLabelPieces,
   labelMismatchSelectors,
   refineLabelMismatches,
 } from './label-mismatch.js';
-import { collectFrames, frameTitleUniqueSelectors, refineFrameFindings } from './frames.js';
+import {
+  collectFrames,
+  frameNameMismatchFindings,
+  frameTitleUniqueSelectors,
+  refineFrameFindings,
+} from './frames.js';
 import { collectMetaViewports, metaViewportFindings } from './meta-viewport.js';
 import { applySharedSelectors, collectSharedSelectors } from './shared-selectors.js';
 import {
@@ -25,6 +31,12 @@ import {
   settleControlsQuestions,
   settlePopupOverlaps,
 } from './popup-questions.js';
+import { collectSvgTexts, settleSvgTextQuestions, svgTextQuestionSelectors } from './svg-text.js';
+import {
+  collectListboxSelects,
+  listboxSelectQuestionSelectors,
+  settleListboxSelectQuestions,
+} from './listbox-select.js';
 
 export { ENGINE_NAME };
 
@@ -64,14 +76,20 @@ async function withRenderedLabels(page: Page, findings: Finding[]): Promise<Find
   await ensureHelpers(page);
   const pieces = await page.evaluate(collectLabelPieces, selectors).catch(() => undefined);
   if (!pieces) return findings;
-  return refineLabelMismatches(findings, new Map(selectors.map((s, i) => [s, pieces[i] ?? null])));
+  const contexts = await page.evaluate(collectLabelContexts, selectors).catch(() => undefined);
+  return refineLabelMismatches(
+    findings,
+    new Map(selectors.map((s, i) => [s, pieces[i] ?? null])),
+    contexts ? new Map(selectors.map((s, i) => [s, contexts[i] ?? null])) : undefined,
+  );
 }
 
 /**
  * Settles frames that share a name from what they load (ACT 4b1c6c): drops axe-core's
  * `frame-title-unique` question when they show the same content, and reports
- * `static/frame-same-name-different-content` when they don't. Pages with fewer than two frames
- * are left alone.
+ * `static/frame-same-name-different-content` when they don't (pages with two frames or more).
+ * Then asks about each frame whose name shares no word with the page in it
+ * (`static/frame-name-mismatch`).
  */
 async function withFrameChecks(
   page: Page,
@@ -81,15 +99,19 @@ async function withFrameChecks(
   const selectors = frameTitleUniqueSelectors(findings);
   await ensureHelpers(page);
   const read = await page.evaluate(collectFrames, selectors).catch(() => undefined);
-  if (!read || read.frames.length < 2) return findings;
-  return refineFrameFindings(
-    findings,
-    {
-      frames: read.frames,
-      targets: new Map(selectors.map((s, i) => [s, read.targets[i] ?? null])),
-    },
-    ref,
-  );
+  if (!read || !read.frames.length) return findings;
+  const refined =
+    read.frames.length < 2
+      ? findings
+      : refineFrameFindings(
+          findings,
+          {
+            frames: read.frames,
+            targets: new Map(selectors.map((s, i) => [s, read.targets[i] ?? null])),
+          },
+          ref,
+        );
+  return [...refined, ...frameNameMismatchFindings(read.frames, ref)];
 }
 
 /**
@@ -124,6 +146,40 @@ async function withPopupQuestions(
       out = settleControlsQuestions(out, new Map(controls.map((s, i) => [s, reads[i] ?? null])));
   }
   return out;
+}
+
+/**
+ * Settles axe's contrast questions about SVG text (#188): axe can't see behind text in an
+ * `<svg>`, so it asks. When a solid colour is drawn behind the text and nothing else lies across
+ * it, the contrast is measured from computed styles: text that meets 1.4.3 is dropped, and text
+ * under the threshold keeps its question with the measurement. When the page can't be read, the
+ * questions stay.
+ */
+async function withSvgText(page: Page, findings: Finding[]): Promise<Finding[]> {
+  const selectors = svgTextQuestionSelectors(findings);
+  if (!selectors.length) return findings;
+  await ensureHelpers(page);
+  const reads = await page.evaluate(collectSvgTexts, selectors).catch(() => undefined);
+  if (!reads) return findings;
+  return settleSvgTextQuestions(findings, new Map(selectors.map((s, i) => [s, reads[i] ?? null])));
+}
+
+/**
+ * Settles axe's contrast questions about list-box selects (`<select multiple>`, `size` above 1):
+ * the options lie over the select, so axe can't see behind it and asks on every page. The
+ * options' computed colours are measured instead (#231). When the page can't be read, the
+ * questions stay.
+ */
+async function withListboxSelects(page: Page, findings: Finding[]): Promise<Finding[]> {
+  const selectors = listboxSelectQuestionSelectors(findings);
+  if (!selectors.length) return findings;
+  await ensureHelpers(page);
+  const reads = await page.evaluate(collectListboxSelects, selectors).catch(() => undefined);
+  if (!reads) return findings;
+  return settleListboxSelectQuestions(
+    findings,
+    new Map(selectors.map((s, i) => [s, reads[i] ?? null])),
+  );
 }
 
 /**
@@ -168,11 +224,12 @@ export function createStaticEngine(): Engine {
         ),
         page,
       );
-      const findings = await withPopupQuestions(
+      const findings = await withListboxSelects(
         ctx.page,
-        framed,
-        ctx.state,
-        ctx.stateMeta?.triggerSelector,
+        await withSvgText(
+          ctx.page,
+          await withPopupQuestions(ctx.page, framed, ctx.state, ctx.stateMeta?.triggerSelector),
+        ),
       );
       // Our own checks for what axe misses (static/meta-viewport-zoom-blocked).
       await ensureHelpers(ctx.page);

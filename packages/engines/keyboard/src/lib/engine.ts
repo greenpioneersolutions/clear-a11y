@@ -14,12 +14,27 @@ import {
   type RuleMeta,
   type Tier,
 } from '@clear-a11y/core';
-import { classifyClickCandidate, clickNotFocusableRule } from '../rules/click-not-focusable.js';
+import {
+  classifyClickCandidate,
+  clickNotFocusableRule,
+  needsClickProbe,
+} from '../rules/click-not-focusable.js';
+import {
+  classifyDoubleClick,
+  doubleClickMessage,
+  doubleClickOnlyRule,
+} from '../rules/double-click-only.js';
+import { hoverOnlyContentRule } from '../rules/hover-only-content.js';
 import {
   contextChangeOnFocusRule,
   describeContextChange,
   detectContextChangeOnFocus,
+  detectSettledChange,
+  lateCandidates,
+  pickPerTrigger,
+  settledKinds,
   type FocusContextChange,
+  type SettledKind,
 } from '../rules/context-change-on-focus.js';
 import {
   detectEscapeDoesNotClose,
@@ -30,6 +45,16 @@ import {
 } from '../rules/escape-does-not-close.js';
 import { detectFocusNotReturned, focusNotReturnedRule } from '../rules/focus-not-returned.js';
 import {
+  droppedIndicator,
+  FORCED_COLORS_QUESTION,
+  focusNotVisibleForcedColorsRule,
+  forcedColorsTier,
+  ForcedColorsBudget,
+  type IndicatorCss,
+} from '../rules/focus-not-visible-forced-colors.js';
+import {
+  COMPOSITE_FOCUS_QUESTION,
+  compositeFocusTier,
   focusNotVisibleRule,
   focusNotVisibleTier,
   FRAME_FOCUS_QUESTION,
@@ -40,8 +65,23 @@ import {
   userCanRevealByEscape,
 } from '../rules/focus-obscured.js';
 import { detectFocusInvisibleRun, focusInvisibleRunRule } from '../rules/focus-invisible-run.js';
-import { detectFocusOrderBackward, focusOrderBackwardRule } from '../rules/focus-order-backward.js';
+import {
+  classifyColumnRevisit,
+  describeOrderCause,
+  detectColumnRevisits,
+  detectFocusOrderBackward,
+  focusOrderBackwardRule,
+  pickOrderCause,
+} from '../rules/focus-order-backward.js';
+import {
+  detectFocusOrderOpenedContent,
+  focusOrderOpenedContentRule,
+  isOpenedContentKind,
+  MAX_REACH_PRESSES,
+  stopsUntilContent,
+} from '../rules/focus-order-opened-content.js';
 import { detectFocusRemoved, focusRemovedRule } from '../rules/focus-removed.js';
+import { windowOpenedOnLoadRule } from '../rules/window-opened-on-load.js';
 import {
   detectIframeExcluded,
   iframeExcludedFromTabOrderRule,
@@ -92,12 +132,35 @@ import {
   type TabPresses,
 } from '../rules/skip-link-missing.js';
 import { isContentSkip, pointsAtContent } from '../rules/skip-phrases.js';
-import { startContextWatch, type ContextWatch } from './context-watch.js';
-import { collectClickCandidates } from './listeners.js';
+import { compositeMove } from './composite.js';
+import { SETTLE_MS, startContextWatch, type ContextWatch } from './context-watch.js';
+import { FocusStyleReader } from './css-sources.js';
+import { focusPanels } from './focus-evidence.js';
+import {
+  FocusStyleSampler,
+  focusStyleKey,
+  outlineRemovedBy,
+  type FocusStyleRule,
+  type UnmeasuredStops,
+} from './focus-style.js';
+import { checkWindowsOnLoad } from './load-windows.js';
+import { sameRow } from './geometry.js';
+import { checkHoverOnlyContent } from './hover-content.js';
+import { checkTitleOnlyContent } from './title-content.js';
+import {
+  collectClickCandidates,
+  type ClickCandidateInfo,
+  type DoubleClickTargetInfo,
+} from './listeners.js';
 import { parseKeyboardOptions, type KeyboardOptions } from './options.js';
+import { openedContent, reachSteps } from './opened-content.js';
 import { closeOverlay, containSteps, findOverlay, isOpen, type OverlayInfo } from './overlay.js';
 import { probeOverlays, restoreStorage, saveStorage, type SavedStorage } from './overlay-probe.js';
+import { describeChange } from './page-change.js';
+import { probePointerActions } from './pointer-probe.js';
+import { checkScrollRegions } from './scroll-regions.js';
 import {
+  compositeFacts,
   countTabbable,
   describeActive,
   focusInView,
@@ -114,9 +177,11 @@ import {
   headingAfter,
   landingIndex,
   leadingStopFacts,
+  columnRevisitFacts,
   linkInfo,
   listTabbable,
   nextFrames,
+  orderCauseFacts,
   pageStructure,
   locationState,
   refocus,
@@ -125,10 +190,19 @@ import {
   skipTargetExists,
   visibleText,
 } from './page-scripts.js';
-import { measureFocusIndicator, preparePage, type FocusMeasure } from './screenshot.js';
+import { encodePng } from './png.js';
+import {
+  measureCompositeMove,
+  measureFocusIndicator,
+  measureForcedColors,
+  preparePage,
+  type CompositeMeasure,
+  type FocusMeasure,
+} from './screenshot.js';
 import { detectCycle, isStrictSubset } from './trap.js';
 import {
   escapesSet,
+  invisibleFocusStop,
   toFocusStop,
   walkFocus,
   type HiddenReason,
@@ -321,6 +395,7 @@ export function createKeyboardEngine(): Engine {
 }
 
 async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
+  const started = Date.now();
   const options = parseKeyboardOptions(ctx.config.keyboard);
   const { page } = ctx;
   const out = new Findings(
@@ -331,6 +406,21 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   await preparePage(page);
 
   const meta = ctx.stateMeta;
+  // F85 (#196): content a control opened should come next in the Tab order. Runs first, on the
+  // state as it opened; when its presses moved far or closed the content, the state is opened
+  // again for the other checks.
+  if (isOpenedContentKind(meta?.kind) && meta?.triggerSelector) {
+    const disturbed = await checkOpenedContent(ctx, meta.triggerSelector, out).catch(
+      (err: unknown) => {
+        ctx.log.debug('opened content check failed', { error: String(err) });
+        return true;
+      },
+    );
+    if (disturbed && meta.replay && !(await replayState(ctx))) {
+      ctx.reportIncomplete?.('incomplete');
+      return out.list;
+    }
+  }
   const overlayState = isOverlayKind(meta?.kind);
   let overlaySelector: string | null = null;
   if (overlayState) {
@@ -345,6 +435,24 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   }
 
   const measures = new Map<number, FocusMeasure>();
+  // Focus style groups (#192 item 4): one or two stops of each style first, one finding per style.
+  const styles: FocusStyles = {
+    keys: new Map(),
+    rules: new Map(),
+    sampler: new FocusStyleSampler(options.focusVisibleMaxStops),
+  };
+  const styleReader = new FocusStyleReader(page);
+  // Forced colors (#192): one stop per focus style whose indicator is a box shadow or a
+  // background, measured again with `forced-colors: active` emulated.
+  const forcedBudget =
+    options.focusVisibleForcedColorsMaxStops > 0
+      ? new ForcedColorsBudget(options.focusVisibleForcedColorsMaxStops)
+      : null;
+  let forcedUnsupported = false;
+  const forced: { stop: WalkStop; m: FocusMeasure; css: IndicatorCss }[] = [];
+  // Arrow-key focus inside composite widgets (#192): one probe per widget.
+  const composites: { stop: WalkStop; m: CompositeMeasure }[] = [];
+  const widgets = new Set<string>();
   const contextChanges: FocusContextChange[] = [];
   const watch: ContextWatch | null = await startContextWatch(page).catch((err) => {
     ctx.log.debug('context watch failed', { error: String(err) });
@@ -359,19 +467,69 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
       if (change) contextChanges.push(change);
     },
     onStop: async (stop) => {
-      if (measures.size >= options.focusVisibleMaxStops) return;
       if (overlaySelector && !stop.inOverlay) return; // behind an open overlay
       // Covered by sticky content: focus-obscured (2.4.11) reports the real cause.
       if (isEntirelyObscured(stop.hits)) return;
+      const viewport = page.viewportSize();
+      const key = focusStyleKey(
+        stop,
+        viewport ? invisibleFocusStop(stop, viewport) : { kind: 'measurable' },
+      );
+      styles.keys.set(stop.index, key);
+      if (styles.sampler.decide(key) !== 'measure') return;
       const m = await measureFocusIndicator(page, stop, options.focusCropPadding).catch((err) => {
         ctx.log.debug('focus measure failed', { selector: stop.selector, error: String(err) });
         return null;
       });
-      // The measurement blurred and refocused the stop: never blame that on the next press.
+      styles.sampler.record(key, m?.indicator ?? null);
+      if (m) {
+        measures.set(stop.index, m);
+        // The CSS behind a failing style, read once per style while the stop has focus (item 3).
+        const failing = m.indicator === 'none' || m.indicator === 'weak';
+        if (failing && !stop.frame && !styles.rules.has(key)) {
+          if (styles.rules.size < options.maxFindingsPerRule) {
+            styles.rules.set(key, await styleReader.readActive());
+          }
+        }
+        if (
+          m.indicator === 'visible' &&
+          forcedBudget &&
+          !forcedUnsupported &&
+          !stop.frame &&
+          stop.indicatorCss &&
+          forcedBudget.decide(key, stop.indicatorCss) === 'check'
+        ) {
+          const css = stop.indicatorCss;
+          const r = await measureForcedColors(page, stop, options.focusCropPadding).catch(
+            (err: unknown) => {
+              ctx.log.debug('forced colors measure failed', {
+                selector: stop.selector,
+                error: String(err),
+              });
+              return null;
+            },
+          );
+          if (r?.kind === 'unsupported') {
+            forcedUnsupported = true;
+            ctx.reportIncomplete?.('incomplete', { ruleId: focusNotVisibleForcedColorsRule.id });
+          } else if (r?.kind === 'measured') forced.push({ stop, m: r.m, css });
+        }
+        if (m.indicator === 'visible' && widgets.size < options.focusVisibleMaxWidgets) {
+          const cm = await probeComposite(page, stop, widgets, options).catch((err) => {
+            ctx.log.debug('composite focus probe failed', { error: String(err) });
+            return null;
+          });
+          if (cm) composites.push({ stop, m: cm });
+        }
+      }
+      // The measurement blurred and refocused the stop, and the composite probe pressed arrow
+      // keys: never blame that on the next press.
       await watch?.discard();
-      if (m) measures.set(stop.index, m);
     },
   });
+  await styleReader.close();
+  if (forcedBudget && forcedBudget.capped > 0 && !forcedUnsupported)
+    ctx.reportIncomplete?.('cap', { ruleId: focusNotVisibleForcedColorsRule.id });
   ctx.log.debug('focus walk', { stops: walk.stops.length, end: walk.end, fromTop: walk.fromTop });
   // Before any check presses keys: both reads see the page as the walk left it. `checkTrap` keeps
   // its own count; `walkGap` compares the tabbable set with the visited stops.
@@ -386,6 +544,16 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
       dialogOverlay: isDialogKind(meta?.kind) && overlaySelector !== null,
     }),
   );
+  // Route changes, popups, and navigations or new windows made outside a focus event (#231):
+  // confirmed one element at a time, then the address the walk started on is put back.
+  if (watch) {
+    const settled = await confirmSettledChanges(ctx, watch).catch((err: unknown) => {
+      ctx.log.debug('settle-window confirmation failed', { error: String(err) });
+      return [];
+    });
+    contextChanges.push(...settled);
+    await watch.restoreUrl();
+  }
 
   // The trap check runs first so that 3.2.1 can leave it a focus move it reported as a trap.
   const trapped = await checkTrap(ctx, walk, tabbableCount, out);
@@ -400,12 +568,30 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
     out,
   );
   await reportFocusRemoved(walk, overlaySelector, out);
-  await reportFocusOrder(walk, out);
-  await reportFocusVisible(walk, measures, out);
+  await reportFocusOrder(ctx, walk, out);
+  await reportFocusVisible(walk, measures, styles, out);
+  await reportForcedColors(walk, forced, styles, out);
+  await reportCompositeFocus(walk, composites, out);
   await reportInvisibleRuns(walk, measures, out);
   // Default state only, like the skip links: the frames are the same in every state.
   if (!meta || meta.kind === 'default') await checkFramesOutOfTabOrder(ctx, walk, out);
-  await checkClickable(ctx, walk, options, out);
+  // Default state only: text kept in title tooltips on elements the keyboard can't reach (#193).
+  // A page read, nothing is hovered.
+  if (!meta || meta.kind === 'default') {
+    const drafts = await checkTitleOnlyContent(ctx, options.maxFindingsPerRule).catch(
+      (err: unknown) => {
+        ctx.log.debug('title tooltip check failed', { error: String(err) });
+        return [];
+      },
+    );
+    for (const draft of drafts) await out.add(draft, undefined);
+  }
+  // Default state only: clicking and hovering are tried on fresh loads at the end.
+  const probing = (!meta || meta.kind === 'default') && options.maxPointerProbes > 0;
+  const clickable = await checkClickable(ctx, walk, options, out, { probe: probing });
+  await checkScrollRegions(ctx, walk).catch((err: unknown) =>
+    ctx.log.debug('scroll region check failed', { error: String(err) }),
+  );
   const toggle = !meta || meta.kind === 'default' ? await checkSkipLinks(ctx, walk, out) : null;
   // Last: the 2.4.11 exception check presses Escape, which may close the state.
   await reportObscured(ctx, walk, overlaySelector, out);
@@ -425,7 +611,76 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
     });
     for (const draft of drafts) await out.add(draft, undefined);
   }
+  // Content shown only on hover, then mouse-only handlers (#193): last, after the overlay probe,
+  // each within a share of the page time limit so the engine finishes in time.
+  if (!meta || meta.kind === 'default') {
+    const limit = started + Math.floor(ctx.config.timeoutMs * 0.75);
+    const hoverBy = Math.min(limit, Date.now() + Math.floor(ctx.config.timeoutMs * 0.2));
+    const hover = await checkHoverOnlyContent(ctx, options.maxHoverContentProbes, hoverBy).catch(
+      (err: unknown) => {
+        ctx.log.debug('hover content check failed', { error: String(err) });
+        return null;
+      },
+    );
+    if (hover?.outOfTime)
+      ctx.reportIncomplete?.('time-budget', { ruleId: hoverOnlyContentRule.id });
+    for (const draft of hover?.drafts ?? []) await out.add(draft, undefined);
+    await settlePointerProbes(ctx, clickable, options, out, limit);
+    // F52: a window the page opens by itself while it loads. Last: it loads the page once more.
+    const loadBy = started + Math.floor(ctx.config.timeoutMs * 0.85);
+    if (Date.now() < loadBy) {
+      for (const draft of await checkWindowsOnLoad(ctx, loadBy - Date.now()))
+        await out.add(draft, undefined);
+    } else {
+      ctx.reportIncomplete?.('time-budget', { ruleId: windowOpenedOnLoadRule.id });
+    }
+  }
   return out.list;
+}
+
+/** Elements confirmed per page after the walk (each costs `CONFIRM_WAIT_MS`). */
+const MAX_SETTLE_CONFIRMATIONS = 6;
+/** How long a confirmation watches: the settle window, plus time for a popup to report. */
+const CONFIRM_WAIT_MS = SETTLE_MS + 300;
+/** How long the engine watches with nothing newly focused, to learn the page's own timers. */
+const BACKGROUND_WAIT_MS = 2 * CONFIRM_WAIT_MS;
+
+/**
+ * SC 3.2.1 settle window (#231): a navigation, new window or route change made within
+ * `SETTLE_MS` of a press but outside its focus event (a timer, a popup reported late), and every
+ * route change, is confirmed after the walk. The engine first waits with nothing new focused, to
+ * learn what the page does by itself, then focuses each candidate by script (no scrolling) and
+ * watches for `CONFIRM_WAIT_MS`. Only what the element's focus does, and the page doesn't do
+ * anyway, is reported.
+ */
+async function confirmSettledChanges(
+  ctx: PageContext,
+  watch: ContextWatch,
+): Promise<FocusContextChange[]> {
+  const { presses, events } = await watch.late();
+  const candidates = lateCandidates(presses, events);
+  if (!candidates.length) return [];
+  if (candidates.length > MAX_SETTLE_CONFIRMATIONS) {
+    ctx.reportIncomplete?.('cap', { ruleId: contextChangeOnFocusRule.id });
+  }
+  // Each wait starts from the address the walk started on, so a route the walk already moved to
+  // can be moved to again.
+  await watch.restoreUrl();
+  const quiet = await watch.background(BACKGROUND_WAIT_MS);
+  const background: Set<SettledKind> = quiet ? settledKinds(quiet) : new Set();
+  const out: FocusContextChange[] = [];
+  for (const trigger of candidates.slice(0, MAX_SETTLE_CONFIRMATIONS)) {
+    await watch.restoreUrl();
+    const press = await watch.confirm(trigger, CONFIRM_WAIT_MS);
+    const change = press ? detectSettledChange(press, trigger, background) : null;
+    if (change) out.push(change);
+  }
+  ctx.log.debug('settle-window confirmation', {
+    candidates: candidates.length,
+    background: [...background],
+    confirmed: out.length,
+  });
+  return out;
 }
 
 /** SC 3.2.1: changes of context caused only by Tab moving focus onto an element. */
@@ -434,10 +689,7 @@ async function reportContextChanges(
   changes: readonly FocusContextChange[],
   out: Findings,
 ): Promise<void> {
-  const seen = new Set<string>();
-  for (const change of changes) {
-    if (seen.has(change.trigger)) continue;
-    seen.add(change.trigger);
+  for (const change of pickPerTrigger(changes)) {
     const stop = walk.stops.find((s) => s.selector === change.trigger);
     const target = stop ?? { selector: change.trigger, name: '' };
     const who =
@@ -454,7 +706,11 @@ async function reportContextChanges(
         message: `${describeContextChange(change, label(target))} ${who}`,
         evidence: {
           ...(stop ? { focusPath: pathAround(walk.stops, stop.index) } : {}),
-          data: { change: change.kind, ...(change.detail ? { detail: change.detail } : {}) },
+          data: {
+            change: change.kind,
+            ...(change.detail ? { detail: change.detail } : {}),
+            ...(change.confirmed ? { confirmed: true, settleMs: SETTLE_MS } : {}),
+          },
         },
       },
       undefined,
@@ -490,6 +746,94 @@ async function reportFocusRemoved(
       },
     });
   }
+}
+
+/**
+ * keyboard/focus-order-opened-content (F85, #196): in a menu, popover, disclosure or accordion
+ * state, when the page left focus outside the content it opened, press Tab from the trigger and
+ * count the stops before focus gets there. Returns whether the presses may have changed the state
+ * (more than one press, or the content closed), so the caller opens it again.
+ */
+async function checkOpenedContent(
+  ctx: PageContext,
+  trigger: string,
+  out: Findings,
+): Promise<boolean> {
+  const { page } = ctx;
+  const content = await page.evaluate(openedContent, {
+    trigger,
+    content: ctx.stateMeta?.contentSelectors ?? [],
+  });
+  // Nothing showing, focus already moved in, or nothing in it Tab can reach: nothing to check.
+  if (!content || content.focusInside || content.focusables === 0) return false;
+  const steps = await reachSteps(page, trigger, content.roots);
+  if (!steps.length) return false;
+  const reach = stopsUntilContent(steps);
+  const disturbed = steps.length > 1 || reach.outcome !== 'reached';
+  const tier = detectFocusOrderOpenedContent(reach);
+  if (!tier) return disturbed;
+  const root = content.roots[0] as string;
+  const kind = ctx.stateMeta?.kind ?? 'content';
+  const n = reach.before.length;
+  const stops = `${n} other stop${n === 1 ? '' : 's'}`;
+  const where =
+    reach.outcome === 'reached'
+      ? `Tab goes through ${stops} before it reaches the ${kind}`
+      : reach.outcome === 'left-page'
+        ? `Tab ${n ? `goes through ${stops} and then ` : ''}leaves the page without reaching the ${kind}: it comes earlier in the Tab order than its control`
+        : `after ${MAX_REACH_PRESSES} Tab presses focus still hasn't reached the ${kind}`;
+  const reached = steps.find((s) => s.place === 'inside');
+  await out.add(
+    {
+      rule: focusOrderOpenedContentRule,
+      selector: root,
+      tier,
+      confidence: tier === 'likely' ? 0.8 : 0.55,
+      message: `Pressing \`${trigger}\` opens this ${kind} but does not move focus into it, and from the control ${where}. ${WHO} have to Tab through unrelated parts of the page to reach what they just opened (F85).`,
+      ...(tier === 'needs-review'
+        ? {
+            question: `Tab from the control goes to ${stops} before the ${kind} it opened. ${n === 1 ? 'Does that stop' : 'Do those stops'} belong with the control, so reaching the ${kind} after ${n === 1 ? 'it' : 'them'} still makes sense?`,
+          }
+        : {}),
+      evidence: {
+        focusPath: [
+          { index: 0, selector: trigger, name: 'control that opened it' },
+          ...reach.before.map((selector, i) => ({ index: i + 1, selector })),
+          ...(reached?.selector
+            ? [{ index: n + 1, selector: reached.selector, name: `first stop in the ${kind}` }]
+            : []),
+        ],
+        data: {
+          failure: 'F85',
+          kind,
+          trigger,
+          content: content.roots,
+          outcome: reach.outcome,
+          stopsBefore: n,
+          presses: steps.length,
+        },
+      },
+    },
+    undefined,
+  );
+  return disturbed;
+}
+
+/** Loads the page again and replays the state (after a check moved it). False when it failed. */
+async function replayState(ctx: PageContext): Promise<boolean> {
+  const replay = ctx.stateMeta?.replay;
+  if (!replay) return false;
+  for (let attempt = 1; attempt <= REOPEN_ATTEMPTS; attempt++) {
+    try {
+      await gotoAndSettle(ctx.page, ctx.url, ctx.config.timeoutMs);
+      await replay(ctx.page);
+      await preparePage(ctx.page);
+      return true;
+    } catch (err) {
+      ctx.log.warn('could not replay state', { state: ctx.state, attempt, error: String(err) });
+    }
+  }
+  return false;
 }
 
 /** `checkOverlay` could not put the page back in the overlay state after closing it. */
@@ -718,14 +1062,27 @@ async function checkDialogContained(
   return page.evaluate(isOpen, overlay.selector);
 }
 
-async function reportFocusOrder(walk: WalkResult, out: Findings): Promise<void> {
-  const backward = detectFocusOrderBackward(walk.stops, { rtl: walk.stops[0]?.rtl ?? false });
+async function reportFocusOrder(ctx: PageContext, walk: WalkResult, out: Findings): Promise<void> {
+  // Each stop reads in its own direction (`rtl`); the first stop's is the default (#196).
+  const options = { rtl: walk.stops[0]?.rtl ?? false };
+  const backward = detectFocusOrderBackward(walk.stops, options);
+  await reportColumnRevisits(ctx, walk, options, out);
   if (!backward.length) return;
   const marks = new Set(backward);
   const path = walk.stops.map((s) => toFocusStop(s, marks.has(s.index)));
   for (const i of backward) {
     const prev = walk.stops[i - 1] as WalkStop;
     const next = walk.stops[i] as WalkStop;
+    // What draws the stop away from its place in the Tab order, named in the evidence (#196).
+    const hits = await ctx.page
+      .evaluate(orderCauseFacts, [prev.selector, next.selector] as const)
+      .catch(() => []);
+    const cause = pickOrderCause(hits);
+    const move = !sameRow(prev.rect, next.rect)
+      ? `back up to ${label(next)}, against the visual reading order`
+      : next.rtl
+        ? `to ${label(next)}, to its right on the same row, against the right-to-left reading order`
+        : `to ${label(next)}, to its left on the same row, against the reading order`;
     await out.add(
       {
         rule: focusOrderBackwardRule,
@@ -733,10 +1090,74 @@ async function reportFocusOrder(walk: WalkResult, out: Findings): Promise<void> 
         role: next.role,
         name: next.name,
         confidence: 0.75,
-        message: `Tab moves from ${label(prev)} back up to ${label(next)}, against the visual reading order. ${WHO} lose their place, and screen magnifier users have to search for focus.`,
+        message: `Tab moves from ${label(prev)} ${move}.${cause ? ` ${describeOrderCause(cause)}` : ''} ${WHO} lose their place, and screen magnifier users have to search for focus.`,
         evidence: {
           focusPath: path,
-          data: { from: prev.selector, to: next.selector, fromRect: prev.rect, toRect: next.rect },
+          data: {
+            from: prev.selector,
+            to: next.selector,
+            fromRect: prev.rect,
+            toRect: next.rect,
+            direction: next.rtl ? 'rtl' : 'ltr',
+            ...(cause
+              ? { cause: cause.cause, causeSelector: cause.selector, causeProperty: cause.property }
+              : {}),
+          },
+        },
+      },
+      undefined,
+    );
+  }
+}
+
+/**
+ * 2.4.3, F85 as the W3C "Before and After" survey reports it (#196): Tab goes down a column and
+ * then back up to a row it had already started, like Mrs. (row 1), eMail (row 2), then back up to
+ * Name beside Mrs. A two-column form has the same shape, so only columns with nothing to set them
+ * apart (no fieldset, list, section or heading) are asked about, as `needs-review`.
+ */
+async function reportColumnRevisits(
+  ctx: PageContext,
+  walk: WalkResult,
+  options: { rtl: boolean },
+  out: Findings,
+): Promise<void> {
+  const revisits = detectColumnRevisits(walk.stops, options);
+  if (!revisits.length) return;
+  for (const { index, rowStop } of revisits) {
+    const start = walk.stops[rowStop] as WalkStop;
+    const prev = walk.stops[index - 1] as WalkStop;
+    const next = walk.stops[index] as WalkStop;
+    const facts = await ctx.page
+      .evaluate(columnRevisitFacts, [start.selector, prev.selector, next.selector] as const)
+      .catch(() => null);
+    if (!facts) continue;
+    const tier = classifyColumnRevisit(facts);
+    if (!tier) continue;
+    const marked = new Set([index]);
+    await out.add(
+      {
+        rule: focusOrderBackwardRule,
+        selector: next.selector,
+        role: next.role,
+        name: next.name,
+        tier,
+        confidence: 0.5,
+        message: `Tab leaves the row of ${label(start)} for ${label(prev)} below it, then goes back up to ${label(next)}, drawn beside ${label(start)} on that row. If the row reads across, ${WHO_LOWER} fill in the fields out of order and may miss one.`,
+        question: `${label(next)} sits on the same row as ${label(start)}, in the next column (\`${facts.otherColumn}\`), but Tab reaches ${label(prev)} on the row below first. Does this part of the page read row by row, so ${label(next)} should come right after ${label(start)}?`,
+        evidence: {
+          focusPath: walk.stops.map((s) => toFocusStop(s, marked.has(s.index))),
+          data: {
+            pattern: 'column-revisit',
+            rowStop: start.selector,
+            from: prev.selector,
+            to: next.selector,
+            fromRect: prev.rect,
+            toRect: next.rect,
+            column: facts.column,
+            otherColumn: facts.otherColumn,
+            direction: next.rtl ? 'rtl' : 'ltr',
+          },
         },
       },
       undefined,
@@ -797,9 +1218,54 @@ const HIDDEN_WHY: Record<HiddenReason, string> = {
   'no-size': 'has no width or height',
 };
 
+/** What the walk learned about focus styles: group keys, the CSS behind failing ones, sampling. */
+interface FocusStyles {
+  /** Group key per stop index, for every stop the measurement looked at. */
+  keys: Map<number, string>;
+  /** The CSS rules behind a failing style, by group key (#192 item 3). */
+  rules: Map<string, FocusStyleRule[]>;
+  sampler: FocusStyleSampler;
+}
+
+/**
+ * The evidence screenshot for a focus finding: the unfocused crop, the focused crop and the
+ * changed pixels side by side when both crops were kept and the strip isn't too big (#192 item 3),
+ * else the focused crop alone.
+ */
+function focusEvidenceShot(m: FocusMeasure): { png: Buffer; panels: boolean } {
+  const strip = m.crops ? focusPanels(m.crops.unfocused, m.crops.focused) : null;
+  return strip ? { png: encodePng(strip), panels: true } : { png: m.focusedPng, panels: false };
+}
+
+/** Stops left unmeasured in this page state, for evidence, or nothing when none were. */
+const unmeasuredData = (u: UnmeasuredStops) =>
+  u.sameStyle + u.budget > 0 ? { unmeasuredStops: u } : {};
+
+/** "2 more controls with the same focus style look the same: "Pricing", "Contact"." or ''. */
+function sameStyleSentence(others: readonly WalkStop[], verb: string): string {
+  if (others.length === 0) return '';
+  const shown = others.slice(0, 3).map(label).join(', ');
+  const more = others.length > 3 ? ` and ${others.length - 3} more` : '';
+  return ` ${others.length} more control${others.length === 1 ? '' : 's'} with the same focus style ${verb}: ${shown}${more}.`;
+}
+
+/** Variant of a focus finding: members of one group share it, so they share a message. */
+function focusVariant(m: FocusMeasure, stop: WalkStop): string {
+  if (m.indicator === 'hidden') return `hidden:${m.hidden ?? 'clipped'}`;
+  if (m.indicator === 'none' && stop.frame) return 'frame';
+  return m.onlyShift ? 'shift' : m.indicator;
+}
+
+/**
+ * keyboard/focus-not-visible for Tab stops. Stops that share a focus style (`focusStyleKey`), a
+ * tier and a kind of failure are one finding, on the first of them in the most certain tier, with
+ * the others listed in `evidence.data.sameStyle` (#192 item 4). An element is in one finding at
+ * most.
+ */
 async function reportFocusVisible(
   walk: WalkResult,
   measures: Map<number, FocusMeasure>,
+  styles: FocusStyles,
   out: Findings,
 ): Promise<void> {
   const ranked = [...measures]
@@ -809,11 +1275,32 @@ async function reportFocusVisible(
     })
     .filter((r): r is typeof r & { tier: Tier } => r.tier !== null)
     .sort((a, b) => TIER_ORDER[a.tier] - TIER_ORDER[b.tier] || a.index - b.index);
-  for (const { index, m, stop, tier } of ranked) {
+  const groups = new Map<string, typeof ranked>();
+  for (const r of ranked) {
+    const style = styles.keys.get(r.index) ?? r.stop.selector;
+    const key = [style, r.tier, focusVariant(r.m, r.stop)].join('\u0000');
+    const list = groups.get(key);
+    if (list) list.push(r);
+    else groups.set(key, [r]);
+  }
+  const unmeasured = unmeasuredData(styles.sampler.unmeasured());
+  for (const members of groups.values()) {
+    const { index, m, stop, tier } = members[0] as (typeof ranked)[number];
+    const others = members.slice(1).map((r) => r.stop);
+    const group =
+      others.length > 0
+        ? {
+            sameStyle: {
+              stops: members.length,
+              selectors: others.slice(0, 10).map((s) => s.selector),
+            },
+          }
+        : {};
     const evidenceBase = { focusPath: pathAround(walk.stops, index) };
     if (m.indicator === 'hidden') {
       // One element, one finding: this is the only report of focus landing on something nobody
-      // can see (docs/decisions/2026-12-19-invisible-focus-one-finding.md).
+      // can see (docs/decisions/2026-12-19-invisible-focus-one-finding.md); stops with the same
+      // style share it (docs/decisions/2026-12-20-focus-visible-style-groups-and-widgets.md).
       await out.add(
         {
           rule: focusNotVisibleRule,
@@ -823,13 +1310,15 @@ async function reportFocusVisible(
           tier,
           wcag: ['2.4.7'],
           confidence: 0.8,
-          message: `Keyboard focus lands on ${label(stop)}, but it ${HIDDEN_WHY[m.hidden ?? 'clipped']} while it has focus, and nothing else on screen changes. Sighted ${WHO_LOWER} lose track of where focus is.`,
+          message: `Keyboard focus lands on ${label(stop)}, but it ${HIDDEN_WHY[m.hidden ?? 'clipped']} while it has focus, and nothing else on screen changes. Sighted ${WHO_LOWER} lose track of where focus is.${sameStyleSentence(others, 'are hidden the same way')}`,
           evidence: {
             ...evidenceBase,
             data: {
               hidden: m.hidden ?? 'clipped',
               viewportChangedPixels: 0,
               rect: stop.client,
+              ...group,
+              ...unmeasured,
             },
           },
         },
@@ -840,6 +1329,9 @@ async function reportFocusVisible(
     const none = tier === 'violation';
     const frameQuestion = m.indicator === 'none' && stop.frame;
     const shift = m.onlyShift === true;
+    const rules = styles.rules.get(styles.keys.get(index) ?? '') ?? [];
+    const removedBy = rules.length ? ` ${outlineRemovedBy(rules)}`.trimEnd() : '';
+    const shot = focusEvidenceShot(m);
     await out.add(
       {
         rule: focusNotVisibleRule,
@@ -849,13 +1341,16 @@ async function reportFocusVisible(
         tier,
         wcag: none || frameQuestion || shift ? ['2.4.7'] : ['2.4.7', '1.4.11'],
         confidence: none ? 0.95 : 0.5,
-        message: none
-          ? `Nothing on screen changes when ${label(stop)} receives keyboard focus. Sighted ${WHO_LOWER} cannot tell where they are.`
-          : frameQuestion
-            ? `Nothing changes on the box of ${label(stop)} when keyboard focus moves into it. The frame's own page draws any focus indicator, and Clear A11Y cannot see inside it.`
-            : shift
-              ? `The only change when ${label(stop)} receives keyboard focus is its content moving by a pixel or two: no outline, underline or color appears that wasn't there before. Sighted ${WHO_LOWER} may not see where focus is.`
-              : `The focus indicator on ${label(stop)} is very small or faint (${m.change.strong} pixels with 3:1 contrast change, largest change ${m.change.maxContrast}:1). Sighted ${WHO_LOWER} and people with low vision may not see where focus is.`,
+        message:
+          (none
+            ? `Nothing on screen changes when ${label(stop)} receives keyboard focus. Sighted ${WHO_LOWER} cannot tell where they are.`
+            : frameQuestion
+              ? `Nothing changes on the box of ${label(stop)} when keyboard focus moves into it. The frame's own page draws any focus indicator, and Clear A11Y cannot see inside it.`
+              : shift
+                ? `The only change when ${label(stop)} receives keyboard focus is its content moving by a pixel or two: no outline, underline or color appears that wasn't there before. Sighted ${WHO_LOWER} may not see where focus is.`
+                : `The focus indicator on ${label(stop)} is very small or faint (${m.change.strong} pixels with 3:1 contrast change, largest change ${m.change.maxContrast}:1). Sighted ${WHO_LOWER} and people with low vision may not see where focus is.`) +
+          sameStyleSentence(others, 'look the same') +
+          removedBy,
         ...(none
           ? {}
           : {
@@ -874,10 +1369,158 @@ async function reportFocusVisible(
               : {}),
             ...(shift ? { onlyShift: true } : {}),
             clip: m.clip,
+            ...(shot.panels ? { screenshotFocusPanels: true } : {}),
+            ...(rules.length ? { focusStyleRules: rules } : {}),
+            ...group,
+            ...unmeasured,
           },
         },
       },
-      m.focusedPng,
+      shot.png,
+    );
+  }
+}
+
+/**
+ * keyboard/focus-not-visible-forced-colors (#192): a stop whose indicator showed in normal colors,
+ * but nothing changed with `forced-colors: active` emulated. One finding per focus style (the
+ * budget measures one stop per style); the other stops of that style are listed.
+ */
+async function reportForcedColors(
+  walk: WalkResult,
+  forced: readonly { stop: WalkStop; m: FocusMeasure; css: IndicatorCss }[],
+  styles: FocusStyles,
+  out: Findings,
+): Promise<void> {
+  for (const { stop, m, css } of forced) {
+    const tier = forcedColorsTier(m.indicator);
+    if (!tier) continue;
+    const key = styles.keys.get(stop.index);
+    const others =
+      key === undefined
+        ? []
+        : walk.stops.filter((s) => s.index !== stop.index && styles.keys.get(s.index) === key);
+    const shot = focusEvidenceShot(m);
+    await out.add(
+      {
+        rule: focusNotVisibleForcedColorsRule,
+        selector: stop.selector,
+        role: stop.role,
+        name: stop.name,
+        tier,
+        confidence: 0.6,
+        message:
+          `${label(stop)} draws no outline when it has focus, only ${droppedIndicator(css)}, which forced colors mode (Windows contrast themes) removes or repaints in the theme's colors. With forced colors emulated, nothing on screen changed when it received keyboard focus, so sighted keyboard users who rely on a contrast theme may not see where focus is.` +
+          sameStyleSentence(others, 'use the same focus style'),
+        question: FORCED_COLORS_QUESTION,
+        evidence: {
+          focusPath: pathAround(walk.stops, stop.index),
+          data: {
+            forcedColors: 'active',
+            indicatorCss: css,
+            changedPixels: m.change.changed,
+            ...(m.viewportChanged !== undefined
+              ? { viewportChangedPixels: m.viewportChanged }
+              : {}),
+            clip: m.clip,
+            ...(shot.panels ? { screenshotFocusPanels: true } : {}),
+            ...(others.length
+              ? {
+                  sameStyle: {
+                    stops: others.length + 1,
+                    selectors: others.slice(0, 10).map((s) => s.selector),
+                  },
+                }
+              : {}),
+          },
+        },
+      },
+      shot.png,
+    );
+  }
+}
+
+/**
+ * Probes arrow-key focus inside the composite widget the stop belongs to, once per widget
+ * (`compositeMove`, `measureCompositeMove`). Null when the stop isn't in one, or its widget was
+ * probed already.
+ */
+async function probeComposite(
+  page: Page,
+  stop: WalkStop,
+  widgets: Set<string>,
+  options: KeyboardOptions,
+): Promise<CompositeMeasure | null> {
+  if (stop.frame) return null;
+  const facts = await page.evaluate(compositeFacts);
+  const move = facts ? compositeMove(facts) : null;
+  if (!move || widgets.has(move.container)) return null;
+  widgets.add(move.container);
+  return measureCompositeMove(page, stop, move, options.focusCropPadding);
+}
+
+const ARROW_NAME: Record<string, string> = {
+  ArrowDown: 'Down Arrow',
+  ArrowUp: 'Up Arrow',
+  ArrowLeft: 'Left Arrow',
+  ArrowRight: 'Right Arrow',
+};
+
+/**
+ * keyboard/focus-not-visible for items an arrow key moved focus (or `aria-activedescendant`) to
+ * inside a composite widget (#192): `likely` when the item looks the same as when it isn't
+ * active, `needs-review` when the change is weak. One finding per widget.
+ */
+async function reportCompositeFocus(
+  walk: WalkResult,
+  composites: readonly { stop: WalkStop; m: CompositeMeasure }[],
+  out: Findings,
+): Promise<void> {
+  const ranked = composites
+    .map((c) => ({
+      ...c,
+      tier: c.m.indicator === 'hidden' ? null : compositeFocusTier(c.m.indicator),
+    }))
+    .filter((r): r is typeof r & { tier: Tier } => r.tier !== null)
+    .sort((a, b) => TIER_ORDER[a.tier] - TIER_ORDER[b.tier] || a.stop.index - b.stop.index);
+  for (const { stop, m, tier } of ranked) {
+    const none = m.indicator === 'none';
+    const key = ARROW_NAME[m.move.key] ?? m.move.key;
+    const item = m.targetName ? `"${m.targetName.slice(0, 60)}"` : `\`${m.target}\``;
+    const how =
+      m.move.kind === 'activedescendant'
+        ? `${key} makes ${item} the active item inside ${label(stop)} (\`aria-activedescendant\`; keyboard focus stays on ${label(stop)})`
+        : `${key} moves keyboard focus from ${label(stop)} to ${item}`;
+    const shot = focusEvidenceShot(m);
+    await out.add(
+      {
+        rule: focusNotVisibleRule,
+        selector: m.target,
+        ...(m.targetName ? { name: m.targetName } : {}),
+        tier,
+        wcag: none || m.onlyShift ? ['2.4.7'] : ['2.4.7', '1.4.11'],
+        confidence: none ? 0.8 : 0.5,
+        message: none
+          ? `${how}, but nothing marks that item: it looks the same as when it isn't active. Sighted ${WHO_LOWER} cannot tell which item an arrow key moved to.`
+          : `${how}, and the item's look changes only a little (${m.change.strong} pixels with 3:1 contrast change, largest change ${m.change.maxContrast}:1). Sighted ${WHO_LOWER} may not see which item is active.`,
+        ...(none ? {} : { question: COMPOSITE_FOCUS_QUESTION }),
+        evidence: {
+          focusPath: pathAround(walk.stops, stop.index),
+          data: {
+            composite: m.move.kind,
+            key: m.move.key,
+            widget: m.move.container,
+            next: m.next,
+            changedPixels: m.change.changed,
+            strongPixels: m.change.strong,
+            maxContrastChange: m.change.maxContrast,
+            ...(m.onlyShift ? { onlyShift: true } : {}),
+            clip: m.clip,
+            ...(shot.panels ? { screenshotFocusPanels: true } : {}),
+          },
+        },
+      },
+      shot.png,
     );
   }
 }
@@ -1122,11 +1765,26 @@ async function checkTrap(
   return true;
 }
 
+/** Click candidates whose tier a click decides, and double-click targets, for `settlePointerProbes`. */
+export interface Clickable {
+  /** Candidates that would be `needs-review` without a click (pointer cursor or delegation only). */
+  deferred: ClickCandidateInfo[];
+  doubleClick: DoubleClickTargetInfo[];
+  /** The start of the focus path, for evidence. */
+  path: FocusStop[];
+}
+
 /**
  * SC 2.1.1: elements that act like mouse controls but can't be reached with Tab.
  * `keyboard.maxClickCandidates` is a read cap: when it cut the read, this rule (only) is
  * reported `cap` on the page view; a read that failed, or a failed DevTools listener read, is
  * reported `incomplete` for this rule.
+ *
+ * With `probe` (default state, `keyboard.maxPointerProbes` above 0) the click and double-click
+ * handlers are also read for delegation, and the candidates only a click can settle (a pointer
+ * cursor, or a delegated handler) are returned in `deferred` instead of reported, with the
+ * double-click targets, for `settlePointerProbes`. A failed delegation read is reported
+ * `incomplete` for keyboard/double-click-only.
  * Exported for tests.
  */
 export async function checkClickable(
@@ -1134,52 +1792,189 @@ export async function checkClickable(
   walk: WalkResult,
   options: KeyboardOptions,
   out: Findings,
-): Promise<void> {
-  const { candidates, truncated, listenersFailed, listenerError } = await collectClickCandidates(
-    ctx.page,
-    options.maxClickCandidates,
-  ).catch((err) => {
+  mode: { probe?: boolean } = {},
+): Promise<Clickable> {
+  const read = await collectClickCandidates(ctx.page, options.maxClickCandidates, {
+    delegation: mode.probe === true,
+  }).catch((err) => {
     // A failed read checked nothing: missing click-not-focusable findings prove nothing here.
     ctx.log.debug('click candidates failed', { error: String(err) });
     ctx.reportIncomplete?.('incomplete', { ruleId: clickNotFocusableRule.id });
-    return { candidates: [], truncated: false, listenersFailed: false, listenerError: undefined };
+    if (mode.probe) ctx.reportIncomplete?.('incomplete', { ruleId: doubleClickOnlyRule.id });
+    return null;
   });
+  const path = walk.stops.slice(0, 30).map((s) => toFocusStop(s));
+  const result: Clickable = { deferred: [], doubleClick: read?.doubleClick ?? [], path };
+  if (!read) return result;
+  const { candidates, truncated, listenersFailed, listenerError } = read;
   if (listenersFailed) {
     // Listener-only targets were never examined: their findings missing proves nothing.
     ctx.log.debug('click listener read failed', { error: listenerError });
     ctx.reportIncomplete?.('incomplete', { ruleId: clickNotFocusableRule.id });
   }
+  if (read.delegationFailed)
+    ctx.reportIncomplete?.('incomplete', { ruleId: doubleClickOnlyRule.id });
   if (truncated) ctx.reportIncomplete?.('cap', { ruleId: clickNotFocusableRule.id });
-  const path = walk.stops.slice(0, 30).map((s) => toFocusStop(s));
   for (const c of candidates) {
+    // Pointer cursors and delegated matches wait for a real click when probing. A delegated
+    // match is nothing until then, so it must be deferred before the null check drops it.
+    if (mode.probe && needsClickProbe(c)) {
+      result.deferred.push(c);
+      continue;
+    }
     const tier = classifyClickCandidate(c);
     if (!tier) continue;
-    const listener = tier === 'likely';
-    await out.add({
-      rule: clickNotFocusableRule,
-      selector: c.selector,
-      ...(c.name ? { name: c.name } : {}),
-      tier,
-      confidence: listener ? 0.8 : 0.4,
-      message: listener
-        ? `${c.name ? `"${c.name}"` : 'This element'} responds to mouse clicks but cannot be reached with Tab, and nothing focusable around it does the same thing. Keyboard-only, switch and voice control users cannot use it.`
-        : `${c.name ? `"${c.name}"` : 'This element'} shows a pointer cursor like a control but cannot be reached with Tab.`,
-      ...(listener
-        ? {}
-        : {
-            question:
-              'Does clicking this element do something that keyboard users cannot do another way?',
-          }),
-      evidence: {
-        html: c.html,
-        focusPath: path,
-        data: {
-          clickListener: c.hasListener,
-          onclick: c.hasOnclick,
-          pointerCursor: c.pointerCursor,
+    await out.add(clickDraft(c, tier, path));
+  }
+  return result;
+}
+
+/** The click-not-focusable draft for one candidate. `clicked` is what a click on a fresh load did. */
+function clickDraft(
+  c: ClickCandidateInfo,
+  tier: Tier,
+  path: FocusStop[],
+  clicked?: { change: string },
+): Draft {
+  const listener = tier === 'likely';
+  const who = c.name ? `"${c.name}"` : 'This element';
+  const message = clicked
+    ? `Clicking ${c.name ? `"${c.name}"` : 'this element'} ${clicked.change}, but it cannot be reached with Tab, and nothing focusable around it does the same thing. Keyboard-only, switch and voice control users cannot use it.`
+    : listener
+      ? `${who} responds to mouse clicks but cannot be reached with Tab, and nothing focusable around it does the same thing. Keyboard-only, switch and voice control users cannot use it.`
+      : `${who} shows a pointer cursor like a control but cannot be reached with Tab.`;
+  return {
+    rule: clickNotFocusableRule,
+    selector: c.selector,
+    ...(c.name ? { name: c.name } : {}),
+    tier,
+    confidence: clicked ? 0.85 : listener ? 0.8 : 0.4,
+    message,
+    ...(listener
+      ? {}
+      : {
+          question:
+            'Does clicking this element do something that keyboard users cannot do another way?',
+        }),
+    evidence: {
+      html: c.html,
+      focusPath: path,
+      data: {
+        clickListener: c.hasListener,
+        onclick: c.hasOnclick,
+        pointerCursor: c.pointerCursor,
+        ...(c.delegated ? { delegatedSelector: c.delegatedSelector ?? '' } : {}),
+        ...(clicked ? { clickChanged: clicked.change } : {}),
+        // An item of a composite widget is reported only when no focusable owner with a key
+        // listener reaches it: say which widget, and what owner (if any) was found.
+        ...(c.composite
+          ? {
+              compositeRole: c.composite.containerRole,
+              compositeOwner: c.composite.owner ?? null,
+              compositeKeyListener: c.composite.keyListener ?? null,
+            }
+          : {}),
+      },
+    },
+  };
+}
+
+/**
+ * The end of the click-not-focusable check, and keyboard/double-click-only (2.1.1, #193): clicks
+ * the deferred candidates and double-clicks the double-click targets on fresh loads
+ * (`probePointerActions`, at most `keyboard.maxPointerProbes` elements, delegated handlers first),
+ * then reports them. A click that changed the page makes a candidate `likely`; a pointer cursor
+ * whose click changed nothing, or wasn't tried, keeps its question; a delegated match is reported
+ * only when its click changed the page. Elements click-not-focusable reports are not double-click
+ * findings too. When the time ran out before every delegated candidate or double-click target was
+ * tried, that rule is reported `time-budget` for the page view.
+ */
+async function settlePointerProbes(
+  ctx: PageContext,
+  clickable: Clickable,
+  options: KeyboardOptions,
+  out: Findings,
+  deadline: number,
+): Promise<void> {
+  const ordered = [
+    ...clickable.deferred.filter((c) => c.delegated),
+    ...clickable.deferred.filter((c) => !c.delegated),
+  ];
+  const probed =
+    options.maxPointerProbes > 0 && (ordered.length || clickable.doubleClick.length)
+      ? await probePointerActions(ctx, ordered, clickable.doubleClick, {
+          maxProbes: options.maxPointerProbes,
+          deadline,
+        }).catch((err: unknown) => {
+          ctx.log.debug('pointer probe failed', { error: String(err) });
+          return null;
+        })
+      : null;
+  const reported = new Set<string>(
+    out.list.filter((f) => f.ruleId === clickNotFocusableRule.id).map((f) => f.target.selector),
+  );
+  for (const c of ordered) {
+    const tried = probed?.clicks.has(c.selector) === true;
+    const change = probed?.clicks.get(c.selector) ?? null;
+    const tier = classifyClickCandidate({ ...c, ...(tried ? { clickChanged: !!change } : {}) });
+    if (!tier) continue;
+    reported.add(c.selector);
+    await out.add(
+      clickDraft(c, tier, clickable.path, change ? { change: describeChange(change) } : undefined),
+    );
+  }
+  if (!probed) return;
+  if (probed.outOfTime && ordered.some((c) => c.delegated && !probed.clicks.has(c.selector)))
+    ctx.reportIncomplete?.('time-budget', { ruleId: clickNotFocusableRule.id });
+  const untried = clickable.doubleClick.some(
+    (d) => !probed.doubleClicks.has(d.selector) && !reported.has(d.selector),
+  );
+  if (probed.outOfTime && untried)
+    ctx.reportIncomplete?.('time-budget', { ruleId: doubleClickOnlyRule.id });
+  for (const d of clickable.doubleClick) {
+    const outcome = probed.doubleClicks.get(d.selector);
+    if (!outcome?.change || reported.has(d.selector)) continue;
+    const facts = {
+      dblclickChanged: true,
+      focusable: d.focusTarget !== null,
+      keySameResult: outcome.keys.some((k) => k.result === 'same'),
+      // A nearby button that does something else (marks a task done) says nothing about this one.
+      keyOtherChange: outcome.keys.some((k) => !k.control && k.result === 'other'),
+    };
+    const tier = classifyDoubleClick(facts);
+    if (!tier) continue;
+    await out.add(
+      {
+        rule: doubleClickOnlyRule,
+        selector: d.selector,
+        ...(d.name ? { name: d.name } : {}),
+        tier,
+        confidence: tier === 'likely' ? 0.8 : 0.45,
+        message: doubleClickMessage({
+          name: d.name,
+          focusable: facts.focusable,
+          keyOtherChange: facts.keyOtherChange,
+          change: describeChange(outcome.change),
+        }),
+        ...(tier === 'needs-review'
+          ? {
+              question:
+                'A key pressed on this element changed the page, but not the way a double-click did. Does that key give keyboard users the same feature?',
+            }
+          : {}),
+        evidence: {
+          html: d.html,
+          data: {
+            delegatedSelector: d.delegatedSelector,
+            focusTarget: d.focusTarget,
+            nearbyControls: d.nearbyControls.map((c) => c.selector),
+            change: describeChange(outcome.change),
+            keys: outcome.keys,
+          },
         },
       },
-    });
+      undefined,
+    );
   }
 }
 

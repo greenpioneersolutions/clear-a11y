@@ -19,14 +19,23 @@ import {
 } from '../rules/reflow-content-lost.js';
 import { cutOffItems, reflowFixedCutOffRule } from '../rules/reflow-fixed-cut-off.js';
 import {
+  REFLOW_FIXED_TOO_TALL_QUESTION,
+  reflowFixedTooTallRule,
+  tallFixedCutOff,
+  tallFixedTier,
+} from '../rules/reflow-fixed-too-tall.js';
+import {
   detectReflowHorizontalScroll,
+  hasHorizontalScroll,
   reflowHorizontalScrollRule,
 } from '../rules/reflow-horizontal-scroll.js';
 import {
   detectStickyBars,
+  REFLOW_STICKY_BARS_ACROSS_QUESTION,
   REFLOW_STICKY_BARS_QUESTION,
   reflowStickyBarsRule,
   stickyBars,
+  stickyBarsAcross,
 } from '../rules/reflow-sticky-bars.js';
 import {
   carouselMoved,
@@ -36,19 +45,34 @@ import {
   REFLOW_TWO_DIMENSIONAL_QUESTION,
   reflowTwoDimensionalRule,
 } from '../rules/reflow-two-dimensional.js';
+import {
+  detectReflowVerticalText,
+  hasVerticalScroll,
+  REFLOW_VERTICAL_BLOCK_QUESTION,
+  reflowVerticalTextRule,
+} from '../rules/reflow-vertical-text.js';
 import { textResizeClippedRule } from '../rules/text-resize-clipped.js';
 import { detectTextOverlap } from '../rules/text-overlap.js';
-import type { ClipMeasure } from './clipping.js';
+import { clipCause, describeDeclaration } from './clip-cause.js';
+import { hiddenOverflow, type ClipMeasure } from './clipping.js';
 import { round, type VisualRun } from './context.js';
 import { emitOverlaps, measureLayout, settle, type LayoutSnapshot } from './layout.js';
-import type { ReflowMeasure, ReflowScroller } from './probe.js';
+import { declaredClipStyles, declaredStyles } from './matched-styles.js';
+import type { ReflowCulprit, ReflowMeasure, ReflowScroller } from './probe.js';
+import {
+  describeReflowDeclaration,
+  REFLOW_PROPERTIES,
+  reflowCause,
+  type ReflowCause,
+  type ReflowDeclaration,
+} from './reflow-cause.js';
 
 /** Culprits reported per page; the first few root causes are enough to fix the layout. */
 const MAX_CULPRITS = 5;
 /** The lost-content comparison needs a wide layout to compare with (#197). */
 const MIN_WIDE_WIDTH = 1024;
 /** Links, buttons and controls compared; past this the page is skipped (the lists would differ). */
-const MAX_CONTENT_ITEMS = 3_000;
+export const MAX_CONTENT_ITEMS = 3_000;
 /** Menu buttons and other toggles opened at 320 px to look for the missing items. */
 const MAX_TOGGLES = 4;
 const TOGGLE_WAIT_MS = 250;
@@ -63,10 +87,13 @@ const MAX_CAROUSEL_TRIES = 2;
 const CAROUSEL_WAIT_MS = 600;
 /** Fixed elements measured per page. */
 const MAX_FIXED = 20;
+/** Clipped boxes and culprits whose CSS is looked up through CDP, per page. */
+const MAX_CAUSES = 10;
 
 const REFLOW = `${VIEWPORTS.reflow.width}x${VIEWPORTS.reflow.height}`;
 
-const contentItems = async (page: Page): Promise<ContentItem[]> =>
+/** Links, buttons and controls the page shows now, with only real link targets kept. */
+export const contentItems = async (page: Page): Promise<ContentItem[]> =>
   (await page.evaluate((max) => window.__ca11yVisual.contentItems(max), MAX_CONTENT_ITEMS)).map(
     withLinkTarget,
   );
@@ -91,6 +118,8 @@ export async function checkReflow(run: VisualRun, base: LayoutSnapshot): Promise
     viewport.width >= MIN_WIDE_WIDTH && run.ctx.state === 'default'
       ? await contentItems(page)
       : undefined;
+  // Fixed elements already cut off at the page's own size: asked about, not failed, at 256 px.
+  const cutAtFullSize = await tallFixedIds(run);
   let lost: LostContent | undefined;
   await page.setViewportSize({ width, height });
   try {
@@ -98,12 +127,16 @@ export async function checkReflow(run: VisualRun, base: LayoutSnapshot): Promise
     const m: ReflowMeasure = await page.evaluate(() => window.__ca11yVisual.reflow());
     await reportScrolling(run, m);
     const after = await measureLayout(page);
-    await emitOverlaps(run, detectTextOverlap(base.boxes, after.boxes), 'reflow');
+    // A crop at 320 px shows the overlap where it happens (#197).
+    await emitOverlaps(run, detectTextOverlap(base.boxes, after.boxes), 'reflow', {
+      screenshot: true,
+    });
     await reportClipping(run, base.clips, after.clips, rendered);
     const size = await page.evaluate(() => window.__ca11yVisual.viewportSize());
     await reportFixedCutOff(run, size);
+    await reportFixedTooTall(run, size, cutAtFullSize);
     // Fixed and sticky bars are page furniture: measured once, in the page's own state.
-    if (run.ctx.state === 'default') await reportStickyBars(run, size);
+    if (run.ctx.state === 'default') await reportStickyBars(run, size, m.writingMode);
     if (wide) lost = await findLostContent(run, wide);
   } finally {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -113,35 +146,109 @@ export async function checkReflow(run: VisualRun, base: LayoutSnapshot): Promise
   if (lost) await reportLostContent(run, lost, viewport);
 }
 
+/**
+ * The CSS behind each culprit (and, for a flex row or grid, its parent), read through CDP, and
+ * the cause it names (#197). Vertical pages keep the rule's general fix: the causes talk about
+ * widths.
+ */
+async function culpritCauses(
+  run: VisualRun,
+  culprits: readonly ReflowCulprit[],
+): Promise<Map<number, ReflowCause>> {
+  const out = new Map<number, ReflowCause>();
+  const some = culprits.slice(0, MAX_CAUSES);
+  if (!some.length) return out;
+  const ids = new Set<number>();
+  for (const c of some) {
+    ids.add(c.id);
+    if (c.style.parent) ids.add(c.style.parent.id);
+  }
+  const declared = await declaredStyles(run.ctx.page, [...ids], REFLOW_PROPERTIES);
+  for (const c of some) {
+    const cause = reflowCause(
+      c.style,
+      declared.get(c.id),
+      c.style.parent ? declared.get(c.style.parent.id) : undefined,
+    );
+    if (cause) out.set(c.id, cause);
+  }
+  return out;
+}
+
+const causeData = (ds: readonly ReflowDeclaration[]) =>
+  ds.map((d) => ({
+    property: d.property,
+    value: d.value,
+    selector: d.selector,
+    ...(d.source ? { source: d.source } : {}),
+  }));
+
+const culpritData = (c: ReflowCulprit, cause: ReflowCause | undefined) => ({
+  computedWidth: c.style.width,
+  computedMinWidth: c.style.minWidth,
+  ...(cause ? { causeKind: cause.kind, cause: causeData(cause.declarations) } : {}),
+});
+
 async function reportScrolling(run: VisualRun, m: ReflowMeasure): Promise<void> {
-  if (detectReflowHorizontalScroll(m)) {
-    for (const c of m.culprits.filter((x) => x.kind === 'content').slice(0, MAX_CULPRITS)) {
-      await run.emit(reflowHorizontalScrollRule, {
+  if (m.writingMode === 'vertical') {
+    await reportVerticalPage(run, m);
+    return;
+  }
+  const content = detectReflowHorizontalScroll(m)
+    ? m.culprits.filter((x) => x.kind === 'content').slice(0, MAX_CULPRITS)
+    : [];
+  const media = hasHorizontalScroll(m) ? m.culprits.filter((c) => c.kind === 'media') : [];
+  const causes = await culpritCauses(run, [...content, ...media.slice(0, MAX_CULPRITS)]);
+  for (const c of content) {
+    const cause = causes.get(c.id);
+    await run.emit(reflowHorizontalScrollRule, {
+      selector: c.selector,
+      message: `At 320 CSS px wide the page scrolls horizontally (${m.scrollWidth}px of content in a ${m.viewportWidth}px viewport) because ${c.selector} is ${round(c.box.width, 0)}px wide${cause?.declarations.length ? ` (${cause.declarations.map(describeReflowDeclaration).join(' and ')})` : ''}. People who zoom in have to scroll sideways to read every line.`,
+      ...(cause ? { fix: cause.fix } : {}),
+      evidence: {
+        data: {
+          viewport: REFLOW,
+          documentScrollWidth: m.scrollWidth,
+          viewportWidth: m.viewportWidth,
+          elementWidth: round(c.box.width),
+          elementRight: round(c.box.x + c.box.width),
+          ...culpritData(c, cause),
+        },
+      },
+      screenshot: true,
+    });
+  }
+  for (const c of media.slice(0, MAX_CULPRITS)) {
+    const cause = causes.get(c.id);
+    await run.emit(reflowTwoDimensionalRule, {
+      selector: c.selector,
+      message: `At 320 CSS px wide this ${c.tag} is ${round(c.box.width, 0)}px wide and makes the page scroll horizontally. That is allowed only if it needs two dimensions to be understood (a map or diagram, for example).`,
+      question: REFLOW_TWO_DIMENSIONAL_QUESTION,
+      ...(cause ? { fix: cause.fix } : {}),
+      evidence: {
+        data: { viewport: REFLOW, elementWidth: round(c.box.width), ...culpritData(c, cause) },
+      },
+    });
+  }
+  // A block of vertical text widens the page: its own lines may fit the height (#197).
+  if (hasHorizontalScroll(m))
+    for (const c of m.culprits.filter((x) => x.kind === 'vertical').slice(0, MAX_CULPRITS))
+      await run.emit(reflowVerticalTextRule, {
         selector: c.selector,
-        message: `At 320 CSS px wide the page scrolls horizontally (${m.scrollWidth}px of content in a ${m.viewportWidth}px viewport) because ${c.selector} is ${round(c.box.width, 0)}px wide. People who zoom in have to scroll sideways to read every line.`,
+        tier: 'needs-review',
+        message: `At 320 CSS px wide the block of vertical text ${c.selector} is ${round(c.box.width, 0)}px wide and makes the page scroll horizontally (${m.scrollWidth}px of content in a ${m.viewportWidth}px viewport), while the rest of the page scrolls down.`,
+        question: REFLOW_VERTICAL_BLOCK_QUESTION,
+        fix: 'Keep vertical text inside the screen: give the block max-width: 100% and let it scroll sideways in its own region (overflow-x: auto, with a name and tabindex="0" so keyboard users can scroll it), or show it in horizontal lines on narrow screens.',
         evidence: {
           data: {
             viewport: REFLOW,
             documentScrollWidth: m.scrollWidth,
             viewportWidth: m.viewportWidth,
             elementWidth: round(c.box.width),
-            elementRight: round(c.box.x + c.box.width),
           },
         },
         screenshot: true,
       });
-    }
-  }
-  const media =
-    m.scrollWidth > m.viewportWidth + 1 ? m.culprits.filter((c) => c.kind === 'media') : [];
-  for (const c of media.slice(0, MAX_CULPRITS)) {
-    await run.emit(reflowTwoDimensionalRule, {
-      selector: c.selector,
-      message: `At 320 CSS px wide this ${c.tag} is ${round(c.box.width, 0)}px wide and makes the page scroll horizontally. That is allowed only if it needs two dimensions to be understood (a map or diagram, for example).`,
-      question: REFLOW_TWO_DIMENSIONAL_QUESTION,
-      evidence: { data: { viewport: REFLOW, elementWidth: round(c.box.width) } },
-    });
-  }
   let asked = 0;
   for (const s of m.scrollers.filter((x) => detectReflowTwoDimensional(x))) {
     if (asked >= MAX_CULPRITS) break;
@@ -157,6 +264,42 @@ async function reportScrolling(run: VisualRun, m: ReflowMeasure): Promise<void> 
       screenshot: true,
     });
   }
+}
+
+/**
+ * A page in a vertical writing mode reflows to the 256 CSS px height and scrolls sideways (#197):
+ * content taller than the screen makes it scroll down too. Media that does so is asked about,
+ * like a wide image on a horizontal page.
+ */
+async function reportVerticalPage(run: VisualRun, m: ReflowMeasure): Promise<void> {
+  if (!hasVerticalScroll(m)) return;
+  const tall = `${m.scrollHeight}px of content in a ${m.viewportHeight}px viewport`;
+  if (detectReflowVerticalText(m))
+    for (const c of m.culprits.filter((x) => x.kind === 'content').slice(0, MAX_CULPRITS))
+      await run.emit(reflowVerticalTextRule, {
+        selector: c.selector,
+        message: `At 320 × 256 CSS px this page of vertical text scrolls down as well as sideways (${tall}) because ${c.selector} is ${round(c.box.height, 0)}px tall. Vertical text should wrap at the bottom of the screen, so people who zoom in have to scroll in two directions to read every line.`,
+        evidence: {
+          data: {
+            viewport: REFLOW,
+            writingMode: m.writingMode,
+            documentScrollHeight: m.scrollHeight,
+            viewportHeight: m.viewportHeight,
+            elementHeight: round(c.box.height),
+            elementBottom: round(c.box.y + c.box.height),
+          },
+        },
+        screenshot: true,
+      });
+  for (const c of m.culprits.filter((x) => x.kind === 'media').slice(0, MAX_CULPRITS))
+    await run.emit(reflowTwoDimensionalRule, {
+      selector: c.selector,
+      message: `At 320 × 256 CSS px this ${c.tag} is ${round(c.box.height, 0)}px tall and makes a page of vertical text scroll down as well as sideways. That is allowed only if it needs two dimensions to be understood (a map or diagram, for example).`,
+      question: REFLOW_TWO_DIMENSIONAL_QUESTION,
+      evidence: {
+        data: { viewport: REFLOW, writingMode: m.writingMode, elementHeight: round(c.box.height) },
+      },
+    });
 }
 
 /**
@@ -208,11 +351,25 @@ async function reportClipping(
       '1.4.10',
       ' At 320 CSS px wide (400% zoom) it is cut off too, which fails 1.4.10 Reflow.',
     );
+  // Name the CSS behind the clip, read at 320 px (a media query may set it only here) (#197).
+  const declared = await declaredClipStyles(
+    run.ctx.page,
+    report
+      .filter((c) => !c.truncated)
+      .slice(0, MAX_CAUSES)
+      .map((c) => c.after.id),
+  );
   for (const c of report) {
     const hidden = round(Math.max(c.extra.x, c.extra.y), 0);
-    const cause = c.startedClipping
-      ? ' At this width the page gives it a fixed size with overflow hidden that it does not have at full width.'
+    const decl = declared.get(c.after.id);
+    const css = decl ? clipCause(hiddenOverflow(c.after), decl, { change: 'reflow' }) : undefined;
+    const named = css?.declarations.map(describeDeclaration).join(' and ');
+    const fixedBy = named
+      ? ` It is cut off by ${named}.`
       : ' Its size is fixed and overflow is hidden, so the text has nowhere to go.';
+    const cause = c.startedClipping
+      ? ` At this width the page gives it a fixed size with overflow hidden that it does not have at full width.${named ? fixedBy : ''}`
+      : fixedBy;
     await run.emit(reflowClippedRule, {
       selector: c.after.selector,
       tier: c.tier,
@@ -220,6 +377,7 @@ async function reportClipping(
         ? `At 320 CSS px wide, ${c.after.selector} shortens its text to fit (${hidden}px hidden${c.extra.x > 0 ? ' behind an ellipsis' : ' below its first line'}). People who zoom in lose the rest unless it is available another way.`
         : `At 320 CSS px wide, ${c.after.selector} cuts off ${hidden}px of its text.${cause} People who zoom in to read lose that content.`,
       ...(c.truncated ? { question: REFLOW_TRUNCATED_QUESTION } : {}),
+      ...(css ? { fix: css.fix } : {}),
       evidence: {
         data: {
           viewport: REFLOW,
@@ -237,6 +395,16 @@ async function reportClipping(
             scrollWidth: c.after.scrollWidth,
             scrollHeight: c.after.scrollHeight,
           },
+          ...(css
+            ? {
+                cause: css.declarations.map((d) => ({
+                  property: d.property,
+                  value: d.value,
+                  selector: d.selector,
+                  ...(d.source ? { source: d.source } : {}),
+                })),
+              }
+            : {}),
         },
       },
       screenshot: true,
@@ -278,36 +446,119 @@ async function reportFixedCutOff(
   }
 }
 
+const tallFixed = (run: VisualRun) =>
+  run.ctx.page.evaluate((max) => window.__ca11yVisual.tallFixedElements(max), MAX_FIXED);
+
+/** Ids of fixed elements whose text or controls run past the top or bottom at the page's size. */
+async function tallFixedIds(run: VisualRun): Promise<Set<number>> {
+  const size = await run.ctx.page.evaluate(() => window.__ca11yVisual.viewportSize());
+  const ids = new Set<number>();
+  for (const f of await tallFixed(run)) if (tallFixedCutOff(f, size).items.length) ids.add(f.id);
+  return ids;
+}
+
+/**
+ * Fixed elements (dialogs, banners, drawers) taller than the 256 CSS px screen, whose text or
+ * controls run past the top or bottom where nothing scrolls them into view (#197).
+ */
+async function reportFixedTooTall(
+  run: VisualRun,
+  size: { width: number; height: number },
+  cutAtFullSize: ReadonlySet<number>,
+): Promise<void> {
+  for (const f of await tallFixed(run)) {
+    const r = tallFixedCutOff(f, size);
+    const tier = tallFixedTier(r, cutAtFullSize.has(f.id));
+    if (!tier) continue;
+    const tall = `${round(f.box.height, 0)}px tall, from ${round(f.box.y, 0)}px to ${round(f.box.y + f.box.height, 0)}px`;
+    let message: string;
+    if (r.items.length) {
+      const hidden = round(Math.max(...r.items.map((c) => c.hidden)), 0);
+      const named = [...new Set(r.items.map((c) => c.selector).filter(Boolean))];
+      const what = r.items.some((c) => c.kind === 'control') ? 'text and controls' : 'text';
+      message = `At 320 × 256 CSS px the fixed element ${f.selector} (${tall}) runs past the edge of the screen: ${what} in ${named.slice(0, 3).join(', ')}${named.length > 3 ? ` and ${named.length - 3} more` : ''} ${named.length === 1 ? 'is' : 'are'} cut off by up to ${hidden}px, and nothing scrolls ${named.length === 1 ? 'it' : 'them'} into view. Fixed content doesn't move when the page scrolls, so people who zoom in can't see or use that part.${cutAtFullSize.has(f.id) ? " It is cut off at the page's own size too." : ''}`;
+    } else {
+      const list = r.scrollers.map((s) => s.selector);
+      message = `At 320 × 256 CSS px the fixed element ${f.selector} (${tall}) is taller than the screen. Its content scrolls inside ${list.slice(0, 3).join(', ')}, but that box runs ${round(Math.max(...r.scrollers.map((s) => s.hidden)), 0)}px past the edge, so its first or last lines may never come into view.`;
+    }
+    await run.emit(reflowFixedTooTallRule, {
+      selector: f.selector,
+      tier,
+      message,
+      ...(tier === 'needs-review' ? { question: REFLOW_FIXED_TOO_TALL_QUESTION } : {}),
+      evidence: {
+        data: {
+          viewport: REFLOW,
+          fixedTop: round(f.box.y),
+          fixedHeight: round(f.box.height),
+          ...(cutAtFullSize.has(f.id) ? { cutOffAtFullSize: true } : {}),
+          cutOff: r.items.slice(0, MAX_LISTED).map((c) => ({
+            selector: c.selector,
+            kind: c.kind,
+            hiddenPx: round(c.hidden),
+          })),
+          ...(r.scrollers.length
+            ? {
+                scrollers: r.scrollers.slice(0, MAX_LISTED).map((s) => ({
+                  selector: s.selector,
+                  hiddenPx: round(s.hidden),
+                })),
+              }
+            : {}),
+        },
+      },
+      screenshot: true,
+    });
+  }
+}
+
 async function reportStickyBars(
   run: VisualRun,
   size: { width: number; height: number },
+  writingMode: ReflowMeasure['writingMode'],
 ): Promise<void> {
   const { page } = run.ctx;
-  // Halfway down the page, where reading happens: sticky headers are stuck there.
-  await page.evaluate(() => {
-    const max = document.documentElement.scrollHeight - window.innerHeight;
-    window.scrollTo(0, Math.max(0, Math.round(max / 2)));
-  });
+  // A page of vertical text scrolls sideways: bars pinned to its sides are what cover it (#197).
+  const across = writingMode === 'vertical';
+  // Halfway along the page, where reading happens: sticky headers are stuck there. Pages that
+  // run right to left (vertical-rl) scroll to negative x.
+  await page.evaluate((sideways) => {
+    const de = document.documentElement;
+    if (!sideways) {
+      const max = de.scrollHeight - window.innerHeight;
+      window.scrollTo(0, Math.max(0, Math.round(max / 2)));
+      return;
+    }
+    const max = Math.max(0, de.scrollWidth - window.innerWidth);
+    const rtl = getComputedStyle(document.body ?? de).writingMode === 'vertical-rl';
+    window.scrollTo((rtl ? -1 : 1) * Math.round(max / 2), 0);
+  }, across);
   await settle(page);
-  const r = stickyBars(await page.evaluate(() => window.__ca11yVisual.pinnedBars()), size);
+  const pinned = await page.evaluate(() => window.__ca11yVisual.pinnedBars());
+  const r = across ? stickyBarsAcross(pinned, size) : stickyBars(pinned, size);
   if (!detectStickyBars(r)) return;
-  const main = r.bars.reduce((a, b) => (b.bottom - b.top > a.bottom - a.top ? b : a));
+  const extent = (b: (typeof r.bars)[number]) =>
+    across ? (b.right ?? 0) - (b.left ?? 0) : b.bottom - b.top;
+  const main = r.bars.reduce((a, b) => (extent(b) > extent(a) ? b : a));
   const list = r.bars.map((b) => b.selector).join(', ');
   const covered = round(r.covered, 0);
+  const span = across ? size.width : size.height;
   await run.emit(reflowStickyBarsRule, {
     selector: main.selector,
-    message: `At 320 × 256 CSS px, ${r.bars.length === 1 ? `${main.selector} stays` : `${r.bars.length} bars (${list}) stay`} on screen while the page scrolls and cover ${round(r.share * 100, 0)}% of its height (${covered}px of ${size.height}px), leaving ${round(size.height - r.covered, 0)}px to read the page in.`,
-    question: REFLOW_STICKY_BARS_QUESTION,
+    message: `At 320 × 256 CSS px, ${r.bars.length === 1 ? `${main.selector} stays` : `${r.bars.length} bars (${list}) stay`} on screen while the page scrolls and cover ${round(r.share * 100, 0)}% of its ${across ? 'width' : 'height'} (${covered}px of ${span}px), leaving ${round(span - r.covered, 0)}px to read the page in.${across ? ' The page is in a vertical writing mode, so it scrolls sideways.' : ''}`,
+    question: across ? REFLOW_STICKY_BARS_ACROSS_QUESTION : REFLOW_STICKY_BARS_QUESTION,
     evidence: {
       data: {
         viewport: REFLOW,
+        ...(across ? { writingMode } : {}),
         coveredPx: covered,
         share: round(r.share),
         bars: r.bars.map((b) => ({
           selector: b.selector,
           position: b.position,
-          top: round(b.top),
-          bottom: round(b.bottom),
+          ...(across
+            ? { left: round(b.left ?? 0), right: round(b.right ?? 0) }
+            : { top: round(b.top), bottom: round(b.bottom) }),
         })),
       },
     },

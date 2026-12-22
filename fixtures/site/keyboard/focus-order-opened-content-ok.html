@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bakery: shop menu right after its button</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 24px; }
+      .menu { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; margin: 0; padding: 0; }
+      .menu a { display: inline-block; padding: 8px 12px; color: #1a4f8b; }
+      .menu > li { position: relative; }
+      button { font: inherit; padding: 8px 12px; color: #1a1a1a; background: #fff; border: 2px solid #1a1a1a; border-radius: 4px; cursor: pointer; }
+      .shop-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 1; list-style: none; margin: 0; padding: 8px 0; min-width: 160px; background: #fff; border: 2px solid #1a1a1a; border-radius: 4px; }
+      .shop-menu a { display: block; padding: 8px 12px; color: #1a4f8b; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav aria-label="Main">
+        <ul class="menu">
+          <li><a href="#welcome">Home</a></li>
+          <li>
+            <!-- Correct pattern (G59, the ARIA Authoring Practices disclosure navigation): the menu
+                 comes right after its button in the page, so the next Tab after opening it goes
+                 to its first link. Escape closes it and puts focus back on the button. -->
+            <button id="shop-button" type="button" aria-expanded="false" aria-controls="shop-menu">Shop</button>
+            <ul id="shop-menu" class="shop-menu" hidden>
+              <li><a href="#breads">Breads</a></li>
+              <li><a href="#cakes">Cakes</a></li>
+              <li><a href="#pastries">Pastries</a></li>
+            </ul>
+          </li>
+          <li><a href="#visit">Visit us</a></li>
+          <li><a href="#contact">Contact</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1 id="welcome">River Bakery</h1>
+      <p>Fresh bread every morning from seven. <a href="#visit">Find the shop</a> or <a href="#contact">call us</a> to order a cake.</p>
+      <h2 id="visit">Visit us</h2>
+      <p>We are on the river path, next to the old mill.</p>
+      <h2 id="contact">Contact</h2>
+      <p>Call 01234 567890, or ask at the counter.</p>
+      <h2 id="breads">Breads</h2>
+      <p>Sourdough, rye and seeded loaves.</p>
+      <h2 id="cakes">Cakes</h2>
+      <p>Birthday cakes need two days' notice.</p>
+      <h2 id="pastries">Pastries</h2>
+      <p>Croissants and buns, baked twice a day.</p>
+    </main>
+    <script>
+      const button = document.getElementById('shop-button');
+      const menu = document.getElementById('shop-menu');
+      const setOpen = (open) => {
+        button.setAttribute('aria-expanded', String(open));
+        menu.hidden = !open;
+      };
+      button.addEventListener('click', () => setOpen(button.getAttribute('aria-expanded') !== 'true'));
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || menu.hidden) return;
+        setOpen(false);
+        button.focus();
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "page": "keyboard/focus-not-visible-forced-colors.html",
+  "title": "Account settings: focus rings that disappear in forced colors mode",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/focus-not-visible-forced-colors#1",
+      "wcag": ["2.4.7"],
+      "selector": "#save | #preview | #discard",
+      "layer": "keyboard",
+      "description": "The buttons' focus ring is only a box shadow, with the outline removed. Forced colors mode (Windows contrast themes) drops box shadows, so nothing marks the focused button for people who use a contrast theme.",
+      "ruleId": "keyboard/focus-not-visible-forced-colors"
+    },
+    {
+      "id": "keyboard/focus-not-visible-forced-colors#2",
+      "wcag": ["2.4.7"],
+      "selector": "#nav-profile | #nav-billing | #nav-security",
+      "layer": "keyboard",
+      "description": "The menu links show focus only by swapping background and text colors. Forced colors mode repaints both in the theme's colors, so focus disappears for people who use a contrast theme.",
+      "ruleId": "keyboard/focus-not-visible-forced-colors"
+    }
+  ]
+}

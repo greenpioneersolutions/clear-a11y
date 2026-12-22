@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sync settings: a tooltip that hides itself after three seconds</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      .hint { position: relative; display: inline-block; }
+      #sync-help { min-height: 32px; font: inherit; }
+      #sync-tip {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        width: 300px;
+        max-width: calc(100vw - 48px);
+        padding: 8px;
+        color: #ffffff;
+        background: #1a1a1a;
+      }
+      #sync-tip[hidden] { display: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sync settings</h1>
+      <div class="hint" id="sync-hint">
+        <button id="sync-help" type="button" aria-describedby="sync-tip">How syncing works</button>
+        <div id="sync-tip" role="tooltip" hidden>Changes are sent every five minutes, and at once when you close the app.</div>
+      </div>
+      <p>Syncing uses mobile data only when you allow it below.</p>
+    </main>
+    <script>
+      // Seeded barrier (1.4.13): the tooltip hides itself 3 seconds after it appears, although the
+      // pointer or focus is still on the button. A check that waits one second misses it. Hover
+      // area and Escape are fine.
+      const wrap = document.getElementById('sync-hint');
+      const tip = document.getElementById('sync-tip');
+      let timer;
+      const show = () => {
+        tip.hidden = false;
+        clearTimeout(timer);
+        timer = setTimeout(() => { tip.hidden = true; }, 3000);
+      };
+      const hide = () => { clearTimeout(timer); tip.hidden = true; };
+      wrap.addEventListener('mouseenter', show);
+      wrap.addEventListener('mouseleave', hide);
+      wrap.addEventListener('focusin', show);
+      wrap.addEventListener('focusout', hide);
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+    </script>
+  </body>
+</html>

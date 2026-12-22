@@ -1,6 +1,11 @@
 import { ensureHelpers, type PageContext } from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
-import { altTextSuspicion, altTextSuspiciousRule } from '../rules/alt-text-suspicious.js';
+import {
+  altTextSuspicion,
+  altTextSuspiciousRule,
+  altTextSuspiciousWcag,
+  type ControlNamedByImage,
+} from '../rules/alt-text-suspicious.js';
 import {
   altTextInstruction,
   altTextInstructionsRule,
@@ -27,6 +32,7 @@ import {
   type RawLinks,
 } from '../rules/link-text-generic.js';
 import { atFinding, quote } from './findings.js';
+import { runInstructionNameChecks } from './instruction-names.js';
 
 /** Max elements read per check, so huge pages stay fast. */
 const MAX_ELEMENTS = 300;
@@ -35,7 +41,10 @@ interface RawImage {
   selector: string;
   alt: string;
   src: string;
+  kind: 'img' | 'image-button';
   html: string;
+  /** The control whose name the alt is, if any (see `controlNamedByImage`). */
+  names: ControlNamedByImage;
 }
 
 interface RawAltSources {
@@ -79,6 +88,31 @@ export async function runContentChecks(ctx: PageContext): Promise<Finding[]> {
   // at/alt-text-suspicious
   const images = await ctx.page.evaluate((max: number): RawImage[] => {
     const h = window.__clearA11y!;
+    const CONTROL = 'a[href], button, [role=button], [role=link]';
+    const MEDIA = 'img, svg, canvas, object, embed, video, iframe, input[type=image], [role=img]';
+    const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+    // The link or button this image names: the image is its only content and nothing else
+    // (aria-label, aria-labelledby) names it, so the alt is the control's name.
+    const namesOf = (el: Element): ControlNamedByImage => {
+      if (el.localName === 'input') {
+        return el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby')
+          ? null
+          : 'button';
+      }
+      const control = el.parentElement?.closest(CONTROL);
+      if (!control) return null;
+      if (control.hasAttribute('aria-label') || control.hasAttribute('aria-labelledby')) {
+        return null;
+      }
+      const text = control instanceof HTMLElement ? control.innerText : control.textContent;
+      if (clean(text)) return null;
+      const media = Array.from(control.querySelectorAll(MEDIA)).filter(
+        (m) => !m.parentElement?.closest('svg, [role=img]'),
+      );
+      if (media.length !== 1 || media[0] !== el) return null;
+      const role = control.getAttribute('role');
+      return role === 'button' || (!role && control.localName === 'button') ? 'button' : 'link';
+    };
     return Array.from(
       document.querySelectorAll('img[alt], input[type=image][alt], [role=img][aria-label]'),
     )
@@ -88,20 +122,29 @@ export async function runContentChecks(ctx: PageContext): Promise<Finding[]> {
         selector: h.selector(el),
         alt: el.getAttribute('alt') ?? el.getAttribute('aria-label') ?? '',
         src: el.getAttribute('src') ?? '',
+        kind: el.localName === 'input' ? ('image-button' as const) : ('img' as const),
         html: h.snippet(el),
+        names: namesOf(el),
       }));
   }, MAX_ELEMENTS);
   for (const img of images) {
     const why = altTextSuspicion(img);
     if (!why) continue;
+    const control = img.names
+      ? ` It is also the name of the ${img.names} the image stands for, so they don't learn what the ${img.names} does.`
+      : '';
     findings.push(
       atFinding(ctx, altTextSuspiciousRule, {
         selector: img.selector,
         role: 'img',
         name: img.alt,
+        wcag: altTextSuspiciousWcag(img.names),
         confidence: why === 'placeholder' ? 0.8 : 0.9,
-        message: `The alt text ${quote(img.alt)} is ${SUSPICION_TEXT[why]}, not a description. Screen reader users hear it instead of learning what the image shows.`,
-        evidence: { html: img.html, data: { alt: img.alt, reason: why } },
+        message: `The alt text ${quote(img.alt)} is ${SUSPICION_TEXT[why]}, not a description. Screen reader users hear it instead of learning what the image shows.${control}`,
+        evidence: {
+          html: img.html,
+          data: { alt: img.alt, reason: why, ...(img.names ? { names: img.names } : {}) },
+        },
       }),
     );
   }
@@ -565,5 +608,8 @@ export async function runContentChecks(ctx: PageContext): Promise<Finding[]> {
       }),
     );
   }
+
+  // at/name-instructions: control names and descriptions written for an AI (#189, #205).
+  findings.push(...(await runInstructionNameChecks(ctx)));
   return findings;
 }

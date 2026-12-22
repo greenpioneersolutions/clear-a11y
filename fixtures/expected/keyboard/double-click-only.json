@@ -1,0 +1,31 @@
+{
+  "page": "keyboard/double-click-only.html",
+  "title": "Tasks and files: double-click to edit or open",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/double-click-only#1",
+      "wcag": ["2.1.1"],
+      "selector": "#todo-text-1",
+      "layer": "keyboard",
+      "description": "Tasks are renamed by double-clicking their text (a delegated dblclick listener on the list). The text can't take focus and there is no Edit button.",
+      "ruleId": "keyboard/double-click-only"
+    },
+    {
+      "id": "keyboard/double-click-only#2",
+      "wcag": ["2.1.1"],
+      "selector": "#todo-text-2",
+      "layer": "keyboard",
+      "description": "Same as the first task: renaming needs a double-click.",
+      "ruleId": "keyboard/double-click-only"
+    },
+    {
+      "id": "keyboard/double-click-only#3",
+      "wcag": ["2.1.1"],
+      "selector": "#file-report",
+      "layer": "keyboard",
+      "description": "The file opens on double-click only. It takes focus, but Enter, F2 and Space do nothing.",
+      "ruleId": "keyboard/double-click-only"
+    }
+  ]
+}

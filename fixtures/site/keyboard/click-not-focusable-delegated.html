@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Holiday cottage: photo gallery opened by a delegated click handler</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      main { max-width: 40rem; }
+      .gallery { display: flex; gap: 12px; }
+      /* jQuery lightbox style: thumbnails with a zoom cursor, not a pointer. */
+      .thumb { display: block; width: 120px; height: 90px; object-fit: cover; border: 1px solid #767676; cursor: zoom-in; }
+      .lightbox { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.85); }
+      .lightbox[hidden] { display: none; }
+      .lightbox figure { margin: 0; padding: 16px; background: #fff; }
+      .lightbox button { font: inherit; min-height: 32px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Seaview cottage</h1>
+      <p>Two bedrooms, a garden and a five-minute walk to the beach.</p>
+      <!-- Seeded barrier (2.1.1, F54), jQuery-lightbox style: one click listener on the document
+           opens any .thumb (event delegation: event.target.closest('.thumb')). The images have no
+           listener of their own, no pointer cursor and can't take focus, so keyboard users can't
+           open the large photos. Expected: keyboard/click-not-focusable on #thumb-garden and
+           #thumb-kitchen. -->
+      <div class="gallery">
+        <img id="thumb-garden" class="thumb" src="../_assets/pale-photo.png" alt="The garden" data-caption="The garden, with a view of the sea" />
+        <img id="thumb-kitchen" class="thumb" src="../_assets/pale-photo.png" alt="The kitchen" data-caption="The kitchen, with a dishwasher and a range cooker" />
+      </div>
+      <p>Prices start at 95 euros a night.</p>
+    </main>
+    <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Photo" hidden>
+      <figure>
+        <img id="lightbox-image" src="../_assets/pale-photo.png" alt="" width="320" height="240" />
+        <figcaption id="lightbox-caption"></figcaption>
+        <button type="button" id="lightbox-close">Close</button>
+      </figure>
+    </div>
+    <script>
+      const lightbox = document.getElementById('lightbox');
+      document.addEventListener('click', (event) => {
+        const thumb = event.target.closest('.thumb');
+        if (!thumb) return;
+        document.getElementById('lightbox-image').alt = thumb.alt;
+        document.getElementById('lightbox-caption').textContent = thumb.dataset.caption;
+        lightbox.hidden = false;
+        document.getElementById('lightbox-close').focus();
+      });
+      document.getElementById('lightbox-close').addEventListener('click', () => {
+        lightbox.hidden = true;
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') lightbox.hidden = true;
+      });
+    </script>
+  </body>
+</html>

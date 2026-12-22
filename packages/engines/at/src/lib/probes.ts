@@ -1,9 +1,15 @@
 import { gotoAndSettle, installHelpers, type Page, type PageContext } from '@clear-a11y/browser';
+import { installCanvasTextRecorder } from './canvas-text.js';
 import type { Finding } from '@clear-a11y/core';
-import { errorNotAnnouncedRule, detectErrorNotAnnounced } from '../rules/error-not-announced.js';
+import {
+  errorMessageText,
+  errorNotAnnouncedRule,
+  detectErrorNotAnnounced,
+} from '../rules/error-not-announced.js';
 import { detectErrorNotAssociated, errorNotAssociatedRule } from '../rules/error-not-associated.js';
 import {
   detectErrorNotIdentified,
+  newTextAlternatives,
   turnedGreenOnly,
   errorNotIdentifiedRule,
   type FieldChange,
@@ -25,10 +31,12 @@ import { installListenerSpy } from './listener-spy.js';
 import { controlChanged, snapshotControl, type ControlSnapshot } from './control-snapshot.js';
 import { actionLeftPage } from './left-page.js';
 import { installAtRecorder, type ChangedElement, type ProbeReport } from './recorder.js';
-import { judgeStatusMessages, type StatusObservation } from './status-messages.js';
+import { settleStatus } from './status-check.js';
+import { judgePoliteness, judgeStatusMessages, type StatusObservation } from './status-messages.js';
+import { UNSAFE_CONTROL_NAME } from './safe-controls.js';
 import { probeStatusFields, type StatusFieldDriver } from './status-triggers.js';
 import { judgeStaleName, judgeToggleState } from './toggle-probes.js';
-import { installTransientWatcher, type WatchedMessage } from './transient-messages.js';
+import { installTransientWatcher } from './transient-messages.js';
 
 /** The document an action started in, marked so a replacement is told apart. */
 type ActDocument = Document & { __clearA11yActing?: boolean };
@@ -61,6 +69,11 @@ interface FormInfo {
 interface FieldAnalysis {
   fields: FieldSnapshot[];
   associations: Array<{ error: string; errorText: string; field: string; exposed: string }>;
+  /**
+   * The text alternatives of the visible images and icons on the page: `alt`, `aria-label`, the
+   * text `aria-labelledby` points at, or an SVG's `<title>` (at/error-not-identified).
+   */
+  textAlternatives: string[];
 }
 
 /**
@@ -122,6 +135,8 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
     await this.page.addInitScript(installAtRecorder);
     // After the helpers and the recorder, so only the page's own listeners are recorded.
     await this.page.addInitScript(installListenerSpy);
+    // Records the words scripts draw on canvases (at/canvas-no-alternative, at/image-of-text).
+    await this.page.addInitScript(installCanvasTextRecorder);
     this.page.on('framenavigated', (frame) => {
       if (frame === this.page.mainFrame()) this.navigated = true;
     });
@@ -158,33 +173,9 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
           Math.min(lateMessageMs, lateBudgetMs - this.lateSpentMs, this.deadline - Date.now()),
         )
       : 0;
-    const out = await this.page.evaluate(
-      async ([q, m, lateMs]) => {
-        const at = window.__clearA11yAt!;
-        const tw = window.__clearA11yTransient;
-        await at.quiet(q, m);
-        const start = performance.now();
-        let waited = 0;
-        if (tw && lateMs > 0) {
-          const sleep = () => new Promise<void>((r) => setTimeout(r, 50));
-          let elapsed = 0;
-          while (elapsed < lateMs && tw.due(lateMs - elapsed)) {
-            await sleep();
-            elapsed = performance.now() - start;
-          }
-          if (elapsed > 0) await at.quiet(q, Math.max(q, m));
-          waited = performance.now() - start;
-        }
-        return {
-          report: at.report(),
-          messages: tw ? tw.report(m + waited) : [],
-          waited,
-        };
-      },
-      [settleMs, maxSettleMs, late] as const,
-    );
+    const out = await settleStatus(this.page, { settleMs, maxSettleMs, lateMs: late });
     this.lateSpentMs += out.waited;
-    return { report: out.report, messages: out.messages as WatchedMessage[] };
+    return { report: out.report, messages: out.messages };
   }
 
   /**
@@ -279,31 +270,42 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
     return obs;
   }
 
-  /** Buttons worth pressing: plain buttons outside composite widgets and dialogs, not submit/reset. */
+  /**
+   * Buttons worth pressing: plain buttons outside composite widgets and dialogs, not submit/reset,
+   * and never one whose name says it may delete, buy, send or sign out (`isSafeToProbe`).
+   */
   private async buttons(max: number): Promise<ButtonInfo[]> {
-    const found = await this.page.evaluate((limit) => {
-      const h = window.__clearA11y!;
-      const composite =
-        'dialog, [role=dialog], [role=alertdialog], [role=menu], [role=menubar], [role=listbox], [role=tablist], [role=tree], [role=grid], [role=combobox]';
-      return Array.from(document.querySelectorAll('button, [role=button], input[type=button]'))
-        .filter((el) => {
-          const role = el.getAttribute('role');
-          if (role && role !== 'button') return false;
-          if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true')
-            return false;
-          if (el instanceof HTMLButtonElement && el.type !== 'button' && el.form) return false;
-          if ((el.getAttribute('aria-haspopup') ?? 'false') !== 'false') return false;
-          if (el.closest(composite)) return false;
-          return h.isVisible(el);
-        })
-        .slice(0, limit)
-        .map((el) => ({
-          selector: h.selector(el),
-          name: (el.getAttribute('aria-label') ?? (el as HTMLElement).innerText ?? '').trim(),
-          attributes: el.getAttributeNames(),
-          controls: el.hasAttribute('aria-controls'),
-        }));
-    }, max);
+    const found = await this.page.evaluate(
+      ([limit, unsafeSource]) => {
+        const h = window.__clearA11y!;
+        const unsafe = new RegExp(unsafeSource, 'i');
+        const composite =
+          'dialog, [role=dialog], [role=alertdialog], [role=menu], [role=menubar], [role=listbox], [role=tablist], [role=tree], [role=grid], [role=combobox]';
+        return Array.from(document.querySelectorAll('button, [role=button], input[type=button]'))
+          .filter((el) => {
+            const role = el.getAttribute('role');
+            if (role && role !== 'button') return false;
+            if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true')
+              return false;
+            if (el instanceof HTMLButtonElement && el.type !== 'button' && el.form) return false;
+            if ((el.getAttribute('aria-haspopup') ?? 'false') !== 'false') return false;
+            if (el.closest(composite)) return false;
+            // The name may come from aria-label, the text or an input's value: test them all,
+            // bounded (names are short and the pattern runs on page text).
+            const said = `${el.getAttribute('aria-label') ?? ''} ${(el as HTMLElement).innerText ?? ''} ${(el as HTMLInputElement).value ?? ''}`;
+            if (unsafe.test(said.slice(0, 300))) return false;
+            return h.isVisible(el);
+          })
+          .slice(0, limit)
+          .map((el) => ({
+            selector: h.selector(el),
+            name: (el.getAttribute('aria-label') ?? (el as HTMLElement).innerText ?? '').trim(),
+            attributes: el.getAttributeNames(),
+            controls: el.hasAttribute('aria-controls'),
+          }));
+      },
+      [max, UNSAFE_CONTROL_NAME.source] as const,
+    );
     return found.map(({ attributes, ...button }) => ({
       ...button,
       declaresState: declaresExpandedState(attributes),
@@ -589,7 +591,27 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
             exposed: exposed(field),
           });
         }
-        return { fields, associations };
+        // Text alternatives of images and icons, anywhere on the page: a status icon may sit
+        // outside the form.
+        const textAlternatives: string[] = [];
+        for (const el of Array.from(
+          document.querySelectorAll(
+            'img[alt], area[alt], [role=img], svg[aria-label], svg[aria-labelledby], svg > title',
+          ),
+        ).slice(0, 500)) {
+          const owner = el.tagName.toLowerCase() === 'title' ? el.parentElement : el;
+          if (!owner || owner.closest('[aria-hidden=true]') || !h.isVisible(owner)) continue;
+          const name = (
+            owner.getAttribute('aria-label') ||
+            textOf(owner.getAttribute('aria-labelledby')) ||
+            owner.getAttribute('alt') ||
+            (el !== owner ? (el.textContent ?? '') : '')
+          )
+            .replace(/\s+/g, ' ')
+            .trim();
+          if (name && textAlternatives.length < 200) textAlternatives.push(name.slice(0, 200));
+        }
+        return { fields, associations, textAlternatives };
       },
       [scope, errors] as const,
     );
@@ -658,29 +680,24 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
       messages.map((m) => m.selector),
     );
 
-    // at/error-not-announced
-    if (
-      detectErrorNotAnnounced({
-        errors: silent,
-        announcements: report.announcements,
-        focus: report.focus,
-        knownTrigger,
-      })
-    ) {
-      const first = silent[0]!;
+    // at/error-not-announced: one finding per error message, so each message is its own
+    // finding (and its own entry in a report), as status messages are.
+    const unannounced = detectErrorNotAnnounced({
+      errors: silent,
+      announcements: report.announcements,
+      focus: report.focus,
+      knownTrigger,
+    });
+    for (const msg of unannounced) {
       out.push(
         atFinding(this.ctx, errorNotAnnouncedRule, {
-          selector: first.selector,
+          selector: msg.selector,
           confidence: 0.8,
-          message: `After submitting, ${silent.length} error message${silent.length > 1 ? 's' : ''} appeared (${silent
-            .slice(0, 3)
-            .map((m) => quote(m.text, 40))
-            .join(
-              ', ',
-            )}) without a live region or a focus move, so screen reader users are not told the form was rejected.`,
+          message: errorMessageText(msg.text, silent.length),
           evidence: {
             announcement: formatAnnouncements(report.announcements),
             data: {
+              text: msg.text,
               errors: silent.map((m) => ({ selector: m.selector, text: m.text })),
               focusAfter: report.focus.after,
             },
@@ -723,9 +740,14 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
         },
       ];
     });
+    // A new image or icon with a text alternative ("Saved" on a tick) is new text too.
+    const altText = newTextAlternatives(before.textAlternatives, after.textAlternatives);
     const flagged = detectErrorNotIdentified({
       fields: changes,
-      newText: messages.length > 0 || reduceAnnouncements(report.announcements).length > 0,
+      newText:
+        messages.length > 0 ||
+        altText.length > 0 ||
+        reduceAnnouncements(report.announcements).length > 0,
       describedChange: after.fields.some(
         (f) => beforeBy.has(f.selector) && beforeBy.get(f.selector)!.exposed !== f.exposed,
       ),
@@ -743,6 +765,16 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
         }),
       );
     }
+
+    // at/status-message-politeness: a routine "Thanks, sent" in role="alert", or a time warning
+    // in a polite region.
+    out.push(
+      ...judgePoliteness(this.ctx, report.announcements, {
+        selector: scope,
+        kind: 'submit',
+        phrase: 'Submitting the form',
+      }),
+    );
     return out;
   }
 }

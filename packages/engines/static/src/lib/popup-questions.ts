@@ -1,10 +1,12 @@
-import type { Finding } from '@clear-a11y/core';
+import { contrastRatio, parseColor, type Finding, type Rgba } from '@clear-a11y/core';
 
 const CONTRAST = 'static/color-contrast';
 const ATTR_VALUE = 'static/aria-valid-attr-value';
 
 /** axe's reasons for a contrast question when something is drawn over the text. */
 const OVERLAP_REASONS = new Set(['bgOverlap', 'elmPartiallyObscuring']);
+/** axe's reason when the text's own box lies across other content (an open popup over the page). */
+const OWN_TEXT_REASON = 'elmPartiallyObscuring';
 /** axe's reason for asking about `aria-controls` on an element that also has `aria-haspopup`. */
 const CONTROLS_REASON = 'controlsWithinPopup';
 
@@ -17,6 +19,28 @@ const reasonOf = (f: Finding): unknown => f.evidence.data?.['axeReason'];
  */
 export type CoverHit = 'popup' | 'self' | 'other' | 'unknown';
 
+/** One box from a text element up to the root, as its computed style reads. */
+export interface PaintLayer {
+  backgroundColor: string;
+  backgroundImage: string;
+  opacity: string;
+  filter: string;
+  mixBlendMode: string;
+  /** The box is an open popup or inside one. */
+  inPopup: boolean;
+}
+
+/** What the page draws for text inside an open popup: its colour, size and the boxes behind it. */
+export interface OwnText {
+  color: string;
+  fontSizePx: number;
+  fontWeight: number;
+  /** From the element itself up to the root element. */
+  layers: PaintLayer[];
+  /** What is on top at the start, middle and end of each line box of the text. */
+  hits: CoverHit[];
+}
+
 /** How the open popups of a state lie over one text element, read in the page. */
 export interface PopupCover {
   /** The element is inside an open popup: the popup's own text, which this state shows. */
@@ -25,6 +49,8 @@ export interface PopupCover {
   under: CoverHit[];
   /** At the middle of each line box of the element's text. */
   lines: CoverHit[];
+  /** Only for the popup's own text (`insidePopup`): what is drawn there. */
+  own?: OwnText;
 }
 
 /**
@@ -61,33 +87,92 @@ export function coveredByOwnPopup(cover: PopupCover | null | undefined): boolean
 }
 
 /**
+ * Pure: the solid colour behind a popup's own text, or undefined when it can't be known from
+ * computed styles. The first box from the text up with any background colour must be fully
+ * opaque and part of the popup, with no background image on the way; and nothing from the text up
+ * to the root may be translucent (`opacity`), filtered or blended, because then what lies under
+ * the popup shows through.
+ */
+export function solidPopupBackground(layers: readonly PaintLayer[]): Rgba | undefined {
+  if (
+    !layers.every(
+      (l) => Number(l.opacity) === 1 && l.filter === 'none' && l.mixBlendMode === 'normal',
+    )
+  )
+    return undefined;
+  for (const l of layers) {
+    if (l.backgroundImage !== 'none') return undefined;
+    const bg = parseColor(l.backgroundColor);
+    if (!bg) return undefined;
+    if (bg.a === 0) continue;
+    return bg.a === 1 && l.inPopup ? bg : undefined;
+  }
+  return undefined;
+}
+
+/** WCAG 1.4.3: large text (at least 18pt, or 14pt bold) needs 3:1, other text 4.5:1. */
+export function requiredRatio(fontSizePx: number, fontWeight: number): number {
+  return fontSizePx >= 24 || (fontSizePx >= 18.66 && fontWeight >= 700) ? 3 : 4.5;
+}
+
+/**
+ * Pure: the contrast of a popup's own text measured from computed styles, or undefined when the
+ * popup has no solid background of its own or the text colour can't be read. A translucent text
+ * colour is blended over that background.
+ */
+export function ownTextContrast(own: OwnText): number | undefined {
+  const bg = solidPopupBackground(own.layers);
+  const fg = parseColor(own.color);
+  if (!bg || !fg) return undefined;
+  const mix = (f: number, b: number) => f * fg.a + b * (1 - fg.a);
+  return contrastRatio({ r: mix(fg.r, bg.r), g: mix(fg.g, bg.g), b: mix(fg.b, bg.b) }, bg);
+}
+
+/**
+ * Pure: true when axe's "partially overlaps other elements" question about a popup's own text is
+ * answered. axe asks because the open popup lies across other page content, so it can't tell
+ * which background is behind the text. It is answered when the text is inside the open popup, the
+ * popup is on top at the start, middle and end of every line of the text (whatever it overlaps is
+ * under it), the popup paints its own solid background, and the text meets 1.4.3 on it.
+ */
+export function ownTextSettled(cover: PopupCover | null | undefined): boolean {
+  const own = cover?.insidePopup ? cover.own : undefined;
+  if (!own || !own.hits.length || !own.hits.every((h) => h === 'popup')) return false;
+  const ratio = ownTextContrast(own);
+  return ratio !== undefined && ratio >= requiredRatio(own.fontSizePx, own.fontWeight);
+}
+
+/**
  * Drops axe's contrast question about page content that the state's own open popup covers
  * (#255). In a state the explorer opened on purpose, a listbox or menu laid over the page is
  * meant to hide what is under it; the text under it is measured in the default state, where it
- * is visible. Questions about the popup's own text, and overlaps by anything else, stay.
+ * is visible. Also drops the "partially overlaps" question about the popup's own text when the
+ * popup is on top, has its own solid background and the text meets 1.4.3 on it (#188). Other
+ * questions about the popup's own text, and overlaps by anything else, stay.
  */
 export function settlePopupOverlaps(
   findings: readonly Finding[],
   covers: ReadonlyMap<string, PopupCover | null>,
 ): Finding[] {
-  return findings.filter(
-    (f) =>
-      !(
-        f.ruleId === CONTRAST &&
-        f.tier === 'needs-review' &&
-        OVERLAP_REASONS.has(String(reasonOf(f))) &&
-        coveredByOwnPopup(covers.get(f.target.selector))
-      ),
-  );
+  return findings.filter((f) => {
+    if (f.ruleId !== CONTRAST || f.tier !== 'needs-review') return true;
+    const reason = String(reasonOf(f));
+    if (!OVERLAP_REASONS.has(reason)) return true;
+    const cover = covers.get(f.target.selector);
+    if (coveredByOwnPopup(cover)) return false;
+    return !(reason === OWN_TEXT_REASON && ownTextSettled(cover));
+  });
 }
 
 /**
  * Runs in the page: how the open popups lie over each selector's element, or null when the
  * selector doesn't name exactly one element or nothing is open. An open popup is what an
  * expanded control (`aria-expanded="true"`) or the state's trigger names in `aria-controls`, when
- * it is visible and laid over the page (it or an ancestor is absolutely or fixed positioned), an
- * open `<dialog>` or an open popover. Self-contained (serialized into the
- * page); needs the page helpers.
+ * it is visible and laid over the page (it or an ancestor is absolutely or fixed positioned), a
+ * shown `role="tooltip"` or tooltip the trigger names in `aria-describedby` laid over the page,
+ * an open `<dialog>` or an open popover. For text inside a popup it also reads the text colour,
+ * size and the boxes behind it (`own`). Self-contained (serialized into the page); needs the
+ * page helpers.
  */
 export function collectPopupCovers(read: {
   selectors: readonly string[];
@@ -120,6 +205,18 @@ export function collectPopupCovers(read: {
   document.querySelectorAll('[aria-expanded="true"][aria-controls]').forEach(addControlled);
   const trigger = triggerSelector ? h.query(triggerSelector) : null;
   if (trigger) addControlled(trigger);
+  // A tooltip the state shows: a laid-over `role="tooltip"`, or what the trigger names in
+  // `aria-describedby` when it is laid over the page.
+  document.querySelectorAll('[role="tooltip"]').forEach((el) => {
+    if (shown(el) && laidOver(el)) popups.add(el);
+  });
+  if (trigger) {
+    const root = trigger.getRootNode() as Document | ShadowRoot;
+    for (const id of (trigger.getAttribute('aria-describedby') ?? '').trim().split(/\s+/)) {
+      const el = id ? root.getElementById(id) : null;
+      if (el && shown(el) && laidOver(el)) popups.add(el);
+    }
+  }
   document.querySelectorAll('dialog[open], [popover]').forEach((el) => {
     let open = el.matches('dialog[open]');
     try {
@@ -156,11 +253,42 @@ export function collectPopupCovers(read: {
     }
     const range = document.createRange();
     range.selectNodeContents(el);
-    const lines = Array.from(range.getClientRects())
+    const rects = Array.from(range.getClientRects())
       .filter((r) => r.width >= 1 && r.height >= 1)
-      .slice(0, 20)
-      .map((r) => hitAt(el, r.left + r.width / 2, r.top + r.height / 2));
-    return { insidePopup: list.some((p) => p.contains(el)), under, lines };
+      .slice(0, 20);
+    const lines = rects.map((r) => hitAt(el, r.left + r.width / 2, r.top + r.height / 2));
+    const insidePopup = list.some((p) => p.contains(el));
+    if (!insidePopup) return { insidePopup, under, lines };
+    // The popup's own text: what is on top along each line, and the boxes behind the text.
+    const inset = (r: DOMRect) => Math.min(2, r.width / 4);
+    const hits = rects.flatMap((r) => {
+      const y = r.top + r.height / 2;
+      return [r.left + inset(r), r.left + r.width / 2, r.right - inset(r)].map((x) =>
+        hitAt(el, x, y),
+      );
+    });
+    const layers: PaintLayer[] = [];
+    for (let n: Element | null = el; n; n = n.parentElement) {
+      const box: Element = n;
+      const cs = getComputedStyle(box);
+      layers.push({
+        backgroundColor: cs.backgroundColor,
+        backgroundImage: cs.backgroundImage,
+        opacity: cs.opacity,
+        filter: cs.filter,
+        mixBlendMode: cs.mixBlendMode,
+        inPopup: list.some((p) => p.contains(box)),
+      });
+    }
+    const cs = getComputedStyle(el);
+    const own: OwnText = {
+      color: cs.color,
+      fontSizePx: parseFloat(cs.fontSize),
+      fontWeight: parseFloat(cs.fontWeight),
+      layers,
+      hits,
+    };
+    return { insidePopup, under, lines, own };
   });
 }
 

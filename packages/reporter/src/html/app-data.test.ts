@@ -35,6 +35,7 @@ describe('report app data', () => {
       selector: '#hero',
       wcag: ['1.1.1'],
       focusPath: false,
+      readingOrder: false,
       question: false,
     });
     expect(data.findings[1]).toMatchObject({

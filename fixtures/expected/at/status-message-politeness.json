@@ -1,0 +1,25 @@
+{
+  "page": "at/status-message-politeness.html",
+  "title": "Concert tickets: messages announced with the wrong urgency",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/status-message-politeness#1",
+      "kind": "press",
+      "wcag": ["4.1.3"],
+      "selector": "#basket-alert | #add-ticket",
+      "layer": "at",
+      "description": "The routine confirmation \"Ticket added to your basket\" goes into a role=\"alert\" region, which cuts off whatever a screen reader is reading. It belongs in role=\"status\" (ARIA22).",
+      "ruleId": "at/status-message-politeness"
+    },
+    {
+      "id": "at/status-message-politeness#2",
+      "kind": "timer",
+      "wcag": ["4.1.3"],
+      "selector": "#hold-warning | #hold-place",
+      "layer": "at",
+      "description": "The time-sensitive warning \"Your place in the queue expires in 1 minute\" goes into a role=\"status\" region, so it waits until the screen reader has finished reading. It belongs in role=\"alert\" (ARIA19).",
+      "ruleId": "at/status-message-politeness"
+    }
+  ]
+}

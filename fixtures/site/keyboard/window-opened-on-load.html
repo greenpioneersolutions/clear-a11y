@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail shop: a sale window opens when the page loads</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      a { color: #1a4f9c; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Trail running shoes</h1>
+      <p>Grippy, light shoes for mud, rock and long days out.</p>
+      <!-- Seeded barrier (SC 3.2.1, failure F52): a moment after the page loads, it opens a sale
+           window by itself. The user hasn't done anything; a screen reader or magnifier user may
+           not notice that a new window took over, and Back doesn't bring them back. -->
+      <p><a href="../index.html">See all shoes</a></p>
+    </main>
+    <script>
+      window.addEventListener('load', () => {
+        setTimeout(() => {
+          window.open('../index.html', 'sale', 'width=480,height=600');
+        }, 200);
+      });
+    </script>
+  </body>
+</html>

@@ -1,25 +1,41 @@
-import { getCdpSession, type CDPSession, type Page } from '@clear-a11y/browser';
+import { captureElement, getCdpSession, type CDPSession, type Page } from '@clear-a11y/browser';
 import {
   controlTextNotResizedRule,
   detectControlTextNotResized,
+  PAGE_TEXT_GREW,
 } from '../rules/control-text-not-resized.js';
+import {
+  detectResizeContentLost,
+  resizeContentLostQuestion,
+  resizeContentLostRule,
+  type ResizeContentLost,
+} from '../rules/resize-content-lost.js';
 import {
   detectTextNotResizable,
   TEXT_NOT_RESIZABLE_QUESTION,
   textNotResizableRule,
   type TextNotResizable,
 } from '../rules/text-not-resizable.js';
-import { detectTextOverlap } from '../rules/text-overlap.js';
+import { detectTextOverlap, textOverlapRule } from '../rules/text-overlap.js';
 import {
   detectTextResizeClipped,
   TEXT_RESIZE_TRUNCATED_QUESTION,
   textResizeClippedRule,
   type ResizeMode,
 } from '../rules/text-resize-clipped.js';
-import type { ClipMeasure } from './clipping.js';
+import {
+  detectZoomShortcutBlocked,
+  ZOOM_SHORTCUT_QUESTION,
+  zoomShortcutBlockedRule,
+} from '../rules/zoom-shortcut-blocked.js';
+import { clipCause, describeDeclaration } from './clip-cause.js';
+import { hiddenOverflow, type ClassifiedClip, type ClipMeasure } from './clipping.js';
 import { round, type VisualRun } from './context.js';
 import { emitOverlaps, measureLayout, settle, type LayoutSnapshot } from './layout.js';
-import type { FontMeasure, TextSizeSample } from './text-size.js';
+import { declaredClipStyles } from './matched-styles.js';
+import { contentItems, MAX_CONTENT_ITEMS } from './reflow.js';
+import { pageTextGrowth, type FontMeasure, type TextSizeSample } from './text-size.js';
+import { describeAnswer, truncationAnswer, type TruncationAnswer } from './truncation-answer.js';
 
 /** Zoom-equivalent check only makes sense from a desktop-sized baseline. */
 const MIN_ZOOM_BASELINE_WIDTH = 1024;
@@ -33,6 +49,56 @@ const MAX_CONTROLS = 5;
 const EXTRA_LAYOUT_MS = 1_500;
 /** Chromium's own form-control font size (`-webkit-small-control`): 16px less 2pt. */
 const CHROMIUM_CONTROL_FONT_SIZE = 40 / 3;
+/** Clipped boxes whose CSS is looked up through CDP, per layout. */
+const MAX_CAUSES = 10;
+/** "Before" crops per page view, and the time they need. */
+const MAX_BEFORE_SHOTS = 5;
+const BEFORE_SHOTS_MS = 2_000;
+/** Shortened boxes whose page is searched for the full text, and elements searched each time. */
+const MAX_ANSWER_LOOKUPS = 5;
+const MAX_ANSWER_ELEMENTS = 3_000;
+/** Regions with links or controls lost at 200% zoom reported per page, and items listed in each. */
+const MAX_LOST_GROUPS = 3;
+const MAX_LISTED = 20;
+
+/**
+ * How text-only resize was done: the browser's own default text size doubled (CDP
+ * `Page.setFontSizes`, what people change in the settings), or, when the page's text doesn't
+ * follow that setting (it is all in px) or CDP isn't there, every element's font size forced to
+ * double with inline styles.
+ */
+export type TextOnlyMethod = 'text-size-setting' | 'font-sizes-forced';
+
+const TEXT_ONLY_TEXT: Record<TextOnlyMethod, string> = {
+  'text-size-setting': "With the browser's default text size doubled (text-only resize)",
+  'font-sizes-forced': 'With every font size doubled (text-only resize)',
+};
+
+/** What one 1.4.4 check collects across its layouts. */
+interface ResizeState {
+  /** Findings that get a crop from before the change, in the order they were found. */
+  shown: { ruleId: string; selector: string }[];
+  /** The other way to the full text of a shortened box, by element id (null: none found). */
+  answers: Map<number, TruncationAnswer | null>;
+  lookups: number;
+}
+
+/**
+ * Text-only resize at the browser's default text size, or forced font sizes, depending on the page
+ * (pure): the setting is what people use, so it is preferred whenever the page's own text follows
+ * it (median growth at least `PAGE_TEXT_GREW`). A page whose text is all in px doesn't, and
+ * relies on zoom; the forced sizes still show what enlarged text would do to its boxes.
+ */
+export function textOnlyMethod(
+  before: readonly FontMeasure[],
+  withSetting: readonly FontMeasure[] | undefined,
+): TextOnlyMethod {
+  if (!withSetting) return 'font-sizes-forced';
+  const growth = pageTextGrowth(before, withSetting);
+  return growth !== undefined && growth >= PAGE_TEXT_GREW
+    ? 'text-size-setting'
+    : 'font-sizes-forced';
+}
 
 /** One zoom layout: the CSS viewport the page gets when a window is zoomed. */
 export interface ZoomLayout {
@@ -72,53 +138,126 @@ export function zoomLayouts(viewport: { width: number; height: number }): ZoomLa
 const size = (l: { width: number; height: number }) => `${l.width}x${l.height}`;
 const dims = (l: { width: number; height: number }) => `${l.width} × ${l.height}`;
 
+const sizesOf = (m: ClipMeasure) => ({
+  clientWidth: m.clientWidth,
+  clientHeight: m.clientHeight,
+  scrollWidth: m.scrollWidth,
+  scrollHeight: m.scrollHeight,
+});
+
+/**
+ * The other way to a shortened box's full text, looked up once per box and at most
+ * `MAX_ANSWER_LOOKUPS` times per page view; undefined when there is none or the cap is reached.
+ */
+async function answerFor(
+  run: VisualRun,
+  id: number,
+  state: ResizeState,
+): Promise<TruncationAnswer | undefined> {
+  const known = state.answers.get(id);
+  if (known !== undefined) return known ?? undefined;
+  if (state.lookups >= MAX_ANSWER_LOOKUPS) return undefined;
+  state.lookups++;
+  const facts = await run.ctx.page.evaluate(
+    ([x, max]) => window.__ca11yVisual.truncationFacts(x, max),
+    [id, MAX_ANSWER_ELEMENTS] as const,
+  );
+  const answer = facts ? truncationAnswer(facts) : undefined;
+  state.answers.set(id, answer ?? null);
+  return answer;
+}
+
+interface ClipContext {
+  layout?: ZoomLayout;
+  method?: TextOnlyMethod;
+}
+
 async function reportClipping(
   run: VisualRun,
   base: readonly ClipMeasure[],
   after: readonly ClipMeasure[],
   mode: ResizeMode,
   renderedBefore: ReadonlySet<number>,
-  layout?: ZoomLayout,
+  state: ResizeState,
+  where: ClipContext,
 ) {
+  const { layout, method = 'font-sizes-forced' } = where;
+  const how = layout
+    ? `At 200% zoom of a ${dims(layout.window)} window (the page gets ${dims(layout)} CSS px)`
+    : TEXT_ONLY_TEXT[method];
+  const at = layout ? { layout: size(layout), window: size(layout.window) } : { method };
+  const kept: ClassifiedClip[] = [];
   for (const c of detectTextResizeClipped(base, after, mode, { renderedBefore })) {
-    const how = layout
-      ? `At 200% zoom of a ${dims(layout.window)} window (the page gets ${dims(layout)} CSS px)`
-      : 'With every font size doubled (text-only resize)';
+    // Shortened at a clean edge: look for the full text on the page before asking (#198).
+    const answer = c.truncated ? await answerFor(run, c.after.id, state) : undefined;
+    if (!answer) {
+      kept.push(c);
+      continue;
+    }
+    run.ctx.recordPass?.({
+      ruleId: textResizeClippedRule.id,
+      wcag: textResizeClippedRule.wcag,
+      selector: c.after.selector,
+      evidence: {
+        data: {
+          mode,
+          ...at,
+          truncated: true,
+          answer: { ...answer, note: describeAnswer(answer) },
+          after: sizesOf(c.after),
+        },
+      },
+    });
+  }
+  if (!kept.length) return;
+  // Name the CSS behind the clip, read in this layout (a media query may set it only here).
+  const declared = await declaredClipStyles(
+    run.ctx.page,
+    kept
+      .filter((c) => !c.truncated)
+      .slice(0, MAX_CAUSES)
+      .map((c) => c.after.id),
+  );
+  for (const c of kept) {
     const hidden = round(Math.max(c.extra.x, c.extra.y), 0);
-    const cause = c.startedClipping
-      ? ' At this size the page gives it a fixed size with overflow hidden that it does not have at full size, so it cuts off'
+    const decl = declared.get(c.after.id);
+    const cause = decl ? clipCause(hiddenOverflow(c.after), decl, { change: 'resize' }) : undefined;
+    const named = cause?.declarations.map(describeDeclaration).join(' and ');
+    const why = named
+      ? ` because of ${named}`
+      : ' because its size is fixed and overflow is hidden';
+    const started = c.startedClipping
+      ? ' At this size the page gives it a fixed size with overflow hidden that it does not have at full size.'
       : '';
     await run.emit(textResizeClippedRule, {
       selector: c.after.selector,
       tier: c.tier,
       message: c.truncated
         ? `${how}, ${c.after.selector} shortens its text to fit (${hidden}px hidden${c.extra.x > 0 ? ' behind an ellipsis' : ' below its first line'}). People who enlarge text lose the rest unless it is available another way.`
-        : cause
-          ? `${how}, ${c.after.selector} cuts off ${hidden}px of its text.${cause} the enlarged text.`
-          : `${how}, ${c.after.selector} cuts off ${hidden}px of its text because its size is fixed and overflow is hidden.`,
+        : `${how}, ${c.after.selector} cuts off ${hidden}px of its text${why}.${started}`,
       ...(c.truncated ? { question: TEXT_RESIZE_TRUNCATED_QUESTION } : {}),
+      ...(cause ? { fix: cause.fix } : {}),
       evidence: {
         data: {
           mode,
-          ...(layout ? { layout: size(layout), window: size(layout.window) } : {}),
-          before: c.startedClipping
-            ? 'not clipping'
-            : {
-                clientWidth: c.before.clientWidth,
-                clientHeight: c.before.clientHeight,
-                scrollWidth: c.before.scrollWidth,
-                scrollHeight: c.before.scrollHeight,
-              },
-          after: {
-            clientWidth: c.after.clientWidth,
-            clientHeight: c.after.clientHeight,
-            scrollWidth: c.after.scrollWidth,
-            scrollHeight: c.after.scrollHeight,
-          },
+          ...at,
+          before: c.startedClipping ? 'not clipping' : sizesOf(c.before),
+          after: sizesOf(c.after),
+          ...(cause
+            ? {
+                cause: cause.declarations.map((d) => ({
+                  property: d.property,
+                  value: d.value,
+                  selector: d.selector,
+                  ...(d.source ? { source: d.source } : {}),
+                })),
+              }
+            : {}),
         },
       },
       screenshot: true,
     });
+    state.shown.push({ ruleId: textResizeClippedRule.id, selector: c.after.selector });
   }
 }
 
@@ -179,12 +318,96 @@ function notResizableMessage(r: TextNotResizable): string {
     : `${sel} grows to at most ${pct}% of its size when the page is zoomed or the default text size is doubled: its font size goes from ${round(r.base.fontSize, 1)}px to ${steps}.`;
 }
 
+async function reportControls(
+  run: VisualRun,
+  baseFonts: readonly FontMeasure[],
+  fonts: readonly FontMeasure[],
+  defaults: { control: number },
+): Promise<void> {
+  const uaSizes = [CHROMIUM_CONTROL_FONT_SIZE];
+  if (Number.isFinite(defaults.control)) uaSizes.push(defaults.control);
+  const controls = detectControlTextNotResized(baseFonts, fonts, uaSizes);
+  for (const c of controls.slice(0, MAX_CONTROLS)) {
+    await run.emit(controlTextNotResizedRule, {
+      selector: c.after.selector,
+      message: `With the browser's default text size doubled, the page's text grows to ${round(c.pageGrowth * 100, 0)}% but the text in ${c.after.selector} stays at ${round(c.after.fontSize, 1)}px (${round(c.growth * 100, 0)}%), because its font size is fixed. People who enlarge text can read the labels but not what they type or pick.`,
+      evidence: {
+        data: {
+          fontSizeBefore: round(c.before.fontSize),
+          fontSizeAfter: round(c.after.fontSize),
+          pageTextGrowth: round(c.pageGrowth),
+          defaultTextSize: '200%',
+        },
+      },
+      screenshot: true,
+    });
+  }
+}
+
+/**
+ * Crops of the flagged elements before the change (the page as it is at the scan viewport, with
+ * its own text size), added to their findings as `beforeScreenshot`, next to the crop taken with
+ * the change. Extra evidence, not coverage: skipped quietly when screenshots are off or time is
+ * short. Costs nothing on pages without findings.
+ */
+async function addBeforeShots(run: VisualRun, state: ResizeState): Promise<void> {
+  if (!state.shown.length || !run.ctx.config.output.screenshots) return;
+  if (run.timeLeft() < BEFORE_SHOTS_MS) return;
+  const done = new Map<string, string | undefined>();
+  for (const { ruleId, selector } of state.shown) {
+    if (!done.has(selector)) {
+      if (done.size >= MAX_BEFORE_SHOTS) continue;
+      done.set(selector, await captureElement(run.ctx, selector, 'visual-text-resize-before'));
+    }
+    const shot = done.get(selector);
+    if (shot) run.addEvidenceData(ruleId, selector, { beforeScreenshot: shot });
+  }
+}
+
+async function reportLostContent(
+  run: VisualRun,
+  lost: ResizeContentLost,
+  layout: ZoomLayout,
+): Promise<void> {
+  for (const g of lost.groups.slice(0, MAX_LOST_GROUPS)) {
+    const names = g.items.map((i) => i.label || i.selector);
+    const shown = names
+      .slice(0, 5)
+      .map((n) => `"${n}"`)
+      .join(', ');
+    const more = names.length > 5 ? ` and ${names.length - 5} more` : '';
+    const n = g.items.length;
+    await run.emit(resizeContentLostRule, {
+      selector: g.region,
+      message: `At 200% zoom of a ${dims(layout.window)} window (the page gets ${dims(layout)} CSS px), ${n === 1 ? 'a link or control' : `${n} links and controls`} in ${g.region} that the page shows at full size ${n === 1 ? 'disappears' : 'disappear'}: ${shown}${more}. Nothing new appears at that size, such as a menu button, that could lead to ${n === 1 ? 'it' : 'them'}. The screenshot shows the region at full size.`,
+      question: resizeContentLostQuestion(names),
+      evidence: {
+        data: {
+          layout: size(layout),
+          window: size(layout.window),
+          missing: g.items.slice(0, MAX_LISTED).map((i) => ({
+            selector: i.selector,
+            kind: i.kind,
+            name: i.label,
+            ...(i.href ? { href: i.href } : {}),
+          })),
+        },
+      },
+      screenshot: true,
+    });
+  }
+}
+
 /**
  * SC 1.4.4. (a) 200% zoom equivalent: browser zoom halves the CSS viewport, so lay the page out
- * at half the width and height, and again at 512 × 320 (200% of a 1024 × 640 window). (b)
- * Text-only resize: double every element's computed font size. (c) Text that doesn't grow: compare
- * font sizes at the baseline, in the zoom layouts and with the browser's default text size
- * doubled (F94), and form controls that keep their size while the page's text grows (F80).
+ * at half the width and height, and again at 512 × 320 (200% of a 1024 × 640 window), looking for
+ * text cut off, text running into other text, and (first layout, default state) links and
+ * controls that disappear. (b) Text-only resize: the browser's default text size doubled through
+ * CDP `Page.setFontSizes`, or forced font sizes when the page's text doesn't follow that setting.
+ * (c) Text that doesn't grow: compare font sizes at the baseline, in the zoom layouts and with the
+ * default text size doubled (F94), and form controls that keep their size while the page's text
+ * grows (F80). Shortened text is only asked about when the page offers no other way to the full
+ * text; findings name the CSS that clips and carry crops from before and after the change.
  */
 export async function checkTextResize(run: VisualRun, base: LayoutSnapshot): Promise<void> {
   const { page, viewport } = run.ctx;
@@ -192,22 +415,45 @@ export async function checkTextResize(run: VisualRun, base: LayoutSnapshot): Pro
   const rendered = new Set(await page.evaluate(() => window.__ca11yVisual.renderedTextIds()));
   const baseFonts = await fontSizes(page);
   const samples: TextSizeSample[] = [];
+  const state: ResizeState = { shown: [], answers: new Map(), lookups: 0 };
 
   const layouts = zoomLayouts(viewport);
+  // Links and controls at full size, compared with the first zoom layout (page furniture: once,
+  // in the page's own state).
+  const fullItems =
+    layouts.length && run.ctx.state === 'default' ? await contentItems(page) : undefined;
+  let lost: { result: ResizeContentLost; layout: ZoomLayout } | undefined;
   try {
     for (const [i, layout] of layouts.entries()) {
       if (i > 0 && run.outOfTime(EXTRA_LAYOUT_MS)) break;
       await page.setViewportSize({ width: layout.width, height: layout.height });
-      // The first layout gets the full measurement (overlap too); the second only clipping and
-      // text size, to stay inside the time budget.
-      const clips =
-        i === 0
-          ? await measureLayout(page).then(async (after) => {
-              await emitOverlaps(run, detectTextOverlap(base.boxes, after.boxes), 'zoom');
-              return after.clips;
-            })
-          : await settle(page).then(() => page.evaluate(() => window.__ca11yVisual.clipping()));
-      await reportClipping(run, base.clips, clips, 'zoom', rendered, layout);
+      let clips: ClipMeasure[];
+      if (i === 0) {
+        // The first layout gets the full measurement: overlap and lost links and controls too.
+        const after = await measureLayout(page);
+        const overlaps = await emitOverlaps(
+          run,
+          detectTextOverlap(base.boxes, after.boxes),
+          'zoom',
+          { screenshot: true, data: { layout: size(layout), window: size(layout.window) } },
+        );
+        for (const selector of overlaps) state.shown.push({ ruleId: textOverlapRule.id, selector });
+        clips = after.clips;
+        if (fullItems && fullItems.length < MAX_CONTENT_ITEMS) {
+          await page.evaluate(() => window.scrollTo(0, 0));
+          const zoomed = await contentItems(page);
+          const result =
+            zoomed.length < MAX_CONTENT_ITEMS
+              ? detectResizeContentLost(fullItems, zoomed)
+              : undefined;
+          if (result) lost = { result, layout };
+        }
+      } else {
+        // The second only clipping and text size, to stay inside the time budget.
+        await settle(page);
+        clips = await page.evaluate(() => window.__ca11yVisual.clipping());
+      }
+      await reportClipping(run, base.clips, clips, 'zoom', rendered, state, { layout });
       samples.push({
         method: 'zoom',
         scale: layout.scale,
@@ -216,45 +462,36 @@ export async function checkTextResize(run: VisualRun, base: LayoutSnapshot): Pro
       });
     }
   } finally {
-    if (layouts.length)
+    if (layouts.length) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
   }
 
-  await page.evaluate(() => window.__ca11yVisual.scaleFonts(2));
-  try {
-    const after = await measureLayout(page);
-    await reportClipping(run, base.clips, after.clips, 'text-only', rendered);
-    await emitOverlaps(run, detectTextOverlap(base.boxes, after.boxes), 'text-only');
-  } finally {
-    await page.evaluate(() => window.__ca11yVisual.restoreFonts());
+  // Text-only resize, the way people do it: the browser's default text size doubled.
+  const bigger = await withTextSize(page, 2, async (defaults) => {
+    const fonts = await fontSizes(page);
+    const method = textOnlyMethod(baseFonts, fonts);
+    if (method === 'text-size-setting') await measureTextOnly(run, base, rendered, state, method);
+    await reportControls(run, baseFonts, fonts, defaults);
+    return { fonts, method };
+  });
+  if (bigger)
+    samples.push({ method: 'text-size', scale: 1, layout: size(viewport), fonts: bigger.fonts });
+  // The page's text doesn't follow the setting (all px), or there is no CDP: force the sizes.
+  const method = bigger?.method ?? textOnlyMethod(baseFonts, undefined);
+  if (method === 'font-sizes-forced') {
+    await page.evaluate(() => window.__ca11yVisual.scaleFonts(2));
+    try {
+      await measureTextOnly(run, base, rendered, state, method);
+    } finally {
+      await page.evaluate(() => window.__ca11yVisual.restoreFonts());
+    }
   }
 
-  if (!run.outOfTime(EXTRA_LAYOUT_MS)) {
-    const bigger = await withTextSize(page, 2, async (defaults) => {
-      const fonts = await fontSizes(page);
-      const uaSizes = [CHROMIUM_CONTROL_FONT_SIZE];
-      if (Number.isFinite(defaults.control)) uaSizes.push(defaults.control);
-      const controls = detectControlTextNotResized(baseFonts, fonts, uaSizes);
-      for (const c of controls.slice(0, MAX_CONTROLS)) {
-        await run.emit(controlTextNotResizedRule, {
-          selector: c.after.selector,
-          message: `With the browser's default text size doubled, the page's text grows to ${round(c.pageGrowth * 100, 0)}% but the text in ${c.after.selector} stays at ${round(c.after.fontSize, 1)}px (${round(c.growth * 100, 0)}%), because its font size is fixed. People who enlarge text can read the labels but not what they type or pick.`,
-          evidence: {
-            data: {
-              fontSizeBefore: round(c.before.fontSize),
-              fontSizeAfter: round(c.after.fontSize),
-              pageTextGrowth: round(c.pageGrowth),
-              defaultTextSize: '200%',
-            },
-          },
-          screenshot: true,
-        });
-      }
-      return fonts;
-    });
-    if (bigger)
-      samples.push({ method: 'text-size', scale: 1, layout: size(viewport), fonts: bigger });
-  }
+  await addBeforeShots(run, state);
+  // Reported at full size, so the screenshot shows what disappears at 200% zoom.
+  if (lost) await reportLostContent(run, lost.result, lost.layout);
 
   // F94 needs at least one zoom layout; text-size alone can't tell zoom would fail.
   if (!samples.some((s) => s.method === 'zoom')) return;
@@ -279,4 +516,47 @@ export async function checkTextResize(run: VisualRun, base: LayoutSnapshot): Pro
       },
     });
   }
+}
+
+/** Measures and reports one text-only resize (the page is already showing it). */
+async function measureTextOnly(
+  run: VisualRun,
+  base: LayoutSnapshot,
+  rendered: ReadonlySet<number>,
+  state: ResizeState,
+  method: TextOnlyMethod,
+): Promise<void> {
+  const after = await measureLayout(run.ctx.page);
+  await reportClipping(run, base.clips, after.clips, 'text-only', rendered, state, { method });
+  const overlaps = await emitOverlaps(
+    run,
+    detectTextOverlap(base.boxes, after.boxes),
+    'text-only',
+    {
+      screenshot: true,
+      data: { method },
+      ...(method === 'text-size-setting'
+        ? { changeText: "when the browser's default text size is doubled" }
+        : {}),
+    },
+  );
+  for (const selector of overlaps) state.shown.push({ ruleId: textOverlapRule.id, selector });
+}
+
+/**
+ * SC 1.4.4: scripts that cancel the browser's zoom-in shortcuts (Ctrl/Cmd + "+", Ctrl + wheel).
+ * One page evaluation with synthetic events; run last, in the page's own state, because a page
+ * may answer the keys with a zoom of its own.
+ */
+export async function checkZoomShortcuts(run: VisualRun): Promise<void> {
+  const probe = await run.ctx.page.evaluate(() => window.__ca11yVisual.zoomShortcuts());
+  const found = detectZoomShortcutBlocked(probe);
+  if (!found) return;
+  const list = found.blocked.join(', ');
+  await run.emit(zoomShortcutBlockedRule, {
+    selector: 'html',
+    message: `A script on the page cancels the browser's zoom-in shortcuts (${list}) with preventDefault(), so pressing them or pinching doesn't enlarge the page. People who zoom that way have to find zoom in the browser menu, and may not know it is there.`,
+    question: ZOOM_SHORTCUT_QUESTION,
+    evidence: { data: { blocked: found.blocked } },
+  });
 }

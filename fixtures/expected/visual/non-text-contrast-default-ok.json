@@ -1,0 +1,6 @@
+{
+  "page": "visual/non-text-contrast-default-ok.html",
+  "title": "Newsletter: browser-default field on a gray band",
+  "correctPattern": true,
+  "issues": []
+}

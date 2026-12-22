@@ -1,0 +1,23 @@
+{
+  "page": "states/context-change-on-input-date.html",
+  "title": "Meeting rooms: date fields that act as soon as they change",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/context-change-on-input-date#1",
+      "wcag": ["3.2.2"],
+      "selector": "#day",
+      "layer": "states",
+      "description": "One Up Arrow in the \"Show bookings for\" date field changes the date, and the page loads that day's bookings at once, with no Show button and no warning.",
+      "ruleId": "states/context-change-on-input"
+    },
+    {
+      "id": "states/context-change-on-input-date#2",
+      "wcag": ["3.2.2"],
+      "selector": "#arrival",
+      "layer": "states",
+      "description": "Once every part of the empty \"First day\" date field has a value, the booking form is submitted at once (F36), with no Book button and no warning.",
+      "ruleId": "states/context-change-on-input"
+    }
+  ]
+}

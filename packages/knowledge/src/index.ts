@@ -8,6 +8,7 @@ export type {
   Link,
   PatternCheck,
   PatternEntry,
+  PatternRelationship,
   RuleEntry,
   RuleSections,
   RuleSource,
@@ -26,6 +27,7 @@ export {
 } from './lib/wcag.js';
 export { ariaPattern, listPatterns, type PatternExplanation } from './lib/patterns.js';
 export { fixGuidance, type FixContext, type FixGuidance } from './lib/fix.js';
+export { fixCause, looksLikeSkipLink, type FixCause } from './lib/causes.js';
 export { hasOwnPage, ruleGuide, type RuleGuide } from './lib/guide.js';
 export { axePageCatalogDrift, type AxeCatalogRule, type AxePageFacts } from './lib/axe-pages.js';
 export {

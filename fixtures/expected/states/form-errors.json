@@ -12,6 +12,7 @@
     },
     {
       "id": "states/form-errors#2",
+      "kind": "submit",
       "wcag": ["4.1.3"],
       "selector": "#email-error | #password-error | #signup",
       "layer": "at",

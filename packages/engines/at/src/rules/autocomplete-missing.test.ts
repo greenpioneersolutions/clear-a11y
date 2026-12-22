@@ -9,6 +9,7 @@ import {
   missingTokenTier,
   purposeLanguages,
   purposeToken,
+  tokenNotForwarded,
   type AutocompleteInput,
 } from './autocomplete-missing.js';
 
@@ -251,6 +252,87 @@ describe('at/autocomplete-missing', () => {
     expect(es('Nombre del destinatario')).toBeUndefined();
   });
 
+  // Part of #208.
+  it('reads Dutch labels', () => {
+    const nl = (label: string, over: Partial<AutocompleteInput> = {}) =>
+      inferPurpose(field({ lang: 'nl-NL', label, ...over }));
+    expect(nl('Voornaam')).toBe('given-name');
+    expect(nl('Achternaam')).toBe('family-name');
+    expect(nl('Volledige naam')).toBe('name');
+    expect(nl('E-mailadres')).toBe('email');
+    expect(nl('Telefoonnummer')).toBe('tel');
+    expect(nl('Straat en huisnummer')).toBe('street-address');
+    expect(nl('Postcode')).toBe('postal-code');
+    expect(nl('Woonplaats')).toBe('address-level2');
+    expect(nl('Land')).toBe('country');
+    expect(nl('Geboortedatum')).toBe('bday');
+    expect(nl('Wachtwoord', { type: 'password' })).toBe('current-password');
+    expect(nl('Naam van de ontvanger')).toBeUndefined();
+    expect(nl('Dag', { group: 'Geboortedatum' })).toBe('bday-day');
+  });
+
+  it('reads Arabic labels, with or without the article and hamza', () => {
+    const ar = (label: string, over: Partial<AutocompleteInput> = {}) =>
+      inferPurpose(field({ lang: 'ar', label, ...over }));
+    expect(ar('الاسم الأول')).toBe('given-name');
+    expect(ar('الاسم الاول')).toBe('given-name');
+    expect(ar('اسم العائلة')).toBe('family-name');
+    expect(ar('الاسم الكامل')).toBe('name');
+    expect(ar('البريد الإلكتروني')).toBe('email');
+    expect(ar('رقم الهاتف')).toBe('tel');
+    expect(ar('رقم الجوال')).toBe('tel');
+    expect(ar('العنوان')).toBe('street-address');
+    expect(ar('الرمز البريدي')).toBe('postal-code');
+    expect(ar('المدينة')).toBe('address-level2');
+    expect(ar('الدولة')).toBe('country');
+    expect(ar('تاريخ الميلاد')).toBe('bday');
+    expect(ar('رقم البطاقة')).toBe('cc-number');
+    expect(ar('كلمة المرور', { type: 'password' })).toBe('current-password');
+    expect(ar('اسم المستلم')).toBeUndefined();
+    // Optional and required markers are not part of the label.
+    expect(ar('رقم الهاتف (اختياري)')).toBe('tel');
+  });
+
+  it('reads Hebrew labels', () => {
+    const he = (label: string, over: Partial<AutocompleteInput> = {}) =>
+      inferPurpose(field({ lang: 'he', label, ...over }));
+    expect(he('שם פרטי')).toBe('given-name');
+    expect(he('שם משפחה')).toBe('family-name');
+    expect(he('שם מלא')).toBe('name');
+    expect(he('דוא"ל')).toBe('email');
+    expect(he('דוא״ל')).toBe('email');
+    expect(he('כתובת אימייל')).toBe('email');
+    expect(he('מספר טלפון')).toBe('tel');
+    expect(he('כתובת')).toBe('street-address');
+    expect(he('מיקוד')).toBe('postal-code');
+    expect(he('עיר')).toBe('address-level2');
+    expect(he('תאריך לידה')).toBe('bday');
+    expect(he('סיסמה', { type: 'password' })).toBe('current-password');
+    expect(he('שם הנמען')).toBeUndefined();
+  });
+
+  it('reads an Arabic or Hebrew label by its script when the field has no language', () => {
+    expect(purposeLanguages(undefined, 'الرمز البريدي')).toEqual(['ar', 'en']);
+    expect(purposeLanguages('en', 'מיקוד')).toEqual(['he', 'en']);
+    expect(purposeLanguages('fa', 'کد پستی')).toEqual(['en']);
+    expect(inferPurpose(field({ label: 'الرمز البريدي' }))).toBe('postal-code');
+  });
+
+  it('stays fast on long adversarial labels', () => {
+    const start = Date.now();
+    for (const label of [
+      'ال'.repeat(5_000),
+      'الاسم '.repeat(2_000),
+      'שם '.repeat(3_000),
+      'e-mail-'.repeat(3_000),
+    ]) {
+      inferPurpose(field({ lang: 'ar', label }));
+      inferPurpose(field({ lang: 'he', label }));
+      inferPurpose(field({ lang: 'nl', label }));
+    }
+    expect(Date.now() - start).toBeLessThan(2_000);
+  });
+
   it('reads the language from the field and falls back to English', () => {
     expect(purposeLanguages('de-CH')).toEqual(['de', 'en']);
     expect(purposeLanguages('en-GB')).toEqual(['en']);
@@ -270,5 +352,43 @@ describe('at/autocomplete-missing', () => {
     expect(missingTokenTier(null)).toBe('likely');
     expect(missingTokenTier('on')).toBe('likely');
     expect(missingTokenTier('')).toBe('likely');
+  });
+
+  describe('fields inside web components', () => {
+    it('reports a token on the component that never reaches its field', () => {
+      // <my-email autocomplete="email"> whose inner <input> has no token and a vague label.
+      const inner = field({ label: 'Contact', hostAutocomplete: 'email' });
+      expect(tokenNotForwarded(inner)).toBe(true);
+      expect(detectAutocompleteMissing(inner)).toBe('email');
+      expect(missingTokenTier(inner.autocomplete, inner.hostAutocomplete)).toBe('likely');
+    });
+
+    it('prefers what the field asks over the component token', () => {
+      expect(
+        detectAutocompleteMissing(field({ label: 'Phone number', hostAutocomplete: 'email' })),
+      ).toBe('tel');
+    });
+
+    it('treats "off" inside a component that names a purpose as likely', () => {
+      expect(missingTokenTier('off', 'shipping postal-code')).toBe('likely');
+      expect(missingTokenTier('off', 'off')).toBe('needs-review');
+      expect(missingTokenTier('off', null)).toBe('needs-review');
+    });
+
+    it('accepts a token that reached the field, and components with no token', () => {
+      expect(tokenNotForwarded(field({ autocomplete: 'email', hostAutocomplete: 'email' }))).toBe(
+        false,
+      );
+      expect(tokenNotForwarded(field({ hostAutocomplete: null }))).toBe(false);
+      expect(tokenNotForwarded(field({ hostAutocomplete: 'on' }))).toBe(false);
+      expect(
+        detectAutocompleteMissing(field({ label: 'Contact', hostAutocomplete: 'on' })),
+      ).toBeUndefined();
+      expect(
+        detectAutocompleteMissing(
+          field({ label: 'Email', autocomplete: 'email', hostAutocomplete: 'email' }),
+        ),
+      ).toBeUndefined();
+    });
   });
 });

@@ -1,0 +1,23 @@
+{
+  "page": "visual/hover-content-flyout-nav.html",
+  "title": "Harbour Web Studio: CSS fly-out menu with a gap and no Escape",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/hover-content-flyout-nav#1",
+      "wcag": ["1.4.13"],
+      "selector": "#nav-services | #sub-services",
+      "layer": "visual",
+      "description": "The CSS fly-out submenu covers the page heading and text, and nothing closes it except moving the pointer or focus away (no Escape).",
+      "ruleId": "visual/hover-content-not-dismissible"
+    },
+    {
+      "id": "visual/hover-content-flyout-nav#2",
+      "wcag": ["1.4.13"],
+      "selector": "#nav-services | #sub-services",
+      "layer": "visual",
+      "description": "The submenu opens 8px below its menu item, so the pointer leaves the item in the gap and the submenu closes before the pointer reaches it.",
+      "ruleId": "visual/hover-content-not-hoverable"
+    }
+  ]
+}

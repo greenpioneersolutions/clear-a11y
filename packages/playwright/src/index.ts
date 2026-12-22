@@ -9,6 +9,12 @@ export {
 } from './options.js';
 export type { A11y, A11yScanOptions, A11yScanResult } from './session.js';
 export {
+  announcedStatus,
+  describeStatus,
+  type A11yStatusOptions,
+  type A11yStatusResult,
+} from './status.js';
+export {
   ATTACHMENT_NAME,
   describeFailures,
   failingFindings,

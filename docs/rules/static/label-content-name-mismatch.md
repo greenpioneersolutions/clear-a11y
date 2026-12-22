@@ -32,6 +32,7 @@ Clear A11Y then checks each result against the text the page actually draws, bec
 
 - When nothing readable is left once text clipped out of view and words drawn in an icon font are set aside (a Material Icons ligature such as "search", or a single letter such as "X" used as a symbol), the result is dropped. The control shows no text label, so 2.5.3 doesn't apply ([Understanding 2.5.3](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html) says text used as a symbol isn't a visible label). An icon-only control's name is still checked by [`voice/no-visible-label`](../voice/no-visible-label.md).
 - When part of the text is drawn in an icon font, a `violation` becomes `needs-review`: axe compared the name with the icon's word, which people don't see.
+- When the label is in a script written without spaces (Thai, Japanese, Chinese and others) and its words are in the `aria-label` or `aria-labelledby` name, the result is dropped. axe splits words on spaces, so it doesn't find the Thai label "ค้นหา" (search) in the name "ค้นหาสินค้า" (search products), though it is that name's first word. The words are found with `Intl.Segmenter` in the control's language, the same matcher [`at/label-in-name`](../at/label-in-name.md) and [`voice/no-match`](../voice/no-match.md) use. A Thai label that really isn't in the name is still reported.
 
 A font counts as an icon font when its name is a known one (Material Icons and Symbols, Font Awesome, Bootstrap Icons and others) or contains the word "icons", or when a word of four or more letters is drawn about one em wide, which is how a ligature icon looks once its font has loaded.
 
@@ -110,6 +111,8 @@ A finding counts as fixed when `static/label-content-name-mismatch` no longer fi
 
 - Barrier: [`fixtures/site/at/label-in-name.html`](../../../fixtures/site/at/label-in-name.html) (a "Search" button renamed "Find products")
 - Correct pattern: [`fixtures/site/static/label-content-name-mismatch-ok.html`](../../../fixtures/site/static/label-content-name-mismatch-ok.html) (the code above)
+- Correct pattern (Thai, Japanese and Chinese labels inside longer names): [`fixtures/site/voice/no-match-cjk-ok.html`](../../../fixtures/site/voice/no-match-cjk-ok.html)
+- Barrier (a Thai label the name leaves out): [`fixtures/site/voice/no-match-thai.html`](../../../fixtures/site/voice/no-match-thai.html)
 - Correct pattern: [`fixtures/site/at/label-in-name-rendered-ok.html`](../../../fixtures/site/at/label-in-name-rendered-ok.html) (an icon-font word and a one-letter symbol that are not reported)
 
 ## Further reading

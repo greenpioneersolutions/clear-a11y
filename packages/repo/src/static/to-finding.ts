@@ -30,7 +30,8 @@ export function toFinding(
 ): Finding | undefined {
   const entry = map[msg.lintRuleId];
   if (!entry) return undefined;
-  const tier = tierFor(entry, { element: msg.element, lintMessage: msg.message });
+  const ctx = { element: msg.element, lintMessage: msg.message };
+  const tier = tierFor(entry, ctx);
   const ruleId = repoRuleId(msg.lintRuleId);
   const selector = selectorFor(msg);
   const role = msg.element?.attributes['role'];
@@ -52,6 +53,7 @@ export function toFinding(
         lintRule: msg.lintRuleId,
         lintMessage: msg.message,
         ...(msg.element ? { spreadProps: msg.element.hasSpread } : {}),
+        ...entry.dataFor?.(ctx),
       },
     },
     source: {
@@ -61,7 +63,7 @@ export function toFinding(
       ...(msg.component ? { component: msg.component } : {}),
     },
     message: entry.message,
-    fix: entry.fix,
+    fix: entry.fixFor?.(ctx) ?? entry.fix,
     ...(tier === 'needs-review' ? { question: entry.question } : {}),
   });
 }

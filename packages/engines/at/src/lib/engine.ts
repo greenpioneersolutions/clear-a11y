@@ -1,19 +1,28 @@
 import { captureElement, type Engine, type PageContext } from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
 import { Cdp } from './cdp.js';
+import { probeCanvasText } from './canvas-text.js';
 import { runContentChecks } from './content-checks.js';
+import { runHiddenAlternativeChecks } from './hidden-alternatives.js';
+import { runImageOfTextChecks } from './images-of-text.js';
 import { runFormChecks } from './form-checks.js';
 import { runLabelChecks } from './label-checks.js';
 import { runMediaAndFormChecks } from './media-form-checks.js';
 import { runStructureChecks } from './structure-checks.js';
 import { runSequenceChecks } from './sequence-checks.js';
 import { runLanguageChecks } from './language-checks.js';
-import { findLanguageSwitcher, probeLanguageSwitcher } from './language-switcher.js';
+import {
+  checkSwitchedState,
+  findLanguageSwitcher,
+  probeLanguageSwitcher,
+} from './language-switcher.js';
 import { runPageTitleChecks } from './page-title-checks.js';
 import { parseAtConfig } from './config.js';
 import { ENGINE_NAME } from './engine-name.js';
 import { confirmFindings } from './confirm.js';
 import { loadGuidepup, readAloud } from './guidepup.js';
+import { addImageScreenshots } from './image-shots.js';
+import { addOrderScreenshots } from './order-shots.js';
 import { Prober } from './probes.js';
 import { probeToggles } from './toggle-probes.js';
 import { probeTransientMessages } from './transient-messages.js';
@@ -72,7 +81,9 @@ export function phasesFor(ctx: Pick<PageContext, 'state' | 'stateMeta'>): {
  *    counted fields and change selects and checkboxes, and compare what changed on screen
  *    (including messages that come late or go away again) with what a screen reader would have
  *    been told. One language switcher (a "Français" button that rewrites the page in place) is
- *    pressed and the page's language judged again.
+ *    pressed and the page's language judged again. Switchers in menus and `<select>` pickers are
+ *    tried by the state explorer; in the `language` state it records, the page's language is
+ *    judged against the language chosen.
  */
 export function createAtEngine(): Engine {
   return {
@@ -89,16 +100,25 @@ export function createAtEngine(): Engine {
         await cdp.close();
       }
       findings.push(...(await runContentChecks(ctx)));
+      const alternatives = await runHiddenAlternativeChecks(ctx);
+      findings.push(...alternatives.findings);
+      findings.push(...(await runImageOfTextChecks(ctx)));
       findings.push(...(await runMediaAndFormChecks(ctx)));
       findings.push(...(await runFormChecks(ctx)));
       findings.push(...(await runLabelChecks(ctx)));
       findings.push(...(await runStructureChecks(ctx)));
       findings.push(...(await runSequenceChecks(ctx)));
-      findings.push(...(await runLanguageChecks(ctx)));
+      // In a state the explorer reached by choosing another language, judged against that language.
+      findings.push(...(await checkSwitchedState(ctx, await runLanguageChecks(ctx))));
       // Read before any probe changes the page; pressed with the probes below.
       const switcher = phases.buttons ? await findLanguageSwitcher(ctx, config) : null;
       if (phases.titles) findings.push(...(await runPageTitleChecks(ctx)));
       findings.push(...(await runVirtualChecks(ctx, config)));
+      // Crops for the reading-order findings, taken before any probe changes the page so the
+      // item boxes still match the screen.
+      await addOrderScreenshots(ctx, findings);
+      // Crops of the images whose alt text describes nothing (#191), for the same reason.
+      await addImageScreenshots(ctx, findings);
 
       const screenReader = await loadGuidepup(config.guidepup, ctx.log);
       if (screenReader) {
@@ -118,6 +138,9 @@ export function createAtEngine(): Engine {
       if (phases.buttons || phases.forms || phases.replay) {
         const prober = new Prober(ctx, config);
         await prober.install();
+        // What canvases drew can only be read in a load the recorder watched.
+        if (phases.buttons)
+          findings.push(...(await probeCanvasText(prober, alternatives.canvases)));
         if (phases.buttons) findings.push(...(await prober.probeButtons()));
         if (phases.buttons && !prober.outOfTime())
           findings.push(...(await probeToggles(prober, config.probeButtons > 0)));

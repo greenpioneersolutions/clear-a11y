@@ -107,6 +107,38 @@ describe('toHtml', () => {
     expect(capped).toContain('this report embeds at most 0 screenshots');
   });
 
+  it('says when a crop has a grayscale copy next to it (1.4.1 evidence)', () => {
+    const findings = sampleFindings().map((f) =>
+      f.evidence.screenshot
+        ? {
+            ...f,
+            evidence: { ...f.evidence, data: { ...f.evidence.data, screenshotGrayscale: true } },
+          }
+        : f,
+    );
+    const out = toHtml(sampleResult(findings), { artifactsDir: dir });
+    expect(out).toContain('Left: in colour. Right: the same crop in grayscale.');
+    expect(out).toContain('in colour on the left and in grayscale on the right');
+    expect(html).not.toContain('in grayscale');
+  });
+
+  it('says when a crop shows focus before, after and the changed pixels (2.4.7 evidence)', () => {
+    const findings = sampleFindings().map((f) =>
+      f.evidence.screenshot
+        ? {
+            ...f,
+            evidence: { ...f.evidence, data: { ...f.evidence.data, screenshotFocusPanels: true } },
+          }
+        : f,
+    );
+    const out = toHtml(sampleResult(findings), { artifactsDir: dir });
+    expect(out).toContain(
+      'Left: without keyboard focus. Middle: with keyboard focus. Right: the pixels that changed, in red.',
+    );
+    expect(out).toContain('the pixels that changed between them in red (right)');
+    expect(html).not.toContain('without keyboard focus');
+  });
+
   it('draws the focus path with a text alternative', () => {
     expect(html).toContain('Focus path: 4 stops, 1 backward jump.');
     expect(html).toContain('backward jump</strong> from 2. Country (combobox)');

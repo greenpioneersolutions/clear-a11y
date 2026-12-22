@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: routine messages in status, time warnings in alert</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Harbour Hall: Friday concert</h1>
+      <p>Doors open at seven. Standing tickets, no booking fee.</p>
+      <!-- Correct pattern (WCAG 4.1.3, ARIA22 and ARIA19). Every region is on the page, empty,
+           from load:
+           1. "Add a ticket to your basket" writes the routine confirmation into role="status",
+              which waits for the screen reader to finish what it is reading.
+           2. "Hold my place in the queue" confirms in role="status", then warns that the place
+              expires in role="alert", which is spoken right away.
+           3. "Pay with saved card" reports a failure, "Could not take payment", in role="alert".
+              Errors are left alone either way: neither politeness is wrong for them. -->
+      <p><button type="button" id="add-ticket">Add a ticket to your basket</button></p>
+      <div id="basket-status" role="status"></div>
+
+      <p><button type="button" id="hold-place">Hold my place in the queue</button></p>
+      <p id="hold-status" role="status"></p>
+      <p id="hold-warning" role="alert"></p>
+
+      <p><button type="button" id="saved-card">Pay with saved card</button></p>
+      <p id="payment-error" role="alert"></p>
+    </main>
+    <script>
+      document.getElementById('add-ticket').addEventListener('click', () => {
+        document.getElementById('basket-status').textContent = 'Ticket added to your basket';
+      });
+      document.getElementById('hold-place').addEventListener('click', () => {
+        document.getElementById('hold-status').textContent = 'Your place in the queue is held';
+        setTimeout(() => {
+          document.getElementById('hold-warning').textContent =
+            'Your place in the queue expires in 1 minute';
+        }, 1200);
+      });
+      document.getElementById('saved-card').addEventListener('click', () => {
+        document.getElementById('payment-error').textContent =
+          'Could not take payment. The saved card has been declined.';
+      });
+    </script>
+  </body>
+</html>

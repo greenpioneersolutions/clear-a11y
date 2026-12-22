@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail Shop: our year</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      /* The canvases scale down on narrow screens, so the page reflows at 320 CSS px (1.4.10). */
+      canvas { max-width: 100%; height: auto; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Our year</h1>
+      <!-- Seeded barriers (1.1.1): scripts draw words on canvases that have no name, no fallback
+           content and nothing hiding them (ACT e88epe, failed example 5). The words are nowhere
+           else on the page. axe-core has nothing to check: the markup is an empty <canvas>. -->
+      <div>
+        <canvas id="orders-chart" width="320" height="160"></canvas>
+      </div>
+      <h2>What customers say</h2>
+      <div>
+        <canvas id="score-badge" width="160" height="60"></canvas>
+      </div>
+    </main>
+    <script>
+      const chart = document.getElementById('orders-chart').getContext('2d');
+      chart.fillStyle = '#ffffff';
+      chart.fillRect(0, 0, 320, 160);
+      chart.fillStyle = '#1a1a1a';
+      chart.font = '14px sans-serif';
+      chart.fillText('Orders by quarter, 2025', 10, 18);
+      [50, 80, 120, 160].forEach((orders, i) => {
+        chart.fillStyle = '#1d5c8c';
+        chart.fillRect(30 + i * 70, 150 - orders * 0.75, 40, orders * 0.75);
+        chart.fillStyle = '#1a1a1a';
+        chart.fillText(`Q${i + 1}: ${orders}`, 26 + i * 70, 158);
+      });
+      const badge = document.getElementById('score-badge').getContext('2d');
+      badge.fillStyle = '#2f4a1f';
+      badge.fillRect(0, 0, 160, 60);
+      badge.fillStyle = '#ffffff';
+      badge.font = 'bold 20px sans-serif';
+      badge.fillText('Rated 4.8 of 5', 10, 38);
+    </script>
+  </body>
+</html>

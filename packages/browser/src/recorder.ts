@@ -78,10 +78,26 @@ export interface ProbeReport {
   focus: FocusInfo;
   /** A form submitted natively (the page did not handle it); the recorder blocked the navigation. */
   nativeSubmit: boolean;
+  /**
+   * The accessible description of the control acted on, and of the element focused after the
+   * action when that is another one: each `aria-description`, and the text each `aria-describedby`
+   * element had before the action. A screen reader reads it with the control, so a message that is
+   * this text was told to the user. Absent from recorders older than this field.
+   */
+  descriptions?: string[];
+}
+
+export interface AtRecorderMarkOptions {
+  /**
+   * Let a form the page doesn't handle submit natively (and navigate) instead of blocking it.
+   * Engine probes block it so they stay on the document; checks inside a user's own test (the
+   * Playwright fixture's status check) must never change what the test's action does.
+   */
+  keepSubmits?: boolean;
 }
 
 export interface AtRecorder {
-  mark(trigger?: Element | null): void;
+  mark(trigger?: Element | null, options?: AtRecorderMarkOptions): void;
   quiet(quietMs: number, maxMs: number): Promise<void>;
   report(): ProbeReport;
 }
@@ -205,6 +221,10 @@ export function installAtRecorder(): void {
     prevShown: [] as Element[],
     prevHidden: [] as Element[],
     nativeSubmit: false,
+    /** Native submits are let through (`AtRecorderMarkOptions.keepSubmits`). */
+    keepSubmits: false,
+    /** The trigger's accessible description when the probe started. */
+    descriptions: [] as string[],
   };
 
   const observer = new MutationObserver((records) => {
@@ -302,8 +322,9 @@ export function installAtRecorder(): void {
   window.addEventListener('submit', (event) => {
     if (!state.armed || event.defaultPrevented) return;
     // The page did not handle the submit itself. Block the navigation so the probe stays on
-    // this document; server-side validation can't be observed here anyway.
-    event.preventDefault();
+    // this document; server-side validation can't be observed here anyway. A user's own test
+    // (`keepSubmits`) keeps its submit: only the report notes it.
+    if (!state.keepSubmits) event.preventDefault();
     state.nativeSubmit = true;
   });
 
@@ -339,6 +360,26 @@ export function installAtRecorder(): void {
     return false;
   };
 
+  /**
+   * The parts of an element's accessible description: its `aria-description`, and the text of each
+   * `aria-describedby` element (hidden ones too, as in the description computation). With
+   * `atMark`, only text those elements had when the probe started: text written into them during
+   * the action is not read with the control.
+   */
+  const descriptionsOf = (el: Element | null, atMark: boolean): string[] => {
+    if (!el) return [];
+    const out: string[] = [];
+    const own = squash(el.getAttribute('aria-description') ?? '').slice(0, 300);
+    if (own) out.push(own);
+    for (const id of (el.getAttribute('aria-describedby') ?? '').split(/\s+/)) {
+      const ref = id ? document.getElementById(id) : null;
+      if (!ref) continue;
+      const t = atMark ? state.textAtMark.get(ref) : text(ref);
+      if (t) out.push(t);
+    }
+    return out;
+  };
+
   const focusKind = (el: Element | null): FocusKind => {
     if (!el || el === document.body || el === document.documentElement) return 'body';
     if (state.trigger && el === state.trigger) return 'trigger';
@@ -351,7 +392,8 @@ export function installAtRecorder(): void {
   };
 
   const recorder: AtRecorder = {
-    mark(trigger) {
+    mark(trigger, options) {
+      state.keepSubmits = options?.keepSubmits === true;
       state.prevShown = state.lastShown;
       state.prevHidden = state.lastHidden;
       state.announcements = [];
@@ -363,6 +405,7 @@ export function installAtRecorder(): void {
       const els = elementsOf();
       state.snapshot = new Map(els.map((e) => [e, visible(e)]));
       state.textAtMark = new Map(els.map((e) => [e, text(e)]));
+      state.descriptions = descriptionsOf(state.trigger, false);
       state.lastMutation = performance.now();
       state.armed = true;
     },
@@ -435,6 +478,12 @@ export function installAtRecorder(): void {
           kind: focusKind(focused),
         },
         nativeSubmit: state.nativeSubmit,
+        descriptions: [
+          ...state.descriptions,
+          ...(focused && focused !== state.trigger && focused !== state.focusBefore
+            ? descriptionsOf(focused, true)
+            : []),
+        ],
       };
       state.armed = false;
       return out;

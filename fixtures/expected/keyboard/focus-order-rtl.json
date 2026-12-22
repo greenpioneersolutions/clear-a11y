@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/focus-order-rtl.html",
+  "title": "الدفع: زرّان بترتيب معكوس",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/focus-order-rtl#1",
+      "wcag": ["2.4.3"],
+      "selector": "#continue | #back",
+      "layer": "keyboard",
+      "description": "Right-to-left page: flex-direction: row-reverse draws Back on the left and Continue on the right, so Continue reads first, but Tab goes Back, then right to Continue, against the reading direction.",
+      "ruleId": "keyboard/focus-order-backward"
+    }
+  ]
+}

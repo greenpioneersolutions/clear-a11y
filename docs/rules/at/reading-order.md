@@ -54,9 +54,11 @@ When every moved item is numbered (`1.`, `Step 2`, `Third`, `Finally`), the scre
 
 ## Evidence
 
-`evidence.announcement` is the spoken order; `evidence.data` has `spokenOrder`, `visualOrder`, `reorderedBy` (the CSS that moved them, for example `float: right` or `position: absolute`) and `direction` (`ltr` or `rtl`). A `likely` finding also has `sequence`.
+`evidence.announcement` is the spoken order; `evidence.data` has `spokenOrder`, `visualOrder`, `reorderedBy` (the CSS that moved them, for example `float: right` or `position: absolute`) and `direction` (`ltr` or `rtl`). A `likely` finding also has `sequence`. `itemBoxes` holds each item's box (`x`, `y`, `width`, `height` in page CSS px), item for item with `spokenOrder`. When screenshots are on, `evidence.screenshot` is a crop around those boxes and `screenshotClip` says which part of the page it shows, in the same units.
 
 For columns built from floats, `reorderedBy` is `float (columns built row by row)`, `spokenOrder` is the boxes' text in DOM order, `visualOrder` is the same text column by column, `columns` is how many columns there are, and `headingsSplit` lists each heading, the text under it and what is read in between.
+
+The HTML report shows the two orders side by side: "Screen reader order" next to "On-screen order", as two numbered lists. Each item says where it sits in the other list ("shown 3rd", "read 1st", or "same place"), so you can answer the question without opening the page. Above the lists, the screenshot crop has each item's number in the screen reader order drawn at its top left corner, so following the numbers from 1 shows the reading order on the page itself. With JavaScript, the report's **Reading order** view lists every finding that has this comparison.
 
 ## How to fix
 

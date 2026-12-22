@@ -65,6 +65,8 @@ Give the selected or current item a cue that isn't colour, and expose the state:
 
 `evidence.html` is the item. `evidence.data` has how it is marked (`mark`: `aria-selected`, `aria-current`, `aria-pressed` or `class`, and `markValue`), the colour `channels` that differ (`text`, `background`, `border`, `shadow`), their lightness contrast `ratio`, whether the peers look alike (`peersAlike`), the item's and a peer's colours, and the peers' selectors.
 
+`evidence.screenshot` is a crop of the item in colour, with the same crop in grayscale to its right, so a reviewer sees what a person who sees no colour sees (`evidence.data.screenshotGrayscale` is `true`). See [grayscale evidence](chart-color-only.md#grayscale-evidence). `evidence.data.grayscale` has the two colours that differ and the greys they become (`grays`), their contrast (`ratio`) and `survives` (always `false` here: 3:1 or more isn't reported).
+
 ## Examples
 
 - Barrier: [`fixtures/site/states/selected-color-only.html`](../../../fixtures/site/states/selected-color-only.html)

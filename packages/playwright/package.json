@@ -24,6 +24,7 @@
     "@clear-a11y/browser": "workspace:*",
     "@clear-a11y/core": "workspace:*",
     "@clear-a11y/crawler": "workspace:*",
+    "@clear-a11y/engine-at": "workspace:*",
     "@clear-a11y/reporter": "workspace:*",
     "@clear-a11y/runner": "workspace:*",
     "tslib": "catalog:",
@@ -36,7 +37,7 @@
     "@clear-a11y/test-utils": "workspace:*",
     "@playwright/test": "catalog:"
   },
-  "description": "Run Clear A11Y inside your Playwright tests: an a11y fixture, automatic scans of every page your tests reach (with their login and state), a toHaveNoA11yViolations matcher, and a reporter that merges findings into JSON, SARIF and HTML.",
+  "description": "Run Clear A11Y inside your Playwright tests: an a11y fixture, automatic scans of every page your tests reach (with their login and state), a toHaveNoA11yViolations matcher, status-message checks around a test's actions, and a reporter that merges findings into JSON, SARIF and HTML.",
   "keywords": [
     "accessibility",
     "a11y",

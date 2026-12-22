@@ -299,6 +299,16 @@ describe('engine-widgets (integration)', () => {
     it('accepts custom controls that handle Enter and Space', async () => {
       expect(await scan('widgets/custom-control-keyboard-ok.html')).toEqual([]);
     });
+
+    it('finds the seeded copy of the GDS space-bar row: a link to another page with role=button', async () => {
+      const findings = await scan('widgets/gds-link-button-space.html');
+      expectFinding(findings, {
+        ruleId: 'widgets/custom-control-keyboard',
+        wcag: '2.1.1',
+        selector: '#continue',
+      });
+      expect(await scan('widgets/gds-link-button-space-ok.html')).toEqual([]);
+    });
   });
 
   describe('widgets/unmarked-widget-keyboard', () => {
@@ -320,6 +330,136 @@ describe('engine-widgets (integration)', () => {
       expectNoFinding(await scan('widgets/unmarked-widget-keyboard-ok.html'), {
         ruleId: 'widgets/unmarked-widget-keyboard',
       });
+    });
+  });
+
+  describe('widgets/drag-keyboard', () => {
+    it('finds a list, a board, a slider thumb and a drop zone that only dragging works', async () => {
+      const findings = await scan('widgets/drag-keyboard.html');
+      const rule = 'widgets/drag-keyboard';
+      const order = expectFinding(findings, {
+        ruleId: rule,
+        wcag: '2.1.1',
+        selector: '#running-order',
+      });
+      expect(order.tier).toBe('likely');
+      expect(order.wcag).toContain('2.5.7');
+      // The board's handles take focus and say they are draggable, but the keys move nothing.
+      const board = expectFinding(findings, { ruleId: rule, wcag: '2.1.1', selector: '#board' });
+      expect(board.tier).toBe('likely');
+      expect(board.message).toContain('Space ArrowDown Space');
+      // One finding for the board, not one per column.
+      expectNoFinding(findings, { ruleId: rule, selector: '#col-todo' });
+      expect(
+        expectFinding(findings, { ruleId: rule, wcag: '2.1.1', selector: '#volume-thumb' }).tier,
+      ).toBe('likely');
+      expect(
+        expectFinding(findings, { ruleId: rule, wcag: '2.1.1', selector: '#floor-plan-drop' }).tier,
+      ).toBe('needs-review');
+      expect(findings.filter((f) => f.ruleId === rule).every((f) => f.tier !== 'violation')).toBe(
+        true,
+      );
+    });
+
+    it('accepts move buttons, handles that move with the keys, a native slider and a file field', async () => {
+      expectNoFinding(await scan('widgets/drag-keyboard-ok.html'), {
+        ruleId: 'widgets/drag-keyboard',
+      });
+    });
+
+    it('finds the list on the 2.5.7 barrier page and accepts its move buttons', async () => {
+      expectFinding(await scan('wcag/2-5-7-dragging-movements.html'), {
+        ruleId: 'widgets/drag-keyboard',
+        wcag: '2.1.1',
+        selector: '#task-list',
+      });
+      expectNoFinding(await scan('wcag/2-5-7-dragging-movements-ok.html'), {
+        ruleId: 'widgets/drag-keyboard',
+      });
+    });
+  });
+
+  describe('widgets/widget-relationships', () => {
+    it('finds popups, active descendants and tab panels with the wrong roles', async () => {
+      const findings = await scan('widgets/widget-relationships.html');
+      const rule = 'widgets/widget-relationships';
+      for (const selector of ['#shop-search', '#open-share', '#porch-list']) {
+        const f = expectFinding(findings, { ruleId: rule, wcag: '4.1.2', selector });
+        expect(f.tier, selector).toBe('violation');
+      }
+      const tabs = expectFinding(findings, { ruleId: rule, selector: '#tab-details' });
+      expect(tabs.tier).toBe('likely');
+      // One finding for the tablist, not one per tab.
+      expectNoFinding(findings, { ruleId: rule, selector: '#tab-weight' });
+      // The size listbox's own aria-activedescendant is fine.
+      expectNoFinding(findings, { ruleId: rule, selector: '#size-list' });
+    });
+
+    it('checks the combobox again with its popup open, and accepts the correct patterns', async () => {
+      expect(await scan('widgets/widget-relationships-ok.html')).toEqual([]);
+    });
+  });
+
+  describe('4.1.2 state seeds (#189 item 4)', () => {
+    const byTarget = (findings: Finding[]) =>
+      Object.fromEntries(findings.map((f) => [f.target.selector, f]));
+
+    it('finds stale aria-expanded on a menubar item and a menu button, and a stale check mark', async () => {
+      const f = byTarget(await scan('widgets/menu-state.html'));
+      expect(f['#menu-file']).toMatchObject({
+        ruleId: 'widgets/menu-keyboard',
+        tier: 'violation',
+        wcag: ['4.1.2'],
+      });
+      expect(f['#sort-button']).toMatchObject({ tier: 'violation', wcag: ['4.1.2'] });
+      expect(f['#view-grid']).toMatchObject({
+        ruleId: 'widgets/menu-keyboard',
+        tier: 'violation',
+        wcag: ['4.1.2'],
+      });
+      expect(f['#view-grid']?.message).toContain('aria-checked stays "false"');
+      expect(f['#menu-view']).toBeUndefined();
+    });
+
+    it('accepts the correct menubar, menu button and checkable items', async () => {
+      expect(await scan('widgets/menu-state-ok.html')).toEqual([]);
+    });
+
+    it('finds a stale aria-expanded, an unnamed item and a stale aria-selected in a tree', async () => {
+      const f = byTarget(await scan('widgets/tree-state.html'));
+      expect(f['#folder-src']).toMatchObject({
+        ruleId: 'widgets/tree-keyboard',
+        tier: 'violation',
+        wcag: ['4.1.2'],
+      });
+      expect(f['#item-starred']).toMatchObject({ tier: 'violation', wcag: ['4.1.2'] });
+      expect(f['#item-license']).toMatchObject({ tier: 'likely', wcag: ['4.1.2'] });
+      expect(f['#item-license']?.message).toContain('#item-readme');
+    });
+
+    it('accepts the correct tree', async () => {
+      expect(await scan('widgets/tree-state-ok.html')).toEqual([]);
+    });
+
+    it('finds a stale aria-valuenow and a stale aria-valuetext', async () => {
+      const f = byTarget(await scan('widgets/slider-state.html'));
+      expect(f['#volume']).toMatchObject({ tier: 'violation', wcag: ['4.1.2'] });
+      expect(f['#price-max']).toMatchObject({ tier: 'violation', wcag: ['4.1.2'] });
+      expect(f['#price-max']?.message).toContain('aria-valuetext stays "£50"');
+    });
+
+    it('accepts the correct sliders', async () => {
+      expect(await scan('widgets/slider-state-ok.html')).toEqual([]);
+    });
+
+    it('finds a stale aria-checked and a group with no Tab stop', async () => {
+      const f = byTarget(await scan('widgets/radio-group-state.html'));
+      expect(f['#delivery']).toMatchObject({ tier: 'violation', wcag: ['4.1.2'] });
+      expect(f['#gift']).toMatchObject({ tier: 'violation', wcag: ['2.1.1'] });
+    });
+
+    it('accepts the correct radio groups', async () => {
+      expect(await scan('widgets/radio-group-state-ok.html')).toEqual([]);
     });
   });
 

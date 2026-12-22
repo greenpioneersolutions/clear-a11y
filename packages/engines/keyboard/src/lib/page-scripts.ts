@@ -4,7 +4,9 @@
  * They rely on `window.__clearA11y` from `ensureHelpers(page)`.
  */
 import type { Rect } from '@clear-a11y/core';
+import type { IndicatorCss } from '../rules/focus-not-visible-forced-colors.js';
 import type { HitSample } from '../rules/focus-obscured.js';
+import type { OrderCauseHit } from '../rules/focus-order-backward.js';
 import type { NestLevel } from './geometry.js';
 
 /** Everything the engine records about the focused element at one stop. */
@@ -44,6 +46,19 @@ export interface ActiveInfo {
    * (failure F55). Only set by a read with `lastFocused` (see `installFocusLog`).
    */
   dropped?: boolean;
+  /**
+   * The element's focus style signature, read while it has focus: tag, explicit role, classes, its
+   * parent's tag and classes, and the computed outline, box shadow, border, colors and text
+   * decoration of the element and its `::before` and `::after`. Stops that share it look the same
+   * when focused, so `focusStyleKey` groups them (#192 item 4). Only set by `describeActive`.
+   */
+  focusStyle?: string;
+  /**
+   * Whether the focused element draws an outline, and has a box shadow or a background color (on
+   * itself or its `::before`/`::after`), read while it has focus: the parts forced colors mode
+   * keeps or drops (keyboard/focus-not-visible-forced-colors). Only set by `describeActive`.
+   */
+  indicatorCss?: IndicatorCss;
 }
 
 declare global {
@@ -305,6 +320,74 @@ export async function describeActive(
     n = n.parentElement;
   }
 
+  // The focus style signature (#192 item 4): what a focused element of this kind looks like.
+  const classes = (e: Element | null) =>
+    e ? `${e.tagName.toLowerCase()}.${Array.from(e.classList).sort().join('.')}` : '';
+  const sides = (s: CSSStyleDeclaration) =>
+    [
+      s.borderTopStyle,
+      s.borderTopWidth,
+      s.borderTopColor,
+      s.borderRightColor,
+      s.borderBottomStyle,
+      s.borderBottomWidth,
+      s.borderBottomColor,
+      s.borderLeftColor,
+    ].join(' ');
+  const pseudo = (which: '::before' | '::after') => {
+    const p = getComputedStyle(el, which);
+    return p.content === 'none' || p.content === 'normal'
+      ? ''
+      : [p.content, p.outlineStyle, p.outlineColor, p.boxShadow, sides(p), p.backgroundColor].join(
+          ' ',
+        );
+  };
+  const focusStyle = [
+    classes(el),
+    el.getAttribute('role') ?? '',
+    classes(el.parentElement),
+    style.outlineStyle,
+    style.outlineWidth,
+    style.outlineColor,
+    style.outlineOffset,
+    style.boxShadow,
+    sides(style),
+    style.backgroundColor,
+    style.color,
+    style.textDecorationLine,
+    pseudo('::before'),
+    pseudo('::after'),
+  ]
+    .join('|')
+    .slice(0, 1000);
+
+  // What forced colors mode keeps (an outline, in any color) and drops (box shadows, background
+  // colors). Computed colors are `rgb(...)`, `rgba(..., a)` or a color function with `/ a`.
+  const opaque = (c: string) => {
+    if (!c || c === 'transparent') return false;
+    const slash = c.lastIndexOf('/');
+    const comma = c.lastIndexOf(',');
+    const cut = slash >= 0 ? slash : c.startsWith('rgba(') || c.startsWith('hsla(') ? comma : -1;
+    if (cut < 0) return true;
+    const alpha = Number.parseFloat(c.slice(cut + 1));
+    return alpha !== 0;
+  };
+  const drawn = (which: '::before' | '::after') => {
+    const p = getComputedStyle(el, which);
+    return p.content === 'none' || p.content === 'normal' ? null : p;
+  };
+  const parts = [style, drawn('::before'), drawn('::after')].filter(
+    (p): p is CSSStyleDeclaration => p !== null,
+  );
+  const indicatorCss = {
+    outline:
+      style.outlineStyle !== 'none' &&
+      style.outlineStyle !== 'hidden' &&
+      Number.parseFloat(style.outlineWidth) > 0,
+    shadow: parts.some((p) => p.boxShadow !== '' && p.boxShadow !== 'none'),
+    background: parts.some((p) => opaque(p.backgroundColor)),
+  };
+
   return {
     // Unique across shadow roots: two instances of one component must never share a stop selector.
     selector: h.deepSelector(el),
@@ -325,6 +408,8 @@ export async function describeActive(
     hits,
     ...(nest.length ? { nest } : {}),
     ...(dropped ? { dropped: true } : {}),
+    focusStyle,
+    indicatorCss,
   };
 }
 
@@ -345,6 +430,11 @@ export function resetFocusToTop(): boolean {
   const ok = document.activeElement === s;
   s.remove();
   return ok;
+}
+
+/** True when the page renders in forced colors mode (a contrast theme, or emulated). */
+export function forcedColorsActive(): boolean {
+  return window.matchMedia('(forced-colors: active)').matches;
 }
 
 /** Disables transitions/animations and hides the caret so focus screenshots are stable. */
@@ -954,4 +1044,233 @@ export function nextFrames(): Promise<void> {
       }),
     );
   });
+}
+
+/**
+ * The properties that can explain a backward jump from `from` to `to` (#196 item 5): a positive
+ * `tabindex` on either stop, and on each stop and its containers below their nearest common
+ * ancestor, CSS `order`, explicit grid placement, absolute positioning and floats, plus reversed
+ * flex containers and dense grids that hold them. Facts only; `pickOrderCause` chooses.
+ */
+export function orderCauseFacts([from, to]: readonly [string, string]): OrderCauseHit[] {
+  const h = window.__clearA11y;
+  if (!h) return [];
+  const a = h.query(from);
+  const b = h.query(to);
+  if (!a || !b) return [];
+  const depth = 30; // most containers read on each side
+  const parentOf = (el: Element): Element | null =>
+    el.parentElement ?? ((el.getRootNode() as ShadowRoot).host || null);
+  const above = new Set<Element>();
+  for (let n: Element | null = a, i = 0; n && i <= depth; n = parentOf(n), i++) above.add(n);
+  let common: Element | null = null;
+  for (let n: Element | null = b, i = 0; n && i <= depth; n = parentOf(n), i++) {
+    if (above.has(n)) {
+      common = n;
+      break;
+    }
+  }
+  const hits: OrderCauseHit[] = [];
+  const seen = new Set<string>();
+  const add = (cause: OrderCauseHit['cause'], el: Element, property: string) => {
+    const selector = h.deepSelector(el);
+    const key = `${cause}|${selector}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    hits.push({ cause, selector, property });
+  };
+  for (const stop of [a, b]) {
+    const raw = (stop.getAttribute('tabindex') ?? '').trim();
+    if (/^\+?\d{1,6}$/.test(raw) && Number(raw) > 0)
+      add('positive-tabindex', stop, `tabindex="${raw}"`);
+    for (let n: Element | null = stop, i = 0; n && n !== common && i < depth; i++) {
+      const parent = parentOf(n);
+      const s = getComputedStyle(n);
+      const ps = parent ? getComputedStyle(parent) : null;
+      const flex = !!ps && ps.display.includes('flex');
+      const grid = !!ps && ps.display.includes('grid');
+      if ((flex || grid) && s.order !== '0') add('css-order', n, `order: ${s.order}`);
+      if (grid) {
+        const placed = (v: string) => v !== 'auto' && !v.startsWith('span');
+        if (
+          placed(s.gridRowStart) ||
+          placed(s.gridColumnStart) ||
+          placed(s.gridRowEnd) ||
+          placed(s.gridColumnEnd)
+        ) {
+          add('grid-placement', n, `grid-area: ${s.gridArea}`);
+        }
+      }
+      if (s.position === 'absolute') add('absolute-position', n, 'position: absolute');
+      if (s.cssFloat !== 'none' && s.cssFloat !== '') add('float', n, `float: ${s.cssFloat}`);
+      // The container that lays this box out, up to and including the common ancestor.
+      if (parent && ps) {
+        if (flex && ps.flexDirection.endsWith('-reverse')) {
+          add('flex-reverse', parent, `flex-direction: ${ps.flexDirection}`);
+        } else if (flex && ps.flexWrap === 'wrap-reverse') {
+          add('flex-reverse', parent, 'flex-wrap: wrap-reverse');
+        }
+        if (grid && ps.gridAutoFlow.includes('dense')) {
+          add('grid-placement', parent, `grid-auto-flow: ${ps.gridAutoFlow}`);
+        }
+      }
+      n = parent;
+    }
+  }
+  return hits;
+}
+
+/**
+ * Facts for `classifyColumnRevisit` (#196): the two column boxes are the children of the nearest
+ * element that holds both `prev` and `next` (a table row's cells, a grid's columns). Reports
+ * whether `rowStop` sits in the same column as `prev`, and whether either column is a group of
+ * its own (`fieldset`, list, `section`, a grouping role, or a box that holds a heading). Null when
+ * a stop is gone.
+ */
+export function columnRevisitFacts([rowStop, prev, next]: readonly [string, string, string]): {
+  sameColumn: boolean;
+  grouped: boolean;
+  column: string;
+  otherColumn: string;
+} | null {
+  const h = window.__clearA11y;
+  if (!h) return null;
+  const k = h.query(rowStop);
+  const a = h.query(prev);
+  const b = h.query(next);
+  if (!k || !a || !b) return null;
+  const depth = 30;
+  const parentOf = (el: Element): Element | null =>
+    el.parentElement ?? ((el.getRootNode() as ShadowRoot).host || null);
+  const above = new Set<Element>();
+  for (let n: Element | null = a, i = 0; n && i <= depth; n = parentOf(n), i++) above.add(n);
+  let common: Element | null = null;
+  for (let n: Element | null = b, i = 0; n && i <= depth; n = parentOf(n), i++) {
+    if (above.has(n)) {
+      common = n;
+      break;
+    }
+  }
+  if (!common) return null;
+  const columnOf = (el: Element): Element | null => {
+    let n: Element | null = el;
+    for (let i = 0; n && i <= depth; i++) {
+      const p = parentOf(n);
+      if (p === common) return n;
+      n = p;
+    }
+    return null;
+  };
+  const colA = columnOf(a);
+  const colB = columnOf(b);
+  if (!colA || !colB || colA === a || colB === b) return null;
+  const GROUP =
+    'fieldset, li, ul, ol, dl, article, section, aside, nav, form, details, dialog, figure, table, [role=group], [role=region], [role=list], [role=listitem], [role=article], [role=tabpanel], [role=radiogroup], [role=dialog], [role=navigation], [role=grid], [role=row], [role=toolbar], [role=menu], [role=menubar], [role=tablist]';
+  const HEADING = 'h1, h2, h3, h4, h5, h6, [role=heading]';
+  const grouped = (col: Element) => col.matches(GROUP) || !!col.querySelector(HEADING);
+  return {
+    sameColumn: colA.contains(k),
+    grouped: grouped(colA) || grouped(colB),
+    column: h.deepSelector(colA),
+    otherColumn: h.deepSelector(colB),
+  };
+}
+
+/** What the focused element says about arrow-key focus inside a composite widget (#192). */
+export interface CompositeFacts {
+  /** Lowercase tag of the focused element. */
+  tag: string;
+  /** Its explicit role (first token), or ''. */
+  role: string;
+  /** `type` of an `<input>`, or ''. */
+  inputType: string;
+  /** Role of the nearest composite container around it (tablist, menu, toolbar...), or ''. */
+  containerRole: string;
+  /** Selector of that container (the focused element itself for `aria-activedescendant`). */
+  container: string;
+  /** `aria-orientation` of the container, or ''. */
+  orientation: string;
+  rtl: boolean;
+  /** The focused element has an `aria-activedescendant` attribute (even empty). */
+  activeDescendant: boolean;
+  /** `aria-controls` or `aria-owns` is set (a combobox that sets `aria-activedescendant` later). */
+  controls: boolean;
+  /** `aria-expanded` of the focused element, or null. */
+  expanded: string | null;
+}
+
+/** Facts about the focused element for `compositeMove`, or null when nothing has focus. */
+export function compositeFacts(): CompositeFacts | null {
+  const h = window.__clearA11y;
+  const el = h?.deepActive() ?? null;
+  if (!el || !h) return null;
+  const roleOf = (e: Element) => (e.getAttribute('role') ?? '').trim().split(/\s+/)[0] ?? '';
+  const container = el.parentElement?.closest(
+    '[role=tablist], [role=menu], [role=menubar], [role=listbox], [role=tree], [role=treegrid], [role=grid], [role=radiogroup], [role=toolbar]',
+  );
+  const own = el.hasAttribute('aria-activedescendant') || roleOf(el) === 'combobox';
+  const box = own ? el : (container ?? null);
+  return {
+    tag: el.tagName.toLowerCase(),
+    role: roleOf(el),
+    inputType: el.tagName === 'INPUT' ? (el as HTMLInputElement).type : '',
+    containerRole: box ? roleOf(box) : '',
+    container: box ? h.deepSelector(box) : '',
+    orientation: box?.getAttribute('aria-orientation') ?? '',
+    rtl: getComputedStyle(el).direction === 'rtl',
+    activeDescendant: el.hasAttribute('aria-activedescendant'),
+    controls: el.hasAttribute('aria-controls') || el.hasAttribute('aria-owns'),
+    expanded: el.getAttribute('aria-expanded'),
+  };
+}
+
+/** The element that should look focused, and where it is. */
+export interface CompositeActive {
+  selector: string;
+  /** Its `aria-label` or text, trimmed, for the message. */
+  name: string;
+  /** Viewport coordinates. */
+  client: Rect;
+  /** `focus`: it has DOM focus. `activedescendant`: the focused element points at it. */
+  via: 'focus' | 'activedescendant';
+}
+
+/**
+ * The element that should look focused now: the element `aria-activedescendant` of the focused
+ * element names, when it names one that exists, else the focused element. Null when nothing has
+ * focus.
+ */
+export function compositeActive(): CompositeActive | null {
+  const h = window.__clearA11y;
+  const el = h?.deepActive() ?? null;
+  if (!el || !h) return null;
+  const id = el.getAttribute('aria-activedescendant');
+  const root = el.getRootNode() as Document | ShadowRoot;
+  const named = id ? root.getElementById(id) : null;
+  const target = named ?? el;
+  const r = target.getBoundingClientRect();
+  const name = (target.getAttribute('aria-label') ?? target.textContent ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+  return {
+    selector: h.deepSelector(target),
+    name,
+    client: { x: r.x, y: r.y, width: r.width, height: r.height },
+    via: named ? 'activedescendant' : 'focus',
+  };
+}
+
+/** Viewport rect of the element `selector` names, or null when it is gone. */
+export function clientRectOf(selector: string): Rect | null {
+  const el = window.__clearA11y?.query(selector) ?? null;
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { x: r.x, y: r.y, width: r.width, height: r.height };
+}
+
+/** `aria-expanded` of the focused element, or null. */
+export function activeExpanded(): string | null {
+  const el = window.__clearA11y?.deepActive() ?? null;
+  return el ? el.getAttribute('aria-expanded') : null;
 }

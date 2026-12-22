@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Open day planner: dragging with keyboard and button alternatives</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      button, input { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+      .order, .cards { padding: 0; list-style: none; max-width: 480px; }
+      .order li, .card { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px; margin-bottom: 4px; border: 1px solid #767676; background: #f6f6f6; }
+      .board { display: flex; flex-wrap: wrap; gap: 16px; }
+      .column { flex: 1; min-width: 0; max-width: 300px; }
+      .cards { min-height: 48px; }
+      .handle { display: inline-block; min-width: 24px; padding: 4px 8px; border: 1px solid #767676; cursor: grab; background: #fff; touch-action: none; }
+      .handle[aria-pressed='true'] { background: #1a4f8b; color: #fff; }
+      .drop { box-sizing: border-box; max-width: 420px; padding: 16px; border: 2px dashed #767676; }
+      /* The file field shrinks with the drop zone at 320 px instead of scrolling sideways (1.4.10). */
+      .drop input[type='file'] { max-width: 100%; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Plan the open day</h1>
+
+      <!-- Correct pattern 1: the talks can be dragged, and every talk also has Move up and Move down
+           buttons that work with the keyboard and with single clicks. -->
+      <section aria-labelledby="order-heading">
+        <h2 id="order-heading">Running order</h2>
+        <ol id="running-order" class="order">
+          <li draggable="true"><span>Welcome and coffee</span> <span><button type="button" class="up">Move up: Welcome and coffee</button> <button type="button" class="down">Move down: Welcome and coffee</button></span></li>
+          <li draggable="true"><span>Campus tour</span> <span><button type="button" class="up">Move up: Campus tour</button> <button type="button" class="down">Move down: Campus tour</button></span></li>
+          <li draggable="true"><span>Lunch with the team</span> <span><button type="button" class="up">Move up: Lunch with the team</button> <button type="button" class="down">Move down: Lunch with the team</button></span></li>
+        </ol>
+        <p role="status" id="order-status"></p>
+      </section>
+
+      <!-- Correct pattern 2: board handles that take focus and work like drag-and-drop libraries
+           document: Space picks a card up, the arrow keys move it (up and down in its column, left
+           and right between columns), Space drops it and Escape puts it back. Each card also has a
+           checkbox, so pointer users have a control next to the handle. -->
+      <section aria-labelledby="board-heading">
+        <h2 id="board-heading">Volunteer jobs</h2>
+        <p id="board-help">Drag a card by its handle, or focus the handle, press Space to pick the card up, move it with the arrow keys and press Space again to drop it.</p>
+        <div id="board" class="board">
+          <div class="column">
+            <h3>To do</h3>
+            <ul id="col-todo" class="cards">
+              <li class="card"><span id="handle-signs" class="handle" role="button" tabindex="0" aria-pressed="false" aria-roledescription="draggable" aria-describedby="board-help">Move<span class="visually-hidden"> Put up signs</span></span> <span>Put up signs</span> <label><input type="checkbox" /> Volunteer found<span class="visually-hidden">: Put up signs</span></label></li>
+              <li class="card"><span id="handle-chairs" class="handle" role="button" tabindex="0" aria-pressed="false" aria-roledescription="draggable" aria-describedby="board-help">Move<span class="visually-hidden"> Set out chairs</span></span> <span>Set out chairs</span> <label><input type="checkbox" /> Volunteer found<span class="visually-hidden">: Set out chairs</span></label></li>
+            </ul>
+          </div>
+          <div class="column">
+            <h3>Done</h3>
+            <ul id="col-done" class="cards">
+              <li class="card"><span id="handle-badges" class="handle" role="button" tabindex="0" aria-pressed="false" aria-roledescription="draggable" aria-describedby="board-help">Move<span class="visually-hidden"> Print name badges</span></span> <span>Print name badges</span> <label><input type="checkbox" checked /> Volunteer found<span class="visually-hidden">: Print name badges</span></label></li>
+            </ul>
+          </div>
+        </div>
+        <p role="status" id="board-status"></p>
+      </section>
+
+      <!-- Correct pattern 3: the volume is a native range input, which works with the arrow keys
+           and with a single click on the track. -->
+      <section aria-labelledby="volume-heading">
+        <h2 id="volume-heading">Hall speaker volume</h2>
+        <label for="volume">Volume</label>
+        <input id="volume" type="range" min="0" max="100" value="40" />
+      </section>
+
+      <!-- Correct pattern 4: the upload area takes dropped files and also has a file field. -->
+      <section aria-labelledby="plan-heading">
+        <h2 id="plan-heading">Floor plan</h2>
+        <div id="floor-plan-drop" class="drop">
+          <p>Drop the floor plan here (PDF or PNG), or choose it:</p>
+          <label for="floor-plan">Floor plan file</label>
+          <input id="floor-plan" type="file" accept=".pdf,.png" />
+        </div>
+        <p role="status" id="plan-status"></p>
+      </section>
+    </main>
+    <script>
+      // 1. Running order: drag and drop, and Move up / Move down buttons.
+      const order = document.getElementById('running-order');
+      let dragged = null;
+      order.addEventListener('dragstart', (e) => (dragged = e.target.closest('li')));
+      order.addEventListener('dragover', (e) => e.preventDefault());
+      order.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const target = e.target.closest('li');
+        if (dragged && target && dragged !== target) order.insertBefore(dragged, target);
+      });
+      order.addEventListener('click', (e) => {
+        const button = e.target.closest('button');
+        if (!button) return;
+        const item = button.closest('li');
+        if (button.classList.contains('up') && item.previousElementSibling)
+          order.insertBefore(item, item.previousElementSibling);
+        if (button.classList.contains('down') && item.nextElementSibling)
+          order.insertBefore(item.nextElementSibling, item);
+        button.focus();
+        const pos = Array.from(order.children).indexOf(item) + 1;
+        document.getElementById('order-status').textContent = `${item.firstElementChild.textContent} is now number ${pos}.`;
+      });
+
+      // 2. Board: pointer dragging and a keyboard way on the same handles.
+      const columns = Array.from(document.querySelectorAll('.cards'));
+      const say = (text) => (document.getElementById('board-status').textContent = text);
+      const titleOf = (card) => card.children[1].textContent;
+      for (const handle of document.querySelectorAll('.handle')) {
+        let start = null;
+        let home = null;
+        handle.addEventListener('pointerdown', (e) => {
+          start = { x: e.clientX, y: e.clientY };
+          handle.setPointerCapture(e.pointerId);
+        });
+        handle.addEventListener('pointermove', (e) => {
+          if (!start) return;
+          handle.closest('.card').style.transform = `translate(${e.clientX - start.x}px, ${e.clientY - start.y}px)`;
+        });
+        handle.addEventListener('pointerup', (e) => {
+          if (!start) return;
+          const moved = Math.abs(e.clientX - start.x) + Math.abs(e.clientY - start.y) > 8;
+          start = null;
+          const card = handle.closest('.card');
+          if (!moved) return;
+          card.style.transform = '';
+          const under = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.classList.contains('cards'));
+          if (under && under !== card.parentElement) under.appendChild(card);
+        });
+        handle.addEventListener('keydown', (e) => {
+          const card = handle.closest('.card');
+          const lifted = handle.getAttribute('aria-pressed') === 'true';
+          const col = columns.indexOf(card.parentElement);
+          if (e.key === ' ' || e.key === 'Enter') {
+            e.preventDefault();
+            handle.setAttribute('aria-pressed', String(!lifted));
+            if (!lifted) home = { list: card.parentElement, next: card.nextElementSibling };
+            say(lifted ? `${titleOf(card)} dropped.` : `${titleOf(card)} picked up. Use the arrow keys to move it, Space to drop it.`);
+            return;
+          }
+          if (!lifted) return;
+          if (e.key === 'Escape' && home) {
+            home.list.insertBefore(card, home.next);
+            handle.setAttribute('aria-pressed', 'false');
+            say(`${titleOf(card)} put back.`);
+          } else if (e.key === 'ArrowDown' && card.nextElementSibling) {
+            card.parentElement.insertBefore(card.nextElementSibling, card);
+          } else if (e.key === 'ArrowUp' && card.previousElementSibling) {
+            card.parentElement.insertBefore(card, card.previousElementSibling);
+          } else if (e.key === 'ArrowRight' && columns[col + 1]) {
+            columns[col + 1].appendChild(card);
+          } else if (e.key === 'ArrowLeft' && columns[col - 1]) {
+            columns[col - 1].appendChild(card);
+          } else {
+            return;
+          }
+          e.preventDefault();
+          handle.focus();
+          const list = card.parentElement;
+          say(`${titleOf(card)} is number ${Array.from(list.children).indexOf(card) + 1} in ${list.previousElementSibling.textContent}.`);
+        });
+      }
+
+      // 4. Floor plan: a drop, or the file field.
+      const drop = document.getElementById('floor-plan-drop');
+      const status = (file) => file && (document.getElementById('plan-status').textContent = `Added ${file.name}.`);
+      drop.addEventListener('dragover', (e) => e.preventDefault());
+      drop.addEventListener('drop', (e) => {
+        e.preventDefault();
+        status(e.dataTransfer.files[0]);
+      });
+      document.getElementById('floor-plan').addEventListener('change', (e) => status(e.target.files[0]));
+    </script>
+  </body>
+</html>

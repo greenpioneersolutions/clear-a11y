@@ -4,7 +4,10 @@
  *
  * Labels are normalized before matching (see `normalizeLabel`): lower case, accents removed
  * ("téléphone" -> "telephone", "contraseña" -> "contrasena"), curly apostrophes made straight and
- * punctuation such as "*" or ":" dropped. So the patterns below are written without accents.
+ * punctuation such as "*" or ":" dropped. So the Latin-script patterns below are written without
+ * accents. Arabic and Hebrew patterns are written as people write them and normalized the same way
+ * when they are built (`wordsN`): Arabic vowel marks and the hamza on alef are dropped ("الأول" ->
+ * "الاول"), and so are Hebrew vowel points.
  * Word boundaries are Unicode-aware: "nom" doesn't match inside "prenom", "land" doesn't match
  * inside "bundesland".
  */
@@ -28,18 +31,32 @@ export const words = (...alts: string[]) =>
 /** Matches when the whole (normalized) label is one of the alternatives. */
 export const whole = (...alts: string[]) => new RegExp(`^(?:${alts.join('|')})$`, 'u');
 
+/** Text without combining marks: accents, Arabic vowel marks and hamza on alef, Hebrew points. */
+const unmarked = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '');
+
+/** Like `words`, for alternatives written with marks (Arabic, Hebrew): matched without them. */
+const wordsN = (...alts: string[]) => words(...alts.map(unmarked));
+
+/** Like `whole`, for alternatives written with marks. */
+const wholeN = (...alts: string[]) => whole(...alts.map(unmarked));
+
 const OPTIONAL_WORDS =
-  /\b(?:optional|required|mandatory|obligatoire|facultatif|pflichtfeld|freiwillig|obligatorio|opcional)\b/g;
+  /\b(?:optional|required|mandatory|obligatoire|facultatif|pflichtfeld|freiwillig|obligatorio|opcional|verplicht|optioneel)\b/g;
+
+/** "Optional" and "required" in scripts `\b` doesn't see (Arabic, Hebrew). */
+const OPTIONAL_WORDS_UNICODE = new RegExp(
+  `(?<![${L}])(?:${['اختياري', 'مطلوب', 'إلزامي', 'חובה', 'רשות'].map(unmarked).join('|')})(?![${L}])`,
+  'gu',
+);
 
 /** Lower case, no accents, straight apostrophes, no "(optional)" or "*", single spaces. */
 export function normalizeLabel(s: string): string {
-  return s
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
+  return unmarked(s)
     .toLowerCase()
     .replace(/[‘’ʼ]/g, "'")
     .replace(OPTIONAL_WORDS, ' ')
-    .replace(/[*:?!()]/g, ' ')
+    .replace(OPTIONAL_WORDS_UNICODE, ' ')
+    .replace(/[*:?!()؟]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -331,12 +348,199 @@ const ES: PurposeWord[] = [
   p('given-name', whole('nombres?'), { accepts: ['name'] }),
 ];
 
+const NL: PurposeWord[] = [
+  p('cc-csc', words('beveiligingscode', 'kaartverificatiecode', 'controlecode')),
+  p(
+    'one-time-code',
+    words(
+      'verificatiecode',
+      'bevestigingscode',
+      'eenmalige (code|wachtwoord)',
+      'sms-?code',
+      'inlogcode',
+    ),
+  ),
+  p('cc-name', words('naam (op de kaart|kaarthouder)', 'kaarthouder')),
+  p('cc-number', words('kaartnummer', 'creditcardnummer', 'creditcard')),
+  p('cc-exp-month', words('vervalmaand')),
+  p('cc-exp-year', words('vervaljaar')),
+  p('cc-exp', words('vervaldatum', 'geldig tot')),
+  p('email', words('e-?mail(-?adres)?')),
+  p('tel-extension', words('toestel(nummer)?')),
+  p('tel-country-code', words('landcode', 'landnummer')),
+  p('tel-area-code', words('netnummer')),
+  p(
+    'tel',
+    words('telefoon(nummer)?', 'mobiel(e)?( nummer|nummer)?', 'gsm(-?nummer)?', 'mobiele telefoon'),
+  ),
+  p('honorific-prefix', words('aanhef')),
+  p('nickname', words('bijnaam', 'roepnaam')),
+  p('name', words('volledige naam', 'voor- en achternaam', '(uw|je|jouw) naam')),
+  p('additional-name', words('tweede voornaam')),
+  p('given-name', words('voornaam', 'voornamen')),
+  p('family-name', words('achternaam', 'familienaam')),
+  p('username', words('gebruikersnaam')),
+  p(
+    'new-password',
+    words(
+      'nieuw wachtwoord',
+      'wachtwoord (bevestigen|herhalen)',
+      '(bevestig|herhaal) (je |uw )?(nieuwe )?wachtwoord',
+      '(kies|maak) (een |je |uw )?wachtwoord',
+    ),
+  ),
+  p('current-password', words('(huidig|oud) wachtwoord')),
+  p('current-password', words('wachtwoord'), { accepts: PASSWORDS, types: ['password'] }),
+  p('organization-title', whole('functie( ?titel)?', 'functienaam')),
+  p('organization', words('bedrijf(snaam)?', 'organisatie', 'werkgever')),
+  p('url', words('website', 'webadres', 'homepage')),
+  p('address-line2', words('adresregel 2')),
+  p('address-line1', words('adresregel 1')),
+  p('address-level1', words('provincie')),
+  p('address-level2', words('woonplaats', 'plaats(naam)?', 'stad', 'gemeente')),
+  p('postal-code', words('postcode')),
+  p('street-address', words('straat(naam)?( en huisnummer)?', 'adres')),
+  p('country', words('land')),
+  p('bday-day', words('geboortedag')),
+  p('bday-month', words('geboortemaand')),
+  p('bday-year', words('geboortejaar')),
+  p('bday', words('geboortedatum', 'verjaardag')),
+  p('sex', whole('(uw |je )?(geslacht|gender)')),
+  p('language', words('voorkeurstaal')),
+  p('name', whole('naam'), { accepts: NAME_PARTS }),
+];
+
+/**
+ * Arabic. The article "ال" is written onto the word, so it is optional in the patterns
+ * ("(ال)?بريد": بريد and البريد).
+ */
+const AR: PurposeWord[] = [
+  p('cc-csc', wordsN('رمز (ال)?أمان', 'رمز (ال)?تحقق من (ال)?بطاقة', 'cvv')),
+  p(
+    'one-time-code',
+    wordsN(
+      'رمز (ال)?تحقق',
+      'رمز (ال)?تأكيد',
+      'رمز لمرة واحدة',
+      'كلمة (ال)?مرور لمرة واحدة',
+      '(ال)?رمز (ال)?مرسل',
+    ),
+  ),
+  p('cc-name', wordsN('(ال)?اسم على (ال)?بطاقة', 'اسم حامل (ال)?بطاقة', 'حامل (ال)?بطاقة')),
+  p('cc-number', wordsN('رقم (ال)?بطاقة( (ال)?ائتمان(ية)?)?', '(ال)?بطاقة (ال)?ائتمانية')),
+  p('cc-exp-month', wordsN('شهر (ال)?انتهاء')),
+  p('cc-exp-year', wordsN('سنة (ال)?انتهاء')),
+  p('cc-exp', wordsN('تاريخ (ال)?انتهاء( (ال)?صلاحية)?', 'صالحة حتى')),
+  p('email', wordsN('(عنوان )?(ال)?بريد (ال)?إلكتروني', 'إيميل', 'ايميل')),
+  p('tel-extension', wordsN('(ال)?تحويلة', 'رقم (ال)?داخلي')),
+  p('tel-country-code', wordsN('رمز (ال)?دولة', 'مفتاح (ال)?دولة')),
+  p('tel-area-code', wordsN('رمز (ال)?منطقة')),
+  p(
+    'tel',
+    wordsN(
+      '(رقم )?(ال)?هاتف( (ال)?محمول| (ال)?جوال)?',
+      '(رقم )?(ال)?جوال',
+      '(رقم )?(ال)?محمول',
+      '(ال)?موبايل',
+      '(ال)?تليفون',
+    ),
+  ),
+  p('nickname', wordsN('(ال)?اسم (ال)?مستعار', '(ال)?كنية')),
+  p('name', wordsN('(ال)?اسم (ال)?كامل', 'اسمك')),
+  p('additional-name', wordsN('(ال)?اسم (ال)?أوسط')),
+  p('given-name', wordsN('(ال)?اسم (ال)?أول')),
+  p('family-name', wordsN('اسم (ال)?عائلة', '(ال)?اسم (ال)?أخير')),
+  p('username', wordsN('اسم (ال)?مستخدم')),
+  p(
+    'new-password',
+    wordsN(
+      'كلمة (ال)?مرور (ال)?جديدة',
+      'تأكيد كلمة (ال)?مرور',
+      'أعد (إدخال|كتابة) كلمة (ال)?مرور',
+      'إعادة كلمة (ال)?مرور',
+    ),
+  ),
+  p('current-password', wordsN('كلمة (ال)?مرور (ال)?(حالية|قديمة)')),
+  p('current-password', wordsN('كلمة (ال)?مرور', 'كلمة (ال)?سر'), {
+    accepts: PASSWORDS,
+    types: ['password'],
+  }),
+  p('organization-title', wordsN('(ال)?مسمى (ال)?وظيفي')),
+  p('organization', wordsN('(اسم )?(ال)?شركة', '(ال)?مؤسسة', 'جهة (ال)?عمل')),
+  p('url', wordsN('(ال)?موقع (ال)?إلكتروني', 'موقع (ال)?ويب')),
+  p('postal-code', wordsN('(ال)?رمز (ال)?بريدي', '(ال)?رقم (ال)?بريدي')),
+  p('address-line2', wordsN('(ال)?شقة', '(ال)?مبنى')),
+  p('address-level1', wholeN('(ال)?ولاية', '(ال)?محافظة', '(ال)?منطقة', '(ال)?إمارة')),
+  p('address-level2', wordsN('(ال)?مدينة')),
+  p('street-address', wordsN('(ال)?عنوان( (ال)?شارع)?', '(ال)?شارع')),
+  p('country', wordsN('(ال)?بلد', '(ال)?دولة')),
+  p('bday-day', wordsN('يوم (ال)?ميلاد')),
+  p('bday-month', wordsN('شهر (ال)?ميلاد')),
+  p('bday-year', wordsN('سنة (ال)?ميلاد')),
+  p('bday', wordsN('تاريخ (ال)?ميلاد', 'عيد (ال)?ميلاد')),
+  p('sex', wholeN('(ال)?جنس')),
+  p('language', wordsN('(ال)?لغة (ال)?مفضلة')),
+  p('name', wholeN('(ال)?اسم'), { accepts: NAME_PARTS }),
+];
+
+/** Hebrew. דוא"ל (email) is written with a straight quote or with gershayim (״). */
+const HE: PurposeWord[] = [
+  p('cc-csc', wordsN('קוד (ה)?אבטחה', 'cvv')),
+  p('one-time-code', wordsN('קוד (ה)?(אימות|אישור)', 'קוד חד[- ]פעמי', 'סיסמ[הא] חד[- ]פעמית')),
+  p('cc-name', wordsN('שם (בעל|על) (ה)?כרטיס')),
+  p('cc-number', wordsN('מספר (ה)?כרטיס( (ה)?אשראי)?', 'כרטיס אשראי')),
+  p('cc-exp-month', wordsN('חודש (ה)?תוקף')),
+  p('cc-exp-year', wordsN('שנת (ה)?תוקף')),
+  p('cc-exp', wordsN('(תאריך )?תוקף( (ה)?כרטיס)?', 'תאריך תפוגה', 'בתוקף עד')),
+  p('email', wordsN('(כתובת )?(דוא["״]?ל|דואר אלקטרוני|אימייל|מייל)')),
+  p('tel-extension', wordsN('שלוחה')),
+  p('tel-country-code', wordsN('קידומת (מדינה|בינלאומית)')),
+  p('tel-area-code', wordsN('קידומת')),
+  p('tel', wordsN('(מספר )?טלפון( נייד)?', '(טלפון )?נייד', 'פלאפון', 'סלולרי')),
+  p('nickname', wordsN('כינוי')),
+  p('name', wordsN('שם מלא', 'שמך')),
+  p('additional-name', wordsN('שם (ה)?אמצעי')),
+  p('given-name', wordsN('שם פרטי')),
+  p('family-name', wordsN('שם (ה)?משפחה')),
+  p('username', wordsN('שם משתמש')),
+  p(
+    'new-password',
+    wordsN(
+      'סיסמ[הא] חדשה',
+      '(אימות|אישור) (ה)?סיסמ[הא]',
+      '(הזן|הזיני|הקלד|הקלידי) (את )?(ה)?סיסמ[הא] (שוב|מחדש)',
+      '(בחר|בחרי) סיסמ[הא]',
+    ),
+  ),
+  p('current-password', wordsN('סיסמ[הא] (נוכחית|ישנה)')),
+  p('current-password', wordsN('סיסמ[הא]'), { accepts: PASSWORDS, types: ['password'] }),
+  p('organization-title', wordsN('תפקיד')),
+  p('organization', wordsN('(שם )?(ה)?חברה', 'ארגון', 'מקום (ה)?עבודה')),
+  p('url', wordsN('(כתובת )?(ה)?אתר( (ה)?אינטרנט)?')),
+  p('postal-code', wordsN('מיקוד')),
+  p('address-line2', wordsN('דירה')),
+  p('address-level1', wholeN('מחוז')),
+  p('address-level2', wordsN('עיר', 'יישוב', 'ישוב')),
+  p('street-address', wordsN('כתובת( (ה)?מגורים| למשלוח)?', 'רחוב( ומספר)?')),
+  p('country', wordsN('מדינה', 'ארץ')),
+  p('bday-day', wordsN('יום (ה)?לידה')),
+  p('bday-month', wordsN('חודש (ה)?לידה')),
+  p('bday-year', wordsN('שנת (ה)?לידה')),
+  p('bday', wordsN('תאריך (ה)?לידה', 'יום הולדת')),
+  p('sex', wholeN('מין', 'מגדר')),
+  p('language', wordsN('שפה מועדפת')),
+  p('name', wholeN('שם'), { accepts: NAME_PARTS }),
+];
+
 /** Label words by primary language subtag. English is always tried last. */
 export const LABEL_WORDS: Readonly<Record<string, readonly PurposeWord[]>> = {
   en: EN,
   de: DE,
   fr: FR,
   es: ES,
+  nl: NL,
+  ar: AR,
+  he: HE,
 };
 
 /** Languages with a word list. */
@@ -348,6 +552,9 @@ export const DATE_PARTS: Readonly<Record<string, { day: RegExp; month: RegExp; y
   de: { day: words('tag', 'tt'), month: words('monat', 'mm'), year: words('jahr', 'jj(jj)?') },
   fr: { day: words('jour', 'jj'), month: words('mois', 'mm'), year: words('annee', 'aa(aa)?') },
   es: { day: words('dia', 'dd'), month: words('mes', 'mm'), year: words('ano', 'aa(aa)?') },
+  nl: { day: words('dag', 'dd'), month: words('maand', 'mm'), year: words('jaar', 'jj(jj)?') },
+  ar: { day: wordsN('(ال)?يوم'), month: wordsN('(ال)?شهر'), year: wordsN('(ال)?سنة', '(ال)?عام') },
+  he: { day: wordsN('יום'), month: wordsN('חודש'), year: wordsN('שנה') },
 };
 
 /** Phone parts inside a phone group ("Phone number": "Country code", "Number", "Extension"). */
@@ -378,6 +585,24 @@ export const PHONE_PARTS: Readonly<
     extension: words('extension'),
     number: words('numero'),
   },
+  nl: {
+    country: words('landcode', 'land'),
+    area: words('netnummer'),
+    extension: words('toestel(nummer)?'),
+    number: words('(telefoon)?nummer'),
+  },
+  ar: {
+    country: wordsN('رمز (ال)?دولة', '(ال)?دولة'),
+    area: wordsN('رمز (ال)?منطقة', '(ال)?منطقة'),
+    extension: wordsN('(ال)?تحويلة', '(ال)?داخلي'),
+    number: wordsN('(ال)?رقم'),
+  },
+  he: {
+    country: wordsN('קידומת (מדינה|בינלאומית)', 'מדינה'),
+    area: wordsN('קידומת'),
+    extension: wordsN('שלוחה'),
+    number: wordsN('מספר'),
+  },
 };
 
 /** Words for a group (fieldset legend) that asks one split question. */
@@ -401,6 +626,21 @@ export const GROUPS: Readonly<Record<string, { bday: RegExp; exp: RegExp; tel: R
     bday: words('fecha de nacimiento'),
     exp: words('fecha de (caducidad|vencimiento|expiracion)'),
     tel: words('(numero de )?(telefono|movil|celular)'),
+  },
+  nl: {
+    bday: words('geboortedatum'),
+    exp: words('vervaldatum', 'geldig tot'),
+    tel: words('telefoon(nummer)?', 'mobiel(e)?( nummer|nummer)?'),
+  },
+  ar: {
+    bday: wordsN('تاريخ (ال)?ميلاد'),
+    exp: wordsN('تاريخ (ال)?انتهاء( (ال)?صلاحية)?'),
+    tel: wordsN('(رقم )?(ال)?هاتف', '(رقم )?(ال)?جوال'),
+  },
+  he: {
+    bday: wordsN('תאריך (ה)?לידה'),
+    exp: wordsN('(תאריך )?תוקף', 'תאריך תפוגה'),
+    tel: wordsN('(מספר )?טלפון', 'נייד'),
   },
 };
 
@@ -464,6 +704,39 @@ export const SOMEONE_ELSE: Readonly<Record<string, RegExp>> = {
     'conyuge',
     'paciente',
     'contacto de emergencia',
+  ),
+  nl: words(
+    'ontvanger',
+    'vriend(in)?',
+    'cadeau',
+    'collega',
+    'medewerker',
+    'kind',
+    'partner',
+    'patient',
+    'noodcontact',
+  ),
+  ar: wordsN(
+    '(ال)?مستلم',
+    '(ال)?صديق(ة)?',
+    '(ال)?هدية',
+    '(ال)?زميل(ة)?',
+    '(ال)?موظف(ة)?',
+    '(ال)?طفل',
+    '(ال)?زوج(ة)?',
+    '(ال)?مريض(ة)?',
+    'جهة (ال)?اتصال (في حالات |لل)طوارئ',
+  ),
+  he: wordsN(
+    '(ה)?נמען',
+    '(ה)?מתנה',
+    '(ה)?עמית(ה)?',
+    '(ה)?עובד(ת)?',
+    '(ה)?ילד(ה)?',
+    'בן (ה)?זוג',
+    'בת (ה)?זוג',
+    '(ה)?מטופל(ת)?',
+    'איש קשר (ל|ב)חירום',
   ),
 };
 

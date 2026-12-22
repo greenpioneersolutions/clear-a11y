@@ -72,6 +72,10 @@ Keep the colour as an extra cue, and identify every field in error in text:
 <input id="postcode" class="error" aria-invalid="true" aria-describedby="postcode-msg" />
 ```
 
+## Evidence
+
+`evidence.screenshot` is a crop of the field, taken while the error shows in colour, with the same crop in grayscale to its right, so a reviewer sees what a person who sees no colour sees (`evidence.data.screenshotGrayscale` is `true`). See [grayscale evidence](chart-color-only.md#grayscale-evidence).
+
 ## Examples
 
 - Barrier, after submitting: [`fixtures/site/states/error-color-only.html`](../../../fixtures/site/states/error-color-only.html)

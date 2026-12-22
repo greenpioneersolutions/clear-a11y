@@ -1,0 +1,15 @@
+{
+  "page": "voice/no-match-field-label.html",
+  "title": "Recipes: field label and accessible name differ",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "voice/no-match-field-label#1",
+      "wcag": ["2.5.3"],
+      "selector": "#recipe-q",
+      "layer": "voice",
+      "description": "The field's visible label reads \"Search recipes\", but aria-label overrides it with \"Recipe finder\", so saying \"click Search recipes\" reaches nothing for voice control users.",
+      "ruleId": "voice/no-match"
+    }
+  ]
+}

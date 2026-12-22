@@ -1,0 +1,9 @@
+{
+  "name": "nuxt-blog",
+  "private": true,
+  "version": "0.0.0",
+  "dependencies": {
+    "nuxt": "^4.0.0",
+    "vue": "^3.5.12"
+  }
+}

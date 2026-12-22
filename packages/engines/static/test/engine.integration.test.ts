@@ -92,6 +92,27 @@ describe('engine-static (integration)', () => {
     expect(await scan('static/frame-same-name-different-content-ok.html')).toEqual([]);
   });
 
+  it('asks about a frame whose name names something other than the page in it (#189)', async () => {
+    const f = expectFinding(await scan('static/frame-name-mismatch.html'), {
+      ruleId: 'static/frame-name-mismatch',
+      selector: '#shop-frame',
+    });
+    expect(f.tier).toBe('needs-review');
+    expect(f.wcag).toEqual(['4.1.2']);
+    expect(f.evidence.data?.['title']).toBe('Map: our shop at 12 Market Street');
+    expect(f.question).toMatch(/\?$/);
+    expect(await scan('static/frame-name-mismatch-ok.html')).toEqual([]);
+    // Frames named after their maps, and frames that share a name, get no such question.
+    for (const path of [
+      'static/frame-title-ok.html',
+      'static/frame-title-unique-ok.html',
+      'static/frame-title-duplicate.html',
+      'static/frame-same-name-different-content.html',
+    ]) {
+      expectNoFinding(await scan(path), { ruleId: 'static/frame-name-mismatch' });
+    }
+  });
+
   it('produces no violations on the correct-pattern page', async () => {
     expectNoFinding(await scan('static/ok.html'), { tier: 'violation' });
   });
@@ -99,6 +120,16 @@ describe('engine-static (integration)', () => {
   it('sets aside icon-font words and one-letter symbols in label-in-name results (#205)', async () => {
     expectNoFinding(await scan('at/label-in-name-rendered-ok.html'), {
       ruleId: 'static/label-content-name-mismatch',
+    });
+  });
+
+  it('settles label-in-name results axe splits on spaces in Thai, Japanese and Chinese (#205)', async () => {
+    expectNoFinding(await scan('voice/no-match-cjk-ok.html'), {
+      ruleId: 'static/label-content-name-mismatch',
+    });
+    expectFinding(await scan('voice/no-match-thai.html'), {
+      ruleId: 'static/label-content-name-mismatch',
+      selector: '#home-th',
     });
   });
 
@@ -125,5 +156,53 @@ describe('engine-static (integration)', () => {
       // default state, so axe's overlap questions are dropped here.
       expectNoFinding(await createStaticEngine().run(ctx), { ruleId: 'static/color-contrast' });
     }
+  });
+
+  it("settles the overlap question about an open tooltip's own readable text, not low-contrast text (#188)", async () => {
+    const open = (path: string) =>
+      harness.open(path, {
+        state: 'tooltip:open#password-help',
+        stateMeta: {
+          kind: 'tooltip',
+          triggerSelector: '#password-help',
+          replay: (p) => p.hover('#password-help'),
+        },
+      });
+    // #fff on #1a1a1a over the paragraph below: the tip's own text is measured (17.4:1), and the
+    // paragraph is only covered by the state's own tooltip (#255).
+    const ok = await open('visual/hover-content-not-persistent-ok.html');
+    expectNoFinding(await createStaticEngine().run(ok.ctx), { ruleId: 'static/color-contrast' });
+    // #777 on #888 (about 1.3:1): the question stays.
+    const low = await open('static/popup-text-low-contrast.html');
+    const f = expectFinding(await createStaticEngine().run(low.ctx), {
+      ruleId: 'static/color-contrast',
+      selector: '#password-tip',
+    });
+    expect(['needs-review', 'violation']).toContain(f.tier);
+  });
+
+  it('measures SVG text against the solid colour behind it (#188)', async () => {
+    // Dark labels on white and white labels on a dark box, and single digits: axe asks about
+    // each, and each is measured and dropped.
+    expectNoFinding(await scan('static/svg-text-contrast-ok.html'), {
+      ruleId: 'static/color-contrast',
+    });
+    const low = await scan('static/svg-text-low-contrast.html');
+    expectNoFinding(low, { ruleId: 'static/color-contrast', selector: '#step-label-dark' });
+    const light = expectFinding(low, {
+      ruleId: 'static/color-contrast',
+      selector: '#step-label-light',
+    });
+    expect(light.tier).toBe('needs-review');
+    expect(light.evidence.data?.['svgText']).toMatchObject({
+      required: 4.5,
+      background: 'rgb(255, 255, 255)',
+    });
+    const boxed = expectFinding(low, {
+      ruleId: 'static/color-contrast',
+      selector: '#step-label-boxed',
+    });
+    expect(boxed.evidence.data?.['svgText']).toMatchObject({ background: 'rgb(85, 85, 85)' });
+    expect(Number((boxed.evidence.data?.['svgText'] as { ratio: number }).ratio)).toBeLessThan(2);
   });
 });

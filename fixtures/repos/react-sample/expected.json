@@ -4,6 +4,8 @@
   "correctFiles": [
     "src/App.tsx",
     "src/DocumentOk.tsx",
+    "src/LocaleShellOk.tsx",
+    "src/NextDocumentOk.tsx",
     "src/components/IconButtonOk.tsx",
     "src/components/ProductCardOk.tsx",
     "src/components/SignupFormOk.tsx",
@@ -56,6 +58,24 @@
       "description": "Email field grabs focus on load, skipping the heading and product content before the form."
     },
     {
+      "id": "react-sample#email-no-autocomplete",
+      "file": "src/components/SignupForm.tsx",
+      "line": 6,
+      "rule": "input-purpose/autocomplete-missing",
+      "wcag": ["1.3.5"],
+      "layer": "repo",
+      "description": "The email field asks for the user's email address but has no autoComplete token, so browsers can't fill it in."
+    },
+    {
+      "id": "react-sample#name-no-autocomplete",
+      "file": "src/components/SignupForm.tsx",
+      "line": 8,
+      "rule": "input-purpose/autocomplete-missing",
+      "wcag": ["1.3.5"],
+      "layer": "repo",
+      "description": "The \"Full name\" field has no autoComplete token, so browsers can't fill in the user's name."
+    },
+    {
       "id": "react-sample#positive-tabindex",
       "file": "src/components/SignupForm.tsx",
       "line": 9,
@@ -99,6 +119,24 @@
       "wcag": ["3.1.1"],
       "layer": "repo",
       "description": "Document shell renders <html> without lang."
+    },
+    {
+      "id": "react-sample#html-lang-underscore",
+      "file": "src/LocaleShell.tsx",
+      "line": 7,
+      "rule": "page-language/html-lang-invalid",
+      "wcag": ["3.1.1"],
+      "layer": "repo",
+      "description": "The shell's <html lang=\"en_US\"> isn't a valid language tag (it needs a hyphen: en-US)."
+    },
+    {
+      "id": "react-sample#next-document-no-lang",
+      "file": "src/NextDocument.tsx",
+      "line": 7,
+      "rule": "page-language/html-lang-missing",
+      "wcag": ["3.1.1"],
+      "layer": "repo",
+      "description": "The Next.js document's <Html> has no lang and the app sets no i18n, so the page has no language."
     }
   ]
 }

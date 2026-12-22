@@ -9,6 +9,7 @@ import {
 import type { Finding } from '@clear-a11y/core';
 import { CONTENT_NAMED_ROLES, detectLabelInName, labelInNameRule } from '../rules/label-in-name.js';
 import { detectFieldNoLabel, fieldNoLabelRule } from '../rules/field-no-label.js';
+import { instructionRemovalFix } from '../rules/name-instructions.js';
 import {
   detectPlaceholderOnlyLabel,
   detectSelectOptionOnlyLabel,
@@ -47,10 +48,12 @@ function selectorOf(cdp: Cdp, objectId: string): Promise<string | undefined> {
 function visibleLabelPieces(
   cdp: Cdp,
   objectId: string,
-): Promise<{ pieces: LabelPiece[]; fromContent: boolean } | undefined> {
+): Promise<{ pieces: LabelPiece[]; fromContent: boolean; lang: string } | undefined> {
   return cdp.call(objectId, function (this: Element) {
     const h = window.__clearA11y;
-    if (!h) return { pieces: [], fromContent: false };
+    // The nearest lang, so words of scripts written without spaces can be split (#205).
+    const lang = (this.closest('[lang]')?.getAttribute('lang') ?? '').trim().slice(0, 35);
+    if (!h) return { pieces: [], fromContent: false, lang };
     const el = this as HTMLElement & { labels?: NodeListOf<HTMLLabelElement> | null };
     if (el.labels && el.labels.length > 0) {
       const out: LabelPiece[] = [];
@@ -58,10 +61,10 @@ function visibleLabelPieces(
         if (out.length) out.push({ kind: 'break' });
         out.push(...h.labelPieces(l));
       }
-      return { pieces: out, fromContent: false };
+      return { pieces: out, fromContent: false, lang };
     }
-    if (el.matches('input, textarea, select')) return { pieces: [], fromContent: false };
-    return { pieces: h.labelPieces(el, { whenShown: true }), fromContent: true };
+    if (el.matches('input, textarea, select')) return { pieces: [], fromContent: false, lang };
+    return { pieces: h.labelPieces(el, { whenShown: true }), fromContent: true, lang };
   });
 }
 
@@ -319,8 +322,13 @@ export async function runTreeChecks(ctx: PageContext, cdp: Cdp): Promise<Finding
     const visibleLabel = renderedLabelText(pieces);
     const hiddenText = pieces.some((p) => isHiddenPiece(p) && p.kind === 'text' && !!p.text.trim());
     const labelFromContent = read?.fromContent ?? false;
-    if (!detectLabelInName({ ...node, visibleLabel, hiddenText, labelFromContent })) continue;
-    const suggested = suggestName(visibleLabel, node.name);
+    const lang = read?.lang || undefined;
+    if (!detectLabelInName({ ...node, visibleLabel, hiddenText, labelFromContent, lang })) continue;
+    // A name written for an AI is removed, not merged with the label (#205).
+    const instruction = instructionRemovalFix(node.name);
+    const suggested = instruction
+      ? visibleLabel.replace(/\s+/g, ' ').trim()
+      : suggestName(visibleLabel, node.name);
     const why =
       node.nameSource === 'contents'
         ? `its accessible name, built from its content including text that is hidden on screen, is ${quote(node.name)}`
@@ -332,10 +340,15 @@ export async function runTreeChecks(ctx: PageContext, cdp: Cdp): Promise<Finding
         name: node.name,
         confidence: node.nameSource === 'contents' ? 0.75 : 0.8,
         message: `The ${node.role} shows ${quote(visibleLabel)} on screen but ${why}. Speech-input users who say what they see cannot activate it.`,
-        fix: `${labelInNameRule.fix} Suggested name: ${quote(suggested, 120)}.`,
+        fix: `${instruction ? `${instruction.fix} ` : ''}${labelInNameRule.fix} Suggested name: ${quote(suggested, 120)}.`,
         evidence: {
           axTree: axSnippet(model, node, [`name from ${node.nameSource}`]),
-          data: { visibleLabel, accessibleName: node.name, suggestedName: suggested },
+          data: {
+            visibleLabel,
+            accessibleName: node.name,
+            suggestedName: suggested,
+            ...(instruction ? { instruction: instruction.instruction } : {}),
+          },
         },
       }),
     );

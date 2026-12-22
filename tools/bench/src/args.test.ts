@@ -1,4 +1,4 @@
-import { parseArgs } from './args.js';
+import { parseArgs, parseMergeArgs, parseShard, runsBypassDiagnostic } from './args.js';
 
 describe('parseArgs', () => {
   it('uses defaults', () => {
@@ -34,5 +34,55 @@ describe('parseArgs', () => {
 
   it('rejects labels that could escape the output directory', () => {
     expect(() => parseArgs(['--label=../x'])).toThrow(/simple name/);
+  });
+
+  it('reads a shard of the seeded suite', () => {
+    expect(parseArgs(['--shard=2/3', '--out=bench-shard'])).toEqual({
+      suite: 'seeded',
+      shard: { index: 2, total: 3 },
+      out: 'bench-shard',
+      concurrency: 4,
+    });
+    expect(() => parseArgs(['--suite=external', '--shard=1/2'])).toThrow(/seeded suite only/);
+    expect(() => parseArgs(['--shard=1/2', '--label=x'])).toThrow(/bench:merge/);
+  });
+});
+
+describe('parseShard', () => {
+  it('accepts <index>/<total> with 1 <= index <= total', () => {
+    expect(parseShard('1/1')).toEqual({ index: 1, total: 1 });
+    expect(parseShard('3/3')).toEqual({ index: 3, total: 3 });
+  });
+
+  it('rejects anything else', () => {
+    for (const bad of ['0/3', '4/3', '1', '1/2/3', 'a/3', '1.5/3', '-1/3', '', '/3', '1/'])
+      expect(() => parseShard(bad), bad).toThrow(/--shard must be/);
+    expect(() => parseShard('1'.repeat(50_000) + '/2')).toThrow(/--shard must be/);
+  });
+});
+
+describe('parseMergeArgs', () => {
+  it('needs --from and defaults the output directory', () => {
+    expect(parseMergeArgs(['--from=bench-shards'])).toEqual({
+      from: 'bench-shards',
+      out: 'bench-results',
+    });
+    expect(parseMergeArgs(['--from', 'x', '--out=y', '--label=run-1'])).toEqual({
+      from: 'x',
+      out: 'y',
+      label: 'run-1',
+    });
+    expect(() => parseMergeArgs([])).toThrow(/--from/);
+    expect(() => parseMergeArgs(['--from=x', '--label=../y'])).toThrow(/simple name/);
+  });
+});
+
+describe('runsBypassDiagnostic', () => {
+  it('runs with the ACT source, unless a filter points elsewhere', () => {
+    expect(runsBypassDiagnostic({})).toBe(true);
+    expect(runsBypassDiagnostic({ sources: ['act-rules', 'w3c-bad'] })).toBe(true);
+    expect(runsBypassDiagnostic({ filter: 'act-rules/WAI' })).toBe(true);
+    expect(runsBypassDiagnostic({ sources: ['w3c-bad'] })).toBe(false);
+    expect(runsBypassDiagnostic({ filter: 'alphagov/tests' })).toBe(false);
   });
 });

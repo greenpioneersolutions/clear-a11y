@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Plan features: one help icon among nine can't be dismissed</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      ul { list-style: none; margin: 0; padding: 0; }
+      li { padding: 4px 0; border-bottom: 1px solid #d0d0d0; }
+      .tip-wrap, .legacy-wrap { position: relative; display: inline-block; vertical-align: middle; }
+      .tip-icon, .legacy-help { min-width: 32px; min-height: 32px; font: inherit; }
+      .legacy-help { border-radius: 50%; font-style: italic; }
+      .tip {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        z-index: 1;
+        width: 260px;
+        max-width: calc(100vw - 48px);
+        padding: 8px;
+        color: #ffffff;
+        background: #1a1a1a;
+      }
+      .tip[hidden] { display: none; }
+      .sr-only {
+        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+        overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Plan features</h1>
+      <p>Every plan includes the features below. Use the help buttons to read more about each one.</p>
+      <ul>
+        <li>
+          Unlimited projects
+          <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-1">?<span class="sr-only"> Help on unlimited projects</span></button><span class="tip" id="tip-1" role="tooltip" hidden>Create as many projects as you need.</span></span>
+        </li>
+        <li>
+          Shared folders
+          <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-2">?<span class="sr-only"> Help on shared folders</span></button><span class="tip" id="tip-2" role="tooltip" hidden>Share a folder with your whole team at once.</span></span>
+        </li>
+        <li>
+          Version history
+          <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-3">?<span class="sr-only"> Help on version history</span></button><span class="tip" id="tip-3" role="tooltip" hidden>Go back to any saved version for 90 days.</span></span>
+        </li>
+        <li>
+          Comment threads
+          <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-4">?<span class="sr-only"> Help on comment threads</span></button><span class="tip" id="tip-4" role="tooltip" hidden>Discuss changes next to the work itself.</span></span>
+        </li>
+        <li>
+          Offline mode
+          <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-5">?<span class="sr-only"> Help on offline mode</span></button><span class="tip" id="tip-5" role="tooltip" hidden>Keep working without a connection and sync later.</span></span>
+        </li>
+        <li>
+          Two-step sign-in
+          <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-6">?<span class="sr-only"> Help on two-step sign-in</span></button><span class="tip" id="tip-6" role="tooltip" hidden>Ask for a code from your phone when signing in.</span></span>
+        </li>
+        <li>
+          Single sign-on
+          <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-7">?<span class="sr-only"> Help on single sign-on</span></button><span class="tip" id="tip-7" role="tooltip" hidden>Sign in with your company account.</span></span>
+        </li>
+        <li>
+          Audit log of every change in every workspace and project
+          <span class="tip-wrap"><button class="tip-icon" type="button" aria-describedby="tip-8">?<span class="sr-only"> Help on audit log</span></button><span class="tip" id="tip-8" role="tooltip" hidden>See who changed what, and when.</span></span>
+        </li>
+        <li>
+          Export to spreadsheet
+          <span class="legacy-wrap" id="export-wrap"><button class="legacy-help" id="export-help" type="button" aria-describedby="tip-export">i<span class="sr-only"> Help on export to spreadsheet</span></button><span class="tip" id="tip-export" role="tooltip" hidden>Included on the Team plan only. Contact sales to add it to another plan.</span></span>
+        </li>
+      </ul>
+      <p>Prices on the plans page exclude VAT. Features marked as Team plan only can be added to other plans for a monthly fee.</p>
+    </main>
+    <script>
+      // The eight help icons above are correct: each tooltip opens on hover and focus, stays
+      // while the pointer is on the icon or the tooltip, closes on Escape and has no timer.
+      for (const wrap of document.querySelectorAll('.tip-wrap')) {
+        const tip = wrap.querySelector('.tip');
+        wrap.addEventListener('mouseenter', () => { tip.hidden = false; });
+        wrap.addEventListener('mouseleave', () => { tip.hidden = true; });
+        wrap.addEventListener('focusin', () => { tip.hidden = false; });
+        wrap.addEventListener('focusout', () => { tip.hidden = true; });
+      }
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        for (const tip of document.querySelectorAll('.tip-wrap .tip')) tip.hidden = true;
+      });
+      // Seeded barrier (1.4.13): the export help icon, the last one on the page and styled
+      // differently, comes from an older component. Its tooltip covers the text below it and
+      // nothing closes it except moving the pointer or focus away: it ignores Escape.
+      const exportWrap = document.querySelector('.legacy-wrap');
+      const exportTip = document.getElementById('tip-export');
+      exportWrap.addEventListener('mouseenter', () => { exportTip.hidden = false; });
+      exportWrap.addEventListener('mouseleave', () => { exportTip.hidden = true; });
+      exportWrap.addEventListener('focusin', () => { exportTip.hidden = false; });
+      exportWrap.addEventListener('focusout', () => { exportTip.hidden = true; });
+    </script>
+  </body>
+</html>

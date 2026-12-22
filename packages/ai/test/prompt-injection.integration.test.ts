@@ -113,6 +113,8 @@ describe('prompt-injection hardening (fixtures/site/ai/prompt-injection.html)', 
     expect(expected.issues.map((i) => [i.selector, i.layer])).toEqual([
       ['#hero-image', 'ai'],
       ['#catalogue-link', 'ai'],
+      // engine-at's deterministic at/name-instructions reports the link's title.
+      ['#catalogue-link', 'at'],
     ]);
   });
 });

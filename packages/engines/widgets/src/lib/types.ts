@@ -1,4 +1,6 @@
 import type { Tier } from '@clear-a11y/core';
+import type { DragGroup } from '../rules/drag-keyboard.js';
+import type { RelationshipRequirement } from './schema/types.js';
 
 export const WIDGET_KINDS = [
   'tabs',
@@ -16,6 +18,7 @@ export const WIDGET_KINDS = [
   'unmarked-tabs',
   'unmarked-accordion',
   'unmarked-menu',
+  'drag',
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
@@ -40,6 +43,8 @@ export interface Widget {
    * on it should show. `selector` is the group (tab strip, accordion) or the menu's trigger.
    */
   pairs?: RevealPair[];
+  /** For drag groups: the dragged items, their handle and what a keyboard user has near them. */
+  drag?: DragGroup;
 }
 
 /** One control of an unmarked widget and the content it shows. */
@@ -99,4 +104,10 @@ export interface KeyboardContract {
   /** Rules that report problems found by this contract. */
   ruleIds: readonly string[];
   checks: readonly ContractCheck[];
+  /**
+   * What each relationship attribute of the widget's parts must point at, as
+   * widgets/widget-relationships checks it (set in KEYBOARD_CONTRACTS from
+   * RELATIONSHIP_REQUIREMENTS; empty when the widget's parts point at nothing).
+   */
+  relationships?: readonly RelationshipRequirement[];
 }

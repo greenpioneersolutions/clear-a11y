@@ -1,4 +1,4 @@
-import type { RuleMeta } from '@clear-a11y/core';
+import type { RuleMeta, Tier } from '@clear-a11y/core';
 
 export const hoverContentNotDismissibleRule: RuleMeta = {
   id: 'visual/hover-content-not-dismissible',
@@ -26,4 +26,24 @@ export interface HoverDismissInput {
  */
 export function detectHoverContentNotDismissible(input: HoverDismissInput): boolean {
   return input.obscures && !input.isError && input.visibleAfterEscape;
+}
+
+export interface DismissFacts extends HoverDismissInput {
+  /**
+   * What a capture of the covered area (the content hidden for a moment) showed: true when text
+   * or a control is drawn there (`coverConfirmed`), false when it is empty, undefined when the
+   * capture could not be taken.
+   */
+  coverOnScreen: boolean | undefined;
+}
+
+/**
+ * Pure tier for visual/hover-content-not-dismissible (#211 item 4): `violation` when the covered
+ * content is confirmed on screen (or the capture could not be taken, as before), `likely` when
+ * the hit test said it covers something but the capture shows nothing there. Undefined when the
+ * content closes on Escape, covers nothing, or reports an input error.
+ */
+export function classifyDismissible(f: DismissFacts): Tier | undefined {
+  if (!detectHoverContentNotDismissible(f)) return undefined;
+  return f.coverOnScreen === false ? 'likely' : 'violation';
 }

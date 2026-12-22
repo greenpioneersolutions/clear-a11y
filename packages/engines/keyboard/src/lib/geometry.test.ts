@@ -1,5 +1,7 @@
 import {
+  columnRevisitStart,
   isBackwardJump,
+  isColumnWrap,
   isReturnFromNested,
   readingOrder,
   rowOf,
@@ -47,10 +49,34 @@ describe('isBackwardJump', () => {
     expect(isBackwardJump(stop(0, 300), stop(336, 100))).toBe(false);
   });
 
-  it('skips same-row checks for RTL and mirrors the column wrap', () => {
+  it('mirrors the same-row check and the column wrap for RTL (#196)', () => {
+    // Right to left: moving left is forward, moving right is backward.
     expect(isBackwardJump(stop(300, 100), stop(0, 100), { rtl: true })).toBe(false);
+    expect(isBackwardJump(stop(0, 100), stop(300, 100), { rtl: true })).toBe(true);
     expect(isBackwardJump(stop(336, 300), stop(0, 100), { rtl: true })).toBe(false);
     expect(isBackwardJump(stop(0, 300), stop(336, 100), { rtl: true })).toBe(true);
+  });
+
+  it('compares right edges on an RTL row and ignores small wobble', () => {
+    // Same right edge, different widths: not a move against the reading direction.
+    const wide = { rect: r(100, 100, 200) };
+    const narrow = { rect: r(250, 100, 50) };
+    expect(isBackwardJump(wide, narrow, { rtl: true })).toBe(false);
+    expect(isBackwardJump(stop(100, 100), stop(105, 100), { rtl: true })).toBe(false);
+  });
+
+  it('reads each stop in its own direction', () => {
+    expect(isBackwardJump(stop(0, 100, { rtl: true }), stop(300, 100, { rtl: true }))).toBe(true);
+    expect(isBackwardJump(stop(300, 100, { rtl: true }), stop(0, 100, { rtl: true }))).toBe(false);
+    // A stop's own direction wins over the option.
+    expect(
+      isBackwardJump(stop(300, 100, { rtl: false }), stop(0, 100, { rtl: false }), { rtl: true }),
+    ).toBe(true);
+  });
+
+  it('leaves same-row order between stops of different directions alone', () => {
+    expect(isBackwardJump(stop(0, 100, { rtl: true }), stop(300, 100, { rtl: false }))).toBe(false);
+    expect(isBackwardJump(stop(300, 100, { rtl: false }), stop(0, 100, { rtl: true }))).toBe(false);
   });
 
   it('ignores jumps between regions, fixed bars and invisible stops', () => {
@@ -119,5 +145,57 @@ describe('isReturnFromNested', () => {
 
   it('needs somewhere to compare with', () => {
     expect(isReturnFromNested([panelA, panelB, news], 2)).toBe(false);
+  });
+});
+
+describe('isColumnWrap / columnRevisitStart (#196)', () => {
+  // The W3C "Before and After" survey's newsletter table, as Chromium draws it at 1280 px:
+  // Mr./Mrs. radios and eMail stacked in the left cell, Name and Retype eMail in the right one.
+  const title = { rect: r(502, 775, 13, 13) };
+  const email = { rect: r(448, 809, 153, 21) };
+  const name = { rect: r(610, 771, 223, 21) };
+  const retype = { rect: r(666, 809, 153, 21) };
+  const city = { rect: r(446, 668, 341, 19) };
+
+  it('sees the move from eMail up to Name as a column wrap, not a backward jump', () => {
+    expect(isColumnWrap(email, name)).toBe(true);
+    expect(isBackwardJump(email, name)).toBe(false);
+    expect(isColumnWrap(title, email)).toBe(false); // moved down
+    expect(isColumnWrap(name, retype)).toBe(false);
+  });
+
+  it('finds the stop that started the row the wrap goes back to', () => {
+    expect(columnRevisitStart([city, title, email, name, retype], 3)).toBe(1);
+  });
+
+  it('finds no revisit when focus came to the column from above the row', () => {
+    // A two-column form whose right column starts below the left column's first field.
+    const stops = [stop(8, 100), stop(8, 180), stop(336, 140)];
+    expect(columnRevisitStart(stops, 2)).toBeNull();
+  });
+
+  it('finds no revisit for a plain jump up that is not a column wrap', () => {
+    expect(columnRevisitStart([stop(8, 100), stop(8, 180), stop(40, 100)], 2)).toBeNull();
+  });
+
+  it('needs the earlier stop on the row to lie before the wrap in the reading direction', () => {
+    expect(columnRevisitStart([stop(500, 100), stop(8, 180), stop(300, 100)], 2)).toBeNull();
+  });
+
+  it('stops looking at another layout region', () => {
+    const stops = [
+      { ...title, region: 'nav' },
+      { ...email, region: 'main' },
+      { ...name, region: 'main' },
+    ];
+    expect(columnRevisitStart(stops, 2)).toBeNull();
+  });
+
+  it('mirrors the check on right-to-left rows', () => {
+    const rtl = (x: number, y: number, width = 100) => ({ rect: r(x, y, width, 21), rtl: true });
+    // Right column first: title (row 1, right), email (row 2, right), then name (row 1, left).
+    const stops = [rtl(700, 771, 60), rtl(650, 809, 150), rtl(300, 771, 200)];
+    expect(isColumnWrap(stops[1] as StopGeometry, stops[2] as StopGeometry)).toBe(true);
+    expect(columnRevisitStart(stops, 2)).toBe(0);
   });
 });

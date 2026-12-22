@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Holiday cottage: photo gallery with thumbnail buttons</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      main { max-width: 40rem; }
+      .gallery { display: flex; gap: 12px; }
+      .thumb { display: block; padding: 0; border: 1px solid #767676; background: none; cursor: zoom-in; }
+      .thumb img { display: block; width: 120px; height: 90px; object-fit: cover; }
+      .thumb-label { display: block; padding: 4px; font: inherit; color: #1a1a1a; }
+      .lightbox { padding: 0; border: 0; background: #fff; }
+      .lightbox::backdrop { background: rgba(0, 0, 0, 0.85); }
+      .lightbox figure { margin: 0; padding: 16px; background: #fff; }
+      .lightbox button { font: inherit; min-height: 32px; }
+      .menu-panel { border: 1px solid #767676; padding: 8px; }
+      .menu-panel[hidden] { display: none; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Seaview cottage</h1>
+      <!-- Correct pattern: the same delegated handler, but each thumbnail is a button with a
+           visible label, so keyboard and voice control users can open it too. -->
+      <p>Two bedrooms, a garden and a five-minute walk to the beach.</p>
+      <div class="gallery">
+        <button type="button" id="thumb-garden" class="thumb" data-caption="The garden, with a view of the sea"><img src="../_assets/pale-photo.png" alt="" /><span class="thumb-label">The garden</span></button>
+        <button type="button" id="thumb-kitchen" class="thumb" data-caption="The kitchen, with a dishwasher and a range cooker"><img src="../_assets/pale-photo.png" alt="" /><span class="thumb-label">The kitchen</span></button>
+      </div>
+      <p>Prices start at 95 euros a night.</p>
+      <!-- Correct pattern: a "click outside closes the panel" handler tests .menu-panel with
+           closest() only to ignore clicks inside it. The open panel matches the selector, but
+           clicking it changes nothing, so it isn't reported. -->
+      <button type="button" id="extras-toggle" aria-expanded="true" aria-controls="extras">Extras</button>
+      <div id="extras" class="menu-panel">Bike hire and late check-out on request.</div>
+    </main>
+    <!-- Correct pattern: a native <dialog> opened with showModal() keeps focus inside, closes on
+         Escape, and focus goes back to the thumbnail that opened it. -->
+    <dialog id="lightbox" class="lightbox" aria-label="Photo">
+      <figure>
+        <img id="lightbox-image" src="../_assets/pale-photo.png" alt="" width="320" height="240" />
+        <figcaption id="lightbox-caption"></figcaption>
+        <button type="button" id="lightbox-close">Close</button>
+      </figure>
+    </dialog>
+    <script>
+      const lightbox = document.getElementById('lightbox');
+      let opener = null;
+      document.addEventListener('click', (event) => {
+        const thumb = event.target.closest('.thumb');
+        if (!thumb) return;
+        opener = thumb;
+        document.getElementById('lightbox-image').alt = thumb.textContent.trim();
+        document.getElementById('lightbox-caption').textContent = thumb.dataset.caption;
+        lightbox.showModal();
+        document.getElementById('lightbox-close').focus();
+      });
+      document.getElementById('lightbox-close').addEventListener('click', () => lightbox.close());
+      lightbox.addEventListener('close', () => opener?.focus());
+      const toggle = document.getElementById('extras-toggle');
+      const extras = document.getElementById('extras');
+      toggle.addEventListener('click', () => {
+        const open = toggle.getAttribute('aria-expanded') !== 'true';
+        toggle.setAttribute('aria-expanded', String(open));
+        extras.hidden = !open;
+      });
+      document.addEventListener('click', (event) => {
+        if (event.target.closest('.menu-panel') || event.target.closest('#extras-toggle')) return;
+        toggle.setAttribute('aria-expanded', 'false');
+        extras.hidden = true;
+      });
+    </script>
+  </body>
+</html>

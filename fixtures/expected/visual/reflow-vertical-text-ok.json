@@ -1,0 +1,6 @@
+{
+  "page": "visual/reflow-vertical-text-ok.html",
+  "title": "町のお知らせ（縦書き・折り返し）",
+  "correctPattern": true,
+  "issues": []
+}

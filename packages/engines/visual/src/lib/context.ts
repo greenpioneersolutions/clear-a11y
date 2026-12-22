@@ -1,4 +1,4 @@
-import { captureElement, type PageContext } from '@clear-a11y/browser';
+import { captureElement, padRect, type PageContext } from '@clear-a11y/browser';
 import {
   compareTiers,
   createFinding,
@@ -8,6 +8,7 @@ import {
   type Tier,
 } from '@clear-a11y/core';
 import type { VisualConfig } from './config.js';
+import type { Box } from './geometry.js';
 
 export const ENGINE_NAME = 'engine-visual';
 
@@ -90,6 +91,49 @@ export class VisualRun {
   }
 
   /**
+   * Captures part of the viewport (viewport coordinates, padded by `pad` and cut to the viewport)
+   * as PNG bytes, without saving it. It never scrolls or resizes the page, so hover content stays
+   * open while it is taken. Undefined when the area is empty or the capture fails.
+   */
+  async grabViewportArea(area: Box, pad = 16): Promise<{ png: Uint8Array; clip: Box } | undefined> {
+    try {
+      const size = await this.ctx.page.evaluate(() => ({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      }));
+      const clip = padRect(area, pad, size);
+      if (clip.width < 2 || clip.height < 2) return undefined;
+      const png = await this.ctx.page.screenshot({
+        clip,
+        animations: 'disabled',
+        caret: 'initial',
+      });
+      return { png, clip };
+    } catch (err) {
+      this.ctx.log.debug('screenshot failed', { error: String(err) });
+      return undefined;
+    }
+  }
+
+  /** True when screenshots are on and the per-page cap is not reached. */
+  canSaveShot(): boolean {
+    return this.ctx.config.output.screenshots && this.shots < MAX_SCREENSHOTS;
+  }
+
+  /** Saves a capture as evidence, within the per-page cap. Undefined when it can't be saved. */
+  async saveShot(name: string, png: Uint8Array | undefined): Promise<string | undefined> {
+    if (!png || !this.canSaveShot()) return undefined;
+    try {
+      const path = await this.ctx.artifacts.save(name, png);
+      this.shots++;
+      return path;
+    } catch (err) {
+      this.ctx.log.debug('screenshot save failed', { name, error: String(err) });
+      return undefined;
+    }
+  }
+
+  /**
    * Adds a success criterion to this run's finding of `ruleId` on `selector`, with a sentence for
    * its message, when the same box fails a second criterion for the same reason. False when there
    * is no such finding.
@@ -101,6 +145,17 @@ export class VisualRun {
       f.wcag = [...f.wcag, sc];
       f.message += note;
     }
+    return true;
+  }
+
+  /**
+   * Adds entries to `evidence.data` of this run's finding of `ruleId` on `selector`, such as a crop
+   * taken after the finding was emitted. False when there is no such finding.
+   */
+  addEvidenceData(ruleId: string, selector: string, data: Record<string, unknown>): boolean {
+    const f = this.findings.find((x) => x.ruleId === ruleId && x.target.selector === selector);
+    if (!f) return false;
+    f.evidence = { ...f.evidence, data: { ...f.evidence.data, ...data } };
     return true;
   }
 

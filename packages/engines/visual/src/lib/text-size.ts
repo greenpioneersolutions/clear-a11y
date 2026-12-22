@@ -42,3 +42,36 @@ export function median(values: readonly number[]): number | undefined {
   const mid = sorted.length >> 1;
   return sorted.length % 2 ? sorted[mid] : ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
 }
+
+/**
+ * Median growth of the page's own text (not form controls) between two measures of the same
+ * elements in the same layout, such as before and after the browser's default text size is
+ * doubled (pure). Undefined when no element was measured both times.
+ */
+export function pageTextGrowth(
+  before: readonly FontMeasure[],
+  after: readonly FontMeasure[],
+): number | undefined {
+  const now = new Map(after.map((f) => [f.id, f]));
+  const growth: number[] = [];
+  for (const b of before) {
+    const a = now.get(b.id);
+    if (!a || b.control || !(b.fontSize > 0)) continue;
+    growth.push(effectiveGrowth(b.fontSize, a.fontSize, 1));
+  }
+  return median(growth);
+}
+
+/**
+ * The line height to force when font sizes are forced to `factor` times their size (pure): the
+ * used `line-height` (as `getComputedStyle` gives it) times `factor`, in px, or undefined when it
+ * follows the font by itself (`normal`) or isn't a px length. A fixed line height (`font:
+ * 12px/12px`) doesn't follow a forced font size, so doubled letters would sit on the old lines and
+ * run into the next one. No browser enlarges text that way: zoom scales every length, and Firefox's
+ * text-only zoom scales a fixed line height with the font.
+ */
+export function scaledLineHeight(lineHeight: string, factor: number): number | undefined {
+  if (!lineHeight.endsWith('px')) return undefined;
+  const px = Number(lineHeight.slice(0, -2));
+  return Number.isFinite(px) && px > 0 ? px * factor : undefined;
+}

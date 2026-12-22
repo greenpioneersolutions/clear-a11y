@@ -24,10 +24,14 @@ const PAGES = [
   'visual/low-contrast.html',
   'voice/no-match.html', // voice command that reaches nothing, with a suggested name
   'voice/ambiguous-name.html', // voice command that reaches several controls (a list)
+  'at/reading-order.html', // reading order next to the on-screen order (1.3.2)
+  'at/layout-table-reading-order.html', // a layout table read row by row (1.3.2, F49)
 ];
 
 /** A problem group the scanned fixtures produce (static/img-missing-alt.html), for a drill-in. */
 const IMAGE_ALT = 'static/image-alt';
+/** The reading-order group (at/reading-order.html), whose detail shows the two orders side by side. */
+const READING_ORDER = 'at/reading-order';
 
 const DESKTOP_AND_REFLOW = [
   { name: 'desktop', width: 1280, height: 800 },
@@ -76,6 +80,12 @@ describe('HTML report dogfood (integration)', () => {
     expect(html).toContain('src="data:image/png;base64,');
     expect(html).toContain('<dt>Voice command</dt>');
     expect(html).toContain('<ul class="voice-reached">');
+    expect(source.findings.some((f) => f.ruleId === READING_ORDER)).toBe(true);
+    expect(html).toContain('<figure class="order-compare">');
+    expect(html).toContain('<span class="oc-tag oc-moved">');
+    // The reading-order crop with each item's number drawn on it (#199 item 6).
+    expect(html).toContain('<div class="ob-canvas"><img src="data:image/png;base64,');
+    expect(html).toContain('<span class="ob-num" data-n="1" aria-hidden="true"');
     const sarif = JSON.parse(await readFile(join(out, 'report.sarif'), 'utf-8'));
     expect(sarif.runs[0].results).toHaveLength(source.findings.length);
   });
@@ -149,10 +159,12 @@ describe('HTML report dogfood (integration)', () => {
     '#finding-1',
     '#review-queue',
     '#focus-paths',
+    '#reading-order',
     '#pages',
     '#findings/wcag',
     '#findings/page',
     `#findings/problem/${encodeURIComponent(IMAGE_ALT)}`,
+    `#findings/problem/${encodeURIComponent(READING_ORDER)}`,
   ])(
     'passes a full Clear A11Y scan of the %s view at desktop and 320 px',
     async (hash) => {

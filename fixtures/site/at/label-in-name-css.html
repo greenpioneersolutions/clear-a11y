@@ -19,6 +19,7 @@
         <input id="email" type="email" name="email" autocomplete="email" />
         <!-- Seeded barrier: the button's only text, "Subscribe", is drawn with CSS ::before, and
              aria-label names it "Join mailing list". Saying "click Subscribe" does nothing (2.5.3).
+             Also a barrier (1.3.1, F87): with styles off or replaced, the button shows no text.
              Expected findings live in fixtures/expected/at/label-in-name-css.json -->
         <button id="subscribe" class="subscribe" type="submit" aria-label="Join mailing list"></button>
       </form>

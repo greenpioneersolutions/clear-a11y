@@ -21,7 +21,7 @@ Elements operated by dragging or swiping: `draggable="true"` items (reported onc
 
 ## Tier
 
-`needs-review`. Whether the buttons nearby really do the same job, and whether dragging is essential, needs a human. 2.5.7 covers dragging; 2.5.1 covers path-based gestures such as swipes. See [Understanding 2.5.7 Dragging Movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html) and [Understanding 2.5.1 Pointer Gestures](https://www.w3.org/WAI/WCAG22/Understanding/pointer-gestures.html).
+`needs-review`. Whether the buttons nearby really do the same job, and whether dragging is essential, needs a human. The keyboard side of the same lists, boards and handles (2.1.1) is checked by [`widgets/drag-keyboard`](../widgets/drag-keyboard.md), which presses keys on focusable handles. 2.5.7 covers dragging; 2.5.1 covers path-based gestures such as swipes. See [Understanding 2.5.7 Dragging Movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html) and [Understanding 2.5.1 Pointer Gestures](https://www.w3.org/WAI/WCAG22/Understanding/pointer-gestures.html).
 
 ## How to fix
 

@@ -1,9 +1,30 @@
 import { ensureHelpers, type Page, type PageContext } from '@clear-a11y/browser';
 import { describe, performAction, reload, snapshot } from './actions.js';
-import { classifyState, significant, type Candidate, type Revealed } from './classify.js';
+import {
+  classifyState,
+  significant,
+  type ActionType,
+  type Candidate,
+  type Revealed,
+} from './classify.js';
 import type { StateAction, StateDescriptor, StateKind } from './descriptor.js';
 import { formAction, submitAndObserve, type FormMode } from './forms.js';
 import { collectCandidates, collectForms, hasNativeInvalid, type FormInfo } from './in-page.js';
+import {
+  ownTextShown,
+  readDocumentLang,
+  readLanguageSelects,
+  readSwitchControlsIn,
+  type SelectSwitchControl,
+} from './language-in-page.js';
+import {
+  findLanguageSwitch,
+  planSwitches,
+  switchAction,
+  switchLabel,
+  type LanguageTargetOf,
+  type MenuControls,
+} from './language-switches.js';
 import { resolveStatesOptions, type StatesOptions, type StatesOptionsInput } from './options.js';
 import { DESTRUCTIVE_NAME, installRouteGuard, sameDocument } from './safety.js';
 import { stateId, uniqueId } from './state-id.js';
@@ -19,12 +40,26 @@ const KIND_LABEL: Record<StateKind, string> = {
   popover: 'Popover',
   'form-empty': 'Form submitted empty',
   'form-invalid': 'Form submitted with invalid values',
+  language: 'Language switched',
 };
+
+/** What the caller adds to discovery. */
+export interface DiscoverHooks {
+  /**
+   * Names the language a control switches the page to (#209). When given, discovery also tries
+   * language switchers inside the menus it opened and options of `<select>`s, and records the
+   * first one that changes the page's text as a `language` state. The runner passes engine-at's.
+   */
+  languageTarget?: LanguageTargetOf;
+}
+
+/** Controls read per opened menu, at most. */
+const MAX_MENU_CONTROLS = 50;
 
 export interface CandidateResult {
   /** The page changed and must be reloaded before the next candidate. */
   dirty: boolean;
-  found?: { action: Extract<StateAction, { selector: string }>; revealed: Revealed[] };
+  found?: { action: Extract<StateAction, { type: ActionType }>; revealed: Revealed[] };
 }
 
 /** Activates one candidate (hover, focus and/or click) and reports what became visible. */
@@ -85,6 +120,7 @@ function descriptor(input: {
   content: string[];
   opts: StatesOptions;
   verify?: (page: Page) => Promise<boolean>;
+  language?: StateDescriptor['language'];
 }): StateDescriptor {
   const { action, content, opts } = input;
   return {
@@ -94,6 +130,7 @@ function descriptor(input: {
     label: input.label,
     action,
     content,
+    ...(input.language ? { language: input.language } : {}),
     async open(page) {
       await installRouteGuard(page, page.url());
       await performAction(page, action, opts);
@@ -108,6 +145,9 @@ function descriptor(input: {
  * time budget (`budgetMs`), not `maxStates`, ends discovery with controls or forms left untried,
  * it calls `ctx.reportIncomplete?.('time-budget')` once.
  *
+ * With `hooks.languageTarget` it also records one `language` state (#209): a language switcher in
+ * a menu it opened, or an option of a `<select>`, that changes the page's text in place.
+ *
  * Discovery interacts with `ctx.page` and reloads it between candidates; reload the page before
  * analyzing its default state again. A route guard blocks non-GET requests and navigations away
  * from the page, and controls with destructive names are never activated.
@@ -115,6 +155,7 @@ function descriptor(input: {
 export async function discoverStates(
   ctx: PageContext,
   overrides: StatesOptionsInput = {},
+  hooks: DiscoverHooks = {},
 ): Promise<StateDescriptor[]> {
   const opts = resolveStatesOptions(ctx.config, overrides);
   if (opts.maxStates === 0) return [];
@@ -131,6 +172,15 @@ export async function discoverStates(
     destructive,
   });
   const forms = await page.evaluate(collectForms, { max: opts.maxForms, destructive });
+  // Language pickers are read on the page as loaded, before anything is clicked.
+  const languageTarget = hooks.languageTarget;
+  const pageLang = languageTarget ? await page.evaluate(readDocumentLang).catch(() => '') : '';
+  const selectOptions: SelectSwitchControl[] = languageTarget
+    ? await page
+        .evaluate(readLanguageSelects, { maxSelects: 10, maxOptions: 100, destructive })
+        .catch(() => [])
+    : [];
+  const menus: MenuControls[] = [];
   for (const s of [...skipped, ...forms.skipped]) {
     log.info('states: not activating a control with a destructive name', { url, ...s });
   }
@@ -193,6 +243,46 @@ export async function discoverStates(
       action,
       content,
     });
+    if (languageTarget) {
+      // While it's open: the controls in it that may switch the language (tried after the loop).
+      const controls = await page
+        .evaluate(readSwitchControlsIn, {
+          roots: content,
+          max: MAX_MENU_CONTROLS,
+          destructive,
+        })
+        .catch(() => []);
+      if (controls.length)
+        menus.push({ open: action, via: candidate.name || candidate.selector, controls });
+    }
+  }
+
+  if (languageTarget) {
+    const plans = planSwitches(menus, selectOptions, pageLang || null, languageTarget);
+    if (plans.length && !exhausted()) {
+      const found = await findLanguageSwitch(
+        page,
+        url,
+        plans,
+        opts,
+        ctx.config.timeoutMs,
+        exhausted,
+      );
+      dirty = true;
+      if (found) {
+        const { plan, sample } = found;
+        add(`language,${plan.target}`, {
+          kind: 'language',
+          target: plan.target,
+          trigger: plan.selector,
+          label: switchLabel(plan),
+          action: switchAction(plan),
+          content: [],
+          verify: (p) => p.evaluate(ownTextShown, sample).catch(() => false),
+          language: { target: plan.target, name: plan.name, control: plan.control },
+        });
+      }
+    }
   }
 
   const formRuns: [FormInfo, FormMode][] = forms.forms.flatMap((f) => [

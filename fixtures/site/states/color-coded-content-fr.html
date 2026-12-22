@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Panier de champignons : contenu distingué seulement par la couleur</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .toxique { color: #a1150b; }
+      .comestible { color: #0a6703; }
+      .actions { display: flex; gap: 8px; }
+      .actions button { padding: 8px 16px; border: 0; border-radius: 4px; color: #fff; font: inherit; }
+      .actions .payer { background: #0a6703; }
+      .actions .vider { background: #a1150b; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Votre panier de champignons</h1>
+      <!-- Seeded barrier (1.4.1, #200): the French version of states/color-coded-content. The
+           colour words are French ("verts", "rouges", "vert"), so the check must read the page's
+           language to find them.
+           - A list where poisonous and edible mushrooms differ only by red and green text,
+             explained by a sentence that names the colours.
+           - An instruction that names a button only by its colour ("appuyez sur le bouton vert").
+           Expected findings: fixtures/expected/states/color-coded-content-fr.json -->
+      <p>Les champignons verts de cette liste sont comestibles. Les champignons rouges sont mortels.</p>
+      <ul id="champignons">
+        <li class="toxique">Amanite</li>
+        <li class="comestible">Girolle</li>
+        <li class="comestible">Cèpe</li>
+        <li class="comestible">Shiitaké</li>
+        <li class="toxique">Tylopile</li>
+      </ul>
+      <p id="aide-paiement">Quand votre panier est prêt, appuyez sur le bouton vert.</p>
+      <div class="actions">
+        <button type="button" class="payer">Payer</button>
+        <button type="button" class="vider">Vider le panier</button>
+      </div>
+    </main>
+  </body>
+</html>

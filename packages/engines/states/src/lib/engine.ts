@@ -1,16 +1,33 @@
 import {
   captureElement,
+  captureElementPng,
   ensureHelpers,
+  toPlaywrightSelector,
   type Engine,
   type Page,
   type PageContext,
 } from '@clear-a11y/browser';
-import { createFinding, type Finding, type RuleMeta, type Tier } from '@clear-a11y/core';
+import { createFinding, hueName, type Finding, type RuleMeta, type Tier } from '@clear-a11y/core';
 import { describe, performAction, reload, snapshot } from './actions.js';
-import { significant, type Candidate } from './classify.js';
+import { classifyState, significant, type Candidate } from './classify.js';
 import { formAction, submitAndObserve, type FormMode } from './forms.js';
-import { mergeCandidates } from './custom-controls.js';
-import { collectInputs, inputWarned, probeInput } from './inputs.js';
+import { mergeCandidates, type InputCandidate } from './custom-controls.js';
+import type { StateAction } from './descriptor.js';
+import { tryCandidate, type CandidateResult } from './discover.js';
+import {
+  INPUT_READ_LIMIT,
+  MAX_INPUT_OPENERS,
+  inputStop,
+  pickStateOpeners,
+  type InputStop,
+} from './input-probes.js';
+import {
+  collectInputs,
+  inputWarning,
+  openersOfHiddenInputs,
+  probeInput,
+  type InputProbeResult,
+} from './inputs.js';
 import {
   collectCandidates,
   collectForms,
@@ -20,9 +37,16 @@ import {
   readLooks,
   type FieldCues,
   type FieldObservation,
+  type FormInfo,
 } from './in-page.js';
 import { resolveStatesOptions, type StatesOptions } from './options.js';
-import { DESTRUCTIVE_NAME, installRouteGuard } from './safety.js';
+import { DESTRUCTIVE_NAME, installRouteGuard, sameDocument } from './safety.js';
+import {
+  collectTypingFields,
+  readFieldLabels,
+  type FieldInstructions,
+  type TypingField,
+} from './labels-in-page.js';
 import { stateId } from './state-id.js';
 import { visibleSetDiff } from './visible-set-diff.js';
 import { detectErrorNotAssociated, errorNotAssociatedRule } from '../rules/error-not-associated.js';
@@ -51,15 +75,44 @@ import {
   matchColorInstruction,
 } from '../rules/color-coded-content.js';
 import { collectColorCandidates, type ColorCandidates } from './color-in-page.js';
+import { collectCharts, type ChartRaw } from './chart-in-page.js';
+import { besideGrayscale, grayscaleTest } from './grayscale.js';
+import { decodePng, encodePng, type RgbaImage } from './png.js';
+import { dominantColors } from './canvas-colors.js';
+import { installCanvasStrokeRecorder, type CanvasStroke } from './canvas-strokes.js';
+import {
+  chartColorOnlyRule,
+  detectCanvasChartColorOnly,
+  detectChartColorOnly,
+  type CanvasChartHit,
+  type MarkKind,
+} from '../rules/chart-color-only.js';
 import {
   contextChangeOnInputRule,
   describeInputChange,
   detectContextChangeOnInput,
+  type InputContextChange,
+  type WarningCheck,
 } from '../rules/context-change-on-input.js';
 import {
   detectExpandedStateMismatch,
   expandedStateMismatchRule,
 } from '../rules/expanded-state-mismatch.js';
+import {
+  altNotUpdatedRule,
+  detectAltNotUpdated,
+  isPlaybackControl,
+} from '../rules/alt-not-updated.js';
+import { imageSwapControls, readSwapImages } from './image-swap-in-page.js';
+import { detectVanishingLabel, vanishingLabelRule } from '../rules/vanishing-label.js';
+import {
+  describeExpected,
+  describeRule,
+  detectFormatCueBefore,
+  detectFormatOnlyInError,
+  formatCueMissingRule,
+  formatCueTier,
+} from '../rules/format-cue-missing.js';
 
 export const ENGINE_NAME = 'engine-states';
 
@@ -75,6 +128,8 @@ interface Explorer {
   cut: boolean;
   dirty: boolean;
   findings: Map<string, Finding>;
+  /** Grayscale crops taken on this page (at most `MAX_GRAYSCALE_CROPS`). */
+  crops: number;
 }
 
 /**
@@ -137,6 +192,78 @@ async function withScreenshot(ex: Explorer, f: Finding): Promise<Finding> {
     () => undefined,
   );
   return shot ? { ...f, evidence: { ...f.evidence, screenshot: shot } } : f;
+}
+
+/** Most grayscale evidence crops per page: each is a screenshot plus a PNG decode and encode. */
+const MAX_GRAYSCALE_CROPS = 8;
+/** Largest crop (in pixels) that gets a grayscale copy. */
+const MAX_GRAYSCALE_PIXELS = 1_500_000;
+
+/**
+ * Grayscale evidence for a colour-only finding (1.4.1, `likely` or `needs-review`): a screenshot
+ * crop of the target as it is now, with a grayscale copy to its right, so a reviewer sees what a
+ * person who sees no colour sees. Call it while the page shows the state the finding is about.
+ * The finding is returned unchanged when screenshots are off, the target isn't visible, the page's
+ * crop budget is used up, or `keep` would drop it (a finding as strong is already kept for this
+ * rule and target). A crop already taken of the same target in the same state is reused.
+ */
+async function withGrayscale(ex: Explorer, f: Finding): Promise<Finding> {
+  if (f.tier === 'violation') return f;
+  const prev = ex.findings.get(`${f.ruleId}|${f.target.selector}`);
+  // keep() replaces a kept finding only with a stronger tier: don't crop one it will drop.
+  if (prev && TIER_RANK[f.tier] >= TIER_RANK[prev.tier]) return f;
+  if (prev?.evidence.screenshot && prev.page.state === f.page.state) {
+    return {
+      ...f,
+      evidence: {
+        ...f.evidence,
+        screenshot: prev.evidence.screenshot,
+        data: {
+          ...f.evidence.data,
+          screenshotGrayscale: prev.evidence.data?.['screenshotGrayscale'] === true,
+        },
+      },
+    };
+  }
+  if (ex.crops >= MAX_GRAYSCALE_CROPS) return f;
+  ex.crops++;
+  const png = await captureElementPng(ex.ctx, f.target.selector).catch(() => undefined);
+  if (!png) return f;
+  try {
+    const img = decodePng(png);
+    if (img.width * img.height > MAX_GRAYSCALE_PIXELS) return f;
+    const shot = await ex.ctx.artifacts.save(
+      `${f.ruleId.replace('/', '-')}-grayscale-${ex.crops}`,
+      encodePng(besideGrayscale(img)),
+    );
+    return {
+      ...f,
+      evidence: {
+        ...f.evidence,
+        screenshot: shot,
+        data: { ...f.evidence.data, screenshotGrayscale: true },
+      },
+    };
+  } catch (err) {
+    ex.ctx.log.debug('states: could not make the grayscale crop', { error: String(err) });
+    return f;
+  }
+}
+
+/** Keeps a colour-only finding, with its grayscale crop (see `withGrayscale`). */
+async function keepColor(ex: Explorer, f: Finding): Promise<void> {
+  keep(ex, await withGrayscale(ex, f));
+}
+
+/**
+ * Evidence: two colours rendered in grayscale, and whether they stay 3:1 apart (the difference
+ * survives for people who see no colour; Understanding 1.4.1).
+ */
+function grayscaleData(a: string | undefined, b: string | undefined) {
+  const test = a && b ? grayscaleTest([a, b]) : undefined;
+  return test
+    ? { grayscale: { grays: test.grays, ratio: test.minRatio, survives: test.survives } }
+    : {};
 }
 
 /** Opens each collapsed aria-expanded trigger (and closes it again) and compares state vs content. */
@@ -210,6 +337,71 @@ async function checkExpanded(ex: Explorer, candidates: readonly Candidate[]): Pr
   }
 }
 
+/** Most controls pressed per page to look for images that change without their alt (F20). */
+const MAX_IMAGE_SWAP_CONTROLS = 6;
+
+/** Shortens a long source (a data: URI) for evidence. */
+const shortSrc = (src: string) => (src.length > 120 ? `${src.slice(0, 119)}…` : src);
+
+/**
+ * states/alt-not-updated (F20): presses each button, tab or toggle that sits near an image with alt
+ * text (a carousel's "Next", a colour swatch, a thumbnail) on a fresh page, and compares every
+ * image's source and alt before and after. An image that shows a different picture with the same
+ * alt is asked about.
+ */
+async function checkImageSwaps(ex: Explorer, candidates: readonly Candidate[]): Promise<void> {
+  const pressable = candidates
+    .filter(
+      (c) =>
+        c.clickable &&
+        (c.reason === 'button' || c.reason === 'tab' || c.reason === 'toggle') &&
+        !isPlaybackControl(c.name),
+    )
+    .map((c) => c.selector);
+  if (pressable.length === 0 || outOfTime(ex)) return;
+  if (ex.dirty) await reload(ex.page, ex.url, ex.ctx.config.timeoutMs);
+  ex.dirty = false;
+  const controls = await ex.page
+    .evaluate(imageSwapControls, { selectors: pressable, max: MAX_IMAGE_SWAP_CONTROLS })
+    .catch(() => [] as string[]);
+  for (const selector of controls) {
+    if (outOfTime(ex)) break;
+    await fresh(ex);
+    const before = await ex.page.evaluate(readSwapImages, true).catch(() => null);
+    if (!before?.length) continue;
+    try {
+      await performAction(ex.page, { type: 'click', selector }, ex.opts);
+    } catch {
+      continue;
+    }
+    const after = await ex.page.evaluate(readSwapImages, false).catch(() => null);
+    if (!after) continue;
+    const control = candidates.find((c) => c.selector === selector);
+    const label = control?.name ? `"${control.name}"` : `\`${selector}\``;
+    before.forEach((b, i) => {
+      const a = after[i];
+      if (!a || !detectAltNotUpdated(b, a)) return;
+      keep(
+        ex,
+        finding(ex, altNotUpdatedRule, {
+          tier: 'needs-review',
+          state: 'default',
+          selector: b.selector,
+          name: b.alt,
+          message: `Pressing ${label} changes this image to a different picture, but its alt text stays "${b.alt}". Screen reader users are still told what the first picture showed.`,
+          question: `After pressing ${label}, the image shows a different picture and its alt text is still "${b.alt}". Does that alt text describe the new picture?`,
+          data: {
+            control: selector,
+            alt: b.alt,
+            srcBefore: shortSrc(b.src),
+            srcAfter: shortSrc(a.src),
+          },
+        }),
+      );
+    });
+  }
+}
+
 function errorAssociationMessage(field: FieldObservation, tier: Tier): string {
   const text = field.texts[0]?.text ?? '';
   const label = field.name || field.selector;
@@ -245,36 +437,39 @@ function colorEvidence(valid: FieldLook, error: FieldLook): Record<string, unkno
 }
 
 /** Reports one field whose error is shown only by colour (states/error-color-only). */
-function reportColorOnly(
+async function reportColorOnly(
   ex: Explorer,
   cue: FieldCues,
   hit: { channels: ErrorChannel[]; family: ColorFamily },
   input: { state: string; lead: string; data: Record<string, unknown> },
-): void {
+): Promise<void> {
   const label = cue.name ? `"${cue.name}"` : `\`${cue.selector}\``;
   const what = hit.channels.map((c) => CHANNEL_WORDS[c]).join(', ');
   const color = FAMILY_WORDS[hit.family];
   keep(
     ex,
-    finding(ex, errorColorOnlyRule, {
-      tier: 'likely',
-      state: input.state,
-      selector: cue.selector,
-      name: cue.name,
-      message: `${input.lead.replace('{field}', label).replace('{what}', what).replace('{color}', color)} Nothing but colour identifies this field: no text next to it or naming it, and no icon. People who can't tell ${color} from other colours, and screen reader users, can't find the field that needs fixing.`,
-      html: cue.html,
-      data: {
-        channels: hit.channels,
-        color: hit.family,
-        ariaInvalid: cue.ariaInvalid,
-        ...input.data,
-      },
-    }),
+    await withGrayscale(
+      ex,
+      finding(ex, errorColorOnlyRule, {
+        tier: 'likely',
+        state: input.state,
+        selector: cue.selector,
+        name: cue.name,
+        message: `${input.lead.replace('{field}', label).replace('{what}', what).replace('{color}', color)} Nothing but colour identifies this field: no text next to it or naming it, and no icon. People who can't tell ${color} from other colours, and screen reader users, can't find the field that needs fixing.`,
+        html: cue.html,
+        data: {
+          channels: hit.channels,
+          color: hit.family,
+          ariaInvalid: cue.ariaInvalid,
+          ...input.data,
+        },
+      }),
+    ),
   );
 }
 
 /** Reports one field marked as accepted only by turning green (states/valid-color-only). */
-function reportValidColorOnly(
+async function reportValidColorOnly(
   ex: Explorer,
   cue: FieldCues,
   channels: ErrorChannel[],
@@ -282,21 +477,24 @@ function reportValidColorOnly(
   before: FieldLook,
   after: FieldLook,
   newText: string[],
-): void {
+): Promise<void> {
   const label = cue.name ? `"${cue.name}"` : `\`${cue.selector}\``;
   const what = channels.map((c) => CHANNEL_WORDS[c]).join(', ');
   keep(
     ex,
-    finding(ex, validColorOnlyRule, {
-      tier: 'needs-review',
-      state,
-      selector: cue.selector,
-      name: cue.name,
-      message: `After submitting the form, ${label} turns green (${what}), which seems to mark the answer as accepted. Nothing but colour says so: no text next to it or naming it, no icon. People who can't tell green from red can't tell which answers were accepted and which still need fixing.`,
-      html: cue.html,
-      question: `After submitting, ${label} turns green and nothing else changes. Does the green tell people something they need, such as which answers were accepted, that no text or icon on the page also tells them?`,
-      data: { mode: 'submitted', channels, newText, ...colorEvidence(before, after) },
-    }),
+    await withGrayscale(
+      ex,
+      finding(ex, validColorOnlyRule, {
+        tier: 'needs-review',
+        state,
+        selector: cue.selector,
+        name: cue.name,
+        message: `After submitting the form, ${label} turns green (${what}), which seems to mark the answer as accepted. Nothing but colour says so: no text next to it or naming it, no icon. People who can't tell green from red can't tell which answers were accepted and which still need fixing.`,
+        html: cue.html,
+        question: `After submitting, ${label} turns green and nothing else changes. Does the green tell people something they need, such as which answers were accepted, that no text or icon on the page also tells them?`,
+        data: { mode: 'submitted', channels, newText, ...colorEvidence(before, after) },
+      }),
+    ),
   );
 }
 
@@ -350,7 +548,7 @@ async function findRenderedErrors(ex: Explorer): Promise<void> {
     if (!cue) continue;
     const hit = detectErrorColorOnly({ ...cueInput(cue), valid: c.valid, error: c.error });
     if (!hit) continue;
-    reportColorOnly(ex, cue, hit, {
+    await reportColorOnly(ex, cue, hit, {
       state: 'default',
       lead: `{field} is shown in {color} ({what}), unlike the other fields of the form, which marks it as wrong.`,
       data: { mode: 'rendered', reference: c.reference, ...colorEvidence(c.valid, c.error) },
@@ -388,7 +586,7 @@ async function checkColorCues(ex: Explorer): Promise<void> {
       s.mark === 'class'
         ? `The page marks ${label} as ${word} only with the class "${s.markValue}", and it`
         : `${label} is marked ${s.mark}="${s.markValue}", but it`;
-    keep(
+    await keepColor(
       ex,
       finding(ex, selectedColorOnlyRule, {
         tier: hit.tier,
@@ -406,6 +604,9 @@ async function checkColorCues(ex: Explorer): Promise<void> {
           selectedLook: { color: s.style.color, background: s.style.background },
           peerLook: { color: s.peers[0]?.color, background: s.peers[0]?.background },
           peers: s.peerSelectors,
+          ...(hit.channels[0] === 'background'
+            ? grayscaleData(s.style.background, s.peers[0]?.background)
+            : grayscaleData(s.style.color, s.peers[0]?.color)),
         },
         ...(hit.tier === 'needs-review'
           ? {
@@ -418,7 +619,7 @@ async function checkColorCues(ex: Explorer): Promise<void> {
   for (const form of found.required) {
     for (const hit of detectRequiredColorOnly(form.labels)) {
       const label = form.labels.find((l) => l.selector === hit.selector);
-      keep(
+      await keepColor(
         ex,
         finding(ex, requiredColorOnlyRule, {
           tier: 'likely',
@@ -432,18 +633,23 @@ async function checkColorCues(ex: Explorer): Promise<void> {
             channels: hit.channels,
             color: hit.color,
             optionalColor: hit.referenceColor,
+            ...grayscaleData(hit.color, hit.referenceColor),
           },
         }),
       );
     }
   }
   for (const list of found.lists) {
-    const hit = detectColorCodedList({ items: list.items, nearbyText: list.nearbyText });
+    const hit = detectColorCodedList({
+      items: list.items,
+      nearbyText: list.nearbyText,
+      lang: list.lang,
+    });
     if (!hit) continue;
     const groups = hit.groups
       .map((g) => `${g.count} in ${g.hue} ("${g.samples.join('", "')}")`)
       .join('; ');
-    keep(
+    await keepColor(
       ex,
       finding(ex, colorCodedContentRule, {
         tier: 'needs-review',
@@ -457,19 +663,20 @@ async function checkColorCues(ex: Explorer): Promise<void> {
           named: hit.named,
           groups: hit.groups,
           nearbyText: list.nearbyText.slice(0, 300),
+          ...(list.lang ? { lang: list.lang } : {}),
         },
       }),
     );
   }
   for (const block of found.texts) {
-    for (const instruction of findColorInstructions(block.text)) {
+    for (const instruction of findColorInstructions(block.text, block.lang)) {
       const targets = matchColorInstruction(instruction, block.text, found.controls);
       if (targets.length === 0) continue;
       const names = targets
         .slice(0, 3)
         .map((t) => (t.name ? `"${t.name}"` : `\`${t.selector}\``))
         .join(', ');
-      keep(
+      await keepColor(
         ex,
         finding(ex, colorCodedContentRule, {
           tier: 'needs-review',
@@ -482,6 +689,7 @@ async function checkColorCues(ex: Explorer): Promise<void> {
             kind: 'instruction',
             phrase: instruction.phrase,
             hues: instruction.hues,
+            ...(block.lang ? { lang: block.lang } : {}),
             controls: targets.slice(0, 5).map((t) => ({
               selector: t.selector,
               name: t.name,
@@ -496,12 +704,277 @@ async function checkColorCues(ex: Explorer): Promise<void> {
   }
 }
 
+const KIND_WORDS: Record<MarkKind, [string, string]> = {
+  line: ['line', 'lines'],
+  bar: ['bar series', 'bar series'],
+  point: ['point series', 'point series'],
+  area: ['area or slice', 'areas or slices'],
+};
+
+/** A colour for people: its hue name, or the CSS value. */
+const colorName = (c: string) => hueName(c) ?? c;
+
+/** The message and question of a states/chart-color-only finding. */
+function chartWords(chart: ChartRaw, hit: NonNullable<ReturnType<typeof detectChartColorOnly>>) {
+  const [one, many] = KIND_WORDS[hit.kind];
+  const pair = hit.grayscale.collapsed[0]!;
+  const names = hit.keys.length === hit.colors.length ? hit.keys : hit.colors.map(colorName);
+  const legend =
+    hit.legend === 'swatch-only'
+      ? ` The legend keys them only by coloured swatches${hit.keys.length ? ` (${hit.keys.map((k) => `"${k}"`).join(', ')})` : ''}.`
+      : hit.legend === 'other'
+        ? ' The legend keys them with swatches of different shapes, but the chart itself shows only the colours.'
+        : ' The chart has no legend the engine could read.';
+  const labelled = hit.labelled
+    ? ` ${hit.labelled} of the ${many} ${hit.labelled === 1 ? 'has' : 'have'} a label next to it; the others don't.`
+    : '';
+  const table = hit.table ? ' A data table next to the chart may carry the same values.' : '';
+  const title = chart.name ? `The chart "${chart.name}"` : 'This chart';
+  return {
+    message: `${title} draws ${hit.colors.length} ${many} (${names.join(', ')}) that differ only by colour: the same shape, line style and markers, no pattern and no label on them. In grayscale, ${colorName(pair.a)} and ${colorName(pair.b)} look alike (${pair.ratio}:1 apart in lightness, under 3:1).${legend}${labelled}${table} People who can't tell the colours apart can't tell which ${one} is which.`,
+    question: `The ${many} in this chart differ only by colour and look alike in grayscale. Can someone who doesn't see colour tell which ${one} is which, from labels on the ${many}, a pattern, a table or text next to the chart?`,
+  };
+}
+
+/** The message and question of a states/chart-color-only finding on a canvas. */
+function canvasChartWords(chart: ChartRaw, hit: CanvasChartHit) {
+  const pair = hit.grayscale.collapsed[0]!;
+  const names = hit.keys.length === hit.colors.length ? hit.keys : hit.colors.map(colorName);
+  const legend =
+    hit.legend === 'swatch-only'
+      ? ` The legend next to it keys them only by coloured swatches (${hit.keys.map((k) => `"${k}"`).join(', ')}).`
+      : '';
+  const table = hit.table ? ' A data table next to the chart may carry the same values.' : '';
+  const title = chart.name ? `The chart "${chart.name}"` : 'This chart';
+  const styles =
+    hit.lineStyles === 'same'
+      ? " The page drew these lines with the same line style and width. The engine can't read markers, patterns or labels drawn on a canvas."
+      : " The engine can't read line styles, markers, patterns or labels drawn on a canvas.";
+  return {
+    message: `${title} is drawn on a canvas in ${hit.colors.length} colours (${names.join(', ')}) that look alike in grayscale: ${colorName(pair.a)} and ${colorName(pair.b)} are ${pair.ratio}:1 apart in lightness, under 3:1.${legend}${table}${styles} If only colour tells the series apart, people who can't tell the colours apart can't tell which series is which.`,
+    question: `This chart is drawn on a canvas, and its colours look alike in grayscale. Can someone who doesn't see colour tell its series apart, from line styles, markers, patterns or labels on the chart, a table or text next to it?`,
+  };
+}
+
+/** Largest canvas (in pixels) whose colours are read. */
+const MAX_CANVAS_PIXELS = 2_000_000;
+
+/**
+ * The pixels of a canvas as the page shows it: a screenshot of its box, without scrolling the
+ * page. Undefined when it isn't visible or is too big. Taken whether or not screenshots are kept
+ * as evidence: it is only read, never saved.
+ */
+async function canvasPixels(ex: Explorer, selector: string): Promise<RgbaImage | undefined> {
+  const box = await ex.page
+    .locator(toPlaywrightSelector(selector))
+    .first()
+    .boundingBox({ timeout: 1_000 })
+    .catch(() => null);
+  if (!box || box.width < 1 || box.height < 1) return undefined;
+  if (box.width * box.height > MAX_CANVAS_PIXELS) return undefined;
+  const scroll = await ex.page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
+  const png = await ex.page.screenshot({
+    clip: { x: box.x + scroll.x, y: box.y + scroll.y, width: box.width, height: box.height },
+    fullPage: true,
+    animations: 'disabled',
+    caret: 'initial',
+  });
+  return decodePng(png);
+}
+
+/** The colours a canvas chart paints, read from a screenshot; undefined when they can't be read. */
+async function canvasColors(ex: Explorer, chart: ChartRaw): Promise<string[] | undefined> {
+  try {
+    const img = await canvasPixels(ex, chart.selector);
+    return img ? dominantColors(img).map((c) => c.color) : undefined;
+  } catch (err) {
+    ex.ctx.log.debug('states: could not read a canvas chart', { error: String(err) });
+    return undefined;
+  }
+}
+
+/** How long to wait for a chart to draw after the load (charts often draw on later frames). */
+const STROKE_WAIT_MS = 500;
+
+/**
+ * The line styles the page stroked on each canvas (`installCanvasStrokeRecorder`): loads the page
+ * again with the recorder, once, and reads what each canvas drew, waiting up to half a second for
+ * the first lines. Only called when a canvas chart would be reported, so most pages don't load
+ * again. Undefined when the page can't be loaded or read: line styles stay unknown.
+ */
+async function canvasStrokes(
+  ex: Explorer,
+  selectors: string[],
+): Promise<CanvasStroke[][] | undefined> {
+  let script: { dispose(): Promise<void> } | undefined;
+  try {
+    script = await ex.page.addInitScript(installCanvasStrokeRecorder);
+    await reload(ex.page, ex.url, ex.ctx.config.timeoutMs);
+    ex.dirty = false;
+    return await ex.page.evaluate(
+      async ({ selectors, waitMs }) => {
+        const read = () =>
+          selectors.map((s) => {
+            const el = window.__clearA11y?.query(s) ?? null;
+            return el && window.__clearA11yCanvasStrokes
+              ? window.__clearA11yCanvasStrokes.strokes(el)
+              : [];
+          });
+        let out = read();
+        for (let waited = 0; waited < waitMs && out.some((t) => t.length === 0); waited += 100) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          out = read();
+        }
+        return out;
+      },
+      { selectors, waitMs: STROKE_WAIT_MS },
+    );
+  } catch (err) {
+    ex.dirty = true;
+    ex.ctx.log.debug('states: could not record canvas line styles', { error: String(err) });
+    return undefined;
+  } finally {
+    await script?.dispose().catch(() => undefined);
+  }
+}
+
+/**
+ * States/chart-color-only on canvas charts: their colours read from a screenshot; then, for the
+ * canvases that look reportable, the line styles the page drew with, so a dashed series next to a
+ * solid one (G111) is not reported.
+ */
+async function checkCanvasCharts(ex: Explorer, charts: readonly ChartRaw[]): Promise<void> {
+  const candidates: { chart: ChartRaw; colors: string[] }[] = [];
+  for (const chart of charts) {
+    if (outOfTime(ex)) break;
+    const colors = await canvasColors(ex, chart);
+    if (!colors) continue;
+    const input = {
+      colors,
+      legend: chart.legend,
+      table: chart.table,
+      chartLike: chart.chartLike,
+    };
+    if (detectCanvasChartColorOnly(input)) candidates.push({ chart, colors });
+  }
+  if (candidates.length === 0) return;
+  const strokes = outOfTime(ex)
+    ? undefined
+    : await canvasStrokes(
+        ex,
+        candidates.map((c) => c.chart.selector),
+      );
+  for (const [i, { chart, colors }] of candidates.entries()) {
+    const drawn = strokes?.[i];
+    const hit = detectCanvasChartColorOnly({
+      colors,
+      legend: chart.legend,
+      table: chart.table,
+      chartLike: chart.chartLike,
+      ...(drawn ? { strokes: drawn } : {}),
+    });
+    if (!hit) continue;
+    const words = canvasChartWords(chart, hit);
+    await keepColor(
+      ex,
+      finding(ex, chartColorOnlyRule, {
+        tier: hit.tier,
+        state: 'default',
+        selector: chart.selector,
+        ...(chart.name ? { name: chart.name } : {}),
+        message: words.message,
+        html: chart.html,
+        question: words.question,
+        data: {
+          drawing: 'canvas',
+          colors: hit.colors,
+          legend: hit.legend,
+          keys: hit.keys,
+          table: hit.table,
+          canvasColors: colors,
+          lineStyles: hit.lineStyles,
+          ...(drawn ? { strokes: drawn.slice(0, 20) } : {}),
+          grayscale: {
+            grays: hit.grayscale.grays,
+            ratio: hit.grayscale.minRatio,
+            survives: hit.grayscale.survives,
+            collapsed: hit.grayscale.collapsed,
+          },
+        },
+      }),
+    );
+  }
+}
+
+/**
+ * On the default page: charts whose series only colour tells apart, with colours that look alike
+ * in grayscale (states/chart-color-only, SC 1.4.1, G111). SVG charts and HTML bar charts are read
+ * from their markup, canvas charts from their pixels and the line styles the page stroked them with.
+ */
+async function checkCharts(ex: Explorer): Promise<void> {
+  if (outOfTime(ex)) return;
+  let charts: ChartRaw[];
+  try {
+    charts = await ex.page.evaluate(collectCharts, { maxCharts: 10, maxMarks: 600 });
+  } catch (err) {
+    ex.ctx.log.debug('states: could not read charts', { error: String(err) });
+    return;
+  }
+  for (const chart of charts) {
+    if (chart.drawing === 'canvas') continue;
+    const hit = detectChartColorOnly(chart);
+    if (!hit) continue;
+    const words = chartWords(chart, hit);
+    await keepColor(
+      ex,
+      finding(ex, chartColorOnlyRule, {
+        tier: hit.tier,
+        state: 'default',
+        selector: chart.selector,
+        ...(chart.name ? { name: chart.name } : {}),
+        message: words.message,
+        html: chart.html,
+        ...(hit.tier === 'needs-review' ? { question: words.question } : {}),
+        data: {
+          drawing: chart.drawing,
+          kind: hit.kind,
+          colors: hit.colors,
+          legend: hit.legend,
+          keys: hit.keys,
+          labelled: hit.labelled,
+          table: hit.table,
+          grayscale: {
+            grays: hit.grayscale.grays,
+            ratio: hit.grayscale.minRatio,
+            survives: hit.grayscale.survives,
+            collapsed: hit.grayscale.collapsed,
+          },
+          series: chart.series
+            .filter((s) => hit.colors.includes(s.color))
+            .map((s) => ({
+              color: s.color,
+              marks: s.marks,
+              labelled: s.labelled,
+              sample: s.sample,
+            })),
+        },
+      }),
+    );
+  }
+  // Last: the line styles of canvas charts may need the page loaded again.
+  await checkCanvasCharts(
+    ex,
+    charts.filter((c) => c.drawing === 'canvas'),
+  );
+}
+
 /** Submits each form empty and with invalid values, then checks how errors are identified. */
 async function checkForms(ex: Explorer): Promise<void> {
   const { forms } = await ex.page.evaluate(collectForms, {
     max: ex.opts.maxForms,
     destructive: DESTRUCTIVE_NAME.source,
   });
+  const formatChecked = new Set<string>();
   for (const form of forms) {
     for (const mode of ['empty', 'invalid'] as FormMode[]) {
       const action = formAction(form, mode);
@@ -510,11 +983,17 @@ async function checkForms(ex: Explorer): Promise<void> {
       const obs = await submitAndObserve(ex.page, ex.url, form, action, ex.opts).catch(
         () => undefined,
       );
-      if (!obs || obs.navigated) continue;
+      if (!obs) continue;
+      if (!formatChecked.has(form.selector) && obs.instructionsBefore.length > 0) {
+        formatChecked.add(form.selector);
+        checkFormatBefore(ex, form, obs.instructionsBefore);
+      }
+      if (obs.navigated) continue;
       const state = stateId(
         mode === 'empty' ? 'form-empty' : 'form-invalid',
         form.id || form.selector,
       );
+      checkFormatAfter(ex, state, obs.fields, obs.instructionsBefore, obs.instructionsAfter);
       for (const field of obs.fields) {
         const tier = detectErrorNotAssociated(field);
         if (tier) {
@@ -566,7 +1045,7 @@ async function checkForms(ex: Explorer): Promise<void> {
             const hit = obs.textSelectors.length > 0 ? detectErrorColorOnly(seen) : undefined;
             const shown = obs.newText[0] ?? '';
             if (hit) {
-              reportColorOnly(ex, cue, hit, {
+              await reportColorOnly(ex, cue, hit, {
                 state,
                 lead: `After submitting the form, {field} turns {color} ({what}). The text that appears${shown ? ` ("${shown.slice(0, 80)}")` : ''} doesn't say which field is wrong.`,
                 data: {
@@ -578,7 +1057,8 @@ async function checkForms(ex: Explorer): Promise<void> {
               });
             } else {
               const ok = detectValidColorOnly(seen);
-              if (ok) reportValidColorOnly(ex, cue, ok.channels, state, valid, error, obs.newText);
+              if (ok)
+                await reportValidColorOnly(ex, cue, ok.channels, state, valid, error, obs.newText);
             }
           }
         }
@@ -605,6 +1085,187 @@ async function checkForms(ex: Explorer): Promise<void> {
   }
 }
 
+/** The text a field showed before input, for the format checks. */
+function shownBefore(i: FieldInstructions) {
+  return { text: [i.label, i.described, i.nearby].join(' '), placeholder: i.placeholder };
+}
+
+const fieldLabel = (name: string, selector: string) => (name ? `"${name}"` : `\`${selector}\``);
+
+/**
+ * Before any submit: fields whose markup expects a format (a pattern, a free-text date, a
+ * password minlength) that no visible text gives (states/format-cue-missing, `needs-review`).
+ */
+function checkFormatBefore(ex: Explorer, form: FormInfo, shown: FieldInstructions[]): void {
+  for (const field of form.fields) {
+    const i = shown.find((s) => s.selector === field.selector);
+    if (!i) continue;
+    const expected = detectFormatCueBefore({
+      field: {
+        type: field.type,
+        ...(field.pattern ? { pattern: field.pattern } : {}),
+        ...(field.minLength !== undefined ? { minLength: field.minLength } : {}),
+        autocomplete: i.autocomplete,
+        idName: i.idName,
+        label: i.label,
+      },
+      before: shownBefore(i),
+    });
+    if (!expected) continue;
+    const label = fieldLabel(i.label, field.selector);
+    keep(
+      ex,
+      finding(ex, formatCueMissingRule, {
+        tier: formatCueTier(false),
+        state: 'default',
+        selector: field.selector,
+        name: i.label,
+        message: `${label} expects ${describeExpected(expected)}, but no label, hint or placeholder says what format to use before someone types. People have to guess, submit, and read the error to find out.`,
+        question: `${label} expects ${describeExpected(expected)} and no visible text gives the format before input. Does the field need a specific format that people should be told about before they type?`,
+        data: {
+          phase: 'before-input',
+          expected,
+          shown: {
+            label: i.label,
+            hint: i.described,
+            nearby: i.nearby,
+            placeholder: i.placeholder,
+          },
+        },
+      }),
+    );
+  }
+}
+
+/**
+ * After a submit: error text that states a rule (a length, a date format, a character class, an
+ * example) that nothing shown before the submit gave (states/format-cue-missing, `likely`).
+ */
+function checkFormatAfter(
+  ex: Explorer,
+  state: string,
+  fields: readonly FieldObservation[],
+  before: readonly FieldInstructions[],
+  after: readonly FieldInstructions[],
+): void {
+  for (const field of fields) {
+    const was = before.find((b) => b.selector === field.selector);
+    if (!was) continue;
+    const now = after.find((a) => a.selector === field.selector);
+    const errorTexts = field.texts.map((t) => t.text);
+    if (now && now.described && now.described !== was.described) errorTexts.push(now.described);
+    if (errorTexts.length === 0) continue;
+    const rules = detectFormatOnlyInError({ errorTexts, before: shownBefore(was) });
+    if (rules.length === 0) continue;
+    const label = fieldLabel(was.label || field.name, field.selector);
+    const said = rules.map(describeRule).join(', ');
+    keep(
+      ex,
+      finding(ex, formatCueMissingRule, {
+        tier: formatCueTier(true),
+        state,
+        selector: field.selector,
+        name: was.label || field.name,
+        message: `After submitting the form, the error for ${label} says ${said}, but nothing shown before the submit gave that rule: not the label, a hint or the placeholder. People learn the format only after they get it wrong.`,
+        html: field.html,
+        data: {
+          phase: 'after-submit',
+          rules,
+          errorText: errorTexts.slice(0, 3),
+          shown: {
+            label: was.label,
+            hint: was.described,
+            nearby: was.nearby,
+            placeholder: was.placeholder,
+          },
+        },
+      }),
+    );
+  }
+}
+
+/** Fields typed into per page (states/vanishing-label). */
+const MAX_TYPED_FIELDS = 15;
+
+/** A value each kind of field accepts, typed to see whether its label stays. */
+const TYPED_VALUE: Record<string, string> = {
+  email: 'sam@example.com',
+  tel: '5550123',
+  url: 'https://example.com',
+  number: '42',
+  password: 'Typing1!',
+};
+
+/**
+ * SC 3.3.2: types into each empty text field on a fresh, route-guarded page and compares the
+ * visible text that says what the field is for, before and after (states/vanishing-label).
+ */
+async function checkTypedLabels(ex: Explorer): Promise<void> {
+  if (outOfTime(ex)) return;
+  await fresh(ex);
+  let fields: TypingField[];
+  try {
+    fields = await ex.page.evaluate(collectTypingFields, { max: MAX_TYPED_FIELDS });
+  } catch (err) {
+    ex.ctx.log.debug('states: could not collect text fields', { error: String(err) });
+    return;
+  }
+  for (const field of fields) {
+    if (outOfTime(ex)) break;
+    try {
+      await typeAndCompare(ex, field);
+    } catch (err) {
+      ex.ctx.log.debug('states: could not type into a field', {
+        selector: field.selector,
+        error: String(err),
+      });
+    }
+    if (!sameDocument(ex.page.url(), ex.url)) {
+      await reload(ex.page, ex.url, ex.ctx.config.timeoutMs);
+    }
+  }
+}
+
+async function typeAndCompare(ex: Explorer, field: TypingField): Promise<void> {
+  const before = await ex.page.evaluate(readFieldLabels, field.selector);
+  if (!before) return;
+  const value = TYPED_VALUE[field.type] ?? 'Sam';
+  const timeout = ex.opts.candidateTimeoutMs;
+  const locator = ex.page.locator(field.selector).first();
+  await locator.focus({ timeout });
+  await locator.pressSequentially(value, { timeout });
+  if (ex.opts.settleMs > 0) await ex.page.waitForTimeout(ex.opts.settleMs);
+  if (!sameDocument(ex.page.url(), ex.url)) return;
+  const after = await ex.page.evaluate(readFieldLabels, field.selector);
+  await locator.fill('', { timeout }).catch(() => undefined);
+  await locator.blur({ timeout }).catch(() => undefined);
+  if (!after) return;
+  const hit = detectVanishingLabel({ before, after, otherName: field.otherName });
+  if (!hit) return;
+  const label = fieldLabel(field.name, field.selector);
+  const lost = hit.lost.map((t) => `"${t}"`).join(', ');
+  keep(
+    ex,
+    finding(ex, vanishingLabelRule, {
+      tier: 'likely',
+      state: 'default',
+      selector: field.selector,
+      name: field.name,
+      message:
+        hit.kind === 'placeholder'
+          ? `The placeholder ${lost} is the only visible text that says what ${label} is for. Once someone types, it disappears and nothing on screen says what the field asks for. Screen readers get a name from elsewhere, so it is sighted users who are left guessing, most of all people with memory difficulties and screen magnifier users.`
+          : `Before typing, ${lost} shows what ${label} is for. After typing "${value}", that text is hidden and no other visible text identifies the field. People who forget mid-entry, or check the form before sending it, can't tell what the field asks for.`,
+      data: {
+        kind: hit.kind,
+        lost: hit.lost,
+        typed: value,
+        before: before.texts.map((t) => ({ text: t.text, how: t.how, selector: t.selector })),
+        placeholder: before.placeholder,
+      },
+    }),
+  );
+}
+
 const INPUT_ACTION: Record<string, string> = {
   select: 'Choosing',
   checkbox: 'Ticking or unticking',
@@ -614,88 +1275,320 @@ const INPUT_ACTION: Record<string, string> = {
   combobox: 'Choosing',
   listbox: 'Choosing',
   slider: 'Moving',
+  date: 'Changing the date or time in',
+};
+
+/** Where the warning text was found, for the question. */
+const WARNING_PLACE: Record<NonNullable<WarningCheck['source']>, string> = {
+  label: 'in its label',
+  description: 'in its description',
+  legend: 'in the legend of its group',
+  group: "in its group's label",
+  title: 'in its title',
+  before: 'before it on the page',
 };
 
 /**
- * SC 3.2.2: changes each form control without submitting (choose another option, toggle a
- * checkbox, switch or radio, type into a field and leave it, step a slider; native controls and
+ * The 3.2.2 probe's progress on one page and viewport, shared by the page as loaded and the states
+ * it opens (`states.inputBudgetMs`, `states.maxInputs`).
+ */
+interface InputRun {
+  deadline: number;
+  probed: number;
+  /** Controls already changed, by selector: a control shown in two states is changed once. */
+  seen: Set<string>;
+  /** Controls left unchanged, and why (logged, and reported as not checked). */
+  unprobed: { selector: string; state: string; why: InputStop }[];
+  /** The probe stopped before it tried to open the states that hold the page's hidden controls. */
+  hiddenLeft: InputStop | null;
+  /** Evidence crops taken (names them). */
+  crops: number;
+}
+
+/** A state the probe opened to reach hidden controls, and how it re-opens it. */
+interface InputState {
+  id: string;
+  action: StateAction;
+}
+
+/** Why `probeControls` stopped: the engine's own deadline, the input budget or cap, or null. */
+type ProbeEnd = 'engine' | InputStop | null;
+
+/** A fresh page (reloaded when it was used), in `state` when one is given. False when it failed. */
+async function openForInput(ex: Explorer, state: InputState | null): Promise<boolean> {
+  if (!state) {
+    await fresh(ex);
+    return true;
+  }
+  await reload(ex.page, ex.url, ex.ctx.config.timeoutMs);
+  ex.dirty = true;
+  try {
+    await performAction(ex.page, state.action, ex.opts);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Reads the controls on the page (or inside `within`) and plans how to change them. */
+async function readControls(
+  ex: Explorer,
+  within?: string[],
+): Promise<{ inputs: InputCandidate[]; hidden: number; truncated: boolean } | null> {
+  const collected = await ex.page
+    .evaluate(collectInputs, {
+      max: INPUT_READ_LIMIT,
+      destructive: DESTRUCTIVE_NAME.source,
+      ...(within ? { within } : {}),
+    })
+    .catch((err) => {
+      ex.ctx.log.debug('states: could not collect form controls', { error: String(err) });
+      return null;
+    });
+  if (!collected) return null;
+  for (const s of collected.skipped) {
+    ex.ctx.log.debug('states: control not changed (destructive name)', { ...s });
+  }
+  return {
+    inputs: mergeCandidates(collected.inputs, collected.custom, DESTRUCTIVE_NAME, INPUT_READ_LIMIT),
+    hidden: collected.hidden,
+    truncated: collected.truncated,
+  };
+}
+
+/** The states/context-change-on-input finding for one control. */
+function inputFinding(
+  ex: Explorer,
+  input: InputCandidate,
+  obs: InputProbeResult,
+  change: InputContextChange,
+  warning: WarningCheck,
+  state: string,
+): Finding {
+  const warned = warning.warned;
+  const label = input.name ? `"${input.name}"` : `\`${input.selector}\``;
+  const option = obs.selected?.label ?? obs.chosen ?? input.valueLabel;
+  const value =
+    ['select', 'combobox', 'listbox'].includes(input.kind) && option
+      ? ` the option "${option}" in`
+      : '';
+  const keys = obs.keys?.length ? ` (keys: ${obs.keys.join(', ')})` : '';
+  const verb = input.multiple ? 'Also choosing' : (INPUT_ACTION[input.kind] ?? 'Changing');
+  const to = input.kind === 'date' && obs.typed ? ` to ${obs.typed}` : '';
+  const action = obs.selected
+    ? `Pressing Down Arrow on ${label} while its list is closed (it selects "${obs.selected.label}")`
+    : `${verb}${value} ${label}${to}${keys}`;
+  const suggestion = obs.acceptedSuggestion === true && !warned && change.tier === 'needs-review';
+  const what = describeInputChange(change);
+  const notice = warned
+    ? ''
+    : warning.after
+      ? `, and the only text that mentions it ("${warning.after}") comes after the control, so people read it once the change has happened`
+      : ' and with no warning on the page';
+  return finding(ex, contextChangeOnInputRule, {
+    tier: change.tier,
+    state,
+    selector: input.selector,
+    name: input.name,
+    message: `${action} ${what}, without the user pressing a submit button${notice}. Keyboard and screen reader users who change a value to explore the options are taken somewhere they did not choose to go.`,
+    data: {
+      change: change.kind,
+      ...(change.detail ? { detail: change.detail } : {}),
+      control: input.kind,
+      ...(input.aria ? { aria: true } : {}),
+      ...(input.multiple ? { multiple: true } : {}),
+      value: obs.selected?.value ?? obs.chosen ?? obs.typed ?? input.value,
+      ...(obs.keys?.length ? { keys: obs.keys } : {}),
+      ...(obs.selected ? { arrowDown: true } : {}),
+      ...(obs.acceptedSuggestion ? { acceptedSuggestion: true } : {}),
+      visibleBefore: obs.visibleBefore,
+      visibleRemoved: obs.visibleRemoved,
+      warned,
+      warningText: warning.text ?? 'none found',
+      ...(warning.source ? { warningSource: warning.source } : {}),
+      ...(warning.after ? { warningAfter: warning.after } : {}),
+    },
+    ...(change.tier === 'needs-review'
+      ? {
+          question:
+            change.kind === 'content-replaced'
+              ? `Is it clear to users, before they change ${label}, that most of the page will be replaced?`
+              : suggestion
+                ? `Do people expect that choosing a suggestion in ${label} and pressing Enter ${what}, as a site search does?`
+                : warning.text && warning.source
+                  ? `The text "${warning.text}" comes ${WARNING_PLACE[warning.source]}. Does it tell users, before they change ${label}, that doing so ${what}?`
+                  : `Does the text near ${label} tell users, before they change it, that doing so ${what}?`,
+        }
+      : {}),
+  });
+}
+
+/**
+ * Evidence crop for a 3.2.2 finding: the control with its label and the text around it, as it was
+ * before the change (the page is reloaded, and the state re-opened, first). Unchanged when
+ * screenshots are off or the crop fails.
+ */
+async function withInputCrop(
+  ex: Explorer,
+  run: InputRun,
+  f: Finding,
+  input: InputCandidate,
+  state: InputState | null,
+): Promise<Finding> {
+  if (!ex.ctx.config.output.screenshots) return f;
+  if (!(await openForInput(ex, state).catch(() => false))) return f;
+  run.crops++;
+  const shot = await captureElement(
+    ex.ctx,
+    input.around ?? input.selector,
+    `states-context-change-on-input-${run.crops}`,
+  ).catch(() => undefined);
+  return shot ? { ...f, evidence: { ...f.evidence, screenshot: shot } } : f;
+}
+
+/**
+ * Changes each control in `inputs` on a fresh page (in `state`, re-opened each time, when given)
+ * and keeps a finding for each change of context. Stops at the engine's deadline, the input budget
+ * or the input cap, and records the controls it left.
+ */
+async function probeControls(
+  ex: Explorer,
+  run: InputRun,
+  inputs: readonly InputCandidate[],
+  state: InputState | null,
+): Promise<ProbeEnd> {
+  for (const [i, input] of inputs.entries()) {
+    if (run.seen.has(input.selector)) continue;
+    if (outOfTime(ex)) {
+      ex.ctx.log.debug('states: input budget used up', { remaining: input.selector });
+      return 'engine';
+    }
+    const stop = inputStop(Date.now(), run.deadline, run.probed, ex.opts.maxInputs);
+    if (stop) {
+      for (const rest of inputs.slice(i)) {
+        if (!run.seen.has(rest.selector)) {
+          run.unprobed.push({ selector: rest.selector, state: state?.id ?? 'default', why: stop });
+        }
+      }
+      return stop;
+    }
+    if (!(await openForInput(ex, state))) continue;
+    if (
+      state &&
+      !(await ex.page
+        .locator(input.focusSelector ?? input.selector)
+        .first()
+        .isVisible()
+        .catch(() => false))
+    )
+      continue;
+    run.seen.add(input.selector);
+    run.probed++;
+    const obs = await probeInput(ex.page, ex.url, input, ex.opts).catch(() => null);
+    if (!obs) continue;
+    const warning = inputWarning(input);
+    const change = detectContextChangeOnInput({ ...obs, warned: warning.warned });
+    if (!change) continue;
+    const f = inputFinding(ex, input, obs, change, warning, state?.id ?? 'default');
+    keep(ex, await withInputCrop(ex, run, f, input, state));
+  }
+  return null;
+}
+
+/**
+ * Opens the states that may hold the page's hidden form controls (a dialog, a collapsed panel,
+ * another tab), as the explorer opens them, and changes the controls each one shows. Controls
+ * linked to hidden controls come first; at most `MAX_INPUT_OPENERS` are tried.
+ */
+async function probeOpenedStates(ex: Explorer, run: InputRun): Promise<ProbeEnd> {
+  await fresh(ex);
+  const { candidates } = await ex.page
+    .evaluate(collectCandidates, {
+      max: ex.opts.maxCandidates,
+      destructive: DESTRUCTIVE_NAME.source,
+    })
+    .catch(() => ({ candidates: [] as Candidate[] }));
+  const linked = await ex.page
+    .evaluate(
+      openersOfHiddenInputs,
+      candidates.map((c) => ({
+        selector: c.selector,
+        reason: c.reason,
+        ...(c.controls ? { controls: c.controls } : {}),
+        ...(c.popovertarget ? { popovertarget: c.popovertarget } : {}),
+      })),
+    )
+    .catch(() => [] as boolean[]);
+  for (const opener of pickStateOpeners(candidates, linked, MAX_INPUT_OPENERS)) {
+    if (outOfTime(ex)) return 'engine';
+    const stop = inputStop(Date.now(), run.deadline, run.probed, ex.opts.maxInputs);
+    if (stop) return stop;
+    await fresh(ex);
+    const result = await tryCandidate(ex.page, ex.url, opener, ex.opts).catch(
+      (): CandidateResult => ({ dirty: true }),
+    );
+    ex.dirty = true;
+    if (!result.found) continue;
+    const { action, revealed } = result.found;
+    const read = await readControls(
+      ex,
+      revealed.map((r) => r.selector),
+    );
+    const inputs = read?.inputs.filter((c) => !run.seen.has(c.selector)) ?? [];
+    if (inputs.length === 0) continue;
+    const { kind, target } = classifyState(opener, action.type, revealed);
+    const end = await probeControls(ex, run, inputs, { id: stateId(kind, target), action });
+    if (end) return end;
+  }
+  return null;
+}
+
+/**
+ * SC 3.2.2: changes each form control without submitting (choose another option or one more in a
+ * multi-select, toggle a checkbox, switch or radio, type into a field and leave it, step a date
+ * field or a slider with the arrow keys; native controls and
  * custom ones built with ARIA roles) on a fresh, route-guarded page and looks for a change of
  * context: a submitted form, a navigation, a new window, a modal, moved focus, or most of the page
- * replaced.
+ * replaced. When the page has form controls in hidden content, it also opens the states that show
+ * them (dialogs, disclosures, tabs) and changes them there. The page as loaded and its states share
+ * one time budget (`inputBudgetMs`) and one cap (`maxInputs`); controls left over are reported as
+ * not checked for this rule (ADR 0026).
  */
 async function checkInputs(ex: Explorer): Promise<void> {
   if (ex.opts.maxInputs === 0) return;
   if (ex.dirty) await reload(ex.page, ex.url, ex.ctx.config.timeoutMs);
   ex.dirty = false;
-  const collected = await ex.page
-    .evaluate(collectInputs, { max: ex.opts.maxInputs, destructive: DESTRUCTIVE_NAME.source })
-    .catch((err) => {
-      ex.ctx.log.debug('states: could not collect form controls', { error: String(err) });
-      return null;
-    });
-  if (!collected) return;
-  const inputs = mergeCandidates(
-    collected.inputs,
-    collected.custom,
-    DESTRUCTIVE_NAME,
-    ex.opts.maxInputs,
-  );
-  for (const s of collected.skipped) {
-    ex.ctx.log.debug('states: control not changed (destructive name)', { ...s });
+  const read = await readControls(ex);
+  if (!read) return;
+  const run: InputRun = {
+    deadline: Date.now() + ex.opts.inputBudgetMs,
+    probed: 0,
+    seen: new Set(),
+    unprobed: [],
+    hiddenLeft: null,
+    crops: 0,
+  };
+  let end = await probeControls(ex, run, read.inputs, null);
+  if (read.hidden > 0) {
+    if (end === null) end = await probeOpenedStates(ex, run);
+    if (end !== null && end !== 'engine') run.hiddenLeft = end;
   }
-  for (const input of inputs) {
-    if (outOfTime(ex)) {
-      ex.ctx.log.debug('states: input budget used up', { remaining: input.selector });
-      break;
-    }
-    await fresh(ex);
-    const obs = await probeInput(ex.page, ex.url, input, ex.opts).catch(() => null);
-    if (!obs) continue;
-    const warned = inputWarned(input);
-    const change = detectContextChangeOnInput({ ...obs, warned });
-    if (!change) continue;
-    const label = input.name ? `"${input.name}"` : `\`${input.selector}\``;
-    const option = obs.chosen ?? input.valueLabel;
-    const value =
-      ['select', 'combobox', 'listbox'].includes(input.kind) && option
-        ? ` the option "${option}" in`
-        : '';
-    const keys = obs.keys?.length ? ` (keys: ${obs.keys.join(', ')})` : '';
-    const action = `${INPUT_ACTION[input.kind] ?? 'Changing'}${value} ${label}${keys}`;
-    const suggestion = obs.acceptedSuggestion === true && !warned && change.tier === 'needs-review';
-    keep(
-      ex,
-      finding(ex, contextChangeOnInputRule, {
-        tier: change.tier,
-        state: 'default',
-        selector: input.selector,
-        name: input.name,
-        message: `${action} ${describeInputChange(change)}, without the user pressing a submit button${warned ? '' : ' and with no warning on the page'}. Keyboard and screen reader users who change a value to explore the options are taken somewhere they did not choose to go.`,
-        data: {
-          change: change.kind,
-          ...(change.detail ? { detail: change.detail } : {}),
-          control: input.kind,
-          ...(input.aria ? { aria: true } : {}),
-          value: obs.chosen ?? input.value,
-          ...(obs.keys?.length ? { keys: obs.keys } : {}),
-          ...(obs.acceptedSuggestion ? { acceptedSuggestion: true } : {}),
-          visibleBefore: obs.visibleBefore,
-          visibleRemoved: obs.visibleRemoved,
-          warned,
-        },
-        ...(change.tier === 'needs-review'
-          ? {
-              question:
-                change.kind === 'content-replaced'
-                  ? `Is it clear to users, before they change ${label}, that most of the page will be replaced?`
-                  : suggestion
-                    ? `Do people expect that choosing a suggestion in ${label} and pressing Enter ${describeInputChange(change)}, as a site search does?`
-                    : `Does the text near ${label} tell users, before they change it, that doing so ${describeInputChange(change)}?`,
-            }
-          : {}),
-      }),
-    );
-  }
+  // The engine's own deadline is already reported for every rule (outOfTime).
+  if (end === 'engine') return;
+  const why: InputStop | null =
+    run.unprobed.some((u) => u.why === 'time-budget') || run.hiddenLeft === 'time-budget'
+      ? 'time-budget'
+      : run.unprobed.length || run.hiddenLeft || read.truncated
+        ? 'cap'
+        : null;
+  if (!why) return;
+  ex.ctx.log.info('states: form controls left unchanged (3.2.2)', {
+    url: ex.url,
+    reason: why,
+    controls: run.unprobed.slice(0, 50).map((u) => `${u.state} ${u.selector}`),
+    hiddenControlsLeft: run.hiddenLeft !== null,
+  });
+  ex.ctx.reportIncomplete?.(why, { ruleId: contextChangeOnInputRule.id });
 }
 
 /**
@@ -724,17 +1617,21 @@ export function createStatesEngine(): Engine {
         cut: false,
         dirty: false,
         findings: new Map(),
+        crops: 0,
       };
       const { candidates } = await page.evaluate(collectCandidates, {
         max: opts.maxCandidates,
         destructive: DESTRUCTIVE_NAME.source,
       });
       await checkColorCues(ex);
+      await checkCharts(ex);
       await checkRenderedErrors(ex);
       await checkExpanded(ex, candidates);
+      await checkImageSwaps(ex, candidates);
       if (ex.dirty) await reload(page, url, ctx.config.timeoutMs);
       ex.dirty = false;
       await checkForms(ex);
+      await checkTypedLabels(ex);
       await checkInputs(ex);
       return [...ex.findings.values()];
     },

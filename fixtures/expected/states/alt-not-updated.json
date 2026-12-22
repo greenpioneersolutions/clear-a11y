@@ -1,0 +1,23 @@
+{
+  "page": "states/alt-not-updated.html",
+  "title": "Trail Shop: waxed cotton jacket",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/alt-not-updated#1",
+      "wcag": ["1.1.1"],
+      "selector": "#gallery-photo",
+      "layer": "states",
+      "description": "\"Back view\" and \"Lining\" swap the jacket picture, but its alt text still describes the front view (F20).",
+      "ruleId": "states/alt-not-updated"
+    },
+    {
+      "id": "states/alt-not-updated#2",
+      "wcag": ["1.1.1"],
+      "selector": "#lamp-photo",
+      "layer": "states",
+      "description": "\"Next suggestion\" shows another lamp, but the alt text still says \"Brass desk lamp\" (F20).",
+      "ruleId": "states/alt-not-updated"
+    }
+  ]
+}

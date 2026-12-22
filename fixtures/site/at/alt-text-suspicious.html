@@ -38,6 +38,14 @@
         alt="image"
       />
       <p>4.6 out of 5 from 212 runners.</p>
+      <!-- Seeded barrier (1.1.1, #191): an image button whose alt says "click".
+           Also a barrier (2.4.6): the button shows only a magnifier, so a voice control user
+           can't guess that its name is "click". -->
+      <form action="/search" role="search">
+        <label for="review-search">Search reviews</label>
+        <input id="review-search" name="q" type="search" />
+        <input id="search-submit" type="image" src="../_assets/search-icon.svg" width="24" height="24" alt="click" />
+      </form>
     </main>
   </body>
 </html>

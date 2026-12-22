@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Product cards: focus styles that do not show</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .chips { display: flex; gap: 8px; list-style: none; padding: 0; }
+      .chip { font: inherit; padding: 4px 12px; border: 1px solid #555; border-radius: 16px; background: #fff; color: #1a1a1a; }
+      /* Seeded barrier 1 (2.4.7): the highlight is on :hover only. The outline is removed on focus,
+         so a keyboard user sees nothing change. */
+      .chip:focus { outline: none; }
+      .chip:hover { background: #1a5fb4; color: #fff; }
+      .cards { display: flex; gap: 16px; list-style: none; padding: 0; }
+      /* Seeded barrier 2 (2.4.7): the card clips its overflow, and the link fills the card, so the
+         outline drawn outside the link is cut off. */
+      .card { width: 180px; border: 1px solid #555; border-radius: 8px; overflow: hidden; }
+      .card a { display: block; padding: 16px; color: #1a1a1a; text-decoration: none; }
+      .card a:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Hiking boots</h1>
+      <h2>Filter</h2>
+      <ul class="chips">
+        <li><button class="chip" id="chip-waterproof" type="button">Waterproof</button></li>
+        <li><button class="chip" id="chip-wide" type="button">Wide fit</button></li>
+        <li><button class="chip" id="chip-vegan" type="button">Vegan</button></li>
+      </ul>
+      <h2>Boots</h2>
+      <ul class="cards">
+        <li class="card"><a id="card-ridge" href="boots/ridge.html">Ridge Mid GTX</a></li>
+        <li class="card"><a id="card-summit" href="boots/summit.html">Summit Lite</a></li>
+        <li class="card"><a id="card-trail" href="boots/trail.html">Trail Walker</a></li>
+      </ul>
+    </main>
+  </body>
+</html>

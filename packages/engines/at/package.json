@@ -23,6 +23,18 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./input-purpose": {
+      "@clear-a11y/source": "./src/input-purpose.ts",
+      "types": "./dist/input-purpose.d.ts",
+      "import": "./dist/input-purpose.js",
+      "default": "./dist/input-purpose.js"
+    },
+    "./images-of-text": {
+      "@clear-a11y/source": "./src/images-of-text.ts",
+      "types": "./dist/images-of-text.d.ts",
+      "import": "./dist/images-of-text.js",
+      "default": "./dist/images-of-text.js"
     }
   },
   "files": [

@@ -1,0 +1,23 @@
+{
+  "page": "static/svg-text-low-contrast.html",
+  "title": "Delivery: step labels in low-contrast SVG text",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/svg-text-low-contrast#1",
+      "wcag": ["1.4.3"],
+      "selector": "#step-label-light",
+      "layer": "static",
+      "description": "The SVG label \"Courier brings it\" is #aaa on the white page behind the SVG (about 2.3:1), below 4.5:1. axe can't see behind SVG text, so it asks.",
+      "ruleId": "static/color-contrast"
+    },
+    {
+      "id": "static/svg-text-low-contrast#2",
+      "wcag": ["1.4.3"],
+      "selector": "#step-label-boxed",
+      "layer": "static",
+      "description": "The SVG label \"We pack\" is #777 on a #555 box (about 1.7:1), below 4.5:1.",
+      "ruleId": "static/color-contrast"
+    }
+  ]
+}

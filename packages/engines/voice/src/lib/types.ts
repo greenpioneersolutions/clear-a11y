@@ -6,6 +6,7 @@ export type LabelSource =
   | 'label' // a <label> element
   | 'labelledby' // visible text referenced by aria-labelledby
   | 'adjacent' // the only text beside a field in its wrapper (a label that isn't a <label>)
+  | 'nearby' // text where a field's label sits (before it or above it), not connected to it
   | 'placeholder' // placeholder text of an empty field
   | 'none';
 
@@ -14,6 +15,23 @@ export interface VoiceControl extends SpeechTarget {
   /** Text a sighted user reads as the control's label (lines kept). */
   visibleLabel: string;
   labelSource: LabelSource;
+  /**
+   * For a `nearby` label: more than one text could be the field's label, or the nearest one is
+   * not close enough to be sure (see `pickNearbyLabel`).
+   */
+  labelAmbiguous?: boolean;
+  /**
+   * For a `nearby` label: other text the field shows (its placeholder). When the name holds it,
+   * the nearby text is taken to be something else, not the label.
+   */
+  otherLabels?: string[];
+  /** The control's language (the nearest `lang`), for splitting words of scripts without spaces. */
+  lang?: string;
+  /**
+   * For a button or link: the rendered size (CSS px) of the one image that is its content (an
+   * `<img>`, or the `<input type="image">` itself). Its shape says whether it shows words.
+   */
+  picture?: { width: number; height: number };
   /** Resolved link destination, for links. */
   href?: string;
   tag: string;

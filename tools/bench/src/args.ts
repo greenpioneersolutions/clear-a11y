@@ -18,23 +18,63 @@ export interface BenchArgs {
   suite: 'seeded' | 'external';
   /** External suite only: these source ids (alphagov, w3c-bad, act-rules). */
   sources?: string[];
+  /**
+   * Seeded suite only: scan one share of the pages (`--shard=2/3`) and write a shard file instead
+   * of results. `bench:merge` scores the shard files together.
+   */
+  shard?: { index: number; total: number };
 }
 
-/**
- * Parses `--label=x --out=dir --filter=keyboard/ --concurrency=2 --ai=mock --suite=external
- * --sources=alphagov,act-rules` (also accepts `--flag value`).
- */
-export function parseArgs(argv: readonly string[]): BenchArgs {
-  const get = (name: string): string | undefined => {
+/** Arguments of `bench:merge`. */
+export interface MergeArgs {
+  /** Directory holding the shard files (searched recursively). */
+  from: string;
+  out: string;
+  label?: string;
+}
+
+/** `name=value` or `name value` from argv. */
+const getter =
+  (argv: readonly string[]) =>
+  (name: string): string | undefined => {
     const i = argv.findIndex((a) => a === `--${name}` || a.startsWith(`--${name}=`));
     if (i < 0) return undefined;
     const arg = argv[i] as string;
     return arg.includes('=') ? arg.slice(arg.indexOf('=') + 1) : argv[i + 1];
   };
-  const label = get('label');
+
+function checkLabel(label: string | undefined): void {
   if (label !== undefined && !/^[a-z0-9][a-z0-9._-]*$/i.test(label)) {
     throw new Error(`--label must be a simple name (letters, digits, . _ -), got "${label}"`);
   }
+}
+
+/** `2/3` -> { index: 2, total: 3 }. */
+export function parseShard(value: string): { index: number; total: number } {
+  const parts = value.split('/');
+  const [index, total] = parts.map((p) => (/^[0-9]{1,4}$/.test(p) ? Number(p) : NaN));
+  if (
+    parts.length !== 2 ||
+    !Number.isInteger(index) ||
+    !Number.isInteger(total) ||
+    (index as number) < 1 ||
+    (index as number) > (total as number)
+  ) {
+    throw new Error(
+      `--shard must be <index>/<total> with 1 <= index <= total (e.g. 1/3), got "${value}"`,
+    );
+  }
+  return { index: index as number, total: total as number };
+}
+
+/**
+ * Parses `--label=x --out=dir --filter=keyboard/ --concurrency=2 --ai=mock --suite=external
+ * --sources=alphagov,act-rules --shard=1/3` (also accepts `--flag value`).
+ */
+export function parseArgs(argv: readonly string[]): BenchArgs {
+  const get = getter(argv);
+  const label = get('label');
+  checkLabel(label);
   const ai = get('ai');
   if (ai !== undefined && ai !== 'mock') {
     throw new Error(`--ai only accepts "mock" (synthetic recorded responses), got "${ai}"`);
@@ -50,8 +90,15 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
       '--ai=mock has recordings for the seeded pages only; use it without --suite=external',
     );
   }
+  const shardArg = get('shard');
+  const shard = shardArg === undefined ? undefined : parseShard(shardArg);
+  if (shard && suite !== 'seeded') throw new Error('--shard is for the seeded suite only');
+  if (shard && label) {
+    throw new Error('--label goes on bench:merge, which writes the results of a sharded run');
+  }
   return {
     suite,
+    ...(shard ? { shard } : {}),
     ...(sources?.length ? { sources } : {}),
     ...(label ? { label } : {}),
     ...(ai ? { ai } : {}),
@@ -60,4 +107,22 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
     concurrency: Number(get('concurrency') ?? 4),
     ...(get('engines') ? { engines: (get('engines') as string).split(',').filter(Boolean) } : {}),
   };
+}
+
+/**
+ * True when an external run also runs the unscored 2.4.1 diagnostic (#206): with the ACT source,
+ * unless a filter points elsewhere. Its examples live in fixtures/external/act-rules.
+ */
+export const runsBypassDiagnostic = (args: Pick<BenchArgs, 'sources' | 'filter'>): boolean =>
+  (!args.sources?.length || args.sources.includes('act-rules')) &&
+  (!args.filter || args.filter.startsWith('act-rules'));
+
+/** Parses `bench:merge` arguments: `--from=dir [--out=bench-results] [--label=x]`. */
+export function parseMergeArgs(argv: readonly string[]): MergeArgs {
+  const get = getter(argv);
+  const from = get('from');
+  if (!from) throw new Error('bench:merge needs --from=<directory with the shard files>');
+  const label = get('label');
+  checkLabel(label);
+  return { from, out: get('out') ?? 'bench-results', ...(label ? { label } : {}) };
 }

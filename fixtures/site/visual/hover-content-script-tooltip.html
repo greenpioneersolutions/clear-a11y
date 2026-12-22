@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery options: a tooltip built only with script</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      #delivery-info { min-height: 32px; font: inherit; }
+      .js-tip {
+        position: absolute;
+        width: 300px;
+        max-width: calc(100vw - 48px);
+        padding: 8px;
+        color: #ffffff;
+        background: #1a1a1a;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Delivery options</h1>
+      <p><button id="delivery-info" type="button">Next-day delivery</button></p>
+      <p>Orders placed before 4pm on a working day arrive the next working day, signed for.</p>
+      <p>Orders placed at the weekend are sent on Monday.</p>
+    </main>
+    <script>
+      // Seeded barrier (1.4.13): the tooltip is built by a mouseenter and focus listener only. It
+      // gets role=tooltip and the button's aria-describedby only once it exists; there is no data
+      // attribute and no CSS rule. It covers the paragraph below the button, and nothing closes
+      // it except moving the pointer or focus away (no Escape).
+      const btn = document.getElementById('delivery-info');
+      let tip = null;
+      const show = () => {
+        if (tip) return;
+        tip = document.createElement('div');
+        tip.className = 'js-tip';
+        tip.id = 'delivery-tip';
+        tip.setAttribute('role', 'tooltip');
+        tip.textContent = 'Next-day delivery costs 6.95 and needs someone at home to sign.';
+        const r = btn.getBoundingClientRect();
+        tip.style.left = `${r.left + window.scrollX}px`;
+        tip.style.top = `${r.bottom + window.scrollY}px`;
+        document.body.append(tip);
+        btn.setAttribute('aria-describedby', 'delivery-tip');
+      };
+      const hide = (event) => {
+        if (!tip) return;
+        if (event && event.relatedTarget && tip.contains(event.relatedTarget)) return;
+        btn.removeAttribute('aria-describedby');
+        tip.remove();
+        tip = null;
+      };
+      btn.addEventListener('mouseenter', show);
+      btn.addEventListener('mouseleave', hide);
+      btn.addEventListener('focus', show);
+      btn.addEventListener('blur', () => hide());
+      document.addEventListener('mouseover', (event) => {
+        if (tip && !btn.contains(event.target) && !tip.contains(event.target)) hide();
+      });
+    </script>
+  </body>
+</html>

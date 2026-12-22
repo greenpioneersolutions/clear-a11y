@@ -4,6 +4,7 @@ import {
   stem,
   formatAnnouncements,
   heardAnnouncements,
+  inControlDescription,
   isReadableText,
   looksLikeStatusText,
   messageAnnounced,
@@ -200,5 +201,40 @@ describe('looksLikeStatusText', () => {
   it('drops revealed content', () => {
     expect(looksLikeStatusText('Delivery takes two working days.')).toBe(false);
     expect(looksLikeStatusText('Billing address')).toBe(false);
+  });
+});
+
+describe('inControlDescription', () => {
+  const hint = 'You can find it in section 5 of your photocard driving licence.';
+
+  it("is true for the control's own description, whole or a run of its words", () => {
+    expect(inControlDescription(hint, [hint])).toBe(true);
+    expect(inControlDescription('  you can find it in SECTION 5 ', [hint])).toBe(true);
+    expect(inControlDescription('Opens in a new tab', ['Price list', 'Opens in a new tab.'])).toBe(
+      true,
+    );
+  });
+
+  it('needs a short message to be a whole description', () => {
+    expect(inControlDescription('5', [hint])).toBe(false);
+    expect(inControlDescription('Saved', ['Saved'])).toBe(true);
+  });
+
+  it('is false for other text, a changed count, or no descriptions', () => {
+    expect(inControlDescription('Added to basket', [hint])).toBe(false);
+    // A character count written into the described element during typing was not read.
+    expect(
+      inControlDescription('You have 197 characters left', ['You have 200 characters left']),
+    ).toBe(false);
+    expect(inControlDescription(hint, [])).toBe(false);
+    expect(inControlDescription(hint)).toBe(false);
+    expect(inControlDescription('…', ['…'])).toBe(false);
+  });
+
+  it('stays fast on long adversarial input', () => {
+    const long = `${'a '.repeat(50_000)}!`;
+    const start = performance.now();
+    expect(inControlDescription(long, [long.slice(2)])).toBe(false);
+    expect(performance.now() - start).toBeLessThan(1_000);
   });
 });

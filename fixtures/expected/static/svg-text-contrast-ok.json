@@ -1,0 +1,6 @@
+{
+  "page": "static/svg-text-contrast-ok.html",
+  "title": "Delivery: step labels in SVG text with enough contrast",
+  "correctPattern": true,
+  "issues": []
+}
