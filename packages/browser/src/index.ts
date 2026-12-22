@@ -77,6 +77,10 @@ export type {
 export { consoleLogger, silentLogger } from './logger.js';
 export { fileArtifactSink, memoryArtifactSink, nullArtifactSink } from './artifacts.js';
 export { captureElement, captureElementPng, padRect, toPlaywrightSelector } from './screenshot.js';
+export { newTexts, visibleSetDiff } from './visible-set.js';
+export type { Snapshot, TextEntry, VisibleEntry, VisibleSetDiff } from './visible-set.js';
+export { readDefaultFontSizes, withTextSize } from './text-size.js';
+export type { DefaultFontSizes, TextSizeOptions } from './text-size.js';
 export { startStaticServer, resolveInside, parseHeaderFile } from './server.js';
 export type { StaticServer } from './server.js';
 export type { Page, BrowserContext, CDPSession, Locator, ElementHandle } from 'playwright';

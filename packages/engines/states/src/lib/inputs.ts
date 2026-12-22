@@ -7,6 +7,7 @@ import {
 } from '../rules/context-change-on-input.js';
 import { snapshot } from './actions.js';
 import type { CustomControlRaw, CustomRole, InputCandidate } from './custom-controls.js';
+import { skipAfterFocus } from './input-probes.js';
 import type { StatesOptions } from './options.js';
 import { isDestructiveName, sameDocument } from './safety.js';
 import { visibleSetDiff } from './visible-set-diff.js';
@@ -517,19 +518,28 @@ export interface InputRecorderLog {
   modalsOpened: string[];
   hrefChanged: string | null;
   focusMovedTo: string | null;
+  /** Focus is on the control, inside it, or in its own popup or radio group. */
+  focusKept: boolean;
+  /** The element passed to `watch()` received focus since then. */
+  gotFocus: boolean;
   /** The control is still shown (false when it was removed or its dialog or panel closed). */
   controlShown: boolean;
 }
 
 declare global {
   interface Window {
-    __ca11yInputRecorder?: { read(control: string): InputRecorderLog; reset(): void };
+    __ca11yInputRecorder?: {
+      read(control: string): InputRecorderLog;
+      reset(): void;
+      watch(target: string): void;
+    };
   }
 }
 
 /**
  * Records submits, `window.open()` calls (answered with `null`: no window opens), modals and
- * history-API URL changes. Self-contained: runs in the page.
+ * history-API URL changes, and whether the element passed to `watch()` received focus.
+ * Self-contained: runs in the page.
  */
 export function installInputRecorder(): void {
   if (window.__ca11yInputRecorder) return;
@@ -545,6 +555,16 @@ export function installInputRecorder(): void {
   let href = location.href.split('#')[0];
   let submitted: string[] = [];
   let opened: string[] = [];
+  let watched: Element | null = null;
+  let gotFocus = false;
+  // Capture phase: runs before the page's own focus handlers, which may move focus straight on.
+  document.addEventListener(
+    'focus',
+    (e) => {
+      if (watched && e.composedPath().includes(watched)) gotFocus = true;
+    },
+    true,
+  );
   document.addEventListener(
     'submit',
     (e) => {
@@ -568,6 +588,10 @@ export function installInputRecorder(): void {
       submitted = [];
       opened = [];
     },
+    watch(target: string) {
+      watched = document.querySelector(target);
+      gotFocus = false;
+    },
     read(control: string): InputRecorderLog {
       const el = document.querySelector(control);
       let active: Element | null = document.activeElement;
@@ -583,25 +607,24 @@ export function installInputRecorder(): void {
           .filter((x): x is HTMLElement => x !== null);
       const radioGroup = (node: Element): Element | null =>
         node.closest('[role~="radiogroup"]') ?? node.parentElement;
-      const related =
-        !el ||
-        !active ||
-        el === active ||
-        el.contains(active) ||
-        active.contains(el) ||
+      const isRelated = (node: Element, act: Element): boolean =>
+        node === act ||
+        node.contains(act) ||
+        act.contains(node) ||
         // Clicking a label focuses its control; a radio group may move focus inside the group.
-        Array.from((el as HTMLInputElement).labels ?? []).some((l) => l.contains(active)) ||
-        (el instanceof HTMLInputElement &&
-          active instanceof HTMLInputElement &&
-          el.type === 'radio' &&
-          active.type === 'radio' &&
-          active.name === el.name) ||
-        (el.matches('[role~="radio"]') &&
-          active.matches('[role~="radio"]') &&
-          radioGroup(el) === radioGroup(active)) ||
+        Array.from((node as HTMLInputElement).labels ?? []).some((l) => l.contains(act)) ||
+        (node instanceof HTMLInputElement &&
+          act instanceof HTMLInputElement &&
+          node.type === 'radio' &&
+          act.type === 'radio' &&
+          act.name === node.name) ||
+        (node.matches('[role~="radio"]') &&
+          act.matches('[role~="radio"]') &&
+          radioGroup(node) === radioGroup(act)) ||
         // A combobox or custom select may move focus into its own popup.
-        [...refs(el, 'aria-controls'), ...refs(el, 'aria-owns')].some((p) => p.contains(active)) ||
-        (el.matches('[role~="combobox"]') && active.closest('[role~="listbox"]') !== null);
+        [...refs(node, 'aria-controls'), ...refs(node, 'aria-owns')].some((p) => p.contains(act)) ||
+        (node.matches('[role~="combobox"]') && act.closest('[role~="listbox"]') !== null);
+      const related = !el || !active || isRelated(el, active);
       const now = location.href.split('#')[0];
       return {
         submitted,
@@ -611,6 +634,8 @@ export function installInputRecorder(): void {
           .map((d) => H.selector(d)),
         hrefChanged: now !== href ? (now ?? null) : null,
         focusMovedTo: onPage && !related && active ? H.selector(active) : null,
+        focusKept: !!el && !!active && !!onPage && isRelated(el, active),
+        gotFocus,
         controlShown: !!el && el.isConnected && H.isVisible(el),
       };
     },
@@ -641,6 +666,10 @@ export function changedContext(
     log.hrefChanged !== null ||
     log.focusMovedTo !== null
   );
+}
+
+function watchFocus(target: string): void {
+  window.__ca11yInputRecorder?.watch(target);
 }
 
 function resetRecorder(): void {
@@ -701,7 +730,8 @@ export type InputProbeResult = InputChangeObservation & {
  * active, its text is not destructive and the arrow keys alone changed nothing; an editable
  * combobox that showed no option is typed into like a text field. Opening the list and showing
  * suggestions are not changes of context: only what follows the change is recorded as one.
- * Returns null when the control could not be changed.
+ * Returns null when the control could not be changed, or when focusing it already moved focus away
+ * or loaded the page (`skipAfterFocus`: SC 3.2.1, not 3.2.2).
  */
 export async function probeInput(
   page: Page,
@@ -762,9 +792,14 @@ export async function probeInput(
       await leave();
     };
     try {
+      await page.evaluate(watchFocus, focusTarget);
       await page.locator(focusTarget).first().focus({ timeout });
-      // What focusing alone does is SC 3.2.1 (engine-keyboard); only the change counts here.
+      // What focusing alone does is SC 3.2.1 (engine-keyboard); only the change counts here. A
+      // control that lost focus (or loaded the page) on focus is skipped: the keys would go
+      // elsewhere and the value never really changes. Other changes focusing made are cleared.
       await page.waitForTimeout(50);
+      const onFocus = await page.evaluate(readRecorder, input.selector).catch(() => null);
+      if (skipAfterFocus(onFocus) !== null) return null;
       await page.evaluate(resetRecorder);
       navigations.length = 0;
       popups.length = 0;

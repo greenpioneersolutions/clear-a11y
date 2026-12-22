@@ -128,6 +128,8 @@ Page title (2.4.2), read once per page:
 
 Titles compared across pages and routes need the whole scan, so `@clear-a11y/runner` runs them when engine-at runs, and its findings name `runner` as their engine ([runner README](../../runner/README.md#page-titles-across-pages-and-routes)): `at/page-title-duplicate` (`needs-review`, different pages that share one title) and `at/page-title-route-unchanged` (`likely`, a single-page app route that keeps the old title). The runner also asks the questions above once per shared title, not once per page.
 
+Navigation order, names and help compared across the pages of a scan (3.2.3, 3.2.4, 3.2.6) also need the whole scan, so the runner runs them when engine-at runs ([runner README](../../runner/README.md#consistency-across-pages)): `at/navigation-order-inconsistent` (`likely`), `at/identification-inconsistent` (`likely`), `at/icon-name-inconsistent` (`needs-review`), `at/repeated-control-unnamed` (`needs-review`) and `at/help-order-inconsistent` (`likely`).
+
 ## Configuration
 
 All options live under `at` in `clear-a11y` config:

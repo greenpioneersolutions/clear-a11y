@@ -173,7 +173,7 @@
             "3.2.4"
           ],
           "selector": "*",
-          "layer": "persona",
+          "layer": "at",
           "description": "3.2.4 Consistent Identification: fail",
           "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
         },
@@ -400,7 +400,7 @@
             "3.2.4"
           ],
           "selector": "*",
-          "layer": "persona",
+          "layer": "at",
           "description": "3.2.4 Consistent Identification: fail",
           "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
         },
@@ -627,7 +627,7 @@
             "3.2.4"
           ],
           "selector": "*",
-          "layer": "persona",
+          "layer": "at",
           "description": "3.2.4 Consistent Identification: fail",
           "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
         },
@@ -864,7 +864,7 @@
             "3.2.4"
           ],
           "selector": "*",
-          "layer": "persona",
+          "layer": "at",
           "description": "3.2.4 Consistent Identification: fail",
           "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
         },

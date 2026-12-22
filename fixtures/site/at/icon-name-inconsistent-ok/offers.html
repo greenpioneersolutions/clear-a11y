@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lakeside Outdoor: offers</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      header, footer { padding: 8px 0; border-bottom: 1px solid #ccc; }
+      header { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+      nav ul { display: flex; flex-wrap: wrap; gap: 16px; padding: 0; margin: 0; list-style: none; }
+      form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      input { font: inherit; max-width: 100%; box-sizing: border-box; }
+      .icon-button { display: inline-flex; padding: 6px; border: 1px solid #1a1a1a; background: #fff; border-radius: 4px; }
+      .basket { display: inline-flex; padding: 6px; color: #1a1a1a; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav aria-label="Main">
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="offers.html">Offers</a></li>
+        </ul>
+      </nav>
+      <form role="search" action="index.html" method="get">
+        <label for="q">Search the shop</label>
+        <input id="q" name="q" type="search" />
+        <button id="search-button" class="icon-button" type="submit"><img src="/_assets/search-icon.svg" alt="Search" width="24" height="24" /></button>
+      </form>
+    </header>
+    <main>
+      <h1>Offers</h1>
+      <p>Tents and stoves at lower prices this week.</p>
+    </main>
+  </body>
+</html>

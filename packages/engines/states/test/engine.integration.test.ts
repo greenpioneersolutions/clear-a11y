@@ -644,7 +644,28 @@ describe('engine-states (integration)', () => {
     expect(inputFindings(findings)).toHaveLength(3);
   });
 
+  it('does not blame a jump made on focus on the input, and still finds the real one (3.2.2, #231)', async () => {
+    const findings = await run('states/context-change-on-input-focus-jump.html');
+    // The Size list hands focus on to Quantity as soon as it gets it (3.2.1, engine-keyboard).
+    expect(
+      findings.some(
+        (f) => f.ruleId === 'states/context-change-on-input' && f.target.selector === '#size',
+      ),
+    ).toBe(false);
+    expect(
+      expectFinding(findings, { ruleId: 'states/context-change-on-input', selector: '#sort' })
+        .evidence.data,
+    ).toMatchObject({ change: 'navigation' });
+    expect(inputFindings(findings)).toHaveLength(1);
+  });
+
+  it('skips a field whose focus handler moves focus away (3.2.1, not 3.2.2)', async () => {
+    const findings = await run('keyboard/context-change-on-focus-moved.html');
+    expect(inputFindings(findings)).toEqual([]);
+  });
+
   it.each([
+    'states/context-change-on-input-focus-jump-ok.html',
     'states/context-change-on-input-frameworks-ok.html',
     'states/context-change-on-input-otp-ok.html',
     'states/context-change-on-input-date-ok.html',

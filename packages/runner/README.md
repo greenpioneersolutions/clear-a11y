@@ -67,6 +67,22 @@ engine-at sees one page, so its 2.4.4 link findings can't say what a link opens 
 
 Findings keep engine-at as their engine, tiers never go up, and only `needs-review` questions are dropped. The benchmark's `applySitePasses` runs it on fixture page sets too, after the bypass pass (so `fixtures/site/at/link-destination/` is scored with the destinations' headings), and the runner integration test covers it on the same set.
 
+## Consistency across pages
+
+3.2.3 Consistent Navigation, 3.2.4 Consistent Identification and 3.2.6 Consistent Help are about the same things appearing the same way on every page, so one page view can't judge them (#119 part A). When engine-at is part of a scan, the runner reads each page once, in the default state of the first viewport (`readConsistencyView`, `PageScanResult.consistencyViews`): every link and button (where it goes, the image it shows when it shows no text, its accessible name, and whether it is in the page's repeated parts: outside `<main>`, or in a header, nav, footer or aside on a page without one), and every navigation landmark's links in order. After the last page, `siteConsistencyPass` (in `collectScan`, after the link-destination pass) compares the pages of each origin:
+
+| Rule                                                                                       | WCAG  | Tier           | Catches                                                                                                                           |
+| ------------------------------------------------------------------------------------------ | ----- | -------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| [`at/navigation-order-inconsistent`](../../docs/rules/at/navigation-order-inconsistent.md) | 3.2.3 | `likely`       | A navigation repeated on several pages (3 or more shared links) lists the links it shares in a different relative order           |
+| [`at/identification-inconsistent`](../../docs/rules/at/identification-inconsistent.md)     | 3.2.4 | `likely`       | A link to the same place in the repeated parts of pages has names with no word in common ("Basket", "Your bag")                   |
+| [`at/icon-name-inconsistent`](../../docs/rules/at/icon-name-inconsistent.md)               | 3.2.4 | `needs-review` | The same icon on icon-only controls named differently, when no shared destination ties them                                       |
+| [`at/repeated-control-unnamed`](../../docs/rules/at/repeated-control-unnamed.md)           | 3.2.4 | `needs-review` | A link or button on several pages with no accessible name on any of them (W3C BAD's image menu)                                   |
+| [`at/help-order-inconsistent`](../../docs/rules/at/help-order-inconsistent.md)             | 3.2.6 | `likely`       | A help, contact, FAQ, chat, phone or email link before the main content on some pages and after it on others, or in another order |
+
+Where pages disagree, they are grouped by what they agree on, the largest group is the reference (on a tie, the group of the earliest page), and findings go on the other pages, naming the reference page. None of them is ever a `violation`: whether two controls do the same thing, and whether a change was the user's choice, needs a person. Findings name `runner` as their engine. A scan of one page compares nothing.
+
+The benchmark runs the pass on fixture page sets (`applySitePasses`), and on the external sources whose folders are one site (`SITE_SOURCES`: W3C BAD's `before/` and `after/` pages, with `applyConsistencyPass`; ACT and GOV.UK folders hold unrelated pages).
+
 ## Repo scans
 
 `scanRepo({ path, config, repo })` scans a source repo: static lint from `@clear-a11y/repo`, then the runtime layer. With a built Storybook (or `repo.storybookUrl` on localhost) every story's `iframe.html?id=<id>&viewMode=story` goes through the same pipeline (the scanner waits for `#storybook-root` to render via the `prepare` hook); with `repo.boot: true` the dev server is started, crawled same-origin and always stopped. Runtime findings are mapped to source (attributes and React debug info read from the live page, then literal search, then the story file) and merged with the static ones into one `ScanResult`. `result.runtime` says what ran. See [docs/repo-scanning.md](../../docs/repo-scanning.md).
