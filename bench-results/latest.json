@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-22T06:39:43.539Z",
-  "pages": 799,
-  "correctPatternPages": 422,
-  "expectedIssues": 596,
-  "matchedIssues": 583,
-  "recall": 0.978,
+  "generatedAt": "2026-12-22T09:31:43.092Z",
+  "pages": 813,
+  "correctPatternPages": 433,
+  "expectedIssues": 607,
+  "matchedIssues": 595,
+  "recall": 0.98,
   "violation": {
     "total": 180,
     "truePositive": 180,
@@ -12,11 +12,11 @@
     "precision": 1
   },
   "findings": {
-    "total": 745,
+    "total": 741,
     "byTier": {
       "violation": 180,
       "likely": 349,
-      "needs-review": 216
+      "needs-review": 212
     }
   },
   "precisionByTier": {
@@ -29,17 +29,17 @@
     },
     "likely": {
       "total": 349,
-      "matched": 342,
-      "unmatched": 7,
+      "matched": 349,
+      "unmatched": 0,
       "onCorrectPatternPages": 0,
-      "precision": 0.98
+      "precision": 1
     },
     "needs-review": {
-      "total": 216,
-      "matched": 207,
-      "unmatched": 9,
+      "total": 212,
+      "matched": 209,
+      "unmatched": 3,
       "onCorrectPatternPages": 0,
-      "precision": 0.958
+      "precision": 0.986
     }
   },
   "precisionBySc": {
@@ -107,8 +107,8 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 17,
-        "matched": 17,
+        "total": 16,
+        "matched": 16,
         "precision": 1
       }
     },
@@ -119,8 +119,8 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 14,
-        "matched": 14,
+        "total": 15,
+        "matched": 15,
         "precision": 1
       }
     },
@@ -208,9 +208,9 @@
         "precision": 1
       },
       "likely": {
-        "total": 11,
+        "total": 4,
         "matched": 4,
-        "precision": 0.364
+        "precision": 1
       },
       "needs-review": {
         "total": 4,
@@ -251,14 +251,9 @@
     },
     "1.4.11": {
       "likely": {
-        "total": 13,
-        "matched": 13,
+        "total": 17,
+        "matched": 17,
         "precision": 1
-      },
-      "needs-review": {
-        "total": 2,
-        "matched": 1,
-        "precision": 0.5
       }
     },
     "1.4.12": {
@@ -393,13 +388,13 @@
     },
     "2.4.3": {
       "likely": {
-        "total": 22,
-        "matched": 22,
+        "total": 25,
+        "matched": 25,
         "precision": 1
       },
       "needs-review": {
-        "total": 3,
-        "matched": 3,
+        "total": 4,
+        "matched": 4,
         "precision": 1
       }
     },
@@ -415,8 +410,15 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 4,
-        "matched": 4,
+        "total": 6,
+        "matched": 6,
+        "precision": 1
+      }
+    },
+    "2.4.5": {
+      "needs-review": {
+        "total": 2,
+        "matched": 2,
         "precision": 1
       }
     },
@@ -427,9 +429,9 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 20,
+        "total": 15,
         "matched": 15,
-        "precision": 0.75
+        "precision": 1
       }
     },
     "2.4.7": {
@@ -444,9 +446,9 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 5,
-        "matched": 4,
-        "precision": 0.8
+        "total": 3,
+        "matched": 3,
+        "precision": 1
       }
     },
     "2.4.11": {
@@ -513,8 +515,8 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 3,
-        "matched": 3,
+        "total": 1,
+        "matched": 1,
         "precision": 1
       }
     },
@@ -664,23 +666,23 @@
     }
   },
   "questionsPerPage": {
-    "pages": 799,
-    "pagesWithQuestions": 141,
-    "questions": 216,
-    "mean": 0.27,
+    "pages": 813,
+    "pagesWithQuestions": 142,
+    "questions": 212,
+    "mean": 0.261,
     "max": 8,
     "maxPage": "at/image-of-text.html"
   },
   "instanceRecall": {
-    "expected": 596,
-    "matched": 583,
-    "recall": 0.978,
+    "expected": 607,
+    "matched": 595,
+    "recall": 0.98,
     "pageLevel": 0
   },
   "issueTypeRecall": {
-    "expected": 422,
-    "matched": 414,
-    "recall": 0.981
+    "expected": 426,
+    "matched": 419,
+    "recall": 0.984
   },
   "recallByKind": {
     "1.3.5": {
@@ -780,8 +782,8 @@
       "recall": 0.905
     },
     "1.3.2": {
-      "expected": 19,
-      "matched": 19,
+      "expected": 20,
+      "matched": 20,
       "recall": 1
     },
     "1.3.3": {
@@ -835,8 +837,8 @@
       "recall": 0.957
     },
     "1.4.11": {
-      "expected": 12,
-      "matched": 12,
+      "expected": 15,
+      "matched": 15,
       "recall": 1
     },
     "1.4.12": {
@@ -890,19 +892,19 @@
       "recall": 1
     },
     "2.4.3": {
-      "expected": 23,
-      "matched": 23,
+      "expected": 27,
+      "matched": 27,
       "recall": 1
     },
     "2.4.4": {
-      "expected": 17,
-      "matched": 16,
-      "recall": 0.941
+      "expected": 19,
+      "matched": 18,
+      "recall": 0.947
     },
     "2.4.5": {
-      "expected": 1,
-      "matched": 0,
-      "recall": 0
+      "expected": 2,
+      "matched": 2,
+      "recall": 1
     },
     "2.4.6": {
       "expected": 20,
@@ -910,8 +912,8 @@
       "recall": 0.9
     },
     "2.4.7": {
-      "expected": 16,
-      "matched": 16,
+      "expected": 15,
+      "matched": 15,
       "recall": 1
     },
     "2.4.11": {
@@ -1032,23 +1034,23 @@
       "recall": 0.526
     },
     "at": {
-      "expected": 225,
-      "matched": 225,
+      "expected": 230,
+      "matched": 230,
       "recall": 1
     },
     "keyboard": {
-      "expected": 91,
-      "matched": 91,
+      "expected": 94,
+      "matched": 94,
       "recall": 1
     },
     "persona": {
-      "expected": 7,
+      "expected": 6,
       "matched": 4,
-      "recall": 0.571
+      "recall": 0.667
     },
     "states": {
-      "expected": 61,
-      "matched": 61,
+      "expected": 65,
+      "matched": 65,
       "recall": 1
     },
     "static": {
@@ -1073,12 +1075,12 @@
     }
   },
   "foundBy": {
-    "at": 225,
-    "keyboard": 95,
+    "at": 228,
+    "keyboard": 98,
     "persona": 4,
-    "runner": 12,
-    "states": 66,
-    "static": 75,
+    "runner": 14,
+    "states": 70,
+    "static": 74,
     "visual": 85,
     "voice": 29,
     "widgets": 49
@@ -2207,8 +2209,7 @@
       "layer": "at",
       "description": "A one-cell table uses a <th> as a banner (F46).",
       "rules": [
-        "at/layout-table-header-markup",
-        "static/th-has-data-cells"
+        "at/layout-table-header-markup"
       ]
     },
     {
@@ -2308,6 +2309,18 @@
       ]
     },
     {
+      "page": "at/link-destination/index.html",
+      "id": "at/link-destination/index#2",
+      "wcag": [
+        "2.4.5"
+      ],
+      "layer": "at",
+      "description": "The three office pages link to each other (the offices page lists both offices, each office page links back), but they share no navigation block, have no search and link to no site map: following these links is the only way to find a page. Scanned as a set, the runner asks whether each page can be found another way.",
+      "rules": [
+        "at/multiple-ways-missing"
+      ]
+    },
+    {
       "page": "at/link-purpose-unclear.html",
       "id": "at/link-purpose-unclear#1",
       "wcag": [
@@ -2392,6 +2405,30 @@
       ]
     },
     {
+      "page": "at/link-same-name-different-destination.html",
+      "id": "at/link-same-name-different-destination#3",
+      "wcag": [
+        "2.4.4"
+      ],
+      "layer": "at",
+      "description": "Two \"Write to us\" links in one sentence, with only \"or\" between them, open one page with different parameters.",
+      "rules": [
+        "at/link-same-name-different-destination"
+      ]
+    },
+    {
+      "page": "at/link-same-name-different-destination.html",
+      "id": "at/link-same-name-different-destination#4",
+      "wcag": [
+        "2.4.4"
+      ],
+      "layer": "at",
+      "description": "Two \"Office brochure\" links side by side in one paragraph, with no words between them, go to different places.",
+      "rules": [
+        "at/link-same-name-different-destination"
+      ]
+    },
+    {
       "page": "at/link-text-generic.html",
       "id": "at/link-text-generic#1",
       "wcag": [
@@ -2461,6 +2498,18 @@
       "description": "The same time-limit notice is content shown on focus that hides itself while focus stays on the field, so it also fails the persistent requirement of 1.4.13.",
       "rules": [
         "visual/hover-content-not-persistent"
+      ]
+    },
+    {
+      "page": "at/mixed-direction-number.html",
+      "id": "at/mixed-direction-number#1",
+      "wcag": [
+        "1.3.2"
+      ],
+      "layer": "at",
+      "description": "A Hebrew price (\"4500 ₪ לחודש\", 4500 shekels a month) with lang=\"he\" but no dir on a left-to-right page: the number follows the English before it and is drawn on the left of the Hebrew, so read from right to left the price comes last instead of first (H56).",
+      "rules": [
+        "at/mixed-direction-text"
       ]
     },
     {
@@ -3827,13 +3876,12 @@
       "page": "keyboard/focus-low-contrast.html",
       "id": "keyboard/focus-low-contrast#1",
       "wcag": [
-        "2.4.7",
         "1.4.11"
       ],
       "layer": "keyboard",
       "description": "The focus indicator is a 1px light-gray outline on white (about 1.4:1); keyboard users can barely see where focus is.",
       "rules": [
-        "keyboard/focus-not-visible"
+        "keyboard/focus-indicator-contrast"
       ]
     },
     {
@@ -4032,6 +4080,42 @@
       "description": "The Order for collection button removes its own focus on the next tick after receiving it (F55).",
       "rules": [
         "keyboard/focus-removed"
+      ]
+    },
+    {
+      "page": "keyboard/focus-ring-contrast.html",
+      "id": "keyboard/focus-ring-contrast#1",
+      "wcag": [
+        "1.4.11"
+      ],
+      "layer": "keyboard",
+      "description": "The buttons' focus ring is light gray on a white page and white buttons (about 1.6:1), so people with low vision may not see which button has focus.",
+      "rules": [
+        "keyboard/focus-indicator-contrast"
+      ]
+    },
+    {
+      "page": "keyboard/focus-ring-contrast.html",
+      "id": "keyboard/focus-ring-contrast#2",
+      "wcag": [
+        "1.4.11"
+      ],
+      "layer": "keyboard",
+      "description": "The links in the dark band get a dark-gray focus ring (about 1.6:1 against the band).",
+      "rules": [
+        "keyboard/focus-indicator-contrast"
+      ]
+    },
+    {
+      "page": "keyboard/focus-ring-contrast.html",
+      "id": "keyboard/focus-ring-contrast#3",
+      "wcag": [
+        "1.4.11"
+      ],
+      "layer": "keyboard",
+      "description": "Focus turns the field's dark border light gray (about 1.6:1 against the white field and page), so the focused field's outline is faint.",
+      "rules": [
+        "keyboard/focus-indicator-contrast"
       ]
     },
     {
@@ -5275,6 +5359,54 @@
       "rules": [
         "states/expanded-state-mismatch",
         "widgets/disclosure-keyboard"
+      ]
+    },
+    {
+      "page": "states/focus-lost-after-change.html",
+      "id": "states/focus-lost-after-change#1",
+      "wcag": [
+        "2.4.3"
+      ],
+      "layer": "states",
+      "description": "\"Dismiss notice\" removes the notice and itself, and keyboard focus falls back to the page body.",
+      "rules": [
+        "states/focus-lost-after-change"
+      ]
+    },
+    {
+      "page": "states/focus-lost-after-change.html",
+      "id": "states/focus-lost-after-change#2",
+      "wcag": [
+        "2.4.3"
+      ],
+      "layer": "states",
+      "description": "\"Open tasks only\" rebuilds the task section, toolbar included, so the pressed button is replaced and keyboard focus falls back to the page body.",
+      "rules": [
+        "states/focus-lost-after-change"
+      ]
+    },
+    {
+      "page": "states/focus-lost-after-change.html",
+      "id": "states/focus-lost-after-change#3",
+      "wcag": [
+        "2.4.3"
+      ],
+      "layer": "states",
+      "description": "\"Load more tasks\" adds the next tasks and removes itself without moving focus to them; focus falls back to the page body.",
+      "rules": [
+        "states/focus-lost-after-change"
+      ]
+    },
+    {
+      "page": "states/focus-lost-after-change.html",
+      "id": "states/focus-lost-after-change#4",
+      "wcag": [
+        "2.4.3"
+      ],
+      "layer": "states",
+      "description": "\"Archived tasks\" changes the address to #archive and replaces the view without moving focus to it (a client-side route change: needs review).",
+      "rules": [
+        "states/focus-lost-after-change"
       ]
     },
     {
@@ -7485,6 +7617,18 @@
       ]
     },
     {
+      "page": "wcag/2-4-5-multiple-ways/index.html",
+      "id": "wcag/2-4-5-multiple-ways/index#1",
+      "wcag": [
+        "2.4.5"
+      ],
+      "layer": "at",
+      "description": "The help pages (home, delivery, returns) can only be reached by following \"Next\" links in sequence; there is no navigation, search or site map, so there is only one way to find a page.",
+      "rules": [
+        "at/multiple-ways-missing"
+      ]
+    },
+    {
       "page": "wcag/2-4-6-headings-labels.html",
       "id": "wcag/2-4-6-headings-labels#1",
       "wcag": [
@@ -8335,15 +8479,6 @@
       "description": "The sale animation flashes a large red and white area about six times per second, above the general and red flash thresholds."
     },
     {
-      "page": "wcag/2-4-5-multiple-ways/index.html",
-      "id": "wcag/2-4-5-multiple-ways/index#1",
-      "wcag": [
-        "2.4.5"
-      ],
-      "layer": "persona",
-      "description": "The help pages (home, delivery, returns) can only be reached by following \"Next\" links in sequence; there is no navigation, search or site map, so there is only one way to find a page."
-    },
-    {
       "page": "wcag/3-3-4-error-prevention/checkout.html",
       "id": "wcag/3-3-4-error-prevention/checkout#1",
       "wcag": [
@@ -8365,17 +8500,6 @@
   "falsePositives": [],
   "unmatchedFindings": [
     {
-      "page": "at/icon-name-inconsistent/offers.html",
-      "ruleId": "voice/no-visible-label",
-      "selector": "#search-button",
-      "tier": "needs-review",
-      "wcag": [
-        "2.4.6"
-      ],
-      "state": "default",
-      "message": "This button shows only an icon. Its name is \"Find\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 2 of 4."
-    },
-    {
       "page": "states/modal-focus.html",
       "ruleId": "keyboard/escape-does-not-close",
       "selector": "#settings-dialog",
@@ -8385,139 +8509,6 @@
       ],
       "state": "dialog:open#settings-dialog",
       "message": "Pressing Escape inside this dialog does not close it. Keyboard-only and switch users can Tab to its close button (`#close-settings`), which closes it, but many expect Escape to work too."
-    },
-    {
-      "page": "visual/target-size-carousel-dots.html",
-      "ruleId": "keyboard/focus-not-visible",
-      "selector": "#dot-1",
-      "tier": "needs-review",
-      "wcag": [
-        "2.4.7",
-        "1.4.11"
-      ],
-      "state": "default",
-      "message": "The focus indicator on \"Show trip 1\" is very small or faint (0 pixels with 3:1 contrast change, largest change 2.13:1). Sighted keyboard-only and switch users and people with low vision may not see where focus is. 3 more controls with the same focus style look the same: \"Show trip 2\", \"Show trip 3\", \"Show trip 4\"."
-    },
-    {
-      "page": "visual/target-size-carousel-dots.html",
-      "ruleId": "voice/no-visible-label",
-      "selector": "#dot-1",
-      "tier": "needs-review",
-      "wcag": [
-        "2.4.6"
-      ],
-      "state": "default",
-      "message": "This button shows only an icon. Its name is \"Show trip 1\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 1 of 4."
-    },
-    {
-      "page": "visual/target-size-carousel-dots.html",
-      "ruleId": "voice/no-visible-label",
-      "selector": "#dot-2",
-      "tier": "needs-review",
-      "wcag": [
-        "2.4.6"
-      ],
-      "state": "default",
-      "message": "This button shows only an icon. Its name is \"Show trip 2\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 2 of 4."
-    },
-    {
-      "page": "visual/target-size-carousel-dots.html",
-      "ruleId": "voice/no-visible-label",
-      "selector": "#dot-3",
-      "tier": "needs-review",
-      "wcag": [
-        "2.4.6"
-      ],
-      "state": "default",
-      "message": "This button shows only an icon. Its name is \"Show trip 3\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 3 of 4."
-    },
-    {
-      "page": "visual/target-size-carousel-dots.html",
-      "ruleId": "voice/no-visible-label",
-      "selector": "#dot-4",
-      "tier": "needs-review",
-      "wcag": [
-        "2.4.6"
-      ],
-      "state": "default",
-      "message": "This button shows only an icon. Its name is \"Show trip 4\", but a voice control user can only see the icon, so they have to guess what to say, or say \"show numbers\" and pick number 4 of 4."
-    },
-    {
-      "page": "visual/target-size-custom-checkbox.html",
-      "ruleId": "visual/text-overlap",
-      "selector": "#pick-1",
-      "tier": "likely",
-      "wcag": [
-        "1.4.4"
-      ],
-      "state": "default",
-      "message": "Text in #pick-1 overlaps the text in #pick-2 when text is enlarged to 200%, so parts of it can't be read."
-    },
-    {
-      "page": "visual/target-size-custom-checkbox.html",
-      "ruleId": "visual/text-overlap",
-      "selector": "#pick-2",
-      "tier": "likely",
-      "wcag": [
-        "1.4.4"
-      ],
-      "state": "default",
-      "message": "Text in #pick-2 overlaps the text in #pick-3 when text is enlarged to 200%, so parts of it can't be read."
-    },
-    {
-      "page": "visual/target-size-sort-icons.html",
-      "ruleId": "visual/text-overlap",
-      "selector": "#sort-date-down",
-      "tier": "likely",
-      "wcag": [
-        "1.4.4"
-      ],
-      "state": "default",
-      "message": "Text in #sort-date-down overlaps the control #sort-date-up when text is enlarged to 200%, so parts of it can't be read."
-    },
-    {
-      "page": "visual/target-size-star-rating.html",
-      "ruleId": "visual/text-overlap",
-      "selector": "#star-1 > span:nth-of-type(1)",
-      "tier": "likely",
-      "wcag": [
-        "1.4.4"
-      ],
-      "state": "default",
-      "message": "Text in #star-1 > span:nth-of-type(1) overlaps the text in #star-2 > span:nth-of-type(1) when text is enlarged to 200%, so parts of it can't be read."
-    },
-    {
-      "page": "visual/target-size-star-rating.html",
-      "ruleId": "visual/text-overlap",
-      "selector": "#star-2 > span:nth-of-type(1)",
-      "tier": "likely",
-      "wcag": [
-        "1.4.4"
-      ],
-      "state": "default",
-      "message": "Text in #star-2 > span:nth-of-type(1) overlaps the text in #star-3 > span:nth-of-type(1) when text is enlarged to 200%, so parts of it can't be read."
-    },
-    {
-      "page": "visual/target-size-star-rating.html",
-      "ruleId": "visual/text-overlap",
-      "selector": "#star-3 > span:nth-of-type(1)",
-      "tier": "likely",
-      "wcag": [
-        "1.4.4"
-      ],
-      "state": "default",
-      "message": "Text in #star-3 > span:nth-of-type(1) overlaps the text in #star-4 > span:nth-of-type(1) when text is enlarged to 200%, so parts of it can't be read."
-    },
-    {
-      "page": "visual/target-size-star-rating.html",
-      "ruleId": "visual/text-overlap",
-      "selector": "#star-4 > span:nth-of-type(1)",
-      "tier": "likely",
-      "wcag": [
-        "1.4.4"
-      ],
-      "state": "default",
-      "message": "Text in #star-4 > span:nth-of-type(1) overlaps the text in #star-5 > span:nth-of-type(1) when text is enlarged to 200%, so parts of it can't be read."
     },
     {
       "page": "widgets/dialog-initial-focus.html",
@@ -8545,16 +8536,16 @@
   "correctPatternNoise": [],
   "correctPatternPagesWithNoise": 0,
   "gaps": {
-    "scans": 799,
-    "scansPartial": 17,
-    "pageViews": 1096,
-    "pageViewsWithGap": 17,
-    "pageViewsPartial": 17,
+    "scans": 813,
+    "scansPartial": 18,
+    "pageViews": 1119,
+    "pageViewsWithGap": 18,
+    "pageViewsPartial": 18,
     "partialByReason": {
-      "incomplete": 17
+      "incomplete": 18
     },
     "partialByEngine": {
-      "engine-keyboard": 11,
+      "engine-keyboard": 12,
       "engine-at": 6
     },
     "pageViewsPartialRuleOnly": 6,
@@ -8562,7 +8553,7 @@
       {
         "engine": "engine-keyboard",
         "reason": "incomplete",
-        "pageViews": 11,
+        "pageViews": 12,
         "views": [
           {
             "page": "keyboard/keyboard-trap-advised-exit-broken.html",
@@ -8618,6 +8609,11 @@
             "page": "keyboard/overlay-focus-not-contained-ok.html",
             "state": "disclosure:open#promo",
             "viewport": "desktop"
+          },
+          {
+            "page": "static/aria-hidden-focus-sentinel-ok.html",
+            "state": "default",
+            "viewport": "desktop"
           }
         ]
       },
@@ -8662,11 +8658,11 @@
     ]
   },
   "repo": {
-    "repos": 8,
-    "files": 150,
+    "repos": 9,
+    "files": 154,
     "stories": 8,
-    "expectedIssues": 75,
-    "matchedIssues": 75,
+    "expectedIssues": 82,
+    "matchedIssues": 82,
     "recall": 1,
     "violation": {
       "total": 13,
@@ -8675,10 +8671,10 @@
       "precision": 1
     },
     "findings": {
-      "total": 83,
+      "total": 90,
       "byTier": {
         "violation": 13,
-        "likely": 37,
+        "likely": 44,
         "needs-review": 33
       }
     },
@@ -8694,8 +8690,8 @@
         "recall": 1
       },
       "1.3.5": {
-        "expected": 2,
-        "matched": 2,
+        "expected": 9,
+        "matched": 9,
         "recall": 1
       },
       "1.4.3": {
@@ -8760,6 +8756,11 @@
         "matched": 9,
         "recall": 1
       },
+      "forms-sample": {
+        "expected": 7,
+        "matched": 7,
+        "recall": 1
+      },
       "i18n-sample": {
         "expected": 13,
         "matched": 13,
@@ -8798,8 +8799,8 @@
         "recall": 1
       },
       "repo": {
-        "expected": 69,
-        "matched": 69,
+        "expected": 76,
+        "matched": 76,
         "recall": 1
       },
       "static": {
@@ -8820,6 +8821,10 @@
       {
         "repo": "context-images-sample",
         "message": "repo:/home/runner/work/clear-a11y/clear-a11y/fixtures/repos/context-images-sample: Angular templates were not linted: the Angular template rules must be loaded from the repo's own node_modules, which runs code from the repo. Set repo.trustRepoPlugins to true in your config (or pass --trust-repo-plugins) for repos you trust."
+      },
+      {
+        "repo": "forms-sample",
+        "message": "repo:/home/runner/work/clear-a11y/clear-a11y/fixtures/repos/forms-sample: Angular templates were not linted: the Angular template rules must be loaded from the repo's own node_modules, which runs code from the repo. Set repo.trustRepoPlugins to true in your config (or pass --trust-repo-plugins) for repos you trust."
       },
       {
         "repo": "i18n-sample",
