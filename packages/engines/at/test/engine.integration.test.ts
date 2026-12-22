@@ -358,9 +358,21 @@ describe('engine-at (integration)', () => {
         ruleId: 'at/link-same-name-different-destination',
         selector: '#prices-ghent',
       });
+      // One sentence, one page with two parameters (ACT fd3a94 Failed 1).
+      const write = expectFinding(findings, {
+        ruleId: 'at/link-same-name-different-destination',
+        selector: '#write-ghent',
+      });
+      expect(write.evidence.data?.['sharedParagraph']).toBe('same-page');
+      // Side by side in one paragraph (ACT fd3a94 Failed 7 and 8).
+      const brochure = expectFinding(findings, {
+        ruleId: 'at/link-same-name-different-destination',
+        selector: '#brochure-ghent',
+      });
+      expect(brochure.evidence.data?.['sharedParagraph']).toBe('side-by-side');
       expect(
         findings.filter((f) => f.ruleId === 'at/link-same-name-different-destination'),
-      ).toHaveLength(2);
+      ).toHaveLength(4);
       expect(await scan('at/link-same-name-different-destination-ok.html')).toEqual([]);
     });
 
