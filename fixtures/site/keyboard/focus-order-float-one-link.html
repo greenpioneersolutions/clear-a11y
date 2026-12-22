@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop: one link floated out of order</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      .links { overflow: hidden; }
+      .links a { margin: 0 8px; }
+      .delivery { float: left; }
+      .returns { float: right; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Help</h1>
+      <p>Answers to the questions we are asked most.</p>
+      <!-- Seeded barrier (2.4.3): "Delivery" floats left and "Returns" floats right, but
+           "Contact us" has no float and sits next to "Delivery" on the left. Tab goes Delivery,
+           Returns at the far right, then back left to Contact us. Only one of the two links on
+           the backward move is floated, so this is not two independent links swapped by float
+           (focus-order-float-links-ok.html): the order on screen and the Tab order disagree.
+           Same shape as the GDS "focus order in wrong order" page. -->
+      <nav class="links" aria-label="Help topics">
+        <a id="delivery" class="delivery" href="#delivery-help">Delivery</a>
+        <a id="returns" class="returns" href="#returns-help">Returns</a>
+        <a id="contact" href="#contact-help">Contact us</a>
+      </nav>
+    </main>
+  </body>
+</html>
