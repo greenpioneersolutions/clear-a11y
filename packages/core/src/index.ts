@@ -20,3 +20,4 @@ export * from './instruction-text.js';
 export * from './color-family.js';
 export * from './color-contrast.js';
 export * from './instance-key.js';
+export * from './link-phrases.js';

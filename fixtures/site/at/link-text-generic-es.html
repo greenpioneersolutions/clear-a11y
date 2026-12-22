@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Noticias: varios enlaces «Leer más» sin contexto</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; max-width: 40rem; margin: 0 auto; padding: 0 16px; }
+      a { color: #1a4f8b; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Seeded barrier (2.4.4, the Spanish list picked by lang="es"): a lone "Más información"
+           link before any heading, alone in its paragraph, so nothing around it says what it
+           opens (ACT 5effbb Failed 1). -->
+      <p><a id="promo-info" href="#rebajas">Más información</a></p>
+    </header>
+    <main>
+      <h1>Últimas noticias</h1>
+      <!-- Seeded barrier (2.4.4): three "Leer más" links go to different stories. Each sits alone
+           in its list item under the same heading, so neither the link nor its context says which
+           story it opens. -->
+      <ul>
+        <li><a id="noticia-1" href="#oficina">Leer más</a></li>
+        <li><a id="noticia-2" href="#premio">Leer más</a></li>
+        <li><a id="noticia-3" href="#empleo">Leer más</a></li>
+      </ul>
+      <h2 id="oficina">Abrimos una nueva oficina</h2>
+      <p>
+        Nuestro equipo de Valencia se ha mudado a un espacio más grande junto al puerto, con salas
+        de reuniones nuevas y una cocina para todos.
+      </p>
+      <h2 id="premio">Ganamos un premio de diseño</h2>
+      <p>
+        El jurado reconoció este año el nuevo proceso de compra de la tienda, que ahora tiene menos
+        pasos y explica mejor cada error.
+      </p>
+      <h2 id="empleo">Buscamos personas para el equipo</h2>
+      <p>
+        Tenemos tres puestos abiertos en desarrollo y uno en atención al cliente. Puedes enviarnos
+        tu candidatura hasta finales de mes.
+      </p>
+      <h2 id="rebajas">Rebajas de invierno</h2>
+      <p>Todos los productos de la tienda tienen un veinte por ciento de descuento hasta el domingo.</p>
+    </main>
+  </body>
+</html>

@@ -14,6 +14,8 @@ tier: likely
 
 A link whose purpose can't be determined from its text together with its context: generic text ("Click here", "More"), URL text, one- or two-character text, or the same text as a link to a different place.
 
+Generic text is the shared phrase list the runtime rules use (`@clear-a11y/core`, picked by the link's `lang`: English, plus Spanish, French or German on a page in that language), plus "View", "Download" and "Start", which are vague often enough to be worth asking a model about.
+
 **Sent to the model:** the link text, its accessible description, the text of the enclosing paragraph or list item, the nearest heading and the destination path (no host or query string).
 
 Generic link text with no context is caught without AI by [`at/link-text-generic`](../at/link-text-generic.md) (the same generic text for different places) and [`at/link-purpose-unclear`](../at/link-purpose-unclear.md) (a lone generic link, or a name with no letters, with no context); the same specific name for different places is asked about by [`at/link-same-name-different-destination`](../at/link-same-name-different-destination.md).

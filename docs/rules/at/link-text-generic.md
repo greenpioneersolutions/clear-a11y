@@ -14,6 +14,8 @@ tier: likely
 
 Two or more links with the same generic name ("Click here", "Read more", "More", "Here", "Learn more", "Details"...) that go to different places, when nothing in their programmatically determined context tells them apart.
 
+The generic phrases come from one shared list in `@clear-a11y/core` (`GENERIC_LINK_PHRASES`), with English, Spanish, French and German phrases ("Leer más", "En savoir plus", "Weiterlesen"). The engine picks the list by the link's language: the `lang` of the nearest element that has one, usually `<html lang>`. A page in Spanish, French or German is checked with its own list plus the English one. A page with no `lang`, or in another language, is checked with the English list only, because a phrase that is generic in one language can be an ordinary word in another (German "hier" is French for "yesterday"). Accents don't matter: "Leer mas" counts as "Leer más".
+
 The engine groups generic links by their accessible name plus their programmatically determined context:
 
 - the rest of the text in the same paragraph, list item or table cell (all of the list item, when the link's paragraph sits inside one);
@@ -64,3 +66,4 @@ Make the link text say where it goes, or give each link distinguishing context:
 
 - Barrier: [`fixtures/site/at/link-text-generic.html`](../../../fixtures/site/at/link-text-generic.html) and [`fixtures/site/ai/link-purpose.html`](../../../fixtures/site/ai/link-purpose.html)
 - Correct pattern: [`fixtures/site/at/link-text-generic-ok.html`](../../../fixtures/site/at/link-text-generic-ok.html)
+- Spanish and French: [`fixtures/site/at/link-text-generic-es.html`](../../../fixtures/site/at/link-text-generic-es.html) ("Leer más") and [`fixtures/site/at/link-text-generic-fr.html`](../../../fixtures/site/at/link-text-generic-fr.html) ("En savoir plus"), with their correct patterns [`link-text-generic-es-ok.html`](../../../fixtures/site/at/link-text-generic-es-ok.html) and [`link-text-generic-fr-ok.html`](../../../fixtures/site/at/link-text-generic-fr-ok.html)

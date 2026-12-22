@@ -74,6 +74,22 @@ describe('at/link-purpose-unclear', () => {
     it('leaves specific link text alone', () => {
       expect(judgeLinkPurpose(link('Workshop report'))).toBeNull();
     });
+
+    it('reads the phrase list for the link language', () => {
+      expect(judgeLinkPurpose(link('Leer más', { lang: 'es' }))?.reason).toBe('generic-alone');
+      expect(judgeLinkPurpose(link('En savoir plus', { lang: 'fr' }))?.reason).toBe(
+        'generic-alone',
+      );
+      expect(judgeLinkPurpose(link('Hier klicken', { lang: 'de-DE' }))?.reason).toBe(
+        'generic-alone',
+      );
+      // French "Hier" means "yesterday": not generic in French.
+      expect(judgeLinkPurpose(link('Hier', { lang: 'fr' }))).toBeNull();
+      expect(judgeLinkPurpose(link('Leer más'))).toBeNull();
+      expect(
+        judgeLinkPurpose(link('En savoir plus', { lang: 'fr', heading: 'Horaires' })),
+      ).toBeNull();
+    });
   });
 
   describe('words that would explain the link, hidden from everyone', () => {

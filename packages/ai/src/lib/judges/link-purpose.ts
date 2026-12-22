@@ -1,43 +1,36 @@
+import {
+  GENERIC_LINK_PHRASES,
+  isGenericLinkText as isSharedGenericLinkText,
+  linkPhraseKey,
+  normalizeLinkText,
+} from '@clear-a11y/core';
 import { ensureToolkit } from './page-toolkit.js';
 import { callOnce, cappedIfFull, isDefaultState, quote, takeUpTo, type Judge } from './types.js';
 
 /** Most links one page read returns, in page order. */
 export const MAX_LINKS_READ = 500;
 
-/** Link texts that say nothing about the destination on their own. */
-export const GENERIC_LINK_TEXT = new Set([
-  'click here',
-  'click',
-  'here',
-  'read more',
-  'more',
-  'learn more',
-  'more info',
-  'more information',
-  'details',
-  'link',
-  'this link',
-  'continue',
-  'go',
-  'this',
-  'info',
-  'see more',
-  'view more',
-  'find out more',
-  'view',
-  'download',
-  'start',
+/**
+ * Words the judge also asks about, on top of the shared generic phrases in `@clear-a11y/core`:
+ * they are vague often enough to be worth a model's look ("View", "Download", "Start"), but too
+ * often clear from what sits next to them for the deterministic rules in engine-at.
+ */
+const EXTRA_CANDIDATE_TEXT: readonly string[] = ['view', 'download', 'start'];
+
+/** The English link texts the judge treats as generic: the shared list plus its extra words. */
+export const GENERIC_LINK_TEXT: ReadonlySet<string> = new Set([
+  ...(GENERIC_LINK_PHRASES['en'] ?? []).map(normalizeLinkText),
+  ...EXTRA_CANDIDATE_TEXT,
 ]);
 
-export const normalizeLinkText = (s: string): string =>
-  s
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
+export { normalizeLinkText };
 
-export function isGenericLinkText(text: string): boolean {
-  const n = normalizeLinkText(text);
-  return n === '' ? false : GENERIC_LINK_TEXT.has(n);
+/**
+ * True for generic link text in the link's language (the shared phrases in `@clear-a11y/core`,
+ * that language's plus English), or one of the judge's extra words.
+ */
+export function isGenericLinkText(text: string, lang?: string): boolean {
+  return isSharedGenericLinkText(text, lang) || EXTRA_CANDIDATE_TEXT.includes(linkPhraseKey(text));
 }
 
 const looksLikeUrl = (s: string) => /^(https?:\/\/|www\.)\S+$/i.test(s.trim());
@@ -45,6 +38,8 @@ const looksLikeUrl = (s: string) => /^(https?:\/\/|www\.)\S+$/i.test(s.trim());
 export interface RawLink {
   selector: string;
   text: string;
+  /** The `lang` of the nearest element that has one; picks the generic phrase list. */
+  lang?: string;
   href: string;
   context: string;
   heading: string;
@@ -69,7 +64,7 @@ export function pickLinkCandidates(links: readonly RawLink[], limit: number, cap
       const key = normalizeLinkText(l.text);
       const sameTextOtherHrefs = Math.max(0, (hrefsByText.get(key)?.size ?? 1) - 1);
       const score =
-        (isGenericLinkText(l.text) ? 4 : 0) +
+        (isGenericLinkText(l.text, l.lang) ? 4 : 0) +
         (looksLikeUrl(l.text) ? 2 : 0) +
         (key.length > 0 && key.length <= 2 ? 2 : 0) +
         (sameTextOtherHrefs > 0 ? 3 : 0);
@@ -113,6 +108,7 @@ export const linkPurposeJudge: Judge = {
         .map((el) => ({
           selector: h.selector(el),
           text: t.name(el),
+          lang: t.clean(el.closest('[lang]')?.getAttribute('lang'), 35),
           href: (el as HTMLAnchorElement).href ?? el.getAttribute('href') ?? '',
           context: t.block(el),
           heading: t.headingBefore(el),

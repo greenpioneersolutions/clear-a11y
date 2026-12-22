@@ -1,11 +1,12 @@
 import type { Rule } from 'eslint';
-import { GENERIC_LINK_TEXT } from '@clear-a11y/engine-at/link-text';
+import { allGenericLinkPhrases } from '@clear-a11y/core';
 import type { AstNode } from '../element.js';
 
 /**
  * jsx-a11y's `anchor-ambiguous-text` (WCAG 2.4.4, #195 lead 3), made fit for an audit:
- * - it gets the same generic phrase list as the runtime rule `at/link-text-generic`
- *   (`@clear-a11y/engine-at/link-text`), plus jsx-a11y's own defaults;
+ * - it gets the same generic phrases as the runtime rules (`at/link-text-generic`,
+ *   `at/link-purpose-unclear`): every language in `@clear-a11y/core`'s `GENERIC_LINK_PHRASES`,
+ *   since source shows no `lang`, plus jsx-a11y's own defaults;
  * - a hit is dropped when source can't show the link's whole name or its context: spread props,
  *   `aria-labelledby`, a computed `aria-label`, an `aria-describedby` or `aria-description`, text
  *   that comes from an expression (`Read more {post.title}` or a visually hidden `{title}`), or a
@@ -19,11 +20,21 @@ import type { AstNode } from '../element.js';
 const JSX_A11Y_DEFAULT_WORDS = ['click here', 'here', 'link', 'a link', 'learn more'];
 
 /**
+ * The spellings source may use for a phrase: as written, without accents ("leer mas"), and with
+ * a typographic apostrophe ("plus d’infos"). jsx-a11y compares text as written, apart from case,
+ * spaces and the punctuation it strips.
+ */
+export function phraseSpellings(phrase: string): string[] {
+  const bare = phrase.normalize('NFD').replace(/\p{M}+/gu, '');
+  return [...new Set([phrase, bare].flatMap((p) => [p, p.replace(/'/g, '\u2019')]))];
+}
+
+/**
  * The `words` option for jsx-a11y's rule: lower case, with no punctuation, the way the plugin
  * compares link text (it lower-cases, collapses spaces and strips `,.?¿!‽¡;:`).
  */
 export const AMBIGUOUS_LINK_WORDS: readonly string[] = [
-  ...new Set([...JSX_A11Y_DEFAULT_WORDS, ...GENERIC_LINK_TEXT]),
+  ...new Set([...JSX_A11Y_DEFAULT_WORDS, ...allGenericLinkPhrases().flatMap(phraseSpellings)]),
 ].sort();
 
 /**

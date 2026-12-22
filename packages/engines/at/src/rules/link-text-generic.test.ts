@@ -44,6 +44,29 @@ describe('at/link-text-generic', () => {
     expect(findGenericLinkGroups(links)).toHaveLength(1);
   });
 
+  it('picks the phrase list by the link language', () => {
+    const es = [
+      link('#a', 'Leer más', '/a', { lang: 'es' }),
+      link('#b', 'Leer más', '/b', { lang: 'es' }),
+    ];
+    expect(findGenericLinkGroups(es)).toHaveLength(1);
+    const fr = [
+      link('#a', 'En savoir plus', '/a', { lang: 'fr-FR' }),
+      link('#b', 'En savoir plus', '/b', { lang: 'fr-FR' }),
+    ];
+    expect(findGenericLinkGroups(fr)).toHaveLength(1);
+    // English phrases count on a page in another language too.
+    expect(
+      findGenericLinkGroups([
+        link('#a', 'Read more', '/a', { lang: 'de' }),
+        link('#b', 'Read more', '/b', { lang: 'de' }),
+      ]),
+    ).toHaveLength(1);
+    // With no lang, only English: the Spanish phrase isn't generic, so the group isn't either.
+    const noLang = [link('#a', 'Leer más', '/a'), link('#b', 'Leer más', '/b')];
+    expect(findGenericLinkGroups(noLang)).toEqual([]);
+  });
+
   it('does not flag the correct pattern', () => {
     // Different headings above each "Read more" (cards).
     expect(

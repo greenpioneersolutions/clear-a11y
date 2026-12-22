@@ -12,7 +12,7 @@ wcag: [2.4.4]
 
 A literal `<a>` in JSX whose whole text is a phrase that says nothing about where the link goes, such as "Read more", "Click here", "Learn more", "More", "Details" or "Here", with nothing around it in source that says where it goes. The finding carries the file and line, and quotes the link text.
 
-It runs jsx-a11y's [`anchor-ambiguous-text`](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/blob/main/docs/rules/anchor-ambiguous-text.md), which isn't in the plugin's recommended set, with the phrase list of the runtime rule [`at/link-text-generic`](../at/link-text-generic.md) next to the plugin's own five phrases. So a phrase counts as generic in source and on the running page alike. The plugin compares the whole link text, case and the punctuation `, . ? ! ; :` aside, so "Read more about returns" is never a hit.
+It runs jsx-a11y's [`anchor-ambiguous-text`](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/blob/main/docs/rules/anchor-ambiguous-text.md), which isn't in the plugin's recommended set, with the shared phrase list of the runtime rule [`at/link-text-generic`](../at/link-text-generic.md) next to the plugin's own five phrases. So a phrase counts as generic in source and on the running page alike. Source shows no `lang`, so every language on the list is used at once: English, Spanish ("Leer más"), French ("En savoir plus") and German ("Weiterlesen"), each also without accents ("Leer mas") and with a typographic apostrophe ("Plus d’infos"). The plugin compares the whole link text, case and the punctuation `, . ? ! ; :` aside, so "Read more about returns" is never a hit.
 
 Source can't show everything the name or the context of a link is made of, so these links are left alone:
 

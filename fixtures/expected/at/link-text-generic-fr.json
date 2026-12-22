@@ -1,0 +1,23 @@
+{
+  "page": "at/link-text-generic-fr.html",
+  "title": "Actualités : plusieurs liens « En savoir plus » sans contexte",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/link-text-generic-fr#1",
+      "wcag": ["2.4.4"],
+      "selector": "#article-1 | #article-2 | #article-3",
+      "layer": "at",
+      "description": "Three French \"En savoir plus\" (\"Learn more\") links on a lang=\"fr\" page go to different articles with no distinguishing text or context.",
+      "ruleId": "at/link-text-generic"
+    },
+    {
+      "id": "at/link-text-generic-fr#2",
+      "wcag": ["2.4.4"],
+      "selector": "#une-suite",
+      "layer": "at",
+      "description": "A lone French \"Lire la suite\" (\"Read more\") link with no sentence, description or heading around it to say what it opens.",
+      "ruleId": "at/link-purpose-unclear"
+    }
+  ]
+}

@@ -577,6 +577,7 @@ export async function runContentChecks(ctx: PageContext): Promise<Finding[]> {
         return {
           selector: h.selector(el),
           name,
+          lang: clean(el.closest('[lang]')?.getAttribute('lang')),
           nameFrom: labelled ? 'attribute' : 'contents',
           href,
           blockText: clean(blockText),
