@@ -33,6 +33,9 @@ export { lintRepo, lintSource, kindOfFile, normalizeRuleId } from './static/lint
 export type { LintMessage, LintRepoOptions, LintRepoResult, SourceKind } from './static/lint.js';
 export { jsxConfig, vueConfig, angularConfig, loadAngularPlugin } from './static/eslint-config.js';
 export type { AngularPlugin, AngularLoadResult } from './static/eslint-config.js';
+export { lintSvelteSource, loadSvelteCompiler } from './static/svelte/lint.js';
+export type { LoadedSvelte, SvelteCompiler, SvelteWarning } from './static/svelte/lint.js';
+export { SVELTE_A11Y_CODES, normalizeSvelteCode } from './static/svelte/codes.js';
 export {
   RULE_MAP,
   SKIPPED_RULES,

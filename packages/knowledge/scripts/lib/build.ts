@@ -237,6 +237,8 @@ export function lintRuleDocUrl(id: string): string | undefined {
     return `https://vue-a11y.github.io/eslint-plugin-vuejs-accessibility/rules/${rule}.html`;
   if (plugin === 'angular-template')
     return `https://github.com/angular-eslint/angular-eslint/blob/main/packages/eslint-plugin-template/docs/rules/${rule}.md`;
+  // Svelte compiler warnings, by their Svelte 5 code.
+  if (plugin === 'svelte') return `https://svelte.dev/docs/svelte/compiler-warnings#${rule}`;
   return undefined;
 }
 

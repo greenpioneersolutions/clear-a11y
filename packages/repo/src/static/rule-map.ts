@@ -9,6 +9,7 @@ import { expectedToken } from './input-purpose/plugin.js';
 import { ambiguousTextParts } from './link-text/ambiguous.js';
 import { suggestedLang, writtenLang } from './page-language/html-lang.js';
 import { hardCodedFramework, hardCodedParts } from './page-language/message.js';
+import { tagInMessage } from './svelte/codes.js';
 
 /** Lint plugins we run. The key is the plugin prefix used in lint rule ids. */
 export const LINT_PLUGINS = [
@@ -20,6 +21,7 @@ export const LINT_PLUGINS = [
   'page-language',
   'context-change',
   'images-of-text',
+  'svelte',
 ] as const;
 export type LintPlugin = (typeof LINT_PLUGINS)[number];
 
@@ -55,6 +57,14 @@ export interface RepoRuleEntry {
   fixFor?: (ctx: TierContext) => string | undefined;
   /** Extra `evidence.data` for this hit (for example the expected autocomplete token). */
   dataFor?: (ctx: TierContext) => Record<string, string>;
+  /**
+   * The criteria for this hit when they depend on the element, else `wcag` (one Svelte warning
+   * covers several elements: a missing `alt` is 1.1.1, a missing `lang` 3.1.1). `wcag` lists them
+   * all, for the rule reference.
+   */
+  wcagFor?: (ctx: TierContext) => string[] | undefined;
+  /** A message written for this hit's element, else `message`. */
+  messageFor?: (ctx: TierContext) => string | undefined;
 }
 
 /** A literal DOM element (not a component) with no spread props. */
@@ -678,6 +688,113 @@ const imageOfTextInSource: RepoRuleEntry = {
   },
 };
 
+// ---------------------------------------------------------------------------------------------
+// Svelte compiler accessibility warnings (./svelte/), Svelte 4 codes normalized to Svelte 5's.
+// Each mapping follows the jsx-a11y rule the Svelte check was ported from (most share its name);
+// the reasons are in docs/repo-scanning.md (Svelte). Warnings whose failure depends on what source
+// can't show (how long media plays, whether a hidden heading is shown elsewhere) are needs-review.
+
+/** The tag a Svelte warning is about: the located element's, else the first tag its message names. */
+const svelteTag = (ctx: TierContext): string =>
+  (ctx.element?.tag ?? tagInMessage(ctx.lintMessage) ?? '').toLowerCase();
+
+const objectHasName: RepoRuleEntry = {
+  wcag: ['1.1.1'],
+  title: 'Embedded object has no text alternative',
+  message:
+    'This <object> has no title, aria-label or aria-labelledby, so screen reader users get no description of what it embeds.',
+  fix: 'Add a title or aria-label that says what the object shows, for example title="Sales by month, 2026".',
+  tier: 'likely',
+};
+
+/** `a11y_missing_attribute` covers several elements; each gets the entry of the rule it ports. */
+const MISSING_ATTRIBUTE: Readonly<Record<string, RepoRuleEntry>> = {
+  img: altText,
+  area: altText,
+  input: altText,
+  object: objectHasName,
+  html: htmlHasLang,
+  iframe: iframeHasTitle,
+  a: anchorIsValid,
+};
+const missingAttributeOf = (ctx: TierContext) => MISSING_ATTRIBUTE[svelteTag(ctx)];
+
+const svelteMissingAttribute: RepoRuleEntry = {
+  wcag: ['1.1.1', '2.1.1', '2.4.4', '3.1.1', '4.1.2'],
+  title: 'Element is missing an attribute it needs',
+  message:
+    'This element is missing an attribute that browsers and assistive technology need: alt on an image, lang on <html>, title on a frame, or href on a link. Screen reader users get no description, hear the wrong pronunciation, or meet a link they cannot follow.',
+  fix: 'Add the attribute the warning names: alt on images (alt="" for decorative ones), lang on <html>, title on <iframe>, and href on links (use a <button type="button"> for actions).',
+  tier: 'likely',
+  // Svelte only warns when the attribute is absent and the element has no spread props; actions
+  // (use:) count as spread too, since they can set attributes when the element mounts.
+  violationWhen: (ctx) =>
+    plainDomElement(ctx) && ['img', 'area', 'input', 'html'].includes(svelteTag(ctx)),
+  wcagFor: (ctx) => missingAttributeOf(ctx)?.wcag,
+  messageFor: (ctx) => missingAttributeOf(ctx)?.message,
+  fixFor: (ctx) => {
+    const tag = svelteTag(ctx);
+    if (tag === 'html')
+      return 'Add lang to the <html> element in src/app.html (or the document shell), for example <html lang="en">.';
+    if (tag === 'iframe')
+      return 'Add a short, unique title to the iframe, for example title="Store locator map".';
+    return missingAttributeOf(ctx)?.fix;
+  },
+};
+
+const svelteMissingContent: RepoRuleEntry = {
+  wcag: ['1.3.1', '2.4.4', '2.4.6', '4.1.2'],
+  title: 'Heading or link has no content',
+  message:
+    'This heading or link has no content, so screen reader users land on an empty heading or hear "link" with no idea where it goes.',
+  fix: 'Put text inside the element, or remove a heading that is only used for styling.',
+  tier: 'likely',
+  wcagFor: (ctx) => (svelteTag(ctx) === 'a' ? anchorHasContent : headingHasContent).wcag,
+  messageFor: (ctx) => (svelteTag(ctx) === 'a' ? anchorHasContent : headingHasContent).message,
+  fixFor: (ctx) => (svelteTag(ctx) === 'a' ? anchorHasContent : headingHasContent).fix,
+};
+
+const svelteExplicitLabel: RepoRuleEntry = {
+  wcag: ['2.4.4', '4.1.2'],
+  title: 'Button or link has no text or label',
+  message:
+    'This button or link has no text inside it and no aria-label, aria-labelledby or title, so screen reader users hear "button" or "link" with no name and voice control users have no words to say.',
+  fix: 'Put visible text inside it, or give an icon-only control an aria-label that says what it does, for example aria-label="Add to cart".',
+  tier: 'likely',
+  wcagFor: (ctx) => (svelteTag(ctx) === 'button' ? ['4.1.2'] : ['2.4.4', '4.1.2']),
+};
+
+const svelteAutoplay: RepoRuleEntry = {
+  wcag: ['1.4.2'],
+  title: 'Media plays on its own without muted',
+  message:
+    'This <video> or <audio> starts playing when the page loads and is not muted. If it has sound and plays for more than 3 seconds, it talks over screen readers, and people who cannot find a way to stop it cannot hear their screen reader.',
+  fix: 'Remove autoplay, or add muted, and let people start the media themselves. If it must play on its own, keep it under 3 seconds, or put a control to pause or stop it, or to turn its volume down, near the start of the page.',
+  tier: 'needs-review',
+  question:
+    'This media element starts playing on its own and is not muted. Does it play sound for more than 3 seconds with no control near the start of the page to pause or stop it, or to turn its volume down?',
+};
+
+const svelteHiddenHeading: RepoRuleEntry = {
+  wcag: ['1.3.1'],
+  title: 'Heading hidden from screen readers',
+  message:
+    "This heading has aria-hidden, so screen reader users don't hear it and can't find it when they move by headings, though sighted users see it as part of the page's structure.",
+  fix: 'Remove aria-hidden from the heading. If it repeats another heading, keep one heading that everyone gets and make the visual copy a plain element.',
+  tier: 'needs-review',
+  question:
+    'This heading is hidden from screen readers with aria-hidden. Does it start a section of the page that screen reader users have no other heading for?',
+};
+
+const svelteFigcaption: RepoRuleEntry = {
+  wcag: ['1.3.1'],
+  title: 'Figure caption is not tied to its figure',
+  message:
+    "This <figcaption> isn't the first or last child directly inside a <figure>, so browsers don't tie it to the figure and screen reader users don't hear it as the figure's caption.",
+  fix: 'Make the <figcaption> the first or last child of its <figure>.',
+  tier: 'likely',
+};
+
 /**
  * The maintained lint-rule -> WCAG map. Keys are lint rule ids exactly as the plugin reports them
  * (`<plugin>/<rule>`). Only rules listed here are enabled: a recommended rule without a defensible
@@ -780,6 +897,49 @@ export const RULE_MAP: Readonly<Record<string, RepoRuleEntry>> = {
 
   // Our images-of-text plugin (./images-of-text/plugin.ts): engine-at's 1.4.5 markup signals
   'images-of-text/image-of-text': imageOfTextInSource,
+
+  // The Svelte compiler's accessibility warnings (./svelte/), when svelte is installed next to
+  // Clear A11Y. Keys are Svelte 5 codes; Svelte 4's hyphenated codes are normalized to them.
+  'svelte/a11y_aria_activedescendant_has_tabindex': ariaActivedescendant,
+  'svelte/a11y_aria_attributes': ariaUnsupported,
+  'svelte/a11y_autocomplete_valid': autocompleteValid,
+  'svelte/a11y_autofocus': noAutofocus,
+  'svelte/a11y_autoplay': svelteAutoplay,
+  'svelte/a11y_click_events_have_key_events': clickEventsHaveKeyEvents,
+  'svelte/a11y_consider_explicit_label': svelteExplicitLabel,
+  'svelte/a11y_distracting_elements': noDistractingElements,
+  'svelte/a11y_figcaption_index': svelteFigcaption,
+  'svelte/a11y_figcaption_parent': svelteFigcaption,
+  'svelte/a11y_hidden': svelteHiddenHeading,
+  'svelte/a11y_img_redundant_alt': imgRedundantAlt,
+  'svelte/a11y_incorrect_aria_attribute_type': ariaProptypes,
+  'svelte/a11y_incorrect_aria_attribute_type_boolean': ariaProptypes,
+  'svelte/a11y_incorrect_aria_attribute_type_id': ariaProptypes,
+  'svelte/a11y_incorrect_aria_attribute_type_idlist': ariaProptypes,
+  'svelte/a11y_incorrect_aria_attribute_type_integer': ariaProptypes,
+  'svelte/a11y_incorrect_aria_attribute_type_token': ariaProptypes,
+  'svelte/a11y_incorrect_aria_attribute_type_tokenlist': ariaProptypes,
+  'svelte/a11y_incorrect_aria_attribute_type_tristate': ariaProptypes,
+  'svelte/a11y_interactive_supports_focus': interactiveSupportsFocus,
+  'svelte/a11y_invalid_attribute': anchorIsValid,
+  'svelte/a11y_label_has_associated_control': labelHasAssociatedControl,
+  'svelte/a11y_media_has_caption': mediaHasCaption,
+  'svelte/a11y_misplaced_role': ariaUnsupported,
+  'svelte/a11y_misplaced_scope': scopeOnTh,
+  'svelte/a11y_missing_attribute': svelteMissingAttribute,
+  'svelte/a11y_missing_content': svelteMissingContent,
+  'svelte/a11y_mouse_events_have_key_events': mouseEventsHaveKeyEvents,
+  'svelte/a11y_no_abstract_role': ariaRole,
+  'svelte/a11y_no_interactive_element_to_noninteractive_role': noInteractiveToNoninteractive,
+  'svelte/a11y_no_noninteractive_element_interactions': noNoninteractiveInteractions,
+  'svelte/a11y_no_noninteractive_element_to_interactive_role': noNoninteractiveToInteractive,
+  'svelte/a11y_no_static_element_interactions': noStaticElementInteractions,
+  'svelte/a11y_positive_tabindex': tabindexNoPositive,
+  'svelte/a11y_role_has_required_aria_props': roleHasRequiredAriaProps,
+  'svelte/a11y_role_supports_aria_props': roleSupportsAriaProps,
+  'svelte/a11y_role_supports_aria_props_implicit': roleSupportsAriaProps,
+  'svelte/a11y_unknown_aria_attribute': ariaProps,
+  'svelte/a11y_unknown_role': ariaRole,
 };
 
 /**
@@ -796,6 +956,11 @@ export const SKIPPED_RULES: Readonly<Record<string, string>> = {
   'vuejs-accessibility/no-access-key':
     'accesskey conflicts are a usability concern; no WCAG SC fails because of accesskey alone.',
   'vuejs-accessibility/no-redundant-roles': 'Redundant roles (button role="button") are harmless.',
+  'svelte/a11y_accesskey':
+    'accesskey conflicts are a usability concern; no WCAG SC fails because of accesskey alone.',
+  'svelte/a11y_no_noninteractive_tabindex':
+    'tabindex="0" on non-interactive content is often required (scrollable regions need it for 2.1.1).',
+  'svelte/a11y_no_redundant_roles': 'Redundant roles (button role="button") are harmless.',
 };
 
 /** Lint rule ids we enable for a plugin, e.g. ["jsx-a11y/alt-text", ...]. */
