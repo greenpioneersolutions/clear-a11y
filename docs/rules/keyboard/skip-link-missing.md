@@ -8,13 +8,15 @@ tier: needs-review
 
 # No way to bypass repeated blocks
 
-**Rule:** `keyboard/skip-link-missing` · **WCAG:** 2.4.1 · **Tier:** `needs-review`, or `likely` when the block repeats on other scanned pages · **Engine:** `engine-keyboard` (the runner compares pages)
+**Rule:** `keyboard/skip-link-missing` · **WCAG:** 2.4.1 · **Tier:** `needs-review`, or `likely` when the block repeats on other scanned pages · **Engine:** `engine-keyboard` (the runner compares pages, and asks about headings that sit only in the menu)
 
 ## What it catches
 
 A block of navigation links comes before the content (five or more Tab stops), and nothing lets users jump past it: no skip link, no `main` landmark after the block and no heading after the block.
 
 A `main` landmark that wraps the header and menu doesn't count: jumping to it lands in front of the same links.
+
+The runner adds a stricter check for screen reader users: when the only headings after the start of the block are inside the menu itself (a mega menu's "Shop by category"), jumping by heading lands in front of the same links, so it asks too (see [Screen reader navigation](#screen-reader-navigation)).
 
 It also catches a skip link that works but lands _before_ a block of navigation, for example one that points at a wrapper which starts with the site menu, or one that skips the site header of an embedded app but lands on the app's own menu.
 
@@ -65,9 +67,20 @@ The engine records a verified pass for SC 2.4.1 on the page (`html`), as describ
 
 - `skip-link`: it followed at least one working skip control to the content, found no block of five or more navigation stops where it landed, and met no skip control it couldn't verify along the way. The data lists the skip links and the Tab presses with and without them.
 - `content-first`: the content comes before the first Tab stop (step 3).
-- `toggle`: pressing the control took the block out of the Tab order (step 5).
+- `toggle`: pressing the control took the block out of the Tab order (step 5). A control named for the repeated content ("Toggle repeated content") counts as one that names the block.
+- `heading-navigation` and `main-navigation`: recorded by the runner, not the engine, when "next heading" (up to twice) or "next main landmark" from the top reached the content ([Screen reader navigation](#screen-reader-navigation)).
 
-The runner uses it to settle axe's page-level `static/bypass` question on the same page view. Landmarks and headings alone don't produce a pass, since the keyboard engine doesn't operate them.
+The runner uses it to settle axe's page-level `static/bypass` question on the same page view. The keyboard engine doesn't operate landmarks and headings, so it records no pass for them; the runner does (below).
+
+### Screen reader navigation
+
+Runs in the runner when the keyboard and at engines are both on, in the default state at the first viewport ([ADR 0003, Amendment 6](../../adr/0003-engine-pass-records.md), Proposed). On a fresh load it walks the Tab order and reads the leading block the same way as steps 1 to 4. When the block has five or more stops, no skip control, no content before it and no `main` landmark after it, and a heading after its start is the only reason the engine didn't ask, it uses engine-at's virtual screen reader (Guidepup's Virtual Screen Reader) from the top of the page: "next heading" up to twice, and "next main landmark" once. Most screen reader users go to headings first.
+
+- **A press lands in the content past the block** (a heading, or the `main` landmark, with text, past the menu (after the menu's last link, or outside the block's navigation container and after its start), and not in navigation, banner, footer or complementary markup): the runner records a pass for SC 2.4.1 on `html`, with `evidence.data.mechanism` `heading-navigation` or `main-navigation`, the number of presses and where it landed.
+- **No press gets there, and every heading after the block's start is inside the menu** (in the block's navigation container, before the menu's last link; a page title after the menu in the same `header` is past it): the runner asks this rule's question on the container (`needs-review`, confidence 0.5, engine `runner`): "The only headings after the start of this navigation block are inside the menu, so jumping by heading lands in the menu. Can keyboard and screen reader users skip this repeated block some other way?" `evidence.data.menuHeadings` lists the menu's headings and `evidence.data.screenReader` where each command landed. The repeated-block comparison above raises or settles it like the engine's own question.
+- **Anything else** (a heading past the menu that takes three or more presses, a block with no navigation container): nothing.
+
+Headings hidden with `aria-hidden` or from everyone don't count as past the menu, since screen readers don't reach them. The virtual screen reader is a model, not a real screen reader, so this check never reports a `violation`.
 
 ## Limitations
 
@@ -75,6 +88,8 @@ The runner uses it to settle axe's page-level `static/bypass` question on the sa
 - A run of links packed into the content (a long list of related articles with no heading) can look like navigation.
 - Headings count as a way past the block even though keyboard users without a screen reader can't use them; WCAG accepts headings ([H69](https://www.w3.org/WAI/WCAG22/Techniques/html/H69)).
 - Content placed first is judged by the amount of text before the first Tab stop. A long announcement that isn't in a header, a landmark or a fixed bar, followed by a menu with no navigation markup, can pass for content.
+- The screen reader check presses "next heading" twice at most. A page with three headings in its header and menu before the content gets no pass and, because a heading comes after the menu, no question either.
+- A toggle that comes after another control at the top of the page (a second "Toggle extra content" button between it and the menu) isn't tried yet, so that page still asks.
 - A toggle with no `aria-controls` is checked against the whole run of stops after it; when the menu is followed closely by content links that stay, the question stays too.
 
 ## Examples
@@ -91,5 +106,7 @@ The runner uses it to settle axe's page-level `static/bypass` question on the sa
 - Correct pattern, a button that hides the menu: [`fixtures/site/keyboard/skip-link-missing-toggle-ok.html`](../../../fixtures/site/keyboard/skip-link-missing-toggle-ok.html)
 - Correct pattern, content placed before the menu: [`fixtures/site/keyboard/skip-link-missing-content-first-ok.html`](../../../fixtures/site/keyboard/skip-link-missing-content-first-ok.html)
 - Correct pattern, a menu button on small screens: [`fixtures/site/keyboard/skip-link-missing-hamburger-ok.html`](../../../fixtures/site/keyboard/skip-link-missing-hamburger-ok.html)
+- Barrier, the only heading after the start of the block is inside the menu: [`fixtures/site/keyboard/skip-heading-in-menu.html`](../../../fixtures/site/keyboard/skip-heading-in-menu.html)
+- Correct pattern, the same menu heading and a heading at the start of the content: [`fixtures/site/keyboard/skip-heading-in-menu-ok.html`](../../../fixtures/site/keyboard/skip-heading-in-menu-ok.html)
 - Barrier, the same header and menu on three pages with no way past it (`likely` when scanned together): [`fixtures/site/keyboard/skip-link-missing-repeated/`](../../../fixtures/site/keyboard/skip-link-missing-repeated/index.html)
 - Correct pattern, a landing page whose list of offers is on no other page of the site: [`fixtures/site/keyboard/skip-link-missing-one-off-ok/`](../../../fixtures/site/keyboard/skip-link-missing-one-off-ok/index.html)

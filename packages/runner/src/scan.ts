@@ -86,6 +86,8 @@ import { createZoomWalkCheck, foldTabWalkLosses, zoomWalkCheckEnabled } from './
 import { zoomWalkPageDeps } from './tab-walk-zoom-page.js';
 import { reflowMenuCheckEnabled, reflowMenuPass } from './reflow-menu.js';
 import { reflowMenuPageDeps } from './reflow-menu-page.js';
+import { bypassNavigationCheckEnabled, createBypassNavigationCheck } from './bypass-navigation.js';
+import { bypassNavigationPageDeps } from './bypass-navigation-page.js';
 
 export const VERSION: string = (
   createRequire(import.meta.url)('../package.json') as { version: string }
@@ -231,6 +233,12 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     // The Tab walk again at 320 CSS px and at 200% text, compared with the walk at the scan
     // viewport: controls the keyboard loses there (keyboard + visual, #197 lead 2, #198).
     ...(zoomWalkCheckEnabled(engines) ? [createZoomWalkCheck(zoomWalkPageDeps)] : []),
+    // "Next heading" and "next main landmark" with engine-at's virtual screen reader, judged
+    // against the leading block engine-keyboard reads: a pass when they reach the content, a
+    // question when the only headings after the block's start are in the menu (2.4.1, #206).
+    ...(bypassNavigationCheckEnabled(engines)
+      ? [createBypassNavigationCheck(bypassNavigationPageDeps)]
+      : []),
   ];
 
   async function open(url: string, viewport: Viewport, state?: DiscoveredState) {
