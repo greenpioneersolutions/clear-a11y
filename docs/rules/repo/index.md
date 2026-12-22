@@ -41,7 +41,7 @@ One repo-wide check of our own reads the routes of Next.js (App and Pages Router
 
 ## Input purpose (1.3.5)
 
-Three rules of our own read form fields in JSX, Vue and Angular templates and decide with the same functions as the runtime check [`at/autocomplete-missing`](../at/autocomplete-missing.md): what the field asks for (from its label, fieldset, type and name) and whether its `autocomplete` token says so. See [Input purpose in source](input-purpose.md).
+Three rules of our own read form fields (and library field components such as `<TextField>`) in JSX, Vue and Angular templates, inline ones included, and decide with the same functions as the runtime check [`at/autocomplete-missing`](../at/autocomplete-missing.md): what the field asks for (from its label, fieldset, type and name) and whether its `autocomplete` token says so. See [Input purpose in source](input-purpose.md).
 
 - `repo/input-purpose/autocomplete-missing` (1.3.5, `likely`): a personal-data field with no autocomplete token. The finding's fix names the exact attribute, for example `autoComplete="email"`.
 - `repo/input-purpose/autocomplete-off` (1.3.5, `needs-review`): the same field with `autocomplete="off"`.
@@ -75,5 +75,5 @@ Lint sees the markup you write, not what renders: props passed in by callers, CS
 
 ## Fixtures
 
-- Barriers and correct patterns: `fixtures/repos/react-sample/`, `fixtures/repos/vue-sample/`, `fixtures/repos/react-native-sample/`, `fixtures/repos/route-titles-sample/`, `fixtures/repos/i18n-sample/`, `fixtures/repos/context-images-sample/` (`*Ok.*` files and the other files in `correctFiles` must produce nothing)
+- Barriers and correct patterns: `fixtures/repos/react-sample/`, `fixtures/repos/vue-sample/`, `fixtures/repos/react-native-sample/`, `fixtures/repos/route-titles-sample/`, `fixtures/repos/i18n-sample/`, `fixtures/repos/context-images-sample/`, `fixtures/repos/forms-sample/` (`*Ok.*` files and the other files in `correctFiles` must produce nothing)
 - Expected findings: `fixtures/repos/<name>/expected.json`

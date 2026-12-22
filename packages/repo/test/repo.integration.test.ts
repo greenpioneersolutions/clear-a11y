@@ -152,6 +152,35 @@ describe('scanRepo(context-images-sample)', () => {
   });
 });
 
+describe('scanRepo(forms-sample)', () => {
+  it('reports the seeded input-purpose issues in field components and inline Angular templates, and nothing else', async () => {
+    const { result } = await scanRepo({ path: repoDir('forms-sample') });
+    expect(() => ScanResultSchema.parse(result)).not.toThrow();
+    const expected = await expectedOf('forms-sample');
+    for (const issue of expected.issues)
+      expect(
+        result.findings.some((f) => f.ruleId === `repo/${issue.rule}` && matches(f, issue)),
+        `${issue.id} not found`,
+      ).toBe(true);
+    // No other finding anywhere in the sample, and none in a correct-pattern file.
+    for (const f of result.findings)
+      expect(
+        expected.issues.some((i) => matches(f, i)),
+        `${f.ruleId} ${f.source?.file}:${f.source?.line}`,
+      ).toBe(true);
+    for (const file of expected.correctFiles)
+      expect(result.findings.filter((f) => f.source?.file === file)).toEqual([]);
+    // The fix is written the way each source writes the attribute.
+    const fixes = result.findings.map((f) => [f.source?.file.split('/').pop(), f.fix]);
+    expect(fixes).toContainEqual(['CheckoutForm.tsx', 'Add autoComplete="email" to this field.']);
+    expect(fixes).toContainEqual([
+      'signup.component.ts',
+      'Add autocomplete="email" to this field.',
+    ]);
+    for (const f of result.findings) expect(f.tier).toBe('likely');
+  });
+});
+
 describe('repo safety', () => {
   it("never loads the scanned repo's eslint.config.js (it throws when executed)", async () => {
     const g = globalThis as { __clearA11yLoadedRepoEslintConfig?: boolean };

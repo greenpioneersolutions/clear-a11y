@@ -36,16 +36,20 @@ export interface TemplateTag {
   snippet: string;
 }
 
-const isSpace = (c: string) => c === ' ' || c === '\n' || c === '\t' || c === '\r' || c === '\f';
-const isTagChar = (c: string) =>
+export const isSpace = (c: string) =>
+  c === ' ' || c === '\n' || c === '\t' || c === '\r' || c === '\f';
+export const isTagChar = (c: string) =>
   (c >= 'a' && c <= 'z') ||
   (c >= 'A' && c <= 'Z') ||
   (c >= '0' && c <= '9') ||
   c === '-' ||
   c === ':';
 
-/** Parses the attributes of the start tag whose name ends at `from`; stops at `>` or `MAX_TAG`. */
-function readAttributes(
+/**
+ * Parses the attributes of the start tag whose name ends at `from`; stops at `>` or `MAX_TAG`.
+ * `end` is just past the `>` (or the limit). Also read by input-purpose's inline-template pass.
+ */
+export function readAttributes(
   html: string,
   from: number,
 ): { attributes: TemplateTag['attributes']; end: number } {
@@ -267,6 +271,43 @@ export function componentTemplates(program: AstNode, code: string): ComponentTem
   return out;
 }
 
+/** One `@Component` file: its source, its parsed module and its templates. */
+export interface AngularComponentFile {
+  file: string;
+  code: string;
+  program: AstNode;
+  templates: ComponentTemplate[];
+}
+
+/**
+ * Lists `.ts` files in the source folders (with the lint layer's excludes and limits) and calls
+ * `visit` for each that declares an `@Component` with a template. Shared by the repo-wide Angular
+ * passes (context changes here, input purpose in inline templates). Reads files as text.
+ */
+export async function forEachAngularComponent(
+  root: string,
+  detection: RepoDetection,
+  config: RepoConfig,
+  visit: (component: AngularComponentFile) => Promise<void> | void,
+): Promise<void> {
+  if (!detection.frameworks.includes('angular')) return;
+  const listed = await listSourceFiles(root, config.include ?? detection.sourceDirs, {
+    extensions: ['ts'],
+    exclude: config.exclude,
+    maxFiles: config.maxFiles,
+    maxFileBytes: config.maxFileBytes,
+  });
+  for (const file of listed.files) {
+    if (file.endsWith('.spec.ts') || file.endsWith('.d.ts')) continue;
+    const code = await readSmall(root, file, config.maxFileBytes);
+    if (!code || !code.includes('@Component')) continue;
+    const program = parseSource(file, code);
+    if (!program) continue;
+    const templates = componentTemplates(program, code);
+    if (templates.length) await visit({ file, code, program, templates });
+  }
+}
+
 export interface AngularContextChangeResult {
   messages: LintMessage[];
   /** Templates read (component files with an inline template, and `templateUrl` files). */
@@ -284,21 +325,7 @@ export async function checkAngularContextChanges(
   config: RepoConfig,
 ): Promise<AngularContextChangeResult> {
   const result: AngularContextChangeResult = { messages: [], files: [] };
-  if (!detection.frameworks.includes('angular')) return result;
-  const listed = await listSourceFiles(root, config.include ?? detection.sourceDirs, {
-    extensions: ['ts'],
-    exclude: config.exclude,
-    maxFiles: config.maxFiles,
-    maxFileBytes: config.maxFileBytes,
-  });
-  for (const file of listed.files) {
-    if (file.endsWith('.spec.ts') || file.endsWith('.d.ts')) continue;
-    const code = await readSmall(root, file, config.maxFileBytes);
-    if (!code || !code.includes('@Component')) continue;
-    const program = parseSource(file, code);
-    if (!program) continue;
-    const templates = componentTemplates(program, code);
-    if (!templates.length) continue;
+  await forEachAngularComponent(root, detection, config, async ({ file, program, templates }) => {
     const index = indexFunctions(program);
     for (const t of templates) {
       if (t.inline) {
@@ -318,7 +345,7 @@ export async function checkAngularContextChanges(
         result.messages.push(...analyzeAngularTemplate(html, index, target));
       }
     }
-  }
+  });
   result.files = [...new Set(result.files)].sort();
   return result;
 }

@@ -1,0 +1,73 @@
+{
+  "repo": "forms-sample",
+  "title": "Personal-data fields in library field components (MUI, Chakra, Formik) and in inline Angular templates",
+  "correctFiles": [
+    "apps/react-forms/src/components/CheckoutFormOk.tsx",
+    "apps/angular-forms/src/app/signup-ok/signup-ok.component.ts"
+  ],
+  "issues": [
+    {
+      "id": "forms-sample#mui-email-no-autocomplete",
+      "file": "apps/react-forms/src/components/CheckoutForm.tsx",
+      "line": 12,
+      "rule": "input-purpose/autocomplete-missing",
+      "wcag": ["1.3.5"],
+      "layer": "repo",
+      "description": "The MUI TextField labelled \"Email address\" has no autoComplete token, so browsers can't fill in the user's email address."
+    },
+    {
+      "id": "forms-sample#mui-phone-email-token",
+      "file": "apps/react-forms/src/components/CheckoutForm.tsx",
+      "line": 15,
+      "rule": "input-purpose/autocomplete-wrong-purpose",
+      "wcag": ["1.3.5"],
+      "layer": "repo",
+      "description": "The \"Phone number\" TextField sets autoComplete=\"email\", so autofill puts the email address in the phone field (F107)."
+    },
+    {
+      "id": "forms-sample#chakra-postcode-no-autocomplete",
+      "file": "apps/react-forms/src/components/CheckoutForm.tsx",
+      "line": 18,
+      "rule": "input-purpose/autocomplete-missing",
+      "wcag": ["1.3.5"],
+      "layer": "repo",
+      "description": "The Chakra Input with the placeholder \"Postcode\" has no autoComplete token, so browsers can't fill in the user's postal code."
+    },
+    {
+      "id": "forms-sample#formik-name-no-autocomplete",
+      "file": "apps/react-forms/src/components/CheckoutForm.tsx",
+      "line": 21,
+      "rule": "input-purpose/autocomplete-missing",
+      "wcag": ["1.3.5"],
+      "layer": "repo",
+      "description": "The Formik Field with the placeholder \"Full name\" renders an <input> with no autocomplete token, so browsers can't fill in the user's name."
+    },
+    {
+      "id": "forms-sample#angular-inline-email-no-autocomplete",
+      "file": "apps/angular-forms/src/app/signup/signup.component.ts",
+      "line": 12,
+      "rule": "input-purpose/autocomplete-missing",
+      "wcag": ["1.3.5"],
+      "layer": "repo",
+      "description": "The \"Email address\" field in the component's inline template has no autocomplete token."
+    },
+    {
+      "id": "forms-sample#angular-inline-name-no-autocomplete",
+      "file": "apps/angular-forms/src/app/signup/signup.component.ts",
+      "line": 15,
+      "rule": "input-purpose/autocomplete-missing",
+      "wcag": ["1.3.5"],
+      "layer": "repo",
+      "description": "The \"Full name\" field in the component's inline template has no autocomplete token."
+    },
+    {
+      "id": "forms-sample#angular-inline-phone-email-token",
+      "file": "apps/angular-forms/src/app/signup/signup.component.ts",
+      "line": 19,
+      "rule": "input-purpose/autocomplete-wrong-purpose",
+      "wcag": ["1.3.5"],
+      "layer": "repo",
+      "description": "The \"Phone number\" field in the inline template, shown inside an @if block, sets autocomplete=\"email\" (F107)."
+    }
+  ]
+}

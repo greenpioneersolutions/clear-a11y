@@ -1,0 +1,9 @@
+{
+  "name": "forms-sample",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Clear A11Y fixture: personal-data fields in library field components (MUI, Chakra, Formik) and in inline Angular templates, with and without autocomplete tokens, each next to a correct pattern. Never installed or built.",
+  "workspaces": [
+    "apps/*"
+  ]
+}
