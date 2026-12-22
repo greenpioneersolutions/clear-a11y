@@ -1,0 +1,39 @@
+{
+  "page": "states/focus-lost-after-change.html",
+  "title": "Team tasks: focus lost after an in-page change",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/focus-lost-after-change#1",
+      "wcag": ["2.4.3"],
+      "selector": "#dismiss-notice",
+      "layer": "states",
+      "description": "\"Dismiss notice\" removes the notice and itself, and keyboard focus falls back to the page body.",
+      "ruleId": "states/focus-lost-after-change"
+    },
+    {
+      "id": "states/focus-lost-after-change#2",
+      "wcag": ["2.4.3"],
+      "selector": "#filter-open",
+      "layer": "states",
+      "description": "\"Open tasks only\" rebuilds the task section, toolbar included, so the pressed button is replaced and keyboard focus falls back to the page body.",
+      "ruleId": "states/focus-lost-after-change"
+    },
+    {
+      "id": "states/focus-lost-after-change#3",
+      "wcag": ["2.4.3"],
+      "selector": "#load-more",
+      "layer": "states",
+      "description": "\"Load more tasks\" adds the next tasks and removes itself without moving focus to them; focus falls back to the page body.",
+      "ruleId": "states/focus-lost-after-change"
+    },
+    {
+      "id": "states/focus-lost-after-change#4",
+      "wcag": ["2.4.3"],
+      "selector": "#show-archive",
+      "layer": "states",
+      "description": "\"Archived tasks\" changes the address to #archive and replaces the view without moving focus to it (a client-side route change: needs review).",
+      "ruleId": "states/focus-lost-after-change"
+    }
+  ]
+}

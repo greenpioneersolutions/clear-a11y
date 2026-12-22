@@ -104,6 +104,18 @@ import {
   isPlaybackControl,
 } from '../rules/alt-not-updated.js';
 import { imageSwapControls, readSwapImages } from './image-swap-in-page.js';
+import {
+  armFocusProbe,
+  readFocusAfter,
+  type FocusAfterRaw,
+  type FocusArmed,
+} from './focus-loss-in-page.js';
+import {
+  describeFocusLoss,
+  detectFocusLostAfterChange,
+  focusLostAfterChangeRule,
+  pickFocusLossControls,
+} from '../rules/focus-lost-after-change.js';
 import { detectVanishingLabel, vanishingLabelRule } from '../rules/vanishing-label.js';
 import {
   describeExpected,
@@ -399,6 +411,78 @@ async function checkImageSwaps(ex: Explorer, candidates: readonly Candidate[]): 
         }),
       );
     });
+  }
+}
+
+/** Extra wait before a lost focus is reported: pages may move focus after a short delay. */
+const FOCUS_LATE_MS = 500;
+
+/**
+ * states/focus-lost-after-change: on a fresh page, focuses each plain button
+ * (`pickFocusLossControls`: the candidates discovery may press, so the same destructive-name,
+ * submit and navigation skips apply, under the same route guard), presses Enter like a keyboard
+ * user and checks where focus went. Controls in a dialog or a fixed-position box (cookie banners,
+ * toasts) are not pressed. A press that took the control off the page and left focus on the body,
+ * or on a removed or hidden element, is reported; `needs-review` when the address changed too (a
+ * client-side route change).
+ */
+async function checkFocusLoss(ex: Explorer, candidates: readonly Candidate[]): Promise<void> {
+  for (const c of pickFocusLossControls(candidates)) {
+    if (outOfTime(ex)) break;
+    await fresh(ex);
+    const page = ex.page;
+    const armed = await page
+      .evaluate(armFocusProbe, c.selector)
+      .catch((): FocusArmed => ({ focused: false, inOverlay: false }));
+    if (!armed.focused || armed.inOverlay) continue;
+    const urlBefore = page.url();
+    try {
+      await page.keyboard.press('Enter');
+    } catch {
+      continue;
+    }
+    if (ex.opts.settleMs > 0) await page.waitForTimeout(ex.opts.settleMs);
+    const read = () => page.evaluate(readFocusAfter).catch((): FocusAfterRaw | null => null);
+    let after = await read();
+    const judge = (raw: FocusAfterRaw) =>
+      detectFocusLostAfterChange({
+        ...raw,
+        focusedBefore: true,
+        inOverlay: false,
+        urlChanged: page.url() !== urlBefore,
+      });
+    if (!after || !judge(after)) continue;
+    await page.waitForTimeout(FOCUS_LATE_MS);
+    after = await read();
+    const result = after ? judge(after) : null;
+    if (!after || !result) continue;
+    const urlAfter = page.url();
+    const label = c.name ? `"${c.name}"` : `\`${c.selector}\``;
+    const { message, question } = describeFocusLoss({
+      label,
+      controlRemoved: !after.controlConnected,
+      result,
+      urlBefore,
+      urlAfter,
+    });
+    keep(
+      ex,
+      finding(ex, focusLostAfterChangeRule, {
+        tier: result.tier,
+        state: 'default',
+        selector: c.selector,
+        name: c.name,
+        message,
+        ...(question ? { question } : {}),
+        data: {
+          lost: result.lost,
+          controlRemoved: !after.controlConnected,
+          controlShown: after.controlShown,
+          ...(after.focusSelector ? { focusAfter: after.focusSelector } : {}),
+          ...(urlAfter !== urlBefore ? { urlBefore, urlAfter } : {}),
+        },
+      }),
+    );
   }
 }
 
@@ -1594,7 +1678,8 @@ async function checkInputs(ex: Explorer): Promise<void> {
 /**
  * State explorer engine. As an engine it reports barriers it observes while opening states from the
  * default page (aria-expanded mismatches, form errors that are not identified, shown only by
- * colour, or not associated), and form errors the default page loads with that only colour shows.
+ * colour, or not associated, focus lost when a pressed control takes itself off the page), and
+ * form errors the default page loads with that only colour shows.
  * Discovery of states for other engines is the separate `discoverStates` export, which the runner
  * calls. In non-default states it does nothing: states are explored from the default page only.
  */
@@ -1628,6 +1713,7 @@ export function createStatesEngine(): Engine {
       await checkRenderedErrors(ex);
       await checkExpanded(ex, candidates);
       await checkImageSwaps(ex, candidates);
+      await checkFocusLoss(ex, candidates);
       if (ex.dirty) await reload(page, url, ctx.config.timeoutMs);
       ex.dirty = false;
       await checkForms(ex);
