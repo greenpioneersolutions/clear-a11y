@@ -136,11 +136,12 @@ export function tagInMessage(message: string): string | undefined {
   const open = message.indexOf('<');
   if (open < 0) return undefined;
   let end = open + 1;
-  while (end < message.length && end - open <= 40) {
+  while (end < message.length && end - open <= 41) {
     const c = message.charAt(end);
     if (c === '>' || c === ' ' || c === '`') break;
     end++;
   }
   const tag = message.slice(open + 1, end);
+  // A name longer than 40 characters is not a tag name: don't return a cut-off piece of it.
   return tag.length > 0 && tag.length <= 40 ? tag : undefined;
 }
