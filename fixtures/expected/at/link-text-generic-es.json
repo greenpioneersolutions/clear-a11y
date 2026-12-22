@@ -1,0 +1,23 @@
+{
+  "page": "at/link-text-generic-es.html",
+  "title": "Noticias: varios enlaces «Leer más» sin contexto",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/link-text-generic-es#1",
+      "wcag": ["2.4.4"],
+      "selector": "#noticia-1 | #noticia-2 | #noticia-3",
+      "layer": "at",
+      "description": "Three Spanish \"Leer más\" (\"Read more\") links on a lang=\"es\" page go to different stories with no distinguishing text or context.",
+      "ruleId": "at/link-text-generic"
+    },
+    {
+      "id": "at/link-text-generic-es#2",
+      "wcag": ["2.4.4"],
+      "selector": "#promo-info",
+      "layer": "at",
+      "description": "A lone Spanish \"Más información\" (\"More information\") link with no sentence, description or heading around it to say what it opens.",
+      "ruleId": "at/link-purpose-unclear"
+    }
+  ]
+}

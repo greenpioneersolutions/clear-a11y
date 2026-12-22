@@ -1,4 +1,9 @@
-import type { RuleMeta } from '@clear-a11y/core';
+import {
+  GENERIC_LINK_PHRASES,
+  isGenericLinkText,
+  normalizeLinkText,
+  type RuleMeta,
+} from '@clear-a11y/core';
 import { headerTextFor, type GridCell } from '../lib/table-grid.js';
 
 export const linkTextGenericRule: RuleMeta = {
@@ -12,38 +17,26 @@ export const linkTextGenericRule: RuleMeta = {
   fix: 'Make each link text say where it goes ("Accessibility testing guide"), or give each link distinguishing context in the same sentence, list item or table cell, or an aria-describedby description.',
 };
 
-/** Link texts that say nothing about the destination on their own. */
-export const GENERIC_LINK_TEXT = new Set([
-  'click here',
-  'click',
-  'here',
-  'read more',
-  'more',
-  'learn more',
-  'more info',
-  'more information',
-  'details',
-  'link',
-  'this link',
-  'continue',
-  'go',
-  'this',
-  'info',
-  'see more',
-  'view more',
-  'find out more',
-]);
+/**
+ * The English generic link phrases, normalized (see `normalizeLinkText`). The lists for every
+ * language live in `@clear-a11y/core` (`GENERIC_LINK_PHRASES`); the rules pick one by the link's
+ * `lang` with `isGenericLinkText`. Kept for the `@clear-a11y/engine-at/link-text` export.
+ */
+export const GENERIC_LINK_TEXT: ReadonlySet<string> = new Set(
+  (GENERIC_LINK_PHRASES['en'] ?? []).map(normalizeLinkText),
+);
 
-export const normalizeLinkText = (s: string): string =>
-  s
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
+export { isGenericLinkText, normalizeLinkText };
 
 export interface LinkInfo {
   selector: string;
   /** Accessible name (aria-labelledby, aria-label, text, img alt, title). */
   name: string;
+  /**
+   * The link's language: the `lang` of the nearest element that has one (the page's `<html
+   * lang>` when nothing closer sets it). Picks the generic phrase list; empty means English only.
+   */
+  lang?: string;
   /** Where the name came from: `attribute` for aria-labelledby or aria-label, else `contents`. */
   nameFrom?: 'contents' | 'attribute';
   /** Resolved destination, or "" when the link has no href (a scripted `role="link"`). */
@@ -86,7 +79,7 @@ export interface LinkParagraph {
 
 export interface LinkGroup {
   name: string;
-  /** True when the shared name is on the generic list ("Read more"). */
+  /** True when the shared name is on the generic list for the first link's language ("Read more"). */
   generic: boolean;
   links: LinkInfo[];
   /** The different destinations, normalized. */
@@ -145,7 +138,7 @@ export function findSameNameLinkGroups(links: readonly LinkInfo[]): LinkGroup[] 
     const key = `${name}|${closeContext(link)}|${normalizeLinkText(link.heading)}`;
     const group = groups.get(key) ?? {
       name,
-      generic: GENERIC_LINK_TEXT.has(name),
+      generic: isGenericLinkText(name, link.lang),
       links: [],
       hrefs: [],
     };

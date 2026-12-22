@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Actualités : plusieurs liens « En savoir plus » sans contexte</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; max-width: 40rem; margin: 0 auto; padding: 0 16px; }
+      a { color: #1a4f8b; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Seeded barrier (2.4.4, the French list picked by lang="fr"): a lone "Lire la suite"
+           link before any heading, alone in its paragraph, so nothing around it says what it
+           opens (ACT 5effbb Failed 1). -->
+      <p><a id="une-suite" href="#soldes">Lire la suite</a></p>
+    </header>
+    <main>
+      <h1>Dernières actualités</h1>
+      <!-- Seeded barrier (2.4.4): three "En savoir plus" links go to different articles. Each
+           sits alone in its list item under the same heading, so neither the link nor its context
+           says which article it opens. -->
+      <ul>
+        <li><a id="article-1" href="#bureau">En savoir plus</a></li>
+        <li><a id="article-2" href="#prix">En savoir plus</a></li>
+        <li><a id="article-3" href="#recrutement">En savoir plus</a></li>
+      </ul>
+      <h2 id="bureau">Nous avons ouvert un nouveau bureau</h2>
+      <p>
+        Notre équipe lyonnaise a emménagé dans des locaux plus grands près de la gare, avec de
+        nouvelles salles de réunion et une cuisine commune.
+      </p>
+      <h2 id="prix">Nous avons gagné un prix de design</h2>
+      <p>
+        Le jury a salué cette année la nouvelle commande en ligne de la boutique, qui compte moins
+        d'étapes et explique mieux chaque erreur.
+      </p>
+      <h2 id="recrutement">Nous recrutons</h2>
+      <p>
+        Trois postes sont ouverts en développement et un au service client. Vous pouvez envoyer
+        votre candidature jusqu'à la fin du mois.
+      </p>
+      <h2 id="soldes">Les soldes d'hiver</h2>
+      <p>Tous les articles de la boutique sont à moins vingt pour cent jusqu'à dimanche.</p>
+    </main>
+  </body>
+</html>

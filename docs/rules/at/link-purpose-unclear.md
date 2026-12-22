@@ -29,6 +29,8 @@ The rule reports three patterns:
 | **Generic and alone.** The name is a generic phrase ("More", "Click here", "Read more", "Continue", "Go"), and the link isn't already in an `at/link-text-generic` group.                 | `likely`          | no finding (the AI judge can ask) |
 | **Hidden completing text.** The visible name is generic or only symbols, and words inside the link that would explain it are hidden with `display:none`, `visibility:hidden` or `hidden`. | `likely`          | `needs-review`                    |
 
+Generic phrases come from the shared list in `@clear-a11y/core`, picked by the link's language (its nearest `lang`): English, plus Spanish ("Más información"), French ("Lire la suite") or German ("Mehr erfahren") on a page in that language. See [`at/link-text-generic`](link-text-generic.md) for how the list is chosen.
+
 Hidden text inside a link is usually meant for screen readers ("Read more<span hidden> about football</span>"). `display:none` and `visibility:hidden` hide it from screen readers too, so the link is still just "Read more". The fix is to hide it only visually (technique [C7](https://www.w3.org/WAI/WCAG22/Techniques/css/C7)).
 
 Not reported:
@@ -73,6 +75,6 @@ Name the link for where it goes, or put the explanation in its context:
 
 ## Examples
 
-- Barrier: [`fixtures/site/at/link-purpose-unclear.html`](../../../fixtures/site/at/link-purpose-unclear.html)
+- Barrier: [`fixtures/site/at/link-purpose-unclear.html`](../../../fixtures/site/at/link-purpose-unclear.html), plus a lone "Más información" in [`fixtures/site/at/link-text-generic-es.html`](../../../fixtures/site/at/link-text-generic-es.html) and a lone "Lire la suite" in [`fixtures/site/at/link-text-generic-fr.html`](../../../fixtures/site/at/link-text-generic-fr.html)
 - Correct pattern: [`fixtures/site/at/link-purpose-unclear-ok.html`](../../../fixtures/site/at/link-purpose-unclear-ok.html)
 - External: ACT rule [5effbb](https://www.w3.org/WAI/standards-guidelines/act/rules/5effbb/) Failed Examples 1 to 3, and the GDS "Link contains only a full stop" page.

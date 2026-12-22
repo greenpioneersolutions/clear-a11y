@@ -1,11 +1,16 @@
-import { FindingSchema } from '@clear-a11y/core';
+import { allGenericLinkPhrases, FindingSchema } from '@clear-a11y/core';
 import { GENERIC_LINK_TEXT } from '@clear-a11y/engine-at/link-text';
 import { Linter } from 'eslint';
 import { jsxConfig, vueConfig } from '../eslint-config.js';
 import { lintSource } from '../lint.js';
 import { enabledRules, RULE_MAP } from '../rule-map.js';
 import { toFindings } from '../to-finding.js';
-import { AMBIGUOUS_LINK_WORDS, ambiguousTextMessage, ambiguousTextParts } from './ambiguous.js';
+import {
+  AMBIGUOUS_LINK_WORDS,
+  ambiguousTextMessage,
+  ambiguousTextParts,
+  phraseSpellings,
+} from './ambiguous.js';
 
 const RULE = 'jsx-a11y/anchor-ambiguous-text';
 const linter = new Linter({ configType: 'flat', cwd: '/repo' });
@@ -35,7 +40,17 @@ describe('anchor-ambiguous-text (2.4.4)', () => {
     for (const phrase of GENERIC_LINK_TEXT) expect(AMBIGUOUS_LINK_WORDS).toContain(phrase);
     for (const phrase of ['click here', 'here', 'link', 'a link', 'learn more'])
       expect(AMBIGUOUS_LINK_WORDS).toContain(phrase);
-    for (const phrase of AMBIGUOUS_LINK_WORDS) expect(phrase).toMatch(/^[a-z ]+$/);
+    for (const phrase of AMBIGUOUS_LINK_WORDS) {
+      expect(phrase).toBe(phrase.toLowerCase().trim());
+      expect(phrase).not.toMatch(/[,.?¿!‽¡;:]/);
+    }
+  });
+
+  it('has every language of the shared list, with and without accents', () => {
+    for (const phrase of allGenericLinkPhrases()) expect(AMBIGUOUS_LINK_WORDS).toContain(phrase);
+    for (const phrase of ['leer más', 'leer mas', 'en savoir plus', "plus d'infos", 'plus d’infos'])
+      expect(AMBIGUOUS_LINK_WORDS).toContain(phrase);
+    expect(phraseSpellings('plus de détails')).toEqual(['plus de détails', 'plus de details']);
   });
 
   it.each([
@@ -51,6 +66,10 @@ describe('anchor-ambiguous-text (2.4.4)', () => {
       'Read more',
     ],
     ['<p>Or <a href="/b">here</a></p>', 'here'],
+    ['<a href="/noticias/1">Leer más</a>', 'Leer más'],
+    ['<a href="/noticias/1">Leer mas</a>', 'Leer mas'],
+    ['<a href="/actualites/1">En savoir plus</a>', 'En savoir plus'],
+    ['<a href="/aktuelles/1">Weiterlesen</a>', 'Weiterlesen'],
   ])('asks about %s', (jsx, text) => {
     expect(texts(jsx)).toEqual([text]);
   });

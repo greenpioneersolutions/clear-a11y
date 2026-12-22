@@ -36,6 +36,16 @@ resolveConfig({ viewports: [{ name: 'mobile', width: 375, height: 812 }] }); // 
 
 `colorFamily(color)` sorts a computed CSS colour into the families sites use to mark a form field's state: `red` or `amber` for an error, `green` for success, or `undefined` for anything else (greys, blues, teals, browns, near-whites, nearly transparent). `parseColor` reads `rgb()`/`rgba()`, `oklch()`, `oklab()` and `color(srgb …)`; `rgbaColorFamily` sorts channels you parsed yourself. engine-states (`states/error-color-only`, `states/valid-color-only`) and engine-at (`at/error-not-identified`) share them. `hueName(color)` gives a colour's everyday name (`red`, `orange`, `yellow`, `green`, `blue`, `purple`, `pink`, `brown`) or `undefined` for greys and dull or nearly transparent colours; engine-states matches it against colour words in instructions and legends. `relativeLuminance(rgb)` and `contrastRatio(a, b)` are the WCAG 2.x formulas for colours already parsed into channels (engine-visual and engine-keyboard keep their own pixel maths).
 
+`GENERIC_LINK_PHRASES` is the one list of link texts that say nothing about where a link goes on their own ("Read more", "Click here"; WCAG 2.4.4), keyed by primary language subtag: `en`, `es` ("Leer más"), `fr` ("En savoir plus") and `de` ("Weiterlesen"). `isGenericLinkText(text, lang)` checks a link's text against its language's list plus English (English only when `lang` is missing or has no list); `primaryLanguageSubtag` reads `es-MX` as `es`. `normalizeLinkText` is how link rules compare names (lower case, punctuation and spaces folded to one space, accents kept), and `linkPhraseKey` also folds accents for phrase lookups ("Leer mas" matches). `allGenericLinkPhrases()` lists every language as written, for source checks with no `lang`. engine-at's link rules, the AI link-purpose judge and the repo layer's `anchor-ambiguous-text` all use it.
+
+```ts
+import { isGenericLinkText } from '@clear-a11y/core';
+
+isGenericLinkText('Leer más', 'es-MX'); // true
+isGenericLinkText('Read more', 'fr'); // true: English counts on every page
+isGenericLinkText('Hier', 'fr'); // false: "hier" is generic in German, "yesterday" in French
+```
+
 `instanceKey(finding)` identifies the same problem repeated across pages, states, viewports and component instances (#177), so a reviewer can answer it once and a ticket can list every place it appears. It is the rule id plus a signature of the target, computed from fields the finding already has, so nothing is stored on the finding. The signature uses the best evidence there is: the source location (`source.file`, `line`, `column`) when source mapping knows it; else the element's html from `evidence.html` with text and ids removed (`htmlSignature`: tag names, class names, attribute names, `role` and `type` values, and children, with repeated siblings counted once); else the normalized selector (`normalizeSelector`: canonical spacing, `:nth-child(3)` read as `:nth-child(*)`). The target's role is always part of it. `instanceKeyOf` also returns which `basis` decided it and the readable `signature`; `groupByInstance(findings)` groups a list by key and lists each group's pages ("appears 23 times on 9 pages"). When in doubt the key splits rather than merges: a split costs one more question, a wrong merge would put one verdict on a different problem.
 
 ```ts

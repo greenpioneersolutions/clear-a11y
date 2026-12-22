@@ -117,6 +117,20 @@ describe('link-purpose', () => {
     expect(isGenericLinkText('Click here')).toBe(true);
     expect(isGenericLinkText('Read more…')).toBe(true);
     expect(isGenericLinkText('Read the accessibility statement')).toBe(false);
+    // The judge's extra words, on top of the shared list.
+    expect(isGenericLinkText('Download')).toBe(true);
+  });
+
+  it('reads the shared phrase list for the link language', () => {
+    expect(isGenericLinkText('Leer más', 'es')).toBe(true);
+    expect(isGenericLinkText('En savoir plus', 'fr-CA')).toBe(true);
+    expect(isGenericLinkText('Weiterlesen', 'de')).toBe(true);
+    expect(isGenericLinkText('Leer más')).toBe(false);
+    const picked = pickLinkCandidates(
+      [link('Horario de apertura', '/horario'), { ...link('Leer más', '/a', '#leer'), lang: 'es' }],
+      10,
+    );
+    expect(picked.map((p) => p.link.selector)).toEqual(['#leer']);
   });
 
   it('ranks generic and duplicate-text links first and skips clear ones', () => {

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Modèle correct : liens « En savoir plus » avec contexte</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; max-width: 40rem; margin: 0 auto; padding: 0 16px; }
+      a { color: #1a4f8b; }
+      article { border-top: 1px solid #ccc; padding: 8px 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Dernières actualités</h1>
+      <!-- Correct pattern (2.4.4) on a lang="fr" page: each "En savoir plus" or "Lire la suite"
+           link is told apart by its card heading, by text in the same list item, by
+           aria-describedby, or by a specific aria-label. -->
+      <article>
+        <h2>Nous avons ouvert un nouveau bureau</h2>
+        <p>Notre équipe lyonnaise a emménagé dans des locaux plus grands près de la gare.</p>
+        <a href="#bureau">En savoir plus</a>
+      </article>
+      <article>
+        <h2>Nous avons gagné un prix de design</h2>
+        <p>Le jury a salué cette année la nouvelle commande en ligne de la boutique.</p>
+        <a href="#prix">En savoir plus</a>
+      </article>
+      <h2>Conditions de la boutique</h2>
+      <ul>
+        <li>Conditions de livraison : <a href="#livraison">lire la suite</a></li>
+        <li>Conditions de retour : <a href="#retours">lire la suite</a></li>
+      </ul>
+      <h2>Prochains événements</h2>
+      <p id="desc-rencontre">Rencontre sur l'accessibilité numérique, le douze novembre</p>
+      <a href="#rencontre" aria-describedby="desc-rencontre">En savoir plus</a>
+      <p id="desc-atelier">Atelier sur les lecteurs d'écran, le trois décembre</p>
+      <a href="#atelier" aria-describedby="desc-atelier">En savoir plus</a>
+      <h2>Documents à télécharger</h2>
+      <p>
+        <a href="#rapport" aria-label="Lire la suite du rapport annuel 2025">Lire la suite</a>
+      </p>
+      <p>
+        <a href="#feuille-de-route" aria-label="Lire la suite de la feuille de route">Lire la suite</a>
+      </p>
+    </main>
+  </body>
+</html>

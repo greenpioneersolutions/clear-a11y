@@ -1,7 +1,7 @@
 import type { RuleMeta, Tier } from '@clear-a11y/core';
 import {
   closeContext,
-  GENERIC_LINK_TEXT,
+  isGenericLinkText,
   normalizeLinkText,
   type LinkInfo,
 } from './link-text-generic.js';
@@ -41,6 +41,9 @@ const hasLettersOrDigits = (s: string) => /[\p{L}\p{N}]/u.test(s);
  * - `generic-alone`: a generic name with no context at all, not even a heading. `likely`. With any
  *   context there is no finding: whether that context is enough is the AI judge's call.
  *
+ * Generic means on the phrase list for the link's language (`lang`), plus English; see
+ * `isGenericLinkText` in `@clear-a11y/core`.
+ *
  * `grouped` is true when at/link-text-generic already reports the link, so it isn't reported twice.
  */
 export function judgeLinkPurpose(link: LinkInfo, grouped = false): LinkPurposeVerdict | null {
@@ -50,7 +53,8 @@ export function judgeLinkPurpose(link: LinkInfo, grouped = false): LinkPurposeVe
   const heading = normalizeLinkText(link.heading);
   const context = [close, heading].filter(Boolean).join(' | ');
   const tier: Tier = context ? 'needs-review' : 'likely';
-  const vague = !name || GENERIC_LINK_TEXT.has(name);
+  const generic = isGenericLinkText(name, link.lang);
+  const vague = !name || generic;
   const hidden = (link.hiddenText ?? '').trim();
   if (
     vague &&
@@ -61,7 +65,7 @@ export function judgeLinkPurpose(link: LinkInfo, grouped = false): LinkPurposeVe
     return { reason: 'hidden-text', tier, context };
   }
   if (!name) return { reason: 'symbols', tier, context };
-  if (GENERIC_LINK_TEXT.has(name) && !context) {
+  if (generic && !context) {
     return { reason: 'generic-alone', tier: 'likely', context };
   }
   return null;
