@@ -1,0 +1,6 @@
+{
+  "page": "at/input-purpose-context-ok.html",
+  "title": "Forms whose fields look like personal data but ask for something else",
+  "correctPattern": true,
+  "issues": []
+}

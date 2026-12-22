@@ -241,6 +241,17 @@ describe('engine-at (integration)', () => {
       expectNoFinding(findings, { ruleId: 'at/required-cue-missing', selector: '#company' });
       expect(await scan('at/required-cue-missing-ok.html')).toEqual([]);
     });
+
+    it('takes a note that names the colour of required fields as the instruction (3.3.2)', async () => {
+      // "Fields in red must be filled in." Colour alone is states/required-color-only (1.4.1).
+      for (const page of [
+        'states/required-color-only.html',
+        'states/required-color-only-de.html',
+      ]) {
+        const findings = await scan(page);
+        expect(findings.filter((f) => f.ruleId === 'at/required-cue-missing')).toEqual([]);
+      }
+    });
   });
 
   describe('text alternatives and link text (deterministic patterns)', () => {
@@ -870,6 +881,14 @@ describe('engine-at (integration)', () => {
       ]);
       expect(findings.every((f) => f.ruleId === 'at/autocomplete-wrong-purpose')).toBe(true);
       expect(await scan('at/autocomplete-wrong-purpose-ok.html')).toEqual([]);
+    });
+
+    it("doesn't ask for tokens on a lone store-finder country or a passport expiry (1.3.5)", async () => {
+      expect(await scan('at/input-purpose-context-ok.html')).toEqual([]);
+      expectNoFinding(await scan('states/context-change-on-input.html'), {
+        ruleId: 'at/autocomplete-missing',
+        selector: '#country',
+      });
     });
 
     it('reads fields inside web components and tokens that never reach them (1.3.5)', async () => {
