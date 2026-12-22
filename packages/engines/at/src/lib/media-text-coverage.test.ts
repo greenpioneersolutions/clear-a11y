@@ -49,7 +49,10 @@ const FULL_TEXT = SHORT_TEXT.replace(
 describe('readWebVtt', () => {
   it('reads the cue text only', () => {
     expect(readWebVtt(COMPOSTING_VTT).split('\n')).toHaveLength(6);
-    expect(readWebVtt(COMPOSTING_VTT)).not.toMatch(/-->|WEBVTT|^1$/m);
+    const text = readWebVtt(COMPOSTING_VTT);
+    expect(text).not.toContain('-->');
+    expect(text).not.toContain('WEBVTT');
+    expect(text.split('\n')).not.toContain('1');
   });
 
   it('skips NOTE, STYLE and identifiers, and removes cue tags and character references', () => {
