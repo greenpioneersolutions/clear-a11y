@@ -12,7 +12,7 @@ tier: violation
 
 ## What it catches
 
-A `<meta name="viewport">` tag that stops people zooming in on a phone or tablet, written with a value that axe-core's `meta-viewport` rule doesn't read. axe reports `user-scalable=no`, `user-scalable` numbers between -1 and 1, and `maximum-scale` numbers below 2. It lets everything else through, but browsers don't:
+A `<meta name="viewport">` tag that stops people zooming in on a phone or tablet, written with a value that axe-core's [`meta-viewport`](meta-viewport.md) rule doesn't read. axe reports `user-scalable=no`, `user-scalable` numbers between -1 and 1, and `maximum-scale` numbers below 2. It lets everything else through, but browsers don't:
 
 | Value                                                                                                       | What browsers do                        | axe `meta-viewport` | This rule   |
 | ----------------------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------- | ----------- |

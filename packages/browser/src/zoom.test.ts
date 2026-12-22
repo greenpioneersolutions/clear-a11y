@@ -1,53 +1,94 @@
 import type { CDPSession, Page } from 'playwright';
 import { getCdpSession } from './session.js';
-import { readDevicePixelRatio, withZoom, type ZoomState } from './zoom.js';
+import { readDevicePixelRatio, readShownMetrics, withZoom, type ZoomState } from './zoom.js';
 
 vi.mock('./session.js', () => ({ getCdpSession: vi.fn() }));
 
+interface Metrics {
+  width: number;
+  height: number;
+  deviceScaleFactor: number;
+  mobile: boolean;
+}
+
 interface Sent {
   method: string;
-  params?: { width: number; height: number; deviceScaleFactor: number; mobile: boolean };
+  params?: Metrics;
 }
 
 /**
- * A page at 1280 × 800 whose `devicePixelRatio` follows the last metrics override (unless
- * `follows` is false), and the CDP session that records the calls. A test can change
+ * A page at 1280 × 800 whose CSS width and `devicePixelRatio` follow the last metrics change
+ * (unless `follows` is false: the override then changes nothing), and the CDP session that records
+ * the calls. With `widths` false the page's CSS width never changes. With `lag`, the page shows a
+ * change only after that many `settle` calls, the way a busy renderer does. A test can change
  * `state.ratio` to stand for something resetting the ratio (a full-page screenshot).
  */
-function fakes(follows = true) {
-  const state = { ratio: 1 };
+function fakes({
+  follows = true,
+  lag = 0,
+  widths = true,
+}: { follows?: boolean; lag?: number; widths?: boolean } = {}) {
+  const state = { ratio: 1, width: 1280 };
   const sent: Sent[] = [];
+  /** What the page showed when each override was sent. */
+  const shownAtSend: { width: number; ratio: number }[] = [];
   const resized: { width: number; height: number }[] = [];
+  let pending: { width: number; ratio: number; in: number } | undefined;
+  const change = (next: number, ratio: number) => {
+    const width = widths ? next : state.width;
+    if (lag === 0) Object.assign(state, { width, ratio });
+    else pending = { width, ratio, in: lag };
+  };
+  const settle = vi.fn(async () => {
+    if (pending && --pending.in <= 0) {
+      Object.assign(state, { width: pending.width, ratio: pending.ratio });
+      pending = undefined;
+    }
+  });
+  let viewport: { width: number; height: number } | null = { width: 1280, height: 800 };
   const session = {
-    send: vi.fn(async (method: string, params?: Sent['params']) => {
+    send: vi.fn(async (method: string, params?: Metrics) => {
       sent.push(params ? { method, params } : { method });
-      if (method === 'Emulation.setDeviceMetricsOverride' && follows && params)
-        state.ratio = params.deviceScaleFactor;
-      if (method === 'Emulation.clearDeviceMetricsOverride') state.ratio = 1;
+      if (method === 'Emulation.setDeviceMetricsOverride' && params) {
+        shownAtSend.push({ width: state.width, ratio: state.ratio });
+        if (follows) change(params.width, params.deviceScaleFactor);
+      }
+      if (method === 'Emulation.clearDeviceMetricsOverride') change(viewport?.width ?? 1280, 1);
     }),
     detach: vi.fn(async () => undefined),
   };
-  let viewport: { width: number; height: number } | null = { width: 1280, height: 800 };
   const page = {
     viewportSize: () => viewport,
     setViewportSize: vi.fn(async (size: { width: number; height: number }) => {
       resized.push(size);
       viewport = size;
+      change(size.width, 1);
     }),
-    evaluate: vi.fn(async (fn: unknown) => (fn === readDevicePixelRatio ? state.ratio : undefined)),
+    evaluate: vi.fn(async (fn: unknown) => {
+      if (fn === readDevicePixelRatio) return state.ratio;
+      if (fn === readShownMetrics) return { ratio: state.ratio, width: state.width };
+      return undefined;
+    }),
   };
   vi.mocked(getCdpSession).mockResolvedValue(session as unknown as CDPSession);
   return {
     page: page as unknown as Page,
     session,
     sent,
+    shownAtSend,
     resized,
     state,
+    settle,
     noViewport: () => {
       viewport = null;
     },
   };
 }
+
+const override = (width: number, height: number, deviceScaleFactor: number): Sent => ({
+  method: 'Emulation.setDeviceMetricsOverride',
+  params: { width, height, deviceScaleFactor, mobile: false },
+});
 
 describe('withZoom', () => {
   beforeEach(() => vi.mocked(getCdpSession).mockReset());
@@ -70,11 +111,10 @@ describe('withZoom', () => {
       },
       ratio: 2,
     });
+    // The window at its own ratio first, so the zoom changes the size and the ratio together.
     expect(sent).toEqual([
-      {
-        method: 'Emulation.setDeviceMetricsOverride',
-        params: { width: 640, height: 400, deviceScaleFactor: 2, mobile: false },
-      },
+      override(1280, 800, 1),
+      override(640, 400, 2),
       { method: 'Emulation.clearDeviceMetricsOverride' },
     ]);
     expect(resized).toEqual([
@@ -86,20 +126,14 @@ describe('withZoom', () => {
   });
 
   it('zooms the window it is given, from the page’s own pixel ratio', async () => {
-    const { page, sent, resized, state } = fakes();
+    const { page, sent, resized, state, settle } = fakes();
     state.ratio = 1.5;
-    const settle = vi.fn(async () => undefined);
     const zoom = await withZoom(page, 2, async (z) => z, {
       window: { width: 1024, height: 640 },
       settle,
     });
     expect(zoom).toMatchObject({ width: 512, height: 320, deviceScaleFactor: 3 });
-    expect(sent[0]?.params).toEqual({
-      width: 512,
-      height: 320,
-      deviceScaleFactor: 3,
-      mobile: false,
-    });
+    expect(sent.slice(0, 2)).toEqual([override(1024, 640, 1.5), override(512, 320, 3)]);
     expect(resized).toEqual([
       { width: 512, height: 320 },
       { width: 1280, height: 800 },
@@ -107,15 +141,37 @@ describe('withZoom', () => {
     expect(settle).toHaveBeenCalledWith(page);
   });
 
-  it('refresh sends the override again only when the ratio was reset', async () => {
+  it('waits for a busy page to show each change before sending the next', async () => {
+    // The race behind #403's missed text-shrinks-on-zoom: the page handled Playwright's resize
+    // at the old ratio, and Chromium doesn't tell its listeners about the ratio change alone.
+    const { page, shownAtSend, state, settle } = fakes({ lag: 3 });
+    let ratioInFn: number | undefined;
+    const result = await withZoom(
+      page,
+      2,
+      async () => {
+        ratioInFn = state.ratio;
+        return 'ran';
+      },
+      { settle },
+    );
+    expect(result).toBe('ran');
+    expect(ratioInFn).toBe(2);
+    expect(shownAtSend).toEqual([
+      { width: 640, ratio: 1 }, // Playwright's narrower viewport, shown before ours start
+      { width: 1280, ratio: 1 }, // the window, shown before the zoom
+    ]);
+  });
+
+  it('refresh puts the zoom back through the window size, only when it was reset', async () => {
     const { page, sent, state } = fakes();
     await withZoom(page, 2, async ({ refresh }) => {
       await refresh();
-      expect(sent).toHaveLength(1);
+      expect(sent).toHaveLength(2);
       state.ratio = 1; // a full-page screenshot swapped in Playwright's own metrics
       await refresh();
-      expect(sent).toHaveLength(2);
-      expect(state.ratio).toBe(2);
+      expect(sent.slice(2)).toEqual([override(1280, 800, 1), override(640, 400, 2)]);
+      expect(state).toEqual({ ratio: 2, width: 640 });
     });
   });
 
@@ -155,13 +211,30 @@ describe('withZoom', () => {
     expect(resized.at(-1)).toEqual({ width: 1280, height: 800 });
   });
 
-  it('returns undefined without running fn when the page shows no new ratio', async () => {
-    const { page, sent, resized } = fakes(false);
+  it('returns undefined after a bounded wait when the page shows no new ratio', async () => {
+    const { page, sent, resized, settle } = fakes({ follows: false });
     const fn = vi.fn(async () => 'ran');
-    expect(await withZoom(page, 2, fn)).toBeUndefined();
+    expect(await withZoom(page, 2, fn, { settle })).toBeUndefined();
     expect(fn).not.toHaveBeenCalled();
+    // At most 60 reads for each of the two waits that can't be met.
+    expect(settle.mock.calls.length).toBeLessThanOrEqual(121);
     expect(sent.at(-1)).toEqual({ method: 'Emulation.clearDeviceMetricsOverride' });
     expect(resized.at(-1)).toEqual({ width: 1280, height: 800 });
+  });
+
+  it('runs fn when the page shows the ratio but reads another width', async () => {
+    const { page, settle } = fakes({ widths: false });
+    const fn = vi.fn(async () => 'ran');
+    expect(await withZoom(page, 2, fn, { settle })).toBe('ran');
+  });
+
+  it('stops waiting when the time is up', async () => {
+    const { page, settle } = fakes({ follows: false });
+    settle.mockImplementation(() => new Promise<void>((resolve) => setTimeout(resolve, 5)));
+    const fn = vi.fn(async () => 'ran');
+    expect(await withZoom(page, 2, fn, { settle, waitMs: 1 })).toBeUndefined();
+    // One read per wait: the window step and the zoom step each give up after the first.
+    expect(settle.mock.calls.length).toBeLessThanOrEqual(3);
   });
 
   it('puts the ratio and viewport back when fn throws', async () => {

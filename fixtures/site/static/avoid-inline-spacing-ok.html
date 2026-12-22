@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: text spacing that people can change</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .notice {
+        letter-spacing: 0.02em;
+        line-height: 1.4;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: text spacing that people can change</h1>
+      <!-- Correct pattern for docs/rules/static/avoid-inline-spacing.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <p class="notice">We are open every day from nine in the morning until six in the evening.</p>
+      <p style="word-spacing: 0.05em">Returns are free within sixty days of delivery.</p>
+      <p style="line-height: 1.6 !important">
+        Orders placed before noon can be picked up at the front desk the same afternoon.
+      </p>
+    </main>
+  </body>
+</html>

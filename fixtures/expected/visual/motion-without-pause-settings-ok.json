@@ -1,0 +1,6 @@
+{
+  "page": "visual/motion-without-pause-settings-ok.html",
+  "title": "Live match: updates with a pause button in a settings panel",
+  "correctPattern": true,
+  "issues": []
+}

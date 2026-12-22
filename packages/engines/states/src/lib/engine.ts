@@ -17,7 +17,9 @@ import { tryCandidate, type CandidateResult } from './discover.js';
 import {
   INPUT_READ_LIMIT,
   MAX_INPUT_OPENERS,
+  focusAloneMoved,
   inputStop,
+  needsFocusOnlyPass,
   pickStateOpeners,
   type InputStop,
 } from './input-probes.js';
@@ -25,6 +27,7 @@ import {
   collectInputs,
   inputWarning,
   openersOfHiddenInputs,
+  probeFocusOnly,
   probeInput,
   type InputProbeResult,
 } from './inputs.js';
@@ -1673,6 +1676,27 @@ async function withInputCrop(
 }
 
 /**
+ * The focus-only pass (#397): when a change seemed to move focus, the control is focused again on a
+ * fresh page (in `state`, re-opened) with nothing changed, and watched for up to
+ * `FOCUS_ONLY_WAIT_MS`. True when focusing alone moved focus to the same element: a focus handler
+ * on a timer later than the probe's first look did it (SC 3.2.1, engine-keyboard), so the 3.2.2
+ * finding is dropped. False (the finding stays) for other changes, when the engine is out of time,
+ * or when the pass fails.
+ */
+async function focusAloneMoves(
+  ex: Explorer,
+  input: InputCandidate,
+  change: InputContextChange,
+  state: InputState | null,
+): Promise<boolean> {
+  if (!needsFocusOnlyPass(change.kind) || !change.detail || outOfTime(ex)) return false;
+  if (!(await openForInput(ex, state).catch(() => false))) return false;
+  ex.dirty = true;
+  const seen = await probeFocusOnly(ex.page, input, ex.opts).catch(() => undefined);
+  return seen !== undefined && focusAloneMoved(change.detail, seen);
+}
+
+/**
  * Changes each control in `inputs` on a fresh page (in `state`, re-opened each time, when given)
  * and keeps a finding for each change of context. Stops at the engine's deadline, the input budget
  * or the input cap, and records the controls it left.
@@ -1715,6 +1739,13 @@ async function probeControls(
     const warning = inputWarning(input);
     const change = detectContextChangeOnInput({ ...obs, warned: warning.warned });
     if (!change) continue;
+    if (await focusAloneMoves(ex, input, change, state)) {
+      ex.ctx.log.debug('states: focusing alone moves focus (SC 3.2.1), not the change', {
+        selector: input.selector,
+        to: change.detail,
+      });
+      continue;
+    }
     const f = inputFinding(ex, input, obs, change, warning, state?.id ?? 'default');
     keep(ex, await withInputCrop(ex, run, f, input, state));
   }

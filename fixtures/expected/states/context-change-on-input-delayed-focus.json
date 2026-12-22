@@ -1,0 +1,23 @@
+{
+  "page": "states/context-change-on-input-delayed-focus.html",
+  "title": "Garden chair: the size list jumps on a timer, the country list moves focus on change",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/context-change-on-input-delayed-focus#1",
+      "wcag": ["3.2.1"],
+      "selector": "#size",
+      "layer": "keyboard",
+      "description": "Tabbing onto the Size list moves focus on to the Quantity field a moment later, although the user changed nothing. This is a change of context on focus, not on input.",
+      "ruleId": "keyboard/context-change-on-focus"
+    },
+    {
+      "id": "states/context-change-on-input-delayed-focus#2",
+      "wcag": ["3.2.2"],
+      "selector": "#country",
+      "layer": "states",
+      "description": "Choosing another country in the Delivery country list moves focus straight to the Postcode field. Nothing on the page warns about it.",
+      "ruleId": "states/context-change-on-input"
+    }
+  ]
+}

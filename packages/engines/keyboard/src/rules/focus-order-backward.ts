@@ -221,5 +221,8 @@ export function isFloatedLinkSwap(
   if (!sameRow(prev.rect, next.rect)) return false;
   if (SEQUENCE_NAME.test(prev.name.slice(0, 200)) || SEQUENCE_NAME.test(next.name.slice(0, 200)))
     return false;
-  return hits.length > 0 && hits.every((h) => h.cause === 'float' && h.onStop === true);
+  if (!hits.every((h) => h.cause === 'float' && h.onStop === true)) return false;
+  // Each link carries its own float: one floated link beside one in normal flow is a real
+  // backward jump (GDS "focus order in wrong order": only the second of three links floats).
+  return new Set(hits.map((h) => h.selector)).size >= 2;
 }

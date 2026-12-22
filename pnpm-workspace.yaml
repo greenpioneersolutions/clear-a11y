@@ -49,6 +49,9 @@ catalog:
   eslint-plugin-jsx-a11y: ^6.10.2
   eslint-plugin-vuejs-accessibility: ^2.6.3
   vue-eslint-parser: ^10.4.1
+  # Optional peer of @clear-a11y/repo (its accessibility warnings lint .svelte files); a dev
+  # dependency here for our own tests. Never bundled or redistributed.
+  svelte: ^5.63.0
   bullmq: ^6.5.0
   ioredis: ^5.11.1
   '@nestjs/common': ^11.2.8

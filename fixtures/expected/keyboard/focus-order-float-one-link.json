@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/focus-order-float-one-link.html",
+  "title": "Shop: one link floated out of order",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/focus-order-float-one-link#1",
+      "wcag": ["2.4.3"],
+      "selector": "#contact | #returns",
+      "layer": "keyboard",
+      "description": "\"Returns\" floats to the far right while \"Contact us\" stays on the left next to \"Delivery\": Tab goes Delivery, Returns, then back left to Contact us, against the order on screen.",
+      "ruleId": "keyboard/focus-order-backward"
+    }
+  ]
+}

@@ -23,6 +23,11 @@ export const MAX_AX_CHARS = 4000;
  */
 export const MAX_ANNOUNCEMENT_LINES = 20;
 export const MAX_ANNOUNCEMENT_CHARS = 3000;
+/**
+ * Longest wait for the virtual screen reader, which reads the page from the top to the element:
+ * when an issue is logged, and when the tester asks for a reading in the overlay (#398).
+ */
+export const ANNOUNCEMENT_TIMEOUT_MS = 15_000;
 /** Margin around the element in its screenshot crop, CSS pixels. */
 export const CROP_MARGIN = 24;
 /** Longest accessible name kept for a focus stop. */

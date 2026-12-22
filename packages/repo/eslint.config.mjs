@@ -13,6 +13,9 @@ export default [
             '{projectRoot}/vitest*.config.{js,ts,mjs,mts}',
             '{projectRoot}/test/**/*',
           ],
+          // svelte is an optional peer, imported at run time with a non-literal specifier
+          // (src/static/svelte/lint.ts) that the dependency graph can't see.
+          ignoredDependencies: ['svelte'],
         },
       ],
     },

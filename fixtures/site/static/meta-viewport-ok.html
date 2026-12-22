@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- Correct pattern for docs/rules/static/meta-viewport.md: the viewport tag below is the
+         page's "Correct pattern" code. It sets the width and starting zoom and leaves zooming to
+         the reader, so this page proves the example produces no finding. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: a viewport tag that lets people zoom</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: a viewport tag that lets people zoom</h1>
+      <p>The pool is open every day from 7am to 9pm.</p>
+      <p>Lane swimming ends at 6pm on weekdays.</p>
+    </main>
+  </body>
+</html>

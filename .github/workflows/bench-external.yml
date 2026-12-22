@@ -1,10 +1,11 @@
 name: External benchmark
 
 # Runs the external benchmark suite (ADR 0024, docs/benchmark-external.md): the vendored GDS audit
-# pages, the W3C Before and After Demonstration and the W3C ACT Rules test cases in
-# fixtures/external, scored against each source's own published issue list. A benchmark refresh PR
-# takes bench-results/external/ from this workflow's `bench-results-external` artifact, and the
-# seeded results from ci.yml's `bench-results` artifact, so nobody has to run either locally.
+# pages, the W3C Before and After Demonstration, the W3C ACT Rules test cases and the GOV.UK Design
+# System input-purpose patterns in fixtures/external, scored against each source's own published
+# issue list. A benchmark refresh PR takes bench-results/external/ from this workflow's
+# `bench-results-external` artifact, and the seeded results from ci.yml's `bench-results`
+# artifact, so nobody has to run either locally.
 #
 # The suite needs no network: each source is served on 127.0.0.1 and every other host is refused.
 # It runs on push to main (only when something that changes its results changes) and on demand.

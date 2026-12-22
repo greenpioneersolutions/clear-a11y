@@ -3,6 +3,7 @@
  * so it unit-tests without a browser.
  */
 
+import type { InputContextChangeKind } from '../rules/context-change-on-input.js';
 import type { Candidate } from './classify.js';
 
 /** Controls read per page or opened state, at most. The probe itself stops at `maxInputs`. */
@@ -79,4 +80,43 @@ export function skipAfterFocus(seen: AfterFocus | null): FocusSkip | null {
   if (!seen) return 'page-changed';
   if (!seen.gotFocus || seen.focusKept) return null;
   return seen.focusMovedTo !== null ? 'focus-moved' : 'focus-lost';
+}
+
+/**
+ * Longest wait of the focus-only pass, in ms. A focus handler that moves focus on a timer later than
+ * the probe's first 50 ms look (#397) is caught within this; one slower than this is not.
+ */
+export const FOCUS_ONLY_WAIT_MS = 500;
+
+/** How often the focus-only pass looks at where focus is, in ms (it stops at the first move). */
+export const FOCUS_ONLY_POLL_MS = 50;
+
+/**
+ * Whether a 3.2.2 change needs the focus-only pass before it is reported: only moved focus can be a
+ * focus handler's late timer rather than the change. Pure.
+ */
+export function needsFocusOnlyPass(kind: InputContextChangeKind): boolean {
+  return kind === 'focus-moved';
+}
+
+/**
+ * Whether the focus-only pass can stop looking: focusing alone already moved focus away, took it
+ * away or loaded the page. Until then it looks every `FOCUS_ONLY_POLL_MS`, up to
+ * `FOCUS_ONLY_WAIT_MS`. Pure.
+ */
+export function focusOnlySettled(seen: AfterFocus | null): boolean {
+  return skipAfterFocus(seen) !== null;
+}
+
+/**
+ * Whether focusing the control alone, with nothing changed, moved focus to the same element the
+ * value change seemed to move it to (`changeTarget`). Then the jump is the focus handler's (SC
+ * 3.2.1, engine-keyboard's `keyboard/context-change-on-focus`), not the change's, and the 3.2.2
+ * finding is dropped. Focus that focusing alone took away or sent elsewhere is not the same jump:
+ * the finding stays. Pure.
+ */
+export function focusAloneMoved(changeTarget: string, seen: AfterFocus | null): boolean {
+  return (
+    seen !== null && skipAfterFocus(seen) === 'focus-moved' && seen.focusMovedTo === changeTarget
+  );
 }

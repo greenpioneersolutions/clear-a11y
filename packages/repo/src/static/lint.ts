@@ -25,6 +25,7 @@ import { checkPageLanguageSources } from './page-language/sources.js';
 import { checkHtmlTemplates, nextSetsLang } from './page-language/templates.js';
 import { checkAngularContextChanges } from './context-change/angular.js';
 import { checkAngularInlineInputPurpose } from './input-purpose/angular-inline.js';
+import { lintSvelteSource, loadSvelteCompiler, type SvelteCompiler } from './svelte/lint.js';
 
 /** One accessibility lint hit, before it becomes a Finding. */
 export interface LintMessage {
@@ -32,7 +33,7 @@ export interface LintMessage {
   file: string;
   /**
    * Normalized lint rule id: "jsx-a11y/alt-text", "vuejs-accessibility/alt-text",
-   * "angular-template/alt-text", "react-native/pressable-role".
+   * "angular-template/alt-text", "react-native/pressable-role", "svelte/a11y_missing_attribute".
    */
   lintRuleId: string;
   line: number;
@@ -183,6 +184,11 @@ export function lintSource(
 export interface LintRepoOptions {
   /** Pre-loaded Angular plugin (tests); otherwise loaded from the repo when trusted. */
   angular?: AngularPlugin;
+  /**
+   * Svelte compiler to use (tests); `null` acts as if svelte were not installed. Otherwise
+   * `svelte/compiler` is imported from this package's own resolution, never from the repo.
+   */
+  svelte?: SvelteCompiler | null;
 }
 
 export interface LintRepoResult {
@@ -204,6 +210,11 @@ export interface LintRepoResult {
    * Frameworks with no lint rules at all (`detection.unsupported`) do not set it.
    */
   angularSkipped: boolean;
+  /**
+   * True when the repo has Svelte components but the Svelte compiler (an optional peer dependency)
+   * is not installed next to @clear-a11y/repo, so `.svelte` files were not linted.
+   */
+  svelteSkipped: boolean;
 }
 
 const EXTENSIONS: Record<SourceKind, string[]> = {
@@ -260,12 +271,28 @@ export async function lintRepo(
       angularSkipped = true;
     }
   }
+  let svelte: SvelteCompiler | undefined;
+  let svelteSkipped = false;
+  if (detection.linters.includes('svelte')) {
+    // Imported from our own resolution; `options.svelte` (tests) stands in for it, null for absent.
+    const loaded =
+      options.svelte === undefined
+        ? await loadSvelteCompiler()
+        : options.svelte === null
+          ? await loadSvelteCompiler(() => Promise.reject(new Error('not installed')))
+          : ({ ok: true, compiler: options.svelte } as const);
+    if (loaded.ok) svelte = loaded.compiler;
+    else {
+      svelteSkipped = true;
+      notices.push(`Svelte components were not linted: ${loaded.reason}.`);
+    }
+  }
   for (const f of detection.unsupported)
     notices.push(`${f} components were not linted: the static layer has no ${f} rules yet.`);
 
   const dirs = config.include ?? detection.sourceDirs;
   const listed = await listSourceFiles(root, dirs, {
-    extensions: kinds.flatMap((k) => EXTENSIONS[k]),
+    extensions: [...kinds.flatMap((k) => EXTENSIONS[k]), ...(svelte ? ['svelte'] : [])],
     exclude: config.exclude,
     maxFiles: config.maxFiles,
     maxFileBytes: config.maxFileBytes,
@@ -284,7 +311,10 @@ export async function lintRepo(
   const errors: LintRepoResult['errors'] = [];
   for (const file of listed.files) {
     const code = await readFile(join(root, file), 'utf-8');
-    const r = lintSource(linter, configs, code, file, root);
+    const r =
+      svelte && file.endsWith('.svelte')
+        ? lintSvelteSource(svelte, code, file)
+        : lintSource(linter, configs, code, file, root);
     if (r.error) errors.push({ file, message: r.error });
     messages.push(...r.messages);
   }
@@ -314,5 +344,5 @@ export async function lintRepo(
     ]),
   ].sort();
   const truncated = listed.truncated || listed.tooLarge.length > 0;
-  return { messages, errors, files, notices, truncated, angularSkipped };
+  return { messages, errors, files, notices, truncated, angularSkipped, svelteSkipped };
 }

@@ -112,6 +112,9 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/context-change-on-focus-ok.html',
       'keyboard/context-change-on-focus-moved-ok.html',
       'keyboard/context-change-on-focus-route-ok.html',
+      // Tabs that redraw their panel on focus, a fly-out menu and hints shown on focus (#397).
+      'keyboard/context-change-on-focus-rearranged-ok.html',
+      'keyboard/context-change-on-focus-delayed-ok.html',
       'keyboard/window-opened-on-load-ok.html',
       'keyboard/focus-removed-ok.html',
       'keyboard/keyboard-trap-refocus-ok.html',
@@ -268,6 +271,50 @@ describe('engine-keyboard (integration)', () => {
         'keyboard/context-change-on-focus [likely] #reports-link',
       ]);
       expect(fx.page.url()).toBe(fx.url);
+    });
+
+    it('asks about a focus handler that replaces most of the page (#397)', async () => {
+      const findings = await scan('keyboard/context-change-on-focus-rearranged.html');
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/context-change-on-focus',
+        selector: '#reviews-link',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.question).toMatch(/\?$/);
+      expect(f.evidence.data).toMatchObject({ change: 'content-replaced' });
+      const view = f.evidence.data?.['view'] as { removed: number; visibleBefore: number };
+      expect(view.removed / view.visibleBefore).toBeGreaterThanOrEqual(0.6);
+      expect(summary(findings)).toEqual([
+        'keyboard/context-change-on-focus [needs-review] #reviews-link',
+      ]);
+    });
+
+    it('confirms focus a handler moves away on a timer (#397)', async () => {
+      const findings = await scan('keyboard/context-change-on-focus-delayed.html');
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/context-change-on-focus',
+        selector: '#size',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({
+        change: 'focus-moved',
+        detail: '#quantity',
+        confirmed: true,
+      });
+    });
+
+    it('confirms a timed focus move that only happens while the element keeps focus (#397)', async () => {
+      const findings = await scan('keyboard/context-change-on-focus-delayed-guarded.html');
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/context-change-on-focus',
+        selector: '#colour',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({
+        change: 'focus-moved',
+        detail: '#engraving',
+        confirmed: true,
+      });
     });
 
     it('catches windows opened on a timer after focus and through a script-clicked link (#231)', async () => {

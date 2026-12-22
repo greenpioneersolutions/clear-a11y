@@ -201,8 +201,19 @@ describe('isFloatedLinkSwap: two independent links swapped by float (#196, GDS)'
 
   it('is a swap when both links carry their own float and nothing else explains the move', () => {
     expect(isFloatedLinkSwap(taylor, ed, floats)).toBe(true);
-    // Only one of them floated: still two independent links.
-    expect(isFloatedLinkSwap(taylor, ed, [float('main > a:nth-of-type(1)', 'right')])).toBe(true);
+  });
+
+  it('is not a swap when only one of the two links is floated (GDS focus order in wrong order)', () => {
+    // GDS: "First" floats left, "Second" floats right, "Third" stays in normal flow, so Tab goes
+    // from the far right back to the left edge: a real backward jump.
+    expect(isFloatedLinkSwap(taylor, ed, [float('main > a:nth-of-type(1)', 'right')])).toBe(false);
+    // Two hits on the same link still leave the other one unfloated.
+    expect(
+      isFloatedLinkSwap(taylor, ed, [
+        float('main > a:nth-of-type(1)', 'right'),
+        float('main > a:nth-of-type(1)', 'inline-end'),
+      ]),
+    ).toBe(false);
   });
 
   it('is not a swap when no cause was found', () => {

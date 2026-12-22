@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: a custom list whose children are list items</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .related { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: a custom list whose children are list items</h1>
+      <!-- Correct pattern for docs/rules/static/aria-required-children.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <h2 id="related-title">Related guides</h2>
+      <div class="related" role="list" aria-labelledby="related-title">
+        <div role="listitem"><a href="/guides/returns">Returning an item</a></div>
+        <div role="listitem"><a href="/guides/delivery">Delivery times</a></div>
+        <div role="listitem"><a href="/guides/sizes">Size charts</a></div>
+      </div>
+    </main>
+  </body>
+</html>

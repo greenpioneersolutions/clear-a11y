@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/context-change-on-focus-rearranged.html",
+  "title": "Trail shoe: tabbing onto Reviews replaces the page",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/context-change-on-focus-rearranged#1",
+      "wcag": ["3.2.1"],
+      "selector": "#reviews-link",
+      "layer": "keyboard",
+      "description": "The Reviews link's focus handler throws away the product details and draws the reviews in their place as soon as it receives keyboard focus: most of the page is replaced without anything being activated.",
+      "ruleId": "keyboard/context-change-on-focus"
+    }
+  ]
+}
