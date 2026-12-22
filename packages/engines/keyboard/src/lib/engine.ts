@@ -39,6 +39,8 @@ import {
 import {
   detectEscapeDoesNotClose,
   escapeDoesNotCloseRule,
+  escapeFindingText,
+  hasKeyboardCloseControl,
   isDialogKind,
   isOverlayKind,
   isOverlayLayer,
@@ -71,6 +73,7 @@ import {
   detectColumnRevisits,
   detectFocusOrderBackward,
   focusOrderBackwardRule,
+  isFieldColumnRevisit,
   pickOrderCause,
 } from '../rules/focus-order-backward.js';
 import {
@@ -906,16 +909,29 @@ async function checkOverlay(
 
   const closed = await closeOverlay(page, overlay.selector, trigger);
   if (detectEscapeDoesNotClose({ openBefore: true, openAfter: !closed.escapeClosed })) {
+    // A reachable, working close button makes this a question about Escape, not a missed way
+    // out (docs/decisions/2026-12-21-escape-with-close-button-is-a-question.md).
+    const exit = {
+      closeControl: closed.closeControl,
+      closeControlTabbable: closed.closeControlTabbable,
+      closedByControl: closed.closedBy === 'close-control',
+    };
+    const closeButton = hasKeyboardCloseControl(exit);
     await out.add({
       rule: escapeDoesNotCloseRule,
       selector: overlay.selector,
-      confidence: 0.6,
-      message: `Pressing Escape inside this ${meta?.kind ?? 'overlay'} does not close it. ${WHO} expect Escape to dismiss overlays${closed.closeControl ? `; they have to find the close button (\`${closed.closeControl}\`) instead` : ''}.`,
-      question:
-        'Is there another obvious keyboard way to close this overlay, so Escape is not needed?',
+      tier: 'needs-review',
+      confidence: closeButton ? 0.4 : 0.6,
+      ...escapeFindingText(`this ${meta?.kind ?? 'overlay'}`, WHO, exit),
       evidence: {
         focusPath: trail,
-        data: { overlay: overlay.selector, closeControl: closed.closeControl, kind: meta?.kind },
+        data: {
+          overlay: overlay.selector,
+          closeControl: closed.closeControl,
+          closeControlTabbable: closed.closeControlTabbable,
+          closeButton,
+          kind: meta?.kind,
+        },
       },
     });
   }
@@ -1114,7 +1130,8 @@ async function reportFocusOrder(ctx: PageContext, walk: WalkResult, out: Finding
  * 2.4.3, F85 as the W3C "Before and After" survey reports it (#196): Tab goes down a column and
  * then back up to a row it had already started, like Mrs. (row 1), eMail (row 2), then back up to
  * Name beside Mrs. A two-column form has the same shape, so only columns with nothing to set them
- * apart (no fieldset, list, section or heading) are asked about, as `needs-review`.
+ * apart (no fieldset, list, section or heading) are asked about, as `needs-review`, and only when
+ * the three stops are form fields (`isFieldColumnRevisit`).
  */
 async function reportColumnRevisits(
   ctx: PageContext,
@@ -1128,6 +1145,8 @@ async function reportColumnRevisits(
     const start = walk.stops[rowStop] as WalkStop;
     const prev = walk.stops[index - 1] as WalkStop;
     const next = walk.stops[index] as WalkStop;
+    // Only form fields read across a row; a column of links beside the content reads down.
+    if (!isFieldColumnRevisit([start.role, prev.role, next.role])) continue;
     const facts = await ctx.page
       .evaluate(columnRevisitFacts, [start.selector, prev.selector, next.selector] as const)
       .catch(() => null);

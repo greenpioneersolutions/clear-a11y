@@ -30,8 +30,10 @@
     </div>
     <!-- Seeded barrier 2: the share dialog moves focus correctly but has no accessible name, so
          screen readers announce only "dialog" (4.1.2).
-         Both dialogs are aria-modal but do not hold focus, so Tab reaches the page behind them (2.4.3),
-         and neither closes on Escape (2.1.1). -->
+         Both dialogs are aria-modal but do not hold focus, so Tab reaches the page behind them (2.4.3).
+         Neither closes on Escape, but each has a visible button that Tab reaches and that closes it
+         (Show results, Done), so that is a question, not an expected issue
+         (docs/decisions/2026-12-21-escape-with-close-button-is-a-question.md). -->
     <div class="backdrop" id="share-backdrop" hidden>
       <div role="dialog" id="share-dialog" aria-modal="true">
         <p class="title">Share this page</p>

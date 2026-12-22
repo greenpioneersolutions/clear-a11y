@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Featured trips: tiny carousel dots</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      .slide { border: 1px solid #1a1a1a; padding: 16px; max-width: 32rem; }
+      /* Seeded barrier (#207 item 6): 10px slide dots, 6px apart. Their centers are 16px apart,
+         so the 24px circles around them overlap (2.5.8). */
+      .dots { display: flex; gap: 6px; margin-top: 12px; }
+      .dots button {
+        width: 10px; height: 10px; padding: 0; border: 2px solid #1a1a1a; border-radius: 50%;
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Featured trips</h1>
+      <section aria-label="Featured trips">
+        <div class="slide">
+          <h2>Lake district walks</h2>
+          <p>Five days on quiet paths between the lakes.</p>
+        </div>
+        <div class="dots">
+          <button id="dot-1" type="button" aria-label="Show trip 1"></button>
+          <button id="dot-2" type="button" aria-label="Show trip 2"></button>
+          <button id="dot-3" type="button" aria-label="Show trip 3"></button>
+          <button id="dot-4" type="button" aria-label="Show trip 4"></button>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

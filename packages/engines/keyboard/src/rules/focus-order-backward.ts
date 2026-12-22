@@ -66,6 +66,33 @@ export function detectColumnRevisits(
   return out;
 }
 
+/** Roles of the form fields a column revisit is about (the walk's `role` for each stop). */
+const FIELD_ROLES: ReadonlySet<string> = new Set([
+  'textbox',
+  'searchbox',
+  'combobox',
+  'listbox',
+  'radio',
+  'checkbox',
+  'switch',
+  'slider',
+  'spinbutton',
+]);
+
+/** Pure: the stop is a form field (a text field, select, radio button, checkbox, slider...). */
+export const isFormFieldRole = (role: string): boolean => FIELD_ROLES.has(role.toLowerCase());
+
+/**
+ * Pure: a column revisit is asked about only when the stop that started the row, the stop before
+ * the jump and the stop after it are all form fields. The failure (F85 as the W3C "Before and
+ * After" survey logs it) is a form filled in out of order. A column of links beside the content,
+ * such as the site links beside the headlines on the survey's "before" home page, is read column
+ * by column, so a wrap back up to the first headline is the expected order (#196).
+ */
+export function isFieldColumnRevisit(roles: readonly string[]): boolean {
+  return roles.length > 0 && roles.every(isFormFieldRole);
+}
+
 /** What the page's structure says about a column revisit (read by `columnRevisitFacts`). */
 export interface ColumnRevisitFacts {
   /** The stop that started the row sits in the same column box as the stop before the jump. */

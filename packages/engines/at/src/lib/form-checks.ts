@@ -8,7 +8,7 @@ import {
   type RequiredCueUnit,
 } from '../rules/required-cue-missing.js';
 import { detectRequiredNotExposed, requiredNotExposedRule } from '../rules/required-not-exposed.js';
-import { explainsAsterisk, saysAllRequired } from './form-cues.js';
+import { explainsAsterisk, explainsColourCue, saysAllRequired } from './form-cues.js';
 import { atFinding, quote } from './findings.js';
 
 /** Max controls read per page, so huge pages stay fast. */
@@ -275,6 +275,7 @@ export async function runFormChecks(ctx: PageContext): Promise<Finding[]> {
   const findings: Finding[] = [];
   const asteriskExplained = explainsAsterisk(raw.pageText);
   const allRequiredNote = saysAllRequired(raw.pageText);
+  const colourNote = explainsColourCue(raw.pageText);
 
   // at/group-not-labelled
   const groupUnits: RawUnit[] = [];
@@ -363,7 +364,12 @@ export async function runFormChecks(ctx: PageContext): Promise<Finding[]> {
       required: u.required,
       fillable: u.kind === 'field' || (u.kind === 'group' && (u as RawGroup).type === 'radio'),
     }));
-    for (const gap of findRequiredCueGaps({ units, allRequiredNote, asteriskExplained })) {
+    for (const gap of findRequiredCueGaps({
+      units,
+      allRequiredNote,
+      asteriskExplained,
+      colourNote,
+    })) {
       if (cueFindings >= MAX_FINDINGS) break;
       cueFindings++;
       const u = formUnits[gap.index]!;

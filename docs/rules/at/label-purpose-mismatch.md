@@ -23,6 +23,7 @@ The field is reported only when its label:
 
 - is short (at most three words) and has letters: longer labels describe the field in their own words, and labels with no words are [`at/label-no-text`](label-no-text.md);
 - names no purpose itself, in the field's language or English. A label that names a different purpose (a "Phone" label with `autocomplete="email"`) is [`at/autocomplete-wrong-purpose`](autocomplete-wrong-purpose.md);
+- sits in no group whose question names the same purpose. A field labelled only by its part takes its purpose from the fieldset legend or group name: "Digit 1" with `autocomplete="one-time-code"` under the legend "Code from your text message" is one box of the code, so nothing is reported;
 - is in a language we have purpose words for: Arabic, Dutch, English, French, German, Hebrew or Spanish (see [Languages](#languages));
 - uses no word of the purpose ("Display name" fits `name`, "Pairing code" fits `one-time-code`), and isn't a day, month, year or phone part;
 - isn't about someone else ("Recipient") or a service setting ("API key").
@@ -66,3 +67,4 @@ Make the label say what to enter. If the label is right and the code is wrong, f
 
 - Barrier: [`fixtures/site/at/label-purpose-mismatch.html`](../../../fixtures/site/at/label-purpose-mismatch.html)
 - Correct pattern: [`fixtures/site/at/label-purpose-mismatch-ok.html`](../../../fixtures/site/at/label-purpose-mismatch-ok.html)
+- A one-time code in boxes labelled "Digit 1" to "Digit 4", named by their legend (stays quiet): [`fixtures/site/at/input-purpose-context-ok.html`](../../../fixtures/site/at/input-purpose-context-ok.html)

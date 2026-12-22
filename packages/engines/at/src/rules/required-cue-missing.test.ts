@@ -84,4 +84,22 @@ describe('at/required-cue-missing', () => {
   it('leaves single-field forms alone', () => {
     expect(findRequiredCueGaps(form([field('Email *', true)]))).toEqual([]);
   });
+
+  it('treats a note that names the colour of required fields as the instruction', () => {
+    // states/required-color-only.html: "Fields in red must be filled in." above red labels.
+    const units = [
+      field('Full name', true),
+      field('Email address', true),
+      field('Phone number', false),
+      field('Company', false),
+    ];
+    expect(findRequiredCueGaps(form(units, { colourNote: true }))).toEqual([]);
+    expect(findRequiredCueGaps(form(units)).map((g) => g.index)).toEqual([0, 1]);
+    // The note says nothing about asterisks.
+    expect(
+      findRequiredCueGaps(
+        form([field('Full name *', true), field('Email', true)], { colourNote: true }),
+      ),
+    ).toEqual([{ index: 0, reason: 'asterisk-unexplained', count: 1 }]);
+  });
 });

@@ -192,8 +192,11 @@ export async function containSteps(
   return steps;
 }
 
-/** Runs in the page: selector of a control inside the overlay that looks like it closes it. */
-function findCloseControl(selector: string): string | null {
+/**
+ * Runs in the page: a visible control inside the overlay that looks like it closes it, and
+ * whether Tab can reach it (in the Tab order, not disabled, not inside an `inert` subtree).
+ */
+function findCloseControl(selector: string): { selector: string; tabbable: boolean } | null {
   const overlay = window.__clearA11y?.query(selector) ?? null;
   if (!overlay) return null;
   const controls = Array.from(
@@ -204,7 +207,14 @@ function findCloseControl(selector: string): string | null {
   const label = (el: HTMLElement) =>
     `${el.getAttribute('aria-label') ?? ''} ${el.innerText ?? ''} ${el.getAttribute('title') ?? ''} ${(el as HTMLInputElement).value ?? ''}`.trim();
   const close = controls.find((el) => /\b(close|dismiss|cancel|done)\b|^[×✕✖x]$/i.test(label(el)));
-  return close ? (window.__clearA11y?.selector(close) ?? null) : null;
+  const found = close ? (window.__clearA11y?.selector(close) ?? null) : null;
+  if (!close || !found) return null;
+  const tabbable =
+    close.tabIndex >= 0 &&
+    !(close as HTMLButtonElement).disabled &&
+    close.getAttribute('aria-disabled') !== 'true' &&
+    !close.closest('[inert]');
+  return { selector: found, tabbable };
 }
 
 /** Runs in the page: is focus on the trigger (or inside it), and is the trigger still usable? */
@@ -230,6 +240,8 @@ export interface OverlayCloseResult {
   /** How it was finally closed, or null when neither Escape nor a close control worked. */
   closedBy: 'escape' | 'close-control' | null;
   closeControl: string | null;
+  /** Tab can reach the close control (in the Tab order, not disabled or inert). */
+  closeControlTabbable: boolean;
   /** Focused element after closing (null = body / outside the document). */
   activeAfterClose: string | null;
   triggerAvailable: boolean;
@@ -251,8 +263,11 @@ export async function closeOverlay(
   const escapeClosed = !(await page.evaluate(isOpen, overlaySelector));
   let closedBy: OverlayCloseResult['closedBy'] = escapeClosed ? 'escape' : null;
   let closeControl: string | null = null;
+  let closeControlTabbable = false;
   if (!escapeClosed) {
-    closeControl = await page.evaluate(findCloseControl, overlaySelector);
+    const found = await page.evaluate(findCloseControl, overlaySelector);
+    closeControl = found?.selector ?? null;
+    closeControlTabbable = found?.tabbable ?? false;
     if (closeControl) {
       await page.focus(closeControl).catch(() => undefined);
       await page.keyboard.press('Enter');
@@ -268,6 +283,7 @@ export async function closeOverlay(
     escapeClosed,
     closedBy,
     closeControl,
+    closeControlTabbable,
     activeAfterClose: active?.selector ?? null,
     ...trigger,
   };

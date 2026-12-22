@@ -20,7 +20,12 @@ import {
   type Viewport,
 } from '@clear-a11y/core';
 import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
-import { dropStateDuplicates, finalizeFindings, mergeOverlappingRules } from './dedupe.js';
+import {
+  dropStateDuplicates,
+  finalizeFindings,
+  mergeOverlappingRules,
+  settleOverlapsWithPasses,
+} from './dedupe.js';
 import { settleScrollRegions } from './scroll-regions.js';
 import { createEngines } from './engines.js';
 import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
@@ -246,12 +251,13 @@ export async function scanLivePage(
     mergeOverlappingRules(dropStateDuplicates(out.findings)),
     passes,
   );
-  const { findings, resolved } = resolveWithPasses(scroll.findings, scroll.passes);
+  const settled = settleOverlapsWithPasses(scroll.findings, scroll.passes);
+  const { findings, resolved } = resolveWithPasses(settled.findings, scroll.passes);
   const incompleteFamilies = incompleteFamiliesOf(engines, out);
   return {
     ...out,
     passes,
-    resolved: [...(out.resolved ?? []), ...resolved],
+    resolved: [...(out.resolved ?? []), ...settled.resolved, ...resolved],
     findings: finalizeFindings(findings),
     url,
     state,

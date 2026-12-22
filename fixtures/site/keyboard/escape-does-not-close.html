@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Search filters: dialog ignores Escape</title>
+    <title>Search filters: dialog ignores Escape and has no close button</title>
     <style>
       body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
       .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.5); display: grid; place-items: center; }
@@ -18,15 +18,18 @@
       <button id="open-filters" type="button" aria-haspopup="dialog">Filters</button>
       <p>12 trail running shoes.</p>
     </main>
-    <!-- Seeded barrier: the dialog moves focus in and returns it on close, but pressing Escape
-         does nothing; keyboard users must find the Close button (2.1.1, needs review).
+    <!-- Seeded barrier: the dialog moves focus in, but it has no close button and pressing
+         Escape does nothing. Escape is the only keyboard way out it could offer, so keyboard users
+         can't dismiss it; only a mouse click outside it closes it (2.1.1, needs review).
+         A dialog with a visible Close button that Tab reaches only gets a question about Escape
+         (docs/decisions/2026-12-21-escape-with-close-button-is-a-question.md).
          Also a barrier: the dialog is aria-modal but does not hold focus, so Tab reaches the
          Filters button behind it (2.4.3). -->
     <div class="backdrop" id="backdrop" hidden>
       <div id="filters-dialog" role="dialog" aria-modal="true" aria-labelledby="filters-title">
         <h2 id="filters-title">Filters</h2>
         <label><input id="waterproof" type="checkbox" /> Waterproof only</label>
-        <p><button id="close-filters" type="button">Close</button></p>
+        <p>Your choice applies straight away.</p>
       </div>
     </div>
     <script>
@@ -36,7 +39,9 @@
         backdrop.hidden = false;
         document.getElementById('waterproof').focus();
       });
-      document.getElementById('close-filters').addEventListener('click', () => {
+      // Only a mouse click outside the dialog closes it.
+      document.addEventListener('click', (event) => {
+        if (backdrop.hidden || event.target.closest('#filters-dialog, #open-filters')) return;
         backdrop.hidden = true;
         opener.focus();
       });

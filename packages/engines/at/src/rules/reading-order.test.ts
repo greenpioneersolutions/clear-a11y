@@ -1,3 +1,4 @@
+import { onlyControls, orderMeaning, readsOn } from '../lib/order-meaning.js';
 import { inSequence, ordinalOf, sequenceBroken } from '../lib/sequence.js';
 import {
   findReorderedContainers,
@@ -235,5 +236,207 @@ describe('at/reading-order', () => {
       { x: 200, y: 0, width: 200, height: 20 },
       { x: 0, y: 0, width: 200, height: 20 },
     ]);
+  });
+
+  describe('whether the order changes the meaning (#199, #202)', () => {
+    /** A stop inside a moved child: `text` for a run of text, otherwise an element's phrase. */
+    const stop = (
+      index: number,
+      phrase: string,
+      child: string,
+      rect: ReturnType<typeof r>,
+      how: Partial<Reorder> & { text?: boolean } = {},
+    ): SpokenItem => {
+      const { text = false, ...move } = how;
+      return {
+        index,
+        phrase,
+        selector: child,
+        text,
+        rect,
+        reorder: { container: 'body > main > form', kind: 'grid placement', item: child, ...move },
+      };
+    };
+
+    it('says nothing about form fields with their labels moved by grid placement (keyboard/focus-order-backward)', () => {
+      // First name, Country (row 2), Last name (row 1, right), Continue: the order of the
+      // fields is a Tab order question for engine-keyboard, not a change of meaning.
+      const items = [
+        stop(0, 'First name', '#first-name-field', r(0, 0, 200), { text: true }),
+        stop(1, 'textbox, First name', '#first-name-field', r(0, 24, 200)),
+        stop(2, 'Country', '#country-field', r(0, 80, 420), { text: true }),
+        stop(
+          3,
+          'combobox, Country, Belgium, has popup listbox, not expanded',
+          '#country-field',
+          r(0, 104, 420),
+        ),
+        stop(
+          4,
+          'option, Belgium, not selected, position 1, set size 2',
+          '#country-field',
+          r(0, 104, 420),
+        ),
+        stop(5, 'Last name', '#last-name-field', r(220, 0, 200), { text: true }),
+        stop(6, 'textbox, Last name', '#last-name-field', r(220, 24, 200)),
+        stop(7, 'button, Continue', '#submit', r(0, 160, 100)),
+      ];
+      expect(findReorderedContainers(items)).toHaveLength(1);
+      expect(read(items)).toEqual([]);
+    });
+
+    it.each([
+      ['row-reverse', 'ltr', 'button, Continue', 'button, Back'],
+      ['row-reverse on a right-to-left page', 'rtl', 'button, رجوع', 'button, متابعة'],
+    ] as const)(
+      'says nothing about buttons reversed with %s (keyboard/focus-order-row-reverse and -rtl)',
+      (_, direction, first, second) => {
+        const how = {
+          container: 'body > main > form > div:nth-of-type(2)',
+          kind: 'flex-direction: row-reverse',
+          direction,
+        };
+        // Drawn against the line's direction: the first in the DOM is at the far end.
+        const firstX = direction === 'rtl' ? 0 : 100;
+        const secondX = direction === 'rtl' ? 100 : 0;
+        const items = [
+          stop(0, first, '#a', r(firstX, 0, 80), how),
+          stop(1, second, '#b', r(secondX, 0, 80), how),
+        ];
+        expect(findReorderedContainers(items)).toHaveLength(1);
+        expect(read(items)).toEqual([]);
+      },
+    );
+
+    it('still reports numbered links read out of sequence', () => {
+      const how = { kind: 'flex-direction: column-reverse' };
+      const [f] = read([
+        stop(0, 'link, Step 3: Pay', '#s3', r(0, 60), how),
+        stop(1, 'link, Step 2: Address', '#s2', r(0, 30), how),
+        stop(2, 'link, Step 1: Basket', '#s1', r(0, 0), how),
+      ]);
+      expect(f?.tier).toBe('likely');
+      expect(f?.evidence.data?.['meaning']).toBe('numbered');
+    });
+
+    it('still asks about moved cards that have content of their own beside a button', () => {
+      const how = { kind: 'order: 2' };
+      const [f] = read([
+        stop(0, 'heading, Desk lamp, level 3', '#lamp', r(200, 0, 180), how),
+        stop(1, 'button, Add to basket', '#lamp', r(200, 40, 180), how),
+        stop(2, 'heading, Floor lamp, level 3', '#floor', r(0, 0, 180), how),
+        stop(3, 'button, Add to basket', '#floor', r(0, 40, 180), how),
+      ]);
+      expect(f?.tier).toBe('needs-review');
+      expect(f?.evidence.data?.['meaning']).toBe('unclear');
+      expect(f?.question).toMatch(/\?$/);
+    });
+
+    it('asks about a sentence the reading order splits (fixtures/site/at/reading-order-sentence.html)', () => {
+      const how = { container: '#delivery-note', kind: 'order: 2, order: 1' };
+      const [f] = read([
+        stop(0, 'paragraph', '#end', r(0, 24, 400), how),
+        stop(1, 'the parcel goes back to the depot.', '#end', r(0, 24, 400), {
+          ...how,
+          text: true,
+        }),
+        stop(2, 'paragraph', '#start', r(0, 0, 400), how),
+        stop(3, 'If nobody is home to sign for it,', '#start', r(0, 0, 400), {
+          ...how,
+          text: true,
+        }),
+      ]);
+      expect(f?.tier).toBe('needs-review');
+      expect(f?.target.selector).toBe('#delivery-note');
+      expect(f?.confidence).toBe(0.7);
+      expect(f?.evidence.data).toMatchObject({
+        meaning: 'continuation',
+        from: 'If nobody is home to sign for it,',
+        to: 'the parcel goes back to the depot.',
+      });
+      expect(f?.message).toContain('runs on into');
+      expect(f?.question).toMatch(/\?$/);
+    });
+
+    it('asks about a hint read next to a different field than it is shown with', () => {
+      const how = { container: '#card-form', kind: 'order: 1' };
+      const [f] = read([
+        stop(0, 'The last 3 digits on the back of your card.', '#hint', r(0, 120, 300), {
+          ...how,
+          text: true,
+        }),
+        stop(1, 'Card number', '#card-field', r(0, 0, 300), { ...how, text: true }),
+        stop(2, 'textbox, Card number', '#card-field', r(0, 24, 300), how),
+        stop(3, 'Security code', '#cvc-field', r(0, 60, 300), { ...how, text: true }),
+        stop(4, 'textbox, Security code', '#cvc-field', r(0, 84, 300), how),
+      ]);
+      expect(f?.tier).toBe('needs-review');
+      expect(f?.evidence.data).toMatchObject({
+        meaning: 'text-among-fields',
+        text: 'The last 3 digits on the back of your card.',
+      });
+      expect(f?.question).toMatch(/\?$/);
+    });
+
+    it('tells a control and its label from a child with content of its own', () => {
+      const child = (...stops: Array<[string, boolean]>) => ({
+        stops: stops.map(([phrase, text]) => ({ phrase, text })),
+      });
+      expect(onlyControls(child(['Email *', true], ['textbox, Email *, required', false]))).toBe(
+        true,
+      );
+      expect(onlyControls(child(['link, Home', false], ['Home', true]))).toBe(true);
+      expect(onlyControls(child(['paragraph', false], ['button, Back', false]))).toBe(true);
+      // Text that is not part of a control's name, an image or a heading is content.
+      expect(onlyControls(child(['Free returns', true], ['button, Buy', false]))).toBe(false);
+      expect(onlyControls(child(['image, Lamp', false], ['button, Buy', false]))).toBe(false);
+      expect(onlyControls(child(['heading, Lamp, level 3', false], ['link, Buy', false]))).toBe(
+        false,
+      );
+      // No control at all.
+      expect(onlyControls(child(['Moisturise', true]))).toBe(false);
+      expect(onlyControls(child())).toBe(false);
+    });
+
+    it('knows when text runs on into the next item', () => {
+      expect(readsOn('If nobody is home,', 'the parcel goes back')).toBe(true);
+      expect(readsOn('Opening hours:', 'Monday to Friday')).toBe(true);
+      expect(readsOn('Delivered by', 'our own drivers')).toBe(true);
+      expect(readsOn('Cleanse', 'Exfoliate')).toBe(false);
+      expect(readsOn('Ends Sunday.', 'half price on face creams')).toBe(false);
+      expect(readsOn('Ready?', 'then press start')).toBe(false);
+      expect(readsOn('', 'the rest')).toBe(false);
+      expect(readsOn('Wait', '')).toBe(false);
+    });
+
+    it('reads a continuation only between items read apart', () => {
+      const child = (item: string, phrase: string, y: number) => ({
+        item,
+        phrase,
+        rect: r(0, y),
+        stops: [{ phrase, text: true }],
+      });
+      const a = child('#a', 'If nobody is home,', 0);
+      const b = child('#b', 'the parcel goes back.', 30);
+      const c = child('#c', 'Ends Sunday.', 60);
+      // Read a, b, then c shown first: the sentence a + b still holds.
+      expect(orderMeaning({ spoken: [a, b, c], visual: [c, a, b] }).kind).toBe('unclear');
+      expect(orderMeaning({ spoken: [b, c, a], visual: [a, b, c] }).kind).toBe('continuation');
+    });
+
+    it('reads long and adversarial phrases quickly', () => {
+      const long = `${'a, '.repeat(30_000)}${'!'.repeat(30_000)}`;
+      const started = performance.now();
+      expect(readsOn(`${'word '.repeat(40_000)},`, `${'x'.repeat(50_000)}`)).toBe(true);
+      expect(
+        onlyControls({
+          stops: [
+            { phrase: long, text: true },
+            { phrase: `button, ${long}`, text: false },
+          ],
+        }),
+      ).toBe(true);
+      expect(performance.now() - started).toBeLessThan(500);
+    });
   });
 });

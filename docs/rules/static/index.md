@@ -137,6 +137,7 @@ Where axe misses a form of a barrier that can still be decided from the DOM alon
 - [`static/meta-viewport-zoom-blocked`](meta-viewport-zoom-blocked.md) (1.4.4): a viewport meta tag that blocks zoom with a value axe's `meta-viewport` doesn't read, such as `user-scalable=invalid` or `maximum-scale=no`. It only reports tags axe didn't already report.
 - [`static/frame-same-name-different-content`](frame-same-name-different-content.md) (4.1.2): frames that share an accessible name (from `title`, `aria-label` or `aria-labelledby`) but load different pages (ACT 4b1c6c). The engine opens the frames it can read; when they load the same page, axe's `frame-title-unique` question is dropped instead.
 - [`static/frame-name-mismatch`](frame-name-mismatch.md) (4.1.2, `needs-review`): a frame whose name shares no word with the page loaded in it (its title, first heading or the start of its text), such as a map titled "Newsletter sign-up". The engine opens the frames it can read and asks a person.
+- [`static/color-without-background`](color-without-background.md) (1.4.3, 1.4.8, `needs-review`): colors set with HTML attributes (`<font color>`, `<body text>`, `bgcolor`, `background`) where an element with text gets only half of a pair, such as `<body bgcolor>` with no text color (W3C failure F24). At most one question per page; colors set only in CSS are not read.
 
 ## Fixtures
 

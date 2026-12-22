@@ -24,14 +24,6 @@
       "layer": "keyboard",
       "description": "The settings dialog is marked aria-modal=\"true\", but Tab moves focus out of it to the page behind it while it is open.",
       "ruleId": "keyboard/overlay-focus-not-contained"
-    },
-    {
-      "id": "states/modal-focus#4",
-      "wcag": ["2.1.1"],
-      "selector": "#settings-dialog",
-      "layer": "keyboard",
-      "description": "Pressing Escape does not close the settings dialog; keyboard users have to find the Close button.",
-      "ruleId": "keyboard/escape-does-not-close"
     }
   ]
 }

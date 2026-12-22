@@ -33,6 +33,9 @@ describe('engine-at (integration, reading)', () => {
         ],
       ],
       ['at/reading-order-float-ok.html', []],
+      // A sentence split by the reading order: still a question, about the two halves.
+      ['at/reading-order-sentence.html', ['at/reading-order #delivery-note needs-review [1.3.2]']],
+      ['at/reading-order-sentence-ok.html', []],
       [
         'at/heading-outline.html',
         [
@@ -51,6 +54,27 @@ describe('engine-at (integration, reading)', () => {
       ['at/announcement-order.html', ['at/announcement-order #deal-lamp likely [1.3.2]']],
     ])('finds the seeded barrier on %s', async (page, expected) => {
       expect((await virtual(page)).sort()).toEqual([...expected].sort());
+    });
+
+    // Buttons, links and labelled fields moved on their own say what they are wherever they are
+    // read: their order is a Tab order question for engine-keyboard (2.4.3), not 1.3.2.
+    it.each([
+      'keyboard/focus-order-backward.html',
+      'keyboard/focus-order-row-reverse.html',
+      'keyboard/focus-order-rtl.html',
+    ])('asks nothing about controls moved on their own on %s', async (page) => {
+      expect((await scan(page)).filter((f) => f.ruleId === 'at/reading-order')).toEqual([]);
+    });
+
+    it('names the two halves of a sentence the reading order splits', async () => {
+      const f = (await scan('at/reading-order-sentence.html')).find(
+        (x) => x.ruleId === 'at/reading-order',
+      );
+      expect(f?.evidence.data).toMatchObject({
+        meaning: 'continuation',
+        from: 'If nobody is home to sign for it after three attempts,',
+      });
+      expect(f?.question).toMatch(/\?$/);
     });
 
     it('carries what the screen reader would say as evidence, and is never a violation', async () => {
@@ -732,6 +756,8 @@ describe('engine-at (integration, reading)', () => {
         'at/label-purpose-mismatch #phone needs-review',
       ]);
       expect(await labels('at/label-purpose-mismatch-ok.html')).toEqual([]);
+      // "Digit 1" with autocomplete="one-time-code" under the legend "Code from your text message".
+      expect(await labels('states/context-change-on-input-otp.html')).toEqual([]);
     });
 
     // Part of #208: Arabic, Hebrew and Dutch labels that name the purpose in their own language.

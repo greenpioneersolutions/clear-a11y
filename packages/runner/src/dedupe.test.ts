@@ -1,5 +1,10 @@
 import { createFinding, resolveConfig } from '@clear-a11y/core';
-import { dropStateDuplicates, finalizeFindings, mergeOverlappingRules } from './dedupe.js';
+import {
+  dropStateDuplicates,
+  finalizeFindings,
+  mergeOverlappingRules,
+  settleOverlapsWithPasses,
+} from './dedupe.js';
 import { createEngines, ENGINE_REGISTRY } from './engines.js';
 import { withTimeout } from './timeout.js';
 
@@ -167,6 +172,44 @@ describe('mergeOverlappingRules', () => {
     expect(icon.map((f) => f.ruleId)).toEqual(['at/role-missing']);
   });
 
+  it("folds axe's non-text-characters contrast question into a measured symbol finding (#188)", () => {
+    const symbol = (tier: 'likely' | 'needs-review') =>
+      createFinding({
+        ruleId: 'visual/symbol-contrast',
+        wcag: ['1.4.11'],
+        tier,
+        confidence: tier === 'likely' ? 0.8 : 0.6,
+        engine: 'engine-visual',
+        page: { url: 'u', state: 'default' },
+        target: { selector: '#next-offers' },
+        message: 'arrow at 1.7:1',
+        evidence: { data: { ratio: 1.7, required: 3 } },
+        ...(tier === 'needs-review' ? { question: 'q?' } : {}),
+      });
+    const question = createFinding({
+      ruleId: 'static/color-contrast',
+      wcag: ['1.4.3'],
+      tier: 'needs-review',
+      confidence: 0.5,
+      engine: 'engine-static',
+      page: { url: 'u', state: 'default' },
+      target: { selector: '#next-offers' },
+      message: 'Element content contains only non-text characters',
+      evidence: { html: '<a id="next-offers">→</a>' },
+      question: 'q?',
+    });
+    for (const tier of ['likely', 'needs-review'] as const) {
+      const out = mergeOverlappingRules([question, symbol(tier)]);
+      expect(out.map((f) => f.ruleId)).toEqual(['visual/symbol-contrast']);
+      expect(out[0]!.wcag).toEqual(['1.4.11', '1.4.3']);
+      expect(out[0]!.evidence.html).toBe('<a id="next-offers">→</a>');
+      expect(out[0]!.evidence.data?.['alsoReportedBy']).toEqual(['static/color-contrast']);
+    }
+    // A contrast question about another element stays.
+    const other = { ...question, target: { selector: '#other' } };
+    expect(mergeOverlappingRules([other, symbol('likely')])).toHaveLength(2);
+  });
+
   describe('inline !important spacing (1.4.12) found by axe and by engine-visual', () => {
     const visual = (selector = '#promo') =>
       createFinding({
@@ -263,12 +306,81 @@ describe('mergeOverlappingRules', () => {
       expect(out[0]!.question).toBeUndefined();
     });
 
-    it('never lowers a tier: an axe violation beats a visual needs-review (equivalent listed)', () => {
-      const out = mergeOverlappingRules([visual('needs-review'), axe('violation')]);
-      expect(out.map((f) => `${f.ruleId} ${f.tier}`)).toEqual(['static/target-size violation']);
+    it('keeps the visual tier, which settles the group: needs-review beats an axe violation (ADR 0034)', () => {
+      const out = mergeOverlappingRules([axe('violation'), visual('needs-review')]);
+      expect(out.map((f) => `${f.ruleId} ${f.tier}`)).toEqual(['visual/target-size needs-review']);
+      expect(out[0]!.question).toBe('Is there another control?');
       expect(out[0]!.evidence.data).toMatchObject({
+        axeRule: 'target-size',
         width: 12,
-        alsoReportedBy: ['visual/target-size'],
+        alsoReportedBy: ['static/target-size'],
+      });
+    });
+
+    it('without a settling rule, still never lowers a tier', () => {
+      const out = mergeOverlappingRules([visual('needs-review'), axe('violation')], undefined, []);
+      expect(out.map((f) => `${f.ruleId} ${f.tier}`)).toEqual(['static/target-size violation']);
+    });
+
+    describe('settleOverlapsWithPasses', () => {
+      const pass = (
+        selector = '#page-1',
+        engine = 'engine-visual',
+        ruleId = 'visual/target-size',
+      ) => ({
+        ruleId,
+        wcag: ['2.5.8'],
+        engine,
+        page: { url: 'u', state: 'default', viewport: 'desktop' },
+        selector,
+        evidence: {
+          data: { width: 16, height: 16, hitWidth: 44, hitHeight: 44, reason: 'hit-area' },
+        },
+      });
+
+      it('resolves an axe violation on a target engine-visual measured and passed', () => {
+        const out = settleOverlapsWithPasses([axe('violation')], [pass()]);
+        expect(out.findings).toEqual([]);
+        expect(out.resolved).toHaveLength(1);
+        expect(out.resolved[0]!.finding.ruleId).toBe('static/target-size');
+        expect(out.resolved[0]!.resolvedBy.evidence?.data).toMatchObject({ reason: 'hit-area' });
+      });
+
+      it('leaves other targets, other page views and other rules alone', () => {
+        const other = axe('violation', '#page-2');
+        expect(settleOverlapsWithPasses([other], [pass()]).findings).toEqual([other]);
+        const elsewhere = {
+          ...pass(),
+          page: { url: 'u', state: 'menu-open', viewport: 'desktop' },
+        };
+        expect(settleOverlapsWithPasses([axe('violation')], [elsewhere]).findings).toHaveLength(1);
+        const contrast = createFinding({
+          ruleId: 'static/color-contrast',
+          wcag: ['1.4.3'],
+          tier: 'violation',
+          confidence: 0.95,
+          engine: 'engine-static',
+          page: { url: 'u', state: 'default' },
+          target: { selector: '#page-1' },
+          message: 'm',
+        });
+        expect(settleOverlapsWithPasses([contrast], [pass()]).findings).toEqual([contrast]);
+      });
+
+      it('never takes a pass from an AI engine, or a pass under another rule', () => {
+        expect(
+          settleOverlapsWithPasses([axe('violation')], [pass('#page-1', 'ai-judge')]).findings,
+        ).toHaveLength(1);
+        expect(
+          settleOverlapsWithPasses(
+            [axe('violation')],
+            [pass('#page-1', 'engine-visual', 'visual/non-text-contrast')],
+          ).findings,
+        ).toHaveLength(1);
+      });
+
+      it("never resolves the settling rule's own findings", () => {
+        expect(settleOverlapsWithPasses([visual('violation')], [pass()]).findings).toHaveLength(1);
       });
     });
 

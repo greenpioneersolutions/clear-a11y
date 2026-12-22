@@ -22,6 +22,7 @@ import {
   refineFrameFindings,
 } from './frames.js';
 import { collectMetaViewports, metaViewportFindings } from './meta-viewport.js';
+import { collectColorAttributes, colorWithoutBackgroundFindings } from './color-attributes.js';
 import { applySharedSelectors, collectSharedSelectors } from './shared-selectors.js';
 import {
   collectControls,
@@ -201,7 +202,8 @@ async function injectAxe(page: PageContext['page']): Promise<void> {
 /**
  * axe-core rules layer: fast, deterministic checks mapped to Clear A11Y findings.
  * axe violations become `violation`; axe "incomplete" results become `needs-review`. A few
- * checks of our own cover forms axe misses (`static/meta-viewport-zoom-blocked`).
+ * checks of our own cover forms axe misses (`static/meta-viewport-zoom-blocked`) and colors set in
+ * HTML without the other half of the pair (`static/color-without-background`, F24).
  */
 export function createStaticEngine(): Engine {
   return {
@@ -231,11 +233,14 @@ export function createStaticEngine(): Engine {
           await withPopupQuestions(ctx.page, framed, ctx.state, ctx.stateMeta?.triggerSelector),
         ),
       );
-      // Our own checks for what axe misses (static/meta-viewport-zoom-blocked).
+      // Our own checks for what axe misses (static/meta-viewport-zoom-blocked,
+      // static/color-without-background).
       await ensureHelpers(ctx.page);
       findings.push(
         ...metaViewportFindings(await ctx.page.evaluate(collectMetaViewports), page, findings),
       );
+      const colors = await ctx.page.evaluate(collectColorAttributes).catch(() => undefined);
+      if (colors) findings.push(...colorWithoutBackgroundFindings(colors, page));
 
       let shots = 0;
       for (const f of findings) {

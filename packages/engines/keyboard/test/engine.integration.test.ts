@@ -52,6 +52,8 @@ describe('engine-keyboard (integration)', () => {
       'states/ok.html',
       'keyboard/focus-order-backward-ok.html',
       'keyboard/focus-order-two-column-ok.html',
+      // A column of links beside the headlines, as on W3C BAD before/home (#196).
+      'keyboard/focus-order-column-revisit-links-ok.html',
       'keyboard/focus-order-row-reverse-ok.html',
       'keyboard/focus-order-positive-tabindex-ok.html',
       'keyboard/focus-order-nested-nav-ok.html',
@@ -366,6 +368,17 @@ describe('engine-keyboard (integration)', () => {
   ])('finds the backward focus jump on %s', async (path, selector) => {
     const findings = await scan(path);
     expect(summary(findings)).toEqual([`keyboard/focus-order-backward [likely] ${selector}`]);
+  });
+
+  it('asks about form fields that Tab reaches down a layout-table cell first (#196)', async () => {
+    const findings = await scan('keyboard/focus-order-column-revisit.html');
+    const f = expectFinding(findings, {
+      ruleId: 'keyboard/focus-order-backward',
+      selector: '#name',
+    });
+    expect(f.tier).toBe('needs-review');
+    expect(f.evidence.data).toMatchObject({ pattern: 'column-revisit', to: '#name' });
+    expect(f.question?.endsWith('?')).toBe(true);
   });
 
   describe('the cause of a backward jump, in the evidence (#196)', () => {
@@ -1165,7 +1178,7 @@ describe('engine-keyboard (integration)', () => {
       ]);
     });
 
-    it('asks about a dialog that ignores Escape', async () => {
+    it('asks about a dialog that ignores Escape and has no close button', async () => {
       const findings = await scan(
         'keyboard/escape-does-not-close.html',
         dialogState('#open-filters'),
@@ -1175,6 +1188,25 @@ describe('engine-keyboard (integration)', () => {
         'keyboard/escape-does-not-close [needs-review] #filters-dialog',
         'keyboard/overlay-focus-not-contained [likely] #filters-dialog',
       ]);
+      const f = expectFinding(findings, { ruleId: 'keyboard/escape-does-not-close' });
+      expect(f.evidence.data).toMatchObject({ closeControl: null, closeButton: false });
+      expect(f.question).toMatch(/another obvious keyboard way to close it/);
+    });
+
+    it('only asks about Escape when Tab reaches a Close button that works (2026-12-21)', async () => {
+      const findings = await scan('states/modal-focus.html', dialogState('#open-settings'));
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/escape-does-not-close',
+        selector: '#settings-dialog',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.evidence.data).toMatchObject({
+        closeControl: '#close-settings',
+        closeControlTabbable: true,
+        closeButton: true,
+      });
+      expect(f.question).toContain('`#close-settings`');
+      expect(f.question?.endsWith('?')).toBe(true);
     });
 
     it('asks about a dropdown drawn over the page that ignores Escape', async () => {

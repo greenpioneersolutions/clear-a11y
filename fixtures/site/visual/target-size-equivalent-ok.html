@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: tiny arrows with large links to the same pages</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      a { color: #1a1a1a; }
+      /* Correct pattern (#207 item 5): the 12px arrows after the page number sit 2px apart,
+         but the large "Previous page" and "Next page" links below go to the same addresses
+         (2.5.8 equivalent exception). */
+      .mini { display: flex; align-items: center; gap: 2px; }
+      .mini span { margin-right: 8px; }
+      .mini a {
+        display: inline-block; width: 12px; height: 12px; font-size: 10px; line-height: 12px;
+        text-align: center; text-decoration: none;
+      }
+      .pager { display: flex; gap: 16px; margin-top: 16px; }
+      .pager a {
+        display: inline-block; min-height: 44px; padding: 10px 16px; box-sizing: border-box;
+        border: 1px solid #1a1a1a; border-radius: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Results</h1>
+      <nav class="mini" aria-label="Pages, compact">
+        <span>Page 2 of 4</span>
+        <a id="mini-prev" href="?page=1" aria-label="Previous page">&#x2039;</a>
+        <a id="mini-next" href="?page=3" aria-label="Next page">&#x203A;</a>
+      </nav>
+      <p>Twelve gardening tools match your search.</p>
+      <nav class="pager" aria-label="Pages">
+        <a id="prev-page" href="?page=1">Previous page</a>
+        <a id="next-page" href="?page=3">Next page</a>
+      </nav>
+    </main>
+  </body>
+</html>

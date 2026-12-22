@@ -1,0 +1,15 @@
+{
+  "page": "visual/target-size-star-rating.html",
+  "title": "Review: a star rating with tiny stars",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/target-size-star-rating#1",
+      "wcag": ["2.5.8"],
+      "selector": "#star-1 | #star-2 | #star-3 | #star-4 | #star-5",
+      "layer": "visual",
+      "description": "The rating stars are 14px labels of hidden radio buttons, side by side with no space, below the 24px minimum.",
+      "ruleId": "visual/target-size"
+    }
+  ]
+}

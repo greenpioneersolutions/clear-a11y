@@ -21,7 +21,7 @@ When axe can't tell what is behind the text, for example a background image, a g
 
 axe doesn't check placeholder text or text added with CSS `::before`/`::after` at all. The visual layer measures both: [`visual/placeholder-contrast`](../visual/placeholder-contrast.md) and [`visual/generated-text-contrast`](../visual/generated-text-contrast.md).
 
-axe also asks when an element shows only symbols, such as an arrow link (`→`) or a check mark (`✓`): "only non-text characters". WCAG counts characters used as symbols as non-text content, so the bar is the 3:1 of SC 1.4.11, not 4.5:1. The visual layer measures those symbols on any background ([`visual/symbol-contrast`](../visual/symbol-contrast.md)): at 3:1 or more the question is dropped, and below 3:1 it becomes a measured finding.
+axe also asks when an element shows only symbols, such as an arrow link (`→`) or a check mark (`✓`): "only non-text characters". WCAG counts characters used as symbols as non-text content, so the bar is the 3:1 of SC 1.4.11, not 4.5:1. The visual layer measures those symbols on any background ([`visual/symbol-contrast`](../visual/symbol-contrast.md)): at 3:1 or more the question is dropped, and below 3:1 it becomes a measured finding that takes axe's question in, so the element gets one finding, not two.
 
 axe also asks when another element is drawn over the text ("overlapped by another element"). In a state the state explorer opened on purpose, such as an open listbox or menu, the popup is meant to cover the page under it. When the only thing drawn over the text is that state's open popup (what an expanded control names in `aria-controls`, laid over the page with absolute or fixed positioning, or an open `<dialog>` or popover), the question is dropped: the text is measured in the default state, where it is visible. Questions about text covered by anything else, and every question in the default state, stay. A shown `role="tooltip"` laid over the page, or the tooltip the state's trigger names in `aria-describedby`, counts as an open popup too.
 
@@ -38,6 +38,8 @@ Text with a contrast ratio of at least 4.5:1 (3:1 for large text, at the size it
 axe also can't see behind a `<select multiple>` or a `<select size="4">`: the browser draws it as a list box whose options lie over the select, so axe asks "overlapped by another element" about every one, on any page. The engine measures each enabled option with text from computed styles instead: its text colour against its own background (the selection highlight on a chosen option), or else the first background colour from the select up. When every option has a contrast ratio of at least 4.5:1 (3:1 for large text), the question is dropped. When one is under that, the question stays, with the weakest option's measurement in `evidence.data.listboxSelect` (`ratio`, `required`, `color`, `background`). The question also stays, as axe asked it, when something else is drawn over the select, anything on the way up is translucent or filtered, or an option's background is an image, a gradient or translucent.
 
 Text in a disabled control, text that is purely decorative and text in a logo are exempt from 1.4.3, and axe skips disabled controls.
+
+Measured contrast can pass while colors are still set in a way that breaks when a reader uses their own colors: a text color set in HTML with no background color, or the other way round (W3C failure F24). That is a separate question, asked by [`static/color-without-background`](color-without-background.md).
 
 ## Who it affects
 

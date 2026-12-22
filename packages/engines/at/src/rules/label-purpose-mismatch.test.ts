@@ -143,4 +143,28 @@ describe('at/label-purpose-mismatch', () => {
     expect(field('Почтовый индекс', { autocomplete: 'postal-code' })).toBeUndefined();
     expect(field('郵便番号', { autocomplete: 'postal-code' })).toBeUndefined();
   });
+
+  it('reads the group question for fields labelled only by their part (OTP boxes)', () => {
+    // states/context-change-on-input-otp.html: "Digit 1" in a fieldset "Code from your text message".
+    expect(
+      field('Digit 1', {
+        lang: 'en',
+        autocomplete: 'one-time-code',
+        group: 'Code from your text message',
+      }),
+    ).toBeUndefined();
+    expect(
+      field('Box 1', { autocomplete: 'one-time-code', group: 'Verification code' }),
+    ).toBeUndefined();
+    // A group that names a different purpose doesn't excuse the label.
+    expect(field('Digit 1', { autocomplete: 'one-time-code', group: 'Your address' })).toEqual({
+      purpose: 'one-time-code',
+      from: 'autocomplete',
+    });
+    // With no group the label alone still says nothing.
+    expect(field('Digit 1', { autocomplete: 'one-time-code' })).toEqual({
+      purpose: 'one-time-code',
+      from: 'autocomplete',
+    });
+  });
 });

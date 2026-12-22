@@ -4,6 +4,8 @@ import { classifyClickCandidate, clickNotFocusableRule } from '../rules/click-no
 import {
   detectEscapeDoesNotClose,
   escapeDoesNotCloseRule,
+  escapeFindingText,
+  hasKeyboardCloseControl,
 } from '../rules/escape-does-not-close.js';
 import { detectFocusNotReturned, focusNotReturnedRule } from '../rules/focus-not-returned.js';
 import {
@@ -436,16 +438,26 @@ async function checkRevealed(
   if (await page.evaluate(isOpen, o.overlay)) {
     const closed = await closeOverlay(page, o.overlay, trigger);
     if (detectEscapeDoesNotClose({ openBefore: true, openAfter: !closed.escapeClosed })) {
+      const exit = {
+        closeControl: closed.closeControl,
+        closeControlTabbable: closed.closeControlTabbable,
+        closedByControl: closed.closedBy === 'close-control',
+      };
+      const closeButton = hasKeyboardCloseControl(exit);
       drafts.push({
         rule: escapeDoesNotCloseRule,
         selector: o.overlay,
-        confidence: 0.5,
-        message: `Pressing Escape inside ${describeOverlay(o)} does not close it. ${WHO} expect Escape to dismiss overlays${closed.closeControl ? `; they have to find the close button (\`${closed.closeControl}\`) instead` : ''}.`,
-        question:
-          'Is there another obvious keyboard way to close this panel, so Escape is not needed?',
+        tier: 'needs-review',
+        confidence: closeButton ? 0.4 : 0.5,
+        ...escapeFindingText(describeOverlay(o), WHO, exit),
         evidence: {
           focusPath: trail,
-          data: { ...baseData(o), closeControl: closed.closeControl },
+          data: {
+            ...baseData(o),
+            closeControl: closed.closeControl,
+            closeControlTabbable: closed.closeControlTabbable,
+            closeButton,
+          },
         },
       });
     }
