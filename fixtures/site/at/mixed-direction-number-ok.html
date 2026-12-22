@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flat for rent: a Hebrew price shown in order</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Flat for rent</h1>
+      <p>Two rooms near the library, available from March.</p>
+      <!-- Correct pattern (H56): the same Hebrew price with dir="rtl", so the number keeps its
+           place at the start of the Hebrew text as it is read right to left. -->
+      <p>The landlord's sign gives the rent as "<span lang="he" dir="rtl">4500 ₪ לחודש</span>" in Hebrew.</p>
+      <p>Viewings are on Saturday mornings. Ask at the front desk of the building.</p>
+    </main>
+  </body>
+</html>

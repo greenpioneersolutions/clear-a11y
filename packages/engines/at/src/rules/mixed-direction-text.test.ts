@@ -73,6 +73,33 @@ describe('at/mixed-direction-text', () => {
     ]);
   });
 
+  it('finds a number that starts a Hebrew price drawn on the wrong side of it', () => {
+    const p = block('The landlord\'s sign gives the rent as "4500 ₪ לחודש" in Hebrew.', [
+      { selector: '#rent-he', text: '4500 ₪ לחודש', lang: 'he' },
+    ]);
+    expect(findMixedDirectionBreaks(p)).toEqual([
+      {
+        selector: '#rent-he',
+        kind: 'element',
+        text: '4500 ₪ לחודש',
+        // The number follows the English before it (W7) and is drawn on the left of the Hebrew:
+        // read from right to left, "a month" comes first and the price last.
+        shownRightToLeft: ['לחודש', '4500 ₪'],
+        writtenRightToLeft: ['4500', '₪ לחודש'],
+        moves: 'number',
+        lang: 'he',
+      },
+    ]);
+    // The fix: dir="rtl" lays the price out on its own.
+    expect(
+      findMixedDirectionBreaks(
+        block('The landlord\'s sign gives the rent as "4500 ₪ לחודש" in Hebrew.', [
+          { selector: '#rent-he', text: '4500 ₪ לחודש', lang: 'he', resolved: true },
+        ]),
+      ),
+    ).toEqual([]);
+  });
+
   it('finds a right-to-left block on a left-to-right page', () => {
     const p = block('שלום עולם!', [], { selector: '#greeting' });
     const [found] = findMixedDirectionBreaks(p);
