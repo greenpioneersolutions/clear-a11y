@@ -4,6 +4,8 @@ import {
   detectColumnRevisits,
   detectFocusOrderBackward,
   focusOrderBackwardRule,
+  isFieldColumnRevisit,
+  isFormFieldRole,
   pickOrderCause,
   type OrderCauseHit,
 } from './focus-order-backward.js';
@@ -148,5 +150,27 @@ describe('column revisits: down a column, then back up to a row already started 
 
   it('does not ask when the row was started in another column', () => {
     expect(classifyColumnRevisit({ sameColumn: false, grouped: false })).toBeNull();
+  });
+
+  it('asks only about form fields: Title radio, Email, then back up to Name', () => {
+    expect(isFieldColumnRevisit(['radio', 'textbox', 'textbox'])).toBe(true);
+    expect(isFieldColumnRevisit(['combobox', 'checkbox', 'spinbutton'])).toBe(true);
+  });
+
+  it('does not ask about a column of links beside the headlines (W3C BAD before/home)', () => {
+    // Tickets and Survey in the site links, then back up to the headline beside Tickets.
+    expect(isFieldColumnRevisit(['link', 'link', 'link'])).toBe(false);
+    expect(isFieldColumnRevisit(['textbox', 'textbox', 'link'])).toBe(false);
+    expect(isFieldColumnRevisit(['textbox', 'button', 'textbox'])).toBe(false);
+    expect(isFieldColumnRevisit([])).toBe(false);
+  });
+
+  it('knows the form field roles', () => {
+    for (const role of ['textbox', 'searchbox', 'combobox', 'listbox', 'radio', 'checkbox']) {
+      expect(isFormFieldRole(role)).toBe(true);
+    }
+    for (const role of ['link', 'button', 'tab', 'a', 'summary', '']) {
+      expect(isFormFieldRole(role)).toBe(false);
+    }
   });
 });
