@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sale banner: link covered under text spacing</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .promo { position: relative; max-width: 18rem; box-sizing: border-box; border: 1px solid #555; padding: 12px; }
+      /* Seeded barrier: the note is laid over the banner, and the link sits at a fixed offset
+         under the note's five lines, worked out for a line height of 1. With the WCAG line height
+         of 1.5 the note grows by half and is drawn over the whole link: it can't be clicked
+         (1.4.12, lost functionality). */
+      #sale-note { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 1; margin: 0; line-height: 1; background: #ffffff; }
+      #sale-link { display: inline-block; margin-top: 5.25em; padding: 0.25em 0; line-height: 1.2; color: #0b4f9c; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Boots and trail shoes</h1>
+      <!-- WCAG: 1.4.12. Expected findings live in fixtures/expected/visual/text-spacing-control-covered.json -->
+      <div class="promo">
+        <p id="sale-note">Spring sale<br />20% off boots<br />and trail shoes<br />in every size<br />until Sunday</p>
+        <a id="sale-link" href="#sale">See the sale</a>
+      </div>
+    </main>
+  </body>
+</html>

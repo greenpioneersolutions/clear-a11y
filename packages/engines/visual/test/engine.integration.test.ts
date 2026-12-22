@@ -63,6 +63,8 @@ const OK_PAGES = [
   // whose note grows with the spacing.
   'visual/text-spacing-inline-important-ok.html',
   'visual/text-spacing-clipped-shadow-ok.html',
+  // #212 lost function: a card body with a minimum height, and a note in the flow above its link.
+  'visual/text-spacing-control-lost-ok.html',
   'visual/text-overlap-ok.html',
   // #198: px fonts with line heights as tight as the text (W3C BAD's tickets page): with font
   // sizes forced to double, the line heights double too, and touching line boxes aren't overlap.
@@ -533,6 +535,35 @@ describe('engine-visual (integration)', () => {
       );
       expect(sheets).toBe(0);
       await shadow.close();
+    });
+
+    it('reports a button pushed out of a box that hides its overflow (lost function, #212)', async () => {
+      const f = expectFinding(await scan('visual/text-spacing-control-lost.html'), {
+        ruleId: 'visual/text-spacing-control-lost',
+        selector: '#add-to-cart',
+      });
+      expect(f.tier).toBe('violation');
+      expect(f.wcag).toEqual(['1.4.12']);
+      expect(f.message).toContain('#product-body, which hides its overflow');
+      expect(f.evidence.data).toMatchObject({ how: 'clipped', pointsHit: 0 });
+    });
+
+    it('reports a link covered by a positioned note that grows with the spacing (#212)', async () => {
+      const findings = await scan('visual/text-spacing-control-covered.html');
+      const f = expectFinding(findings, {
+        ruleId: 'visual/text-spacing-control-lost',
+        selector: '#sale-link',
+      });
+      expect(f.tier).toBe('violation');
+      expect(f.evidence.data).toMatchObject({ how: 'covered', coveredBy: '#sale-note' });
+      // The note's text stays readable on top: no overlap finding for the link as well.
+      expect(
+        findings.filter(
+          (x) =>
+            x.ruleId === 'visual/text-spacing-clipped' &&
+            x.evidence.data?.['overlap'] === '#sale-link',
+        ),
+      ).toEqual([]);
     });
 
     it('removes the spacing overrides afterwards', async () => {

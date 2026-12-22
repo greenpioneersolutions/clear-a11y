@@ -5,6 +5,14 @@ import {
   textSpacingClippedRule,
 } from '../rules/text-spacing-clipped.js';
 import {
+  confirmLostControls,
+  findLostControls,
+  lostControlMessage,
+  textSpacingControlLostRule,
+  type ControlHit,
+  type LostControl,
+} from '../rules/text-spacing-control-lost.js';
+import {
   detectTextSpacingInlineImportant,
   textSpacingInlineImportantRule,
   type SpacingProperty,
@@ -23,6 +31,9 @@ const MAX_CAUSES = 10;
 /** "Before" crops per page view, and the time they need (two layouts and the crops). */
 const MAX_BEFORE_SHOTS = 5;
 const BEFORE_SHOTS_MS = 2_000;
+/** Controls hit-tested per page view (#212 lost function), and the time the passes need. */
+const MAX_CONTROLS = 150;
+const CONTROL_PASS_MS = 3_000;
 
 const SPACED: Record<SpacingProperty, string> = {
   'letter-spacing': 'letters',
@@ -110,11 +121,57 @@ function clipMessage(c: ClassifiedClip, hidden: number, cause: string | undefine
     : `With WCAG text spacing applied, ${sel} cuts off ${hidden}px of its text${why}. People who need extra spacing lose that content.`;
 }
 
+const controlHits = (run: VisualRun, ids: number[] | null): Promise<ControlHit[]> =>
+  run.ctx.page.evaluate(([i, max]) => window.__ca11yVisual.controlHits(i, max), [
+    ids,
+    MAX_CONTROLS,
+  ] as const);
+
+/**
+ * Lost function (#212 lead 1): controls clickable before the spacing (`atRest`) that are now
+ * pushed out of a clipping box or covered, measured with the spacing on. The control
+ * measurement turns the spacing off and tests those controls again: a loss the spacing didn't
+ * cause (an animation, a carousel turning) is dropped. Leaves the spacing on.
+ */
+async function lostControls(
+  run: VisualRun,
+  atRest: readonly ControlHit[],
+  setSpacing: (on: boolean) => Promise<void>,
+): Promise<LostControl[]> {
+  if (!atRest.length || run.outOfTime(CONTROL_PASS_MS)) return [];
+  const lost = findLostControls(
+    atRest,
+    await controlHits(
+      run,
+      atRest.map((h) => h.id),
+    ),
+  );
+  if (!lost.length) return [];
+  const clippers = [...new Set(lost.flatMap((l) => (l.clippedBy ? [l.clippedBy.id] : [])))];
+  await setSpacing(false);
+  try {
+    await settle(run.ctx.page);
+    const recheck = await controlHits(
+      run,
+      lost.map((l) => l.id),
+    );
+    const overflowed = await run.ctx.page.evaluate(
+      (ids) => window.__ca11yVisual.overflowingNow(ids),
+      clippers,
+    );
+    return confirmLostControls(lost, recheck, new Set(overflowed));
+  } finally {
+    await setSpacing(true);
+    await settle(run.ctx.page);
+  }
+}
+
 /**
  * SC 1.4.12. (a) Spacing locked by an inline `!important` (ACT 24afc2, 9e45ec, 78fd32). (b) Apply
  * the WCAG text-spacing overrides (in the document, open shadow roots, same-origin frames and over
  * inline `!important`), then look for new clipping or overlap, name the CSS that clips, and add
- * crops from before and after the spacing.
+ * crops from before and after the spacing. (c) Hit-test the page's controls before and after the
+ * spacing: one pushed out of a clipping box or covered has lost its function (#212).
  */
 export async function checkTextSpacing(run: VisualRun, base: LayoutSnapshot): Promise<void> {
   const { page } = run.ctx;
@@ -124,11 +181,13 @@ export async function checkTextSpacing(run: VisualRun, base: LayoutSnapshot): Pr
   const setSpacing = async (on: boolean) => {
     await page.evaluate((v) => window.__ca11yVisual.setTextSpacing(v), on);
   };
+  const atRest = run.outOfTime(CONTROL_PASS_MS) ? [] : await controlHits(run, null);
   await setSpacing(true);
   try {
     const after = await measureLayout(page);
     const result = detectTextSpacingClipped(base, after, { renderedBefore: rendered });
-    if (!result.clipped.length && !result.overlaps.length) return;
+    const lost = await lostControls(run, atRest, setSpacing);
+    if (!result.clipped.length && !result.overlaps.length && !lost.length) return;
     const declared = await declaredClipStyles(
       page,
       result.clipped
@@ -136,14 +195,43 @@ export async function checkTextSpacing(run: VisualRun, base: LayoutSnapshot): Pr
         .slice(0, MAX_CAUSES)
         .map((c) => c.after.id),
     );
-    const overlaps = result.overlaps.map(({ a, b }) =>
-      a.kind === 'text' ? { text: a, other: b } : { text: b, other: a },
-    );
+    // Text drawn over a control that lost its function is that control's finding: the text
+    // itself stays readable on top.
+    const lostSelectors = new Set(lost.map((l) => l.selector));
+    const overlaps = result.overlaps
+      .map(({ a, b }) => (a.kind === 'text' ? { text: a, other: b } : { text: b, other: a }))
+      .filter((o) => !(o.other.kind === 'control' && lostSelectors.has(o.other.selector)));
     const before = await beforeShots(
       run,
-      [...result.clipped.map((c) => c.after.selector), ...overlaps.map((o) => o.text.selector)],
+      [
+        ...lost.map((l) => l.selector),
+        ...result.clipped.map((c) => c.after.selector),
+        ...overlaps.map((o) => o.text.selector),
+      ],
       setSpacing,
     );
+
+    for (const l of lost) {
+      const beforeShot = before.get(l.selector);
+      await run.emit(textSpacingControlLostRule, {
+        selector: l.selector,
+        tier: l.tier,
+        message: lostControlMessage(l),
+        evidence: {
+          html: l.html,
+          data: {
+            how: l.how,
+            pointsTested: l.sampled,
+            pointsHit: l.hit,
+            pointsLost: l.lost,
+            ...(l.clippedBy ? { clippedBy: l.clippedBy.selector } : {}),
+            ...(l.coveredBy ? { coveredBy: l.coveredBy } : {}),
+            ...(beforeShot ? { beforeScreenshot: beforeShot } : {}),
+          },
+        },
+        screenshot: true,
+      });
+    }
 
     for (const c of result.clipped) {
       const hidden = hiddenOverflow(c.after);

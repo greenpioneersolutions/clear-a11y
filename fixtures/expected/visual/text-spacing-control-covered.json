@@ -1,0 +1,15 @@
+{
+  "page": "visual/text-spacing-control-covered.html",
+  "title": "Sale banner: link covered under text spacing",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/text-spacing-control-covered#1",
+      "wcag": ["1.4.12"],
+      "selector": "#sale-link | #sale-note",
+      "layer": "visual",
+      "description": "The sale note is positioned over the banner and the link sits at a fixed offset under it. With the WCAG line height of 1.5 the note grows over the whole link, so the link can't be clicked.",
+      "ruleId": "visual/text-spacing-control-lost"
+    }
+  ]
+}
