@@ -12,6 +12,7 @@ import { rules as nativeRules } from '@clear-a11y/engine-native';
 import { pageTitleSiteRules } from './page-titles.js';
 import { incomingLinkTitleRules } from './incoming-link-titles.js';
 import { tabWalkZoomRules } from './tab-walk-zoom.js';
+import { consistencyRules } from './consistency.js';
 
 /**
  * Rule metadata from every registered engine, sorted by id. Reporters take this as input (they
@@ -30,6 +31,9 @@ export function allRules(): RuleMeta[] {
     // Title rules that compare pages: the runner's site pass, run when engine-at runs (#203).
     ...pageTitleSiteRules,
     ...incomingLinkTitleRules,
+    // Navigation order, names and help compared across pages: the runner's site pass, run when
+    // engine-at runs (3.2.3, 3.2.4, 3.2.6, #119).
+    ...consistencyRules,
     ...widgetsRules,
     ...voiceRules,
     ...pdfRules,

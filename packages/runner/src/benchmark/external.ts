@@ -15,6 +15,9 @@ import {
   type Finding,
 } from '@clear-a11y/core';
 import { createScanner, type ScannerOptions } from '../scan.js';
+import type { PageConsistencyView } from '../consistency.js';
+import { pagePathOf } from './match.js';
+import { applyConsistencyPass } from './page-sets.js';
 import { createGapTally } from './gaps.js';
 import { collectFindings } from './run.js';
 import { scoreBenchmark } from './score.js';
@@ -47,6 +50,14 @@ export async function loadExternalSuites(
   }
   return suites;
 }
+
+/**
+ * External sources whose page folders are pages of one site (W3C BAD: the four "before" pages share
+ * one site, and so do the four "after" pages). The consistency checks (3.2.3, 3.2.4, 3.2.6) compare
+ * the pages of each folder. Other sources' folders hold unrelated test pages (ACT test cases,
+ * GOV.UK example pages), which are not a site.
+ */
+export const SITE_SOURCES: ReadonlySet<string> = new Set(['w3c-bad']);
 
 export interface ExternalSourceResult {
   source: ExternalSource;
@@ -183,21 +194,27 @@ export async function runExternalBenchmark(
     const tally = createGapTally({
       pageOf: (u) => (u.startsWith(base) ? u.slice(base.length) : u),
     });
+    // Links, buttons and navigations per page, for the consistency checks on a site source.
+    const consistency = new Map<string, PageConsistencyView[]>();
+    const isSite = SITE_SOURCES.has(id);
     try {
+      const byPage = await collectFindings({
+        expected: pages,
+        baseUrl: base,
+        concurrency: options.concurrency,
+        scan: async (url) => {
+          const scan = await scanner.scanUrl(url);
+          tally.add(scan);
+          overallTally.add(scan);
+          if (isSite && scan.consistencyViews?.length)
+            consistency.set(pagePathOf(url, base), scan.consistencyViews);
+          return scan.findings;
+        },
+        onPage: (page, findings) => options.onPage?.(`${id}/${page}`, findings.length),
+      });
       findingsBySource.set(
         id,
-        await collectFindings({
-          expected: pages,
-          baseUrl: base,
-          concurrency: options.concurrency,
-          scan: async (url) => {
-            const scan = await scanner.scanUrl(url);
-            tally.add(scan);
-            overallTally.add(scan);
-            return scan.findings;
-          },
-          onPage: (page, findings) => options.onPage?.(`${id}/${page}`, findings.length),
-        }),
+        isSite ? applyConsistencyPass(byPage, pages, consistency, base) : byPage,
       );
       sourceGaps.set(id, tally.summary());
     } finally {
