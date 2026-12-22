@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gallery: photo panel placed right after its button</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      /* Fits a 320 CSS px wide screen too (1.4.10). Drawn at the bottom of the screen, so it
+         never covers the button that opened it. */
+      .viewer { position: fixed; bottom: 16px; left: max(0px, calc(50% - 210px)); box-sizing: border-box; width: min(420px, 100%); padding: 10px; background: #fff; border: 3px solid #1a1a1a; }
+      [hidden] { display: none !important; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Harbour photos</h1>
+      <p>The harbour wall was built in the nineteenth century and rebuilt after a great storm.</p>
+      <!-- Correct pattern for keyboard/overlay-focus-not-moved (#196, technique SCR26): the photo
+           panel floats over the page (position: fixed) and focus stays on the button that opened
+           it, but the panel comes right after that button in the page, so the next Tab goes to
+           its first control. While it is open, Tab and Shift+Tab stay inside it, and Escape or
+           Close return focus to the button. Like the lightbox on the GDS "focus is not retained"
+           page, without that page's barrier. A real panel should also have role="dialog" and a
+           name. -->
+      <p>
+        <button id="view-photo" type="button">View the sunrise photo</button>
+      </p>
+      <div id="photo-viewer" class="viewer" hidden>
+        <p>Sunrise over the harbour wall, taken early in spring.</p>
+        <p>
+          <button id="close-viewer" type="button">Close</button>
+          <button id="save-photo" type="button">Save to favourites</button>
+        </p>
+      </div>
+      <h2>More from the archive</h2>
+      <ul>
+        <li><a href="#boats">Boats</a></li>
+        <li><a href="#lighthouse">Lighthouse</a></li>
+      </ul>
+    </main>
+    <script>
+      const viewer = document.getElementById('photo-viewer');
+      const opener = document.getElementById('view-photo');
+      const items = () => Array.from(viewer.querySelectorAll('button'));
+      const close = () => {
+        viewer.hidden = true;
+        opener.focus();
+      };
+      opener.addEventListener('click', () => {
+        viewer.hidden = false;
+      });
+      document.getElementById('close-viewer').addEventListener('click', close);
+      document.addEventListener('keydown', (event) => {
+        if (viewer.hidden) return;
+        if (event.key === 'Escape') {
+          close();
+          return;
+        }
+        if (event.key !== 'Tab') return;
+        const list = items();
+        const i = list.indexOf(document.activeElement);
+        // Outside the panel (on the button that opened it), Tab follows the page order, which
+        // goes on into the panel next.
+        if (i < 0) return;
+        event.preventDefault();
+        const next = event.shiftKey ? (i === 0 ? list.length - 1 : i - 1) : (i + 1) % list.length;
+        list[next].focus();
+      });
+    </script>
+  </body>
+</html>

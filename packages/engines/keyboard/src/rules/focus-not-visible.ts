@@ -42,6 +42,24 @@ export function classifyFocusIndicator(
   return change.strong >= needed ? 'visible' : 'weak';
 }
 
+/** What the engine read inside a frame Tab moved focus into: its own Tab stops (`frameTabbable`). */
+export interface FrameInside {
+  /** Visible elements in the frame document's own Tab order. */
+  count: number;
+}
+
+/**
+ * Pure: should a frame stop with no visible change be asked about (`FRAME_FOCUS_QUESTION`)? Not
+ * when the frame's document was read and has nothing in its own Tab order (#196, the GDS iframe
+ * pages, whose frame shows a heading and a paragraph). Tab then puts focus on the frame's document
+ * itself, like the top page's own document before the first Tab: there is no control in it whose
+ * focus indicator could be missing. Asked when the frame couldn't be read (another site that
+ * blocks it, a frame that didn't load offline) or holds controls.
+ */
+export function askAboutFrameFocus(inside: FrameInside | null): boolean {
+  return inside === null || inside.count > 0;
+}
+
 /** Asked when focus is inside an iframe, where the indicator is drawn by a page we can't see. */
 export const FRAME_FOCUS_QUESTION =
   'Keyboard focus moves into this embedded frame, which Clear A11Y cannot look inside (it may come from another site or not load offline). When you Tab into it, can you see where focus is?';

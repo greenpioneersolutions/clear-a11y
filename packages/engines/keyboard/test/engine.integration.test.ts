@@ -58,6 +58,13 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/focus-order-positive-tabindex-ok.html',
       'keyboard/focus-order-nested-nav-ok.html',
       'keyboard/focus-order-rtl-ok.html',
+      // Two independent links swapped by float, as on the GDS "Content identified by location"
+      // page (#196).
+      'keyboard/focus-order-float-links-ok.html',
+      // A frame whose page has nothing to focus, as on the GDS iframe pages (#196).
+      'keyboard/frame-text-only-ok.html',
+      // A panel without a dialog role right after its button: the next Tab goes into it (#196).
+      'keyboard/overlay-beside-trigger-ok.html',
       'keyboard/focus-order-opened-content-ok.html',
       'keyboard/focus-invisible-run-ok.html',
       'keyboard/overlay-focus-not-contained-dialog-ok.html',
@@ -407,6 +414,14 @@ describe('engine-keyboard (integration)', () => {
         direction: 'ltr',
       });
       expect(f.message).toContain('`flex-direction: row-reverse`');
+    });
+
+    it('reports pager links swapped by float, which are steps in a sequence (#196)', async () => {
+      const f = expectFinding(await scan('keyboard/focus-order-float-pager.html'), {
+        ruleId: 'keyboard/focus-order-backward',
+        selector: '#previous-page',
+      });
+      expect(f.evidence.data).toMatchObject({ cause: 'float', from: '#next-page' });
     });
 
     it('reads a right-to-left row from the right', async () => {
@@ -885,6 +900,17 @@ describe('engine-keyboard (integration)', () => {
     it('reports nothing for two instances of one web component (#82)', async () => {
       expect(await reports('keyboard/shadow-dom-components-ok.html')).toEqual([]);
     });
+
+    it.each([
+      'keyboard/modal-contained-ok.html',
+      'keyboard/modal-focus-listener-trap-ok.html',
+      'static/aria-hidden-focus-sentinel-ok.html',
+    ])(
+      'reports nothing when an open aria-modal dialog keeps Tab inside on load: %s (#196)',
+      async (path) => {
+        expect(await reports(path)).toEqual([]);
+      },
+    );
   });
 
   it('still finds the trap when the exit key the page advises does nothing', async () => {

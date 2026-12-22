@@ -654,6 +654,40 @@ export function frameTabbable(): FrameTabbable {
   return { count, examples };
 }
 
+/**
+ * For each selector, the open modal dialog that holds the element: its index among the page's open
+ * modal dialogs (the innermost when they nest), or null when it is in none or is gone. An open
+ * modal dialog is a `<dialog>` opened with `showModal()` (`:modal`), or a visible element with
+ * role `dialog` or `alertdialog` and `aria-modal="true"`. Feeds `walkGap` (#196).
+ */
+export function openModalOf(selectors: readonly string[]): (number | null)[] {
+  const h = window.__clearA11y;
+  if (!h) return selectors.map(() => null);
+  const modals: Element[] = [];
+  try {
+    modals.push(...Array.from(document.querySelectorAll('dialog:modal')));
+  } catch {
+    // `:modal` not supported: only ARIA modals count.
+  }
+  for (const el of Array.from(
+    document.querySelectorAll(
+      '[role=dialog][aria-modal=true], [role=alertdialog][aria-modal=true]',
+    ),
+  )) {
+    if (el instanceof HTMLElement && !modals.includes(el) && h.isVisible(el)) modals.push(el);
+  }
+  return selectors.map((s) => {
+    const el = h.query(s);
+    if (!el) return null;
+    let best: number | null = null;
+    modals.forEach((m, i) => {
+      if (!m.contains(el)) return;
+      if (best === null || (modals[best] as Element).contains(m)) best = i;
+    });
+    return best;
+  });
+}
+
 /** True when `selector` is inside an open modal dialog that has a button-like control. */
 export function inModalWithCloseControl(selector: string): boolean {
   const el = window.__clearA11y?.query(selector) ?? null;
@@ -1084,7 +1118,7 @@ export function orderCauseFacts([from, to]: readonly [string, string]): OrderCau
     const key = `${cause}|${selector}`;
     if (seen.has(key)) return;
     seen.add(key);
-    hits.push({ cause, selector, property });
+    hits.push({ cause, selector, property, ...(el === a || el === b ? { onStop: true } : {}) });
   };
   for (const stop of [a, b]) {
     const raw = (stop.getAttribute('tabindex') ?? '').trim();

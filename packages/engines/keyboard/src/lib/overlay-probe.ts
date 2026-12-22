@@ -14,6 +14,7 @@ import {
 } from '../rules/overlay-focus-not-contained.js';
 import {
   detectOverlayFocusNotMoved,
+  nextTabIntoOverlay,
   overlayFocusNotMovedRule,
 } from '../rules/overlay-focus-not-moved.js';
 import {
@@ -32,7 +33,7 @@ import { closeOverlay, containSteps, isOpen } from './overlay.js';
 import { focusInView, nextFrames } from './page-scripts.js';
 import { pressGuard } from './press-guard.js';
 import { preparePage } from './screenshot.js';
-import type { WalkResult } from './walker.js';
+import { MIN_PRESS_GAP_MS, type WalkResult } from './walker.js';
 
 /**
  * Overlays the page declares. The state explorer opens these as their own states, where
@@ -268,6 +269,52 @@ export function insideOverlay([overlay, selectors]: readonly [string, string[]])
   });
 }
 
+/**
+ * Runs in the page: whether focus is on the trigger, and whether the overlay sits right after it:
+ * later in the page, and either the trigger's next element or inside the same container below
+ * `<body>` (a lightbox appended to `<body>` is not, F85).
+ */
+export function overlayBesideTrigger([trigger, overlay]: readonly [string, string]): {
+  onTrigger: boolean;
+  besideTrigger: boolean;
+} {
+  const h = window.__clearA11y;
+  const t = h?.query(trigger) ?? null;
+  const o = h?.query(overlay) ?? null;
+  if (!h || !t || !o) return { onTrigger: false, besideTrigger: false };
+  const onTrigger = h.deepActive() === t;
+  if (!(t.compareDocumentPosition(o) & Node.DOCUMENT_POSITION_FOLLOWING) || o.contains(t))
+    return { onTrigger, besideTrigger: false };
+  if (t.nextElementSibling === o) return { onTrigger, besideTrigger: true };
+  let common: Element | null = t.parentElement;
+  while (common && !common.contains(o)) common = common.parentElement;
+  const besideTrigger = !!common && common !== document.body && common !== document.documentElement;
+  return { onTrigger, besideTrigger };
+}
+
+/** Runs in the page: the focused element is the overlay or inside it. */
+export function focusInOverlay(overlay: string): boolean {
+  const h = window.__clearA11y;
+  const o = h?.query(overlay) ?? null;
+  const active = h?.deepActive() ?? null;
+  return !!o && !!active && (o === active || o.contains(active));
+}
+
+/**
+ * For an overlay that opened with focus left on its trigger: is it placed right after the trigger,
+ * and does the next Tab land inside it (SCR26)? Presses Tab once, then puts focus back on the
+ * trigger, so the checks after it start where they did. False when focus isn't on the trigger.
+ */
+async function tabsIntoOverlay(page: Page, trigger: string, overlay: string): Promise<boolean> {
+  const place = await page.evaluate(overlayBesideTrigger, [trigger, overlay] as const);
+  if (!place.onTrigger || !place.besideTrigger) return false;
+  await page.keyboard.press('Tab');
+  await page.waitForTimeout(MIN_PRESS_GAP_MS);
+  const inside = await page.evaluate(focusInOverlay, overlay);
+  await page.evaluate(focusInView, trigger);
+  return nextTabIntoOverlay({ besideTrigger: place.besideTrigger, nextTabInside: inside });
+}
+
 /** Facts that every finding about one detected overlay carries. */
 interface OverlayRef {
   overlay: string;
@@ -338,13 +385,18 @@ async function checkRevealed(
   const trail: FocusStop[] = [{ index: 0, selector: trigger, name: 'trigger' }];
   const drafts: Draft[] = [];
 
-  // 1. Focus moved in (2.4.3), read before anything else moves focus.
+  // 1. Focus moved in (2.4.3), read before anything else moves focus. An overlay right after its
+  // trigger that the next Tab goes into keeps a meaningful order without it (SCR26, #196).
+  const nextTabInside = found.focusInside
+    ? false
+    : await tabsIntoOverlay(page, trigger, o.overlay).catch(() => false);
   if (
     detectOverlayFocusNotMoved({
       kind: ctx.stateMeta?.kind,
       overlayVisible: true,
       focusInside: found.focusInside,
       detected: true,
+      nextTabInside,
     })
   ) {
     drafts.push({

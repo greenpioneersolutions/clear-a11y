@@ -3,6 +3,7 @@ import {
   columnRevisitStart,
   isBackwardJump,
   isReturnFromNested,
+  sameRow,
   type BackwardJumpOptions,
   type StopGeometry,
 } from '../lib/geometry.js';
@@ -142,6 +143,8 @@ export interface OrderCauseHit {
   selector: string;
   /** The property as written in CSS or HTML, e.g. `order: 2` or `tabindex="3"`. */
   property: string;
+  /** The property is on one of the two stops itself, not on a container. */
+  onStop?: boolean;
 }
 
 /** Strongest explanation first: a positive tabindex changes the Tab order itself. */
@@ -183,4 +186,40 @@ export function describeOrderCause(hit: OrderCauseHit): string {
     case 'float':
       return `${where} has \`${hit.property}\`, which takes it out of the normal flow.`;
   }
+}
+
+/**
+ * Link names that place links in a sequence (pagers, steps, "back" and "next"): the order between
+ * two such links carries meaning, so a swap of them is still reported. Word boundaries around one
+ * alternation: linear on any input.
+ */
+const SEQUENCE_NAME =
+  /\b(?:prev|previous|next|back|forward|first|last|older|newer|earlier|later|step|continue)\b/i;
+
+/** What `isFloatedLinkSwap` reads about each stop: its box, role and accessible name. */
+export interface SwapStop extends StopGeometry {
+  role: string;
+  name: string;
+}
+
+/**
+ * Pure: a backward move on one row between two links that `float` swapped, with nothing else to
+ * explain it. Both stops are links, each carries its own `float` (no positive tabindex, CSS
+ * `order`, flex or grid placement, absolute positioning or floated container is involved), and
+ * neither is named as a step in a sequence (`SEQUENCE_NAME`). Two independent links read the
+ * same in either order, so the order keeps its meaning and operability (Understanding 2.4.3:
+ * only an order that changes meaning or operability fails), like the GDS "Content identified by
+ * location" page, where Tab reaches "Taylor Swift" (floated right) before "Ed Sheeran" (floated
+ * left). The rule doesn't report these (#196).
+ */
+export function isFloatedLinkSwap(
+  prev: SwapStop,
+  next: SwapStop,
+  hits: readonly OrderCauseHit[],
+): boolean {
+  if (prev.role !== 'link' || next.role !== 'link') return false;
+  if (!sameRow(prev.rect, next.rect)) return false;
+  if (SEQUENCE_NAME.test(prev.name.slice(0, 200)) || SEQUENCE_NAME.test(next.name.slice(0, 200)))
+    return false;
+  return hits.length > 0 && hits.every((h) => h.cause === 'float' && h.onStop === true);
 }

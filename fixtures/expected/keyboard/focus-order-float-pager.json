@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/focus-order-float-pager.html",
+  "title": "Blog: pager links swapped by float",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/focus-order-float-pager#1",
+      "wcag": ["2.4.3"],
+      "selector": "#previous-page | #next-page",
+      "layer": "keyboard",
+      "description": "\"Next page\" comes before \"Previous page\" in the HTML, but float draws \"Previous page\" on the left: Tab goes Next page, then back left to Previous page, against the order of the pager.",
+      "ruleId": "keyboard/focus-order-backward"
+    }
+  ]
+}

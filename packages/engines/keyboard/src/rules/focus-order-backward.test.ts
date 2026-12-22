@@ -5,9 +5,11 @@ import {
   detectFocusOrderBackward,
   focusOrderBackwardRule,
   isFieldColumnRevisit,
+  isFloatedLinkSwap,
   isFormFieldRole,
   pickOrderCause,
   type OrderCauseHit,
+  type SwapStop,
 } from './focus-order-backward.js';
 
 const box = (x: number, y: number, width = 300, height = 40, region = 'main') => ({
@@ -172,5 +174,67 @@ describe('column revisits: down a column, then back up to a row already started 
     for (const role of ['link', 'button', 'tab', 'a', 'summary', '']) {
       expect(isFormFieldRole(role)).toBe(false);
     }
+  });
+});
+
+describe('isFloatedLinkSwap: two independent links swapped by float (#196, GDS)', () => {
+  // GDS "Content identified by location": "Taylor Swift" has float: right and comes first in the
+  // HTML, "Ed Sheeran" has float: left, so Tab moves left along the row.
+  const link = (name: string, x: number, role = 'link', y = 100): SwapStop => ({
+    rect: { x, y, width: 90, height: 20 },
+    region: 'main',
+    role,
+    name,
+  });
+  const taylor = link('Taylor Swift', 600);
+  const ed = link('Ed Sheeran', 8);
+  const float = (selector: string, value: string, onStop = true): OrderCauseHit => ({
+    cause: 'float',
+    selector,
+    property: `float: ${value}`,
+    ...(onStop ? { onStop } : {}),
+  });
+  const floats = [
+    float('main > a:nth-of-type(1)', 'right'),
+    float('main > a:nth-of-type(2)', 'left'),
+  ];
+
+  it('is a swap when both links carry their own float and nothing else explains the move', () => {
+    expect(isFloatedLinkSwap(taylor, ed, floats)).toBe(true);
+    // Only one of them floated: still two independent links.
+    expect(isFloatedLinkSwap(taylor, ed, [float('main > a:nth-of-type(1)', 'right')])).toBe(true);
+  });
+
+  it('is not a swap when no cause was found', () => {
+    expect(isFloatedLinkSwap(taylor, ed, [])).toBe(false);
+  });
+
+  it('is not a swap when a stronger cause or a floated container is involved', () => {
+    const order: OrderCauseHit = { cause: 'css-order', selector: '#a', property: 'order: 2' };
+    expect(isFloatedLinkSwap(taylor, ed, [...floats, order])).toBe(false);
+    const column = float('.sidebar', 'right', false);
+    expect(isFloatedLinkSwap(taylor, ed, [column])).toBe(false);
+  });
+
+  it('is not a swap when either stop is not a link', () => {
+    expect(isFloatedLinkSwap(link('Taylor Swift', 600, 'button'), ed, floats)).toBe(false);
+    expect(isFloatedLinkSwap(taylor, link('Email', 8, 'textbox'), floats)).toBe(false);
+  });
+
+  it('is not a swap when the move goes up a row', () => {
+    expect(isFloatedLinkSwap(link('Taylor Swift', 600, 'link', 300), ed, floats)).toBe(false);
+  });
+
+  it('is not a swap of links named as steps in a sequence', () => {
+    expect(isFloatedLinkSwap(link('Next page', 600), link('Previous page', 8), floats)).toBe(false);
+    expect(isFloatedLinkSwap(link('Older posts', 600), link('Newer posts', 8), floats)).toBe(false);
+    expect(isFloatedLinkSwap(link('Continue', 600), link('Back', 8), floats)).toBe(false);
+  });
+
+  it('reads a long adversarial name in linear time', () => {
+    const long = `${'a '.repeat(50_000)}!`;
+    const started = Date.now();
+    expect(isFloatedLinkSwap(link(long, 600), link(long, 8), floats)).toBe(true);
+    expect(Date.now() - started).toBeLessThan(1000);
   });
 });
