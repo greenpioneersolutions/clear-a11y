@@ -18,6 +18,10 @@ export const COVERAGE_SCHEMA_VERSION = 1 as const;
  *   could not finish it (it is in that scan's `incomplete`).
  * - `stale`: covered, but only by scans older than the age limit.
  * - `not-scanned`: no scan in the index lists it.
+ *
+ * A `not-scanned` page view can also be represented (`representedBy`, #362): a WCAG-EM page sample
+ * (`clear-a11y sample`) left its page out, and the sampled page of the same template was scanned at
+ * that viewport. It stays `not-scanned`: represented never means tested.
  */
 export const COVERAGE_STATUSES = ['covered', 'partial', 'stale', 'not-scanned'] as const;
 export const CoverageStatusSchema = z.enum(COVERAGE_STATUSES);
@@ -49,6 +53,12 @@ export const CoverageViewSchema = z.strictObject({
   lastScannedAt: z.iso.datetime({ offset: true }).optional(),
   /** That scan's `report.json`, relative to the scan index's folder. Absent when not scanned. */
   report: z.string().min(1).optional(),
+  /**
+   * Only on a `not-scanned` page view, and only when the map was given a page sample: the URL of
+   * the sampled page of the same template (`coveredBy` in `sample.json`) whose page view at this
+   * viewport was scanned. The page itself was not scanned; its own content still needs checking.
+   */
+  representedBy: z.string().min(1).optional(),
 });
 export type CoverageView = z.infer<typeof CoverageViewSchema>;
 
@@ -66,27 +76,57 @@ export const CoverageSummarySchema = z.strictObject({
   partial: count,
   stale: count,
   'not-scanned': count,
+  /**
+   * Of the `not-scanned` page views, those with `representedBy`. Present only when the map was
+   * given a page sample. Already counted in `not-scanned`, so the statuses still add up to `views`.
+   */
+  represented: count.optional(),
 });
 export type CoverageSummary = z.infer<typeof CoverageSummarySchema>;
 
-export const CoverageReportSchema = z.strictObject({
-  v: z.literal(COVERAGE_SCHEMA_VERSION),
-  /** When the map was computed (ISO 8601). */
-  generatedAt: z.iso.datetime({ offset: true }),
-  /** The site the user named. */
-  site: z.string().min(1),
-  /** The scan index that was read, as given. Report paths are relative to its folder. */
-  index: z.string().min(1),
-  /** Scans older than this many days count as stale. */
-  maxAgeDays: z.number().positive(),
-  /** Configured viewport names, in order. */
-  viewports: z.array(z.string().min(1)).min(1),
-  discovery: z.strictObject({
-    method: CoverageDiscoveryMethodSchema,
-    /** True when discovery stopped at `crawl.maxPages`: the site may have more pages. */
-    capped: z.boolean(),
-  }),
-  summary: CoverageSummarySchema,
-  pages: z.array(CoveragePageSchema),
-});
+export const CoverageReportSchema = z
+  .strictObject({
+    v: z.literal(COVERAGE_SCHEMA_VERSION),
+    /** When the map was computed (ISO 8601). */
+    generatedAt: z.iso.datetime({ offset: true }),
+    /** The site the user named. */
+    site: z.string().min(1),
+    /** The scan index that was read, as given. Report paths are relative to its folder. */
+    index: z.string().min(1),
+    /** Scans older than this many days count as stale. */
+    maxAgeDays: z.number().positive(),
+    /** Configured viewport names, in order. */
+    viewports: z.array(z.string().min(1)).min(1),
+    discovery: z.strictObject({
+      method: CoverageDiscoveryMethodSchema,
+      /** True when discovery stopped at `crawl.maxPages`: the site may have more pages. */
+      capped: z.boolean(),
+    }),
+    /**
+     * The page sample (`sample.json` from `clear-a11y sample`) that `representedBy` comes from.
+     * Absent when the map was drawn without one.
+     */
+    sample: z
+      .strictObject({
+        /** The sample file as the user gave it. */
+        file: z.string().min(1),
+        /** The sample's seed: the same pages and seed give the same sample. */
+        seed: z.string(),
+      })
+      .optional(),
+    summary: CoverageSummarySchema,
+    pages: z.array(CoveragePageSchema),
+  })
+  .superRefine((report, ctx) => {
+    report.pages.forEach((page, p) =>
+      page.views.forEach((view, v) => {
+        if (view.representedBy !== undefined && view.status !== 'not-scanned')
+          ctx.addIssue({
+            code: 'custom',
+            path: ['pages', p, 'views', v, 'representedBy'],
+            message: 'only a not-scanned page view can be represented',
+          });
+      }),
+    );
+  });
 export type CoverageReport = z.infer<typeof CoverageReportSchema>;

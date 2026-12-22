@@ -54,9 +54,42 @@ const ENTRIES: ScanIndexEntry[] = [
   entry(1, { source: 'playwright', target: 'repo', pages: [view('/ignored-repo-entry')] }),
 ];
 
-const URLS = ['/', '/about', '/products', LONG, '/cart', '/checkout', '/contact', '/help/returns']
+const URLS = [
+  '/',
+  '/about',
+  '/products',
+  '/products/blue-shoes',
+  LONG,
+  '/cart',
+  '/checkout',
+  '/contact',
+  '/help/returns',
+]
   .map((p) => (p.startsWith('http') ? p : `${SITE}${p}`))
   .join('\n');
+
+/** A page sample (`clear-a11y sample`) in which /products stands for /products/blue-shoes. */
+const SAMPLE = {
+  v: 1,
+  site: `${SITE}/`,
+  seed: 'dogfood',
+  perTemplate: 1,
+  randomShare: 0,
+  pages: 3,
+  templates: [
+    { id: 't1', patterns: ['/'], members: [{ url: `${SITE}/` }] },
+    {
+      id: 't2',
+      patterns: ['/products/:slug'],
+      members: [{ url: `${SITE}/products` }, { url: `${SITE}/products/blue-shoes` }],
+    },
+  ],
+  sample: [
+    { url: `${SITE}/`, template: 't1', reasons: ['common'], kind: 'home' },
+    { url: `${SITE}/products`, template: 't2', reasons: ['template'] },
+  ],
+  coveredBy: { [`${SITE}/products/blue-shoes`]: `${SITE}/products` },
+};
 
 /**
  * Practice what we test: the coverage map `clear-a11y coverage` writes must itself pass Clear A11Y.
@@ -84,6 +117,7 @@ describe('coverage map dogfood (integration)', () => {
       }),
     );
     await writeFile(join(out, 'urls.txt'), URLS);
+    await writeFile(join(out, 'sample.json'), JSON.stringify(SAMPLE));
     await writeFile(join(out, 'none.txt'), '');
     const quiet = { out: () => undefined, err: () => undefined, setExitCode: () => undefined };
     const common = ['--index', index, '--config', config];
@@ -94,6 +128,8 @@ describe('coverage map dogfood (integration)', () => {
           `${SITE}/`,
           '--urls',
           join(out, 'urls.txt'),
+          '--sample',
+          join(out, 'sample.json'),
           ...common,
           '-o',
           join(out, 'full'),
@@ -125,10 +161,13 @@ describe('coverage map dogfood (integration)', () => {
     await reports?.close();
   });
 
-  it('writes both maps with every status as text', async () => {
+  it('writes both maps with every status, and the represented state, as text', async () => {
     const full = await readFile(join(out, 'full', 'coverage.html'), 'utf-8');
     for (const status of ['Covered', 'Partial', 'Stale', 'Not scanned'])
       expect(full).toContain(`<td><strong>${status}</strong></td>`);
+    expect(full).toContain(
+      '<td><strong>Repre&shy;sented, not scanned</strong><br>By the sampled page',
+    );
     expect(full).toContain('<code>menu-open</code> state');
     expect(full).not.toContain('ignored-repo-entry');
     const empty = await readFile(join(out, 'empty', 'coverage.html'), 'utf-8');

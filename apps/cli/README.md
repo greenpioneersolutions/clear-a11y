@@ -220,7 +220,7 @@ Reads `GET /runs/summary` and `GET /runs/lifecycle` from that server and writes 
 clear-a11y coverage https://example.com/
 ```
 
-Lists the site's pages (its sitemap and links within your `crawl` settings, a `--urls <file>`, or with `--no-discover` the pages already in the scan index), compares each page view with the local scan index, and writes `coverage.json` and a self-contained, accessible `coverage.html` to `.clear-a11y/coverage` (`--out` to change). Each page view is covered, partial, stale (older than `--max-age` days, default 30) or not scanned. Covered means someone checked it recently, not that it passes WCAG. Only fetches the site you name. Details: [CLI guide](https://greenpioneersolutions.github.io/clear-a11y/guides/cli/#coverage-map).
+Lists the site's pages (its sitemap and links within your `crawl` settings, a `--urls <file>`, or with `--no-discover` the pages already in the scan index), compares each page view with the local scan index, and writes `coverage.json` and a self-contained, accessible `coverage.html` to `.clear-a11y/coverage` (`--out` to change). Each page view is covered, partial, stale (older than `--max-age` days, default 30) or not scanned. With `--sample .clear-a11y/sample/sample.json`, a page the sample left out shows as represented, not scanned, once its template's sampled page is scanned. Covered means someone checked it recently, not that it passes WCAG. Only fetches the site you name. Details: [CLI guide](https://greenpioneersolutions.github.io/clear-a11y/guides/cli/#coverage-map).
 
 ## Page sample (WCAG-EM)
 

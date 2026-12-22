@@ -357,6 +357,7 @@ Where the pages come from:
 - **By default**, from the site's sitemap (the `Sitemap:` lines of `robots.txt`, else `/sitemap.xml`) and its links, within your config's `crawl.include`, `crawl.exclude`, `crawl.robots` and `crawl.maxPages` (20 by default; the command says when it stopped there). It reads only the site you name: sitemap entries and links on other sites are dropped.
 - **`--urls <file>`** reads the pages from a file instead, one URL per line (blank lines and lines starting with `#` are skipped). URLs on other sites are left out.
 - **`--no-discover`** uses only the pages already in the scan index. With `--urls` or `--no-discover`, the command fetches nothing.
+- **`--sample <file>`** reads a `sample.json` from [`clear-a11y sample`](#page-sample-wcag-em). Without `--urls` or `--no-discover`, the map lists every page the sample was chosen from and fetches nothing. A page the sample left out shows as **Represented, not scanned** once its template's sampled page is scanned at that viewport. It was not tested itself: see [scanned or represented](/guides/coverage-map/#scanned-or-represented).
 
 Page views are each page at each viewport in your config (`viewports`, `desktop` by default), in its `default` state plus every state a scan recorded on that page, such as an open menu. Pages are matched by origin and path, so `?utm=...` and `#section` don't make a different page.
 

@@ -74,4 +74,28 @@ describe('CoverageReportSchema', () => {
       CoverageReportSchema.safeParse({ ...report, pages: [{ url: 'x', views: [] }] }).success,
     ).toBe(false);
   });
+
+  it('accepts a page sample and a represented not-scanned page view', () => {
+    const page = report.pages[1]!;
+    const represented = {
+      ...report,
+      sample: { file: '.clear-a11y/sample/sample.json', seed: 'abc123' },
+      summary: { ...report.summary, represented: 1 },
+      pages: [
+        report.pages[0]!,
+        { ...page, views: [{ ...page.views[0]!, representedBy: 'https://a.test/' }] },
+      ],
+    };
+    expect(CoverageReportSchema.parse(represented)).toEqual(represented);
+  });
+
+  it('rejects representedBy on a page view that was scanned', () => {
+    const page = report.pages[0]!;
+    const result = CoverageReportSchema.safeParse({
+      ...report,
+      pages: [{ ...page, views: [{ ...page.views[0]!, representedBy: 'https://a.test/b' }] }],
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(['pages', 0, 'views', 0, 'representedBy']);
+  });
 });
