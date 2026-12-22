@@ -1,4 +1,4 @@
-import { captureElement, withTextSize, type Page } from '@clear-a11y/browser';
+import { captureElement, withTextSize, withZoom, type Page } from '@clear-a11y/browser';
 import {
   controlTextNotResizedRule,
   detectControlTextNotResized,
@@ -170,7 +170,16 @@ async function answerFor(
 interface ClipContext {
   layout?: ZoomLayout;
   method?: TextOnlyMethod;
+  /** The page's `devicePixelRatio` in the zoom layout, when zoom raised it as browsers do. */
+  ratio?: number;
 }
+
+/** Evidence data that says which zoom layout a finding comes from. */
+const layoutData = (layout: ZoomLayout, ratio: number | undefined) => ({
+  layout: size(layout),
+  window: size(layout.window),
+  ...(ratio ? { devicePixelRatio: ratio } : {}),
+});
 
 async function reportClipping(
   run: VisualRun,
@@ -181,11 +190,11 @@ async function reportClipping(
   state: ResizeState,
   where: ClipContext,
 ) {
-  const { layout, method = 'font-sizes-forced' } = where;
+  const { layout, method = 'font-sizes-forced', ratio } = where;
   const how = layout
     ? `At 200% zoom of a ${dims(layout.window)} window (the page gets ${dims(layout)} CSS px)`
     : TEXT_ONLY_TEXT[method];
-  const at = layout ? { layout: size(layout), window: size(layout.window) } : { method };
+  const at = layout ? layoutData(layout, ratio) : { method };
   const kept: ClassifiedClip[] = [];
   for (const c of detectTextResizeClipped(base, after, mode, { renderedBefore })) {
     // Shortened at a clean edge: look for the full text on the page before asking (#198).
@@ -264,7 +273,23 @@ async function reportClipping(
 const fontSizes = (page: Page): Promise<FontMeasure[]> =>
   page.evaluate((max) => window.__ca11yVisual.fontSizes(max), MAX_FONT_ELEMENTS);
 
-function notResizableMessage(r: TextNotResizable): string {
+/**
+ * Whether the text's font size dropped in CSS px when the page was zoomed with the pixel ratio
+ * raised, and not because of the narrower viewport (pure): it is under 75% of its size in the
+ * first zoom layout and the same size in the second, narrower one, where text sized in viewport
+ * units shrinks again. `ratioShown` says the page saw the zoomed `devicePixelRatio`. False with
+ * fewer than two zoom layouts, where the two causes can't be told apart. Only picks the wording.
+ */
+export function shrinksWithRatio(r: TextNotResizable, ratioShown: boolean): boolean {
+  if (!ratioShown) return false;
+  const [first, second] = r.growth.filter((g) => g.method === 'zoom');
+  if (!first || !second) return false;
+  return (
+    first.fontSize < r.base.fontSize * 0.75 && Math.abs(second.fontSize - first.fontSize) < 0.5
+  );
+}
+
+function notResizableMessage(r: TextNotResizable, ratioShown: boolean): string {
   const steps = r.growth
     .map((g) =>
       g.method === 'zoom'
@@ -274,9 +299,12 @@ function notResizableMessage(r: TextNotResizable): string {
     .join(', ');
   const sel = r.base.selector;
   const pct = round(r.best * 100, 0);
+  const why = shrinksWithRatio(r, ratioShown)
+    ? ' Its font size drops in both zoom layouts while the pixel ratio is doubled, which is what a script or a `resolution` media query that reads devicePixelRatio does: browser zoom raises it.'
+    : '';
   return r.tier === 'violation'
-    ? `${sel} doesn't get bigger when people zoom in or enlarge text: its font size goes from ${round(r.base.fontSize, 1)}px to ${steps}, so on screen it stays at ${pct}% of its size at most. Text sized in viewport units (vw, vh) behaves like this. People with low vision can't enlarge it.`
-    : `${sel} grows to at most ${pct}% of its size when the page is zoomed or the default text size is doubled: its font size goes from ${round(r.base.fontSize, 1)}px to ${steps}.`;
+    ? `${sel} doesn't get bigger when people zoom in or enlarge text: its font size goes from ${round(r.base.fontSize, 1)}px to ${steps}, so on screen it stays at ${pct}% of its size at most.${why || ' Text sized in viewport units (vw, vh) behaves like this.'} People with low vision can't enlarge it.`
+    : `${sel} grows to at most ${pct}% of its size when the page is zoomed or the default text size is doubled: its font size goes from ${round(r.base.fontSize, 1)}px to ${steps}.${why}`;
 }
 
 async function reportControls(
@@ -384,43 +412,69 @@ export async function checkTextResize(run: VisualRun, base: LayoutSnapshot): Pro
   const fullItems =
     layouts.length && run.ctx.state === 'default' ? await contentItems(page) : undefined;
   let lost: { result: ResizeContentLost; layout: ZoomLayout } | undefined;
+  /** Whether the page saw the zoomed pixel ratio in the zoom layouts. */
+  let ratioShown = false;
+  /** Measures one zoom layout; the page shows it already. */
+  const measureLayoutAt = async (
+    i: number,
+    layout: ZoomLayout,
+    ratio: number | undefined,
+    refresh: () => Promise<void>,
+  ): Promise<void> => {
+    let clips: ClipMeasure[];
+    if (i === 0) {
+      // The first layout gets the full measurement: overlap and lost links and controls too.
+      const after = await measureLayout(page);
+      const overlaps = await emitOverlaps(run, detectTextOverlap(base.boxes, after.boxes), 'zoom', {
+        screenshot: true,
+        data: layoutData(layout, ratio),
+      });
+      for (const selector of overlaps) state.shown.push({ ruleId: textOverlapRule.id, selector });
+      clips = after.clips;
+      if (fullItems && fullItems.length < MAX_CONTENT_ITEMS) {
+        await refresh();
+        await page.evaluate(() => window.scrollTo(0, 0));
+        const zoomed = await contentItems(page);
+        const result =
+          zoomed.length < MAX_CONTENT_ITEMS
+            ? detectResizeContentLost(fullItems, zoomed)
+            : undefined;
+        if (result) lost = { result, layout };
+      }
+    } else {
+      // The second only clipping and text size, to stay inside the time budget.
+      await settle(page);
+      clips = await page.evaluate(() => window.__ca11yVisual.clipping());
+    }
+    await reportClipping(run, base.clips, clips, 'zoom', rendered, state, { layout, ratio });
+    // Screenshots above may have reset the pixel ratio; text that follows it is read with it.
+    await refresh();
+    samples.push({
+      method: 'zoom',
+      scale: layout.scale,
+      layout: size(layout),
+      fonts: await fontSizes(page),
+    });
+  };
   try {
     for (const [i, layout] of layouts.entries()) {
       if (i > 0 && run.outOfTime(EXTRA_LAYOUT_MS)) break;
+      // Browser zoom: half the CSS px and twice the device pixel ratio, so pages that react to
+      // the ratio (resolution media queries, scripts) are measured as people see them (#198).
+      const zoomed = await withZoom(
+        page,
+        2,
+        async (zoom) => {
+          ratioShown = true;
+          await measureLayoutAt(i, layout, zoom.deviceScaleFactor, zoom.refresh);
+          return true;
+        },
+        { window: layout.window, settle },
+      );
+      if (zoomed) continue;
+      // No CDP (not Chromium): the narrower viewport alone, at the page's own ratio.
       await page.setViewportSize({ width: layout.width, height: layout.height });
-      let clips: ClipMeasure[];
-      if (i === 0) {
-        // The first layout gets the full measurement: overlap and lost links and controls too.
-        const after = await measureLayout(page);
-        const overlaps = await emitOverlaps(
-          run,
-          detectTextOverlap(base.boxes, after.boxes),
-          'zoom',
-          { screenshot: true, data: { layout: size(layout), window: size(layout.window) } },
-        );
-        for (const selector of overlaps) state.shown.push({ ruleId: textOverlapRule.id, selector });
-        clips = after.clips;
-        if (fullItems && fullItems.length < MAX_CONTENT_ITEMS) {
-          await page.evaluate(() => window.scrollTo(0, 0));
-          const zoomed = await contentItems(page);
-          const result =
-            zoomed.length < MAX_CONTENT_ITEMS
-              ? detectResizeContentLost(fullItems, zoomed)
-              : undefined;
-          if (result) lost = { result, layout };
-        }
-      } else {
-        // The second only clipping and text size, to stay inside the time budget.
-        await settle(page);
-        clips = await page.evaluate(() => window.__ca11yVisual.clipping());
-      }
-      await reportClipping(run, base.clips, clips, 'zoom', rendered, state, { layout });
-      samples.push({
-        method: 'zoom',
-        scale: layout.scale,
-        layout: size(layout),
-        fonts: await fontSizes(page),
-      });
+      await measureLayoutAt(i, layout, undefined, async () => undefined);
     }
   } finally {
     if (layouts.length) {
@@ -466,7 +520,7 @@ export async function checkTextResize(run: VisualRun, base: LayoutSnapshot): Pro
     await run.emit(textNotResizableRule, {
       selector: r.base.selector,
       tier: r.tier,
-      message: notResizableMessage(r),
+      message: notResizableMessage(r, ratioShown),
       ...(r.tier === 'needs-review' ? { question: TEXT_NOT_RESIZABLE_QUESTION } : {}),
       evidence: {
         data: {

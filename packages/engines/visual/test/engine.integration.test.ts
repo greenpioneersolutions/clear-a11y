@@ -52,6 +52,8 @@ const OK_PAGES = [
   'visual/text-resize-clipped-breakpoint-ok.html',
   'visual/text-resize-clipped-narrow-ok.html',
   'visual/text-not-resizable-ok.html',
+  // #198: small print in rem on a page that doesn't read devicePixelRatio, zoomed for real.
+  'visual/text-shrinks-on-zoom-ok.html',
   'visual/control-text-not-resized-ok.html',
   // #198: a shortened summary with a link to the full text, a menu behind a button at 200% zoom,
   // and a map that zooms itself only under the pointer.
@@ -371,6 +373,22 @@ describe('engine-visual (integration)', () => {
       });
       expect(f.tier).toBe('violation');
       expect(f.evidence.data).toMatchObject({ fontSize: 25.6, viewport: '1280x800' });
+    });
+
+    it('finds small print that a script shrinks as browser zoom raises devicePixelRatio (#198)', async () => {
+      // The zoom layouts double the device pixel ratio, as real zoom does, so the script halves
+      // the text in CSS px there; in px, it ignores the text size setting too.
+      const f = expectFinding(await scan('visual/text-shrinks-on-zoom.html'), {
+        ruleId: 'visual/text-not-resizable',
+        selector: '#small-print',
+      });
+      expect(f.evidence.data).toMatchObject({ fontSize: 14, viewport: '1280x800' });
+      expect(f.evidence.data?.['measured']).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ method: 'zoom', layout: '640x400', fontSize: 7 }),
+        ]),
+      );
+      expect(f.message).toMatch(/devicePixelRatio/);
     });
 
     it('finds the form field whose text keeps its size when the text size is doubled (F80)', async () => {

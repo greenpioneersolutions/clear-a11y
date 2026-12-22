@@ -81,6 +81,8 @@ export { newTexts, visibleSetDiff } from './visible-set.js';
 export type { Snapshot, TextEntry, VisibleEntry, VisibleSetDiff } from './visible-set.js';
 export { readDefaultFontSizes, withTextSize } from './text-size.js';
 export type { DefaultFontSizes, TextSizeOptions } from './text-size.js';
+export { readDevicePixelRatio, withZoom } from './zoom.js';
+export type { WindowSize, ZoomOptions, ZoomState } from './zoom.js';
 export { startStaticServer, resolveInside, parseHeaderFile } from './server.js';
 export type { StaticServer } from './server.js';
 export type { Page, BrowserContext, CDPSession, Locator, ElementHandle } from 'playwright';

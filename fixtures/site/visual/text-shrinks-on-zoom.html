@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery terms: small print scaled by the pixel ratio</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Seeded barrier (1.4.4): the small print is 14px divided by the device pixel ratio, which
+         the script below keeps up to date. Browser zoom raises devicePixelRatio, so at 200% zoom
+         the text gets half the CSS px and stays the same size on screen; it is in px, so a larger
+         default text size doesn't change it either. */
+      #small-print { font-size: calc(14px / var(--pixel-ratio, 1)); line-height: 1.4; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Delivery terms</h1>
+      <p>Orders placed before noon leave the warehouse the same day.</p>
+      <p id="small-print">
+        Delivery dates are estimates. Bulky items go by courier and need a signature on arrival.
+      </p>
+    </main>
+    <script>
+      // "Keep the small print at its designed size": follows devicePixelRatio, the MDN way
+      // (a resolution media query for the current ratio, watched for changes).
+      (function () {
+        var stop = null;
+        function fit() {
+          if (stop) stop();
+          document.documentElement.style.setProperty('--pixel-ratio', String(devicePixelRatio));
+          var query = matchMedia('(resolution: ' + devicePixelRatio + 'dppx)');
+          query.addEventListener('change', fit);
+          stop = function () {
+            query.removeEventListener('change', fit);
+          };
+        }
+        fit();
+        window.addEventListener('resize', fit);
+      })();
+    </script>
+  </body>
+</html>

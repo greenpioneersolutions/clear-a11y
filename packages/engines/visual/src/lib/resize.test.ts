@@ -1,5 +1,6 @@
+import type { TextNotResizable } from '../rules/text-not-resizable.js';
 import type { FontMeasure } from './text-size.js';
-import { textOnlyMethod, zoomLayouts } from './resize.js';
+import { shrinksWithRatio, textOnlyMethod, zoomLayouts } from './resize.js';
 
 const font = (id: number, fontSize: number, control?: true): FontMeasure => ({
   id,
@@ -55,5 +56,40 @@ describe('textOnlyMethod', () => {
 
   it('forces the font sizes when the setting could not be changed (no CDP)', () => {
     expect(textOnlyMethod(base, undefined)).toBe('font-sizes-forced');
+  });
+});
+
+describe('shrinksWithRatio', () => {
+  /** Text at 14px with these font sizes in the 640 px and 512 px zoom layouts. */
+  const result = (...zoomSizes: number[]): TextNotResizable => ({
+    base: font(1, 14),
+    growth: [
+      ...zoomSizes.map((fontSize, i) => ({
+        method: 'zoom' as const,
+        layout: i === 0 ? '640x400' : '512x320',
+        fontSize,
+        growth: ((i === 0 ? 2 : 2.5) * fontSize) / 14,
+      })),
+      { method: 'text-size' as const, layout: '1280x800', fontSize: 14, growth: 1 },
+    ],
+    best: 1.25,
+    tier: 'needs-review',
+  });
+
+  it('names the pixel ratio when the text halves in both zoom layouts', () => {
+    expect(shrinksWithRatio(result(7, 7), true)).toBe(true);
+  });
+
+  it('leaves it out for text in viewport units, which shrinks again in the narrower layout', () => {
+    expect(shrinksWithRatio(result(7, 5.6), true)).toBe(false);
+  });
+
+  it('leaves it out when the page did not see the zoomed ratio', () => {
+    expect(shrinksWithRatio(result(7, 7), false)).toBe(false);
+  });
+
+  it('leaves it out with one zoom layout, or when the text kept its size', () => {
+    expect(shrinksWithRatio(result(7), true)).toBe(false);
+    expect(shrinksWithRatio(result(14, 14), true)).toBe(false);
   });
 });

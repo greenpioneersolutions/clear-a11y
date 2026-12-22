@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery terms: small print sized in rem</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Correct pattern: the small print is in rem and nothing reads devicePixelRatio, so it
+         doubles on screen at 200% zoom and grows with the browser's text size setting. */
+      #small-print { font-size: 0.875rem; line-height: 1.4; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Delivery terms</h1>
+      <p>Orders placed before noon leave the warehouse the same day.</p>
+      <p id="small-print">
+        Delivery dates are estimates. Bulky items go by courier and need a signature on arrival.
+      </p>
+    </main>
+  </body>
+</html>
