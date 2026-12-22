@@ -1,4 +1,4 @@
-import { captureElement, getCdpSession, type CDPSession, type Page } from '@clear-a11y/browser';
+import { captureElement, withTextSize, type Page } from '@clear-a11y/browser';
 import {
   controlTextNotResizedRule,
   detectControlTextNotResized,
@@ -264,45 +264,6 @@ async function reportClipping(
 const fontSizes = (page: Page): Promise<FontMeasure[]> =>
   page.evaluate((max) => window.__ca11yVisual.fontSizes(max), MAX_FONT_ELEMENTS);
 
-/**
- * Runs `fn` with the browser's default text sizes multiplied by `factor`, like a person raising
- * the text size in Chromium's settings (CDP `Page.setFontSizes`). Text in rem, em, % or keywords
- * grows; text in px, pt or viewport units doesn't. Returns undefined, without running `fn`, when
- * the setting can't be changed (no CDP, or the page shows no change).
- */
-async function withTextSize<T>(
-  page: Page,
-  factor: number,
-  fn: (defaults: { control: number }) => Promise<T>,
-): Promise<T | undefined> {
-  const defaults = await page.evaluate(() => window.__ca11yVisual.defaultFontSizes());
-  let session: CDPSession;
-  try {
-    session = await getCdpSession(page);
-  } catch {
-    return undefined;
-  }
-  const set = (standard: number, fixed: number) =>
-    session.send('Page.setFontSizes', {
-      fontSizes: { standard: Math.round(standard), fixed: Math.round(fixed) },
-    });
-  try {
-    try {
-      await set(defaults.standard * factor, defaults.fixed * factor);
-    } catch {
-      return undefined;
-    }
-    await settle(page);
-    const now = await page.evaluate(() => window.__ca11yVisual.defaultFontSizes());
-    if (now.standard < defaults.standard * factor - 0.5) return undefined;
-    return await fn(defaults);
-  } finally {
-    await set(defaults.standard, defaults.fixed).catch(() => undefined);
-    await settle(page).catch(() => undefined);
-    await session.detach().catch(() => undefined);
-  }
-}
-
 function notResizableMessage(r: TextNotResizable): string {
   const steps = r.growth
     .map((g) =>
@@ -468,14 +429,20 @@ export async function checkTextResize(run: VisualRun, base: LayoutSnapshot): Pro
     }
   }
 
-  // Text-only resize, the way people do it: the browser's default text size doubled.
-  const bigger = await withTextSize(page, 2, async (defaults) => {
-    const fonts = await fontSizes(page);
-    const method = textOnlyMethod(baseFonts, fonts);
-    if (method === 'text-size-setting') await measureTextOnly(run, base, rendered, state, method);
-    await reportControls(run, baseFonts, fonts, defaults);
-    return { fonts, method };
-  });
+  // Text-only resize, the way people do it: the browser's default text size doubled
+  // (CDP `Page.setFontSizes`, through @clear-a11y/browser). Undefined when there's no CDP.
+  const bigger = await withTextSize(
+    page,
+    2,
+    async (defaults) => {
+      const fonts = await fontSizes(page);
+      const method = textOnlyMethod(baseFonts, fonts);
+      if (method === 'text-size-setting') await measureTextOnly(run, base, rendered, state, method);
+      await reportControls(run, baseFonts, fonts, defaults);
+      return { fonts, method };
+    },
+    { settle },
+  );
   if (bigger)
     samples.push({ method: 'text-size', scale: 1, layout: size(viewport), fonts: bigger.fonts });
   // The page's text doesn't follow the setting (all px), or there is no CDP: force the sizes.

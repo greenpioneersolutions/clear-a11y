@@ -52,6 +52,23 @@ renderedLabelText(pieces); // "Buy now" for <button id="buy">Buy <span class="vi
 
 `findHoverTriggers(page, { max, sources, events })` lists the elements that show hidden content on hover or focus: stylesheet rules that reveal something under `:hover` or a focus pseudo-class (when that something is hidden now), navigation list items with a hidden nested list of links, `aria-describedby` pointing at hidden content, and tooltip data attributes. It only reads the page; callers hover and diff. Engines share it so trigger discovery is written once ([decision](../../docs/decisions/2026-12-19-shared-hover-trigger-discovery.md)).
 
+### What changed on the page
+
+`visibleSetDiff(before, after)` compares two snapshots of the same document: each entry is an element's in-page key and its parent's key. It returns the keys that became visible (`added`), the keys that stopped being visible (`removed`), and the top of each revealed subtree (`roots`). `newTexts(before, after)` returns the text that appeared: new elements with text, and elements whose own text changed. Both are pure; each engine takes its snapshots in the page. engine-states uses them for revealed content, form errors and changes on input. They live here so any engine can compare the page before and after an action without importing another engine ([decision](../../docs/decisions/2026-12-21-visible-change-helper-in-browser.md)).
+
+### Bigger default text
+
+`withTextSize(page, factor, fn, { settle?, accept? })` runs `fn` with the browser's default text sizes multiplied by `factor`, the way a person raises the text size in Chromium's settings (CDP `Page.setFontSizes`). Text in rem, em, % or keywords grows; text in px, pt or viewport units doesn't. `fn` receives the sizes from before the change (`standard`, `fixed` and Chromium's form-control size, `control`), and the sizes are always put back afterwards. It returns undefined without running `fn` when there's no CDP session (not Chromium), when the page shows no change, or when `accept()` returns false. `settle` waits after the change (default: two animation frames). `readDefaultFontSizes` is the in-page read, for `page.evaluate`. engine-visual's text resize check (1.4.4) and the runner's Tab walk at 200% text both use it.
+
+```ts
+import { withTextSize } from '@clear-a11y/browser';
+
+const sizes = await withTextSize(page, 2, async () =>
+  page.evaluate(() => getComputedStyle(document.body).fontSize),
+);
+// "32px" when the body's text follows the setting; undefined when CDP isn't there
+```
+
 ## Egress guard (for servers)
 
 When a scan runs on behalf of someone else, launch the browser behind the egress guard. Every request (each redirect hop, image, frame, script, fetch and WebSocket) then goes through a local proxy that allows only listed origins or public addresses and connects to the address it checked:
