@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Product card: button lost under text spacing</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .card { max-width: 18rem; box-sizing: border-box; border: 1px solid #555; padding: 12px; }
+      .card h2 { margin: 0 0 8px; font-size: 1.25rem; }
+      /* Seeded barrier: the card body is sized to its content at a tight line height and hides
+         its overflow. With WCAG text spacing (line height 1.5, 2em after each paragraph) the two
+         paragraphs grow and push the button below the bottom edge: it can't be seen or clicked
+         (1.4.12, lost functionality). */
+      #product-body { height: 5.75em; padding: 6px; overflow: hidden; }
+      #product-body p { margin: 0 0 0.5em; line-height: 1.2; }
+      #add-to-cart {
+        display: block;
+        font: inherit;
+        line-height: 1.2;
+        padding: 0.4em 0.8em;
+        color: #ffffff;
+        background: #1a5fb4;
+        border: 1px solid #1a5fb4;
+        border-radius: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Trail running shoes</h1>
+      <!-- WCAG: 1.4.12. Expected findings live in fixtures/expected/visual/text-spacing-control-lost.json -->
+      <div class="card">
+        <h2>Ridge 3</h2>
+        <div id="product-body">
+          <p>Grippy sole.</p>
+          <p>Light mesh upper.</p>
+          <button id="add-to-cart" type="button">Add to cart</button>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

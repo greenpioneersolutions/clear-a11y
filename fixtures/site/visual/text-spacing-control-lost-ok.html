@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Product card and sale banner: controls stay usable under text spacing</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .card, .promo { max-width: 18rem; box-sizing: border-box; border: 1px solid #555; padding: 12px; margin-bottom: 16px; }
+      .card h2 { margin: 0 0 8px; font-size: 1.25rem; }
+      /* Correct pattern 1: a minimum height instead of a fixed one, with no overflow hidden. The
+         card body grows with the spacing and the button moves down with it. */
+      #product-body { min-height: 5.75em; padding: 6px; }
+      #product-body p { margin: 0 0 0.5em; line-height: 1.2; }
+      #add-to-cart {
+        display: block;
+        font: inherit;
+        line-height: 1.2;
+        padding: 0.4em 0.8em;
+        color: #ffffff;
+        background: #1a5fb4;
+        border: 1px solid #1a5fb4;
+        border-radius: 4px;
+      }
+      /* Correct pattern 2: the note is in the flow, so the link follows it however tall it gets. */
+      #sale-note { margin: 0 0 4px; line-height: 1; }
+      #sale-link { display: inline-block; padding: 0.25em 0; line-height: 1.2; color: #0b4f9c; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Trail running shoes</h1>
+      <div class="card">
+        <h2>Ridge 3</h2>
+        <div id="product-body">
+          <p>Grippy sole.</p>
+          <p>Light mesh upper.</p>
+          <button id="add-to-cart" type="button">Add to cart</button>
+        </div>
+      </div>
+      <div class="promo">
+        <p id="sale-note">Spring sale<br />20% off boots<br />and trail shoes<br />in every size<br />until Sunday</p>
+        <a id="sale-link" href="#sale">See the sale</a>
+      </div>
+    </main>
+  </body>
+</html>

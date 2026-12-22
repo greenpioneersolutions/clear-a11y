@@ -1,0 +1,6 @@
+{
+  "page": "visual/text-spacing-control-lost-ok.html",
+  "title": "Product card and sale banner: controls stay usable under text spacing",
+  "correctPattern": true,
+  "issues": []
+}

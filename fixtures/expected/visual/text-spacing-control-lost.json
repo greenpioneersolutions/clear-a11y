@@ -1,0 +1,15 @@
+{
+  "page": "visual/text-spacing-control-lost.html",
+  "title": "Product card: button lost under text spacing",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/text-spacing-control-lost#1",
+      "wcag": ["1.4.12"],
+      "selector": "#add-to-cart | #product-body",
+      "layer": "visual",
+      "description": "The card body has a fixed height and hides its overflow. With WCAG text spacing the paragraphs grow and push the Add to cart button below its bottom edge, so the button can't be seen or clicked.",
+      "ruleId": "visual/text-spacing-control-lost"
+    }
+  ]
+}

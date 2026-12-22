@@ -5,6 +5,7 @@ import type { Box, TextBox } from './geometry.js';
 import type { FontMeasure } from './text-size.js';
 import type { TruncationFacts } from './truncation-answer.js';
 import type { InlineSpacingMeasure } from '../rules/text-spacing-inline-important.js';
+import type { ControlHit, HitOutcome } from '../rules/text-spacing-control-lost.js';
 import type { LinkTextStyle } from '../rules/link-color-only.js';
 import type { ContentItem } from '../rules/reflow-content-lost.js';
 import type { FixedItem, FixedMeasure } from '../rules/reflow-fixed-cut-off.js';
@@ -343,6 +344,16 @@ export interface VisualProbe {
    * (checkbox, radio) a label of it or the control a label is for. Undefined when it is gone.
    */
   hitSamples(id: number, reach: number, step: number): [number, number, number][] | undefined;
+  /**
+   * Hit-tests links, buttons and fields at up to 12 points each (20%, 50% and 80% across and down
+   * each of their first three line boxes), scrolling the window, and only the window, to each one
+   * that isn't fully in view: a box that hides its overflow is never scrolled, so a control pushed
+   * out of one stays out (SC 1.4.12 lost function, #212). `ids` measures those controls again;
+   * `null` lists up to `max` controls of the top document. The scroll position is put back.
+   */
+  controlHits(ids: number[] | null, max: number): ControlHit[];
+  /** The ids among `ids` whose element hides some of its content now (scroll size over client size). */
+  overflowingNow(ids: number[]): number[];
   /**
    * Draws (box) or removes (undefined) a 24px circle centered on a page box, for the screenshot
    * of a target-size finding. It takes no clicks and is removed right after the screenshot.
@@ -1671,6 +1682,150 @@ export function installVisualProbe(): void {
     }
     return out;
   };
+
+  /** The nearest ancestor whose padding box leaves (x, y) out, on an axis it doesn't show overflow. */
+  const clipperAt = (el: Element, x: number, y: number): Element | undefined => {
+    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      const ox = cs.overflowX !== 'visible';
+      const oy = cs.overflowY !== 'visible';
+      if (!ox && !oy) continue;
+      const r = n.getBoundingClientRect();
+      const left = r.left + n.clientLeft;
+      const top = r.top + n.clientTop;
+      if (ox && (x < left || x >= left + n.clientWidth)) return n;
+      if (oy && (y < top || y >= top + n.clientHeight)) return n;
+    }
+    return undefined;
+  };
+  /**
+   * Shows its overflow as a scrollbar (auto, scroll) on the axis that leaves the point out: the
+   * horizontal axis when `x` is outside its padding box, else the vertical one.
+   */
+  const scrollsAt = (n: Element, x: number): boolean => {
+    const cs = getComputedStyle(n);
+    const r = n.getBoundingClientRect();
+    const left = r.left + n.clientLeft;
+    const outX = x < left || x >= left + n.clientWidth;
+    const v = outX ? cs.overflowX : cs.overflowY;
+    return v === 'auto' || v === 'scroll';
+  };
+  const POPUP =
+    'dialog, [popover], [role="dialog"], [role="alertdialog"], [role="menu"], [role="menubar"], ' +
+    '[role="listbox"], [role="tooltip"], [role="tree"], [role="grid"]';
+  /**
+   * The element drawn over a control belongs to a layer that isn't page content: a fixed or
+   * sticky bar (it depends on the scroll position), or a pop-up people put away (a box with a
+   * pop-up role, or a positioned box with controls of its own, like an open menu).
+   */
+  const overlayCover = (cover: Element, el: Element): boolean => {
+    for (let n: Element | null = cover; n; n = n.parentElement) {
+      const p = getComputedStyle(n).position;
+      if (p === 'fixed' || p === 'sticky') return true;
+      if (n.contains(el)) continue;
+      if (n.matches(POPUP)) return true;
+      if (p === 'absolute' && (n.matches(INTERACTIVE) || n.querySelector(INTERACTIVE))) return true;
+    }
+    return false;
+  };
+  const controlHits = (ids: number[] | null, max: number): ControlHit[] => {
+    renderCache.clear();
+    const els = ids
+      ? ids.map((id) => byId.get(id)).filter((el): el is Element => !!el && el.isConnected)
+      : Array.from(document.body.querySelectorAll(INTERACTIVE)).filter(usableTarget).slice(0, max);
+    const out: ControlHit[] = [];
+    saveScroll();
+    try {
+      const vw = document.documentElement.clientWidth;
+      const vh = document.documentElement.clientHeight;
+      for (const el of els) {
+        const parts: Element[] = [el];
+        if (el.localName === 'input')
+          parts.push(...Array.from((el as HTMLInputElement).labels ?? []));
+        if (el.localName === 'label') {
+          const control = (el as HTMLLabelElement).control;
+          if (control) parts.push(control);
+        }
+        const boxes = () =>
+          Array.from(el.getClientRects())
+            .filter((r) => r.width >= 2 && r.height >= 2)
+            .slice(0, 3);
+        let rects = boxes();
+        const top = Math.min(...rects.map((r) => r.top));
+        const bottom = Math.max(...rects.map((r) => r.bottom));
+        const left = Math.min(...rects.map((r) => r.left));
+        const right = Math.max(...rects.map((r) => r.right));
+        if (rects.length && (top < 0 || left < 0 || bottom > vh || right > vw)) {
+          window.scrollTo({
+            left: window.scrollX + (left + right) / 2 - vw / 2,
+            top: window.scrollY + (top + bottom) / 2 - vh / 2,
+            behavior: 'instant',
+          });
+          rects = boxes();
+        }
+        const outcomes: HitOutcome[] = [];
+        let coveredBy: string | undefined;
+        let clippedBy: ControlHit['clippedBy'];
+        for (const r of rects) {
+          const fxs = r.width < 6 ? [0.5] : [0.2, 0.5, 0.8];
+          const fys = r.height < 6 ? [0.5] : [0.2, 0.5, 0.8];
+          for (const fy of fys) {
+            for (const fx of fxs) {
+              const x = r.left + r.width * fx;
+              const y = r.top + r.height * fy;
+              if (x < 0 || y < 0 || x >= vw || y >= vh) {
+                outcomes.push('out');
+                continue;
+              }
+              const hit = document.elementFromPoint(x, y);
+              if (hit && parts.some((p) => p === hit || p.contains(hit))) {
+                outcomes.push('hit');
+                continue;
+              }
+              const clipper = clipperAt(el, x, y);
+              if (clipper) {
+                if (scrollsAt(clipper, x)) outcomes.push('scrolls');
+                else {
+                  outcomes.push('clipped');
+                  clippedBy ??= {
+                    id: idOf(clipper),
+                    selector: H.selector(clipper),
+                    truncates: getComputedStyle(clipper).textOverflow === 'ellipsis',
+                  };
+                }
+              } else if (!hit) outcomes.push('out');
+              else if (overlayCover(hit, el)) outcomes.push('overlay');
+              else if (hit.contains(el)) outcomes.push('through');
+              else {
+                outcomes.push('covered');
+                coveredBy ??= H.selector(hit);
+              }
+            }
+          }
+        }
+        out.push({
+          id: idOf(el),
+          selector: H.selector(el),
+          html: H.snippet(el, 160),
+          outcomes,
+          ...(coveredBy ? { coveredBy } : {}),
+          ...(clippedBy ? { clippedBy } : {}),
+        });
+      }
+    } finally {
+      restoreScroll();
+    }
+    return out;
+  };
+  const overflowingNow = (ids: number[]): number[] =>
+    ids.filter((id) => {
+      const el = byId.get(id);
+      return (
+        !!el &&
+        el.isConnected &&
+        (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+      );
+    });
 
   let circle: HTMLElement | undefined;
   const targetCircle = (box: Box | undefined, diameter: number): void => {
@@ -3441,6 +3596,8 @@ export function installVisualProbe(): void {
     pinnedBars,
     targets,
     hitSamples,
+    controlHits,
+    overflowingNow,
     targetCircle,
     contrastCandidates,
     nonTextCandidates,
