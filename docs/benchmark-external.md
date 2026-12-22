@@ -249,7 +249,7 @@ The heading and landmark rows are expected to stay mostly silent on passed examp
 
 ```sh
 pnpm install && pnpm exec playwright install chromium
-pnpm nx run bench:run -- --suite=external                    # all three sources
+pnpm nx run bench:run -- --suite=external                    # all four sources
 pnpm nx run bench:run -- --suite=external --engines=static   # axe-core layer only
 pnpm nx run bench:run -- --suite=external --sources=w3c-bad --filter=before
 ```
