@@ -1,13 +1,13 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-22T06:53:08.335Z",
+  "generatedAt": "2026-12-22T09:46:05.142Z",
   "overall": {
-    "generatedAt": "2026-12-22T06:53:08.335Z",
+    "generatedAt": "2026-12-22T09:46:05.142Z",
     "pages": 691,
     "correctPatternPages": 337,
     "expectedIssues": 426,
-    "matchedIssues": 376,
-    "recall": 0.883,
+    "matchedIssues": 380,
+    "recall": 0.892,
     "violation": {
       "total": 421,
       "truePositive": 421,
@@ -15,11 +15,11 @@
       "precision": 1
     },
     "findings": {
-      "total": 711,
+      "total": 672,
       "byTier": {
         "violation": 421,
-        "likely": 78,
-        "needs-review": 212
+        "likely": 71,
+        "needs-review": 180
       }
     },
     "precisionByTier": {
@@ -31,18 +31,18 @@
         "precision": 1
       },
       "likely": {
-        "total": 78,
+        "total": 71,
         "matched": 64,
-        "unmatched": 10,
+        "unmatched": 3,
         "onCorrectPatternPages": 4,
-        "precision": 0.821
+        "precision": 0.901
       },
       "needs-review": {
-        "total": 212,
-        "matched": 177,
-        "unmatched": 9,
-        "onCorrectPatternPages": 26,
-        "precision": 0.835
+        "total": 180,
+        "matched": 155,
+        "unmatched": 4,
+        "onCorrectPatternPages": 21,
+        "precision": 0.861
       }
     },
     "precisionBySc": {
@@ -115,14 +115,14 @@
           "precision": 1
         },
         "likely": {
-          "total": 18,
+          "total": 17,
           "matched": 17,
-          "precision": 0.944
+          "precision": 1
         },
         "needs-review": {
-          "total": 23,
-          "matched": 21,
-          "precision": 0.913
+          "total": 21,
+          "matched": 20,
+          "precision": 0.952
         }
       },
       "1.3.2": {
@@ -160,9 +160,9 @@
       },
       "1.4.1": {
         "likely": {
-          "total": 4,
+          "total": 2,
           "matched": 2,
-          "precision": 0.5
+          "precision": 1
         },
         "needs-review": {
           "total": 9,
@@ -177,9 +177,9 @@
           "precision": 0.667
         },
         "needs-review": {
-          "total": 3,
+          "total": 2,
           "matched": 2,
-          "precision": 0.667
+          "precision": 1
         }
       },
       "1.4.3": {
@@ -189,9 +189,9 @@
           "precision": 1
         },
         "needs-review": {
-          "total": 9,
+          "total": 8,
           "matched": 7,
-          "precision": 0.778
+          "precision": 0.875
         }
       },
       "1.4.4": {
@@ -208,9 +208,9 @@
       },
       "1.4.5": {
         "needs-review": {
-          "total": 24,
+          "total": 23,
           "matched": 23,
-          "precision": 0.958
+          "precision": 1
         }
       },
       "1.4.8": {
@@ -232,13 +232,6 @@
           "precision": 0.5
         }
       },
-      "1.4.11": {
-        "likely": {
-          "total": 2,
-          "matched": 0,
-          "precision": 0
-        }
-      },
       "1.4.12": {
         "violation": {
           "total": 14,
@@ -253,9 +246,9 @@
           "precision": 1
         },
         "likely": {
-          "total": 2,
+          "total": 1,
           "matched": 1,
-          "precision": 0.5
+          "precision": 1
         }
       },
       "2.1.1": {
@@ -265,9 +258,9 @@
           "precision": 1
         },
         "likely": {
-          "total": 8,
+          "total": 7,
           "matched": 7,
-          "precision": 0.875
+          "precision": 1
         },
         "needs-review": {
           "total": 6,
@@ -356,9 +349,9 @@
           "precision": 0.5
         },
         "needs-review": {
-          "total": 10,
+          "total": 7,
           "matched": 7,
-          "precision": 0.7
+          "precision": 1
         }
       },
       "2.4.4": {
@@ -373,16 +366,16 @@
           "precision": 1
         },
         "needs-review": {
-          "total": 12,
-          "matched": 11,
-          "precision": 0.917
+          "total": 15,
+          "matched": 15,
+          "precision": 1
         }
       },
       "2.4.6": {
         "likely": {
-          "total": 2,
+          "total": 1,
           "matched": 1,
-          "precision": 0.5
+          "precision": 1
         },
         "needs-review": {
           "total": 7,
@@ -418,8 +411,8 @@
       },
       "2.5.8": {
         "needs-review": {
-          "total": 26,
-          "matched": 26,
+          "total": 1,
+          "matched": 1,
           "precision": 1
         }
       },
@@ -480,9 +473,9 @@
       },
       "3.3.1": {
         "likely": {
-          "total": 4,
+          "total": 2,
           "matched": 2,
-          "precision": 0.5
+          "precision": 1
         }
       },
       "3.3.2": {
@@ -504,19 +497,19 @@
           "precision": 1
         },
         "needs-review": {
-          "total": 7,
+          "total": 5,
           "matched": 5,
-          "precision": 0.714
+          "precision": 1
         }
       }
     },
     "questionsPerPage": {
       "pages": 691,
-      "pagesWithQuestions": 264,
-      "questions": 483,
-      "mean": 0.699,
-      "max": 26,
-      "maxPage": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html"
+      "pagesWithQuestions": 262,
+      "questions": 440,
+      "mean": 0.637,
+      "max": 16,
+      "maxPage": "w3c-bad/WAI/demos/bad/before/home.html"
     },
     "instanceRecall": {
       "expected": 0,
@@ -526,8 +519,8 @@
     },
     "issueTypeRecall": {
       "expected": 426,
-      "matched": 376,
-      "recall": 0.883
+      "matched": 380,
+      "recall": 0.892
     },
     "byGroup": {
       "objective": {
@@ -558,15 +551,15 @@
             "precision": 0.818
           },
           "needs-review": {
-            "total": 29,
-            "matched": 18,
+            "total": 26,
+            "matched": 17,
             "unmatched": 0,
-            "onCorrectPatternPages": 11,
-            "precision": 0.621
+            "onCorrectPatternPages": 9,
+            "precision": 0.654
           }
         },
-        "correctPatternNoise": 13,
-        "correctPatternPagesWithNoise": 13,
+        "correctPatternNoise": 11,
+        "correctPatternPagesWithNoise": 11,
         "matchedByTier": {
           "violation": 175,
           "likely": 8,
@@ -680,8 +673,8 @@
         "pages": 194,
         "correctPatternPages": 114,
         "expectedIssues": 80,
-        "matchedIssues": 47,
-        "recall": 0.588,
+        "matchedIssues": 51,
+        "recall": 0.638,
         "violation": {
           "total": 1,
           "truePositive": 1,
@@ -704,19 +697,19 @@
             "precision": 0.867
           },
           "needs-review": {
-            "total": 58,
-            "matched": 43,
+            "total": 59,
+            "matched": 47,
             "unmatched": 0,
-            "onCorrectPatternPages": 15,
-            "precision": 0.741
+            "onCorrectPatternPages": 12,
+            "precision": 0.797
           }
         },
-        "correctPatternNoise": 17,
-        "correctPatternPagesWithNoise": 15,
+        "correctPatternNoise": 14,
+        "correctPatternPagesWithNoise": 12,
         "matchedByTier": {
           "violation": 1,
           "likely": 12,
-          "needs-review": 34
+          "needs-review": 38
         },
         "recallWithoutNeedsReview": 0.163,
         "bySc": {
@@ -772,8 +765,8 @@
           },
           "2.4.4": {
             "expected": 14,
-            "matched": 7,
-            "recall": 0.5
+            "matched": 11,
+            "recall": 0.786
           },
           "2.4.6": {
             "expected": 10,
@@ -936,8 +929,8 @@
       },
       "2.4.4": {
         "expected": 34,
-        "matched": 27,
-        "recall": 0.794
+        "matched": 31,
+        "recall": 0.912
       },
       "2.4.6": {
         "expected": 16,
@@ -1013,8 +1006,8 @@
     "byLayer": {
       "ai": {
         "expected": 69,
-        "matched": 47,
-        "recall": 0.681
+        "matched": 51,
+        "recall": 0.739
       },
       "at": {
         "expected": 145,
@@ -1048,7 +1041,7 @@
       }
     },
     "foundBy": {
-      "at": 100,
+      "at": 104,
       "keyboard": 35,
       "runner": 4,
       "states": 7,
@@ -2445,8 +2438,7 @@
         "layer": "at",
         "description": "Headers attribute specified on a cell refers to cells in the same table element: Failed Example 2",
         "rules": [
-          "static/td-headers-attr",
-          "static/th-has-data-cells"
+          "static/td-headers-attr"
         ]
       },
       {
@@ -3735,6 +3727,30 @@
         ]
       },
       {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/1379913f0770843f89d37ceaad3a63e36f07924e.html",
+        "id": "act-rules/fd3a94/failed-example-8",
+        "wcag": [
+          "2.4.4"
+        ],
+        "layer": "ai",
+        "description": "Links with identical accessible names and same context serve equivalent purpose: Failed Example 8",
+        "rules": [
+          "at/link-same-name-different-destination"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/7ebe961dbb4fb0e259fc3bc98a8f048170b063af.html",
+        "id": "act-rules/fd3a94/failed-example-7",
+        "wcag": [
+          "2.4.4"
+        ],
+        "layer": "ai",
+        "description": "Links with identical accessible names and same context serve equivalent purpose: Failed Example 7",
+        "rules": [
+          "at/link-same-name-different-destination"
+        ]
+      },
+      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/8dc58c481c594488a331cd267974a324b97c9c98.html",
         "id": "act-rules/fd3a94/failed-example-2",
         "wcag": [
@@ -3742,6 +3758,30 @@
         ],
         "layer": "ai",
         "description": "Links with identical accessible names and same context serve equivalent purpose: Failed Example 2",
+        "rules": [
+          "at/link-same-name-different-destination"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/9ceacbea5df44a14dc17df2089edb134f22decd3.html",
+        "id": "act-rules/fd3a94/failed-example-1",
+        "wcag": [
+          "2.4.4"
+        ],
+        "layer": "ai",
+        "description": "Links with identical accessible names and same context serve equivalent purpose: Failed Example 1",
+        "rules": [
+          "at/link-same-name-different-destination"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/dddcd76a61f61fa6652f847b66cd77fdcf7724cf.html",
+        "id": "act-rules/fd3a94/failed-example-6",
+        "wcag": [
+          "2.4.4"
+        ],
+        "layer": "ai",
+        "description": "Links with identical accessible names and same context serve equivalent purpose: Failed Example 6",
         "rules": [
           "at/link-same-name-different-destination"
         ]
@@ -5918,42 +5958,6 @@
         "description": "Image not in the accessibility tree is decorative: Failed Example 1"
       },
       {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/1379913f0770843f89d37ceaad3a63e36f07924e.html",
-        "id": "act-rules/fd3a94/failed-example-8",
-        "wcag": [
-          "2.4.4"
-        ],
-        "layer": "ai",
-        "description": "Links with identical accessible names and same context serve equivalent purpose: Failed Example 8"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/7ebe961dbb4fb0e259fc3bc98a8f048170b063af.html",
-        "id": "act-rules/fd3a94/failed-example-7",
-        "wcag": [
-          "2.4.4"
-        ],
-        "layer": "ai",
-        "description": "Links with identical accessible names and same context serve equivalent purpose: Failed Example 7"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/9ceacbea5df44a14dc17df2089edb134f22decd3.html",
-        "id": "act-rules/fd3a94/failed-example-1",
-        "wcag": [
-          "2.4.4"
-        ],
-        "layer": "ai",
-        "description": "Links with identical accessible names and same context serve equivalent purpose: Failed Example 1"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/dddcd76a61f61fa6652f847b66cd77fdcf7724cf.html",
-        "id": "act-rules/fd3a94/failed-example-6",
-        "wcag": [
-          "2.4.4"
-        ],
-        "layer": "ai",
-        "description": "Links with identical accessible names and same context serve equivalent purpose: Failed Example 6"
-      },
-      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/qt1vmo/2f7d82593e287df64b7459695e355a840254255c.html",
         "id": "act-rules/qt1vmo/failed-example-2",
         "wcag": [
@@ -6155,29 +6159,6 @@
     "falsePositives": [],
     "unmatchedFindings": [
       {
-        "page": "alphagov/example-pages/empty.html",
-        "ruleId": "at/heading-outline",
-        "selector": "body > h1",
-        "tier": "likely",
-        "wcag": [
-          "1.3.1",
-          "2.4.6"
-        ],
-        "state": "default",
-        "message": "Heading navigation stops on a level 1 heading that has no text: a screen reader says only \"heading, level 1\", so the user doesn't know what the section is."
-      },
-      {
-        "page": "alphagov/tests/buttons-uninformative-alt-attribute-value-on-image-button.html",
-        "ruleId": "at/image-of-text",
-        "selector": "body > main > input",
-        "tier": "needs-review",
-        "wcag": [
-          "1.4.5"
-        ],
-        "state": "default",
-        "message": "This short, wide 131 × 41 px image is the only content of a button (alt text \"click\"). A picture standing in for a button's words is usually a picture of those words. Text in a picture can't be enlarged without blurring, recoloured, respaced, reflowed or translated, so people with low vision who change how text looks get none of it."
-      },
-      {
         "page": "alphagov/tests/content-content-identified-by-location.html",
         "ruleId": "keyboard/focus-order-backward",
         "selector": "body > main > a:nth-of-type(2)",
@@ -6222,52 +6203,6 @@
         "message": "The field \"Claimant's date of birth\" asks for personal data (bday) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
       },
       {
-        "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
-        "ruleId": "states/error-color-only",
-        "selector": "body > main > form > label:nth-of-type(1) > input",
-        "tier": "likely",
-        "wcag": [
-          "1.4.1",
-          "3.3.1"
-        ],
-        "state": "default",
-        "message": "\"Claimant's name\" is shown in red (border), unlike the other fields of the form, which marks it as wrong. Nothing but colour identifies this field: no text next to it or naming it, and no icon. People who can't tell red from other colours, and screen reader users, can't find the field that needs fixing."
-      },
-      {
-        "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
-        "ruleId": "states/error-color-only",
-        "selector": "body > main > form > label:nth-of-type(3) > input",
-        "tier": "likely",
-        "wcag": [
-          "1.4.1",
-          "3.3.1"
-        ],
-        "state": "default",
-        "message": "\"Claimant's date of birth\" is shown in red (border), unlike the other fields of the form, which marks it as wrong. Nothing but colour identifies this field: no text next to it or naming it, and no icon. People who can't tell red from other colours, and screen reader users, can't find the field that needs fixing."
-      },
-      {
-        "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
-        "ruleId": "visual/non-text-contrast",
-        "selector": "body > main > form > label:nth-of-type(1) > input",
-        "tier": "likely",
-        "wcag": [
-          "1.4.11"
-        ],
-        "state": "default",
-        "message": "This form field has no visual cue with 3:1 contrast: its border reaches 1.24:1 and its fill 1:1 against the page. People with low vision may not see the control."
-      },
-      {
-        "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
-        "ruleId": "visual/non-text-contrast",
-        "selector": "body > main > form > label:nth-of-type(3) > input",
-        "tier": "likely",
-        "wcag": [
-          "1.4.11"
-        ],
-        "state": "default",
-        "message": "This form field has no visual cue with 3:1 contrast: its border reaches 1.24:1 and its fill 1:1 against the page. People with low vision may not see the control."
-      },
-      {
         "page": "alphagov/tests/frames-iframe-is-missing-a-title-attribute.html",
         "ruleId": "keyboard/focus-not-visible",
         "selector": "body > main > iframe",
@@ -6299,72 +6234,6 @@
         ],
         "state": "default",
         "message": "At 320 CSS px wide this img is 436px wide and makes the page scroll horizontally. That is allowed only if it needs two dimensions to be understood (a map or diagram, for example)."
-      },
-      {
-        "page": "alphagov/tests/keyboard-access-alert-shows-for-a-short-time.html",
-        "ruleId": "visual/hover-content-not-persistent",
-        "selector": "body > main > label > input",
-        "tier": "likely",
-        "wcag": [
-          "1.4.13"
-        ],
-        "state": "default",
-        "message": "Content that appears when focusing body > main > label > input (body > main > p) disappears within 10 seconds although the focus has not moved. Slow readers lose it."
-      },
-      {
-        "page": "alphagov/tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html",
-        "ruleId": "keyboard/focus-not-returned",
-        "selector": "body > main > div",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.3"
-        ],
-        "state": "default",
-        "message": "After closing this panel, which floats over the page (`position: fixed`, 5% of the screen) without a dialog role with Escape, focus lands on the page body instead of returning to the control that opened it (`body > main > a`). Keyboard-only and switch users and screen reader users lose their place."
-      },
-      {
-        "page": "alphagov/tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html",
-        "ruleId": "keyboard/overlay-focus-not-contained",
-        "selector": "body > main > div",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.3"
-        ],
-        "state": "default",
-        "message": "While this panel, which floats over the page (`position: fixed`, 5% of the screen) without a dialog role is open, Tab moves keyboard focus out of it to `body > main > a` behind it. Keyboard-only and switch users lose their place under the panel, and screen reader users may read the page it covers."
-      },
-      {
-        "page": "alphagov/tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html",
-        "ruleId": "keyboard/overlay-focus-not-moved",
-        "selector": "body > main > div",
-        "tier": "needs-review",
-        "wcag": [
-          "2.4.3"
-        ],
-        "state": "default",
-        "message": "Pressing Enter on `body > main > a` opens this panel, which floats over the page (`position: fixed`, 5% of the screen) without a dialog role, but keyboard focus stays on `body > main > a` behind it. Keyboard-only and switch users must Tab through the page to reach it, and screen reader users may not notice it opened."
-      },
-      {
-        "page": "alphagov/tests/keyboard-access-lightbox-focus-is-not-moved-immediately-to-lightbox.html",
-        "ruleId": "keyboard/click-not-focusable",
-        "selector": "body > div > span",
-        "tier": "likely",
-        "wcag": [
-          "2.1.1"
-        ],
-        "state": "default",
-        "message": "\"X\", inside this panel, which floats over the page (`position: fixed`, 5% of the screen) without a dialog role, responds to mouse clicks but cannot be reached with Tab, and nothing focusable around it does the same thing. Keyboard-only, switch and voice control users cannot use it."
-      },
-      {
-        "page": "alphagov/tests/page-layout-wide-page-forces-users-to-scroll-horizontally.html",
-        "ruleId": "static/color-contrast",
-        "selector": "body > main > div > p:nth-of-type(2)",
-        "tier": "needs-review",
-        "wcag": [
-          "1.4.3"
-        ],
-        "state": "default",
-        "message": "Elements must meet minimum color contrast ratio thresholds: Element's background color could not be determined because it is overlapped by another element"
       }
     ],
     "correctPatternNoise": [
@@ -6378,18 +6247,6 @@
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/1ec09b/91f5189004dff8c702eefb7214486bd18868fee1.html",
         "ruleId": "at/media-alternative-missing",
         "selector": "body > video",
-        "tier": "needs-review"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/4b1c6c/0b43ded650d5794255c23f97f2f1a39d9a19be4b.html",
-        "ruleId": "static/frame-same-name-different-content",
-        "selector": "body > iframe:nth-of-type(1)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/6cfa84/d343bc6a2877b62d80153453c3781debc33e0b1d.html",
-        "ruleId": "static/aria-hidden-focus",
-        "selector": "body > div:nth-of-type(2)",
         "tier": "needs-review"
       },
       {
@@ -6423,22 +6280,10 @@
         "tier": "needs-review"
       },
       {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80f0bf/29ea904ef03f14401a7b43a5ffc9b30271697bc7.html",
-        "ruleId": "static/no-autoplay-audio",
-        "selector": "#video",
-        "tier": "needs-review"
-      },
-      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80f0bf/e4d78b5074773ab0cbd8c72732e948c4608f5c9d.html",
         "ruleId": "at/audio-autoplay-no-control",
         "selector": "body > video",
         "tier": "likely"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/a25f45/ba5019010a6e0cfbcb46b2f7e9e63a6117e06f97.html",
-        "ruleId": "static/th-has-data-cells",
-        "selector": "body > table",
-        "tier": "needs-review"
       },
       {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/afw4f7/eb4bfbbeba4e803fef10ebad17427f32e306ae82.html",
@@ -6541,16 +6386,10 @@
         "ruleId": "visual/motion-without-pause",
         "selector": "#target",
         "tier": "likely"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/e0d32d9583b2b545ca76295cff78e016a44854b6.html",
-        "ruleId": "at/link-same-name-different-destination",
-        "selector": "body > div > a:nth-of-type(1)",
-        "tier": "needs-review"
       }
     ],
-    "correctPatternPagesWithNoise": 28,
-    "outsideScope": 628,
+    "correctPatternPagesWithNoise": 23,
+    "outsideScope": 624,
     "gaps": {
       "scans": 691,
       "scansPartial": 113,
@@ -7174,12 +7013,12 @@
       },
       "excluded": 33,
       "result": {
-        "generatedAt": "2026-12-22T06:53:08.335Z",
+        "generatedAt": "2026-12-22T09:46:05.142Z",
         "pages": 605,
         "correctPatternPages": 333,
         "expectedIssues": 272,
-        "matchedIssues": 239,
-        "recall": 0.879,
+        "matchedIssues": 243,
+        "recall": 0.893,
         "violation": {
           "total": 193,
           "truePositive": 193,
@@ -7187,11 +7026,11 @@
           "precision": 1
         },
         "findings": {
-          "total": 306,
+          "total": 304,
           "byTier": {
             "violation": 193,
             "likely": 26,
-            "needs-review": 87
+            "needs-review": 85
           }
         },
         "precisionByTier": {
@@ -7210,11 +7049,11 @@
             "precision": 0.846
           },
           "needs-review": {
-            "total": 87,
-            "matched": 61,
+            "total": 85,
+            "matched": 64,
             "unmatched": 0,
-            "onCorrectPatternPages": 26,
-            "precision": 0.701
+            "onCorrectPatternPages": 21,
+            "precision": 0.753
           }
         },
         "precisionBySc": {
@@ -7282,9 +7121,9 @@
               "precision": 1
             },
             "needs-review": {
-              "total": 6,
-              "matched": 5,
-              "precision": 0.833
+              "total": 4,
+              "matched": 4,
+              "precision": 1
             }
           },
           "1.3.4": {
@@ -7308,9 +7147,9 @@
               "precision": 0.667
             },
             "needs-review": {
-              "total": 3,
+              "total": 2,
               "matched": 2,
-              "precision": 0.667
+              "precision": 1
             }
           },
           "1.4.3": {
@@ -7441,9 +7280,9 @@
               "precision": 1
             },
             "needs-review": {
-              "total": 5,
-              "matched": 4,
-              "precision": 0.8
+              "total": 8,
+              "matched": 8,
+              "precision": 1
             }
           },
           "2.4.6": {
@@ -7527,19 +7366,19 @@
               "precision": 1
             },
             "needs-review": {
-              "total": 5,
+              "total": 3,
               "matched": 3,
-              "precision": 0.6
+              "precision": 1
             }
           }
         },
         "questionsPerPage": {
           "pages": 605,
-          "pagesWithQuestions": 227,
-          "questions": 354,
-          "mean": 0.585,
+          "pagesWithQuestions": 225,
+          "questions": 338,
+          "mean": 0.559,
           "max": 6,
-          "maxPage": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/83cffb1ea6a8411d7c4a021e64f4dead893f4875.html"
+          "maxPage": "act-rules/WAI/content-assets/wcag-act-rules/testcases/ffbc54/bd5c8ee943fe77cf5cd46ce0e810bd949b537050.html"
         },
         "instanceRecall": {
           "expected": 0,
@@ -7549,8 +7388,8 @@
         },
         "issueTypeRecall": {
           "expected": 272,
-          "matched": 239,
-          "recall": 0.879
+          "matched": 243,
+          "recall": 0.893
         },
         "byGroup": {
           "objective": {
@@ -7581,15 +7420,15 @@
                 "precision": 0.818
               },
               "needs-review": {
-                "total": 29,
-                "matched": 18,
+                "total": 26,
+                "matched": 17,
                 "unmatched": 0,
-                "onCorrectPatternPages": 11,
-                "precision": 0.621
+                "onCorrectPatternPages": 9,
+                "precision": 0.654
               }
             },
-            "correctPatternNoise": 13,
-            "correctPatternPagesWithNoise": 13,
+            "correctPatternNoise": 11,
+            "correctPatternPagesWithNoise": 11,
             "matchedByTier": {
               "violation": 175,
               "likely": 8,
@@ -7703,8 +7542,8 @@
             "pages": 194,
             "correctPatternPages": 114,
             "expectedIssues": 80,
-            "matchedIssues": 47,
-            "recall": 0.588,
+            "matchedIssues": 51,
+            "recall": 0.638,
             "violation": {
               "total": 1,
               "truePositive": 1,
@@ -7727,19 +7566,19 @@
                 "precision": 0.867
               },
               "needs-review": {
-                "total": 58,
-                "matched": 43,
+                "total": 59,
+                "matched": 47,
                 "unmatched": 0,
-                "onCorrectPatternPages": 15,
-                "precision": 0.741
+                "onCorrectPatternPages": 12,
+                "precision": 0.797
               }
             },
-            "correctPatternNoise": 17,
-            "correctPatternPagesWithNoise": 15,
+            "correctPatternNoise": 14,
+            "correctPatternPagesWithNoise": 12,
             "matchedByTier": {
               "violation": 1,
               "likely": 12,
-              "needs-review": 34
+              "needs-review": 38
             },
             "recallWithoutNeedsReview": 0.163,
             "bySc": {
@@ -7795,8 +7634,8 @@
               },
               "2.4.4": {
                 "expected": 14,
-                "matched": 7,
-                "recall": 0.5
+                "matched": 11,
+                "recall": 0.786
               },
               "2.4.6": {
                 "expected": 10,
@@ -7934,8 +7773,8 @@
           },
           "2.4.4": {
             "expected": 25,
-            "matched": 18,
-            "recall": 0.72
+            "matched": 22,
+            "recall": 0.88
           },
           "2.4.6": {
             "expected": 10,
@@ -7981,8 +7820,8 @@
         "byLayer": {
           "ai": {
             "expected": 46,
-            "matched": 30,
-            "recall": 0.652
+            "matched": 34,
+            "recall": 0.739
           },
           "at": {
             "expected": 101,
@@ -8016,7 +7855,7 @@
           }
         },
         "foundBy": {
-          "at": 50,
+          "at": 54,
           "keyboard": 7,
           "static": 179,
           "visual": 13
@@ -9409,8 +9248,7 @@
             "layer": "at",
             "description": "Headers attribute specified on a cell refers to cells in the same table element: Failed Example 2",
             "rules": [
-              "static/td-headers-attr",
-              "static/th-has-data-cells"
+              "static/td-headers-attr"
             ]
           },
           {
@@ -10699,6 +10537,30 @@
             ]
           },
           {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/1379913f0770843f89d37ceaad3a63e36f07924e.html",
+            "id": "act-rules/fd3a94/failed-example-8",
+            "wcag": [
+              "2.4.4"
+            ],
+            "layer": "ai",
+            "description": "Links with identical accessible names and same context serve equivalent purpose: Failed Example 8",
+            "rules": [
+              "at/link-same-name-different-destination"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/7ebe961dbb4fb0e259fc3bc98a8f048170b063af.html",
+            "id": "act-rules/fd3a94/failed-example-7",
+            "wcag": [
+              "2.4.4"
+            ],
+            "layer": "ai",
+            "description": "Links with identical accessible names and same context serve equivalent purpose: Failed Example 7",
+            "rules": [
+              "at/link-same-name-different-destination"
+            ]
+          },
+          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/8dc58c481c594488a331cd267974a324b97c9c98.html",
             "id": "act-rules/fd3a94/failed-example-2",
             "wcag": [
@@ -10706,6 +10568,30 @@
             ],
             "layer": "ai",
             "description": "Links with identical accessible names and same context serve equivalent purpose: Failed Example 2",
+            "rules": [
+              "at/link-same-name-different-destination"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/9ceacbea5df44a14dc17df2089edb134f22decd3.html",
+            "id": "act-rules/fd3a94/failed-example-1",
+            "wcag": [
+              "2.4.4"
+            ],
+            "layer": "ai",
+            "description": "Links with identical accessible names and same context serve equivalent purpose: Failed Example 1",
+            "rules": [
+              "at/link-same-name-different-destination"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/dddcd76a61f61fa6652f847b66cd77fdcf7724cf.html",
+            "id": "act-rules/fd3a94/failed-example-6",
+            "wcag": [
+              "2.4.4"
+            ],
+            "layer": "ai",
+            "description": "Links with identical accessible names and same context serve equivalent purpose: Failed Example 6",
             "rules": [
               "at/link-same-name-different-destination"
             ]
@@ -11147,42 +11033,6 @@
             "description": "Image not in the accessibility tree is decorative: Failed Example 1"
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/1379913f0770843f89d37ceaad3a63e36f07924e.html",
-            "id": "act-rules/fd3a94/failed-example-8",
-            "wcag": [
-              "2.4.4"
-            ],
-            "layer": "ai",
-            "description": "Links with identical accessible names and same context serve equivalent purpose: Failed Example 8"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/7ebe961dbb4fb0e259fc3bc98a8f048170b063af.html",
-            "id": "act-rules/fd3a94/failed-example-7",
-            "wcag": [
-              "2.4.4"
-            ],
-            "layer": "ai",
-            "description": "Links with identical accessible names and same context serve equivalent purpose: Failed Example 7"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/9ceacbea5df44a14dc17df2089edb134f22decd3.html",
-            "id": "act-rules/fd3a94/failed-example-1",
-            "wcag": [
-              "2.4.4"
-            ],
-            "layer": "ai",
-            "description": "Links with identical accessible names and same context serve equivalent purpose: Failed Example 1"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/dddcd76a61f61fa6652f847b66cd77fdcf7724cf.html",
-            "id": "act-rules/fd3a94/failed-example-6",
-            "wcag": [
-              "2.4.4"
-            ],
-            "layer": "ai",
-            "description": "Links with identical accessible names and same context serve equivalent purpose: Failed Example 6"
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/qt1vmo/2f7d82593e287df64b7459695e355a840254255c.html",
             "id": "act-rules/qt1vmo/failed-example-2",
             "wcag": [
@@ -11244,18 +11094,6 @@
             "tier": "needs-review"
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/4b1c6c/0b43ded650d5794255c23f97f2f1a39d9a19be4b.html",
-            "ruleId": "static/frame-same-name-different-content",
-            "selector": "body > iframe:nth-of-type(1)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/6cfa84/d343bc6a2877b62d80153453c3781debc33e0b1d.html",
-            "ruleId": "static/aria-hidden-focus",
-            "selector": "body > div:nth-of-type(2)",
-            "tier": "needs-review"
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/7677a9/0c6bdb9bd6aa5ccc33b456cd8ca3ad6407ae7f2e.html",
             "ruleId": "at/motion-actuation",
             "selector": "html",
@@ -11286,22 +11124,10 @@
             "tier": "needs-review"
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80f0bf/29ea904ef03f14401a7b43a5ffc9b30271697bc7.html",
-            "ruleId": "static/no-autoplay-audio",
-            "selector": "#video",
-            "tier": "needs-review"
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80f0bf/e4d78b5074773ab0cbd8c72732e948c4608f5c9d.html",
             "ruleId": "at/audio-autoplay-no-control",
             "selector": "body > video",
             "tier": "likely"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/a25f45/ba5019010a6e0cfbcb46b2f7e9e63a6117e06f97.html",
-            "ruleId": "static/th-has-data-cells",
-            "selector": "body > table",
-            "tier": "needs-review"
           },
           {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/afw4f7/eb4bfbbeba4e803fef10ebad17427f32e306ae82.html",
@@ -11404,16 +11230,10 @@
             "ruleId": "visual/motion-without-pause",
             "selector": "#target",
             "tier": "likely"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/fd3a94/e0d32d9583b2b545ca76295cff78e016a44854b6.html",
-            "ruleId": "at/link-same-name-different-destination",
-            "selector": "body > div > a:nth-of-type(1)",
-            "tier": "needs-review"
           }
         ],
-        "correctPatternPagesWithNoise": 28,
-        "outsideScope": 558,
+        "correctPatternPagesWithNoise": 23,
+        "outsideScope": 544,
         "gaps": {
           "scans": 605,
           "scansPartial": 111,
@@ -12018,7 +11838,7 @@
       },
       "excluded": 61,
       "result": {
-        "generatedAt": "2026-12-22T06:53:08.335Z",
+        "generatedAt": "2026-12-22T09:46:05.142Z",
         "pages": 78,
         "correctPatternPages": 0,
         "expectedIssues": 81,
@@ -12031,11 +11851,11 @@
           "precision": 1
         },
         "findings": {
-          "total": 139,
+          "total": 102,
           "byTier": {
             "violation": 34,
-            "likely": 37,
-            "needs-review": 68
+            "likely": 30,
+            "needs-review": 38
           }
         },
         "precisionByTier": {
@@ -12047,18 +11867,18 @@
             "precision": 1
           },
           "likely": {
-            "total": 37,
+            "total": 30,
             "matched": 27,
-            "unmatched": 10,
+            "unmatched": 3,
             "onCorrectPatternPages": 0,
-            "precision": 0.73
+            "precision": 0.9
           },
           "needs-review": {
-            "total": 68,
-            "matched": 59,
-            "unmatched": 9,
+            "total": 38,
+            "matched": 34,
+            "unmatched": 4,
             "onCorrectPatternPages": 0,
-            "precision": 0.868
+            "precision": 0.895
           }
         },
         "precisionBySc": {
@@ -12121,9 +11941,9 @@
               "precision": 1
             },
             "likely": {
-              "total": 6,
+              "total": 5,
               "matched": 5,
-              "precision": 0.833
+              "precision": 1
             },
             "needs-review": {
               "total": 7,
@@ -12154,9 +11974,9 @@
           },
           "1.4.1": {
             "likely": {
-              "total": 4,
+              "total": 2,
               "matched": 2,
-              "precision": 0.5
+              "precision": 1
             },
             "needs-review": {
               "total": 3,
@@ -12169,11 +11989,6 @@
               "total": 3,
               "matched": 3,
               "precision": 1
-            },
-            "needs-review": {
-              "total": 1,
-              "matched": 0,
-              "precision": 0
             }
           },
           "1.4.4": {
@@ -12188,13 +12003,6 @@
               "precision": 1
             }
           },
-          "1.4.5": {
-            "needs-review": {
-              "total": 1,
-              "matched": 0,
-              "precision": 0
-            }
-          },
           "1.4.10": {
             "violation": {
               "total": 1,
@@ -12207,13 +12015,6 @@
               "precision": 0.5
             }
           },
-          "1.4.11": {
-            "likely": {
-              "total": 2,
-              "matched": 0,
-              "precision": 0
-            }
-          },
           "1.4.13": {
             "violation": {
               "total": 1,
@@ -12221,16 +12022,16 @@
               "precision": 1
             },
             "likely": {
-              "total": 2,
+              "total": 1,
               "matched": 1,
-              "precision": 0.5
+              "precision": 1
             }
           },
           "2.1.1": {
             "likely": {
-              "total": 8,
+              "total": 7,
               "matched": 7,
-              "precision": 0.875
+              "precision": 1
             },
             "needs-review": {
               "total": 2,
@@ -12283,9 +12084,9 @@
               "precision": 0.5
             },
             "needs-review": {
-              "total": 9,
+              "total": 6,
               "matched": 6,
-              "precision": 0.667
+              "precision": 1
             }
           },
           "2.4.4": {
@@ -12302,9 +12103,9 @@
           },
           "2.4.6": {
             "likely": {
-              "total": 2,
+              "total": 1,
               "matched": 1,
-              "precision": 0.5
+              "precision": 1
             },
             "needs-review": {
               "total": 1,
@@ -12326,8 +12127,8 @@
           },
           "2.5.8": {
             "needs-review": {
-              "total": 26,
-              "matched": 26,
+              "total": 1,
+              "matched": 1,
               "precision": 1
             }
           },
@@ -12364,9 +12165,9 @@
           },
           "3.3.1": {
             "likely": {
-              "total": 4,
+              "total": 2,
               "matched": 2,
-              "precision": 0.5
+              "precision": 1
             }
           },
           "3.3.2": {
@@ -12397,10 +12198,10 @@
         "questionsPerPage": {
           "pages": 78,
           "pagesWithQuestions": 32,
-          "questions": 71,
-          "mean": 0.91,
-          "max": 26,
-          "maxPage": "alphagov/tests/navigation-inadequately-sized-clickable-targets-found.html"
+          "questions": 44,
+          "mean": 0.564,
+          "max": 3,
+          "maxPage": "alphagov/tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html"
         },
         "instanceRecall": {
           "expected": 0,
@@ -13627,29 +13428,6 @@
         "falsePositives": [],
         "unmatchedFindings": [
           {
-            "page": "alphagov/example-pages/empty.html",
-            "ruleId": "at/heading-outline",
-            "selector": "body > h1",
-            "tier": "likely",
-            "wcag": [
-              "1.3.1",
-              "2.4.6"
-            ],
-            "state": "default",
-            "message": "Heading navigation stops on a level 1 heading that has no text: a screen reader says only \"heading, level 1\", so the user doesn't know what the section is."
-          },
-          {
-            "page": "alphagov/tests/buttons-uninformative-alt-attribute-value-on-image-button.html",
-            "ruleId": "at/image-of-text",
-            "selector": "body > main > input",
-            "tier": "needs-review",
-            "wcag": [
-              "1.4.5"
-            ],
-            "state": "default",
-            "message": "This short, wide 131 × 41 px image is the only content of a button (alt text \"click\"). A picture standing in for a button's words is usually a picture of those words. Text in a picture can't be enlarged without blurring, recoloured, respaced, reflowed or translated, so people with low vision who change how text looks get none of it."
-          },
-          {
             "page": "alphagov/tests/content-content-identified-by-location.html",
             "ruleId": "keyboard/focus-order-backward",
             "selector": "body > main > a:nth-of-type(2)",
@@ -13694,52 +13472,6 @@
             "message": "The field \"Claimant's date of birth\" asks for personal data (bday) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
           },
           {
-            "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
-            "ruleId": "states/error-color-only",
-            "selector": "body > main > form > label:nth-of-type(1) > input",
-            "tier": "likely",
-            "wcag": [
-              "1.4.1",
-              "3.3.1"
-            ],
-            "state": "default",
-            "message": "\"Claimant's name\" is shown in red (border), unlike the other fields of the form, which marks it as wrong. Nothing but colour identifies this field: no text next to it or naming it, and no icon. People who can't tell red from other colours, and screen reader users, can't find the field that needs fixing."
-          },
-          {
-            "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
-            "ruleId": "states/error-color-only",
-            "selector": "body > main > form > label:nth-of-type(3) > input",
-            "tier": "likely",
-            "wcag": [
-              "1.4.1",
-              "3.3.1"
-            ],
-            "state": "default",
-            "message": "\"Claimant's date of birth\" is shown in red (border), unlike the other fields of the form, which marks it as wrong. Nothing but colour identifies this field: no text next to it or naming it, and no icon. People who can't tell red from other colours, and screen reader users, can't find the field that needs fixing."
-          },
-          {
-            "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
-            "ruleId": "visual/non-text-contrast",
-            "selector": "body > main > form > label:nth-of-type(1) > input",
-            "tier": "likely",
-            "wcag": [
-              "1.4.11"
-            ],
-            "state": "default",
-            "message": "This form field has no visual cue with 3:1 contrast: its border reaches 1.24:1 and its fill 1:1 against the page. People with low vision may not see the control."
-          },
-          {
-            "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
-            "ruleId": "visual/non-text-contrast",
-            "selector": "body > main > form > label:nth-of-type(3) > input",
-            "tier": "likely",
-            "wcag": [
-              "1.4.11"
-            ],
-            "state": "default",
-            "message": "This form field has no visual cue with 3:1 contrast: its border reaches 1.24:1 and its fill 1:1 against the page. People with low vision may not see the control."
-          },
-          {
             "page": "alphagov/tests/frames-iframe-is-missing-a-title-attribute.html",
             "ruleId": "keyboard/focus-not-visible",
             "selector": "body > main > iframe",
@@ -13771,77 +13503,11 @@
             ],
             "state": "default",
             "message": "At 320 CSS px wide this img is 436px wide and makes the page scroll horizontally. That is allowed only if it needs two dimensions to be understood (a map or diagram, for example)."
-          },
-          {
-            "page": "alphagov/tests/keyboard-access-alert-shows-for-a-short-time.html",
-            "ruleId": "visual/hover-content-not-persistent",
-            "selector": "body > main > label > input",
-            "tier": "likely",
-            "wcag": [
-              "1.4.13"
-            ],
-            "state": "default",
-            "message": "Content that appears when focusing body > main > label > input (body > main > p) disappears within 10 seconds although the focus has not moved. Slow readers lose it."
-          },
-          {
-            "page": "alphagov/tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html",
-            "ruleId": "keyboard/focus-not-returned",
-            "selector": "body > main > div",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.3"
-            ],
-            "state": "default",
-            "message": "After closing this panel, which floats over the page (`position: fixed`, 5% of the screen) without a dialog role with Escape, focus lands on the page body instead of returning to the control that opened it (`body > main > a`). Keyboard-only and switch users and screen reader users lose their place."
-          },
-          {
-            "page": "alphagov/tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html",
-            "ruleId": "keyboard/overlay-focus-not-contained",
-            "selector": "body > main > div",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.3"
-            ],
-            "state": "default",
-            "message": "While this panel, which floats over the page (`position: fixed`, 5% of the screen) without a dialog role is open, Tab moves keyboard focus out of it to `body > main > a` behind it. Keyboard-only and switch users lose their place under the panel, and screen reader users may read the page it covers."
-          },
-          {
-            "page": "alphagov/tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html",
-            "ruleId": "keyboard/overlay-focus-not-moved",
-            "selector": "body > main > div",
-            "tier": "needs-review",
-            "wcag": [
-              "2.4.3"
-            ],
-            "state": "default",
-            "message": "Pressing Enter on `body > main > a` opens this panel, which floats over the page (`position: fixed`, 5% of the screen) without a dialog role, but keyboard focus stays on `body > main > a` behind it. Keyboard-only and switch users must Tab through the page to reach it, and screen reader users may not notice it opened."
-          },
-          {
-            "page": "alphagov/tests/keyboard-access-lightbox-focus-is-not-moved-immediately-to-lightbox.html",
-            "ruleId": "keyboard/click-not-focusable",
-            "selector": "body > div > span",
-            "tier": "likely",
-            "wcag": [
-              "2.1.1"
-            ],
-            "state": "default",
-            "message": "\"X\", inside this panel, which floats over the page (`position: fixed`, 5% of the screen) without a dialog role, responds to mouse clicks but cannot be reached with Tab, and nothing focusable around it does the same thing. Keyboard-only, switch and voice control users cannot use it."
-          },
-          {
-            "page": "alphagov/tests/page-layout-wide-page-forces-users-to-scroll-horizontally.html",
-            "ruleId": "static/color-contrast",
-            "selector": "body > main > div > p:nth-of-type(2)",
-            "tier": "needs-review",
-            "wcag": [
-              "1.4.3"
-            ],
-            "state": "default",
-            "message": "Elements must meet minimum color contrast ratio thresholds: Element's background color could not be determined because it is overlapped by another element"
           }
         ],
         "correctPatternNoise": [],
         "correctPatternPagesWithNoise": 0,
-        "outsideScope": 14,
+        "outsideScope": 24,
         "gaps": {
           "scans": 78,
           "scansPartial": 1,
@@ -13887,7 +13553,7 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-22T06:53:08.335Z",
+        "generatedAt": "2026-12-22T09:46:05.142Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,

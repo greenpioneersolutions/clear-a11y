@@ -1,6 +1,6 @@
 # 2.4.1 Bypass Blocks: per-mechanism diagnostic
 
-_Generated 2026-12-22T06:59:26.285Z. Unscored: these W3C ACT atomic rules map to no WCAG criterion on their own, so they are not part of recall or precision._
+_Generated 2026-12-22T09:52:20.774Z. Unscored: these W3C ACT atomic rules map to no WCAG criterion on their own, so they are not part of recall or precision._
 
 Passed examples have a working way past the block: the hope is **verified** (an engine operated it and recorded a pass) or silent, and every **asked** is a question a person answers for nothing. Failed examples have none: the hope is **flagged** or **asked**.
 
