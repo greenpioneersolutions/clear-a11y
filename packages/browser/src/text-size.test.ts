@@ -66,7 +66,10 @@ describe('withTextSize', () => {
 
   it('returns undefined when there is no CDP session', async () => {
     const { page } = fakes();
-    vi.mocked(getCdpSession).mockRejectedValue(new Error('not Chromium'));
+    // Opening the CDP session fails, as it does outside Chromium.
+    vi.mocked(getCdpSession).mockImplementation(() => {
+      throw new Error('not Chromium');
+    });
     const fn = vi.fn(async () => 'ran');
     expect(await withTextSize(page, 2, fn)).toBeUndefined();
     expect(fn).not.toHaveBeenCalled();
