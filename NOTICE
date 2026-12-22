@@ -230,5 +230,17 @@ W3C ACT Rules test cases (fixtures/external/act-rules)
   12 large media files were re-encoded smaller on 2026-12-05 (listed in
   fixtures/external/act-rules/SOURCE.md).
 
+GOV.UK Design System patterns (fixtures/external/govuk-patterns)
+  Copyright (c) Crown Copyright (Government Digital Service).
+  Includes example pages and stylesheets (GOV.UK Frontend 6.6.0) from the
+  GOV.UK Design System (https://design-system.service.gov.uk/,
+  https://github.com/alphagov/govuk-design-system) under the MIT License, and
+  quotes its guidance under the Open Government Licence v3.0
+  (both in fixtures/external/govuk-patterns/LICENSE.md). Contains public
+  sector information licensed under the Open Government Licence v3.0. The
+  pages are copied unmodified; barrier copies with autocomplete attributes
+  removed or changed are listed in fixtures/external/govuk-patterns/SOURCE.md.
+  The GDS Transport font and GOV.UK crest are not included.
+
 New runtime dependencies whose licenses require attribution must be added to
 this file in the same change that adds them.

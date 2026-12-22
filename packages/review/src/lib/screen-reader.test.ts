@@ -2,8 +2,11 @@ import { buildAuditReport } from './audit.js';
 import { renderAuditHtml } from './audit-html.js';
 import { toOverlayItem } from './live.js';
 import { createManualFinding } from './manual.js';
+import { MAX_ANNOUNCEMENT_LINES } from './evidence.js';
 import {
   confirmedSentence,
+  LIVE_READING_NOTE,
+  liveReading,
   MAX_ORDER_ITEMS,
   MAX_SPEECH_LINES,
   screenReaderView,
@@ -269,5 +272,74 @@ describe('screen reader panel (#182 item 3)', () => {
     expect(html).toContain('<li>polite: &quot;Saved&quot;</li>');
     expect(html).toContain('<pre class="ax">- status:');
     expect(html.match(/<pre class="ax">- link &quot;More&quot;<\/pre>/g)).toHaveLength(1);
+  });
+});
+
+describe('live reading in the overlay (#398)', () => {
+  const READING = [
+    'Before: link, Shoes',
+    'Before: end of navigation, Main',
+    'This element: link, Trail Shop',
+    'After: heading, Trail shoes, level 1',
+  ].join('\n');
+
+  it("shows the virtual screen reader's lines, labelled as the offline model", () => {
+    const r = liveReading('read', READING);
+    expect(r.status).toBe('read');
+    expect(r.speech).toEqual({ items: READING.split('\n'), more: 0 });
+    expect(r.note).toBe(LIVE_READING_NOTE);
+    expect(r.note).toContain('virtual screen reader');
+    expect(r.note).toContain('not a real screen reader');
+    expect(r.message).toBe('Read 4 lines: the element and the items just before and after it.');
+  });
+
+  it("keeps a phrase that contains ' / ' whole: one stop per line", () => {
+    const r = liveReading('read', 'This element: button, Save / Send');
+    expect(r.speech?.items).toEqual(['This element: button, Save / Send']);
+    expect(r.message).toBe('Read 1 line: the element and the items just before and after it.');
+  });
+
+  it("clips the reading as a logged issue's: lines, then characters", () => {
+    const many = Array.from({ length: 50 }, (_, i) => `After: link, Item ${i}`).join('\n');
+    const r = liveReading('read', many);
+    expect(r.speech?.items).toHaveLength(MAX_ANNOUNCEMENT_LINES + 1);
+    expect(r.speech?.items.at(-1)).toBe('… (30 more lines)');
+    const wide = liveReading('read', `This element: ${'x'.repeat(5000)}`);
+    const joined = (wide.speech?.items ?? []).join('\n');
+    expect(joined.length).toBeLessThan(3100);
+  });
+
+  it('handles a long adversarial reading quickly', () => {
+    const hostile = `${' \t'.repeat(1000)}This element: ${'a '.repeat(100_000)}\n`.repeat(3);
+    const started = performance.now();
+    const r = liveReading('read', hostile);
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(r.speech?.items[0]).toMatch(/^This element: a a/);
+    for (const line of r.speech?.items ?? []) expect(line.length).toBeLessThanOrEqual(300);
+  });
+
+  it('says when the element was never reached, also for a reading with no text', () => {
+    for (const r of [liveReading('not-reached'), liveReading('read', ' \n \n')]) {
+      expect(r.status).toBe('not-reached');
+      expect(r.message).toContain('never reached this element');
+      expect(r.message).toContain('hidden from screen readers');
+      expect(r.speech).toBeUndefined();
+      expect(r.note).toBeUndefined();
+    }
+  });
+
+  it('says what happened when there is no reading', () => {
+    expect(liveReading('timeout').message).toContain('within 15 seconds');
+    expect(liveReading('timeout', undefined, 1000).message).toContain('within 1 second.');
+    expect(liveReading('failed').message).toBe(
+      'The virtual screen reader could not run on this page.',
+    );
+    expect(liveReading('busy').message).toContain('still running');
+    expect(liveReading('none').message).toContain('No element to read');
+    for (const status of ['timeout', 'failed', 'busy', 'none'] as const) {
+      const r = liveReading(status, READING);
+      expect(r.status).toBe(status);
+      expect(r.speech).toBeUndefined();
+    }
   });
 });

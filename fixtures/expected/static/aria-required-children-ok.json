@@ -1,0 +1,6 @@
+{
+  "page": "static/aria-required-children-ok.html",
+  "title": "Correct pattern: a custom list whose children are list items",
+  "correctPattern": true,
+  "issues": []
+}

@@ -1,0 +1,6 @@
+{
+  "page": "static/object-alt-ok.html",
+  "title": "Correct pattern: an embedded object with a text alternative",
+  "correctPattern": true,
+  "issues": []
+}

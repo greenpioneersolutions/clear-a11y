@@ -1,0 +1,428 @@
+{
+  "source": {
+    "id": "govuk-patterns",
+    "name": "GOV.UK Design System patterns (input purpose)",
+    "url": "https://design-system.service.gov.uk/",
+    "issueList": "https://design-system.service.gov.uk/patterns/",
+    "license": "MIT (code) and Open Government Licence v3.0 (content)",
+    "licenseFile": "LICENSE.md",
+    "version": "design-system.service.gov.uk example pages (GOV.UK Frontend 6.6.0), templates at alphagov/govuk-design-system@eab0d72f61b8372f19483fc48ae626f2645c8b9e",
+    "retrieved": "2026-12-22",
+    "siteDir": "site",
+    "method": "GOV.UK's guidance for its name, address, date of birth, email and phone patterns gives the autocomplete token for each field (answer-key.json). GOV.UK's own example pages are the passing pages; copies with those tokens removed or set to another purpose (barriers.json) are the barrier pages, one expected 1.3.5 issue per changed field. Pages are scored on 1.3.5 only, because the guidance makes no other claim."
+  },
+  "pages": [
+    {
+      "page": "components/date-input/date-of-birth/index.html",
+      "title": "Date input to ask for date of birth – Date input – Example – GOV.UK Design System",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.5"
+      ],
+      "source": "https://design-system.service.gov.uk/components/date-input/date-of-birth/"
+    },
+    {
+      "page": "patterns/addresses/multiple/index.html",
+      "title": "Multiple text inputs – Addresses – Example – GOV.UK Design System",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.5"
+      ],
+      "source": "https://design-system.service.gov.uk/patterns/addresses/multiple/"
+    },
+    {
+      "page": "patterns/addresses/textarea/index.html",
+      "title": "Textarea – Addresses – Example – GOV.UK Design System",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.5"
+      ],
+      "source": "https://design-system.service.gov.uk/patterns/addresses/textarea/"
+    },
+    {
+      "page": "patterns/email-addresses/default/index.html",
+      "title": "Email addresses – Example – GOV.UK Design System",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.5"
+      ],
+      "source": "https://design-system.service.gov.uk/patterns/email-addresses/default/"
+    },
+    {
+      "page": "patterns/names/default/index.html",
+      "title": "Names – Example – GOV.UK Design System",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.5"
+      ],
+      "source": "https://design-system.service.gov.uk/patterns/names/default/"
+    },
+    {
+      "page": "patterns/phone-numbers/default/index.html",
+      "title": "Phone numbers – Example – GOV.UK Design System",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.5"
+      ],
+      "source": "https://design-system.service.gov.uk/patterns/phone-numbers/default/"
+    },
+    {
+      "page": "patterns/phone-numbers/international/index.html",
+      "title": "International – Phone numbers – Example – GOV.UK Design System",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.5"
+      ],
+      "source": "https://design-system.service.gov.uk/patterns/phone-numbers/international/"
+    },
+    {
+      "page": "token-removed/components/date-input/date-of-birth/index.html",
+      "title": "Date input to ask for date of birth – Date input – Example – GOV.UK Design System",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "govuk-patterns/token-removed-components-date-input-date-of-birth/dob-day",
+          "wcag": [
+            "1.3.5"
+          ],
+          "selector": "#dob-day",
+          "layer": "at",
+          "description": "Date input: date of birth, \"Day\": GOV.UK's guidance gives autocomplete=\"bday-day\" (\"To do this, set the autocomplete attribute on the 3 fields to bday-day, bday-month and bday-year.\"); this copy has no autocomplete attribute.",
+          "source": "https://design-system.service.gov.uk/components/date-input/#use-the-autocomplete-attribute-for-a-date-of-birth",
+          "kind": "missing"
+        },
+        {
+          "id": "govuk-patterns/token-removed-components-date-input-date-of-birth/dob-month",
+          "wcag": [
+            "1.3.5"
+          ],
+          "selector": "#dob-month",
+          "layer": "at",
+          "description": "Date input: date of birth, \"Month\": GOV.UK's guidance gives autocomplete=\"bday-month\" (\"To do this, set the autocomplete attribute on the 3 fields to bday-day, bday-month and bday-year.\"); this copy has no autocomplete attribute.",
+          "source": "https://design-system.service.gov.uk/components/date-input/#use-the-autocomplete-attribute-for-a-date-of-birth",
+          "kind": "missing"
+        },
+        {
+          "id": "govuk-patterns/token-removed-components-date-input-date-of-birth/dob-year",
+          "wcag": [
+            "1.3.5"
+          ],
+          "selector": "#dob-year",
+          "layer": "at",
+          "description": "Date input: date of birth, \"Year\": GOV.UK's guidance gives autocomplete=\"bday-year\" (\"To do this, set the autocomplete attribute on the 3 fields to bday-day, bday-month and bday-year.\"); this copy has no autocomplete attribute.",
+          "source": "https://design-system.service.gov.uk/components/date-input/#use-the-autocomplete-attribute-for-a-date-of-birth",
+          "kind": "missing"
+        }
+      ],
+      "scope": [
+        "1.3.5"
+      ],
+      "source": "https://design-system.service.gov.uk/components/date-input/#use-the-autocomplete-attribute-for-a-date-of-birth"
+    },
+    {
+      "page": "token-removed/patterns/addresses/multiple/index.html",
+      "title": "Multiple text inputs – Addresses – Example – GOV.UK Design System",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "govuk-patterns/token-removed-patterns-addresses-multiple/address-line-1",
+          "wcag": [
+            "1.3.5"
+          ],
+          "selector": "#address-line-1",
+          "layer": "at",
+          "description": "Addresses: multiple text inputs, \"Address line 1\": GOV.UK's guidance gives autocomplete=\"address-line1\" (\"Use the autocomplete attribute on each individual address field to help users enter their address more quickly. (The tokens are the ones in the pattern's published example.)\"); this copy has no autocomplete attribute.",
+          "source": "https://design-system.service.gov.uk/patterns/addresses/#use-the-autocomplete-attribute-on-multiple-address-fields",
+          "kind": "missing"
+        },
+        {
+          "id": "govuk-patterns/token-removed-patterns-addresses-multiple/address-line-2",
+          "wcag": [
+            "1.3.5"
+          ],
+          "selector": "#address-line-2",
+          "layer": "at",
+          "description": "Addresses: multiple text inputs, \"Address line 2 (optional)\": GOV.UK's guidance gives autocomplete=\"address-line2\" (\"Use the autocomplete attribute on each individual address field to help users enter their address more quickly. (The tokens are the ones in the pattern's published example.)\"); this copy has no autocomplete attribute.",
+          "source": "https://design-system.service.gov.uk/patterns/addresses/#use-the-autocomplete-attribute-on-multiple-address-fields",
+          "kind": "missing"
+        },
+        {
+          "id": "govuk-patterns/token-removed-patterns-addresses-multiple/address-town",
+          "wcag": [
+            "1.3.5"
+          ],
+          "selector": "#address-town",
+          "layer": "at",
+          "description": "Addresses: multiple text inputs, \"Town or city\": GOV.UK's guidance gives autocomplete=\"address-level2\" (\"Use the autocomplete attribute on each individual address field to help users enter their address more quickly. (The tokens are the ones in the pattern's published example.)\"); this copy has no autocomplete attribute.",
+          "source": "https://design-system.service.gov.uk/patterns/addresses/#use-the-autocomplete-attribute-on-multiple-address-fields",
+          "kind": "missing"
+        },
+        {
+          "id": "govuk-patterns/token-removed-patterns-addresses-multiple/address-postcode",
+          "wcag": [
+            "1.3.5"
+          ],
+          "selector": "#address-postcode",
+          "layer": "at",
+          "description": "Addresses: multiple text inputs, \"Postcode\": GOV.UK's guidance gives autocomplete=\"postal-code\" (\"Use the autocomplete attribute on each individual address field to help users enter their address more quickly. (The tokens are the ones in the pattern's published example.)\"); this copy has no autocomplete attribute.",
+          "source": "https://design-system.service.gov.uk/patterns/addresses/#use-the-autocomplete-attribute-on-multiple-address-fields",
+          "kind": "missing"
+        }
+      ],
+      "scope": [
+        "1.3.5"
+      ],
+      "source": "https://design-system.service.gov.uk/patterns/addresses/#use-the-autocomplete-attribute-on-multiple-address-fields"
+    },
+    {
+      "page": "token-removed/patterns/addresses/textarea/index.html",
+      "title": "Textarea – Addresses – Example – GOV.UK Design System",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "govuk-patterns/token-removed-patterns-addresses-textarea/address",
+          "wcag": [
+            "1.3.5"
+          ],
+          "selector": "#address",
+          "layer": "at",
+          "description": "Addresses: textarea, \"What is your address?\": GOV.UK's guidance gives autocomplete=\"street-address\" (\"To do this, set the autocomplete attribute to street-address as shown in the HTML and Nunjucks tabs in the textarea example above.\"); this copy has no autocomplete attribute.",
+          "source": "https://design-system.service.gov.uk/patterns/addresses/#use-the-autocomplete-attribute-on-a-textarea",
+          "kind": "missing"
+        }
+      ],
+      "scope": [
+        "1.3.5"
+      ],
+      "source": "https://design-system.service.gov.uk/patterns/addresses/#use-the-autocomplete-attribute-on-a-textarea"
+    },
+    {
+      "page": "token-removed/patterns/email-addresses/default/index.html",
+      "title": "Email addresses – Example – GOV.UK Design System",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "govuk-patterns/token-removed-patterns-email-addresses-default/email",
+          "wcag": [
+            "1.3.5"
+          ],
+          "selector": "#email",
+          "layer": "at",
+          "description": "Email addresses, \"Email address\": GOV.UK's guidance gives autocomplete=\"email\" (\"You should also set the autocomplete attribute to email.\"); this copy has no autocomplete attribute.",
+          "source": "https://design-system.service.gov.uk/patterns/email-addresses/#help-users-to-enter-a-valid-email-address",
+          "kind": "missing"
+        }
+      ],
+      "scope": [
+        "1.3.5"
+      ],
+      "source": "https://design-system.service.gov.uk/patterns/email-addresses/#help-users-to-enter-a-valid-email-address"
+    },
+    {
+      "page": "token-removed/patterns/names/default/index.html",
+      "title": "Names – Example – GOV.UK Design System",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "govuk-patterns/token-removed-patterns-names-default/full-name",
+          "wcag": [
+            "1.3.5"
+          ],
+          "selector": "#full-name",
+          "layer": "at",
+          "description": "Names, \"Full name\": GOV.UK's guidance gives autocomplete=\"name\" (\"If you are asking for a user's full name in a single field, set the autocomplete attribute to name.\"); this copy has no autocomplete attribute.",
+          "source": "https://design-system.service.gov.uk/patterns/names/#use-the-autocomplete-attribute-on-name-fields",
+          "kind": "missing"
+        }
+      ],
+      "scope": [
+        "1.3.5"
+      ],
+      "source": "https://design-system.service.gov.uk/patterns/names/#use-the-autocomplete-attribute-on-name-fields"
+    },
+    {
+      "page": "token-removed/patterns/phone-numbers/default/index.html",
+      "title": "Phone numbers – Example – GOV.UK Design System",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "govuk-patterns/token-removed-patterns-phone-numbers-default/phone-number",
+          "wcag": [
+            "1.3.5"
+          ],
+          "selector": "#phone-number",
+          "layer": "at",
+          "description": "Phone numbers, \"UK phone number\": GOV.UK's guidance gives autocomplete=\"tel\" (\"To do this, set the autocomplete attribute to tel, as shown in the HTML and Nunjucks tabs in the examples on this page.\"); this copy has no autocomplete attribute.",
+          "source": "https://design-system.service.gov.uk/patterns/phone-numbers/#use-the-autocomplete-attribute",
+          "kind": "missing"
+        }
+      ],
+      "scope": [
+        "1.3.5"
+      ],
+      "source": "https://design-system.service.gov.uk/patterns/phone-numbers/#use-the-autocomplete-attribute"
+    },
+    {
+      "page": "token-removed/patterns/phone-numbers/international/index.html",
+      "title": "International – Phone numbers – Example – GOV.UK Design System",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "govuk-patterns/token-removed-patterns-phone-numbers-international/phone-number",
+          "wcag": [
+            "1.3.5"
+          ],
+          "selector": "#phone-number",
+          "layer": "at",
+          "description": "Phone numbers: international, \"Phone number\": GOV.UK's guidance gives autocomplete=\"tel\" (\"To do this, set the autocomplete attribute to tel, as shown in the HTML and Nunjucks tabs in the examples on this page.\"); this copy has no autocomplete attribute.",
+          "source": "https://design-system.service.gov.uk/patterns/phone-numbers/#use-the-autocomplete-attribute",
+          "kind": "missing"
+        }
+      ],
+      "scope": [
+        "1.3.5"
+      ],
+      "source": "https://design-system.service.gov.uk/patterns/phone-numbers/#use-the-autocomplete-attribute"
+    },
+    {
+      "page": "token-wrong/components/date-input/date-of-birth/index.html",
+      "title": "Date input to ask for date of birth – Date input – Example – GOV.UK Design System",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "govuk-patterns/token-wrong-components-date-input-date-of-birth/dob-day",
+          "wcag": [
+            "1.3.5"
+          ],
+          "selector": "#dob-day",
+          "layer": "at",
+          "description": "Date input: date of birth, \"Day\": GOV.UK's guidance gives autocomplete=\"bday-day\" (\"To do this, set the autocomplete attribute on the 3 fields to bday-day, bday-month and bday-year.\"); this copy has autocomplete=\"bday-month\". The day and month tokens are swapped, so each field names the other's purpose.",
+          "source": "https://design-system.service.gov.uk/components/date-input/#use-the-autocomplete-attribute-for-a-date-of-birth",
+          "kind": "wrong"
+        },
+        {
+          "id": "govuk-patterns/token-wrong-components-date-input-date-of-birth/dob-month",
+          "wcag": [
+            "1.3.5"
+          ],
+          "selector": "#dob-month",
+          "layer": "at",
+          "description": "Date input: date of birth, \"Month\": GOV.UK's guidance gives autocomplete=\"bday-month\" (\"To do this, set the autocomplete attribute on the 3 fields to bday-day, bday-month and bday-year.\"); this copy has autocomplete=\"bday-day\". The day and month tokens are swapped, so each field names the other's purpose.",
+          "source": "https://design-system.service.gov.uk/components/date-input/#use-the-autocomplete-attribute-for-a-date-of-birth",
+          "kind": "wrong"
+        }
+      ],
+      "scope": [
+        "1.3.5"
+      ],
+      "source": "https://design-system.service.gov.uk/components/date-input/#use-the-autocomplete-attribute-for-a-date-of-birth"
+    },
+    {
+      "page": "token-wrong/patterns/addresses/multiple/index.html",
+      "title": "Multiple text inputs – Addresses – Example – GOV.UK Design System",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "govuk-patterns/token-wrong-patterns-addresses-multiple/address-town",
+          "wcag": [
+            "1.3.5"
+          ],
+          "selector": "#address-town",
+          "layer": "at",
+          "description": "Addresses: multiple text inputs, \"Town or city\": GOV.UK's guidance gives autocomplete=\"address-level2\" (\"Use the autocomplete attribute on each individual address field to help users enter their address more quickly. (The tokens are the ones in the pattern's published example.)\"); this copy has autocomplete=\"postal-code\". The town and postcode tokens are swapped, so each field names the other's purpose.",
+          "source": "https://design-system.service.gov.uk/patterns/addresses/#use-the-autocomplete-attribute-on-multiple-address-fields",
+          "kind": "wrong"
+        },
+        {
+          "id": "govuk-patterns/token-wrong-patterns-addresses-multiple/address-postcode",
+          "wcag": [
+            "1.3.5"
+          ],
+          "selector": "#address-postcode",
+          "layer": "at",
+          "description": "Addresses: multiple text inputs, \"Postcode\": GOV.UK's guidance gives autocomplete=\"postal-code\" (\"Use the autocomplete attribute on each individual address field to help users enter their address more quickly. (The tokens are the ones in the pattern's published example.)\"); this copy has autocomplete=\"address-level2\". The town and postcode tokens are swapped, so each field names the other's purpose.",
+          "source": "https://design-system.service.gov.uk/patterns/addresses/#use-the-autocomplete-attribute-on-multiple-address-fields",
+          "kind": "wrong"
+        }
+      ],
+      "scope": [
+        "1.3.5"
+      ],
+      "source": "https://design-system.service.gov.uk/patterns/addresses/#use-the-autocomplete-attribute-on-multiple-address-fields"
+    },
+    {
+      "page": "token-wrong/patterns/addresses/textarea/index.html",
+      "title": "Textarea – Addresses – Example – GOV.UK Design System",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "govuk-patterns/token-wrong-patterns-addresses-textarea/address",
+          "wcag": [
+            "1.3.5"
+          ],
+          "selector": "#address",
+          "layer": "at",
+          "description": "Addresses: textarea, \"What is your address?\": GOV.UK's guidance gives autocomplete=\"street-address\" (\"To do this, set the autocomplete attribute to street-address as shown in the HTML and Nunjucks tabs in the textarea example above.\"); this copy has autocomplete=\"address-line1\". The textarea takes the whole address; address-line1 is only its first line (street-address is the whole street address, over several lines).",
+          "source": "https://design-system.service.gov.uk/patterns/addresses/#use-the-autocomplete-attribute-on-a-textarea",
+          "kind": "wrong"
+        }
+      ],
+      "scope": [
+        "1.3.5"
+      ],
+      "source": "https://design-system.service.gov.uk/patterns/addresses/#use-the-autocomplete-attribute-on-a-textarea"
+    },
+    {
+      "page": "token-wrong/patterns/names/default/index.html",
+      "title": "Names – Example – GOV.UK Design System",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "govuk-patterns/token-wrong-patterns-names-default/full-name",
+          "wcag": [
+            "1.3.5"
+          ],
+          "selector": "#full-name",
+          "layer": "at",
+          "description": "Names, \"Full name\": GOV.UK's guidance gives autocomplete=\"name\" (\"If you are asking for a user's full name in a single field, set the autocomplete attribute to name.\"); this copy has autocomplete=\"given-name\". The field asks for the full name; given-name is only the first name.",
+          "source": "https://design-system.service.gov.uk/patterns/names/#use-the-autocomplete-attribute-on-name-fields",
+          "kind": "wrong"
+        }
+      ],
+      "scope": [
+        "1.3.5"
+      ],
+      "source": "https://design-system.service.gov.uk/patterns/names/#use-the-autocomplete-attribute-on-name-fields"
+    },
+    {
+      "page": "token-wrong/patterns/phone-numbers/international/index.html",
+      "title": "International – Phone numbers – Example – GOV.UK Design System",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "govuk-patterns/token-wrong-patterns-phone-numbers-international/phone-number",
+          "wcag": [
+            "1.3.5"
+          ],
+          "selector": "#phone-number",
+          "layer": "at",
+          "description": "Phone numbers: international, \"Phone number\": GOV.UK's guidance gives autocomplete=\"tel\" (\"To do this, set the autocomplete attribute to tel, as shown in the HTML and Nunjucks tabs in the examples on this page.\"); this copy has autocomplete=\"tel-national\". The hint asks for the country code; tel-national is the number without the country code (tel is the full number).",
+          "source": "https://design-system.service.gov.uk/patterns/phone-numbers/#use-the-autocomplete-attribute",
+          "kind": "wrong"
+        }
+      ],
+      "scope": [
+        "1.3.5"
+      ],
+      "source": "https://design-system.service.gov.uk/patterns/phone-numbers/#use-the-autocomplete-attribute"
+    }
+  ],
+  "excluded": []
+}

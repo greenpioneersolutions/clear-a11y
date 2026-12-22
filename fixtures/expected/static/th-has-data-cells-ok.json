@@ -1,0 +1,6 @@
+{
+  "page": "static/th-has-data-cells-ok.html",
+  "title": "Correct pattern: table headers with data cells under them",
+  "correctPattern": true,
+  "issues": []
+}

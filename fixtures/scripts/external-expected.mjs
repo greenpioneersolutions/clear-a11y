@@ -490,10 +490,159 @@ export function buildAct(dir = join(EXTERNAL_DIR, 'act-rules')) {
   };
 }
 
+// ---------------------------------------------------------------------------------------------
+// GOV.UK Design System patterns (#208): the token GOV.UK's guidance gives each field is the
+// answer key (answer-key.json); barriers.json lists copies with tokens removed or wrong.
+// ---------------------------------------------------------------------------------------------
+
+/** The opening tag of the element with this id: [start, end) offsets. Throws unless exactly one. */
+function tagWithId(html, id) {
+  const needle = ` id="${id}"`;
+  const at = html.indexOf(needle);
+  if (at < 0 || html.indexOf(needle, at + 1) >= 0)
+    throw new Error(`govuk-patterns: expected one element with id "${id}"`);
+  return [html.lastIndexOf('<', at), html.indexOf('>', at) + 1];
+}
+
+/** The ids of the page's input, select and textarea elements, read by hand (no regex backtracking). */
+function fieldIds(html) {
+  const ids = [];
+  for (const name of ['<input', '<select', '<textarea']) {
+    for (let at = html.indexOf(name); at >= 0; at = html.indexOf(name, at + 1)) {
+      const tag = html.slice(at, html.indexOf('>', at) + 1);
+      const i = tag.indexOf(' id="');
+      if (i >= 0) ids.push(tag.slice(i + 5, tag.indexOf('"', i + 5)));
+    }
+  }
+  return ids;
+}
+
+const AUTOCOMPLETE_ATTR = / autocomplete="([^"]*)"/;
+
+/** The autocomplete value of the element with this id, or null when it has none. */
+export function autocompleteOf(html, id) {
+  const [start, end] = tagWithId(html, id);
+  return AUTOCOMPLETE_ATTR.exec(html.slice(start, end))?.[1] ?? null;
+}
+
+/**
+ * The page with the autocomplete attribute of the element with this id removed (token null) or set
+ * to another value. Nothing else changes, so a barrier copy differs from GOV.UK's page only there.
+ */
+export function setAutocomplete(html, id, token) {
+  const [start, end] = tagWithId(html, id);
+  const tag = html.slice(start, end);
+  if (!AUTOCOMPLETE_ATTR.test(tag))
+    throw new Error(`govuk-patterns: #${id} has no autocomplete attribute to change`);
+  const next = tag.replace(AUTOCOMPLETE_ATTR, token === null ? '' : ` autocomplete="${token}"`);
+  return html.slice(0, start) + next + html.slice(end);
+}
+
+/** Every barrier copy as barriers.json describes it, keyed by page path (relative to site/). */
+export function govukBarrierPages(dir = join(EXTERNAL_DIR, 'govuk-patterns')) {
+  const site = join(dir, 'site');
+  const { pages } = readJson(join(dir, 'barriers.json'));
+  return Object.fromEntries(
+    Object.entries(pages).map(([page, b]) => {
+      let html = readFileSync(join(site, b.from), 'utf-8');
+      for (const [id, token] of Object.entries(b.set)) html = setAutocomplete(html, id, token);
+      return [page, html];
+    }),
+  );
+}
+
+export function buildGovukPatterns(dir = join(EXTERNAL_DIR, 'govuk-patterns')) {
+  const site = join(dir, 'site');
+  const key = readJson(join(dir, 'answer-key.json')).pages;
+  const barriers = readJson(join(dir, 'barriers.json')).pages;
+  const rebuilt = govukBarrierPages(dir);
+  const pages = [];
+  // GOV.UK's guidance speaks only to input purpose, so every page is scored on 1.3.5 alone.
+  const scope = ['1.3.5'];
+  for (const [page, k] of Object.entries(key)) {
+    const html = readFileSync(join(site, page), 'utf-8');
+    // The answer key must describe GOV.UK's page exactly: every field, with the token it has.
+    const fields = fieldIds(html);
+    const keyed = [...k.fields.map((f) => f.id), ...(k.noToken ?? []).map((f) => f.id)];
+    if (fields.sort().join() !== [...keyed].sort().join())
+      throw new Error(
+        `govuk-patterns: ${page} has fields ${fields} but the answer key lists ${keyed}`,
+      );
+    for (const f of k.fields)
+      if (autocompleteOf(html, f.id) !== f.token)
+        throw new Error(`govuk-patterns: ${page} #${f.id} is not autocomplete="${f.token}"`);
+    for (const f of k.noToken ?? [])
+      if (autocompleteOf(html, f.id) !== null)
+        throw new Error(`govuk-patterns: ${page} #${f.id} has a token the answer key omits`);
+    pages.push({
+      page,
+      title: titleOf(join(site, page)),
+      correctPattern: true,
+      issues: [],
+      scope,
+      source: k.example,
+    });
+  }
+  for (const [page, b] of Object.entries(barriers)) {
+    const k = key[b.from];
+    if (!k) throw new Error(`govuk-patterns: ${page} copies ${b.from}, which has no answer key`);
+    if (readFileSync(join(site, page), 'utf-8') !== rebuilt[page])
+      throw new Error(
+        `govuk-patterns: ${page} differs from ${b.from} with barriers.json's changes applied`,
+      );
+    const issues = Object.entries(b.set).map(([id, token]) => {
+      const field = k.fields.find((f) => f.id === id);
+      if (!field)
+        throw new Error(`govuk-patterns: ${page} changes #${id}, which GOV.UK gives no token`);
+      if (token === field.token) throw new Error(`govuk-patterns: ${page} #${id} is unchanged`);
+      if (token !== null && !b.why)
+        throw new Error(`govuk-patterns: ${page} sets a wrong token without saying why`);
+      const kind = token === null ? 'missing' : token === 'off' ? 'off' : 'wrong';
+      const now = token === null ? 'has no autocomplete attribute' : `has autocomplete="${token}"`;
+      return {
+        id: `govuk-patterns/${slug(page.replace(/\/index\.html$/, ''))}/${id}`,
+        wcag: ['1.3.5'],
+        selector: `#${id}`,
+        layer: layerOf('1.3.5'),
+        description: `${k.pattern}, "${field.label}": GOV.UK's guidance gives autocomplete="${field.token}" ("${k.says}"); this copy ${now}.${token !== null ? ` ${b.why}` : ''}`,
+        source: k.guidance,
+        kind,
+      };
+    });
+    pages.push({
+      page,
+      title: titleOf(join(site, page)),
+      correctPattern: false,
+      issues,
+      scope,
+      source: k.guidance,
+    });
+  }
+  return {
+    source: {
+      id: 'govuk-patterns',
+      name: 'GOV.UK Design System patterns (input purpose)',
+      url: 'https://design-system.service.gov.uk/',
+      issueList: 'https://design-system.service.gov.uk/patterns/',
+      license: 'MIT (code) and Open Government Licence v3.0 (content)',
+      licenseFile: 'LICENSE.md',
+      version:
+        'design-system.service.gov.uk example pages (GOV.UK Frontend 6.6.0), templates at alphagov/govuk-design-system@eab0d72f61b8372f19483fc48ae626f2645c8b9e',
+      retrieved: '2026-12-22',
+      siteDir: 'site',
+      method:
+        "GOV.UK's guidance for its name, address, date of birth, email and phone patterns gives the autocomplete token for each field (answer-key.json). GOV.UK's own example pages are the passing pages; copies with those tokens removed or set to another purpose (barriers.json) are the barrier pages, one expected 1.3.5 issue per changed field. Pages are scored on 1.3.5 only, because the guidance makes no other claim.",
+    },
+    pages: pages.sort((a, b) => a.page.localeCompare(b.page)),
+    excluded: [],
+  };
+}
+
 export const EXTERNAL_BUILDERS = {
   alphagov: buildAlphagov,
   'w3c-bad': buildBad,
   'act-rules': buildAct,
+  'govuk-patterns': buildGovukPatterns,
 };
 
 /** Every external suite, keyed by source id, as the JSON text it should have on disk. */

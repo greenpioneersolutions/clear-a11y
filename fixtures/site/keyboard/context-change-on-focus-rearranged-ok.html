@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail shoe: tabs, a menu and a hint that change content on focus</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      header { padding: 8px 16px; border-bottom: 1px solid #595959; }
+      .menu { display: flex; flex-wrap: wrap; gap: 24px; list-style: none; margin: 0; padding: 0; }
+      .menu > li { position: relative; }
+      .menu a { display: inline-block; padding: 8px 4px; color: #1a5fb4; }
+      .menu > li > ul {
+        display: none;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        z-index: 10;
+        min-width: 200px;
+        margin: 0;
+        padding: 4px 0;
+        list-style: none;
+        background: #ffffff;
+        border: 1px solid #595959;
+      }
+      .menu > li:hover > ul,
+      .menu > li:focus-within > ul { display: block; }
+      .menu > li.dismissed > ul { display: none; }
+      main { padding: 16px; max-width: 40rem; box-sizing: border-box; }
+      [role='tablist'] { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+      [role='tab'] { padding: 8px 16px; border: 1px solid #555; border-bottom-width: 1px; background: #fff; color: #1a1a1a; font: inherit; }
+      [role='tab'][aria-selected='true'] { font-weight: 700; border-bottom: 4px solid #1a5fb4; }
+      [role='tabpanel'] { padding: 8px; border: 1px solid #595959; }
+      label { display: block; font-weight: 600; }
+      input { font: inherit; padding: 8px; border: 1px solid #595959; width: 100%; max-width: 100%; box-sizing: border-box; }
+      .hint { margin: 4px 0 0; color: #3d3d3d; }
+      .hint[hidden] { display: none; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern (SC 3.2.1): three things change on focus here, and each is a change of
+         content, not of context. A fly-out menu opens while focus is inside it (and closes on
+         Escape). The tabs follow the ARIA Authoring Practices "Tabs with Automatic Activation"
+         pattern: a tab shows its panel when it receives focus, and this page draws the panel's
+         content again each time, so most of the page changes, all of it inside the tab's own
+         panel. A hint appears under the email field while it has focus. -->
+    <header>
+      <nav aria-label="Main">
+        <ul class="menu">
+          <li id="nav-shop">
+            <a href="/shop/">Shop</a>
+            <ul id="sub-shop">
+              <li><a href="/shop/shoes/">Shoes</a></li>
+              <li><a href="/shop/jackets/">Jackets</a></li>
+              <li><a href="/shop/packs/">Packs</a></li>
+            </ul>
+          </li>
+          <li><a href="/about/">About</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Ridgeline trail shoe</h1>
+      <div role="tablist" aria-label="Product sections">
+        <button role="tab" id="tab-features" aria-selected="true" aria-controls="panel-features" tabindex="0">Features</button>
+        <button role="tab" id="tab-care" aria-selected="false" aria-controls="panel-care" tabindex="-1">Care</button>
+      </div>
+      <div role="tabpanel" id="panel-features" aria-labelledby="tab-features" tabindex="0"></div>
+      <div role="tabpanel" id="panel-care" aria-labelledby="tab-care" tabindex="0" hidden></div>
+      <form id="updates" action="#">
+        <label for="email">Email me about new colours</label>
+        <input id="email" type="email" autocomplete="email" aria-describedby="email-hint" />
+        <p class="hint" id="email-hint" hidden>We only use it for these updates.</p>
+      </form>
+    </main>
+    <script>
+      const lists = {
+        'panel-features': [
+          'Sticky rubber outsole', 'Rock plate under the forefoot', 'Quick-drying mesh upper',
+          'Padded tongue and collar', 'Gusseted tongue keeps grit out', 'Loop at the heel for gaiters',
+          'Reflective heel tab', 'Recycled laces', 'Roomy toe box', 'Removable insole',
+          'Wide base for stability', 'Light enough for long days',
+        ],
+        'panel-care': [
+          'Rinse off mud with cold water', 'Dry away from direct heat', 'Take out the insoles to dry',
+          'Brush off dry dirt first', 'Stuff with paper after a wet run', 'Wash the laces by hand',
+          'Store somewhere cool and dry', 'Check the sole for wear', 'Replace worn insoles',
+          'Never machine wash', 'Air out after each run', 'Clean the mesh with a soft brush',
+        ],
+      };
+      const render = (panel) => {
+        const list = document.createElement('ul');
+        for (const text of lists[panel.id]) {
+          const item = document.createElement('li');
+          const label = document.createElement('span');
+          label.textContent = text;
+          item.append(label);
+          list.append(item);
+        }
+        panel.replaceChildren(list);
+      };
+      const tabs = [...document.querySelectorAll('[role=tab]')];
+      function select(tab) {
+        for (const t of tabs) {
+          const selected = t === tab;
+          t.setAttribute('aria-selected', String(selected));
+          t.tabIndex = selected ? 0 : -1;
+          const panel = document.getElementById(t.getAttribute('aria-controls'));
+          panel.hidden = !selected;
+          if (selected) render(panel);
+        }
+      }
+      tabs.forEach((tab, i) => {
+        // Automatic activation: a tab shows its panel as soon as it receives focus.
+        tab.addEventListener('focus', () => select(tab));
+        tab.addEventListener('click', () => select(tab));
+        tab.addEventListener('keydown', (event) => {
+          const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[event.key];
+          if (next === undefined) return;
+          event.preventDefault();
+          tabs[(next + tabs.length) % tabs.length].focus();
+        });
+      });
+      render(document.getElementById('panel-features'));
+
+      const item = document.getElementById('nav-shop');
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && item.matches(':hover, :focus-within')) {
+          item.classList.add('dismissed');
+        }
+      });
+      item.addEventListener('mouseleave', () => item.classList.remove('dismissed'));
+      item.addEventListener('focusout', (event) => {
+        if (!item.contains(event.relatedTarget)) item.classList.remove('dismissed');
+      });
+
+      const email = document.getElementById('email');
+      const hint = document.getElementById('email-hint');
+      email.addEventListener('focus', () => { hint.hidden = false; });
+      email.addEventListener('blur', () => { hint.hidden = true; });
+      document.getElementById('updates').addEventListener('submit', (e) => e.preventDefault());
+    </script>
+  </body>
+</html>

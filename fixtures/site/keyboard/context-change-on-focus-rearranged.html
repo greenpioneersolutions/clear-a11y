@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail shoe: tabbing onto Reviews replaces the page</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; box-sizing: border-box; }
+      nav ul { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0 0 16px; }
+      nav a { display: inline-block; padding: 10px 12px; color: #1a5fb4; }
+      nav a[aria-current='page'] { font-weight: 700; text-decoration-thickness: 3px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Ridgeline trail shoe</h1>
+      <!-- Seeded barrier (SC 3.2.1): as soon as the Reviews link receives keyboard focus, its focus
+           handler throws away the product details below and draws the reviews in their place. A
+           keyboard user tabbing past the link finds most of the page replaced without having
+           activated anything. -->
+      <nav aria-label="Product sections">
+        <ul>
+          <li><a id="details-link" href="?section=details" data-section="details" aria-current="page">Details</a></li>
+          <li><a id="reviews-link" href="?section=reviews" data-section="reviews">Reviews</a></li>
+        </ul>
+      </nav>
+      <section id="content" aria-label="Product section">
+        <p>A light shoe for rocky paths, with a grippy sole and a roomy toe box.</p>
+        <h2>Features</h2>
+        <ul>
+          <li>Sticky rubber outsole</li>
+          <li>Rock plate under the forefoot</li>
+          <li>Quick-drying mesh upper</li>
+          <li>Padded tongue and collar</li>
+          <li>Gusseted tongue keeps grit out</li>
+          <li>Loop at the heel for gaiters</li>
+          <li>Reflective heel tab</li>
+          <li>Recycled laces</li>
+        </ul>
+        <h2>Sizes</h2>
+        <ul>
+          <li>Narrow fit</li>
+          <li>Regular fit</li>
+          <li>Wide fit</li>
+          <li>Half sizes available</li>
+          <li>Unisex sizing</li>
+          <li>Free size exchanges</li>
+        </ul>
+        <h2>Care</h2>
+        <p>Rinse off mud with cold water and let the shoes dry away from direct heat.</p>
+        <p>Take out the insoles to dry them separately after a wet run.</p>
+      </section>
+    </main>
+    <script>
+      const content = document.getElementById('content');
+      const el = (tag, text) => {
+        const node = document.createElement(tag);
+        node.textContent = text;
+        return node;
+      };
+      const reviews = [
+        ['Great grip on wet rock', 'Held on slick granite all weekend. Roomy enough for long days.'],
+        ['Comfortable from the first run', 'No blisters, and the mesh dries quickly after river crossings.'],
+        ['Runs a little small', 'Lovely shoe, but order half a size up if you are between sizes.'],
+      ];
+      const showReviews = () => {
+        const nodes = [el('h2', 'What runners say')];
+        for (const [title, text] of reviews) {
+          const article = document.createElement('article');
+          article.append(el('h3', title), el('p', text));
+          nodes.push(article);
+        }
+        content.replaceChildren(...nodes);
+        for (const link of document.querySelectorAll('nav a')) {
+          if (link.id === 'reviews-link') link.setAttribute('aria-current', 'page');
+          else link.removeAttribute('aria-current');
+        }
+      };
+      const reviewsLink = document.getElementById('reviews-link');
+      reviewsLink.addEventListener('focus', showReviews);
+      reviewsLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        showReviews();
+      });
+      document.getElementById('details-link').addEventListener('click', (e) => {
+        e.preventDefault();
+        location.reload();
+      });
+    </script>
+  </body>
+</html>

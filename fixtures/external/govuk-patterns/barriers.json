@@ -1,0 +1,63 @@
+{
+  "about": "Barrier copies of the vendored example pages. Each is its 'from' page with only the autocomplete attribute of the fields in 'set' changed: null removes the attribute, a string replaces its value. external-expected.mjs rebuilds each copy from its 'from' page and fails if the file differs. See SOURCE.md.",
+  "pages": {
+    "token-removed/patterns/names/default/index.html": {
+      "from": "patterns/names/default/index.html",
+      "set": { "full-name": null }
+    },
+    "token-removed/patterns/addresses/multiple/index.html": {
+      "from": "patterns/addresses/multiple/index.html",
+      "set": {
+        "address-line-1": null,
+        "address-line-2": null,
+        "address-town": null,
+        "address-postcode": null
+      }
+    },
+    "token-removed/patterns/addresses/textarea/index.html": {
+      "from": "patterns/addresses/textarea/index.html",
+      "set": { "address": null }
+    },
+    "token-removed/components/date-input/date-of-birth/index.html": {
+      "from": "components/date-input/date-of-birth/index.html",
+      "set": { "dob-day": null, "dob-month": null, "dob-year": null }
+    },
+    "token-removed/patterns/email-addresses/default/index.html": {
+      "from": "patterns/email-addresses/default/index.html",
+      "set": { "email": null }
+    },
+    "token-removed/patterns/phone-numbers/default/index.html": {
+      "from": "patterns/phone-numbers/default/index.html",
+      "set": { "phone-number": null }
+    },
+    "token-removed/patterns/phone-numbers/international/index.html": {
+      "from": "patterns/phone-numbers/international/index.html",
+      "set": { "phone-number": null }
+    },
+    "token-wrong/patterns/names/default/index.html": {
+      "from": "patterns/names/default/index.html",
+      "set": { "full-name": "given-name" },
+      "why": "The field asks for the full name; given-name is only the first name."
+    },
+    "token-wrong/patterns/addresses/multiple/index.html": {
+      "from": "patterns/addresses/multiple/index.html",
+      "set": { "address-town": "postal-code", "address-postcode": "address-level2" },
+      "why": "The town and postcode tokens are swapped, so each field names the other's purpose."
+    },
+    "token-wrong/patterns/addresses/textarea/index.html": {
+      "from": "patterns/addresses/textarea/index.html",
+      "set": { "address": "address-line1" },
+      "why": "The textarea takes the whole address; address-line1 is only its first line (street-address is the whole street address, over several lines)."
+    },
+    "token-wrong/components/date-input/date-of-birth/index.html": {
+      "from": "components/date-input/date-of-birth/index.html",
+      "set": { "dob-day": "bday-month", "dob-month": "bday-day" },
+      "why": "The day and month tokens are swapped, so each field names the other's purpose."
+    },
+    "token-wrong/patterns/phone-numbers/international/index.html": {
+      "from": "patterns/phone-numbers/international/index.html",
+      "set": { "phone-number": "tel-national" },
+      "why": "The hint asks for the country code; tel-national is the number without the country code (tel is the full number)."
+    }
+  }
+}

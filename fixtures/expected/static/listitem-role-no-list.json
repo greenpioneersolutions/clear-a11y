@@ -1,0 +1,15 @@
+{
+  "page": "static/listitem-role-no-list.html",
+  "title": "Help centre: list items with no list around them",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/listitem-role-no-list#1",
+      "wcag": ["1.3.1"],
+      "selector": "#card-returns | #card-delivery | #card-sizes",
+      "layer": "static",
+      "description": "The guide cards have role=listitem but the grid around them has no role=list, so screen readers don't announce them as items of one list.",
+      "ruleId": "static/aria-required-parent"
+    }
+  ]
+}

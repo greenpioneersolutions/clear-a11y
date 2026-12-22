@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: an embedded object with a text alternative</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      figure { margin: 0; }
+      object { max-width: 100%; height: auto; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: an embedded object with a text alternative</h1>
+      <!-- Correct pattern for docs/rules/static/object-alt.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <figure>
+        <object
+          data="/_assets/image-set/sales-chart.svg"
+          type="image/svg+xml"
+          role="img"
+          aria-label="Bar chart: orders rose every quarter, from 50 to 80, 120 and 160"
+          width="200"
+          height="112"
+        ></object>
+        <figcaption>Orders per quarter in 2026</figcaption>
+      </figure>
+    </main>
+  </body>
+</html>

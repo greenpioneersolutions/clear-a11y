@@ -20,6 +20,7 @@ import {
   createSession,
   markSamplePage,
   parseSampleFile,
+  readInOverlay,
   recordRun,
   writeSessionOutputs,
   OVERLAY_GLOBAL,
@@ -294,6 +295,7 @@ type View =
   | 'labels'
   | 'speech'
   | 'order'
+  | 'read'
   | 'page';
 
 const ITEMS: Record<Exclude<View, 'page'>, OverlayItem> = {
@@ -307,6 +309,7 @@ const ITEMS: Record<Exclude<View, 'page'>, OverlayItem> = {
   labels: LABELS_ITEM,
   speech: SPEECH_ITEM,
   order: ORDER_ITEM,
+  read: NO_PATH,
 };
 
 async function showOverlay(page: Page, view: View) {
@@ -333,6 +336,18 @@ async function showOverlay(page: Page, view: View) {
     // A real (trusted) click, like a tester's.
     await page.locator(OVERLAY_TAG).getByRole('button', { name: 'New issue' }).click();
     await page.locator(`${OVERLAY_TAG} #cr-manual-h`).waitFor({ state: 'visible' });
+  }
+  if (view === 'read') {
+    // A live reading (#398): the tester opens the block and reads the finding's element (the
+    // heading); the virtual screen reader really reads the page, as the review's Node side does.
+    const block = page.locator(`${OVERLAY_TAG} details.read`);
+    if (!(await block.evaluate((d) => (d as HTMLDetailsElement).open))) {
+      await page.locator(OVERLAY_TAG).getByText('Virtual screen reader', { exact: true }).click();
+    }
+    await page.locator(OVERLAY_TAG).getByRole('button', { name: 'Read element' }).click();
+    const reading = await readInOverlay(page);
+    expect(reading.status).toBe('read');
+    await page.locator(`${OVERLAY_TAG} .read-lines`).waitFor({ state: 'visible' });
   }
   // Leave focus on the page, as during a scan of the page itself.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.());
@@ -415,6 +430,7 @@ describe('review overlay dogfood (integration)', () => {
     'labels',
     'speech',
     'order',
+    'read',
     'page',
   ] as const) {
     it(`the overlay passes every engine with zero findings (${view} view)`, async () => {
@@ -470,6 +486,75 @@ describe('review overlay dogfood (integration)', () => {
         [OVERLAY_GLOBAL, NO_PATH] as const,
       );
       await expect.poll(() => badges.count()).toBe(0);
+    } finally {
+      await opened.close();
+    }
+  }, 60_000);
+
+  it('reads the focused element on request, from the keyboard, and says when it is never reached (#398)', async () => {
+    const opened = await browser.newPage({ name: 'desktop', width: 1280, height: 800 });
+    const root = (sel: string) => opened.page.locator(`${OVERLAY_TAG} ${sel}`);
+    try {
+      const page = opened.page;
+      await page.goto(fixtures.url('blank.html'));
+      await page.evaluate(() => {
+        const main = document.querySelector('main');
+        const button = document.createElement('button');
+        button.id = 'send';
+        button.textContent = 'Send';
+        const hidden = document.createElement('span');
+        hidden.id = 'hidden';
+        hidden.tabIndex = 0;
+        hidden.setAttribute('aria-hidden', 'true');
+        hidden.textContent = 'Not for screen readers';
+        main?.append(button, hidden);
+      });
+      await page.evaluate(reviewOverlay, overlayConfig('dogfood-token'));
+      const show = (item: OverlayItem) =>
+        page.evaluate(
+          ([g, i]) =>
+            (window as unknown as Record<string, { show(i: unknown): void }>)[g as string]?.show(i),
+          [OVERLAY_GLOBAL, item] as const,
+        );
+      // No focus on the page yet and the finding's element is gone: nothing to read.
+      await show({ ...NO_PATH, selector: '#missing' });
+      const readButton = page.locator(OVERLAY_TAG).getByRole('button', { name: 'Read element' });
+      await page.locator(OVERLAY_TAG).getByText('Virtual screen reader', { exact: true }).click();
+      await readButton.press('Enter');
+      await expect.poll(() => root('.read-msg').textContent()).toContain('No element to read');
+
+      // Tab to the button on the page, read it with Alt+Shift+R: focus stays on the page.
+      await show(NO_PATH);
+      await page.locator('#send').focus();
+      await page.keyboard.press('Alt+Shift+KeyR');
+      await expect.poll(() => root('.read-msg').textContent()).toContain('Reading <button>');
+      expect(await readButton.getAttribute('aria-disabled')).toBe('true');
+      const read = await readInOverlay(page);
+      expect(read.status).toBe('read');
+      expect(await root('.read-lines').textContent()).toMatch(/This element: [^\n]*Send/);
+      expect(await root('.read-note').textContent()).toContain('not a real screen reader');
+      expect(await root('#cr-read-for').textContent()).toBe('What it says around <button> "Send":');
+      expect(await readButton.getAttribute('aria-disabled')).toBeNull();
+      expect(await page.evaluate(() => document.activeElement?.id)).toBe('send');
+      // Page text goes in as text: the reading's lines are list items, never markup.
+      expect(await root('.read-lines li').count()).toBe(read.speech?.items.length);
+      expect(await root('.read-lines script, .read-lines img').count()).toBe(0);
+
+      // An element hidden from screen readers is never reached.
+      await page.locator('#hidden').focus();
+      await page.keyboard.press('Alt+Shift+KeyR');
+      expect((await readInOverlay(page)).status).toBe('not-reached');
+      expect(await root('.read-msg').textContent()).toContain('never reached this element');
+      expect(await root('.read-out').isHidden()).toBe(true);
+
+      // From the panel with the keyboard, while an earlier walk still runs: it says so.
+      await readButton.press('Enter');
+      const busy = await readInOverlay(page, { walking: new Promise<void>(() => undefined) });
+      expect(busy.status).toBe('busy');
+      expect(await root('.read-msg').textContent()).toContain('still running');
+      // A new item clears the reading.
+      await show(ITEM);
+      expect(await root('.read-msg').isHidden()).toBe(true);
     } finally {
       await opened.close();
     }
