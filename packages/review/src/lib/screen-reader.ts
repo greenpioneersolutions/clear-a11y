@@ -1,5 +1,6 @@
 import type { Finding } from '@clear-a11y/core';
 import { clipAxSnapshot } from './evidence.js';
+import { MANUAL_RULE_ID } from './manual.js';
 
 /**
  * What a screen reader would say for the finding under review (#182 item 3), shown in the review
@@ -34,9 +35,10 @@ export interface ScreenReaderView {
   /**
    * `virtual`: engine-at's offline virtual screen reader read it. `recorded`: the scan recorded
    * it in the browser (live-region announcements, or a name the engine computed). `tree`: only
-   * the accessibility tree is known.
+   * the accessibility tree is known. `logged`: an issue a tester logged, with what the virtual
+   * screen reader said for the element and its neighbours when it was logged (#182).
    */
-  source: 'virtual' | 'recorded' | 'tree';
+  source: 'virtual' | 'logged' | 'recorded' | 'tree';
   /** One sentence on where this comes from and what it is not. */
   note: string;
   /** What it says, one phrase or announcement per line. */
@@ -90,6 +92,8 @@ export function speechLines(announcement: string | undefined, phrases: boolean):
 const NOTE: Record<ScreenReaderView['source'], string> = {
   virtual:
     "From Clear A11Y's virtual screen reader during the scan: an offline model of how a screen reader reads the page, not a specific screen reader. Real screen readers word things differently.",
+  logged:
+    "From Clear A11Y's virtual screen reader when the issue was logged: the element and the items just before and after it. It is an offline model of how a screen reader reads the page, not a specific screen reader. Real screen readers word things differently.",
   recorded:
     'Recorded in the browser during the scan: what the page gives assistive technology here. Not the output of a specific screen reader.',
   tree: 'The accessibility tree the scan read for this element: the roles, names and states a screen reader works from. Not the output of a specific screen reader.',
@@ -101,12 +105,15 @@ const NOTE: Record<ScreenReaderView['source'], string> = {
  * tree). Evidence is read defensively: entries of the wrong shape are skipped. Pure.
  */
 export function screenReaderView(
-  f: Pick<Finding, 'evidence'>,
+  f: Pick<Finding, 'evidence'> & Partial<Pick<Finding, 'ruleId'>>,
   options: { axTree?: boolean } = {},
 ): ScreenReaderView | undefined {
   const e = f.evidence;
   const data = e.data ?? {};
   const virtual = data['source'] === VIRTUAL_READER_SOURCE;
+  // A logged issue's announcement is the virtual screen reader's reading around the element,
+  // one stop per line (engine-at `formatSpokenAround`).
+  const logged = f.ruleId === MANUAL_RULE_ID && !!e.announcement;
   const read = capped(data['spokenOrder']) ?? capped(data['spokenParts']);
   // A reading order's announcement is its phrases joined with " / ", as the virtual reader's.
   const speech = speechLines(e.announcement, virtual || Array.isArray(data['spokenOrder']));
@@ -123,9 +130,11 @@ export function screenReaderView(
   if (!hasSpeech && !order && !landmarks && !axTree) return undefined;
   const source: ScreenReaderView['source'] = virtual
     ? 'virtual'
-    : hasSpeech || order || landmarks
-      ? 'recorded'
-      : 'tree';
+    : logged && hasSpeech
+      ? 'logged'
+      : hasSpeech || order || landmarks
+        ? 'recorded'
+        : 'tree';
   return {
     source,
     note: NOTE[source],

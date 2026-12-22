@@ -1047,6 +1047,9 @@ importers:
       '@clear-a11y/crawler':
         specifier: workspace:*
         version: link:../crawler
+      '@clear-a11y/engine-at':
+        specifier: workspace:*
+        version: link:../engines/at
       '@clear-a11y/engine-states':
         specifier: workspace:*
         version: link:../engines/states

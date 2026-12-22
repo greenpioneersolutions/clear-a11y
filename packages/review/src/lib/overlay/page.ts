@@ -450,7 +450,12 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
   const renderScreenReader = (it: OverlayItem) => {
     const s = it.screenReader;
     showPart('.speech', !!s);
-    text('.speech-sum', s?.source === 'virtual' ? 'Screen reader (virtual)' : 'Screen reader');
+    text(
+      '.speech-sum',
+      s?.source === 'virtual' || s?.source === 'logged'
+        ? 'Screen reader (virtual)'
+        : 'Screen reader',
+    );
     text('.speech-note', s?.note ?? '');
     const confirmed = q('.speech-confirmed');
     if (confirmed) {

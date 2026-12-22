@@ -68,7 +68,7 @@ You don't have to be a screen reader user to check "what does a screen reader sa
 - **Accessibility tree**: the roles, names and states a screen reader works from, when the finding has an accessibility-tree snippet.
 - When the opt-in real screen reader check ran (`at.guidepup`, [ADR 0015](adr/0015-real-screen-reader-confirmation.md)) and confirmed the finding, a line names it: "VoiceOver said the same words in the same order …".
 
-A note says where the text comes from. Most of it is from Clear A11Y's **virtual screen reader**, an offline model of how a screen reader reads the page, not VoiceOver, NVDA or JAWS: real screen readers word things differently. The block shows only what the scan recorded; nothing is read again while you review, and it doesn't follow focus to other elements. Its title says "Screen reader (virtual)" when the text is from the virtual screen reader. The audit report shows the same block under each finding that has it.
+A note says where the text comes from. Most of it is from Clear A11Y's **virtual screen reader**, an offline model of how a screen reader reads the page, not VoiceOver, NVDA or JAWS: real screen readers word things differently. The block shows only what the scan recorded; nothing is read again while you review, and it doesn't follow focus to other elements. Issues you log are the exception: the virtual screen reader reads the element when you save the issue (see [log an issue the scan missed](#log-an-issue-the-scan-missed)). Its title says "Screen reader (virtual)" when the text is from the virtual screen reader. The audit report shows the same block under each finding that has it.
 
 ## Reading order on the page
 
@@ -232,8 +232,20 @@ When you save the issue, Clear A11Y captures evidence for the developer who will
 | Visible page       | The part of the page that was on screen (JPEG).                                                                                                                                   | `evidence.data.viewportScreenshot` |
 | Keyboard path      | The elements you moved focus through to reach the element, ending at it (at most 50). Only when you reached the element with the keyboard; a click on the page starts a new path. | `evidence.focusPath`               |
 | Accessibility tree | The element's role, accessible name, states and children, as Playwright's ARIA snapshot (at most 40 lines).                                                                       | `evidence.axTree`                  |
+| Screen reader      | What the virtual screen reader says for the element and the items just before and after it, one stop per line. See below.                                                         | `evidence.announcement`            |
 
-Each part is captured on its own; one that fails is left out and never stops the issue from being saved. Turn screenshots off with `"output": { "screenshots": false }` in the config; the keyboard path and the accessibility tree are still saved. The audit report shows all of it under each logged issue. The fields are the same ones scan findings use, and `clear-a11y issues` files logged issues as tickets with this evidence (see [issues the tester logged](tickets.md#verdicts-from-guided-review)).
+Each part is captured on its own; one that fails is left out and never stops the issue from being saved. Turn screenshots off with `"output": { "screenshots": false }` in the config; the keyboard path, the accessibility tree and the screen reader text are still saved. The audit report shows all of it under each logged issue. The fields are the same ones scan findings use, and `clear-a11y issues` files logged issues as tickets with this evidence (see [issues the tester logged](tickets.md#verdicts-from-guided-review)).
+
+The screen reader text comes from Clear A11Y's virtual screen reader (the same offline model engine-at uses, [ADR 0013](adr/0013-virtual-screen-reader.md)), not from VoiceOver, NVDA or JAWS: real screen readers word things differently. It reads the page from the top with "next item" until just past the element (at most 1,500 stops and 15 seconds), and keeps up to 3 stops before it, up to 10 inside it (the rest are counted) and up to 3 after it. Each line says where it is:
+
+```text
+Before: link, Shoes
+Before: end of navigation, Main
+This element: link, Trail Shop
+After: heading, Trail shoes, level 1
+```
+
+It is read-only: nothing on the page is focused or clicked, and the review panel, which lives in a shadow root, is not read. When the element is hidden from screen readers, the reading never reaches it and nothing is stored. The audit report shows the lines in the issue's **Screen reader** block, with a note that they are from the virtual screen reader when the issue was logged; a ticket shows them under "Virtual screen reader".
 
 Screenshots of the site you review are your data. They are stored as image data inside `session.json`, `audit.json` and `audit.html` in the session folder and go nowhere else: they are not in the fixture drafts below, and the session folder must not be committed.
 
