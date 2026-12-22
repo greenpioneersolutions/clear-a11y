@@ -81,12 +81,12 @@ The state is only tried when engine-at runs (the switched page is only judged th
 
 ## Pages it can't check
 
-When the rule can't compare the page's language with its text, and no signal found a problem, the page is listed as not checked instead of passing in silence (ADR 0026): the scan result gets an `incompletePages` entry for `at/page-language-mismatch` on that page view, with reason `incomplete`. That happens when:
+When the rule can't compare the page's language with its text, and no signal found a problem, the page is listed as not checked instead of passing in silence (ADR 0026): the scan result gets an `incompletePages` entry for `at/page-language-mismatch` on that page view. That happens when:
 
-- `lang` names a language the detector doesn't know (Welsh, Irish, Swahili and others). The script check still runs, so `lang="cy"` on Cyrillic text is reported, but Latin text on a Welsh page can't be confirmed as Welsh.
-- the text that takes the page's language has fewer than 10 letters (after addresses and digits are removed), so the detector can't judge it. A short page in another script is still reported by the script check, and a short page whose other claims disagree is still asked about.
+- `lang` names a language the detector doesn't know (Welsh, Irish, Swahili and others). The reason is `incomplete`. The script check still runs, so `lang="cy"` on Cyrillic text is reported, but Latin text on a Welsh page can't be confirmed as Welsh.
+- the text that takes the page's language has fewer than 10 letters (after addresses and digits are removed), so the detector can't judge it. The reason is `too-little-text`. A short page in another script is still reported by the script check, and a short page whose other claims disagree is still asked about.
 
-A page with no usable `lang` isn't listed (engine-static reports a missing or invalid `lang`), and neither is a page where no text takes the page's language. Like every `incompletePages` entry from a default engine, it makes the run `partial`, and diffs and retests don't count an earlier finding of this rule on that page as fixed. The entry doesn't say which of the two reasons applied: the reason enum has no values for them yet. The scan's debug log does (`page language not checked on <url>: too-little-text`).
+A page with no usable `lang` isn't listed (engine-static reports a missing or invalid `lang`), and neither is a page where no text takes the page's language. Either way, diffs and retests don't count an earlier finding of this rule on that page as fixed. The two reasons differ in one way: an `incomplete` entry is a gap, so it makes the run `partial` and the page view loses its page hash, like every gap from a default engine. A `too-little-text` entry is not a gap: short pages such as a sign-in page are common, so the run stays `full` and the benchmark lists these pages on their own line (ADR 0026 Amendment 1).
 
 ## Who it affects
 

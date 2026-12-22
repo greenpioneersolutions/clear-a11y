@@ -124,3 +124,32 @@ Page hashes are opt-in (`analytics.pageHashes`, with `analytics.pageHashSaltEnv`
 - Treating every finding absent from a later run as fixed. This overstates fixes for pull request and single-URL scans. Rejected in favor of explicit coverage.
 - Unsalted page hashes. Anyone could hash a guessed URL and check it. Rejected.
 - A dashboard page served by the server. It would need a token in browser JavaScript and a UI that must itself be audited as part of the server. A generated file avoids both. Rejected.
+
+## Amendment 1 (2026-12-21): too little text is listed apart from gaps
+
+- Status: Proposed
+
+### Context
+
+Since #209 (decision of 2026-12-20, "Pages the language check can't judge"), engine-at lists a page view whose text is too short for language detection as `incomplete` for `at/page-language-mismatch`. Every `incompletePages` entry of a default engine is a gap: the run is `partial`, the page view loses its page hash, and the benchmark counts it as a partial scan. Short page views are common (a sign-in page, an extension panel, most W3C ACT examples), so after #273 the external benchmark showed about 113 partial page views, 103 of them this one case (decision of 2026-12-21, "The benchmark breaks partial page views down"). The engine finished its work there: the page simply had nothing the rule could judge. The maintainer decided (2026-12-21) that pages with too little text are reported separately from partial scans, not counted as partial.
+
+### Decision
+
+- `INCOMPLETE_PAGE_REASONS` (core `report.ts`) gains a fourth value, `too-little-text`: the engine finished, but the page view had too little text for the rule (optionally named by `ruleId`) to judge. engine-at reports it for `at/page-language-mismatch` when the text that takes the page's language has fewer letters than the detector needs (`pageLanguageGap` returns `too-little-text`). A `lang` the detector doesn't know stays `incomplete`, and so does a language switcher probe that failed.
+- Core exports `NOT_A_GAP_REASONS` (`['too-little-text']`) and `isGapReason(reason)`. An entry whose reason is not a gap:
+  - doesn't make the run `partial` in `buildRunEvent` and doesn't leave its page view out of `coverage.pages` (`analyticsGaps` in the runner's `page-hash.ts` drops it, as it drops opt-in engines' entries, decision 46);
+  - isn't counted by the benchmark gap tally in `pageViewsWithGap`, `scansPartial`, `pageViewsPartial`, the partial breakdowns or the rows. The tally counts it apart: `pageViewsTooLittleText` and `tooLittleTextByRule` (by rule id, or the engine for an entry without one), both optional in `BenchmarkGaps` so older results still parse; `mergeGaps` adds them up. The "Gaps (ADR 0026)" section of `latest.md` prints them on their own "Too little text" line, and the console gap line ends with the count.
+- Diffs and retests don't change: `stopCoversFinding` and `engineStoppedOn` use every entry, so an earlier finding of the rule on a page view that now has too little text is `unverified` in a diff and `not-verifiable` in a retest, never fixed by its absence. The retest note says the engine "found too little text on this page to check it in this retest".
+- In `createIncompleteRecorder`, `too-little-text` ranks below every gap (`incomplete` > `time-budget` > `cap` > `too-little-text`), so a real gap reported on the same key replaces it and the run stays `partial`.
+
+### Consequences
+
+- Public schema change: `IncompletePageReasonSchema` accepts a new value. Reports written before this still parse (the enum only gained a value). Readers of `scan.json` that switch on `reason` should treat unknown values like `incomplete` for display; only core's `isGapReason` decides what counts as a gap. Public API additions: `NOT_A_GAP_REASONS` and `isGapReason` in `@clear-a11y/core`; `BenchmarkGaps.pageViewsTooLittleText` and `BenchmarkGaps.tooLittleTextByRule` in `@clear-a11y/runner`. These go in the changelog. The Finding schema and the run event schema do not change.
+- Behavior change: short pages no longer make a run `partial` or cost their page hash. This reverses the behavior change of the 2026-12-20 decision for `too-little-text` only. In a `full` or hashed run, an earlier `at/page-language-mismatch` finding on a page view that now has too little text counts as fixed in run analytics (its content went away), while diffs and retests still call it unverified.
+- The external benchmark's partial count drops by the short ACT pages (about 103 of 113 page views at the batch 12 refresh); they appear on the "Too little text" line instead. No score changes.
+
+### Alternatives considered
+
+- Stop reporting short pages at all, and only log them (no schema change). Rejected: the maintainer asked for them to be reported separately, and a diff or retest would then call an earlier finding on that page fixed.
+- Keep the reason `incomplete` and have the benchmark recognise these entries by rule id. Rejected: it can't tell too little text from an unknown language or a failed switcher probe, and users' runs would still be `partial` while the benchmark said they weren't.
+- A separate `ScanResult` field for unjudgeable page views. Rejected: a second list with the same shape and the same diff and retest meaning as `incompletePages`; one new enum value is smaller.

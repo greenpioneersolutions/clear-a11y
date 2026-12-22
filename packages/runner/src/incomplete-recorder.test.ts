@@ -47,6 +47,20 @@ describe('createIncompleteRecorder (ADR 0026)', () => {
     ]);
   });
 
+  it('lets any gap replace too-little-text, and never the other way round (Amendment 1)', () => {
+    const { rec, entries } = recorder('engine-at');
+    const ruleId = 'at/page-language-mismatch';
+    rec.report(view, 'too-little-text', { ruleId });
+    expect(entries[0]?.reason).toBe('too-little-text');
+    rec.report(view, 'incomplete', { ruleId });
+    rec.report(view, 'too-little-text', { ruleId });
+    expect(entries).toEqual([{ ...view, engine: 'engine-at', reason: 'incomplete', ruleId }]);
+    const other = recorder('engine-at');
+    other.rec.report(view, 'cap', { ruleId });
+    other.rec.report(view, 'too-little-text', { ruleId });
+    expect(other.entries[0]?.reason).toBe('cap');
+  });
+
   it('keys by view and rule id', () => {
     const { rec, entries } = recorder();
     rec.report(view, 'cap', { ruleId: 'ai/x' });

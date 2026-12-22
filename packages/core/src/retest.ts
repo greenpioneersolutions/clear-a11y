@@ -118,8 +118,8 @@ export interface RetestFacts {
   engineRan: boolean;
   /**
    * Why `engineRan` is false although the engine was run: it failed on the finding's page view
-   * (`error`), or an `incompletePages` entry covers the finding there (`time-budget`, `cap` or
-   * `incomplete`, ADR 0026).
+   * (`error`), or an `incompletePages` entry covers the finding there (`time-budget`, `cap`,
+   * `incomplete` or `too-little-text`, ADR 0026).
    */
   engineStopped?: 'error' | IncompletePageReason;
   /** Why the page (or viewport) could not be re-opened, when it couldn't. */
@@ -152,6 +152,7 @@ const ENGINE_NOT_FINISHED: Record<'not-run' | 'error' | IncompletePageReason, st
   'time-budget': 'did not finish on this page in this retest (it ran out of its time budget)',
   cap: 'stopped at its cap on this page in this retest',
   incomplete: 'did not finish on this page in this retest',
+  'too-little-text': 'found too little text on this page to check it in this retest',
 };
 
 const failedChecks = (v: FixVerification | undefined, passed: boolean | null) =>

@@ -357,6 +357,25 @@ describe('buildRunEvent', () => {
       });
     });
 
+    it('keeps the run full and the page hash for too-little-text (ADR 0026 Amendment 1)', () => {
+      const input = scanned();
+      input.errors = [];
+      input.incompletePages = [
+        {
+          url: cart,
+          state: 'default',
+          viewport: 'desktop',
+          engine: 'engine-at',
+          reason: 'too-little-text',
+          ruleId: 'at/page-language-mismatch',
+        },
+      ];
+      const event = buildRunEvent(input, { ...context, scope: 'full', pageHashSalt: salt });
+      expect(event.coverage.scope).toBe('full');
+      expect(event.coverage.pages).toHaveLength(3);
+      expect(event.findings[2]?.page).toBeDefined();
+    });
+
     it('sends no hashes and no page indexes without a salt', () => {
       const event = buildRunEvent(scanned(), context);
       expect(event.coverage.pages).toBeUndefined();

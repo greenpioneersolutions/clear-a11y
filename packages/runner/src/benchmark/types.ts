@@ -108,6 +108,7 @@ export interface BenchmarkGaps {
   /** Scans with a gap from a default engine (these make a run `partial`). */
   scansPartial: number;
   pageViews: number;
+  /** Page views with a gap from any engine (`too-little-text` entries are not gaps). */
   pageViewsWithGap: number;
   /** Page views with a gap from a default engine. */
   pageViewsPartial: number;
@@ -127,6 +128,17 @@ export interface BenchmarkGaps {
    * engine's checks unchecked. Absent in results recorded before it existed.
    */
   pageViewsPartialRuleOnly?: number;
+  /**
+   * Page views where a rule had too little text to judge (`too-little-text` entries, ADR 0026
+   * Amendment 1). Not gaps: they are not in `pageViewsWithGap`, `pageViewsPartial` or `entries`.
+   * Absent in results recorded before it existed.
+   */
+  pageViewsTooLittleText?: number;
+  /**
+   * The page views of `pageViewsTooLittleText` by rule id (the engine for an entry without one): a
+   * page view with two such rules counts under both. Absent in results recorded before it existed.
+   */
+  tooLittleTextByRule?: Record<string, number>;
   /** One row per (engine, reason, rule id), most page views first. */
   entries: BenchmarkGapEntry[];
 }

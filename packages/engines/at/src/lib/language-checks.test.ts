@@ -1,4 +1,5 @@
 import {
+  incompleteReasonOf,
   judgeLanguageRead,
   pageLanguageGapOf,
   pageTextOf,
@@ -262,6 +263,13 @@ describe('judgeLanguageRead with the page’s other signals (#209)', () => {
       ['p', 'Наша пекарня у реки открыта каждый день, кроме понедельника.', 'html'],
     ]);
     expect(judgeLanguageRead(ctx, ru, d)).toEqual([]);
+  });
+});
+
+describe('incompleteReasonOf (ADR 0026 Amendment 1)', () => {
+  it('reports too little text with its own reason, and an unknown language as incomplete', () => {
+    expect(incompleteReasonOf('too-little-text')).toBe('too-little-text');
+    expect(incompleteReasonOf('unsupported-language')).toBe('incomplete');
   });
 });
 

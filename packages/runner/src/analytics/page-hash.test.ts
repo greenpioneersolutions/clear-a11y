@@ -121,6 +121,28 @@ describe('coveredPageKeys: time budgets (ADR 0026)', () => {
       [],
     );
   });
+
+  it('keeps page views a rule had too little text to judge: not a gap (Amendment 1)', () => {
+    const pages = [{ url: 'https://a.test/b', viewport: 'desktop', states: ['default'] }];
+    const short = {
+      url: 'https://a.test/b',
+      state: 'default',
+      viewport: 'desktop',
+      engine: 'engine-at',
+      reason: 'too-little-text' as const,
+      ruleId: 'at/page-language-mismatch',
+    };
+    expect(coveredPageKeys({ pages, errors: [], incompletePages: [short] })).toEqual([
+      'desktop default https://a.test/b',
+    ]);
+    expect(
+      coveredPageKeys({
+        pages,
+        errors: [],
+        incompletePages: [short, { ...short, reason: 'cap', ruleId: 'at/other' }],
+      }),
+    ).toEqual([]);
+  });
 });
 
 describe('coveredPageKeys: engine-states on default (ADR 0026)', () => {

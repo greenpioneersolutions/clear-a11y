@@ -33,11 +33,34 @@ export type ScanError = z.infer<typeof ScanErrorSchema>;
  * - `incomplete`: any other gap, from opt-in engines and also from default engines: engine-at
  *   (a failed virtual read), engine-keyboard (a failed click-candidate or listener read, a Tab
  *   cycle that left the page unvisited) and engine-native (a stuck walk).
+ * - `too-little-text`: the engine finished, but the page view has too little text for the rule
+ *   to judge (engine-at's `at/page-language-mismatch`: fewer letters than language detection
+ *   needs). Not a gap (`isGapReason`): it doesn't make a run `partial` (ADR 0026 Amendment 1).
  * An enum so later reasons can be added.
  */
-export const INCOMPLETE_PAGE_REASONS = ['time-budget', 'cap', 'incomplete'] as const;
+export const INCOMPLETE_PAGE_REASONS = [
+  'time-budget',
+  'cap',
+  'incomplete',
+  'too-little-text',
+] as const;
 export const IncompletePageReasonSchema = z.enum(INCOMPLETE_PAGE_REASONS);
 export type IncompletePageReason = z.infer<typeof IncompletePageReasonSchema>;
+
+/**
+ * Reasons that say a rule had nothing it could judge on the page view, not that an engine left
+ * work undone (ADR 0026 Amendment 1). Their entries still keep diffs and retests from calling a
+ * finding of that rule fixed (`stopCoversFinding` uses every entry), but they don't make a run
+ * `partial`, don't cost the page view its page hash and aren't counted as gaps by the benchmark.
+ */
+export const NOT_A_GAP_REASONS = [
+  'too-little-text',
+] as const satisfies readonly IncompletePageReason[];
+
+/** True when an `incompletePages` entry with this reason is a gap: work an engine left undone. */
+export function isGapReason(reason: IncompletePageReason): boolean {
+  return !(NOT_A_GAP_REASONS as readonly IncompletePageReason[]).includes(reason);
+}
 
 /**
  * One page view (url, state, viewport) where an engine did not finish its work, and why
@@ -162,7 +185,10 @@ export const ScanResultSchema = z.object({
    * (`incomplete`: an opt-in engine's, or a default engine's failed read or early Tab cycle). Run analytics makes such a run `partial` and leaves these page views out of
    * its page hashes, except for entries of opt-in engines (ai, persona), which drop their family
    * from `coverage.optIn` instead (decision 46), and diffs and retests don't count the findings they cover as fixed
-   * (`stopCoversFinding`, ADR 0026). Exploration caps (`maxPerKind`, `maxStates`, ...) are not
+   * (`stopCoversFinding`, ADR 0026). A rule that had too little text to judge is listed too
+   * (`too-little-text`, optionally for one `ruleId`): diffs and retests treat it the same, but it
+   * is not a gap, so it doesn't make the run `partial` or cost the page hash (`isGapReason`,
+   * ADR 0026 Amendment 1). Exploration caps (`maxPerKind`, `maxStates`, ...) are not
    * listed. Not an error: no finding, no exit code. At most one entry per url, state, viewport,
    * engine and rule id, sorted by them. Optional: omitted when every engine finished, and in older
    * results.

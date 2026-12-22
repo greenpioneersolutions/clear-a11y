@@ -1,5 +1,5 @@
 import { ensureHelpers, type Page, type PageContext } from '@clear-a11y/browser';
-import type { Finding } from '@clear-a11y/core';
+import type { Finding, IncompletePageReason } from '@clear-a11y/core';
 import {
   detectPageLanguage,
   pageLanguageGap,
@@ -93,11 +93,13 @@ export async function runLanguageChecks(ctx: PageContext): Promise<Finding[]> {
   const findings = judgeLanguageRead(ctx, full, detector);
   // Say what wasn't checked (#209, ADR 0026): a page too short to judge, or in a language the
   // detector doesn't know, is listed as not checked for this rule instead of passing silently.
+  // Too little text has its own reason, which isn't a gap: it doesn't make the run partial
+  // (ADR 0026 Amendment 1). An unknown language is a gap (`incomplete`).
   const gap = findings.some((f) => f.ruleId === pageLanguageMismatchRule.id)
     ? null
     : pageLanguageGapOf(full, detector);
   if (gap) {
-    ctx.reportIncomplete?.('incomplete', { ruleId: pageLanguageMismatchRule.id });
+    ctx.reportIncomplete?.(incompleteReasonOf(gap), { ruleId: pageLanguageMismatchRule.id });
     ctx.log.debug(`engine-at: page language not checked on ${ctx.url}: ${gap}`, {
       ruleId: pageLanguageMismatchRule.id,
       reason: gap,
@@ -122,6 +124,11 @@ export function pageTextOf(read: RawLanguageRead): { el: RawLangElement; texts: 
   if (!el) return null;
   const texts = read.segments.filter((s) => s.langIndex === index).map((s) => s.text);
   return texts.length ? { el, texts: capped(texts) } : null;
+}
+
+/** Pure: the `incompletePages` reason for a language gap (ADR 0026 Amendment 1). */
+export function incompleteReasonOf(gap: PageLanguageGap): IncompletePageReason {
+  return gap === 'too-little-text' ? 'too-little-text' : 'incomplete';
 }
 
 /**

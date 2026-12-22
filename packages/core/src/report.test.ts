@@ -1,6 +1,7 @@
 import {
   incompletePageKey,
   incompletePagesField,
+  isGapReason,
   orderIncompletePages,
   ScanResultSchema,
   SCAN_RESULT_SCHEMA_VERSION,
@@ -176,5 +177,28 @@ describe('incompletePageKey', () => {
     expect(incompletePageKey({ ...plain, ruleId: 'x/y' })).toBe(
       incompletePageKey({ ...plain, reason: 'cap', ruleId: 'x/y' }),
     );
+  });
+});
+
+describe('too-little-text entries (ADR 0026 Amendment 1)', () => {
+  const entry = {
+    url: 'https://a.test/',
+    state: 'default',
+    viewport: 'desktop',
+    engine: 'engine-at',
+    reason: 'too-little-text',
+    ruleId: 'at/page-language-mismatch',
+  };
+
+  it('parses as an incompletePages entry', () => {
+    expect(ScanResultSchema.parse({ ...base, incompletePages: [entry] }).incompletePages).toEqual([
+      entry,
+    ]);
+  });
+
+  it('is the only reason that is not a gap', () => {
+    expect(isGapReason('too-little-text')).toBe(false);
+    for (const reason of ['time-budget', 'cap', 'incomplete'] as const)
+      expect(isGapReason(reason)).toBe(true);
   });
 });

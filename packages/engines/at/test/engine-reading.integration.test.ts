@@ -665,7 +665,8 @@ describe('engine-at (integration, reading)', () => {
         const { findings, seen } = await gaps(
           '<!doctype html><html lang="en"><head><title>Sign in</title></head><body><main><h1>Sign in</h1></main></body></html>',
         );
-        expect(seen).toContain('incomplete at/page-language-mismatch');
+        expect(seen).toContain('too-little-text at/page-language-mismatch');
+        expect(seen).not.toContain('incomplete at/page-language-mismatch');
         expect(findings.filter((x) => x.ruleId === 'at/page-language-mismatch')).toEqual([]);
       });
 

@@ -37,6 +37,8 @@ describe('createGapTally', () => {
       partialByReason: {},
       partialByEngine: {},
       pageViewsPartialRuleOnly: 0,
+      pageViewsTooLittleText: 0,
+      tooLittleTextByRule: {},
       entries: [],
     });
   });
@@ -195,6 +197,48 @@ describe('createGapTally', () => {
     expect(Object.keys(t.summary().partialByReason ?? {})).toEqual(['cap', 'incomplete']);
   });
 
+  it('counts too-little-text apart: not a gap, not partial, not a row (ADR 0026 Amendment 1)', () => {
+    const t = createGapTally();
+    const lang = 'at/page-language-mismatch';
+    // A short page: only too-little-text.
+    t.add(scan(['default'], [entry('default', 'engine-at', 'too-little-text', lang)]));
+    // A short page that also had a real gap: partial for the gap, and still counted as short.
+    t.add(
+      scan(
+        ['default'],
+        [
+          entry('default', 'engine-at', 'too-little-text', lang),
+          entry('default', 'engine-at', 'too-little-text', 'at/other'),
+          entry('default', 'engine-keyboard', 'incomplete'),
+        ],
+      ),
+    );
+    const s = t.summary();
+    expect(s).toMatchObject({
+      scans: 2,
+      scansPartial: 1,
+      pageViews: 2,
+      pageViewsWithGap: 1,
+      pageViewsPartial: 1,
+      partialByReason: { incomplete: 1 },
+      partialByEngine: { 'engine-keyboard': 1 },
+      pageViewsTooLittleText: 2,
+      tooLittleTextByRule: { [lang]: 2, 'at/other': 1 },
+    });
+    expect(s.entries.map((e) => e.reason)).toEqual(['incomplete']);
+    expect(Object.keys(s.tooLittleTextByRule ?? {})).toEqual([lang, 'at/other']);
+  });
+
+  it('counts an engine-wide too-little-text entry under its engine', () => {
+    const t = createGapTally();
+    t.add(scan(['default'], [entry('default', 'engine-at', 'too-little-text')]));
+    expect(t.summary()).toMatchObject({
+      pageViewsTooLittleText: 1,
+      tooLittleTextByRule: { 'engine-at': 1 },
+      pageViewsPartial: 0,
+    });
+  });
+
   it('adds page views but no gaps when incompletePages is absent', () => {
     const t = createGapTally();
     t.add(scan(['default']));
@@ -225,6 +269,22 @@ describe('mergeGaps', () => {
     expect(Object.keys(merged.partialByReason ?? {})).toEqual(['incomplete', 'cap']);
   });
 
+  it('adds up too-little-text counts, like one tally over all scans', () => {
+    const short = (ruleId: string) =>
+      scan(['default'], [entry('default', 'engine-at', 'too-little-text', ruleId)]);
+    const a = createGapTally();
+    const b = createGapTally();
+    a.add(short('at/x'));
+    b.add(short('at/x'));
+    b.add(short('at/y'));
+    expect(mergeGaps([a.summary(), b.summary()])).toMatchObject({
+      pageViewsTooLittleText: 3,
+      tooLittleTextByRule: { 'at/x': 2, 'at/y': 1 },
+      pageViewsWithGap: 0,
+      pageViewsPartial: 0,
+    });
+  });
+
   it('leaves the breakdown out when every part predates it', () => {
     const old = {
       scans: 1,
@@ -237,6 +297,8 @@ describe('mergeGaps', () => {
     const merged = mergeGaps([old, old]);
     expect(merged).not.toHaveProperty('partialByReason');
     expect(merged).not.toHaveProperty('pageViewsPartialRuleOnly');
+    expect(merged).not.toHaveProperty('pageViewsTooLittleText');
+    expect(merged).not.toHaveProperty('tooLittleTextByRule');
     expect(merged.pageViewsPartial).toBe(2);
   });
 });
@@ -270,6 +332,25 @@ describe('gaps in the markdown reports', () => {
     const none = createGapTally();
     none.add(scan(['default'], [entry('default', 'ai-judges')]));
     expect(benchmarkToMarkdown({ ...base, gaps: none.summary() })).not.toContain('by reason');
+  });
+
+  it('lists too little text on its own line, outside the gap headline (Amendment 1)', () => {
+    const short = createGapTally();
+    short.add(
+      scan(
+        ['default'],
+        [entry('default', 'engine-at', 'too-little-text', 'at/page-language-mismatch')],
+      ),
+    );
+    const md = benchmarkToMarkdown({ ...base, gaps: short.summary() });
+    expect(md).toContain(
+      '0 of 1 page views (0.0%) had a gap; 0 page views in 0 of 1 scans would make a run partial.',
+    );
+    expect(md).toContain(
+      "Too little text: 1 page views had too little text for a rule to judge (by rule: at/page-language-mismatch 1). Not counted as gaps: they don't make a run partial.",
+    );
+    expect(md).not.toContain('| engine-at |');
+    expect(benchmarkToMarkdown({ ...base, gaps })).not.toContain('Too little text');
   });
 
   it('externalBenchmarkToMarkdown shows the section only with gaps', () => {

@@ -30,6 +30,10 @@ export const gapsLine = (g: BenchmarkGaps) =>
     ? ` (${Object.entries(g.partialByReason)
         .map(([reason, n]) => `${reason} ${n}`)
         .join(', ')})`
+    : '') +
+  // Not gaps (ADR 0026 Amendment 1): listed apart so short pages don't read as partial scans.
+  (g.pageViewsTooLittleText
+    ? ` · ${g.pageViewsTooLittleText} page views with too little text`
     : '');
 
 export const pct = (n: number | null) => (n === null ? 'n/a' : (n * 100).toFixed(1) + '%');
