@@ -1,0 +1,6 @@
+{
+  "page": "states/context-change-on-input-dialog-ok.html",
+  "title": "Garden shop: controls in a dialog and a panel change nothing until you confirm",
+  "correctPattern": true,
+  "issues": []
+}

@@ -42,6 +42,11 @@ const OK_PAGES = [
   'visual/reflow-sticky-bars-ok.html',
   'visual/reflow-horizontal-scroll-shadow-ok.html',
   'visual/reflow-two-dimensional-carousel-ok.html',
+  // #197: a fixed notice that scrolls inside a short screen, a page in vertical lines that wraps
+  // at 256 px, and a block of vertical text that scrolls in its own region.
+  'visual/reflow-fixed-too-tall-ok.html',
+  'visual/reflow-vertical-text-ok.html',
+  'visual/reflow-vertical-text-block-ok.html',
   'visual/text-resize-clipped-ok.html',
   // #198: a narrow-screen style and a 512 px zoom layout, text sizes and form control text.
   'visual/text-resize-clipped-breakpoint-ok.html',
@@ -59,6 +64,9 @@ const OK_PAGES = [
   'visual/text-spacing-inline-important-ok.html',
   'visual/text-spacing-clipped-shadow-ok.html',
   'visual/text-overlap-ok.html',
+  // #198: px fonts with line heights as tight as the text (W3C BAD's tickets page): with font
+  // sizes forced to double, the line heights double too, and touching line boxes aren't overlap.
+  'visual/text-overlap-line-height-ok.html',
   'visual/contrast-over-background-ok.html',
   // #188: text in a modern color syntax, in an open shadow root and in a same-origin frame.
   'visual/contrast-modern-color-ok.html',
@@ -66,6 +74,14 @@ const OK_PAGES = [
   'visual/contrast-in-frame-ok.html',
   // #188: symbols measured against 1.4.11's 3:1, including stars at 3.4:1.
   'visual/symbol-contrast-ok.html',
+  // #188: readable placeholders (three fields that share one style), readable ::before/::after
+  // text, counters and a required star (not words), and dark gradient text.
+  'visual/placeholder-contrast-ok.html',
+  'visual/generated-text-contrast-ok.html',
+  // #188: numbered badges drawn by ::before on their own color over a pale photo (the desktop
+  // focus view and the review overlay): the badge edges over the photo are not glyphs.
+  'visual/generated-text-badge-ok.html',
+  'visual/contrast-gradient-text-ok.html',
   'visual/non-text-contrast-ok.html',
   // Found by dogfooding the report's search dialog: a field in an open modal dialog on a scrolled
   // page was measured on a capture of the whole page, where the dialog is not.
@@ -73,6 +89,16 @@ const OK_PAGES = [
   // #103: a text area taller than the screen, in that kind of dialog, was still captured from the
   // whole page.
   'visual/non-text-contrast-tall-ok.html',
+  // #194: custom checkboxes, radio buttons, switches and sliders, a field in a shadow root, a
+  // browser-default field (exempt), a borderless field under its label, and a clear checked state.
+  'visual/non-text-contrast-checkbox-ok.html',
+  'visual/non-text-contrast-radio-ok.html',
+  'visual/non-text-contrast-switch-ok.html',
+  'visual/non-text-contrast-slider-ok.html',
+  'visual/non-text-contrast-shadow-ok.html',
+  'visual/non-text-contrast-default-ok.html',
+  'visual/non-text-contrast-label-above-ok.html',
+  'visual/state-change-contrast-ok.html',
   'visual/target-size-ok.html',
   'visual/target-size-inline-link-ok.html',
   'visual/hover-content-not-dismissible-ok.html',
@@ -119,6 +145,10 @@ describe('engine-visual (integration)', () => {
       expect(f.tier).toBe('violation');
       expect(f.evidence.data).toMatchObject({ viewportWidth: 320, documentScrollWidth: 976 });
       expect(f.evidence.screenshot).toMatch(/^memory:/);
+      // #197: the fix names the declaration that fixes the width, with where it is set.
+      expect(f.evidence.data).toMatchObject({ causeKind: 'fixed-width', computedWidth: '960px' });
+      expect(f.fix).toContain('Replace `width: 960px` with `max-width: 960px`');
+      expect(f.fix).toContain("the page's <style>");
       expect(fx.page.viewportSize()).toEqual({ width: 1280, height: 800 });
       await fx.close();
     });
@@ -146,6 +176,9 @@ describe('engine-visual (integration)', () => {
       });
       expect(f.tier).toBe('violation');
       expect(f.wcag).toEqual(['1.4.10']);
+      // #197: the height set only in the narrow-screen media query is named, read at 320 px.
+      expect(f.message).toContain('`height: 4.5em`');
+      expect(f.fix).toContain('`min-height: 4.5em`');
     });
 
     it('cites 1.4.10 on the 1.4.4 finding when the same box is cut off at 320 CSS px', async () => {
@@ -194,6 +227,44 @@ describe('engine-visual (integration)', () => {
       const findings = await scan('visual/reflow-horizontal-scroll-shadow.html');
       const f = findings.find((x) => x.ruleId === 'visual/reflow-horizontal-scroll');
       expect(f?.target.selector).toContain('#wide-strip');
+    });
+
+    it('finds the fixed notice whose heading runs off the top of a 256 px tall screen', async () => {
+      const f = expectFinding(await scan('visual/reflow-fixed-too-tall.html'), {
+        ruleId: 'visual/reflow-fixed-too-tall',
+        selector: '#cookie-notice',
+      });
+      expect(f.tier).toBe('violation');
+      expect(f.evidence.data?.['cutOff']).toEqual(
+        expect.arrayContaining([expect.objectContaining({ selector: '#cookie-title' })]),
+      );
+    });
+
+    it('finds a page in vertical lines that scrolls down at 256 px tall', async () => {
+      const findings = await scan('visual/reflow-vertical-text.html');
+      const f = expectFinding(findings, {
+        ruleId: 'visual/reflow-vertical-text',
+        selector: '#ward-notice',
+      });
+      expect(f.tier).toBe('violation');
+      expect(f.evidence.data).toMatchObject({ writingMode: 'vertical', viewportHeight: 256 });
+      // Sideways scrolling is the reading direction of a vertical page.
+      expectNoFinding(findings, { ruleId: 'visual/reflow-horizontal-scroll' });
+      // The masthead pinned to the right edge covers more than half of the width.
+      const bars = findings.find((x) => x.ruleId === 'visual/reflow-sticky-bars');
+      expect(bars?.target.selector).toBe('#masthead');
+      expect(bars?.tier).toBe('needs-review');
+    });
+
+    it('asks about a block of vertical text that widens a horizontal page', async () => {
+      const findings = await scan('visual/reflow-vertical-text-block.html');
+      const f = expectFinding(findings, {
+        ruleId: 'visual/reflow-vertical-text',
+        selector: '#haiku',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.question).toMatch(/\?$/);
+      expectNoFinding(findings, { ruleId: 'visual/reflow-horizontal-scroll' });
     });
 
     it('asks about a small table-like row that scrolls sideways', async () => {
@@ -610,6 +681,91 @@ describe('engine-visual (integration)', () => {
         expect(bySelector['#rating-stars']?.evidence?.data?.['median']).toBeLessThan(4.5);
       });
 
+      it('measures placeholders, a faint one and one faded with opacity', async () => {
+        const findings = await scan('visual/placeholder-contrast.html');
+        const email = expectFinding(findings, {
+          ruleId: 'visual/placeholder-contrast',
+          selector: '#newsletter-email',
+        });
+        expect(email.tier).toBe('violation');
+        expect(email.evidence.data).toMatchObject({
+          method: 'real-pixel',
+          part: 'placeholder',
+          threshold: 4.5,
+          suggestedColor: expect.stringMatching(/^#[0-9a-f]{6}$/),
+        });
+        expect(email.evidence.data?.['median']).toBeLessThan(2.5);
+        expect(email.fix).toContain('::placeholder');
+        const search = expectFinding(findings, {
+          ruleId: 'visual/placeholder-contrast',
+          selector: '#shop-search',
+        });
+        expect(search.evidence.data?.['median']).toBeLessThan(2);
+        expect(search.fix).toContain('Remove the opacity');
+      });
+
+      it('measures text added with ::before and ::after, and names the rule that colors it', async () => {
+        const findings = await scan('visual/generated-text-contrast.html');
+        const badge = expectFinding(findings, {
+          ruleId: 'visual/generated-text-contrast',
+          selector: '#ridge-runner',
+        });
+        expect(badge.tier).toBe('violation');
+        expect(badge.evidence.data).toMatchObject({ part: 'after', threshold: 4.5 });
+        expect(badge.evidence.data?.['colorRule']).toMatchObject({
+          selector: '[data-badge]::after',
+          property: 'color',
+          value: '#c4c4c4',
+        });
+        expect(badge.fix).toContain('`[data-badge]::after { color: #c4c4c4 }`');
+        const tag = expectFinding(findings, {
+          ruleId: 'visual/generated-text-contrast',
+          selector: '#fell-card',
+        });
+        expect(tag.evidence.data).toMatchObject({ part: 'before' });
+        expect(tag.evidence.data?.['median']).toBeLessThan(2);
+      });
+
+      it('measures gradient text from the gradient that fills its glyphs', async () => {
+        const f = expectFinding(await scan('visual/contrast-gradient-text.html'), {
+          ruleId: 'visual/contrast-over-background',
+          selector: '#sale-title',
+        });
+        expect(f.tier).toBe('violation');
+        expect(f.evidence.data).toMatchObject({ part: 'gradient', threshold: 3 });
+        expect(f.evidence.data?.['median']).toBeLessThan(1.5);
+        expect(f.fix).toContain('gradient colors');
+      });
+
+      it("records a pass for dark gradient text, settling axe's gradient question", async () => {
+        const passes = await passesOn('visual/contrast-gradient-text-ok.html');
+        expect(passes.find((p) => p.selector === '#sale-title')).toMatchObject({
+          ruleId: 'visual/contrast-over-background',
+          wcag: ['1.4.3'],
+          evidence: { data: { part: 'gradient' } },
+        });
+      });
+
+      it('never records a pass for a placeholder or generated text', async () => {
+        const passes = [
+          ...(await passesOn('visual/placeholder-contrast-ok.html')),
+          ...(await passesOn('visual/generated-text-contrast-ok.html')),
+        ];
+        expect(passes).toEqual([]);
+      });
+
+      it('names a suggested color and the CSS rule in the fix for text over an image', async () => {
+        const f = expectFinding(await scan('visual/contrast-over-image.html'), {
+          ruleId: 'visual/contrast-over-background',
+          selector: '#hero-title',
+        });
+        expect(f.evidence.data).toMatchObject({
+          suggestedColor: expect.stringMatching(/^#[0-9a-f]{6}$/),
+          colorRule: { selector: '#hero-title', property: 'color' },
+        });
+        expect(f.fix).toMatch(/The nearest color with the same hue is #[0-9a-f]{6}, darker/);
+      });
+
       it('walks open shadow roots in tree order (the composed tree)', async () => {
         const fx = await harness.open('visual/contrast-in-shadow-root.html');
         await fx.page.evaluate(installHelpers);
@@ -750,6 +906,109 @@ describe('engine-visual (integration)', () => {
       await fx.close();
       expect(before).toEqual([1200, 0]);
       expect(after).toEqual(before);
+    });
+
+    describe('custom controls, shadow roots and browser defaults (#194)', () => {
+      const only = {
+        ...Object.fromEntries(OTHER_CHECKS.map((c) => [c, false])),
+        motion: false,
+        nonTextContrast: true,
+      };
+
+      it('finds a faint custom checkbox drawn by the span after a hidden input', async () => {
+        const f = expectFinding(await scan('visual/non-text-contrast-checkbox.html', only), {
+          ruleId: 'visual/non-text-contrast',
+          selector: '#terms-box',
+        });
+        expect(f.tier).toBe('likely');
+        expect(f.evidence.data).toMatchObject({ control: 'checkbox', drawn: 'sibling' });
+        const { borderRatios } = f.evidence.data as { borderRatios: number[] };
+        expect(Math.max(...borderRatios)).toBeCloseTo(1.6, 1);
+      });
+
+      it('finds faint round radio buttons and puts the checked one back', async () => {
+        const fx = await harness.open('visual/non-text-contrast-radio.html', {
+          config: { visual: only },
+        });
+        const findings = await createVisualEngine().run(fx.ctx);
+        const checked = await fx.page.evaluate(
+          () => (document.querySelector('input[name="delivery"]:checked') as HTMLInputElement).id,
+        );
+        await fx.close();
+        for (const selector of ['#delivery-standard', '#delivery-express']) {
+          const f = expectFinding(findings, { ruleId: 'visual/non-text-contrast', selector });
+          expect(f.evidence.data).toMatchObject({ control: 'radio' });
+        }
+        // The dot is clear (6.4:1), so the checked state is not reported.
+        expectNoFinding(findings, { ruleId: 'visual/state-change-contrast' });
+        expect(checked).toBe('delivery-standard');
+      });
+
+      it('finds a faint switch', async () => {
+        const f = expectFinding(await scan('visual/non-text-contrast-switch.html', only), {
+          ruleId: 'visual/non-text-contrast',
+          selector: '#dark-mode',
+        });
+        expect(f.evidence.data).toMatchObject({ control: 'switch' });
+      });
+
+      it('finds a faint slider and a thumb that barely stands out, and puts the value back', async () => {
+        const fx = await harness.open('visual/non-text-contrast-slider.html', {
+          config: { visual: only },
+        });
+        const findings = await createVisualEngine().run(fx.ctx);
+        const value = await fx.page.evaluate(
+          () => (document.getElementById('volume') as HTMLInputElement).value,
+        );
+        await fx.close();
+        const f = expectFinding(findings, {
+          ruleId: 'visual/non-text-contrast',
+          selector: '#volume',
+        });
+        expect((f.evidence.data as { iconRatio: number }).iconRatio).toBeLessThan(3);
+        expectFinding(findings, { ruleId: 'visual/state-change-contrast', selector: '#volume' });
+        expect(value).toBe('5');
+      });
+
+      it('finds a checked state drawn only with a faint fill (#194 item 2)', async () => {
+        const fx = await harness.open('visual/state-change-contrast.html', {
+          config: { visual: only },
+        });
+        const findings = await createVisualEngine().run(fx.ctx);
+        const checked = await fx.page.evaluate(
+          () => (document.getElementById('updates') as HTMLInputElement).checked,
+        );
+        await fx.close();
+        const f = expectFinding(findings, {
+          ruleId: 'visual/state-change-contrast',
+          selector: '#updates',
+        });
+        expect(f.tier).toBe('likely');
+        expect(f.evidence.data).toMatchObject({ strongPixels: 0 });
+        // Its border is clear: only the state is reported.
+        expectNoFinding(findings, { ruleId: 'visual/non-text-contrast' });
+        expect(checked).toBe(false);
+      });
+
+      it('finds a faint field inside an open shadow root, with the selector axe uses', async () => {
+        const findings = await scan('visual/non-text-contrast-shadow.html', only);
+        const f = findings.find((x) => x.ruleId === 'visual/non-text-contrast');
+        expect(f?.target.selector).toBe('#email-field >>> #email');
+      });
+
+      it('records a pass for a borderless field whose fill stands out from its label area', async () => {
+        const fx = await harness.open('visual/non-text-contrast-label-above-ok.html', {
+          config: { visual: only },
+        });
+        const passes: PassInput[] = [];
+        fx.ctx.recordPass = (p) => passes.push(p);
+        expect(await createVisualEngine().run(fx.ctx)).toEqual([]);
+        await fx.close();
+        expect(passes.find((p) => p.selector === '#q')).toMatchObject({
+          ruleId: 'visual/non-text-contrast',
+          evidence: { data: { cue: 'fill-against-label-area' } },
+        });
+      });
     });
   });
 

@@ -19,7 +19,8 @@
       <h1>Update your details</h1>
       <!-- Seeded barrier (1.4.1): submitting checks every answer. A wrong answer gets a red border
            and a message next to it. An accepted answer only turns its border green: no text, tick
-           or thicker border says it was accepted.
+           or thicker border says it was accepted. The messages are not in a live region and
+           focus stays on the button, so they are not announced either (4.1.3).
            Expected findings: fixtures/expected/states/valid-color-only.json -->
       <form id="details" action="#" novalidate>
         <div class="field">

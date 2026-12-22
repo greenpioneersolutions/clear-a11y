@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pilzkorb: Inhalte nur durch Farbe unterschieden</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .giftig { color: #a1150b; }
+      .essbar { color: #0a6703; }
+      .aktionen { display: flex; gap: 8px; }
+      .aktionen button { padding: 8px 16px; border: 0; border-radius: 4px; color: #fff; font: inherit; }
+      .aktionen .bezahlen { background: #0a6703; }
+      .aktionen .leeren { background: #a1150b; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Ihr Pilzkorb</h1>
+      <!-- Seeded barrier (1.4.1, #200): the German version of states/color-coded-content, with
+           inflected colour words ("grünen", "roten", "grüne").
+           - A list where poisonous and edible mushrooms differ only by red and green text,
+             explained by a sentence that names the colours.
+           - An instruction that names a button only by its colour ("klicken Sie auf die grüne
+             Schaltfläche").
+           Expected findings: fixtures/expected/states/color-coded-content-de.json -->
+      <p>Die grünen Pilze in dieser Liste kann man essen. Die roten Pilze sind tödlich.</p>
+      <ul id="pilze">
+        <li class="giftig">Knollenblätterpilz</li>
+        <li class="essbar">Pfifferling</li>
+        <li class="essbar">Steinpilz</li>
+        <li class="essbar">Shiitake</li>
+        <li class="giftig">Gallenröhrling</li>
+      </ul>
+      <p id="bezahl-hinweis">Wenn Ihr Korb fertig ist, klicken Sie auf die grüne Schaltfläche.</p>
+      <div class="aktionen">
+        <button type="button" class="bezahlen">Jetzt bezahlen</button>
+        <button type="button" class="leeren">Korb leeren</button>
+      </div>
+    </main>
+  </body>
+</html>

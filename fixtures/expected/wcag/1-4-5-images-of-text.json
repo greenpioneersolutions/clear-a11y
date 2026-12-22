@@ -7,8 +7,9 @@
       "id": "wcag/1-4-5-images-of-text#1",
       "wcag": ["1.4.5"],
       "selector": "#sale-banner",
-      "layer": "ai",
-      "description": "The sale banner is an image of text; the same message could be real text styled with CSS."
+      "layer": "at",
+      "description": "The sale banner is an image of text; the same message could be real text styled with CSS.",
+      "ruleId": "at/image-of-text"
     }
   ]
 }

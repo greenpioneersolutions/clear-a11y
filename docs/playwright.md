@@ -55,6 +55,8 @@ Swapping the import changes nothing on its own: by default nothing is scanned un
 | `autoScan: 'navigation'`                      | After each page load and each client-side route change, once per URL in a test.                        |
 | `autoScan: 'end'`                             | When the test finishes, the page as the test left it.                                                  |
 
+To check the status message an action shows (4.1.3), wrap the action in `await a11y.status(action)`: see [status messages after an action](#status-messages-after-an-action).
+
 `a11y.scan()` returns `{ url, state, findings, failing, errors }`: every finding at every tier, the ones that fail the test, and any engine that could not finish. `a11y.findings()` lists everything found in the test so far, and `await a11y.settled()` waits for automatic scans that are still running.
 
 To scan a popup or a second tab, pass it: `await a11y.scan({ page: popup })`.
@@ -92,6 +94,7 @@ Some [2.4.2 Page Titled](https://www.w3.org/WAI/WCAG22/Understanding/page-titled
 
 - **Stale route titles.** When a view came from a client-side route change (no new document) to another route (another path, or a hash route such as `#/orders`), shows another main heading and still has the previous view's title, the test gets [`at/page-title-route-unchanged`](rules/at/page-title-route-unchanged.md) (`likely`) on the page it left. Routers often set the title just after the new view renders, so the fixture reads it again for up to 1.5 seconds first. The finding is in that scan's `findings` and in `a11y.findings()`, and fails the test only with `failOn: 'likely'` or lower.
 - **Shared titles.** The reporter compares the titles of every test's pages, as a `clear-a11y scan` compares a crawl's pages: one [`at/page-title-duplicate`](rules/at/page-title-duplicate.md) question (`needs-review`) per title that different pages share while their headings or content differ, and one finding per shared title for the other page-title rules. Pages are taken in address order, so the finding lands on the same page in every run.
+- **What other pages call a page.** The first time the fixture records a page, it also reads the address and text of every link the page shows (read-only, nothing is clicked or fetched). The reporter gathers, for each page your tests went through, the text of links on the other pages that point at it, from every test. Each title finding about that page gets those link texts in `evidence.data.incomingLinks`, its question starts with them and its fix suggests a title from them. A page with no other title finding whose title shares no word with its main heading or with any of those link texts gets one [`at/page-title-unlike-links`](rules/at/page-title-unlike-links.md) question (`needs-review`). Only pages your tests reached count, so the reporter can ask only when tests reach a page and at least one page that links to it.
 
 ```ts
 test('account pages each get their own title', async ({ page, a11y }) => {
@@ -102,6 +105,53 @@ test('account pages each get their own title', async ({ page, a11y }) => {
   expect(findings.filter((f) => f.ruleId === 'at/page-title-route-unchanged')).toEqual([]);
 });
 ```
+
+## Status messages after an action
+
+When a test clicks "Add to cart", saves a form or signs in with a wrong password, the page often shows a short message: "Added to cart", "Saved", "There is a problem". Sighted users see it. Screen reader users hear it only if the page puts it in a live region (`role="status"`, `role="alert"`, `aria-live`) or moves focus to it ([4.1.3 Status Messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)). Scans can't reach most of these messages: they come after a successful submit, a sign-in or a checkout, which Clear A11Y's own probes never perform. Your tests do, so wrap the action in `a11y.status()`:
+
+```ts
+test('adding to the cart is announced', async ({ page, a11y }) => {
+  await page.goto('/products/blue-shirt');
+  const add = page.getByRole('button', { name: 'Add to cart' });
+
+  const result = await a11y.status(() => add.click(), { trigger: add });
+
+  expect(result).toHaveAnnouncedStatus('Added to cart');
+});
+```
+
+`a11y.status(action, options)` installs engine-at's announcement recorder in the page, runs your action, waits until the page settles and returns what happened:
+
+| Field           | What it holds                                                                                                                                            |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `announcements` | What a screen reader would say after the action, in order: `{ politeness, text, selector }`. Live regions that are hidden (`display: none`) say nothing. |
+| `unannounced`   | Short messages that appeared on screen and that nothing announced, and focus didn't move to.                                                             |
+| `findings`      | The 4.1.3 findings for the action, judged as a scan judges them (see below).                                                                             |
+| `failing`       | The findings that fail the test at the current `failOn`.                                                                                                 |
+| `leftPage`      | `true` when the action loaded a new page or changed the address: nothing was judged.                                                                     |
+
+`expect(result).toHaveAnnouncedStatus('Added to cart')` passes when an announcement contains that text (case and spacing don't matter); it takes a regular expression too. With no argument, it passes when something was announced and no visible message went unannounced. `.not` works as usual.
+
+The findings are the ones a scan reports for the buttons and fields it tries itself, with the same rule ids and tiers: [`at/status-message-not-announced`](rules/at/status-message-not-announced.md) and [`at/live-region-inserted-with-content`](rules/at/live-region-inserted-with-content.md) (`likely`), and [`at/status-message-politeness`](rules/at/status-message-politeness.md) and [`at/status-message-partial`](rules/at/status-message-partial.md) (`needs-review`). They go into the report like a scan's findings, and fail the test only with `failOn: 'likely'` or lower. `a11y.status()` works without `interactive`: it runs on the test's own page, because the action is the test's own.
+
+| Option    | Default            | What it does                                                                                                                                                                              |
+| --------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trigger` | none               | A locator for the control the action uses. Findings point at it, messages name it, and its own label changing ("Copy" to "Copied") is not taken as a message.                             |
+| `action`  | from the `trigger` | `'press'`, `'input'` (typing) or `'change'` (a select, checkbox or radio). After typing or a change, only text that reads like a status message ("12 results", "Sorted by price") counts. |
+| `state`   | `'default'`        | The state name in findings.                                                                                                                                                               |
+| `failOn`  | the fixture's      | Lowest tier in `failing`.                                                                                                                                                                 |
+| `lateMs`  | `3000`             | After the page settles, keep listening this long while a timer the action started is due, so a toast shown after a short delay is caught.                                                 |
+| `page`    | the `page` fixture | Check a popup or another tab instead.                                                                                                                                                     |
+
+What to know:
+
+- **It only listens.** Your action runs as you wrote it. A form the page doesn't handle still submits and navigates (the recorder that scans use blocks that; this one doesn't). With `trigger` and `action: 'input'` or `'change'`, the field is focused just before the action, as typing would.
+- **Wait inside the action for slow messages.** The check waits for the page to stop changing (250 ms of quiet, 1.5 s at most) and for timers the action started. A message that waits on a slow network response can come later: put the wait in the action, `a11y.status(async () => { await save.click(); await expect(page.getByText('Saved')).toBeVisible(); })`.
+- **Focus counts, but isn't an announcement.** A message that gets focus (an error summary focused after a submit) is read by a screen reader, so it is not in `unannounced`; it is not in `announcements` either. Check it with `await expect(summary).toBeFocused()`.
+- **Leaving the page ends the check.** When the action loads a new page or changes the address (a client-side route), `leftPage` is `true` and nothing is judged. Scan the new page instead.
+
+A failed sign-in whose errors are announced is in the example project: [`e2e/status-messages.spec.ts`](../fixtures/playwright-example/e2e/status-messages.spec.ts).
 
 ## Failing tests
 
@@ -199,6 +249,7 @@ Your test's browser context enforces the site's Content-Security-Policy. When th
 - Clear A11Y is tested with Chromium, and some engines use Chromium's DevTools protocol. Run your accessibility tests in a Chromium project.
 - Automatic scans run alongside your test: they don't block it, and a scan that a fast test navigates away from keeps what finished and drops the errors the navigation caused.
 - Titles are recorded at scans and (with `autoScan: 'navigation'`) navigations, not continuously: a route the test passes through without either is not compared. A view the test navigates away from before its title is read is not recorded.
+- Status checks listen only while `a11y.status()` runs: a message from an action outside it, or a timed message no action starts (a session warning), is not checked.
 - Cypress is not supported yet (planned; see the [roadmap](ROADMAP.md)).
 
 A complete example, a sign-in flow whose account page is only reachable after signing in, is in [fixtures/playwright-example](../fixtures/playwright-example/README.md).

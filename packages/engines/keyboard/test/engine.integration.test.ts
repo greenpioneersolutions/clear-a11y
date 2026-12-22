@@ -62,6 +62,20 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/focus-not-visible-ok.html',
       'keyboard/focus-shift-only-ok.html',
       'keyboard/focus-invisible-stop-ok.html',
+      'keyboard/focus-visible-widgets-ok.html',
+      'keyboard/focus-visible-patterns-ok.html',
+      // Forced colors (#192): a transparent outline next to a box shadow, and an outline drawn
+      // under @media (forced-colors: active).
+      'keyboard/focus-not-visible-forced-colors-ok.html',
+      // Nine copies of one tooltip component: sampled by shape, finished in time.
+      'visual/hover-content-many-icons-ok.html',
+      // Arrow-key focus inside widgets (#192): every item they move to shows focus.
+      'widgets/tabs-selected-state-ok.html',
+      'widgets/listbox-keyboard-ok.html',
+      'widgets/combobox-keyboard-ok.html',
+      'widgets/tree-keyboard-ok.html',
+      'widgets/grid-keyboard-ok.html',
+      'widgets/radio-group-keyboard-ok.html',
       'keyboard/focus-obscured-ok.html',
       'keyboard/keyboard-trap-ok.html',
       'keyboard/keyboard-trap-video-ok.html',
@@ -87,11 +101,20 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/skip-link-missing-hamburger-ok.html',
       'keyboard/context-change-on-focus-ok.html',
       'keyboard/context-change-on-focus-moved-ok.html',
+      'keyboard/context-change-on-focus-route-ok.html',
+      'keyboard/window-opened-on-load-ok.html',
       'keyboard/focus-removed-ok.html',
       'keyboard/keyboard-trap-refocus-ok.html',
       'keyboard/iframe-excluded-from-tab-order-ok.html',
       'keyboard/shadow-dom-components-ok.html',
       'keyboard/hover-only-content-ok.html',
+      // Tooltips drawn with CSS generated content that show on focus too, a link effect that
+      // draws its own text again, and an arrow (#193).
+      'keyboard/hover-only-content-css-ok.html',
+      // Titles that repeat visible text, and an abbreviation expanded with abbr title (#193).
+      'keyboard/title-only-content-ok.html',
+      // An abbr title on a correct-pattern page of another engine.
+      'visual/link-color-only-ok.html',
       'keyboard/double-click-only-ok.html',
       'keyboard/click-not-focusable-delegated-ok.html',
       'wcag/1-2-2-captions-ok.html',
@@ -219,6 +242,68 @@ describe('engine-keyboard (integration)', () => {
       expect(f.tier).toBe('likely');
       expect(f.evidence.data).toMatchObject({ change: 'focus-moved', detail: '#postcode' });
       expect(summary(findings)).toEqual(['keyboard/context-change-on-focus [likely] #country']);
+    });
+
+    it('confirms a single-page app route change on focus and puts the address back (#231)', async () => {
+      const fx = await harness.open('keyboard/context-change-on-focus-route.html');
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/context-change-on-focus',
+        selector: '#reports-link',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ change: 'route-change', confirmed: true });
+      expect(String(f.evidence.data?.['detail'])).toMatch(/view=reports$/);
+      expect(summary(findings)).toEqual([
+        'keyboard/context-change-on-focus [likely] #reports-link',
+      ]);
+      expect(fx.page.url()).toBe(fx.url);
+    });
+
+    it('catches windows opened on a timer after focus and through a script-clicked link (#231)', async () => {
+      const fx = await harness.open('keyboard/context-change-on-focus-late.html');
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      expect(summary(findings)).toEqual([
+        'keyboard/context-change-on-focus [violation] #help-link',
+        'keyboard/context-change-on-focus [violation] #guide-link',
+      ]);
+      const help = expectFinding(findings, {
+        ruleId: 'keyboard/context-change-on-focus',
+        selector: '#help-link',
+      });
+      expect(help.evidence.data).toMatchObject({
+        change: 'new-window',
+        detail: '../index.html',
+        confirmed: true,
+      });
+      const guide = expectFinding(findings, {
+        ruleId: 'keyboard/context-change-on-focus',
+        selector: '#guide-link',
+      });
+      expect(guide.evidence.data).toMatchObject({ change: 'new-window', confirmed: true });
+      expect(String(guide.evidence.data?.['detail'])).toMatch(/guide=sizes$/);
+      // Popups that really opened were closed.
+      await expect.poll(() => fx.page.context().pages().length).toBe(1);
+    });
+  });
+
+  describe('window opened on page load (F52, #231)', () => {
+    it('reports a window the page asks for while it loads, without opening it', async () => {
+      const fx = await harness.open('keyboard/window-opened-on-load.html');
+      const findings = await createKeyboardEngine().run(fx.ctx);
+      const f = expectFinding(findings, {
+        ruleId: 'keyboard/window-opened-on-load',
+        selector: 'html',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.wcag).toEqual(['3.2.1']);
+      expect(f.evidence.data).toMatchObject({
+        failure: 'F52',
+        windows: ['../index.html'],
+        via: ['window.open'],
+        blocked: true,
+      });
+      expect(summary(findings)).toEqual(['keyboard/window-opened-on-load [likely] html']);
     });
   });
 
@@ -406,13 +491,141 @@ describe('engine-keyboard (integration)', () => {
     });
   });
 
-  it('finds focus indicators that were removed', async () => {
+  it('finds focus indicators that were removed, once for the shared style', async () => {
     const findings = await scan('keyboard/focus-not-visible.html');
-    for (const selector of ['#link-home', '#link-pricing', '#link-contact']) {
-      const f = expectFinding(findings, { ruleId: 'keyboard/focus-not-visible', selector });
-      expect(f.tier).toBe('violation');
-      expect(f.evidence.screenshot).toMatch(/^memory:/);
-    }
+    const f = expectFinding(findings, {
+      ruleId: 'keyboard/focus-not-visible',
+      selector: '#link-home',
+    });
+    expect(f.tier).toBe('violation');
+    expect(f.evidence.screenshot).toMatch(/^memory:/);
+    // #192 item 3: unfocused, focused and the changed pixels side by side, and the CSS behind it.
+    expect(f.evidence.data).toMatchObject({
+      screenshotFocusPanels: true,
+      sameStyle: { stops: 3, selectors: ['#link-pricing', '#link-contact'] },
+      focusStyleRules: [
+        expect.objectContaining({ selector: 'nav a:focus', removesOutline: true, focusRule: true }),
+      ],
+    });
+    expect(f.message).toContain('2 more controls with the same focus style look the same');
+    expect(f.message).toContain('The outline is removed by `nav a:focus { outline: none }`');
+    expect(summary(findings)).toEqual(['keyboard/focus-not-visible [violation] #link-home']);
+  });
+
+  it('reports each failing focus style once, after sixty links (#192 item 4)', async () => {
+    const findings = await scan('keyboard/focus-style-groups.html');
+    const f = expectFinding(findings, {
+      ruleId: 'keyboard/focus-not-visible',
+      selector: '#footer-about',
+    });
+    expect(f.tier).toBe('violation');
+    expect(f.evidence.data).toMatchObject({
+      sameStyle: {
+        stops: 4,
+        selectors: ['#footer-privacy', '#footer-terms', '#footer-contact'],
+      },
+      // The topic links share one visible style: two were measured, the rest skipped.
+      unmeasuredStops: { sameStyle: 54, budget: 0 },
+    });
+    expect(summary(findings)).toEqual(['keyboard/focus-not-visible [violation] #footer-about']);
+  });
+
+  it('finds focus styles on hover only and outlines clipped by the card', async () => {
+    const findings = await scan('keyboard/focus-visible-patterns.html');
+    expect(summary(findings)).toEqual([
+      'keyboard/focus-not-visible [violation] #chip-waterproof',
+      'keyboard/focus-not-visible [violation] #card-ridge',
+    ]);
+    const chip = expectFinding(findings, { selector: '#chip-waterproof' });
+    expect(chip.message).toContain('`.chip:focus { outline: none }`');
+  });
+
+  it('asks about focus rings that disappear with forced colors emulated (#192)', async () => {
+    const fx = await harness.open('keyboard/focus-not-visible-forced-colors.html');
+    const seen: { reason: string; ruleId?: string }[] = [];
+    const findings = await createKeyboardEngine().run({
+      ...fx.ctx,
+      reportIncomplete: (reason, options) => seen.push({ reason, ...options }),
+    });
+    // The emulation is switched off again: the page renders in normal colors after the scan.
+    const forcedAfter = await fx.page.evaluate(
+      () => window.matchMedia('(forced-colors: active)').matches,
+    );
+    await fx.close();
+    expect(forcedAfter).toBe(false);
+    expect(summary(findings).sort()).toEqual([
+      'keyboard/focus-not-visible-forced-colors [needs-review] #nav-profile',
+      'keyboard/focus-not-visible-forced-colors [needs-review] #save',
+    ]);
+    const save = expectFinding(findings, { selector: '#save' });
+    expect(save.question?.endsWith('?')).toBe(true);
+    expect(save.message).toContain('a box shadow');
+    expect(save.evidence.data).toMatchObject({
+      forcedColors: 'active',
+      indicatorCss: { outline: false, shadow: true },
+      sameStyle: { stops: 3, selectors: ['#preview', '#discard'] },
+    });
+    const nav = expectFinding(findings, { selector: '#nav-profile' });
+    expect(nav.message).toContain('a background color');
+    // The headless browser applied the emulation, and the cap wasn't reached.
+    expect(seen.filter((r) => r.ruleId === 'keyboard/focus-not-visible-forced-colors')).toEqual([]);
+  });
+
+  it('turns the forced colors check off with keyboard.focusVisibleForcedColorsMaxStops: 0', async () => {
+    const fx = await harness.open('keyboard/focus-not-visible-forced-colors.html', {
+      config: { keyboard: { focusVisibleForcedColorsMaxStops: 0 } },
+    });
+    const findings = await createKeyboardEngine().run(fx.ctx);
+    await fx.close();
+    expectNoFinding(findings, { ruleId: 'keyboard/focus-not-visible-forced-colors' });
+  });
+
+  it('reports the forced colors check capped when more styles need it than the cap allows', async () => {
+    const fx = await harness.open('keyboard/focus-not-visible-forced-colors.html', {
+      config: { keyboard: { focusVisibleForcedColorsMaxStops: 1 } },
+    });
+    const seen: { reason: string; ruleId?: string }[] = [];
+    const findings = await createKeyboardEngine().run({
+      ...fx.ctx,
+      reportIncomplete: (reason, options) => seen.push({ reason, ...options }),
+    });
+    await fx.close();
+    expect(
+      findings.filter((f) => f.ruleId === 'keyboard/focus-not-visible-forced-colors'),
+    ).toHaveLength(1);
+    expect(seen).toContainEqual({
+      reason: 'cap',
+      ruleId: 'keyboard/focus-not-visible-forced-colors',
+    });
+  });
+
+  it('finds items arrow keys move to inside widgets that show no focus (#192)', async () => {
+    const findings = await scan('keyboard/focus-visible-widgets.html');
+    const tab = expectFinding(findings, {
+      ruleId: 'keyboard/focus-not-visible',
+      selector: '#tab-team',
+    });
+    expect(tab.tier).toBe('likely');
+    expect(tab.evidence.data).toMatchObject({
+      composite: 'roving',
+      key: 'ArrowRight',
+      next: '#tab-business',
+    });
+    const option = expectFinding(findings, {
+      ruleId: 'keyboard/focus-not-visible',
+      selector: '#size-42',
+    });
+    expect(option.tier).toBe('likely');
+    expect(option.evidence.data).toMatchObject({
+      composite: 'activedescendant',
+      key: 'ArrowDown',
+      widget: '#size-list',
+      next: '#size-43',
+    });
+    expect(summary(findings)).toEqual([
+      'keyboard/focus-not-visible [likely] #tab-team',
+      'keyboard/focus-not-visible [likely] #size-42',
+    ]);
   });
 
   it('asks for review of a faint focus outline', async () => {
@@ -446,18 +659,21 @@ describe('engine-keyboard (integration)', () => {
     });
     expect(skip.tier).toBe('likely');
     expect(skip.evidence.data).toMatchObject({ hidden: 'clipped', viewportChangedPixels: 0 });
-    for (const selector of ['#drawer-home', '#drawer-shop', '#drawer-contact']) {
-      const f = expectFinding(findings, { ruleId: 'keyboard/focus-not-visible', selector });
-      expect(f.tier).toBe('likely');
-      expect(f.evidence.data).toMatchObject({ hidden: 'off-screen' });
-    }
+    // The drawer's links share a style: one finding lists them all (#192 item 4).
+    const drawer = expectFinding(findings, {
+      ruleId: 'keyboard/focus-not-visible',
+      selector: '#drawer-home',
+    });
+    expect(drawer.tier).toBe('likely');
+    expect(drawer.evidence.data).toMatchObject({
+      hidden: 'off-screen',
+      sameStyle: { stops: 3, selectors: ['#drawer-shop', '#drawer-contact'] },
+    });
     // One element, one finding: the skip link works, so no skip-link rule reports it as well.
     // The four stops in a row are also one finding about order (2.4.3 only, #196).
     expect(summary(findings)).toEqual([
       'keyboard/focus-not-visible [likely] #skip',
       'keyboard/focus-not-visible [likely] #drawer-home',
-      'keyboard/focus-not-visible [likely] #drawer-shop',
-      'keyboard/focus-not-visible [likely] #drawer-contact',
       'keyboard/focus-invisible-run [likely] #skip',
     ]);
   });
@@ -479,8 +695,6 @@ describe('engine-keyboard (integration)', () => {
     });
     expect(summary(findings)).toEqual([
       'keyboard/focus-not-visible [likely] #drawer-home',
-      'keyboard/focus-not-visible [likely] #drawer-gallery',
-      'keyboard/focus-not-visible [likely] #drawer-contact',
       'keyboard/focus-invisible-run [likely] #drawer-home',
     ]);
   });
@@ -1110,6 +1324,49 @@ describe('engine-keyboard (integration)', () => {
       });
     });
 
+    it('samples copies of one tooltip component and finishes the page in time', async () => {
+      const fx = await harness.open('visual/hover-content-many-icons.html');
+      const seen: { reason: string; ruleId?: string }[] = [];
+      const findings = await createKeyboardEngine().run({
+        ...fx.ctx,
+        reportIncomplete: (reason, options) => seen.push({ reason, ...options }),
+      });
+      await fx.close();
+      expect(seen).not.toContainEqual({
+        reason: 'time-budget',
+        ruleId: 'keyboard/hover-only-content',
+      });
+      // Every tooltip there opens on focus too (its barrier is 1.4.13, engine-visual's).
+      expectNoFinding(findings, { ruleId: 'keyboard/hover-only-content' });
+    });
+
+    it('reads tooltips drawn with CSS generated content from the stylesheets', async () => {
+      const findings = await scan('keyboard/hover-only-content-css.html');
+      const status = expectFinding(findings, {
+        ruleId: 'keyboard/hover-only-content',
+        selector: '#draft-status',
+      });
+      expect(status.tier).toBe('likely');
+      expect(status.evidence.data).toMatchObject({
+        source: 'css-generated-content',
+        keyboardTarget: 'none',
+        shownOnFocus: false,
+        shownText: 'Saved 2 hours ago. Drafts are deleted after 28 days.',
+      });
+      const del = expectFinding(findings, {
+        ruleId: 'keyboard/hover-only-content',
+        selector: '#delete-draft',
+      });
+      expect(del.tier).toBe('likely');
+      expect(del.evidence.data).toMatchObject({
+        source: 'css-generated-content',
+        keyboardTarget: 'self',
+        focused: '#delete-draft',
+        shownOnFocus: false,
+      });
+      expect(del.message).toContain("You can't undo this.");
+    });
+
     it('does nothing with keyboard.maxHoverContentProbes: 0', async () => {
       const fx = await harness.open('keyboard/hover-only-content.html', {
         config: { keyboard: { maxHoverContentProbes: 0 } },
@@ -1117,6 +1374,29 @@ describe('engine-keyboard (integration)', () => {
       const findings = await createKeyboardEngine().run(fx.ctx);
       await fx.close();
       expectNoFinding(findings, { ruleId: 'keyboard/hover-only-content' });
+    });
+  });
+
+  describe('text kept in title tooltips the keyboard cannot reach (#193)', () => {
+    it('asks about titles whose words are nowhere on screen', async () => {
+      const findings = await scan('keyboard/title-only-content.html');
+      const fee = expectFinding(findings, {
+        ruleId: 'keyboard/title-only-content',
+        selector: '#fee-note',
+      });
+      expect(fee.tier).toBe('needs-review');
+      expect(fee.question?.endsWith('?')).toBe(true);
+      expect(fee.evidence.data).toMatchObject({
+        title: 'The fee is waived if you hold a Blue Badge.',
+        sameTitle: 1,
+      });
+      expectFinding(findings, { ruleId: 'keyboard/title-only-content', selector: '#zone-badge' });
+    });
+
+    it('leaves a close control in a hidden panel alone', async () => {
+      expectNoFinding(await scan('keyboard/overlay-without-role.html'), {
+        ruleId: 'keyboard/title-only-content',
+      });
     });
   });
 

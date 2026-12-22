@@ -20,6 +20,10 @@ import {
   vueConfig,
   type AngularPlugin,
 } from './eslint-config.js';
+import { svgTextFiles } from './images-of-text/svg-files.js';
+import { checkPageLanguageSources } from './page-language/sources.js';
+import { checkHtmlTemplates, nextSetsLang } from './page-language/templates.js';
+import { checkAngularContextChanges } from './context-change/angular.js';
 
 /** One accessibility lint hit, before it becomes a Finding. */
 export interface LintMessage {
@@ -218,8 +222,12 @@ export async function lintRepo(
   const configs: Linter.Config[] = [];
   const kinds: SourceKind[] = [];
   let angularSkipped = false;
+  // SVG files in the repo that draw words, for the images-of-text rule (read as text, #210).
+  const images = { svgText: await svgTextFiles(root, config) };
   if (detection.linters.includes('jsx')) {
-    configs.push(...jsxConfig());
+    configs.push(
+      ...jsxConfig({ nextI18n: await nextSetsLang(root, detection, config.maxFileBytes) }, images),
+    );
     kinds.push('jsx');
   }
   if (detection.linters.includes('react-native')) {
@@ -228,7 +236,7 @@ export async function lintRepo(
     if (!kinds.includes('jsx')) kinds.push('jsx');
   }
   if (detection.linters.includes('vue')) {
-    configs.push(...vueConfig());
+    configs.push(...vueConfig(images));
     kinds.push('vue');
   }
   if (detection.linters.includes('angular')) {
@@ -245,7 +253,7 @@ export async function lintRepo(
       );
     }
     if (ng) {
-      configs.push(...angularConfig(ng));
+      configs.push(...angularConfig(ng, images));
       kinds.push('angular');
     } else {
       angularSkipped = true;
@@ -279,6 +287,21 @@ export async function lintRepo(
     if (r.error) errors.push({ file, message: r.error });
     messages.push(...r.messages);
   }
+  // Whole HTML documents (index.html templates) are checked for the page language as text, in
+  // every repo: no lint plugin reads plain HTML (#209).
+  const templates = await checkHtmlTemplates(root, detection, config);
+  messages.push(...templates.messages);
+  // The page language across files: a multi-locale app with one lang written in, and Nuxt's
+  // htmlAttrs.lang (#209 item 4).
+  const sources = await checkPageLanguageSources(root, detection, config);
+  messages.push(...sources.messages);
+  // Angular templates' change and focus handlers, followed into the component class (#231): a
+  // repo-wide pass that needs no Angular packages, so it runs even when angularSkipped is set.
+  const ngChanges = await checkAngularContextChanges(root, detection, config);
+  messages.push(...ngChanges.messages);
+  const files = [
+    ...new Set([...listed.files, ...templates.documents, ...sources.files, ...ngChanges.files]),
+  ].sort();
   const truncated = listed.truncated || listed.tooLarge.length > 0;
-  return { messages, errors, files: listed.files, notices, truncated, angularSkipped };
+  return { messages, errors, files, notices, truncated, angularSkipped };
 }

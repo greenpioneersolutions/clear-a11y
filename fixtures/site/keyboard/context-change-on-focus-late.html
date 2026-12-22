@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Checkout: windows open a moment after focus</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      a { color: #1a4f9c; }
+      ul { padding-left: 20px; }
+      li { margin: 8px 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Checkout</h1>
+      <p>Your basket has two pairs of trail shoes.</p>
+      <!-- Seeded barriers (SC 3.2.1): nothing is activated, yet tabbing onto these links opens a
+           window. "Delivery help" opens it on a 200 ms timer, after the moment a one-tick check
+           looks. "Size guide" clicks a hidden target="_blank" link from script, so the window opens
+           without window.open(). -->
+      <ul>
+        <li><a id="help-link" href="../index.html">Delivery help</a></li>
+        <li><a id="guide-link" href="../index.html">Size guide</a></li>
+        <li><a href="../index.html">Back to the shop</a></li>
+      </ul>
+    </main>
+    <script>
+      document.getElementById('help-link').addEventListener('focus', () => {
+        setTimeout(() => {
+          window.open('../index.html', 'help', 'width=480,height=600');
+        }, 200);
+      });
+      document.getElementById('guide-link').addEventListener('focus', () => {
+        const opener = document.createElement('a');
+        opener.href = '../index.html?guide=sizes';
+        opener.target = '_blank';
+        opener.hidden = true;
+        document.body.append(opener);
+        opener.click();
+        opener.remove();
+      });
+    </script>
+  </body>
+</html>

@@ -30,6 +30,10 @@ export interface StatusField {
   radio?: boolean;
   /** For `type`: a number field, which gets `TYPED_NUMBER` instead of `TYPED_TEXT`. */
   number?: boolean;
+  /** The ids the field names in `aria-controls`: content it reveals there is a disclosure. */
+  controls?: string[];
+  /** The field has `aria-expanded`: it says it shows and hides a section. */
+  expands?: boolean;
 }
 
 /** Typed into search, filter, counted and number fields: short, and long enough for a search. */
@@ -135,9 +139,58 @@ export function listStatusFields(o: { max: number; unsafe: string }): StatusFiel
         field = { selector: h.selector(el), kind: 'type', name, number: type === 'number' };
       }
     }
+    const controls = clean(el.getAttribute('aria-controls')).split(' ').filter(Boolean);
+    if (controls.length) field.controls = controls.slice(0, 8);
+    if (el.hasAttribute('aria-expanded')) field.expands = true;
     out.push(field);
   }
   return out;
+}
+
+/**
+ * Runs in the page: the selectors in `shown` whose element is inside one of the elements with an
+ * id in `controls`, or holds one (a wrapper around it that was shown).
+ */
+export function insideControlled(o: { controls: string[]; shown: string[] }): string[] {
+  const targets = o.controls
+    .map((id) => document.getElementById(id))
+    .filter((t): t is HTMLElement => !!t);
+  if (!targets.length) return [];
+  return o.shown.filter((sel) => {
+    let el: Element | null = null;
+    try {
+      el = document.querySelector(sel);
+    } catch {
+      return false;
+    }
+    return !!el && targets.some((t) => t.contains(el) || el.contains(t));
+  });
+}
+
+/**
+ * Pure: the observation without what the field revealed as a disclosure. Content shown inside the
+ * elements the field names in `aria-controls` (`disclosed`, from `insideControlled`) is a section
+ * it opens, not a status message. Text that changed there (a result count rewritten in a results
+ * region the field controls) still counts, and so does everything shown elsewhere.
+ */
+export function withoutDisclosed(
+  obs: StatusObservation,
+  disclosed: readonly string[],
+): StatusObservation {
+  if (!disclosed.length) return obs;
+  const drop = new Set(disclosed);
+  return {
+    ...obs,
+    report: { ...obs.report, shown: obs.report.shown.filter((c) => !drop.has(c.selector)) },
+  };
+}
+
+/**
+ * Pure: a field with `aria-expanded` says it shows and hides a section, like a disclosure button,
+ * so nothing it shows counts as a status message (`revealsSection`).
+ */
+export function fieldRevealsSection(f: Pick<StatusField, 'expands'>): boolean {
+  return f.expands === true;
 }
 
 /** Performs the field's update with real input: typing, choosing an option, or a click. */
@@ -189,10 +242,21 @@ export async function probeStatusFields(d: StatusFieldDriver): Promise<Finding[]
     // A typed value or a change stays on the page: start each field from a fresh load.
     if (dirty || d.navigatedSinceFresh()) await d.fresh();
     dirty = true;
-    const obs = await d.act(f.selector, f.kind === 'type' ? 'input' : 'change', true, true, () =>
+    const acted = await d.act(f.selector, f.kind === 'type' ? 'input' : 'change', true, true, () =>
       perform(d.page, f),
     );
-    if (!obs) continue;
+    if (!acted) continue;
+    // Content the field reveals in the element it controls is a disclosure, not a message.
+    const disclosed =
+      f.controls?.length && acted.report.shown.length
+        ? await d.page
+            .evaluate(insideControlled, {
+              controls: f.controls,
+              shown: acted.report.shown.map((c) => c.selector).filter(Boolean),
+            })
+            .catch(() => [] as string[])
+        : [];
+    const obs = withoutDisclosed(acted, disclosed);
     const judged = judgeStatusMessages(
       d.ctx,
       obs,
@@ -202,7 +266,7 @@ export async function probeStatusFields(d: StatusFieldDriver): Promise<Finding[]
         phrase: fieldPhrase(f),
         ...(f.name ? { name: f.name } : {}),
       },
-      { revealsSection: false },
+      { revealsSection: fieldRevealsSection(f) },
     );
     for (const finding of judged) {
       const key = `${finding.ruleId}|${finding.target.selector}`;

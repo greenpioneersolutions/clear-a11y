@@ -1,0 +1,23 @@
+{
+  "page": "widgets/gds-image-button-empty-alt.html",
+  "title": "Site search: an image button with empty alt text",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "widgets/gds-image-button-empty-alt#1",
+      "wcag": ["1.1.1", "4.1.2"],
+      "selector": "#search-go",
+      "layer": "static",
+      "description": "Seeded copy of the GDS audit row \"Buttons: Empty alt attribute on image button\": the search image button has alt=\"\", so it has no accessible name and screen readers announce only \"button\".",
+      "ruleId": "static/input-image-alt"
+    },
+    {
+      "id": "widgets/gds-image-button-empty-alt#2",
+      "wcag": ["2.4.6"],
+      "selector": "#search-go",
+      "layer": "voice",
+      "description": "The search button shows only a magnifier icon and has no name at all, so a voice control user who says \"click search\" reaches nothing.",
+      "ruleId": "voice/no-visible-label"
+    }
+  ]
+}

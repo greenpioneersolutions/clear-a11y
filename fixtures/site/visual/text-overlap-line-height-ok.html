@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Concert tickets: prices in a table with tight line heights</title>
+    <style>
+      body { margin: 0; padding: 16px; font: 15px/15px "Times New Roman", Times, serif; color: #1a1a1a; background: #fff; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      h1 { font: bold 24px/28px "Times New Roman", Times, serif; margin: 0 0 12px; }
+      .strip { margin: 0 0 12px; padding: 4px 8px; background: #ededed; font: 13px/15px Verdana, sans-serif; }
+      .intro p { margin: 0 0 8px; max-width: 36rem; }
+      table { border-collapse: separate; border-spacing: 0; max-width: 100%; }
+      caption { text-align: left; font-weight: bold; padding: 0 0 4px; }
+      th, td { padding: 1px 6px 1px 0; text-align: left; font: 12px/12px "Times New Roman", Times, serif; }
+      th { font-weight: bold; }
+      thead th { background: #d9e2e6; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Ticket offers</h1>
+      <!-- Correct pattern (1.4.4): every font size and line height is in px, and the line heights
+           are as tight as the text (font: 12px/12px, 15px/15px). Nothing has a fixed height, so
+           when text is enlarged to 200% (zoom, or text-only zoom, which scales a px line height
+           with the font) each row grows and pushes the next one down. The text's line boxes are a
+           little taller than its lines, so stacked rows touch above their letters, as they do at
+           100%: that is not text running into text. Shaped like W3C BAD's "before" tickets page,
+           whose report finds no 1.4.4 failure. -->
+      <p class="strip"><b>Traffic:</b> Construction work on Main Road</p>
+      <div class="intro">
+        <p>Citylights offers specially priced tickets to see these artists: <b>Les Garçons and The Obelisks</b>.</p>
+        <p>These <b>special deals</b> are only available from Citylights, by calling the ticket line.</p>
+      </div>
+      <table>
+        <caption>Ticket prices in dollars</caption>
+        <thead>
+          <tr>
+            <th scope="col">Adult</th>
+            <th scope="col">Front stalls</th>
+            <th scope="col">Rear stalls</th>
+            <th scope="col">Dress circle</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Obelisks: Monkey, Monkey</th><td>20.90</td><td>20.90</td><td>20.90</td></tr>
+          <tr><th scope="row">Les Garçons de la Plage</th><td>20.90</td><td>27.90</td><td>30.90</td></tr>
+          <tr><th scope="row">Obelisks, concession</th><td>14.90</td><td>14.90</td><td>14.90</td></tr>
+          <tr><th scope="row">Les Garçons, concession</th><td>14.90</td><td>20.90</td><td>22.90</td></tr>
+        </tbody>
+      </table>
+    </main>
+  </body>
+</html>

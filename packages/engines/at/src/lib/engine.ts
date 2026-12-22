@@ -1,7 +1,10 @@
 import { captureElement, type Engine, type PageContext } from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
 import { Cdp } from './cdp.js';
+import { probeCanvasText } from './canvas-text.js';
 import { runContentChecks } from './content-checks.js';
+import { runHiddenAlternativeChecks } from './hidden-alternatives.js';
+import { runImageOfTextChecks } from './images-of-text.js';
 import { runFormChecks } from './form-checks.js';
 import { runLabelChecks } from './label-checks.js';
 import { runMediaAndFormChecks } from './media-form-checks.js';
@@ -18,6 +21,8 @@ import { parseAtConfig } from './config.js';
 import { ENGINE_NAME } from './engine-name.js';
 import { confirmFindings } from './confirm.js';
 import { loadGuidepup, readAloud } from './guidepup.js';
+import { addImageScreenshots } from './image-shots.js';
+import { addOrderScreenshots } from './order-shots.js';
 import { Prober } from './probes.js';
 import { probeToggles } from './toggle-probes.js';
 import { probeTransientMessages } from './transient-messages.js';
@@ -95,6 +100,9 @@ export function createAtEngine(): Engine {
         await cdp.close();
       }
       findings.push(...(await runContentChecks(ctx)));
+      const alternatives = await runHiddenAlternativeChecks(ctx);
+      findings.push(...alternatives.findings);
+      findings.push(...(await runImageOfTextChecks(ctx)));
       findings.push(...(await runMediaAndFormChecks(ctx)));
       findings.push(...(await runFormChecks(ctx)));
       findings.push(...(await runLabelChecks(ctx)));
@@ -106,6 +114,11 @@ export function createAtEngine(): Engine {
       const switcher = phases.buttons ? await findLanguageSwitcher(ctx, config) : null;
       if (phases.titles) findings.push(...(await runPageTitleChecks(ctx)));
       findings.push(...(await runVirtualChecks(ctx, config)));
+      // Crops for the reading-order findings, taken before any probe changes the page so the
+      // item boxes still match the screen.
+      await addOrderScreenshots(ctx, findings);
+      // Crops of the images whose alt text describes nothing (#191), for the same reason.
+      await addImageScreenshots(ctx, findings);
 
       const screenReader = await loadGuidepup(config.guidepup, ctx.log);
       if (screenReader) {
@@ -125,6 +138,9 @@ export function createAtEngine(): Engine {
       if (phases.buttons || phases.forms || phases.replay) {
         const prober = new Prober(ctx, config);
         await prober.install();
+        // What canvases drew can only be read in a load the recorder watched.
+        if (phases.buttons)
+          findings.push(...(await probeCanvasText(prober, alternatives.canvases)));
         if (phases.buttons) findings.push(...(await prober.probeButtons()));
         if (phases.buttons && !prober.outOfTime())
           findings.push(...(await probeToggles(prober, config.probeButtons > 0)));

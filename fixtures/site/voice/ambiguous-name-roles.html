@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your basket: a link and a button both answer to "Checkout"</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      header { display: flex; gap: 16px; align-items: center; padding: 8px 0; }
+      a { color: #1a4f8b; }
+      ul { padding-left: 20px; }
+      button { font: inherit; padding: 6px 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Seeded barrier (part 1): the header link is named "Checkout"... -->
+      <a id="checkout-link" href="#basket">Checkout</a>
+    </header>
+    <main>
+      <h1>Your basket</h1>
+      <section id="basket" aria-labelledby="basket-heading">
+        <h2 id="basket-heading">2 items</h2>
+        <ul>
+          <li>Trail shoes, size 42</li>
+          <li>Wool socks, pack of 3</li>
+        </ul>
+        <!-- Seeded barrier (part 2): ...and so is this button. A voice control user who says
+             "click Checkout" gets two numbered choices. Voice software that takes the control type
+             with the name ("click Checkout button") can tell them apart; software that matches the
+             name alone can't, so this is a question for a person, asked with low confidence.
+             WCAG 2.4.6. Expected findings live in fixtures/expected/voice/ambiguous-name-roles.json -->
+        <button id="checkout" type="button">Checkout</button>
+      </section>
+    </main>
+  </body>
+</html>

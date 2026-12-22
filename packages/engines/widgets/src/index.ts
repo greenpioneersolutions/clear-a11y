@@ -32,3 +32,26 @@ export {
 } from './rules/unmarked-widget-keyboard.js';
 export { classifyCustomControls, type RawControl } from './lib/contracts/custom-control.js';
 export { classifyUnmarked, type RawPair } from './lib/contracts/unmarked.js';
+export { compareDragSnapshots, DRAG_SEQUENCES, type DragSnapshot } from './lib/contracts/drag.js';
+export {
+  dragKeyboardRule,
+  evaluateDragKeyboard,
+  groupDragCandidates,
+  isMoveName,
+  needsKeyTrial,
+  type DragGroup,
+  type DragKind,
+  type DragObservation,
+  type KeyTrial,
+  type RawDragCandidate,
+} from './rules/drag-keyboard.js';
+export {
+  evaluateWidgetRelationships,
+  widgetRelationshipsRule,
+  type WidgetRelationshipsOptions,
+} from './rules/widget-relationships.js';
+export { checkWidgetSnippet, type SnippetCheck } from './lib/schema/index.js';
+export { parseSnippet, MAX_SNIPPET_LENGTH, type ParsedSnippet } from './lib/schema/snippet.js';
+export { roleOf } from './lib/schema/roles.js';
+export { RELATIONSHIP_REQUIREMENTS } from './lib/schema/requirements.js';
+export type { RelationshipRequirement, SchemaNode, SchemaProblemKind } from './lib/schema/types.js';

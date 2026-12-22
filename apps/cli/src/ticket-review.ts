@@ -3,6 +3,7 @@ import {
   decidedVerdicts,
   findReportSessions,
   loadSession,
+  loggedIssues,
   type ReviewSession,
 } from '@clear-a11y/review';
 import type { TicketInput, TicketReview } from '@clear-a11y/tickets';
@@ -29,8 +30,9 @@ const show = (p: string) => {
 };
 
 /**
- * The guided-review verdicts `issues` uses (#177): the session given with --review-session, else
- * the most recently saved session of the same scan in `reviewRoots`. Glue only: sessions are read
+ * The guided-review verdicts `issues` uses (#177), and the issues the tester logged (#182): the
+ * session given with --review-session, else the most recently saved session of the same scan in
+ * `reviewRoots`. Glue only: sessions are read
  * and matched by `@clear-a11y/review`, and the tickets package decides what the verdicts do.
  */
 export function ticketReviewLookup(
@@ -62,6 +64,16 @@ export function ticketReviewLookup(
       options.note(
         `Note: ${decided.changed.length} verdict(s) in review session ${decided.session} not used: the finding changed since it was reviewed.\n`,
       );
-    return { session: decided.session, verdicts: decided.verdicts };
+    // Issues the tester logged (#182): filed only from the scan they were logged on.
+    const logged = loggedIssues(chosen.session, input);
+    if (logged.otherScan)
+      options.note(
+        `Note: ${logged.otherScan} issue(s) logged in review session ${logged.session} not filed: the session reviewed another scan. File them with that scan's report.\n`,
+      );
+    return {
+      session: decided.session,
+      verdicts: decided.verdicts,
+      ...(logged.findings.length ? { logged: logged.findings } : {}),
+    };
   };
 }

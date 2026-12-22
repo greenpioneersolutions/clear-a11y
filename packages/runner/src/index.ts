@@ -34,12 +34,22 @@ export { allRules } from './rules.js';
 export {
   collapseTitleQuestions,
   duplicateTitleGroups,
+  normalizeTitle,
+  pageKey,
   pageTitleDuplicateRule,
   pageTitleRouteUnchangedRule,
   RUNNER_ENGINE,
+  shortPath,
   siteTitlePass,
   type PageTitleView,
 } from './page-titles.js';
+export {
+  incomingLinkTexts,
+  incomingLinkTitlePass,
+  pageTitleUnlikeLinksRule,
+  type IncomingLink,
+  type PageLinksView,
+} from './incoming-link-titles.js';
 export {
   blockRepetition,
   repeatedBlockPass,
@@ -92,3 +102,34 @@ export {
 } from './sample.js';
 export * from './app/index.js';
 export { checkCli, CLI_TOOLS, type CliCheckResult, type CliTool } from '@clear-a11y/ai';
+export {
+  compareWalks,
+  createZoomWalkCheck,
+  foldTabWalkLosses,
+  lossFinding,
+  lossMessage,
+  lossQuestion,
+  lossTier,
+  nameKey,
+  pickToggles,
+  reflowTabStopLostRule,
+  stopSight,
+  tabWalkZoomRules,
+  textResizeTabStopLostRule,
+  toPathStop,
+  zoomWalkBudgetMs,
+  zoomWalkCheckEnabled,
+  zoomWalkOptions,
+  DEFAULT_ZOOM_WALK_MAX_STOPS,
+  REFLOW_LAYOUT,
+  type ComparedStop,
+  type StopSight,
+  type TabStopLoss,
+  type ToggleFact,
+  type WalkComparison,
+  type WalkView,
+  type ZoomMode,
+  type ZoomWalkDeps,
+  type ZoomWalkOptions,
+} from './tab-walk-zoom.js';
+export { textFollowsSetting, withDefaultTextSize, zoomWalkPageDeps } from './tab-walk-zoom-page.js';

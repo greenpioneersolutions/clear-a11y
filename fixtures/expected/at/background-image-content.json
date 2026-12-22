@@ -1,0 +1,23 @@
+{
+  "page": "at/background-image-content.html",
+  "title": "Trail Shop: running club",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/background-image-content#1",
+      "wcag": ["1.1.1"],
+      "selector": "#route-picture",
+      "layer": "at",
+      "description": "The week's route is shown only as a CSS background image, with no text and no accessible name (F3).",
+      "ruleId": "at/background-image-content"
+    },
+    {
+      "id": "at/background-image-content#2",
+      "wcag": ["1.1.1"],
+      "selector": "#night-runs",
+      "layer": "at",
+      "description": "The warning sign before the message is a CSS background image; nothing in the text says it is a warning (F3).",
+      "ruleId": "at/background-image-content"
+    }
+  ]
+}

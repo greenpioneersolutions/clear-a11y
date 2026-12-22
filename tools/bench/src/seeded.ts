@@ -25,9 +25,43 @@ export interface SeededRun {
 /** One console line for the gap tally (ADR 0026, decision 54). */
 export const gapsLine = (g: BenchmarkGaps) =>
   `Gaps: ${g.pageViewsWithGap}/${g.pageViews} page views had a gap · ` +
-  `${g.pageViewsPartial} page views in ${g.scansPartial}/${g.scans} scans would make a run partial`;
+  `${g.pageViewsPartial} page views in ${g.scansPartial}/${g.scans} scans would make a run partial` +
+  (g.pageViewsPartial && g.partialByReason
+    ? ` (${Object.entries(g.partialByReason)
+        .map(([reason, n]) => `${reason} ${n}`)
+        .join(', ')})`
+    : '');
 
 export const pct = (n: number | null) => (n === null ? 'n/a' : (n * 100).toFixed(1) + '%');
+
+/**
+ * One console line for the reporting-only metrics (#187): precision of `likely` and
+ * `needs-review`, and review questions per page. Undefined for results without them.
+ */
+export function tierSummaryLine(r: BenchmarkResult): string | undefined {
+  const t = r.precisionByTier;
+  const q = r.questionsPerPage;
+  if (!t || !q) return undefined;
+  const nr = t['needs-review'];
+  return (
+    `likely precision ${pct(t.likely.precision)} (${t.likely.matched}/${t.likely.total}) · ` +
+    `needs-review precision ${pct(nr.precision)} (${nr.matched}/${nr.total}) · ` +
+    `questions per page: mean ${q.mean.toFixed(2)}, max ${q.max} (reporting only)`
+  );
+}
+
+/** One console line per page group of a result (#187), for example W3C ACT's objective rules. */
+export function groupLines(name: string, r: BenchmarkResult): string[] {
+  return Object.entries(r.byGroup ?? {}).map(
+    ([group, g]) =>
+      `${name} ${group}: recall ${pct(g.recall)} (${g.matchedIssues}/${g.expectedIssues}) · ` +
+      (g.matchedByTier
+        ? `without needs-review ${pct(g.recallWithoutNeedsReview ?? null)} (${g.matchedByTier.violation + g.matchedByTier.likely}/${g.expectedIssues}) · `
+        : '') +
+      `violation precision ${pct(g.violation.precision)} (${g.violation.truePositive}/${g.violation.total}) · ` +
+      `noise on passing pages ${g.correctPatternPagesWithNoise}/${g.correctPatternPages}`,
+  );
+}
 
 export async function writeResults(
   dir: string,
@@ -78,12 +112,15 @@ export function logSeededSummary(run: SeededRun, outDir: string): void {
       `violation precision ${pct(p)} (${result.violation.truePositive}/${result.violation.total}) · ` +
       `noise on correct pages ${result.correctPatternNoise.length}`,
   );
+  const tierLine = tierSummaryLine(result);
+  if (tierLine) console.log(tierLine);
   if (result.gaps) console.log(gapsLine(result.gaps));
   if (repo) {
     console.log(
       `Repo layer: recall ${(repo.recall * 100).toFixed(1)}% (${repo.matchedIssues}/${repo.expectedIssues}) · ` +
         `violation precision ${pct(repo.violation.precision)} (${repo.violation.truePositive}/${repo.violation.total}) · ` +
-        `noise in correct files ${repo.correctFileNoise.length}`,
+        `noise in correct files ${repo.correctFileNoise.length}` +
+        (repo.unmatchedFindings ? ` · unmatched ${repo.unmatchedFindings.length}` : ''),
     );
   }
   if (pdf?.skipped) console.log(`PDF layer: skipped (${pdf.skipped})`);

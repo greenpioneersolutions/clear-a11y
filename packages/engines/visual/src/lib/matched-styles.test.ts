@@ -1,4 +1,9 @@
-import { sheetSource, winningDeclarations, type RuleMatchLike } from './matched-styles.js';
+import {
+  colorSource,
+  sheetSource,
+  winningDeclarations,
+  type RuleMatchLike,
+} from './matched-styles.js';
 
 const rule = (
   selector: string,
@@ -84,5 +89,115 @@ describe('sheetSource', () => {
     expect(sheetSource(sheets.get('s2'), 4)).toBe("the page's <style> (line 11)");
     expect(sheetSource({ sourceURL: '', isInline: false, startLine: 0 })).toBe(undefined);
     expect(sheetSource(undefined)).toBe(undefined);
+  });
+});
+
+describe('winningDeclarations with a property list', () => {
+  it('reads the properties it is given instead of the clip properties', () => {
+    const matched = {
+      matchedCSSRules: [
+        rule('.row', [
+          ['display', 'flex'],
+          ['height', '40px'],
+        ]),
+      ],
+    };
+    const d = winningDeclarations(matched, sheets, ['display', 'flex-wrap'] as const);
+    expect(d).toEqual({
+      display: { value: 'flex', selector: '.row', source: 'shop.css line 11' },
+    });
+  });
+});
+
+describe('colorSource (#188)', () => {
+  it("names the rule that sets the element's own color, with its file line", () => {
+    expect(
+      colorSource(
+        { matchedCSSRules: [rule('p', [['color', '#333']]), rule('.hero p', [['color', '#aaa']])] },
+        sheets,
+      ),
+    ).toEqual({
+      selector: '.hero p',
+      property: 'color',
+      value: '#aaa',
+      source: 'shop.css line 11',
+    });
+  });
+
+  it('goes up to the ancestor the color is inherited from', () => {
+    expect(
+      colorSource(
+        {
+          matchedCSSRules: [rule('p', [['margin', '0']])],
+          inherited: [{ matchedCSSRules: [rule('.card', [['color', 'var(--muted)']])] }],
+        },
+        sheets,
+      ),
+    ).toMatchObject({ selector: '.card', value: 'var(--muted)', inherited: true });
+  });
+
+  it("skips inherit and currentcolor, and the browser's own rules", () => {
+    expect(
+      colorSource(
+        {
+          matchedCSSRules: [
+            rule('a', [['color', 'inherit']]),
+            rule('a', [['color', 'blue']], 'user-agent'),
+          ],
+          inherited: [{ matchedCSSRules: [rule('nav', [['color', '#999']])] }],
+        },
+        sheets,
+      ),
+    ).toMatchObject({ selector: 'nav', value: '#999' });
+    expect(
+      colorSource({ matchedCSSRules: [rule('a', [['color', 'blue']], 'user-agent')] }, sheets),
+    ).toBeUndefined();
+  });
+
+  it('prefers a -webkit-text-fill-color set to a color', () => {
+    expect(
+      colorSource(
+        {
+          matchedCSSRules: [
+            rule('.t', [
+              ['color', '#000'],
+              ['-webkit-text-fill-color', '#bbb'],
+            ]),
+          ],
+        },
+        sheets,
+      ),
+    ).toMatchObject({ property: '-webkit-text-fill-color', value: '#bbb' });
+  });
+
+  it('reads a ::before or ::after rule first, then the element it inherits from', () => {
+    const matched = {
+      matchedCSSRules: [rule('.badge', [['color', '#222']])],
+      pseudoElements: [
+        { pseudoType: 'after', matches: [rule('.badge::after', [['color', '#ccc']])] },
+      ],
+    };
+    expect(colorSource(matched, sheets, 'after')).toMatchObject({
+      selector: '.badge::after',
+      value: '#ccc',
+    });
+    expect(colorSource(matched, sheets, 'before')).toMatchObject({
+      selector: '.badge',
+      inherited: true,
+    });
+  });
+
+  it('names the style attribute', () => {
+    expect(
+      colorSource({ inlineStyle: { cssProperties: [{ name: 'color', value: '#ddd' }] } }, sheets),
+    ).toEqual({ selector: 'style attribute', property: 'color', value: '#ddd' });
+  });
+});
+
+describe('declarations as written', () => {
+  it('keeps the declaration as written over the parsed copy CDP adds after it', () => {
+    const r = rule('.m', [['color', '#c4c4c4']]);
+    r.rule.style.cssProperties.push({ name: 'color', value: 'rgb(196, 196, 196)' });
+    expect(colorSource({ matchedCSSRules: [r] }, sheets)).toMatchObject({ value: '#c4c4c4' });
   });
 });

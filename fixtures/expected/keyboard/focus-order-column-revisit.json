@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/focus-order-column-revisit.html",
+  "title": "Newsletter sign-up: Tab goes down the left column before the name beside the title",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/focus-order-column-revisit#1",
+      "wcag": ["2.4.3"],
+      "selector": "#name",
+      "layer": "keyboard",
+      "description": "F85 as the W3C Before and After survey logs it: the layout table puts Title and Email in one cell and Name and Confirm email in the next, so Tab goes Title, Email, then back up to Name on the first row.",
+      "ruleId": "keyboard/focus-order-backward"
+    }
+  ]
+}

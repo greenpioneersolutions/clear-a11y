@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop report: an HTML bar chart told apart only by colour</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      figure { margin: 24px 0; max-width: 640px; }
+      .bar-chart { display: flex; align-items: flex-end; gap: 16px; height: 200px; padding: 8px 0; border-bottom: 1px solid #444; }
+      .group { display: flex; align-items: flex-end; gap: 4px; }
+      .bar { width: 24px; border-radius: 2px 2px 0 0; }
+      .new { background: rgb(110, 60, 160); }
+      .returning { background: rgb(190, 80, 0); }
+      .quarters { display: flex; gap: 16px; margin: 4px 0 0; }
+      .quarters span { width: 52px; text-align: center; font-size: 14px; }
+      .chart-legend { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; margin: 8px 0; }
+      .swatch { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: middle; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Shop report, first half of the year</h1>
+      <!-- Seeded barrier (1.4.1, G111 not used, #200): a grouped bar chart built from HTML
+           elements (no SVG, no canvas). New and returning customers are bars of the same shape
+           that differ only by purple and orange, which look alike in grayscale, and the legend
+           keys them only by coloured squares. People who can't tell the colours apart can't tell
+           which bar is which.
+           Expected findings live in fixtures/expected/states/chart-color-only-html.json -->
+      <figure>
+        <figcaption>Sign-ups by quarter (hundreds)</figcaption>
+        <div id="signups-chart" class="bar-chart" role="img" aria-label="Sign-ups by quarter: new customers 40, 55, 70 and 90 hundred; returning customers 60, 50, 65 and 80 hundred.">
+          <div class="group"><div class="bar new" style="height: 80px"></div><div class="bar returning" style="height: 120px"></div></div>
+          <div class="group"><div class="bar new" style="height: 110px"></div><div class="bar returning" style="height: 100px"></div></div>
+          <div class="group"><div class="bar new" style="height: 140px"></div><div class="bar returning" style="height: 130px"></div></div>
+          <div class="group"><div class="bar new" style="height: 180px"></div><div class="bar returning" style="height: 160px"></div></div>
+        </div>
+        <div class="quarters"><span>Q1</span><span>Q2</span><span>Q3</span><span>Q4</span></div>
+        <ul class="chart-legend">
+          <li><span class="swatch" style="background: rgb(110, 60, 160)"></span>New customers</li>
+          <li><span class="swatch" style="background: rgb(190, 80, 0)"></span>Returning customers</li>
+        </ul>
+      </figure>
+    </main>
+  </body>
+</html>

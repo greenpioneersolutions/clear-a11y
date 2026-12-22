@@ -95,6 +95,24 @@ export function renderWcagLookup(l: WcagLookup): string {
   return out.join('\n\n');
 }
 
+/** The rule that checks widget relationships (engine-widgets). */
+const RELATIONSHIP_RULE = 'widgets/widget-relationships';
+
+/** The relationship rules of a widget, each with the markup that gets it right. */
+function renderRelationships(p: PatternExplanation): string {
+  if (!p.relationships.length)
+    return 'Clear A11Y checks no relationship attributes (`aria-controls`, `aria-haspopup`, `aria-activedescendant`) for this widget.';
+  const items = p.relationships.map((r) => {
+    const attrs = r.attributes.map((a) => `\`${a}\``).join(' with ');
+    const roles = r.pointsAt.length ? ` (${r.pointsAt.map((x) => `\`${x}\``).join(', ')})` : '';
+    return `- ${attrs} on ${r.on}${roles}, \`${r.tier}\` when wrong: ${r.expect}\n  Example: \`${r.example}\``;
+  });
+  return [
+    `Checked by \`${RELATIONSHIP_RULE}\` (WCAG 4.1.2) in the markup, on the page as it loads and on a combobox with its popup open:`,
+    items.join('\n'),
+  ].join('\n\n');
+}
+
 export function renderPattern(p: PatternExplanation): string {
   return [
     `# ${p.title} keyboard contract (\`${p.kind}\`)`,
@@ -110,6 +128,8 @@ export function renderPattern(p: PatternExplanation): string {
           `- ${c.keys.length ? `${c.keys.map((k) => `\`${k}\``).join(', ')}: ` : ''}${c.expect}`,
       )
       .join('\n'),
+    '## What each relationship must point at',
+    renderRelationships(p),
     '## Rules that report problems',
     p.rules.map((r) => `- [\`${r.id}\`](${r.docUrl}) (\`${r.tier}\`): ${r.title}`).join('\n'),
     ...(p.related.length

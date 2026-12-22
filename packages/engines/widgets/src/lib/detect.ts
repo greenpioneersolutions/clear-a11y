@@ -1,5 +1,6 @@
 import type { Page } from '@clear-a11y/browser';
 import { classifyCustomControls, collectCustomControls } from './contracts/custom-control.js';
+import { detectDrag } from './contracts/drag.js';
 import { classifyUnmarked, collectUnmarked } from './contracts/unmarked.js';
 import type { Widget } from './types.js';
 
@@ -73,6 +74,19 @@ export function classifyWidgets(raw: readonly RawElement[]): Detection {
       widgets.push({ kind: 'slider', selector: e.selector });
     else if (e.role === 'radiogroup') widgets.push({ kind: 'radiogroup', selector: e.selector });
     else if (e.role === 'tree') widgets.push({ kind: 'tree', selector: e.selector });
+    // A menubar item that opens a submenu works like a menu button (APG menubar pattern).
+    else if (
+      e.role === 'menuitem' &&
+      e.composite === 'menubar' &&
+      e.hasPopup !== null &&
+      MENU_POPUPS.has(e.hasPopup) &&
+      (e.controlsRole ?? 'menu') === 'menu'
+    )
+      widgets.push({
+        kind: 'menu-button',
+        selector: e.selector,
+        ...(e.controls ? { related: e.controls } : {}),
+      });
     else if (isButtonish(e)) {
       if (
         e.hasPopup !== null &&
@@ -159,6 +173,7 @@ function collectRaw(): RawElement[] {
       tag === 'button' ||
       tag === 'dialog' ||
       tag === 'a' ||
+      (role === 'menuitem' && el.hasAttribute('aria-haspopup')) ||
       [
         'tablist',
         'menubar',
@@ -203,8 +218,9 @@ function collectRaw(): RawElement[] {
 
 /**
  * Finds the widgets on the current page: those that declare an ARIA role first, then custom
- * controls, then components recognized by structure (unmarked tabs, accordions and menus).
- * A control tested as a custom control is not tested again as part of an unmarked component.
+ * controls, then components recognized by structure (unmarked tabs, accordions and menus), then
+ * drag groups (sortable lists, boards, drag handles and drop zones). A control tested as a custom
+ * control is not tested again as part of an unmarked component.
  */
 export async function detectWidgets(page: Page): Promise<Detection> {
   const detection = classifyWidgets(await page.evaluate(collectRaw));
@@ -213,5 +229,7 @@ export async function detectWidgets(page: Page): Promise<Detection> {
     await page.evaluate(collectUnmarked),
     new Set(controls.map((c) => c.selector)),
   );
-  return { ...detection, widgets: [...detection.widgets, ...controls, ...unmarked] };
+  // Read over the DevTools protocol: a failed read leaves the other widgets standing.
+  const drag = await detectDrag(page).catch(() => []);
+  return { ...detection, widgets: [...detection.widgets, ...controls, ...unmarked, ...drag] };
 }

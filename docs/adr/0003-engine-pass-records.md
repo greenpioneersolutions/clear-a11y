@@ -119,7 +119,7 @@ This is the first pass record that is not recorded by an engine during a page vi
 
 ## Amendment 4 (2026-12-20, #195): the runner settles same-name link questions whose links open one page
 
-- Status: Proposed (awaiting maintainer acceptance)
+- Status: Accepted (2026-12-21, accepted by the maintainer)
 
 ACT rule fd3a94 passes links with the same name and context that go to different URLs serving one purpose, and only the destination shows that, so engine-at asks [`at/link-same-name-different-destination`](../rules/at/link-same-name-different-destination.md) as a question. When a scan visits the destinations too, the runner already holds each page's title, main heading and a hash of the start of its main content (the title views of `siteTitlePass`). After the last page, `linkDestinationPass` in `packages/runner` looks the question's destinations up among them:
 

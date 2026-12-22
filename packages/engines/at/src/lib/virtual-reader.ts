@@ -2,7 +2,12 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { ensureHelpers, type Page } from '@clear-a11y/browser';
 import type { Rect } from '@clear-a11y/core';
-import type { SpokenItem, SpokenStop, VirtualReading } from './spoken.js';
+import {
+  withoutButtonValue,
+  type SpokenItem,
+  type SpokenStop,
+  type VirtualReading,
+} from './spoken.js';
 
 /**
  * Offline "what would be spoken" layer, using Guidepup's Virtual Screen Reader
@@ -279,6 +284,15 @@ export async function walkInPage(opts: WalkOptions): Promise<VirtualReading> {
         : undefined;
     const move = reordered(el);
     const parts = isText ? undefined : nameParts(el);
+    // The reader speaks a <button>'s value after its name; real screen readers don't. Taken out
+    // of the phrase outside the page (withoutButtonValue).
+    const buttonValue =
+      !isText &&
+      el instanceof HTMLButtonElement &&
+      !el.getAttribute('aria-valuetext') &&
+      !el.getAttribute('aria-valuenow')
+        ? el.value
+        : '';
     return {
       phrase,
       selector: h.selector(el),
@@ -286,6 +300,7 @@ export async function walkInPage(opts: WalkOptions): Promise<VirtualReading> {
       ...(rect ? { rect } : {}),
       ...(move ? { reorder: move } : {}),
       ...(parts ? { nameParts: parts } : {}),
+      ...(buttonValue ? { buttonValue } : {}),
     };
   };
 
@@ -364,7 +379,27 @@ export async function readWithVirtualScreenReader(
 ): Promise<VirtualReading> {
   await ensureHelpers(page);
   await page.evaluate(virtualReaderScript());
-  return page.evaluate(walkInPage, opts);
+  return asRealReadersSay(await page.evaluate(walkInPage, opts));
+}
+
+/** A stop as a real screen reader says it: without a `<button>`'s value. */
+function spoken<T extends SpokenStop>(stop: T): T {
+  const { buttonValue, ...rest } = stop;
+  return { ...rest, phrase: withoutButtonValue(stop.phrase, buttonValue) } as T;
+}
+
+/**
+ * Pure: the reading with each phrase as real screen readers say it. The virtual reader speaks a
+ * `<button>` element's value after its name ("button, Cancel, cancel"), which made a dialog's
+ * `<button value="cancel">Cancel</button>` read as a doubled name (at/announcement-redundant).
+ */
+export function asRealReadersSay(reading: VirtualReading): VirtualReading {
+  return {
+    ...reading,
+    items: reading.items.map(spoken),
+    headings: reading.headings.map(spoken),
+    landmarks: reading.landmarks.map(spoken),
+  };
 }
 
 export type { Rect };

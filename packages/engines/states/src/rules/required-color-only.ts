@@ -8,6 +8,7 @@ import {
   type ColorChannel,
   type ItemStyle,
 } from '../lib/color-cues.js';
+import { markerWords } from '../lib/required-words.js';
 
 export const requiredColorOnlyRule: RuleMeta = {
   id: 'states/required-color-only',
@@ -34,15 +35,21 @@ export interface RequiredLabel {
    * content and the visible text the field's aria-describedby points at.
    */
   text: string;
+  /** The nearest `lang` (on the label or an ancestor), '' or absent when none. */
+  lang?: string;
   style: ItemStyle;
 }
 
-const MARKER_WORDS = new Set(['required', 'mandatory', 'optional', 'compulsory', 'obligatory']);
-
-/** Pure: the text marks the field as required or optional (an asterisk or a word). */
-export function hasMarkerText(text: string): boolean {
+/**
+ * Pure: the text marks the field as required or optional: an asterisk, or a marker word in the
+ * label's language (`lang`; see `markerWords`): "required" or "optional", and in French, German,
+ * Spanish, Dutch, Italian, Portuguese and Polish their usual words ("obligatoire", "Pflichtfeld",
+ * "opcional", "verplicht", "facoltativo", "obrigatório", "wymagane"...).
+ */
+export function hasMarkerText(text: string, lang?: string): boolean {
   if (text.includes('*') || text.includes('∗')) return true;
-  return words(text).some((w) => MARKER_WORDS.has(w));
+  const known = markerWords(lang);
+  return words(text).some((w) => known.has(w));
 }
 
 export interface RequiredColorOnlyHit {
@@ -61,8 +68,9 @@ export interface RequiredColorOnlyHit {
  * background is a nameable colour (red, orange, blue...) that the optional labels don't have.
  *
  * Nothing is reported when the form has no optional field, when any optional label says so in text
- * ("optional"), when the optional labels don't share one look, or when fewer than half of the
- * unmarked required labels have the colour (then colour isn't what marks them). No lightness
+ * ("optional", or the word in the label's language, such as "facultatif" or "freiwillig"), when
+ * the optional labels don't share one look, or when fewer than half of the unmarked required
+ * labels have the colour (then colour isn't what marks them). No lightness
  * exemption: the meaning ("red means required") depends on knowing the colour, which Understanding
  * 1.4.1 says needs another cue whatever the contrast. `likely`: the field may also be marked in a
  * way the engine can't read (an instruction elsewhere on the page that doesn't rely on colour).
@@ -70,9 +78,9 @@ export interface RequiredColorOnlyHit {
 export function detectRequiredColorOnly(input: readonly RequiredLabel[]): RequiredColorOnlyHit[] {
   const labels = input.map((l) => ({ ...l, style: withoutBox(l.style) }));
   const optional = labels.filter((l) => !l.required);
-  const required = labels.filter((l) => l.required && !l.invalid && !hasMarkerText(l.text));
+  const required = labels.filter((l) => l.required && !l.invalid && !hasMarkerText(l.text, l.lang));
   if (optional.length === 0 || required.length === 0) return [];
-  if (optional.some((l) => hasMarkerText(l.text))) return [];
+  if (optional.some((l) => hasMarkerText(l.text, l.lang))) return [];
   const counts = new Map<string, { n: number; style: ItemStyle }>();
   for (const l of optional) {
     const key = lookKey(l.style);

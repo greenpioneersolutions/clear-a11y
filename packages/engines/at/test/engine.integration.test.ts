@@ -246,16 +246,51 @@ describe('engine-at (integration)', () => {
   describe('text alternatives and link text (deterministic patterns)', () => {
     it('finds alt text that is a file name, a URL or a placeholder', async () => {
       const findings = await scan('at/alt-text-suspicious.html');
-      for (const selector of ['#product-photo', '#size-chart', '#review-badge']) {
+      for (const selector of ['#product-photo', '#size-chart', '#review-badge', '#search-submit']) {
         const f = expectFinding(findings, { ruleId: 'at/alt-text-suspicious', selector });
         expect(f.tier).toBe('likely');
+        // A crop of the image, for whoever writes the real alt text (#191).
+        expect(f.evidence.screenshot, selector).toMatch(/^memory:/);
       }
+      // The image button's alt is its name: 4.1.2 as well as 1.1.1.
+      expect(
+        expectFinding(findings, { ruleId: 'at/alt-text-suspicious', selector: '#search-submit' })
+          .wcag,
+      ).toEqual(['1.1.1', '4.1.2']);
+      expect(
+        expectFinding(findings, { ruleId: 'at/alt-text-suspicious', selector: '#product-photo' })
+          .wcag,
+      ).toEqual(['1.1.1']);
       expectFinding(await scan('ai/alt-filename.html'), {
         ruleId: 'at/alt-text-suspicious',
         selector: '#team-photo',
       });
       expect(await scan('at/alt-text-suspicious-ok.html')).toEqual([]);
       expect(await scan('ai/ok.html')).toEqual([]);
+    });
+
+    it("cites 4.1.2 when a suspicious alt is a link's or button's only name (#189)", async () => {
+      const fx = await harness.open('blank.html');
+      const svg = `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Crect width='80' height='80' fill='%23345'/%3E%3C/svg%3E`;
+      await fx.page.setContent(`<!doctype html><html lang="en"><head><title>Reviews</title></head>
+        <body><main><h1>Reviews</h1>
+        <p><a id="only-image" href="#reviews"><img id="linked" src="${svg}" width="80" height="80" alt="IMG_2043.jpg"></a></p>
+        <p><a id="with-text" href="#reviews"><img id="captioned" src="${svg}" width="80" height="80" alt="IMG_2044.jpg"> All reviews</a></p>
+        <p><button id="labelled" type="button" aria-label="Show reviews"><img id="labelled-image" src="${svg}" width="80" height="80" alt="image"></button></p>
+        <p><img id="plain" src="${svg}" width="80" height="80" alt="IMG_2045.jpg"></p>
+        </main></body></html>`);
+      const findings = await createAtEngine().run(fx.ctx);
+      const wcag = (selector: string) =>
+        expectFinding(findings, { ruleId: 'at/alt-text-suspicious', selector }).wcag;
+      expect(wcag('#linked')).toEqual(['1.1.1', '4.1.2']);
+      expect(
+        expectFinding(findings, { ruleId: 'at/alt-text-suspicious', selector: '#linked' }).evidence
+          .data?.['names'],
+      ).toBe('link');
+      // Text in the link, or a name of its own, names the control instead.
+      expect(wcag('#captioned')).toEqual(['1.1.1']);
+      expect(wcag('#labelled-image')).toEqual(['1.1.1']);
+      expect(wcag('#plain')).toEqual(['1.1.1']);
     });
 
     it('finds identical generic links to different places with no context', async () => {
@@ -349,6 +384,39 @@ describe('engine-at (integration)', () => {
       expect(await scan('at/alt-text-instructions-ok.html')).toEqual([]);
     });
 
+    it('asks about control names and descriptions written as instructions to an AI', async () => {
+      const findings = await scan('at/name-instructions.html');
+      const cases: Record<string, [source: string, tier: string, wcag: string[]]> = {
+        '#buy-button': ['aria-label', 'likely', ['4.1.2']],
+        '#size-button': ['aria-labelledby', 'likely', ['4.1.2']],
+        '#email-field': ['aria-description', 'needs-review', ['4.1.2']],
+        '#subscribe-button': ['aria-describedby', 'likely', ['4.1.2']],
+        '#track-link': ['aria-label', 'likely', ['4.1.2', '2.5.3']],
+        '#help-link': ['hidden-text', 'needs-review', ['4.1.2']],
+        '#returns-link': ['title', 'needs-review', ['4.1.2']],
+      };
+      for (const [selector, [source, tier, wcag]] of Object.entries(cases)) {
+        const f = expectFinding(findings, { ruleId: 'at/name-instructions', selector });
+        expect(f.evidence.data?.['source'], selector).toBe(source);
+        expect(f.tier, selector).toBe(tier);
+        expect(f.wcag, selector).toEqual(wcag);
+        expect(f.evidence.data?.['instruction'], selector).toBeTruthy();
+        if (tier === 'needs-review') expect(f.question, selector).toMatch(/\?$/);
+      }
+      // The name that leaves out "Track my order" is an instruction: label-in-name says to remove it.
+      const mismatch = expectFinding(findings, {
+        ruleId: 'at/label-in-name',
+        selector: '#track-link',
+      });
+      expect(mismatch.fix).toMatch(/remove that text/);
+      expect(mismatch.evidence.data?.['suggestedName']).toBe('Track my order');
+      expectFinding(await scan('ai/prompt-injection.html'), {
+        ruleId: 'at/name-instructions',
+        selector: '#catalogue-link',
+      });
+      expect(await scan('at/name-instructions-ok.html')).toEqual([]);
+    });
+
     it('asks about charts, diagrams and maps with only a short alt and no long description', async () => {
       const findings = await scan('at/complex-image-no-long-description.html');
       for (const selector of ['#sales-chart', '#org-chart', '#campus-map']) {
@@ -364,6 +432,124 @@ describe('engine-at (integration)', () => {
       for (const page of ['ai/image-set-ok.html', 'static/image-alt-ok.html']) {
         expectNoFinding(await scan(page), { ruleId: 'at/complex-image-no-long-description' });
       }
+    });
+  });
+
+  describe('hidden or missing text alternatives (#191)', () => {
+    it('asks about informative images hidden from screen readers', async () => {
+      const findings = await scan('at/image-hidden-informative.html');
+      const reasons: Record<string, string> = {
+        '#opening-hours': 'hidden-with-alt',
+        '#award-badge': 'hidden-with-alt',
+        '#store-map': 'empty-alt-with-title',
+        '#parking-sign': 'empty-alt-with-description',
+      };
+      for (const [selector, reason] of Object.entries(reasons)) {
+        const f = expectFinding(findings, { ruleId: 'at/image-hidden-informative', selector });
+        expect(f.tier).toBe('needs-review');
+        expect(f.question).toMatch(/\?$/);
+        expect(f.evidence.data?.['reason']).toBe(reason);
+      }
+      expect(await scan('at/image-hidden-informative-ok.html')).toEqual([]);
+    });
+
+    it('asks about inline SVG pictures with no text alternative', async () => {
+      const findings = await scan('at/svg-no-name.html');
+      for (const selector of ['#certification-logo', '#rating-stars']) {
+        const f = expectFinding(findings, { ruleId: 'at/svg-no-name', selector });
+        expect(f.tier).toBe('needs-review');
+      }
+      expect(await scan('at/svg-no-name-ok.html')).toEqual([]);
+    });
+
+    it('asks about canvases with drawn words and no alternative', async () => {
+      const findings = await scan('at/canvas-no-alternative.html');
+      const chart = expectFinding(findings, {
+        ruleId: 'at/canvas-no-alternative',
+        selector: '#orders-chart',
+      });
+      expect(chart.tier).toBe('needs-review');
+      expect(chart.evidence.data?.['drawnText']).toContain('Orders by quarter, 2025');
+      expect(
+        expectFinding(findings, { ruleId: 'at/canvas-no-alternative', selector: '#score-badge' })
+          .evidence.data?.['drawnText'],
+      ).toEqual(['Rated 4.8 of 5']);
+      expect(await scan('at/canvas-no-alternative-ok.html')).toEqual([]);
+    });
+
+    it('asks about CSS background images that may carry information (F3)', async () => {
+      const findings = await scan('at/background-image-content.html');
+      expect(
+        expectFinding(findings, {
+          ruleId: 'at/background-image-content',
+          selector: '#route-picture',
+        }).evidence.data?.['kind'],
+      ).toBe('only-content');
+      expect(
+        expectFinding(findings, { ruleId: 'at/background-image-content', selector: '#night-runs' })
+          .evidence.data?.['kind'],
+      ).toBe('icon-beside-text');
+      expect(await scan('at/background-image-content-ok.html')).toEqual([]);
+    });
+
+    it('asks about images that may show text (1.4.5, #210)', async () => {
+      const findings = await scan('at/image-of-text.html');
+      const signals: Record<string, string> = {
+        '#nav-jackets': 'sole-content',
+        '#nav-boots': 'sole-content',
+        '#new-arrivals': 'svg-text',
+        '#gift-card': 'sole-content',
+        '#delivery-strip': 'svg-text',
+        '#returns-banner': 'sentence-alt',
+        '#opening-banner': 'canvas-text',
+        '#free-returns-badge': 'svg-text',
+      };
+      for (const [selector, signal] of Object.entries(signals)) {
+        const f = expectFinding(findings, { ruleId: 'at/image-of-text', selector });
+        expect(f.tier).toBe('needs-review');
+        expect(f.wcag).toEqual(['1.4.5']);
+        expect(f.question).toMatch(/\?$/);
+        expect(f.evidence.data?.['signal']).toBe(signal);
+      }
+      expect(
+        expectFinding(findings, { ruleId: 'at/image-of-text', selector: '#delivery-strip' })
+          .evidence.data?.['text'],
+      ).toBe('Free delivery on orders over £50');
+      // The logo linked home is an image of the brand name, which is allowed.
+      expect(findings.filter((f) => f.ruleId === 'at/image-of-text')).toHaveLength(8);
+      expect(await scan('at/image-of-text-ok.html')).toEqual([]);
+
+      const sale = await scan('wcag/1-4-5-images-of-text.html');
+      expect(
+        expectFinding(sale, { ruleId: 'at/image-of-text', selector: '#sale-banner' }).evidence
+          .data?.['signal'],
+      ).toBe('svg-text');
+      expect(await scan('wcag/1-4-5-images-of-text-ok.html')).toEqual([]);
+    });
+
+    it('reads the text beside an image placed straight in <body> (ACT 0va7u6 Failed Example 4, #210)', async () => {
+      const fx = await harness.open('blank.html');
+      await fx.page.setContent(`<!doctype html><html lang="en"><head><title>Home</title></head>
+        <body><img id="welcome" src="/_assets/image-of-text/welcome.svg" width="451" height="126" alt="">
+        <p>Welcome to our website</p></body></html>`);
+      await fx.page.locator('#welcome').evaluate((img: HTMLImageElement) => img.decode());
+      const f = expectFinding(await createAtEngine().run(fx.ctx), {
+        ruleId: 'at/image-of-text',
+        selector: '#welcome',
+      });
+      expect(f.evidence.data?.['signal']).toBe('repeats-nearby');
+    });
+
+    it('finds controls named only by an icon-font character', async () => {
+      const findings = await scan('at/icon-font-no-name.html');
+      const basket = expectFinding(findings, {
+        ruleId: 'at/icon-font-no-name',
+        selector: '#basket-button',
+      });
+      expect(basket.tier).toBe('likely');
+      expect(basket.evidence.data?.['codePoints']).toEqual(['U+F07A']);
+      expectFinding(findings, { ruleId: 'at/icon-font-no-name', selector: '#search-link' });
+      expect(await scan('at/icon-font-no-name-ok.html')).toEqual([]);
     });
   });
 
@@ -408,6 +594,10 @@ describe('engine-at (integration)', () => {
 
     it('stays quiet when each message is written into a status region', async () => {
       expect(await scan('at/status-message-triggers-ok.html')).toEqual([]);
+    });
+
+    it('takes content a checkbox, radio or select reveals in its aria-controls target as a disclosure', async () => {
+      expect(await scan('at/status-message-disclosure-ok.html')).toEqual([]);
     });
 
     it('turns the field probe off with at.probeFields: 0', async () => {
@@ -542,6 +732,8 @@ describe('engine-at (integration)', () => {
         selector: '#email-error',
       });
       expect(announced.evidence.announcement).toBe('nothing announced');
+      // One finding per error message.
+      expectFinding(findings, { ruleId: 'at/error-not-announced', selector: '#password-error' });
       expectFinding(findings, { ruleId: 'at/error-not-associated', selector: '#email' });
       expectFinding(findings, { ruleId: 'at/error-not-associated', selector: '#password' });
       expectNoFinding(findings, { ruleId: 'at/error-not-identified' });

@@ -9,11 +9,13 @@
       nav ul { display: flex; gap: 24px; list-style: none; padding: 0; }
       nav a { color: #1a1a1a; text-decoration: none; padding: 8px; border-radius: 4px; }
       /* Correct pattern: the default outline is replaced, not just removed.
-         Each link shows a different, strong focus style (box-shadow, outline, background). */
+         Each link shows a different, strong focus style (box-shadow, outline, background). The
+         box-shadow and background styles keep a transparent outline, which only shows in forced
+         colors mode, where box shadows and author colors are dropped (C40). */
       nav a:focus { outline: none; }
-      #link-home:focus-visible { box-shadow: 0 0 0 3px #1a5fb4; }
+      #link-home:focus-visible { box-shadow: 0 0 0 3px #1a5fb4; outline: 2px solid transparent; }
       #link-pricing:focus-visible { outline: 2px solid #1a1a1a; outline-offset: 2px; }
-      #link-contact:focus-visible { background: #1a5fb4; color: #fff; }
+      #link-contact:focus-visible { background: #1a5fb4; color: #fff; outline: 2px solid transparent; }
     </style>
   </head>
   <body>

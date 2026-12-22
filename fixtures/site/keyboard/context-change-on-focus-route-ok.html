@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dashboard: routes change only when a link is activated</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      nav ul { display: flex; gap: 8px; list-style: none; padding: 0; margin: 0 0 16px; }
+      nav a { display: inline-block; padding: 10px 12px; color: #1a1a1a; }
+      nav a[aria-current='page'] { font-weight: 700; }
+      label { display: block; font-weight: 600; }
+      input { font: inherit; padding: 8px; border: 1px solid #595959; width: 100%; box-sizing: border-box; }
+      .hint { margin: 4px 0 0; color: #3d3d3d; }
+      .hint[hidden] { display: none; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Dashboard</h1>
+      <!-- Correct pattern (SC 3.2.1): the app changes route only when a view link is activated
+           (click, Enter). Focusing the search field only keeps the focused field in the address
+           with replaceState (no new view, no new history entry), and a hint appears a moment after
+           it gets focus: changes of content, not of context. -->
+      <nav aria-label="Dashboard views">
+        <ul>
+          <li><a href="?view=overview" data-view="overview" aria-current="page">Overview</a></li>
+          <li><a href="?view=reports" data-view="reports">Reports</a></li>
+        </ul>
+      </nav>
+      <h2 id="view-title">Overview</h2>
+      <p id="view-text">Three orders shipped today.</p>
+      <div>
+        <label for="search">Search orders</label>
+        <input id="search" type="search" aria-describedby="search-hint" />
+        <p class="hint" id="search-hint" hidden>Search by order number or customer name.</p>
+      </div>
+    </main>
+    <script>
+      const views = {
+        overview: ['Overview', 'Three orders shipped today.'],
+        reports: ['Reports', 'Sales are up 4% on last month.'],
+      };
+      for (const link of document.querySelectorAll('nav a')) {
+        link.addEventListener('click', (e) => {
+          e.preventDefault();
+          const view = link.dataset.view;
+          history.pushState({ view }, '', `?view=${view}`);
+          document.getElementById('view-title').textContent = views[view][0];
+          document.getElementById('view-text').textContent = views[view][1];
+          for (const other of document.querySelectorAll('nav a')) {
+            if (other === link) other.setAttribute('aria-current', 'page');
+            else other.removeAttribute('aria-current');
+          }
+        });
+      }
+      const search = document.getElementById('search');
+      search.addEventListener('focus', () => {
+        const url = new URL(location.href);
+        url.searchParams.set('focus', 'search');
+        history.replaceState(history.state, '', url);
+        setTimeout(() => {
+          document.getElementById('search-hint').hidden = false;
+        }, 200);
+      });
+    </script>
+  </body>
+</html>

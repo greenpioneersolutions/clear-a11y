@@ -2,16 +2,19 @@ import { readFileSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import type { ArtifactSink, Page } from '@clear-a11y/browser';
 import { checkedRecords, stableHash, type Finding, type Tier } from '@clear-a11y/core';
-import { TitleRecorder, type TitleStep } from '@clear-a11y/crawler';
+import { readPageLinks, TitleRecorder, type PageLink, type TitleStep } from '@clear-a11y/crawler';
+import { checkStatusMessages } from '@clear-a11y/engine-at';
 import { parseScanResult } from '@clear-a11y/reporter';
 import {
   incompleteFamiliesField,
+  pageKey,
   scanLivePage,
   staleTitleFindings,
   titleChecksSelected,
   titleViewsOfSteps,
   viewportOf,
   type LivePageScanResult,
+  type PageLinksView,
 } from '@clear-a11y/runner';
 import {
   ATTACHMENT_CONTENT_TYPE,
@@ -22,6 +25,7 @@ import {
   type ScanPayload,
 } from './merge.js';
 import { scanConfig, type ResolvedA11yOptions } from './options.js';
+import type { A11yStatusOptions, A11yStatusResult } from './status.js';
 
 /** Options for one `a11y.scan()` call; each overrides the fixture option of the same name. */
 export interface A11yScanOptions {
@@ -49,6 +53,12 @@ export interface A11yScanResult {
 export interface A11y {
   /** Scans the page now, in its current state, and records the result for the report. */
   scan(options?: A11yScanOptions): Promise<A11yScanResult>;
+  /**
+   * Runs `action` (a click, typing, a submit handled by the page) and checks status messages
+   * around it (WCAG 4.1.3): what a screen reader would announce, and visible messages nothing
+   * announced. Findings are recorded for the report like a scan's. Only reads the page.
+   */
+  status(action: () => Promise<unknown>, options?: A11yStatusOptions): Promise<A11yStatusResult>;
   /** Every finding recorded in this test so far, deduplicated by id. */
   findings(): Finding[];
   /** Waits until automatic scans that are queued or running have finished. */
@@ -94,6 +104,26 @@ export function payloadArtifactSink(files: Record<string, string>): ArtifactSink
   };
 }
 
+/**
+ * Reads the links a page shows, once per page (`pageKey`), into `log` (2.4.2, #203 lead 2). The
+ * reporter gives each page the text of links on the other pages of the run that point at it, as
+ * evidence for its title (`incomingLinkTitlePass`). A read the test overtook (it navigated or
+ * changed route meanwhile) is dropped: those links belong to another view. Read-only.
+ */
+export async function recordPageLinks(
+  log: Map<string, PageLinksView>,
+  page: Pick<Page, 'url'>,
+  url: string,
+  isCurrent: () => boolean,
+  read: () => Promise<PageLink[]>,
+): Promise<void> {
+  const key = pageKey(url);
+  if (log.has(key)) return;
+  const links = await read().catch(() => undefined);
+  if (!links || !isCurrent() || pageKey(page.url()) !== key) return;
+  log.set(key, { url, links });
+}
+
 const scannable = (url: string) => /^(https?|file):/.test(url);
 const withoutHash = (url: string) => url.split('#')[0] ?? url;
 
@@ -114,6 +144,8 @@ export class A11ySession {
   private stopListening: () => void = () => undefined;
   /** Title steps per page the test scanned (the test's page, popups), for the 2.4.2 title checks. */
   private readonly titles = new Map<Page, TitleRecorder>();
+  /** The links of each page the test's title steps went through, by `pageKey`. */
+  private readonly links = new Map<string, PageLinksView>();
 
   constructor(
     private readonly page: Page,
@@ -135,6 +167,7 @@ export class A11ySession {
       : new Set();
     this.api = {
       scan: (o) => this.scan(o),
+      status: (action, o) => this.status(action, o),
       findings: () => [...new Map(this.payload.findings.map((f) => [f.id, f])).values()],
       settled: async () => {
         // A scan can queue behind another; wait until the queue stops growing.
@@ -166,6 +199,48 @@ export class A11ySession {
     return run;
   }
 
+  /**
+   * Status check around one action of the test (4.1.3), with engine-at's recorder: waits for
+   * scans in progress first, so nothing else changes the page while it listens.
+   */
+  async status(
+    action: () => Promise<unknown>,
+    options: A11yStatusOptions = {},
+  ): Promise<A11yStatusResult> {
+    await this.api.settled();
+    const page = options.page ?? this.page;
+    const state = options.state ?? 'default';
+    const url = page.url();
+    const viewport = await viewportOf(page);
+    const trigger = options.trigger ? await options.trigger.elementHandle() : null;
+    let check;
+    try {
+      check = await checkStatusMessages(page, { url, state, viewport }, action, {
+        trigger,
+        ...(options.action ? { kind: options.action } : {}),
+        ...(options.lateMs !== undefined ? { lateMs: options.lateMs } : {}),
+      });
+    } finally {
+      await trigger?.dispose().catch(() => undefined);
+    }
+    if (!check.leftPage) {
+      this.payload.pages.push({ url, viewport: viewport.name, states: [state] });
+      this.payload.findings.push(...check.findings);
+      this.payload.known.push(
+        ...check.findings.filter((f) => this.baseline.has(f.id)).map((f) => f.id),
+      );
+    }
+    return {
+      url,
+      state,
+      leftPage: check.leftPage,
+      announcements: check.heard,
+      unannounced: check.unannounced,
+      findings: check.findings,
+      failing: this.failing(check.findings, options.failOn ?? this.options.failOn),
+    };
+  }
+
   /** Marks findings a failing matcher reported (the test already failed on them). */
   markAsserted(findings: readonly Finding[]): void {
     for (const f of findings) this.asserted.add(f.id);
@@ -188,6 +263,7 @@ export class A11ySession {
     await this.queue;
     const steps: TitleStep[] = [...this.titles.values()].flatMap((r) => r.steps());
     if (steps.length) this.payload.titleViews = titleViewsOfSteps(steps);
+    if (this.links.size) this.payload.pageLinks = [...this.links.values()];
     if (this.payload.pages.length) {
       await this.testInfo.attach(ATTACHMENT_NAME, {
         body: JSON.stringify(this.payload),
@@ -259,8 +335,9 @@ export class A11ySession {
 
   /**
    * Records the page's title as a step of the test's flow (2.4.2), when engine-at is part of the
-   * scan. A client-side route change from the step before that kept the old title is recorded
-   * as `at/page-title-route-unchanged`, and returned. Read-only: it never changes the test's page.
+   * scan, and the first time a page is recorded, the links it shows (`recordPageLinks`). A
+   * client-side route change from the step before that kept the old title is recorded as
+   * `at/page-title-route-unchanged`, and returned. Read-only: it never changes the test's page.
    */
   private async recordTitle(
     page: Page,
@@ -275,12 +352,15 @@ export class A11ySession {
     const before = recorder.steps().at(-1);
     const viewport = await viewportOf(page).catch(() => undefined);
     if (!viewport) return [];
+    const isCurrent = () =>
+      !page.isClosed() && (navigation === undefined || navigation === this.navigations);
     const step = await recorder.record(page, {
       viewport: viewport.name,
       ...(options.state ? { state: options.state } : {}),
-      isCurrent: () =>
-        !page.isClosed() && (navigation === undefined || navigation === this.navigations),
+      isCurrent,
     });
+    if (step)
+      await recordPageLinks(this.links, page, step.url, isCurrent, () => readPageLinks(page));
     const stale = before && step ? staleTitleFindings([before, step]) : [];
     this.payload.findings.push(...stale);
     this.payload.known.push(...stale.filter((f) => this.baseline.has(f.id)).map((f) => f.id));

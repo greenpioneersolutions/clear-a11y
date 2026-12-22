@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { buildAuditReport } from './audit.js';
 import { renderAuditHtml } from './audit-html.js';
 import { sessionCalibration } from './calibration.js';
+import { reviewsScan } from './decided.js';
 import { ReviewSessionSchema, type ReviewSession } from './schema.js';
 
 /**
@@ -114,7 +115,6 @@ export async function findReportSessions(
   scan: { finishedAt: string; targets: readonly string[] },
 ): Promise<ReportSessions> {
   const out: ReportSessions = { sessions: [], unreadable: [] };
-  const targets = JSON.stringify([...scan.targets].sort());
   const seen = new Set<string>();
   for (const root of roots) {
     let entries: string[];
@@ -131,8 +131,7 @@ export async function findReportSessions(
       try {
         const { session } = await loadSession(dir);
         if (seen.has(session.id)) continue;
-        if (session.source.scannedAt !== scan.finishedAt) continue;
-        if (JSON.stringify([...session.source.targets].sort()) !== targets) continue;
+        if (!reviewsScan(session, scan)) continue;
         seen.add(session.id);
         out.sessions.push({ session, dir });
       } catch {

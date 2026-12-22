@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "at/autocomplete-conflict#1",
+      "kind": "conflicting",
       "wcag": ["1.3.5"],
       "selector": "#bill-postcode",
       "layer": "at",
@@ -13,6 +14,7 @@
     },
     {
       "id": "at/autocomplete-conflict#2",
+      "kind": "conflicting",
       "wcag": ["1.3.5"],
       "selector": "#exp-year",
       "layer": "at",

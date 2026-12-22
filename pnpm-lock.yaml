@@ -877,6 +877,9 @@ importers:
       '@clear-a11y/core':
         specifier: workspace:*
         version: link:../core
+      '@clear-a11y/engine-widgets':
+        specifier: workspace:*
+        version: link:../engines/widgets
       '@clear-a11y/knowledge':
         specifier: workspace:*
         version: link:../knowledge
@@ -929,6 +932,9 @@ importers:
       '@clear-a11y/crawler':
         specifier: workspace:*
         version: link:../crawler
+      '@clear-a11y/engine-at':
+        specifier: workspace:*
+        version: link:../engines/at
       '@clear-a11y/reporter':
         specifier: workspace:*
         version: link:../reporter
@@ -1038,6 +1044,9 @@ importers:
       '@clear-a11y/core':
         specifier: workspace:*
         version: link:../core
+      '@clear-a11y/crawler':
+        specifier: workspace:*
+        version: link:../crawler
       '@clear-a11y/engine-states':
         specifier: workspace:*
         version: link:../engines/states

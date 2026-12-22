@@ -83,6 +83,52 @@ describe('engine-at (integration, reading)', () => {
       });
     });
 
+    it("records each item's box and takes a crop around them, for the report's numbers (#199)", async () => {
+      const cases: Array<[string, string, string]> = [
+        ['at/reading-order.html', 'at/reading-order', 'spokenOrder'],
+        ['at/reading-order-float-columns.html', 'at/reading-order', 'spokenOrder'],
+        ['at/announcement-order.html', 'at/announcement-order', 'spokenParts'],
+        ['at/layout-table-reading-order.html', 'at/layout-table-reading-order', 'linearReading'],
+      ];
+      for (const [page, ruleId, order] of cases) {
+        const f = (await scan(page)).find((x) => x.ruleId === ruleId);
+        const data = f?.evidence.data ?? {};
+        const boxes = data['itemBoxes'] as Array<{
+          x: number;
+          y: number;
+          width: number;
+          height: number;
+        }>;
+        const read = data[order] as string[];
+        expect(boxes, page).toHaveLength(Math.min(read.length, 30));
+        for (const b of boxes) {
+          expect(b.width, page).toBeGreaterThan(0);
+          expect(b.height, page).toBeGreaterThan(0);
+        }
+        expect(f?.evidence.screenshot, page).toMatch(/^memory:/);
+        const clip = data['screenshotClip'] as {
+          x: number;
+          y: number;
+          width: number;
+          height: number;
+        };
+        // The crop holds every box.
+        for (const b of boxes) {
+          expect(b.x, page).toBeGreaterThanOrEqual(clip.x);
+          expect(b.y, page).toBeGreaterThanOrEqual(clip.y);
+          expect(b.x + b.width, page).toBeLessThanOrEqual(clip.x + clip.width);
+          expect(b.y + b.height, page).toBeLessThanOrEqual(clip.y + clip.height);
+        }
+      }
+      // Off with screenshots.
+      const off = (
+        await scan('at/reading-order.html', { config: { output: { screenshots: false } } })
+      ).find((x) => x.ruleId === 'at/reading-order');
+      expect(off?.evidence.screenshot).toBeUndefined();
+      expect(off?.evidence.data?.['screenshotClip']).toBeUndefined();
+      expect(off?.evidence.data?.['itemBoxes']).toBeDefined();
+    });
+
     it('can be turned off', async () => {
       expect(
         await virtual('at/heading-outline.html', {
@@ -98,6 +144,21 @@ describe('engine-at (integration, reading)', () => {
         </head><body><nav></nav><nav></nav><main><h1>Shop</h1></main></body></html>`);
       const findings = await createAtEngine().run(fx.ctx);
       expect(findings.map((f) => f.ruleId)).toContain('at/landmark-navigation');
+    });
+
+    it("doesn't read a <button>'s value, as real screen readers don't", async () => {
+      const fx = await harness.open('blank.html');
+      await fx.page.setContent(`<!doctype html><html lang="en"><head><title>Store</title></head>
+        <body><main><h1>Choose your store</h1><form method="dialog">
+        <button type="submit" value="use">Use this store</button>
+        <button type="submit" value="cancel">Cancel</button></form></main></body></html>`);
+      const reading = await readWithVirtualScreenReader(fx.page, { maxStops: 200 });
+      const cancel = reading.items.find((i) => i.phrase.startsWith('button, Cancel'));
+      expect(cancel).toBeDefined();
+      expect(cancel?.phrase).not.toMatch(/, cancel\b/);
+      expect(reading.items.some((i) => 'buttonValue' in i)).toBe(false);
+      const findings = await createAtEngine().run(fx.ctx);
+      expect(findings.filter((f) => f.ruleId === 'at/announcement-redundant')).toEqual([]);
     });
 
     // #88: the reader's cursor stops moving on a page with nothing to read, and wraps inside
@@ -389,6 +450,71 @@ describe('engine-at (integration, reading)', () => {
       const ok = await scan('at/reading-order-float-columns-ok.html');
       expect(ok.filter((f) => f.ruleId === 'at/reading-order')).toEqual([]);
     });
+
+    it('asks about text drawn inside a box it is read away from, and says likely for a field hint (#199)', async () => {
+      const findings = await scan('at/content-out-of-container.html');
+      expect(
+        findings
+          .filter((f) => f.ruleId === 'at/content-out-of-container')
+          .map((f) => f.target.selector)
+          .sort(),
+      ).toEqual(['#badge-sold-out', '#postcode-hint']);
+      const badge = expectFinding(findings, {
+        ruleId: 'at/content-out-of-container',
+        selector: '#badge-sold-out',
+      });
+      expect(badge.tier).toBe('needs-review');
+      expect(badge.wcag).toEqual(['1.3.2']);
+      expect(badge.question).toMatch(/\?$/);
+      expect(badge.evidence.data).toMatchObject({
+        text: 'Sold out',
+        movedBy: 'position: absolute',
+        shownIn: '#card-summit',
+        readWhere: 'after',
+      });
+      const hint = expectFinding(findings, {
+        ruleId: 'at/content-out-of-container',
+        selector: '#postcode-hint',
+      });
+      expect(hint.tier).toBe('likely');
+      expect(hint.evidence.data).toMatchObject({
+        text: 'For example, SW1A 1AA',
+        relation: 'description',
+      });
+      expect(await scan('at/content-out-of-container-ok.html')).toEqual([]);
+    });
+
+    it('asks about right-to-left text the page lays out in another order than it is written (H34, H56, #199)', async () => {
+      const findings = await scan('at/mixed-direction-text.html');
+      expect(
+        findings
+          .filter((f) => f.ruleId === 'at/mixed-direction-text')
+          .map((f) => f.target.selector)
+          .sort(),
+      ).toEqual(['#title-ar', '#title-he']);
+      const he = expectFinding(findings, {
+        ruleId: 'at/mixed-direction-text',
+        selector: '#title-he',
+      });
+      expect(he.tier).toBe('needs-review');
+      expect(he.question).toMatch(/\?$/);
+      expect(he.evidence.data).toMatchObject({
+        read: 'פעילות הבינאום, W3C',
+        shownRightToLeft: [', W3C', 'פעילות הבינאום'],
+        writtenRightToLeft: ['פעילות הבינאום,', 'W3C'],
+        moves: 'latin',
+        lang: 'he',
+      });
+      const ar = expectFinding(findings, {
+        ruleId: 'at/mixed-direction-text',
+        selector: '#title-ar',
+      });
+      expect(ar.evidence.data).toMatchObject({
+        shownRightToLeft: ['!', 'مفتاح معايير الويب'],
+        moves: 'punctuation',
+      });
+      expect(await scan('at/mixed-direction-text-ok.html')).toEqual([]);
+    });
   });
 
   describe('content language', () => {
@@ -480,6 +606,22 @@ describe('engine-at (integration, reading)', () => {
       );
       expect(sources).toEqual(expect.arrayContaining(['content-language', 'og:locale']));
       expect(await scan('at/page-language-claims-ok.html')).toEqual([]);
+    });
+
+    it('asks when the Content-Language header names another language and the text is too short', async () => {
+      const f = expectFinding(await scan('at/page-language-header.html'), {
+        ruleId: 'at/page-language-mismatch',
+        selector: 'html',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.evidence.data).toMatchObject({
+        basis: 'claims',
+        declared: 'en',
+        claimed: 'fr',
+        contentLanguageHeader: 'fr',
+      });
+      expect(f.evidence.data?.['claims']).toEqual([{ source: 'http-header', value: 'fr' }]);
+      expect(await scan('at/page-language-header-ok.html')).toEqual([]);
     });
 
     it('presses a language switcher that rewrites the page and leaves lang alone', async () => {
@@ -591,6 +733,14 @@ describe('engine-at (integration, reading)', () => {
       ]);
       expect(await labels('at/label-purpose-mismatch-ok.html')).toEqual([]);
     });
+
+    // Part of #208: Arabic, Hebrew and Dutch labels that name the purpose in their own language.
+    it.each(['at/label-purpose-languages-ok.html', 'keyboard/focus-order-rtl-ok.html'])(
+      'reads labels in the language of their form on %s',
+      async (page) => {
+        expect(await labels(page)).toEqual([]);
+      },
+    );
 
     it('asks one outline question for repeated and numbered headings', async () => {
       const outline = async (page: string) =>

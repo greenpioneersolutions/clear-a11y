@@ -1,0 +1,6 @@
+{
+  "page": "states/required-color-only-de-ok.html",
+  "title": "Registrieren: Pflichtfelder rot und in Worten markiert",
+  "correctPattern": true,
+  "issues": []
+}

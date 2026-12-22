@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail Shop: new this season</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      button { font: inherit; }
+      img, video { max-width: 100%; height: auto; }
+      figure { margin: 16px 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      header { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 8px 0; }
+      nav ul { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0; padding: 0; }
+      .tab { display: inline-block; padding: 4px 16px; border-radius: 4px; background: #1a4f8b; color: #fff; font-weight: bold; }
+      .heading-art { font-family: Georgia, serif; font-style: italic; color: #7a1f1f; font-size: 1.75rem; }
+      .gift { display: inline-flex; gap: 8px; align-items: center; padding: 8px 16px; border: 0; border-radius: 6px; background: #2f4a1f; color: #fff; font-weight: bold; cursor: pointer; }
+      .strip { max-width: 600px; margin: 16px 0; padding: 8px 24px; background: #1a4f8b; color: #fff; font-size: 1.25rem; }
+      .banner { max-width: 600px; padding: 24px; background: #f3e9d2; font-size: 1.5rem; font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Correct pattern: the logo is an image of the brand name, linked home. Logos are allowed. -->
+      <a href="/"><img src="/_assets/trail-shop-logo.svg" alt="Trail Shop home" width="120" height="32" /></a>
+      <!-- Correct pattern: navigation is real text, styled as tabs. -->
+      <nav aria-label="Shop">
+        <ul>
+          <li><a class="tab" href="/jackets">Jackets</a></li>
+          <li><a class="tab" href="/boots">Boots</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>New this season</h1>
+      <!-- Correct pattern (1.4.5): every word is real text styled with CSS (C22). Pictures are
+           a photo, an icon beside text and a chart in a figure. -->
+      <h2 class="heading-art">New arrivals</h2>
+      <p>Waxed jackets, lined boots and lighter tents for the spring.</p>
+      <button type="button" class="gift">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">
+          <path d="M4 10h16v10H4zM2 6h20v4H2zM12 6v14" fill="none" stroke="currentColor" stroke-width="2" />
+        </svg>
+        Buy a gift card
+      </button>
+      <p class="strip">Free delivery on orders over £50</p>
+      <p class="banner">Return any item within 60 days for a full refund.</p>
+      <img src="../_assets/image-set/jacket-front.svg" alt="Green rain jacket with a hood, front view" width="240" height="240" />
+      <figure>
+        <img src="../_assets/image-set/sales-chart.svg" alt="Bar chart: orders rose every quarter, from 50 to 80, 120 and 160" width="200" height="112" />
+        <figcaption>Orders per quarter in 2026</figcaption>
+      </figure>
+    </main>
+  </body>
+</html>

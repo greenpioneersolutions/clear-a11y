@@ -1,13 +1,13 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-20T22:09:18.045Z",
+  "generatedAt": "2026-12-21T16:34:28.770Z",
   "overall": {
-    "generatedAt": "2026-12-20T22:09:18.045Z",
+    "generatedAt": "2026-12-21T16:34:28.770Z",
     "pages": 691,
     "correctPatternPages": 337,
     "expectedIssues": 426,
-    "matchedIssues": 351,
-    "recall": 0.824,
+    "matchedIssues": 370,
+    "recall": 0.869,
     "violation": {
       "total": 447,
       "truePositive": 447,
@@ -15,18 +15,785 @@
       "precision": 1
     },
     "findings": {
-      "total": 808,
+      "total": 708,
       "byTier": {
         "violation": 447,
-        "likely": 141,
-        "needs-review": 220
+        "likely": 82,
+        "needs-review": 179
+      }
+    },
+    "precisionByTier": {
+      "violation": {
+        "total": 447,
+        "matched": 447,
+        "unmatched": 0,
+        "onCorrectPatternPages": 0,
+        "precision": 1
+      },
+      "likely": {
+        "total": 82,
+        "matched": 64,
+        "unmatched": 11,
+        "onCorrectPatternPages": 7,
+        "precision": 0.78
+      },
+      "needs-review": {
+        "total": 179,
+        "matched": 143,
+        "unmatched": 10,
+        "onCorrectPatternPages": 26,
+        "precision": 0.799
+      }
+    },
+    "precisionBySc": {
+      "1.1.1": {
+        "violation": {
+          "total": 143,
+          "matched": 143,
+          "precision": 1
+        },
+        "likely": {
+          "total": 2,
+          "matched": 2,
+          "precision": 1
+        },
+        "needs-review": {
+          "total": 7,
+          "matched": 7,
+          "precision": 1
+        }
+      },
+      "1.2.1": {
+        "needs-review": {
+          "total": 21,
+          "matched": 10,
+          "precision": 0.476
+        }
+      },
+      "1.2.2": {
+        "likely": {
+          "total": 3,
+          "matched": 2,
+          "precision": 0.667
+        },
+        "needs-review": {
+          "total": 5,
+          "matched": 4,
+          "precision": 0.8
+        }
+      },
+      "1.2.3": {
+        "needs-review": {
+          "total": 13,
+          "matched": 6,
+          "precision": 0.462
+        }
+      },
+      "1.2.4": {
+        "likely": {
+          "total": 3,
+          "matched": 2,
+          "precision": 0.667
+        },
+        "needs-review": {
+          "total": 1,
+          "matched": 1,
+          "precision": 1
+        }
+      },
+      "1.2.5": {
+        "needs-review": {
+          "total": 14,
+          "matched": 7,
+          "precision": 0.5
+        }
+      },
+      "1.3.1": {
+        "violation": {
+          "total": 35,
+          "matched": 35,
+          "precision": 1
+        },
+        "likely": {
+          "total": 18,
+          "matched": 17,
+          "precision": 0.944
+        },
+        "needs-review": {
+          "total": 23,
+          "matched": 21,
+          "precision": 0.913
+        }
+      },
+      "1.3.2": {
+        "needs-review": {
+          "total": 5,
+          "matched": 5,
+          "precision": 1
+        }
+      },
+      "1.3.3": {
+        "needs-review": {
+          "total": 1,
+          "matched": 1,
+          "precision": 1
+        }
+      },
+      "1.3.4": {
+        "likely": {
+          "total": 4,
+          "matched": 4,
+          "precision": 1
+        }
+      },
+      "1.3.5": {
+        "violation": {
+          "total": 10,
+          "matched": 10,
+          "precision": 1
+        },
+        "likely": {
+          "total": 3,
+          "matched": 0,
+          "precision": 0
+        }
+      },
+      "1.4.1": {
+        "likely": {
+          "total": 4,
+          "matched": 2,
+          "precision": 0.5
+        },
+        "needs-review": {
+          "total": 9,
+          "matched": 9,
+          "precision": 1
+        }
+      },
+      "1.4.2": {
+        "likely": {
+          "total": 3,
+          "matched": 2,
+          "precision": 0.667
+        },
+        "needs-review": {
+          "total": 3,
+          "matched": 2,
+          "precision": 0.667
+        }
+      },
+      "1.4.3": {
+        "violation": {
+          "total": 25,
+          "matched": 25,
+          "precision": 1
+        },
+        "needs-review": {
+          "total": 5,
+          "matched": 3,
+          "precision": 0.6
+        }
+      },
+      "1.4.4": {
+        "violation": {
+          "total": 11,
+          "matched": 11,
+          "precision": 1
+        },
+        "likely": {
+          "total": 3,
+          "matched": 3,
+          "precision": 1
+        }
+      },
+      "1.4.5": {
+        "needs-review": {
+          "total": 24,
+          "matched": 23,
+          "precision": 0.958
+        }
+      },
+      "1.4.10": {
+        "violation": {
+          "total": 4,
+          "matched": 4,
+          "precision": 1
+        },
+        "needs-review": {
+          "total": 2,
+          "matched": 1,
+          "precision": 0.5
+        }
+      },
+      "1.4.11": {
+        "likely": {
+          "total": 2,
+          "matched": 0,
+          "precision": 0
+        }
+      },
+      "1.4.12": {
+        "violation": {
+          "total": 14,
+          "matched": 14,
+          "precision": 1
+        }
+      },
+      "1.4.13": {
+        "violation": {
+          "total": 1,
+          "matched": 1,
+          "precision": 1
+        },
+        "likely": {
+          "total": 2,
+          "matched": 1,
+          "precision": 0.5
+        }
+      },
+      "2.1.1": {
+        "violation": {
+          "total": 23,
+          "matched": 23,
+          "precision": 1
+        },
+        "likely": {
+          "total": 8,
+          "matched": 7,
+          "precision": 0.875
+        },
+        "needs-review": {
+          "total": 6,
+          "matched": 6,
+          "precision": 1
+        }
+      },
+      "2.1.2": {
+        "violation": {
+          "total": 6,
+          "matched": 6,
+          "precision": 1
+        },
+        "needs-review": {
+          "total": 1,
+          "matched": 0,
+          "precision": 0
+        }
+      },
+      "2.1.3": {
+        "needs-review": {
+          "total": 2,
+          "matched": 2,
+          "precision": 1
+        }
+      },
+      "2.1.4": {
+        "needs-review": {
+          "total": 2,
+          "matched": 2,
+          "precision": 1
+        }
+      },
+      "2.2.1": {
+        "violation": {
+          "total": 4,
+          "matched": 4,
+          "precision": 1
+        },
+        "likely": {
+          "total": 1,
+          "matched": 1,
+          "precision": 1
+        }
+      },
+      "2.2.2": {
+        "violation": {
+          "total": 2,
+          "matched": 2,
+          "precision": 1
+        },
+        "likely": {
+          "total": 7,
+          "matched": 2,
+          "precision": 0.286
+        }
+      },
+      "2.4.1": {
+        "needs-review": {
+          "total": 5,
+          "matched": 5,
+          "precision": 1
+        }
+      },
+      "2.4.2": {
+        "violation": {
+          "total": 8,
+          "matched": 8,
+          "precision": 1
+        },
+        "likely": {
+          "total": 1,
+          "matched": 1,
+          "precision": 1
+        },
+        "needs-review": {
+          "total": 2,
+          "matched": 2,
+          "precision": 1
+        }
+      },
+      "2.4.3": {
+        "likely": {
+          "total": 2,
+          "matched": 1,
+          "precision": 0.5
+        },
+        "needs-review": {
+          "total": 11,
+          "matched": 7,
+          "precision": 0.636
+        }
+      },
+      "2.4.4": {
+        "violation": {
+          "total": 32,
+          "matched": 32,
+          "precision": 1
+        },
+        "likely": {
+          "total": 3,
+          "matched": 3,
+          "precision": 1
+        },
+        "needs-review": {
+          "total": 12,
+          "matched": 11,
+          "precision": 0.917
+        }
+      },
+      "2.4.6": {
+        "likely": {
+          "total": 2,
+          "matched": 1,
+          "precision": 0.5
+        },
+        "needs-review": {
+          "total": 7,
+          "matched": 7,
+          "precision": 1
+        }
+      },
+      "2.4.7": {
+        "violation": {
+          "total": 24,
+          "matched": 24,
+          "precision": 1
+        },
+        "needs-review": {
+          "total": 3,
+          "matched": 1,
+          "precision": 0.333
+        }
+      },
+      "2.5.3": {
+        "violation": {
+          "total": 16,
+          "matched": 16,
+          "precision": 1
+        }
+      },
+      "2.5.4": {
+        "needs-review": {
+          "total": 9,
+          "matched": 2,
+          "precision": 0.222
+        }
+      },
+      "2.5.8": {
+        "violation": {
+          "total": 26,
+          "matched": 26,
+          "precision": 1
+        }
+      },
+      "3.1.1": {
+        "violation": {
+          "total": 16,
+          "matched": 16,
+          "precision": 1
+        },
+        "likely": {
+          "total": 2,
+          "matched": 2,
+          "precision": 1
+        },
+        "needs-review": {
+          "total": 2,
+          "matched": 2,
+          "precision": 1
+        }
+      },
+      "3.1.2": {
+        "violation": {
+          "total": 10,
+          "matched": 10,
+          "precision": 1
+        },
+        "likely": {
+          "total": 1,
+          "matched": 1,
+          "precision": 1
+        },
+        "needs-review": {
+          "total": 8,
+          "matched": 8,
+          "precision": 1
+        }
+      },
+      "3.2.1": {
+        "violation": {
+          "total": 22,
+          "matched": 22,
+          "precision": 1
+        }
+      },
+      "3.2.2": {
+        "likely": {
+          "total": 5,
+          "matched": 5,
+          "precision": 1
+        }
+      },
+      "3.3.1": {
+        "likely": {
+          "total": 4,
+          "matched": 2,
+          "precision": 0.5
+        }
+      },
+      "3.3.2": {
+        "likely": {
+          "total": 8,
+          "matched": 8,
+          "precision": 1
+        }
+      },
+      "4.1.2": {
+        "violation": {
+          "total": 100,
+          "matched": 100,
+          "precision": 1
+        },
+        "likely": {
+          "total": 11,
+          "matched": 11,
+          "precision": 1
+        },
+        "needs-review": {
+          "total": 7,
+          "matched": 5,
+          "precision": 0.714
+        }
+      }
+    },
+    "questionsPerPage": {
+      "pages": 691,
+      "pagesWithQuestions": 260,
+      "questions": 427,
+      "mean": 0.618,
+      "max": 15,
+      "maxPage": "w3c-bad/WAI/demos/bad/before/home.html"
+    },
+    "instanceRecall": {
+      "expected": 0,
+      "matched": 0,
+      "recall": null,
+      "pageLevel": 426
+    },
+    "issueTypeRecall": {
+      "expected": 426,
+      "matched": 370,
+      "recall": 0.869
+    },
+    "byGroup": {
+      "objective": {
+        "pages": 411,
+        "correctPatternPages": 219,
+        "expectedIssues": 192,
+        "matchedIssues": 192,
+        "recall": 1,
+        "violation": {
+          "total": 192,
+          "truePositive": 192,
+          "falsePositive": 0,
+          "precision": 1
+        },
+        "precisionByTier": {
+          "violation": {
+            "total": 192,
+            "matched": 192,
+            "unmatched": 0,
+            "onCorrectPatternPages": 0,
+            "precision": 1
+          },
+          "likely": {
+            "total": 14,
+            "matched": 9,
+            "unmatched": 0,
+            "onCorrectPatternPages": 5,
+            "precision": 0.643
+          },
+          "needs-review": {
+            "total": 29,
+            "matched": 18,
+            "unmatched": 0,
+            "onCorrectPatternPages": 11,
+            "precision": 0.621
+          }
+        },
+        "correctPatternNoise": 16,
+        "correctPatternPagesWithNoise": 16,
+        "matchedByTier": {
+          "violation": 175,
+          "likely": 8,
+          "needs-review": 9
+        },
+        "recallWithoutNeedsReview": 0.953,
+        "bySc": {
+          "1.1.1": {
+            "expected": 18,
+            "matched": 18,
+            "recall": 1
+          },
+          "1.3.1": {
+            "expected": 21,
+            "matched": 21,
+            "recall": 1
+          },
+          "1.3.4": {
+            "expected": 4,
+            "matched": 4,
+            "recall": 1
+          },
+          "1.3.5": {
+            "expected": 10,
+            "matched": 10,
+            "recall": 1
+          },
+          "1.4.3": {
+            "expected": 11,
+            "matched": 11,
+            "recall": 1
+          },
+          "1.4.4": {
+            "expected": 12,
+            "matched": 12,
+            "recall": 1
+          },
+          "1.4.12": {
+            "expected": 14,
+            "matched": 14,
+            "recall": 1
+          },
+          "2.1.1": {
+            "expected": 3,
+            "matched": 3,
+            "recall": 1
+          },
+          "2.1.2": {
+            "expected": 5,
+            "matched": 5,
+            "recall": 1
+          },
+          "2.1.4": {
+            "expected": 2,
+            "matched": 2,
+            "recall": 1
+          },
+          "2.2.1": {
+            "expected": 4,
+            "matched": 4,
+            "recall": 1
+          },
+          "2.2.2": {
+            "expected": 1,
+            "matched": 1,
+            "recall": 1
+          },
+          "2.4.2": {
+            "expected": 6,
+            "matched": 6,
+            "recall": 1
+          },
+          "2.4.4": {
+            "expected": 11,
+            "matched": 11,
+            "recall": 1
+          },
+          "2.4.7": {
+            "expected": 1,
+            "matched": 1,
+            "recall": 1
+          },
+          "2.5.3": {
+            "expected": 16,
+            "matched": 16,
+            "recall": 1
+          },
+          "2.5.4": {
+            "expected": 2,
+            "matched": 2,
+            "recall": 1
+          },
+          "3.1.1": {
+            "expected": 8,
+            "matched": 8,
+            "recall": 1
+          },
+          "3.1.2": {
+            "expected": 9,
+            "matched": 9,
+            "recall": 1
+          },
+          "4.1.2": {
+            "expected": 48,
+            "matched": 48,
+            "recall": 1
+          }
+        }
+      },
+      "subjective": {
+        "pages": 194,
+        "correctPatternPages": 114,
+        "expectedIssues": 80,
+        "matchedIssues": 47,
+        "recall": 0.588,
+        "violation": {
+          "total": 1,
+          "truePositive": 1,
+          "falsePositive": 0,
+          "precision": 1
+        },
+        "precisionByTier": {
+          "violation": {
+            "total": 1,
+            "matched": 1,
+            "unmatched": 0,
+            "onCorrectPatternPages": 0,
+            "precision": 1
+          },
+          "likely": {
+            "total": 15,
+            "matched": 13,
+            "unmatched": 0,
+            "onCorrectPatternPages": 2,
+            "precision": 0.867
+          },
+          "needs-review": {
+            "total": 58,
+            "matched": 43,
+            "unmatched": 0,
+            "onCorrectPatternPages": 15,
+            "precision": 0.741
+          }
+        },
+        "correctPatternNoise": 17,
+        "correctPatternPagesWithNoise": 15,
+        "matchedByTier": {
+          "violation": 1,
+          "likely": 12,
+          "needs-review": 34
+        },
+        "recallWithoutNeedsReview": 0.163,
+        "bySc": {
+          "1.1.1": {
+            "expected": 8,
+            "matched": 4,
+            "recall": 0.5
+          },
+          "1.2.1": {
+            "expected": 6,
+            "matched": 4,
+            "recall": 0.667
+          },
+          "1.2.2": {
+            "expected": 2,
+            "matched": 2,
+            "recall": 1
+          },
+          "1.2.3": {
+            "expected": 4,
+            "matched": 2,
+            "recall": 0.5
+          },
+          "1.2.5": {
+            "expected": 3,
+            "matched": 2,
+            "recall": 0.667
+          },
+          "1.3.3": {
+            "expected": 4,
+            "matched": 0,
+            "recall": 0
+          },
+          "1.4.2": {
+            "expected": 2,
+            "matched": 2,
+            "recall": 1
+          },
+          "1.4.5": {
+            "expected": 5,
+            "matched": 5,
+            "recall": 1
+          },
+          "2.4.1": {
+            "expected": 1,
+            "matched": 1,
+            "recall": 1
+          },
+          "2.4.2": {
+            "expected": 3,
+            "matched": 2,
+            "recall": 0.667
+          },
+          "2.4.4": {
+            "expected": 14,
+            "matched": 7,
+            "recall": 0.5
+          },
+          "2.4.6": {
+            "expected": 10,
+            "matched": 5,
+            "recall": 0.5
+          },
+          "3.1.1": {
+            "expected": 5,
+            "matched": 3,
+            "recall": 0.6
+          },
+          "3.1.2": {
+            "expected": 4,
+            "matched": 4,
+            "recall": 1
+          },
+          "3.3.1": {
+            "expected": 5,
+            "matched": 0,
+            "recall": 0
+          },
+          "4.1.2": {
+            "expected": 4,
+            "matched": 4,
+            "recall": 1
+          }
+        }
       }
     },
     "bySc": {
       "1.1.1": {
         "expected": 41,
-        "matched": 27,
-        "recall": 0.659
+        "matched": 33,
+        "recall": 0.805
       },
       "1.2.1": {
         "expected": 8,
@@ -55,8 +822,8 @@
       },
       "1.3.2": {
         "expected": 5,
-        "matched": 3,
-        "recall": 0.6
+        "matched": 5,
+        "recall": 1
       },
       "1.3.3": {
         "expected": 5,
@@ -95,8 +862,8 @@
       },
       "1.4.5": {
         "expected": 9,
-        "matched": 0,
-        "recall": 0
+        "matched": 9,
+        "recall": 1
       },
       "1.4.10": {
         "expected": 1,
@@ -150,8 +917,8 @@
       },
       "2.4.3": {
         "expected": 4,
-        "matched": 3,
-        "recall": 0.75
+        "matched": 4,
+        "recall": 1
       },
       "2.4.4": {
         "expected": 34,
@@ -225,25 +992,25 @@
       },
       "4.1.2": {
         "expected": 71,
-        "matched": 69,
-        "recall": 0.972
+        "matched": 71,
+        "recall": 1
       }
     },
     "byLayer": {
       "ai": {
         "expected": 69,
-        "matched": 38,
-        "recall": 0.551
+        "matched": 47,
+        "recall": 0.681
       },
       "at": {
         "expected": 141,
-        "matched": 132,
-        "recall": 0.936
+        "matched": 135,
+        "recall": 0.957
       },
       "keyboard": {
         "expected": 39,
-        "matched": 38,
-        "recall": 0.974
+        "matched": 39,
+        "recall": 1
       },
       "persona": {
         "expected": 4,
@@ -257,8 +1024,8 @@
       },
       "static": {
         "expected": 90,
-        "matched": 68,
-        "recall": 0.756
+        "matched": 74,
+        "recall": 0.822
       },
       "visual": {
         "expected": 56,
@@ -272,10 +1039,10 @@
       }
     },
     "foundBy": {
-      "at": 82,
-      "keyboard": 34,
+      "at": 100,
+      "keyboard": 35,
       "states": 7,
-      "static": 224,
+      "static": 225,
       "visual": 23,
       "voice": 1,
       "widgets": 2
@@ -303,6 +1070,66 @@
         "description": "Scrollable content can be reached with sequential focus navigation: Failed Example 2",
         "rules": [
           "static/scrollable-region-focusable"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/45041ac39ebf8f9d8ff642ea0bb56e947f0ac76e.html",
+        "id": "act-rules/0va7u6/failed-example-2",
+        "wcag": [
+          "1.4.5"
+        ],
+        "layer": "ai",
+        "description": "HTML images contain no text: Failed Example 2",
+        "rules": [
+          "at/image-of-text"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/6a7f199a37309ccab08941b0bc64e182770c29ac.html",
+        "id": "act-rules/0va7u6/failed-example-5",
+        "wcag": [
+          "1.4.5"
+        ],
+        "layer": "ai",
+        "description": "HTML images contain no text: Failed Example 5",
+        "rules": [
+          "at/image-of-text"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/80ff3d6a9f2de0b2b9f179a13d91d47ce8c9ab26.html",
+        "id": "act-rules/0va7u6/failed-example-1",
+        "wcag": [
+          "1.4.5"
+        ],
+        "layer": "ai",
+        "description": "HTML images contain no text: Failed Example 1",
+        "rules": [
+          "at/image-of-text"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/bf023941401d04f61ce739ee10fcc15f87d298a7.html",
+        "id": "act-rules/0va7u6/failed-example-3",
+        "wcag": [
+          "1.4.5"
+        ],
+        "layer": "ai",
+        "description": "HTML images contain no text: Failed Example 3",
+        "rules": [
+          "at/image-of-text"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/e1d4ed7556dabfcfde47aaf4cd0861e0fdf585d9.html",
+        "id": "act-rules/0va7u6/failed-example-4",
+        "wcag": [
+          "1.4.5"
+        ],
+        "layer": "ai",
+        "description": "HTML images contain no text: Failed Example 4",
+        "rules": [
+          "at/image-of-text"
         ]
       },
       {
@@ -1293,6 +2120,7 @@
         "layer": "static",
         "description": "SVG element with explicit role has non-empty accessible name: Failed Example 3",
         "rules": [
+          "at/svg-no-name",
           "static/svg-img-alt"
         ]
       },
@@ -2799,6 +3627,42 @@
         ]
       },
       {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/0d0061ffdf406f0d9b21aaa00f5d557e4137e0b2.html",
+        "id": "act-rules/e88epe/failed-example-4",
+        "wcag": [
+          "1.1.1"
+        ],
+        "layer": "static",
+        "description": "Image not in the accessibility tree is decorative: Failed Example 4",
+        "rules": [
+          "at/svg-no-name"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/5d0c52f3b06b60f712efaa08eb6947f18494c241.html",
+        "id": "act-rules/e88epe/failed-example-2",
+        "wcag": [
+          "1.1.1"
+        ],
+        "layer": "static",
+        "description": "Image not in the accessibility tree is decorative: Failed Example 2",
+        "rules": [
+          "at/image-hidden-informative"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/6d108d00cc7a54f66547f02d7e7606342b11f801.html",
+        "id": "act-rules/e88epe/failed-example-5",
+        "wcag": [
+          "1.1.1"
+        ],
+        "layer": "static",
+        "description": "Image not in the accessibility tree is decorative: Failed Example 5",
+        "rules": [
+          "at/canvas-no-alternative"
+        ]
+      },
+      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/9ff50232e74195770418bcfb23c1508dfcef639a.html",
         "id": "act-rules/e88epe/failed-example-3",
         "wcag": [
@@ -2807,7 +3671,7 @@
         "layer": "static",
         "description": "Image not in the accessibility tree is decorative: Failed Example 3",
         "rules": [
-          "at/alt-text-suspicious"
+          "at/image-hidden-informative"
         ]
       },
       {
@@ -3225,6 +4089,19 @@
         ]
       },
       {
+        "page": "alphagov/tests/buttons-uninformative-alt-attribute-value-on-image-button.html",
+        "id": "alphagov/buttons-uninformative-alt-attribute-value-on-image-button",
+        "wcag": [
+          "1.1.1",
+          "4.1.2"
+        ],
+        "layer": "static",
+        "description": "Buttons: Uninformative alt attribute value on image button",
+        "rules": [
+          "at/alt-text-suspicious"
+        ]
+      },
+      {
         "page": "alphagov/tests/colour-and-contrast-colour-alone-is-used-to-convey-content.html",
         "id": "alphagov/colour-and-contrast-colour-alone-is-used-to-convey-content",
         "wcag": [
@@ -3538,6 +4415,18 @@
         ]
       },
       {
+        "page": "alphagov/tests/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe.html",
+        "id": "alphagov/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe",
+        "wcag": [
+          "4.1.2"
+        ],
+        "layer": "at",
+        "description": "Frames: iframe title attribute does not describe the content or purpose of the iframe",
+        "rules": [
+          "static/frame-name-mismatch"
+        ]
+      },
+      {
         "page": "alphagov/tests/headings-empty-heading.html",
         "id": "alphagov/headings-empty-heading",
         "wcag": [
@@ -3575,6 +4464,18 @@
         ]
       },
       {
+        "page": "alphagov/tests/images-background-image-that-conveys-information-does-not-have-a-text-alternative.html",
+        "id": "alphagov/images-background-image-that-conveys-information-does-not-have-a-text-alternative",
+        "wcag": [
+          "1.1.1"
+        ],
+        "layer": "static",
+        "description": "Images: Background image that conveys information does not have a text alternative",
+        "rules": [
+          "at/background-image-content"
+        ]
+      },
+      {
         "page": "alphagov/tests/images-image-alt-attribute-contains-image-file-name.html",
         "id": "alphagov/images-image-alt-attribute-contains-image-file-name",
         "wcag": [
@@ -3584,6 +4485,18 @@
         "description": "Images: Image alt attribute contains image file name",
         "rules": [
           "at/alt-text-suspicious"
+        ]
+      },
+      {
+        "page": "alphagov/tests/images-image-has-empty-alt-and-non-empty-title.html",
+        "id": "alphagov/images-image-has-empty-alt-and-non-empty-title",
+        "wcag": [
+          "1.1.1"
+        ],
+        "layer": "static",
+        "description": "Images: Image has empty alt and non-empty title",
+        "rules": [
+          "at/image-hidden-informative"
         ]
       },
       {
@@ -4013,6 +4926,7 @@
         "layer": "at",
         "description": "1.3.1 Info and Relationships: Failure F2 - Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text; Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable",
         "rules": [
+          "at/fake-heading",
           "at/placeholder-only-label"
         ]
       },
@@ -4054,6 +4968,18 @@
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/home.html",
+        "id": "w3c-bad/before-home/1.4.5",
+        "wcag": [
+          "1.4.5"
+        ],
+        "layer": "ai",
+        "description": "1.4.5 Images of Text: fail",
+        "rules": [
+          "at/image-of-text"
+        ]
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/home.html",
         "id": "w3c-bad/before-home/2.1.1",
         "wcag": [
           "2.1.1"
@@ -4061,7 +4987,8 @@
         "layer": "keyboard",
         "description": "2.1.1 Keyboard: Failure F54 - Failure of Success Criterion 2.1.1 due to using only pointing-device-specific event handlers (including gesture) for a function; Failure F55 - Failure of Success Criteria 2.1.1, 2.4.7, and 3.2.1 due to using script to remove focus when focus is received",
         "rules": [
-          "keyboard/focus-removed"
+          "keyboard/focus-removed",
+          "keyboard/title-only-content"
         ]
       },
       {
@@ -4184,6 +5111,7 @@
         "layer": "at",
         "description": "1.3.1 Info and Relationships: Failure F2 - Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text; Failure F43 - Failure of Success Criterion 1.3.1 due to using structural markup in a way that does not represent relationships in the content; Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable",
         "rules": [
+          "at/fake-heading",
           "at/placeholder-only-label"
         ]
       },
@@ -4209,6 +5137,18 @@
         "description": "1.4.1 Use of Color: fail",
         "rules": [
           "visual/link-color-only"
+        ]
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/news.html",
+        "id": "w3c-bad/before-news/1.4.5",
+        "wcag": [
+          "1.4.5"
+        ],
+        "layer": "ai",
+        "description": "1.4.5 Images of Text: fail",
+        "rules": [
+          "at/image-of-text"
         ]
       },
       {
@@ -4343,10 +5283,23 @@
         "layer": "at",
         "description": "1.3.1 Info and Relationships: Failure F2 - Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text; Failure F46 - Failure of Success Criterion 1.3.1 due to using th elements, caption elements, or non-empty summary attributes in layout tables; Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable",
         "rules": [
+          "at/fake-heading",
           "at/layout-table-header-markup",
           "at/placeholder-only-label",
           "at/row-header-not-marked",
           "at/table-header-not-marked"
+        ]
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
+        "id": "w3c-bad/before-tickets/1.3.2",
+        "wcag": [
+          "1.3.2"
+        ],
+        "layer": "at",
+        "description": "1.3.2 Meaningful Sequence: fail",
+        "rules": [
+          "at/layout-table-reading-order"
         ]
       },
       {
@@ -4359,6 +5312,18 @@
         "description": "1.4.3 Contrast (Minimum): Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa",
         "rules": [
           "static/color-contrast"
+        ]
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
+        "id": "w3c-bad/before-tickets/1.4.5",
+        "wcag": [
+          "1.4.5"
+        ],
+        "layer": "ai",
+        "description": "1.4.5 Images of Text: fail",
+        "rules": [
+          "at/image-of-text"
         ]
       },
       {
@@ -4493,10 +5458,35 @@
         "layer": "at",
         "description": "1.3.1 Info and Relationships: Failure F2 - Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text; Failure F46 - Failure of Success Criterion 1.3.1 due to using th elements, caption elements, or non-empty summary attributes in layout tables; Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable",
         "rules": [
+          "at/fake-heading",
           "at/group-not-labelled",
           "at/layout-table-header-markup",
           "at/placeholder-only-label",
           "at/table-header-not-marked"
+        ]
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/survey.html",
+        "id": "w3c-bad/before-survey/1.3.2",
+        "wcag": [
+          "1.3.2"
+        ],
+        "layer": "at",
+        "description": "1.3.2 Meaningful Sequence: fail",
+        "rules": [
+          "at/layout-table-reading-order"
+        ]
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/survey.html",
+        "id": "w3c-bad/before-survey/1.4.5",
+        "wcag": [
+          "1.4.5"
+        ],
+        "layer": "ai",
+        "description": "1.4.5 Images of Text: fail",
+        "rules": [
+          "at/image-of-text"
         ]
       },
       {
@@ -4508,7 +5498,8 @@
         "layer": "keyboard",
         "description": "2.1.1 Keyboard: Failure F54 - Failure of Success Criterion 2.1.1 due to using only pointing-device-specific event handlers (including gesture) for a function; Failure F55 - Failure of Success Criteria 2.1.1, 2.4.7, and 3.2.1 due to using script to remove focus when focus is received",
         "rules": [
-          "keyboard/focus-removed"
+          "keyboard/focus-removed",
+          "keyboard/title-only-content"
         ]
       },
       {
@@ -4521,6 +5512,18 @@
         "description": "2.4.1 Bypass Blocks: fail",
         "rules": [
           "keyboard/skip-link-missing"
+        ]
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/survey.html",
+        "id": "w3c-bad/before-survey/2.4.3",
+        "wcag": [
+          "2.4.3"
+        ],
+        "layer": "keyboard",
+        "description": "2.4.3 Focus Order: fail",
+        "rules": [
+          "keyboard/focus-order-backward"
         ]
       },
       {
@@ -4614,51 +5617,6 @@
       }
     ],
     "missed": [
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/45041ac39ebf8f9d8ff642ea0bb56e947f0ac76e.html",
-        "id": "act-rules/0va7u6/failed-example-2",
-        "wcag": [
-          "1.4.5"
-        ],
-        "layer": "ai",
-        "description": "HTML images contain no text: Failed Example 2"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/6a7f199a37309ccab08941b0bc64e182770c29ac.html",
-        "id": "act-rules/0va7u6/failed-example-5",
-        "wcag": [
-          "1.4.5"
-        ],
-        "layer": "ai",
-        "description": "HTML images contain no text: Failed Example 5"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/80ff3d6a9f2de0b2b9f179a13d91d47ce8c9ab26.html",
-        "id": "act-rules/0va7u6/failed-example-1",
-        "wcag": [
-          "1.4.5"
-        ],
-        "layer": "ai",
-        "description": "HTML images contain no text: Failed Example 1"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/bf023941401d04f61ce739ee10fcc15f87d298a7.html",
-        "id": "act-rules/0va7u6/failed-example-3",
-        "wcag": [
-          "1.4.5"
-        ],
-        "layer": "ai",
-        "description": "HTML images contain no text: Failed Example 3"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/e1d4ed7556dabfcfde47aaf4cd0861e0fdf585d9.html",
-        "id": "act-rules/0va7u6/failed-example-4",
-        "wcag": [
-          "1.4.5"
-        ],
-        "layer": "ai",
-        "description": "HTML images contain no text: Failed Example 4"
-      },
       {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/1ec09b/92f8362bf7b6778410dd0a0f660918794c85df27.html",
         "id": "act-rules/1ec09b/failed-example-3",
@@ -4867,33 +5825,6 @@
         "description": "Form field label is descriptive: Failed Example 5"
       },
       {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/0d0061ffdf406f0d9b21aaa00f5d557e4137e0b2.html",
-        "id": "act-rules/e88epe/failed-example-4",
-        "wcag": [
-          "1.1.1"
-        ],
-        "layer": "static",
-        "description": "Image not in the accessibility tree is decorative: Failed Example 4"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/5d0c52f3b06b60f712efaa08eb6947f18494c241.html",
-        "id": "act-rules/e88epe/failed-example-2",
-        "wcag": [
-          "1.1.1"
-        ],
-        "layer": "static",
-        "description": "Image not in the accessibility tree is decorative: Failed Example 2"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/6d108d00cc7a54f66547f02d7e7606342b11f801.html",
-        "id": "act-rules/e88epe/failed-example-5",
-        "wcag": [
-          "1.1.1"
-        ],
-        "layer": "static",
-        "description": "Image not in the accessibility tree is decorative: Failed Example 5"
-      },
-      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/e5b8fa7ab66409e7b52b335a8b6aebe11fd78635.html",
         "id": "act-rules/e88epe/failed-example-1",
         "wcag": [
@@ -4984,16 +5915,6 @@
         "description": "HTML page language subtag matches default language: Failed Example 4"
       },
       {
-        "page": "alphagov/tests/buttons-uninformative-alt-attribute-value-on-image-button.html",
-        "id": "alphagov/buttons-uninformative-alt-attribute-value-on-image-button",
-        "wcag": [
-          "1.1.1",
-          "4.1.2"
-        ],
-        "layer": "static",
-        "description": "Buttons: Uninformative alt attribute value on image button"
-      },
-      {
         "page": "alphagov/tests/content-content-identified-by-location.html",
         "id": "alphagov/content-content-identified-by-location",
         "wcag": [
@@ -5019,33 +5940,6 @@
         ],
         "layer": "states",
         "description": "Forms: Errors are not identified"
-      },
-      {
-        "page": "alphagov/tests/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe.html",
-        "id": "alphagov/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe",
-        "wcag": [
-          "4.1.2"
-        ],
-        "layer": "at",
-        "description": "Frames: iframe title attribute does not describe the content or purpose of the iframe"
-      },
-      {
-        "page": "alphagov/tests/images-background-image-that-conveys-information-does-not-have-a-text-alternative.html",
-        "id": "alphagov/images-background-image-that-conveys-information-does-not-have-a-text-alternative",
-        "wcag": [
-          "1.1.1"
-        ],
-        "layer": "static",
-        "description": "Images: Background image that conveys information does not have a text alternative"
-      },
-      {
-        "page": "alphagov/tests/images-image-has-empty-alt-and-non-empty-title.html",
-        "id": "alphagov/images-image-has-empty-alt-and-non-empty-title",
-        "wcag": [
-          "1.1.1"
-        ],
-        "layer": "static",
-        "description": "Images: Image has empty alt and non-empty title"
       },
       {
         "page": "alphagov/tests/images-image-that-conveys-information-has-an-empty-alt-attribute.html",
@@ -5085,15 +5979,6 @@
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/home.html",
-        "id": "w3c-bad/before-home/1.4.5",
-        "wcag": [
-          "1.4.5"
-        ],
-        "layer": "ai",
-        "description": "1.4.5 Images of Text: fail"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/home.html",
         "id": "w3c-bad/before-home/2.4.2",
         "wcag": [
           "2.4.2"
@@ -5130,15 +6015,6 @@
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/news.html",
-        "id": "w3c-bad/before-news/1.4.5",
-        "wcag": [
-          "1.4.5"
-        ],
-        "layer": "ai",
-        "description": "1.4.5 Images of Text: fail"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/news.html",
         "id": "w3c-bad/before-news/2.4.2",
         "wcag": [
           "2.4.2"
@@ -5166,30 +6042,12 @@
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "id": "w3c-bad/before-tickets/1.3.2",
-        "wcag": [
-          "1.3.2"
-        ],
-        "layer": "at",
-        "description": "1.3.2 Meaningful Sequence: fail"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
         "id": "w3c-bad/before-tickets/1.4.1",
         "wcag": [
           "1.4.1"
         ],
         "layer": "static",
         "description": "1.4.1 Use of Color: fail"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-        "id": "w3c-bad/before-tickets/1.4.5",
-        "wcag": [
-          "1.4.5"
-        ],
-        "layer": "ai",
-        "description": "1.4.5 Images of Text: fail"
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
@@ -5220,15 +6078,6 @@
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/survey.html",
-        "id": "w3c-bad/before-survey/1.3.2",
-        "wcag": [
-          "1.3.2"
-        ],
-        "layer": "at",
-        "description": "1.3.2 Meaningful Sequence: fail"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/survey.html",
         "id": "w3c-bad/before-survey/1.4.1",
         "wcag": [
           "1.4.1"
@@ -5247,30 +6096,12 @@
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/survey.html",
-        "id": "w3c-bad/before-survey/1.4.5",
-        "wcag": [
-          "1.4.5"
-        ],
-        "layer": "ai",
-        "description": "1.4.5 Images of Text: fail"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/survey.html",
         "id": "w3c-bad/before-survey/2.4.2",
         "wcag": [
           "2.4.2"
         ],
         "layer": "static",
         "description": "2.4.2 Page Titled: fail"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/before/survey.html",
-        "id": "w3c-bad/before-survey/2.4.3",
-        "wcag": [
-          "2.4.3"
-        ],
-        "layer": "keyboard",
-        "description": "2.4.3 Focus Order: fail"
       },
       {
         "page": "w3c-bad/WAI/demos/bad/before/survey.html",
@@ -5292,6 +6123,242 @@
       }
     ],
     "falsePositives": [],
+    "unmatchedFindings": [
+      {
+        "page": "alphagov/example-pages/empty.html",
+        "ruleId": "at/heading-outline",
+        "selector": "body > h1",
+        "tier": "likely",
+        "wcag": [
+          "1.3.1",
+          "2.4.6"
+        ],
+        "state": "default",
+        "message": "Heading navigation stops on a level 1 heading that has no text: a screen reader says only \"heading, level 1\", so the user doesn't know what the section is."
+      },
+      {
+        "page": "alphagov/tests/buttons-uninformative-alt-attribute-value-on-image-button.html",
+        "ruleId": "at/image-of-text",
+        "selector": "body > main > input",
+        "tier": "needs-review",
+        "wcag": [
+          "1.4.5"
+        ],
+        "state": "default",
+        "message": "This short, wide 131 × 41 px image is the only content of a button (alt text \"click\"). A picture standing in for a button's words is usually a picture of those words. Text in a picture can't be enlarged without blurring, recoloured, respaced, reflowed or translated, so people with low vision who change how text looks get none of it."
+      },
+      {
+        "page": "alphagov/tests/content-content-identified-by-location.html",
+        "ruleId": "keyboard/focus-order-backward",
+        "selector": "body > main > a:nth-of-type(2)",
+        "tier": "likely",
+        "wcag": [
+          "2.4.3"
+        ],
+        "state": "default",
+        "message": "Tab moves from \"Taylor Swift\" to \"Ed Sheeran\", to its left on the same row, against the reading order. `body > main > a:nth-of-type(1)` has `float: right`, which takes it out of the normal flow. Keyboard-only and switch users lose their place, and screen magnifier users have to search for focus."
+      },
+      {
+        "page": "alphagov/tests/content-content-is-not-in-correct-reading-order-in-source-code.html",
+        "ruleId": "at/heading-outline",
+        "selector": "body > main > div > h4",
+        "tier": "needs-review",
+        "wcag": [
+          "1.3.1"
+        ],
+        "state": "default",
+        "message": "Heading navigation reveals a problem in this page's outline: h4 \"3-Step Skin Care\" comes straight after h1 \"Content is not in correct reading order…\", with no h2 between. Screen reader users who skim by heading, and anyone scanning the page, rely on headings to say what each section is about and how sections nest."
+      },
+      {
+        "page": "alphagov/tests/forms-errors-identified-by-colour-only.html",
+        "ruleId": "at/autocomplete-missing",
+        "selector": "body > main > form > label:nth-of-type(3) > input",
+        "tier": "likely",
+        "wcag": [
+          "1.3.5"
+        ],
+        "state": "default",
+        "message": "The field \"Date of expiry\" asks for personal data (cc-exp) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
+      },
+      {
+        "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
+        "ruleId": "at/autocomplete-missing",
+        "selector": "body > main > form > label:nth-of-type(2) > input",
+        "tier": "likely",
+        "wcag": [
+          "1.3.5"
+        ],
+        "state": "default",
+        "message": "The field \"Claimant's surname\" asks for personal data (family-name) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
+      },
+      {
+        "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
+        "ruleId": "at/autocomplete-missing",
+        "selector": "body > main > form > label:nth-of-type(3) > input",
+        "tier": "likely",
+        "wcag": [
+          "1.3.5"
+        ],
+        "state": "default",
+        "message": "The field \"Claimant's date of birth\" asks for personal data (bday) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
+      },
+      {
+        "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
+        "ruleId": "states/error-color-only",
+        "selector": "body > main > form > label:nth-of-type(1) > input",
+        "tier": "likely",
+        "wcag": [
+          "1.4.1",
+          "3.3.1"
+        ],
+        "state": "default",
+        "message": "\"Claimant's name\" is shown in red (border), unlike the other fields of the form, which marks it as wrong. Nothing but colour identifies this field: no text next to it or naming it, and no icon. People who can't tell red from other colours, and screen reader users, can't find the field that needs fixing."
+      },
+      {
+        "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
+        "ruleId": "states/error-color-only",
+        "selector": "body > main > form > label:nth-of-type(3) > input",
+        "tier": "likely",
+        "wcag": [
+          "1.4.1",
+          "3.3.1"
+        ],
+        "state": "default",
+        "message": "\"Claimant's date of birth\" is shown in red (border), unlike the other fields of the form, which marks it as wrong. Nothing but colour identifies this field: no text next to it or naming it, and no icon. People who can't tell red from other colours, and screen reader users, can't find the field that needs fixing."
+      },
+      {
+        "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
+        "ruleId": "visual/non-text-contrast",
+        "selector": "body > main > form > label:nth-of-type(1) > input",
+        "tier": "likely",
+        "wcag": [
+          "1.4.11"
+        ],
+        "state": "default",
+        "message": "This form field has no visual cue with 3:1 contrast: its border reaches 1.24:1 and its fill 1:1 against the page. People with low vision may not see the control."
+      },
+      {
+        "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
+        "ruleId": "visual/non-text-contrast",
+        "selector": "body > main > form > label:nth-of-type(3) > input",
+        "tier": "likely",
+        "wcag": [
+          "1.4.11"
+        ],
+        "state": "default",
+        "message": "This form field has no visual cue with 3:1 contrast: its border reaches 1.24:1 and its fill 1:1 against the page. People with low vision may not see the control."
+      },
+      {
+        "page": "alphagov/tests/frames-iframe-is-missing-a-title-attribute.html",
+        "ruleId": "keyboard/focus-not-visible",
+        "selector": "body > main > iframe",
+        "tier": "needs-review",
+        "wcag": [
+          "2.4.7"
+        ],
+        "state": "default",
+        "message": "Nothing changes on the box of `body > main > iframe` when keyboard focus moves into it. The frame's own page draws any focus indicator, and Clear A11Y cannot see inside it."
+      },
+      {
+        "page": "alphagov/tests/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe.html",
+        "ruleId": "keyboard/focus-not-visible",
+        "selector": "body > main > iframe",
+        "tier": "needs-review",
+        "wcag": [
+          "2.4.7"
+        ],
+        "state": "default",
+        "message": "Nothing changes on the box of \"Facebook\" when keyboard focus moves into it. The frame's own page draws any focus indicator, and Clear A11Y cannot see inside it."
+      },
+      {
+        "page": "alphagov/tests/images-image-with-partial-text-alternative.html",
+        "ruleId": "visual/reflow-two-dimensional",
+        "selector": "body > main > img",
+        "tier": "needs-review",
+        "wcag": [
+          "1.4.10"
+        ],
+        "state": "default",
+        "message": "At 320 CSS px wide this img is 436px wide and makes the page scroll horizontally. That is allowed only if it needs two dimensions to be understood (a map or diagram, for example)."
+      },
+      {
+        "page": "alphagov/tests/keyboard-access-alert-shows-for-a-short-time.html",
+        "ruleId": "visual/hover-content-not-persistent",
+        "selector": "body > main > label > input",
+        "tier": "likely",
+        "wcag": [
+          "1.4.13"
+        ],
+        "state": "default",
+        "message": "Content that appears when focusing body > main > label > input (body > main > p) disappears within 10 seconds although the focus has not moved. Slow readers lose it."
+      },
+      {
+        "page": "alphagov/tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html",
+        "ruleId": "keyboard/focus-not-returned",
+        "selector": "body > main > div",
+        "tier": "needs-review",
+        "wcag": [
+          "2.4.3"
+        ],
+        "state": "default",
+        "message": "After closing this panel, which floats over the page (`position: fixed`, 5% of the screen) without a dialog role with Escape, focus lands on the page body instead of returning to the control that opened it (`body > main > a`). Keyboard-only and switch users and screen reader users lose their place."
+      },
+      {
+        "page": "alphagov/tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html",
+        "ruleId": "keyboard/overlay-focus-not-contained",
+        "selector": "body > main > div",
+        "tier": "needs-review",
+        "wcag": [
+          "2.4.3"
+        ],
+        "state": "default",
+        "message": "While this panel, which floats over the page (`position: fixed`, 5% of the screen) without a dialog role is open, Tab moves keyboard focus out of it to `body > main > a` behind it. Keyboard-only and switch users lose their place under the panel, and screen reader users may read the page it covers."
+      },
+      {
+        "page": "alphagov/tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html",
+        "ruleId": "keyboard/overlay-focus-not-moved",
+        "selector": "body > main > div",
+        "tier": "needs-review",
+        "wcag": [
+          "2.4.3"
+        ],
+        "state": "default",
+        "message": "Pressing Enter on `body > main > a` opens this panel, which floats over the page (`position: fixed`, 5% of the screen) without a dialog role, but keyboard focus stays on `body > main > a` behind it. Keyboard-only and switch users must Tab through the page to reach it, and screen reader users may not notice it opened."
+      },
+      {
+        "page": "alphagov/tests/keyboard-access-lightbox-focus-is-not-moved-immediately-to-lightbox.html",
+        "ruleId": "keyboard/click-not-focusable",
+        "selector": "body > div > span",
+        "tier": "likely",
+        "wcag": [
+          "2.1.1"
+        ],
+        "state": "default",
+        "message": "\"X\", inside this panel, which floats over the page (`position: fixed`, 5% of the screen) without a dialog role, responds to mouse clicks but cannot be reached with Tab, and nothing focusable around it does the same thing. Keyboard-only, switch and voice control users cannot use it."
+      },
+      {
+        "page": "alphagov/tests/page-layout-wide-page-forces-users-to-scroll-horizontally.html",
+        "ruleId": "static/color-contrast",
+        "selector": "body > main > div > p:nth-of-type(2)",
+        "tier": "needs-review",
+        "wcag": [
+          "1.4.3"
+        ],
+        "state": "default",
+        "message": "Elements must meet minimum color contrast ratio thresholds: Element's background color could not be determined because it is overlapped by another element"
+      },
+      {
+        "page": "w3c-bad/WAI/demos/bad/before/home.html",
+        "ruleId": "keyboard/focus-order-backward",
+        "selector": "#content > div:nth-of-type(2) > div:nth-of-type(1) > a",
+        "tier": "needs-review",
+        "wcag": [
+          "2.4.3"
+        ],
+        "state": "default",
+        "message": "Tab leaves the row of `#tickets > a` for `#survey > a` below it, then goes back up to \"Heat wave linked to temperatures\", drawn beside `#tickets > a` on that row. If the row reads across, keyboard-only and switch users fill in the fields out of order and may miss one."
+      }
+    ],
     "correctPatternNoise": [
       {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/1ec09b/830584542b47beaac2df52e84ceff7530be043fb.html",
@@ -5306,27 +6373,9 @@
         "tier": "needs-review"
       },
       {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/23a2a8/32bfac8a98cc212aa7bf9151bf40f665a7f51696.html",
-        "ruleId": "at/alt-text-suspicious",
-        "selector": "body > img",
-        "tier": "likely"
-      },
-      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/4b1c6c/0b43ded650d5794255c23f97f2f1a39d9a19be4b.html",
         "ruleId": "static/frame-same-name-different-content",
         "selector": "body > iframe:nth-of-type(1)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/59br37/47d2a65e7d1fcc2ac9457a6283e35e82d68aa3ce.html",
-        "ruleId": "visual/text-resize-clipped",
-        "selector": "body > div",
-        "tier": "needs-review"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/59br37/f6c5d3bf4a33699dfa4d53d1949c262df1021735.html",
-        "ruleId": "visual/text-resize-clipped",
-        "selector": "body > div",
         "tier": "needs-review"
       },
       {
@@ -5508,352 +6557,25 @@
         "ruleId": "at/link-same-name-different-destination",
         "selector": "body > div > a:nth-of-type(1)",
         "tier": "needs-review"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/qt1vmo/af4423575333947073fa3729f502ff0a0c6c2fbf.html",
-        "ruleId": "at/alt-text-suspicious",
-        "selector": "body > img",
-        "tier": "likely"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/home.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentright > p:nth-of-type(2) > a",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/news.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > div:nth-of-type(2) > div:nth-of-type(3) > div > div > h3",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/news.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > div:nth-of-type(2) > div:nth-of-type(3) > div > p",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/news.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > div:nth-of-type(2) > div:nth-of-type(3) > div > p > q:nth-of-type(1)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/news.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > div:nth-of-type(2) > div:nth-of-type(3) > div > p > q:nth-of-type(2)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/news.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#story3",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/news.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#yourshout > p:nth-of-type(1) > q",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/news.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#yourshout > p:nth-of-type(2) > strong",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/news.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#yourshout > p:nth-of-type(2) > strong > a",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/news.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "#header > a",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#c10",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#c12",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#c13",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#c6",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#c7",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#c9",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > div:nth-of-type(2) > div > h2",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > div:nth-of-type(2) > div > ol > li:nth-of-type(1)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > div:nth-of-type(2) > div > ol > li:nth-of-type(2)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > div:nth-of-type(2) > div > ol > li:nth-of-type(3)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(2) > td:nth-of-type(1)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(2) > td:nth-of-type(3)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(2) > td:nth-of-type(4)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(3) > td:nth-of-type(1)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(3) > td:nth-of-type(2)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(3) > td:nth-of-type(3)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(3) > td:nth-of-type(4)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(5) > td:nth-of-type(1)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(5) > td:nth-of-type(2)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(5) > td:nth-of-type(3)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(5) > td:nth-of-type(4)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(6) > td:nth-of-type(1)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(6) > td:nth-of-type(2)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(6) > td:nth-of-type(3)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(6) > td:nth-of-type(4)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(8) > td:nth-of-type(1)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(8) > td:nth-of-type(2)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(8) > td:nth-of-type(3)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(8) > td:nth-of-type(4)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(9) > td:nth-of-type(1)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(9) > td:nth-of-type(2)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(9) > td:nth-of-type(3)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#content > table > tbody > tr:nth-of-type(9) > td:nth-of-type(4)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "#header > a",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > table > caption",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(1)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(2)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(3)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(4)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(5)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(6)",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > th",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-        "ruleId": "static/color-contrast",
-        "selector": "#surveyresults",
-        "tier": "needs-review"
-      },
-      {
-        "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-        "ruleId": "voice/no-visible-label",
-        "selector": "#header > a",
-        "tier": "needs-review"
       }
     ],
-    "correctPatternPagesWithNoise": 39,
-    "outsideScope": 627,
+    "correctPatternPagesWithNoise": 31,
+    "outsideScope": 632,
     "gaps": {
       "scans": 691,
-      "scansPartial": 117,
+      "scansPartial": 113,
       "pageViews": 698,
-      "pageViewsWithGap": 117,
-      "pageViewsPartial": 117,
+      "pageViewsWithGap": 113,
+      "pageViewsPartial": 113,
+      "partialByReason": {
+        "incomplete": 112,
+        "cap": 1
+      },
+      "partialByEngine": {
+        "engine-at": 103,
+        "engine-keyboard": 10
+      },
+      "pageViewsPartialRuleOnly": 104,
       "entries": [
         {
           "engine": "engine-at",
@@ -6431,62 +7153,6 @@
           ]
         },
         {
-          "engine": "engine-visual",
-          "reason": "cap",
-          "ruleId": "visual/contrast-over-background",
-          "pageViews": 4,
-          "views": [
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/home.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/news.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-              "state": "default",
-              "viewport": "desktop"
-            }
-          ]
-        },
-        {
-          "engine": "engine-visual",
-          "reason": "cap",
-          "ruleId": "visual/symbol-contrast",
-          "pageViews": 4,
-          "views": [
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/home.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/news.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-              "state": "default",
-              "viewport": "desktop"
-            }
-          ]
-        },
-        {
           "engine": "engine-keyboard",
           "reason": "cap",
           "ruleId": "keyboard/focus-removed",
@@ -6518,12 +7184,12 @@
       },
       "excluded": 33,
       "result": {
-        "generatedAt": "2026-12-20T22:09:18.045Z",
+        "generatedAt": "2026-12-21T16:34:28.770Z",
         "pages": 605,
         "correctPatternPages": 333,
         "expectedIssues": 272,
-        "matchedIssues": 231,
-        "recall": 0.849,
+        "matchedIssues": 239,
+        "recall": 0.879,
         "violation": {
           "total": 193,
           "truePositive": 193,
@@ -6531,18 +7197,650 @@
           "precision": 1
         },
         "findings": {
-          "total": 304,
+          "total": 309,
           "byTier": {
             "violation": 193,
-            "likely": 32,
-            "needs-review": 79
+            "likely": 29,
+            "needs-review": 87
+          }
+        },
+        "precisionByTier": {
+          "violation": {
+            "total": 193,
+            "matched": 193,
+            "unmatched": 0,
+            "onCorrectPatternPages": 0,
+            "precision": 1
+          },
+          "likely": {
+            "total": 29,
+            "matched": 22,
+            "unmatched": 0,
+            "onCorrectPatternPages": 7,
+            "precision": 0.759
+          },
+          "needs-review": {
+            "total": 87,
+            "matched": 61,
+            "unmatched": 0,
+            "onCorrectPatternPages": 26,
+            "precision": 0.701
+          }
+        },
+        "precisionBySc": {
+          "1.1.1": {
+            "violation": {
+              "total": 18,
+              "matched": 18,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 5,
+              "matched": 5,
+              "precision": 1
+            }
+          },
+          "1.2.1": {
+            "needs-review": {
+              "total": 19,
+              "matched": 8,
+              "precision": 0.421
+            }
+          },
+          "1.2.2": {
+            "likely": {
+              "total": 3,
+              "matched": 2,
+              "precision": 0.667
+            },
+            "needs-review": {
+              "total": 3,
+              "matched": 2,
+              "precision": 0.667
+            }
+          },
+          "1.2.3": {
+            "needs-review": {
+              "total": 12,
+              "matched": 5,
+              "precision": 0.417
+            }
+          },
+          "1.2.4": {
+            "likely": {
+              "total": 3,
+              "matched": 2,
+              "precision": 0.667
+            }
+          },
+          "1.2.5": {
+            "needs-review": {
+              "total": 13,
+              "matched": 6,
+              "precision": 0.462
+            }
+          },
+          "1.3.1": {
+            "violation": {
+              "total": 31,
+              "matched": 31,
+              "precision": 1
+            },
+            "likely": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 6,
+              "matched": 5,
+              "precision": 0.833
+            }
+          },
+          "1.3.4": {
+            "likely": {
+              "total": 4,
+              "matched": 4,
+              "precision": 1
+            }
+          },
+          "1.3.5": {
+            "violation": {
+              "total": 10,
+              "matched": 10,
+              "precision": 1
+            }
+          },
+          "1.4.2": {
+            "likely": {
+              "total": 3,
+              "matched": 2,
+              "precision": 0.667
+            },
+            "needs-review": {
+              "total": 3,
+              "matched": 2,
+              "precision": 0.667
+            }
+          },
+          "1.4.3": {
+            "violation": {
+              "total": 11,
+              "matched": 11,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 4,
+              "matched": 3,
+              "precision": 0.75
+            }
+          },
+          "1.4.4": {
+            "violation": {
+              "total": 10,
+              "matched": 10,
+              "precision": 1
+            },
+            "likely": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            }
+          },
+          "1.4.5": {
+            "needs-review": {
+              "total": 5,
+              "matched": 5,
+              "precision": 1
+            }
+          },
+          "1.4.10": {
+            "violation": {
+              "total": 3,
+              "matched": 3,
+              "precision": 1
+            }
+          },
+          "1.4.12": {
+            "violation": {
+              "total": 14,
+              "matched": 14,
+              "precision": 1
+            }
+          },
+          "2.1.1": {
+            "violation": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            }
+          },
+          "2.1.2": {
+            "violation": {
+              "total": 5,
+              "matched": 5,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 1,
+              "matched": 0,
+              "precision": 0
+            }
+          },
+          "2.1.3": {
+            "needs-review": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            }
+          },
+          "2.1.4": {
+            "needs-review": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            }
+          },
+          "2.2.1": {
+            "violation": {
+              "total": 4,
+              "matched": 4,
+              "precision": 1
+            }
+          },
+          "2.2.2": {
+            "likely": {
+              "total": 6,
+              "matched": 1,
+              "precision": 0.167
+            }
+          },
+          "2.4.1": {
+            "needs-review": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            }
+          },
+          "2.4.2": {
+            "violation": {
+              "total": 6,
+              "matched": 6,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            }
+          },
+          "2.4.4": {
+            "violation": {
+              "total": 11,
+              "matched": 11,
+              "precision": 1
+            },
+            "likely": {
+              "total": 3,
+              "matched": 3,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 5,
+              "matched": 4,
+              "precision": 0.8
+            }
+          },
+          "2.4.6": {
+            "needs-review": {
+              "total": 6,
+              "matched": 6,
+              "precision": 1
+            }
+          },
+          "2.4.7": {
+            "violation": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            }
+          },
+          "2.5.3": {
+            "violation": {
+              "total": 16,
+              "matched": 16,
+              "precision": 1
+            }
+          },
+          "2.5.4": {
+            "needs-review": {
+              "total": 9,
+              "matched": 2,
+              "precision": 0.222
+            }
+          },
+          "3.1.1": {
+            "violation": {
+              "total": 9,
+              "matched": 9,
+              "precision": 1
+            },
+            "likely": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            }
+          },
+          "3.1.2": {
+            "violation": {
+              "total": 9,
+              "matched": 9,
+              "precision": 1
+            },
+            "likely": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 6,
+              "matched": 6,
+              "precision": 1
+            }
+          },
+          "3.3.2": {
+            "likely": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            }
+          },
+          "4.1.2": {
+            "violation": {
+              "total": 51,
+              "matched": 51,
+              "precision": 1
+            },
+            "likely": {
+              "total": 5,
+              "matched": 5,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 5,
+              "matched": 3,
+              "precision": 0.6
+            }
+          }
+        },
+        "questionsPerPage": {
+          "pages": 605,
+          "pagesWithQuestions": 225,
+          "questions": 333,
+          "mean": 0.55,
+          "max": 6,
+          "maxPage": "act-rules/WAI/content-assets/wcag-act-rules/testcases/ffbc54/bd5c8ee943fe77cf5cd46ce0e810bd949b537050.html"
+        },
+        "instanceRecall": {
+          "expected": 0,
+          "matched": 0,
+          "recall": null,
+          "pageLevel": 272
+        },
+        "issueTypeRecall": {
+          "expected": 272,
+          "matched": 239,
+          "recall": 0.879
+        },
+        "byGroup": {
+          "objective": {
+            "pages": 411,
+            "correctPatternPages": 219,
+            "expectedIssues": 192,
+            "matchedIssues": 192,
+            "recall": 1,
+            "violation": {
+              "total": 192,
+              "truePositive": 192,
+              "falsePositive": 0,
+              "precision": 1
+            },
+            "precisionByTier": {
+              "violation": {
+                "total": 192,
+                "matched": 192,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": 1
+              },
+              "likely": {
+                "total": 14,
+                "matched": 9,
+                "unmatched": 0,
+                "onCorrectPatternPages": 5,
+                "precision": 0.643
+              },
+              "needs-review": {
+                "total": 29,
+                "matched": 18,
+                "unmatched": 0,
+                "onCorrectPatternPages": 11,
+                "precision": 0.621
+              }
+            },
+            "correctPatternNoise": 16,
+            "correctPatternPagesWithNoise": 16,
+            "matchedByTier": {
+              "violation": 175,
+              "likely": 8,
+              "needs-review": 9
+            },
+            "recallWithoutNeedsReview": 0.953,
+            "bySc": {
+              "1.1.1": {
+                "expected": 18,
+                "matched": 18,
+                "recall": 1
+              },
+              "1.3.1": {
+                "expected": 21,
+                "matched": 21,
+                "recall": 1
+              },
+              "1.3.4": {
+                "expected": 4,
+                "matched": 4,
+                "recall": 1
+              },
+              "1.3.5": {
+                "expected": 10,
+                "matched": 10,
+                "recall": 1
+              },
+              "1.4.3": {
+                "expected": 11,
+                "matched": 11,
+                "recall": 1
+              },
+              "1.4.4": {
+                "expected": 12,
+                "matched": 12,
+                "recall": 1
+              },
+              "1.4.12": {
+                "expected": 14,
+                "matched": 14,
+                "recall": 1
+              },
+              "2.1.1": {
+                "expected": 3,
+                "matched": 3,
+                "recall": 1
+              },
+              "2.1.2": {
+                "expected": 5,
+                "matched": 5,
+                "recall": 1
+              },
+              "2.1.4": {
+                "expected": 2,
+                "matched": 2,
+                "recall": 1
+              },
+              "2.2.1": {
+                "expected": 4,
+                "matched": 4,
+                "recall": 1
+              },
+              "2.2.2": {
+                "expected": 1,
+                "matched": 1,
+                "recall": 1
+              },
+              "2.4.2": {
+                "expected": 6,
+                "matched": 6,
+                "recall": 1
+              },
+              "2.4.4": {
+                "expected": 11,
+                "matched": 11,
+                "recall": 1
+              },
+              "2.4.7": {
+                "expected": 1,
+                "matched": 1,
+                "recall": 1
+              },
+              "2.5.3": {
+                "expected": 16,
+                "matched": 16,
+                "recall": 1
+              },
+              "2.5.4": {
+                "expected": 2,
+                "matched": 2,
+                "recall": 1
+              },
+              "3.1.1": {
+                "expected": 8,
+                "matched": 8,
+                "recall": 1
+              },
+              "3.1.2": {
+                "expected": 9,
+                "matched": 9,
+                "recall": 1
+              },
+              "4.1.2": {
+                "expected": 48,
+                "matched": 48,
+                "recall": 1
+              }
+            }
+          },
+          "subjective": {
+            "pages": 194,
+            "correctPatternPages": 114,
+            "expectedIssues": 80,
+            "matchedIssues": 47,
+            "recall": 0.588,
+            "violation": {
+              "total": 1,
+              "truePositive": 1,
+              "falsePositive": 0,
+              "precision": 1
+            },
+            "precisionByTier": {
+              "violation": {
+                "total": 1,
+                "matched": 1,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": 1
+              },
+              "likely": {
+                "total": 15,
+                "matched": 13,
+                "unmatched": 0,
+                "onCorrectPatternPages": 2,
+                "precision": 0.867
+              },
+              "needs-review": {
+                "total": 58,
+                "matched": 43,
+                "unmatched": 0,
+                "onCorrectPatternPages": 15,
+                "precision": 0.741
+              }
+            },
+            "correctPatternNoise": 17,
+            "correctPatternPagesWithNoise": 15,
+            "matchedByTier": {
+              "violation": 1,
+              "likely": 12,
+              "needs-review": 34
+            },
+            "recallWithoutNeedsReview": 0.163,
+            "bySc": {
+              "1.1.1": {
+                "expected": 8,
+                "matched": 4,
+                "recall": 0.5
+              },
+              "1.2.1": {
+                "expected": 6,
+                "matched": 4,
+                "recall": 0.667
+              },
+              "1.2.2": {
+                "expected": 2,
+                "matched": 2,
+                "recall": 1
+              },
+              "1.2.3": {
+                "expected": 4,
+                "matched": 2,
+                "recall": 0.5
+              },
+              "1.2.5": {
+                "expected": 3,
+                "matched": 2,
+                "recall": 0.667
+              },
+              "1.3.3": {
+                "expected": 4,
+                "matched": 0,
+                "recall": 0
+              },
+              "1.4.2": {
+                "expected": 2,
+                "matched": 2,
+                "recall": 1
+              },
+              "1.4.5": {
+                "expected": 5,
+                "matched": 5,
+                "recall": 1
+              },
+              "2.4.1": {
+                "expected": 1,
+                "matched": 1,
+                "recall": 1
+              },
+              "2.4.2": {
+                "expected": 3,
+                "matched": 2,
+                "recall": 0.667
+              },
+              "2.4.4": {
+                "expected": 14,
+                "matched": 7,
+                "recall": 0.5
+              },
+              "2.4.6": {
+                "expected": 10,
+                "matched": 5,
+                "recall": 0.5
+              },
+              "3.1.1": {
+                "expected": 5,
+                "matched": 3,
+                "recall": 0.6
+              },
+              "3.1.2": {
+                "expected": 4,
+                "matched": 4,
+                "recall": 1
+              },
+              "3.3.1": {
+                "expected": 5,
+                "matched": 0,
+                "recall": 0
+              },
+              "4.1.2": {
+                "expected": 4,
+                "matched": 4,
+                "recall": 1
+              }
+            }
           }
         },
         "bySc": {
           "1.1.1": {
             "expected": 26,
-            "matched": 19,
-            "recall": 0.731
+            "matched": 22,
+            "recall": 0.846
           },
           "1.2.1": {
             "expected": 6,
@@ -6601,8 +7899,8 @@
           },
           "1.4.5": {
             "expected": 5,
-            "matched": 0,
-            "recall": 0
+            "matched": 5,
+            "recall": 1
           },
           "1.4.12": {
             "expected": 14,
@@ -6693,8 +7991,8 @@
         "byLayer": {
           "ai": {
             "expected": 46,
-            "matched": 25,
-            "recall": 0.543
+            "matched": 30,
+            "recall": 0.652
           },
           "at": {
             "expected": 101,
@@ -6713,8 +8011,8 @@
           },
           "static": {
             "expected": 52,
-            "matched": 42,
-            "recall": 0.808
+            "matched": 45,
+            "recall": 0.865
           },
           "visual": {
             "expected": 42,
@@ -6728,7 +8026,7 @@
           }
         },
         "foundBy": {
-          "at": 41,
+          "at": 50,
           "keyboard": 7,
           "static": 179,
           "visual": 13
@@ -6756,6 +8054,66 @@
             "description": "Scrollable content can be reached with sequential focus navigation: Failed Example 2",
             "rules": [
               "static/scrollable-region-focusable"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/45041ac39ebf8f9d8ff642ea0bb56e947f0ac76e.html",
+            "id": "act-rules/0va7u6/failed-example-2",
+            "wcag": [
+              "1.4.5"
+            ],
+            "layer": "ai",
+            "description": "HTML images contain no text: Failed Example 2",
+            "rules": [
+              "at/image-of-text"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/6a7f199a37309ccab08941b0bc64e182770c29ac.html",
+            "id": "act-rules/0va7u6/failed-example-5",
+            "wcag": [
+              "1.4.5"
+            ],
+            "layer": "ai",
+            "description": "HTML images contain no text: Failed Example 5",
+            "rules": [
+              "at/image-of-text"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/80ff3d6a9f2de0b2b9f179a13d91d47ce8c9ab26.html",
+            "id": "act-rules/0va7u6/failed-example-1",
+            "wcag": [
+              "1.4.5"
+            ],
+            "layer": "ai",
+            "description": "HTML images contain no text: Failed Example 1",
+            "rules": [
+              "at/image-of-text"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/bf023941401d04f61ce739ee10fcc15f87d298a7.html",
+            "id": "act-rules/0va7u6/failed-example-3",
+            "wcag": [
+              "1.4.5"
+            ],
+            "layer": "ai",
+            "description": "HTML images contain no text: Failed Example 3",
+            "rules": [
+              "at/image-of-text"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/e1d4ed7556dabfcfde47aaf4cd0861e0fdf585d9.html",
+            "id": "act-rules/0va7u6/failed-example-4",
+            "wcag": [
+              "1.4.5"
+            ],
+            "layer": "ai",
+            "description": "HTML images contain no text: Failed Example 4",
+            "rules": [
+              "at/image-of-text"
             ]
           },
           {
@@ -7746,6 +9104,7 @@
             "layer": "static",
             "description": "SVG element with explicit role has non-empty accessible name: Failed Example 3",
             "rules": [
+              "at/svg-no-name",
               "static/svg-img-alt"
             ]
           },
@@ -9252,6 +10611,42 @@
             ]
           },
           {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/0d0061ffdf406f0d9b21aaa00f5d557e4137e0b2.html",
+            "id": "act-rules/e88epe/failed-example-4",
+            "wcag": [
+              "1.1.1"
+            ],
+            "layer": "static",
+            "description": "Image not in the accessibility tree is decorative: Failed Example 4",
+            "rules": [
+              "at/svg-no-name"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/5d0c52f3b06b60f712efaa08eb6947f18494c241.html",
+            "id": "act-rules/e88epe/failed-example-2",
+            "wcag": [
+              "1.1.1"
+            ],
+            "layer": "static",
+            "description": "Image not in the accessibility tree is decorative: Failed Example 2",
+            "rules": [
+              "at/image-hidden-informative"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/6d108d00cc7a54f66547f02d7e7606342b11f801.html",
+            "id": "act-rules/e88epe/failed-example-5",
+            "wcag": [
+              "1.1.1"
+            ],
+            "layer": "static",
+            "description": "Image not in the accessibility tree is decorative: Failed Example 5",
+            "rules": [
+              "at/canvas-no-alternative"
+            ]
+          },
+          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/9ff50232e74195770418bcfb23c1508dfcef639a.html",
             "id": "act-rules/e88epe/failed-example-3",
             "wcag": [
@@ -9260,7 +10655,7 @@
             "layer": "static",
             "description": "Image not in the accessibility tree is decorative: Failed Example 3",
             "rules": [
-              "at/alt-text-suspicious"
+              "at/image-hidden-informative"
             ]
           },
           {
@@ -9546,51 +10941,6 @@
         ],
         "missed": [
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/45041ac39ebf8f9d8ff642ea0bb56e947f0ac76e.html",
-            "id": "act-rules/0va7u6/failed-example-2",
-            "wcag": [
-              "1.4.5"
-            ],
-            "layer": "ai",
-            "description": "HTML images contain no text: Failed Example 2"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/6a7f199a37309ccab08941b0bc64e182770c29ac.html",
-            "id": "act-rules/0va7u6/failed-example-5",
-            "wcag": [
-              "1.4.5"
-            ],
-            "layer": "ai",
-            "description": "HTML images contain no text: Failed Example 5"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/80ff3d6a9f2de0b2b9f179a13d91d47ce8c9ab26.html",
-            "id": "act-rules/0va7u6/failed-example-1",
-            "wcag": [
-              "1.4.5"
-            ],
-            "layer": "ai",
-            "description": "HTML images contain no text: Failed Example 1"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/bf023941401d04f61ce739ee10fcc15f87d298a7.html",
-            "id": "act-rules/0va7u6/failed-example-3",
-            "wcag": [
-              "1.4.5"
-            ],
-            "layer": "ai",
-            "description": "HTML images contain no text: Failed Example 3"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/0va7u6/e1d4ed7556dabfcfde47aaf4cd0861e0fdf585d9.html",
-            "id": "act-rules/0va7u6/failed-example-4",
-            "wcag": [
-              "1.4.5"
-            ],
-            "layer": "ai",
-            "description": "HTML images contain no text: Failed Example 4"
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/1ec09b/92f8362bf7b6778410dd0a0f660918794c85df27.html",
             "id": "act-rules/1ec09b/failed-example-3",
             "wcag": [
@@ -9798,33 +11148,6 @@
             "description": "Form field label is descriptive: Failed Example 5"
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/0d0061ffdf406f0d9b21aaa00f5d557e4137e0b2.html",
-            "id": "act-rules/e88epe/failed-example-4",
-            "wcag": [
-              "1.1.1"
-            ],
-            "layer": "static",
-            "description": "Image not in the accessibility tree is decorative: Failed Example 4"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/5d0c52f3b06b60f712efaa08eb6947f18494c241.html",
-            "id": "act-rules/e88epe/failed-example-2",
-            "wcag": [
-              "1.1.1"
-            ],
-            "layer": "static",
-            "description": "Image not in the accessibility tree is decorative: Failed Example 2"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/6d108d00cc7a54f66547f02d7e7606342b11f801.html",
-            "id": "act-rules/e88epe/failed-example-5",
-            "wcag": [
-              "1.1.1"
-            ],
-            "layer": "static",
-            "description": "Image not in the accessibility tree is decorative: Failed Example 5"
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/e5b8fa7ab66409e7b52b335a8b6aebe11fd78635.html",
             "id": "act-rules/e88epe/failed-example-1",
             "wcag": [
@@ -9916,6 +11239,7 @@
           }
         ],
         "falsePositives": [],
+        "unmatchedFindings": [],
         "correctPatternNoise": [
           {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/1ec09b/830584542b47beaac2df52e84ceff7530be043fb.html",
@@ -9930,27 +11254,9 @@
             "tier": "needs-review"
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/23a2a8/32bfac8a98cc212aa7bf9151bf40f665a7f51696.html",
-            "ruleId": "at/alt-text-suspicious",
-            "selector": "body > img",
-            "tier": "likely"
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/4b1c6c/0b43ded650d5794255c23f97f2f1a39d9a19be4b.html",
             "ruleId": "static/frame-same-name-different-content",
             "selector": "body > iframe:nth-of-type(1)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/59br37/47d2a65e7d1fcc2ac9457a6283e35e82d68aa3ce.html",
-            "ruleId": "visual/text-resize-clipped",
-            "selector": "body > div",
-            "tier": "needs-review"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/59br37/f6c5d3bf4a33699dfa4d53d1949c262df1021735.html",
-            "ruleId": "visual/text-resize-clipped",
-            "selector": "body > div",
             "tier": "needs-review"
           },
           {
@@ -10132,15 +11438,9 @@
             "ruleId": "at/link-same-name-different-destination",
             "selector": "body > div > a:nth-of-type(1)",
             "tier": "needs-review"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/qt1vmo/af4423575333947073fa3729f502ff0a0c6c2fbf.html",
-            "ruleId": "at/alt-text-suspicious",
-            "selector": "body > img",
-            "tier": "likely"
           }
         ],
-        "correctPatternPagesWithNoise": 35,
+        "correctPatternPagesWithNoise": 31,
         "outsideScope": 562,
         "gaps": {
           "scans": 605,
@@ -10148,6 +11448,14 @@
           "pageViews": 612,
           "pageViewsWithGap": 111,
           "pageViewsPartial": 111,
+          "partialByReason": {
+            "incomplete": 111
+          },
+          "partialByEngine": {
+            "engine-at": 103,
+            "engine-keyboard": 8
+          },
+          "pageViewsPartialRuleOnly": 103,
           "entries": [
             {
               "engine": "engine-at",
@@ -10738,12 +12046,12 @@
       },
       "excluded": 61,
       "result": {
-        "generatedAt": "2026-12-20T22:09:18.045Z",
+        "generatedAt": "2026-12-21T16:34:28.770Z",
         "pages": 78,
         "correctPatternPages": 0,
         "expectedIssues": 81,
-        "matchedIssues": 70,
-        "recall": 0.864,
+        "matchedIssues": 74,
+        "recall": 0.914,
         "violation": {
           "total": 60,
           "truePositive": 60,
@@ -10751,18 +12059,393 @@
           "precision": 1
         },
         "findings": {
-          "total": 171,
+          "total": 140,
           "byTier": {
             "violation": 60,
-            "likely": 45,
-            "needs-review": 66
+            "likely": 38,
+            "needs-review": 42
           }
+        },
+        "precisionByTier": {
+          "violation": {
+            "total": 60,
+            "matched": 60,
+            "unmatched": 0,
+            "onCorrectPatternPages": 0,
+            "precision": 1
+          },
+          "likely": {
+            "total": 38,
+            "matched": 27,
+            "unmatched": 11,
+            "onCorrectPatternPages": 0,
+            "precision": 0.711
+          },
+          "needs-review": {
+            "total": 42,
+            "matched": 33,
+            "unmatched": 9,
+            "onCorrectPatternPages": 0,
+            "precision": 0.786
+          }
+        },
+        "precisionBySc": {
+          "1.1.1": {
+            "violation": {
+              "total": 3,
+              "matched": 3,
+              "precision": 1
+            },
+            "likely": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            }
+          },
+          "1.2.1": {
+            "needs-review": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            }
+          },
+          "1.2.2": {
+            "needs-review": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            }
+          },
+          "1.2.3": {
+            "needs-review": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            }
+          },
+          "1.2.4": {
+            "needs-review": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            }
+          },
+          "1.2.5": {
+            "needs-review": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            }
+          },
+          "1.3.1": {
+            "violation": {
+              "total": 4,
+              "matched": 4,
+              "precision": 1
+            },
+            "likely": {
+              "total": 6,
+              "matched": 5,
+              "precision": 0.833
+            },
+            "needs-review": {
+              "total": 7,
+              "matched": 6,
+              "precision": 0.857
+            }
+          },
+          "1.3.2": {
+            "needs-review": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            }
+          },
+          "1.3.3": {
+            "needs-review": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            }
+          },
+          "1.3.5": {
+            "likely": {
+              "total": 3,
+              "matched": 0,
+              "precision": 0
+            }
+          },
+          "1.4.1": {
+            "likely": {
+              "total": 4,
+              "matched": 2,
+              "precision": 0.5
+            },
+            "needs-review": {
+              "total": 3,
+              "matched": 3,
+              "precision": 1
+            }
+          },
+          "1.4.3": {
+            "violation": {
+              "total": 3,
+              "matched": 3,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 1,
+              "matched": 0,
+              "precision": 0
+            }
+          },
+          "1.4.4": {
+            "violation": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            },
+            "likely": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            }
+          },
+          "1.4.5": {
+            "needs-review": {
+              "total": 1,
+              "matched": 0,
+              "precision": 0
+            }
+          },
+          "1.4.10": {
+            "violation": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 2,
+              "matched": 1,
+              "precision": 0.5
+            }
+          },
+          "1.4.11": {
+            "likely": {
+              "total": 2,
+              "matched": 0,
+              "precision": 0
+            }
+          },
+          "1.4.13": {
+            "violation": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            },
+            "likely": {
+              "total": 2,
+              "matched": 1,
+              "precision": 0.5
+            }
+          },
+          "2.1.1": {
+            "likely": {
+              "total": 8,
+              "matched": 7,
+              "precision": 0.875
+            },
+            "needs-review": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            }
+          },
+          "2.1.2": {
+            "violation": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            }
+          },
+          "2.2.1": {
+            "likely": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            }
+          },
+          "2.2.2": {
+            "violation": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            },
+            "likely": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            }
+          },
+          "2.4.2": {
+            "violation": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            },
+            "likely": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            }
+          },
+          "2.4.3": {
+            "likely": {
+              "total": 2,
+              "matched": 1,
+              "precision": 0.5
+            },
+            "needs-review": {
+              "total": 9,
+              "matched": 6,
+              "precision": 0.667
+            }
+          },
+          "2.4.4": {
+            "violation": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 3,
+              "matched": 3,
+              "precision": 1
+            }
+          },
+          "2.4.6": {
+            "likely": {
+              "total": 2,
+              "matched": 1,
+              "precision": 0.5
+            },
+            "needs-review": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            }
+          },
+          "2.4.7": {
+            "violation": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 3,
+              "matched": 1,
+              "precision": 0.333
+            }
+          },
+          "2.5.8": {
+            "violation": {
+              "total": 26,
+              "matched": 26,
+              "precision": 1
+            }
+          },
+          "3.1.1": {
+            "violation": {
+              "total": 3,
+              "matched": 3,
+              "precision": 1
+            },
+            "likely": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            }
+          },
+          "3.1.2": {
+            "violation": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            }
+          },
+          "3.2.2": {
+            "likely": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            }
+          },
+          "3.3.1": {
+            "likely": {
+              "total": 4,
+              "matched": 2,
+              "precision": 0.5
+            }
+          },
+          "3.3.2": {
+            "likely": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            }
+          },
+          "4.1.2": {
+            "violation": {
+              "total": 14,
+              "matched": 14,
+              "precision": 1
+            },
+            "likely": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            }
+          }
+        },
+        "questionsPerPage": {
+          "pages": 78,
+          "pagesWithQuestions": 30,
+          "questions": 43,
+          "mean": 0.551,
+          "max": 3,
+          "maxPage": "alphagov/tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html"
+        },
+        "instanceRecall": {
+          "expected": 0,
+          "matched": 0,
+          "recall": null,
+          "pageLevel": 81
+        },
+        "issueTypeRecall": {
+          "expected": 81,
+          "matched": 74,
+          "recall": 0.914
         },
         "bySc": {
           "1.1.1": {
             "expected": 11,
-            "matched": 4,
-            "recall": 0.364
+            "matched": 7,
+            "recall": 0.636
           },
           "1.2.1": {
             "expected": 2,
@@ -10906,8 +12589,8 @@
           },
           "4.1.2": {
             "expected": 15,
-            "matched": 13,
-            "recall": 0.867
+            "matched": 15,
+            "recall": 1
           }
         },
         "byLayer": {
@@ -10918,8 +12601,8 @@
           },
           "at": {
             "expected": 24,
-            "matched": 22,
-            "recall": 0.917
+            "matched": 23,
+            "recall": 0.958
           },
           "keyboard": {
             "expected": 12,
@@ -10933,8 +12616,8 @@
           },
           "static": {
             "expected": 22,
-            "matched": 16,
-            "recall": 0.727
+            "matched": 19,
+            "recall": 0.864
           },
           "visual": {
             "expected": 10,
@@ -10943,10 +12626,10 @@
           }
         },
         "foundBy": {
-          "at": 23,
+          "at": 26,
           "keyboard": 11,
           "states": 3,
-          "static": 27,
+          "static": 28,
           "visual": 8,
           "voice": 1,
           "widgets": 2
@@ -11084,6 +12767,19 @@
             "description": "Buttons: Image button has no alt attribute",
             "rules": [
               "static/input-image-alt"
+            ]
+          },
+          {
+            "page": "alphagov/tests/buttons-uninformative-alt-attribute-value-on-image-button.html",
+            "id": "alphagov/buttons-uninformative-alt-attribute-value-on-image-button",
+            "wcag": [
+              "1.1.1",
+              "4.1.2"
+            ],
+            "layer": "static",
+            "description": "Buttons: Uninformative alt attribute value on image button",
+            "rules": [
+              "at/alt-text-suspicious"
             ]
           },
           {
@@ -11400,6 +13096,18 @@
             ]
           },
           {
+            "page": "alphagov/tests/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe.html",
+            "id": "alphagov/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe",
+            "wcag": [
+              "4.1.2"
+            ],
+            "layer": "at",
+            "description": "Frames: iframe title attribute does not describe the content or purpose of the iframe",
+            "rules": [
+              "static/frame-name-mismatch"
+            ]
+          },
+          {
             "page": "alphagov/tests/headings-empty-heading.html",
             "id": "alphagov/headings-empty-heading",
             "wcag": [
@@ -11437,6 +13145,18 @@
             ]
           },
           {
+            "page": "alphagov/tests/images-background-image-that-conveys-information-does-not-have-a-text-alternative.html",
+            "id": "alphagov/images-background-image-that-conveys-information-does-not-have-a-text-alternative",
+            "wcag": [
+              "1.1.1"
+            ],
+            "layer": "static",
+            "description": "Images: Background image that conveys information does not have a text alternative",
+            "rules": [
+              "at/background-image-content"
+            ]
+          },
+          {
             "page": "alphagov/tests/images-image-alt-attribute-contains-image-file-name.html",
             "id": "alphagov/images-image-alt-attribute-contains-image-file-name",
             "wcag": [
@@ -11446,6 +13166,18 @@
             "description": "Images: Image alt attribute contains image file name",
             "rules": [
               "at/alt-text-suspicious"
+            ]
+          },
+          {
+            "page": "alphagov/tests/images-image-has-empty-alt-and-non-empty-title.html",
+            "id": "alphagov/images-image-has-empty-alt-and-non-empty-title",
+            "wcag": [
+              "1.1.1"
+            ],
+            "layer": "static",
+            "description": "Images: Image has empty alt and non-empty title",
+            "rules": [
+              "at/image-hidden-informative"
             ]
           },
           {
@@ -11857,16 +13589,6 @@
         ],
         "missed": [
           {
-            "page": "alphagov/tests/buttons-uninformative-alt-attribute-value-on-image-button.html",
-            "id": "alphagov/buttons-uninformative-alt-attribute-value-on-image-button",
-            "wcag": [
-              "1.1.1",
-              "4.1.2"
-            ],
-            "layer": "static",
-            "description": "Buttons: Uninformative alt attribute value on image button"
-          },
-          {
             "page": "alphagov/tests/content-content-identified-by-location.html",
             "id": "alphagov/content-content-identified-by-location",
             "wcag": [
@@ -11892,33 +13614,6 @@
             ],
             "layer": "states",
             "description": "Forms: Errors are not identified"
-          },
-          {
-            "page": "alphagov/tests/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe.html",
-            "id": "alphagov/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe",
-            "wcag": [
-              "4.1.2"
-            ],
-            "layer": "at",
-            "description": "Frames: iframe title attribute does not describe the content or purpose of the iframe"
-          },
-          {
-            "page": "alphagov/tests/images-background-image-that-conveys-information-does-not-have-a-text-alternative.html",
-            "id": "alphagov/images-background-image-that-conveys-information-does-not-have-a-text-alternative",
-            "wcag": [
-              "1.1.1"
-            ],
-            "layer": "static",
-            "description": "Images: Background image that conveys information does not have a text alternative"
-          },
-          {
-            "page": "alphagov/tests/images-image-has-empty-alt-and-non-empty-title.html",
-            "id": "alphagov/images-image-has-empty-alt-and-non-empty-title",
-            "wcag": [
-              "1.1.1"
-            ],
-            "layer": "static",
-            "description": "Images: Image has empty alt and non-empty title"
           },
           {
             "page": "alphagov/tests/images-image-that-conveys-information-has-an-empty-alt-attribute.html",
@@ -11958,15 +13653,247 @@
           }
         ],
         "falsePositives": [],
+        "unmatchedFindings": [
+          {
+            "page": "alphagov/example-pages/empty.html",
+            "ruleId": "at/heading-outline",
+            "selector": "body > h1",
+            "tier": "likely",
+            "wcag": [
+              "1.3.1",
+              "2.4.6"
+            ],
+            "state": "default",
+            "message": "Heading navigation stops on a level 1 heading that has no text: a screen reader says only \"heading, level 1\", so the user doesn't know what the section is."
+          },
+          {
+            "page": "alphagov/tests/buttons-uninformative-alt-attribute-value-on-image-button.html",
+            "ruleId": "at/image-of-text",
+            "selector": "body > main > input",
+            "tier": "needs-review",
+            "wcag": [
+              "1.4.5"
+            ],
+            "state": "default",
+            "message": "This short, wide 131 × 41 px image is the only content of a button (alt text \"click\"). A picture standing in for a button's words is usually a picture of those words. Text in a picture can't be enlarged without blurring, recoloured, respaced, reflowed or translated, so people with low vision who change how text looks get none of it."
+          },
+          {
+            "page": "alphagov/tests/content-content-identified-by-location.html",
+            "ruleId": "keyboard/focus-order-backward",
+            "selector": "body > main > a:nth-of-type(2)",
+            "tier": "likely",
+            "wcag": [
+              "2.4.3"
+            ],
+            "state": "default",
+            "message": "Tab moves from \"Taylor Swift\" to \"Ed Sheeran\", to its left on the same row, against the reading order. `body > main > a:nth-of-type(1)` has `float: right`, which takes it out of the normal flow. Keyboard-only and switch users lose their place, and screen magnifier users have to search for focus."
+          },
+          {
+            "page": "alphagov/tests/content-content-is-not-in-correct-reading-order-in-source-code.html",
+            "ruleId": "at/heading-outline",
+            "selector": "body > main > div > h4",
+            "tier": "needs-review",
+            "wcag": [
+              "1.3.1"
+            ],
+            "state": "default",
+            "message": "Heading navigation reveals a problem in this page's outline: h4 \"3-Step Skin Care\" comes straight after h1 \"Content is not in correct reading order…\", with no h2 between. Screen reader users who skim by heading, and anyone scanning the page, rely on headings to say what each section is about and how sections nest."
+          },
+          {
+            "page": "alphagov/tests/forms-errors-identified-by-colour-only.html",
+            "ruleId": "at/autocomplete-missing",
+            "selector": "body > main > form > label:nth-of-type(3) > input",
+            "tier": "likely",
+            "wcag": [
+              "1.3.5"
+            ],
+            "state": "default",
+            "message": "The field \"Date of expiry\" asks for personal data (cc-exp) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
+          },
+          {
+            "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
+            "ruleId": "at/autocomplete-missing",
+            "selector": "body > main > form > label:nth-of-type(2) > input",
+            "tier": "likely",
+            "wcag": [
+              "1.3.5"
+            ],
+            "state": "default",
+            "message": "The field \"Claimant's surname\" asks for personal data (family-name) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
+          },
+          {
+            "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
+            "ruleId": "at/autocomplete-missing",
+            "selector": "body > main > form > label:nth-of-type(3) > input",
+            "tier": "likely",
+            "wcag": [
+              "1.3.5"
+            ],
+            "state": "default",
+            "message": "The field \"Claimant's date of birth\" asks for personal data (bday) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
+          },
+          {
+            "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
+            "ruleId": "states/error-color-only",
+            "selector": "body > main > form > label:nth-of-type(1) > input",
+            "tier": "likely",
+            "wcag": [
+              "1.4.1",
+              "3.3.1"
+            ],
+            "state": "default",
+            "message": "\"Claimant's name\" is shown in red (border), unlike the other fields of the form, which marks it as wrong. Nothing but colour identifies this field: no text next to it or naming it, and no icon. People who can't tell red from other colours, and screen reader users, can't find the field that needs fixing."
+          },
+          {
+            "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
+            "ruleId": "states/error-color-only",
+            "selector": "body > main > form > label:nth-of-type(3) > input",
+            "tier": "likely",
+            "wcag": [
+              "1.4.1",
+              "3.3.1"
+            ],
+            "state": "default",
+            "message": "\"Claimant's date of birth\" is shown in red (border), unlike the other fields of the form, which marks it as wrong. Nothing but colour identifies this field: no text next to it or naming it, and no icon. People who can't tell red from other colours, and screen reader users, can't find the field that needs fixing."
+          },
+          {
+            "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
+            "ruleId": "visual/non-text-contrast",
+            "selector": "body > main > form > label:nth-of-type(1) > input",
+            "tier": "likely",
+            "wcag": [
+              "1.4.11"
+            ],
+            "state": "default",
+            "message": "This form field has no visual cue with 3:1 contrast: its border reaches 1.24:1 and its fill 1:1 against the page. People with low vision may not see the control."
+          },
+          {
+            "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
+            "ruleId": "visual/non-text-contrast",
+            "selector": "body > main > form > label:nth-of-type(3) > input",
+            "tier": "likely",
+            "wcag": [
+              "1.4.11"
+            ],
+            "state": "default",
+            "message": "This form field has no visual cue with 3:1 contrast: its border reaches 1.24:1 and its fill 1:1 against the page. People with low vision may not see the control."
+          },
+          {
+            "page": "alphagov/tests/frames-iframe-is-missing-a-title-attribute.html",
+            "ruleId": "keyboard/focus-not-visible",
+            "selector": "body > main > iframe",
+            "tier": "needs-review",
+            "wcag": [
+              "2.4.7"
+            ],
+            "state": "default",
+            "message": "Nothing changes on the box of `body > main > iframe` when keyboard focus moves into it. The frame's own page draws any focus indicator, and Clear A11Y cannot see inside it."
+          },
+          {
+            "page": "alphagov/tests/frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe.html",
+            "ruleId": "keyboard/focus-not-visible",
+            "selector": "body > main > iframe",
+            "tier": "needs-review",
+            "wcag": [
+              "2.4.7"
+            ],
+            "state": "default",
+            "message": "Nothing changes on the box of \"Facebook\" when keyboard focus moves into it. The frame's own page draws any focus indicator, and Clear A11Y cannot see inside it."
+          },
+          {
+            "page": "alphagov/tests/images-image-with-partial-text-alternative.html",
+            "ruleId": "visual/reflow-two-dimensional",
+            "selector": "body > main > img",
+            "tier": "needs-review",
+            "wcag": [
+              "1.4.10"
+            ],
+            "state": "default",
+            "message": "At 320 CSS px wide this img is 436px wide and makes the page scroll horizontally. That is allowed only if it needs two dimensions to be understood (a map or diagram, for example)."
+          },
+          {
+            "page": "alphagov/tests/keyboard-access-alert-shows-for-a-short-time.html",
+            "ruleId": "visual/hover-content-not-persistent",
+            "selector": "body > main > label > input",
+            "tier": "likely",
+            "wcag": [
+              "1.4.13"
+            ],
+            "state": "default",
+            "message": "Content that appears when focusing body > main > label > input (body > main > p) disappears within 10 seconds although the focus has not moved. Slow readers lose it."
+          },
+          {
+            "page": "alphagov/tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html",
+            "ruleId": "keyboard/focus-not-returned",
+            "selector": "body > main > div",
+            "tier": "needs-review",
+            "wcag": [
+              "2.4.3"
+            ],
+            "state": "default",
+            "message": "After closing this panel, which floats over the page (`position: fixed`, 5% of the screen) without a dialog role with Escape, focus lands on the page body instead of returning to the control that opened it (`body > main > a`). Keyboard-only and switch users and screen reader users lose their place."
+          },
+          {
+            "page": "alphagov/tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html",
+            "ruleId": "keyboard/overlay-focus-not-contained",
+            "selector": "body > main > div",
+            "tier": "needs-review",
+            "wcag": [
+              "2.4.3"
+            ],
+            "state": "default",
+            "message": "While this panel, which floats over the page (`position: fixed`, 5% of the screen) without a dialog role is open, Tab moves keyboard focus out of it to `body > main > a` behind it. Keyboard-only and switch users lose their place under the panel, and screen reader users may read the page it covers."
+          },
+          {
+            "page": "alphagov/tests/keyboard-access-lightbox-close-button-doesnt-receive-focus.html",
+            "ruleId": "keyboard/overlay-focus-not-moved",
+            "selector": "body > main > div",
+            "tier": "needs-review",
+            "wcag": [
+              "2.4.3"
+            ],
+            "state": "default",
+            "message": "Pressing Enter on `body > main > a` opens this panel, which floats over the page (`position: fixed`, 5% of the screen) without a dialog role, but keyboard focus stays on `body > main > a` behind it. Keyboard-only and switch users must Tab through the page to reach it, and screen reader users may not notice it opened."
+          },
+          {
+            "page": "alphagov/tests/keyboard-access-lightbox-focus-is-not-moved-immediately-to-lightbox.html",
+            "ruleId": "keyboard/click-not-focusable",
+            "selector": "body > div > span",
+            "tier": "likely",
+            "wcag": [
+              "2.1.1"
+            ],
+            "state": "default",
+            "message": "\"X\", inside this panel, which floats over the page (`position: fixed`, 5% of the screen) without a dialog role, responds to mouse clicks but cannot be reached with Tab, and nothing focusable around it does the same thing. Keyboard-only, switch and voice control users cannot use it."
+          },
+          {
+            "page": "alphagov/tests/page-layout-wide-page-forces-users-to-scroll-horizontally.html",
+            "ruleId": "static/color-contrast",
+            "selector": "body > main > div > p:nth-of-type(2)",
+            "tier": "needs-review",
+            "wcag": [
+              "1.4.3"
+            ],
+            "state": "default",
+            "message": "Elements must meet minimum color contrast ratio thresholds: Element's background color could not be determined because it is overlapped by another element"
+          }
+        ],
         "correctPatternNoise": [],
         "correctPatternPagesWithNoise": 0,
-        "outsideScope": 5,
+        "outsideScope": 14,
         "gaps": {
           "scans": 78,
           "scansPartial": 1,
           "pageViews": 78,
           "pageViewsWithGap": 1,
           "pageViewsPartial": 1,
+          "partialByReason": {
+            "incomplete": 1
+          },
+          "partialByEngine": {
+            "engine-keyboard": 1
+          },
+          "pageViewsPartialRuleOnly": 0,
           "entries": [
             {
               "engine": "engine-keyboard",
@@ -11999,12 +13926,12 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-20T22:09:18.045Z",
+        "generatedAt": "2026-12-21T16:34:28.770Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,
-        "matchedIssues": 50,
-        "recall": 0.685,
+        "matchedIssues": 57,
+        "recall": 0.781,
         "violation": {
           "total": 194,
           "truePositive": 194,
@@ -12012,12 +13939,188 @@
           "precision": 1
         },
         "findings": {
-          "total": 333,
+          "total": 259,
           "byTier": {
             "violation": 194,
-            "likely": 64,
-            "needs-review": 75
+            "likely": 15,
+            "needs-review": 50
           }
+        },
+        "precisionByTier": {
+          "violation": {
+            "total": 194,
+            "matched": 194,
+            "unmatched": 0,
+            "onCorrectPatternPages": 0,
+            "precision": 1
+          },
+          "likely": {
+            "total": 15,
+            "matched": 15,
+            "unmatched": 0,
+            "onCorrectPatternPages": 0,
+            "precision": 1
+          },
+          "needs-review": {
+            "total": 50,
+            "matched": 49,
+            "unmatched": 1,
+            "onCorrectPatternPages": 0,
+            "precision": 0.98
+          }
+        },
+        "precisionBySc": {
+          "1.1.1": {
+            "violation": {
+              "total": 122,
+              "matched": 122,
+              "precision": 1
+            }
+          },
+          "1.3.1": {
+            "likely": {
+              "total": 10,
+              "matched": 10,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 10,
+              "matched": 10,
+              "precision": 1
+            }
+          },
+          "1.3.2": {
+            "needs-review": {
+              "total": 4,
+              "matched": 4,
+              "precision": 1
+            }
+          },
+          "1.4.1": {
+            "needs-review": {
+              "total": 6,
+              "matched": 6,
+              "precision": 1
+            }
+          },
+          "1.4.3": {
+            "violation": {
+              "total": 11,
+              "matched": 11,
+              "precision": 1
+            }
+          },
+          "1.4.5": {
+            "needs-review": {
+              "total": 18,
+              "matched": 18,
+              "precision": 1
+            }
+          },
+          "2.1.1": {
+            "violation": {
+              "total": 22,
+              "matched": 22,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            }
+          },
+          "2.4.1": {
+            "needs-review": {
+              "total": 4,
+              "matched": 4,
+              "precision": 1
+            }
+          },
+          "2.4.3": {
+            "needs-review": {
+              "total": 2,
+              "matched": 1,
+              "precision": 0.5
+            }
+          },
+          "2.4.4": {
+            "violation": {
+              "total": 19,
+              "matched": 19,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 4,
+              "matched": 4,
+              "precision": 1
+            }
+          },
+          "2.4.7": {
+            "violation": {
+              "total": 22,
+              "matched": 22,
+              "precision": 1
+            }
+          },
+          "3.1.1": {
+            "violation": {
+              "total": 4,
+              "matched": 4,
+              "precision": 1
+            }
+          },
+          "3.2.1": {
+            "violation": {
+              "total": 22,
+              "matched": 22,
+              "precision": 1
+            }
+          },
+          "3.2.2": {
+            "likely": {
+              "total": 4,
+              "matched": 4,
+              "precision": 1
+            }
+          },
+          "3.3.2": {
+            "likely": {
+              "total": 5,
+              "matched": 5,
+              "precision": 1
+            }
+          },
+          "4.1.2": {
+            "violation": {
+              "total": 35,
+              "matched": 35,
+              "precision": 1
+            },
+            "likely": {
+              "total": 4,
+              "matched": 4,
+              "precision": 1
+            }
+          }
+        },
+        "questionsPerPage": {
+          "pages": 8,
+          "pagesWithQuestions": 5,
+          "questions": 51,
+          "mean": 6.375,
+          "max": 15,
+          "maxPage": "w3c-bad/WAI/demos/bad/before/home.html"
+        },
+        "instanceRecall": {
+          "expected": 0,
+          "matched": 0,
+          "recall": null,
+          "pageLevel": 73
+        },
+        "issueTypeRecall": {
+          "expected": 73,
+          "matched": 57,
+          "recall": 0.781
         },
         "bySc": {
           "1.1.1": {
@@ -12032,8 +14135,8 @@
           },
           "1.3.2": {
             "expected": 4,
-            "matched": 2,
-            "recall": 0.5
+            "matched": 4,
+            "recall": 1
           },
           "1.4.1": {
             "expected": 4,
@@ -12047,8 +14150,8 @@
           },
           "1.4.5": {
             "expected": 4,
-            "matched": 0,
-            "recall": 0
+            "matched": 4,
+            "recall": 1
           },
           "2.1.1": {
             "expected": 4,
@@ -12067,8 +14170,8 @@
           },
           "2.4.3": {
             "expected": 1,
-            "matched": 0,
-            "recall": 0
+            "matched": 1,
+            "recall": 1
           },
           "2.4.4": {
             "expected": 4,
@@ -12119,18 +14222,18 @@
         "byLayer": {
           "ai": {
             "expected": 12,
-            "matched": 4,
-            "recall": 0.333
+            "matched": 8,
+            "recall": 0.667
           },
           "at": {
             "expected": 16,
-            "matched": 14,
-            "recall": 0.875
+            "matched": 16,
+            "recall": 1
           },
           "keyboard": {
             "expected": 17,
-            "matched": 16,
-            "recall": 0.941
+            "matched": 17,
+            "recall": 1
           },
           "persona": {
             "expected": 4,
@@ -12154,8 +14257,8 @@
           }
         },
         "foundBy": {
-          "at": 18,
-          "keyboard": 16,
+          "at": 24,
+          "keyboard": 17,
           "states": 4,
           "static": 18,
           "visual": 2
@@ -12182,6 +14285,7 @@
             "layer": "at",
             "description": "1.3.1 Info and Relationships: Failure F2 - Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text; Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable",
             "rules": [
+              "at/fake-heading",
               "at/placeholder-only-label"
             ]
           },
@@ -12223,6 +14327,18 @@
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/home.html",
+            "id": "w3c-bad/before-home/1.4.5",
+            "wcag": [
+              "1.4.5"
+            ],
+            "layer": "ai",
+            "description": "1.4.5 Images of Text: fail",
+            "rules": [
+              "at/image-of-text"
+            ]
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/before/home.html",
             "id": "w3c-bad/before-home/2.1.1",
             "wcag": [
               "2.1.1"
@@ -12230,7 +14346,8 @@
             "layer": "keyboard",
             "description": "2.1.1 Keyboard: Failure F54 - Failure of Success Criterion 2.1.1 due to using only pointing-device-specific event handlers (including gesture) for a function; Failure F55 - Failure of Success Criteria 2.1.1, 2.4.7, and 3.2.1 due to using script to remove focus when focus is received",
             "rules": [
-              "keyboard/focus-removed"
+              "keyboard/focus-removed",
+              "keyboard/title-only-content"
             ]
           },
           {
@@ -12353,6 +14470,7 @@
             "layer": "at",
             "description": "1.3.1 Info and Relationships: Failure F2 - Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text; Failure F43 - Failure of Success Criterion 1.3.1 due to using structural markup in a way that does not represent relationships in the content; Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable",
             "rules": [
+              "at/fake-heading",
               "at/placeholder-only-label"
             ]
           },
@@ -12378,6 +14496,18 @@
             "description": "1.4.1 Use of Color: fail",
             "rules": [
               "visual/link-color-only"
+            ]
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/before/news.html",
+            "id": "w3c-bad/before-news/1.4.5",
+            "wcag": [
+              "1.4.5"
+            ],
+            "layer": "ai",
+            "description": "1.4.5 Images of Text: fail",
+            "rules": [
+              "at/image-of-text"
             ]
           },
           {
@@ -12512,10 +14642,23 @@
             "layer": "at",
             "description": "1.3.1 Info and Relationships: Failure F2 - Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text; Failure F46 - Failure of Success Criterion 1.3.1 due to using th elements, caption elements, or non-empty summary attributes in layout tables; Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable",
             "rules": [
+              "at/fake-heading",
               "at/layout-table-header-markup",
               "at/placeholder-only-label",
               "at/row-header-not-marked",
               "at/table-header-not-marked"
+            ]
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
+            "id": "w3c-bad/before-tickets/1.3.2",
+            "wcag": [
+              "1.3.2"
+            ],
+            "layer": "at",
+            "description": "1.3.2 Meaningful Sequence: fail",
+            "rules": [
+              "at/layout-table-reading-order"
             ]
           },
           {
@@ -12528,6 +14671,18 @@
             "description": "1.4.3 Contrast (Minimum): Failure F24 - Failure of Success Criterion 1.4.3, 1.4.6 and 1.4.8 due to specifying foreground colors without specifying background colors or vice versa",
             "rules": [
               "static/color-contrast"
+            ]
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
+            "id": "w3c-bad/before-tickets/1.4.5",
+            "wcag": [
+              "1.4.5"
+            ],
+            "layer": "ai",
+            "description": "1.4.5 Images of Text: fail",
+            "rules": [
+              "at/image-of-text"
             ]
           },
           {
@@ -12662,10 +14817,35 @@
             "layer": "at",
             "description": "1.3.1 Info and Relationships: Failure F2 - Failure of Success Criterion 1.3.1 due to using changes in text presentation to convey information without using the appropriate markup or text; Failure F46 - Failure of Success Criterion 1.3.1 due to using th elements, caption elements, or non-empty summary attributes in layout tables; Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable",
             "rules": [
+              "at/fake-heading",
               "at/group-not-labelled",
               "at/layout-table-header-markup",
               "at/placeholder-only-label",
               "at/table-header-not-marked"
+            ]
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/before/survey.html",
+            "id": "w3c-bad/before-survey/1.3.2",
+            "wcag": [
+              "1.3.2"
+            ],
+            "layer": "at",
+            "description": "1.3.2 Meaningful Sequence: fail",
+            "rules": [
+              "at/layout-table-reading-order"
+            ]
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/before/survey.html",
+            "id": "w3c-bad/before-survey/1.4.5",
+            "wcag": [
+              "1.4.5"
+            ],
+            "layer": "ai",
+            "description": "1.4.5 Images of Text: fail",
+            "rules": [
+              "at/image-of-text"
             ]
           },
           {
@@ -12677,7 +14857,8 @@
             "layer": "keyboard",
             "description": "2.1.1 Keyboard: Failure F54 - Failure of Success Criterion 2.1.1 due to using only pointing-device-specific event handlers (including gesture) for a function; Failure F55 - Failure of Success Criteria 2.1.1, 2.4.7, and 3.2.1 due to using script to remove focus when focus is received",
             "rules": [
-              "keyboard/focus-removed"
+              "keyboard/focus-removed",
+              "keyboard/title-only-content"
             ]
           },
           {
@@ -12690,6 +14871,18 @@
             "description": "2.4.1 Bypass Blocks: fail",
             "rules": [
               "keyboard/skip-link-missing"
+            ]
+          },
+          {
+            "page": "w3c-bad/WAI/demos/bad/before/survey.html",
+            "id": "w3c-bad/before-survey/2.4.3",
+            "wcag": [
+              "2.4.3"
+            ],
+            "layer": "keyboard",
+            "description": "2.4.3 Focus Order: fail",
+            "rules": [
+              "keyboard/focus-order-backward"
             ]
           },
           {
@@ -12785,15 +14978,6 @@
         "missed": [
           {
             "page": "w3c-bad/WAI/demos/bad/before/home.html",
-            "id": "w3c-bad/before-home/1.4.5",
-            "wcag": [
-              "1.4.5"
-            ],
-            "layer": "ai",
-            "description": "1.4.5 Images of Text: fail"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/home.html",
             "id": "w3c-bad/before-home/2.4.2",
             "wcag": [
               "2.4.2"
@@ -12830,15 +15014,6 @@
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/news.html",
-            "id": "w3c-bad/before-news/1.4.5",
-            "wcag": [
-              "1.4.5"
-            ],
-            "layer": "ai",
-            "description": "1.4.5 Images of Text: fail"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/news.html",
             "id": "w3c-bad/before-news/2.4.2",
             "wcag": [
               "2.4.2"
@@ -12866,30 +15041,12 @@
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "id": "w3c-bad/before-tickets/1.3.2",
-            "wcag": [
-              "1.3.2"
-            ],
-            "layer": "at",
-            "description": "1.3.2 Meaningful Sequence: fail"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
             "id": "w3c-bad/before-tickets/1.4.1",
             "wcag": [
               "1.4.1"
             ],
             "layer": "static",
             "description": "1.4.1 Use of Color: fail"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
-            "id": "w3c-bad/before-tickets/1.4.5",
-            "wcag": [
-              "1.4.5"
-            ],
-            "layer": "ai",
-            "description": "1.4.5 Images of Text: fail"
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
@@ -12920,15 +15077,6 @@
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/survey.html",
-            "id": "w3c-bad/before-survey/1.3.2",
-            "wcag": [
-              "1.3.2"
-            ],
-            "layer": "at",
-            "description": "1.3.2 Meaningful Sequence: fail"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/survey.html",
             "id": "w3c-bad/before-survey/1.4.1",
             "wcag": [
               "1.4.1"
@@ -12947,30 +15095,12 @@
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/survey.html",
-            "id": "w3c-bad/before-survey/1.4.5",
-            "wcag": [
-              "1.4.5"
-            ],
-            "layer": "ai",
-            "description": "1.4.5 Images of Text: fail"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/survey.html",
             "id": "w3c-bad/before-survey/2.4.2",
             "wcag": [
               "2.4.2"
             ],
             "layer": "static",
             "description": "2.4.2 Page Titled: fail"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/before/survey.html",
-            "id": "w3c-bad/before-survey/2.4.3",
-            "wcag": [
-              "2.4.3"
-            ],
-            "layer": "keyboard",
-            "description": "2.4.3 Focus Order: fail"
           },
           {
             "page": "w3c-bad/WAI/demos/bad/before/survey.html",
@@ -12992,403 +15122,36 @@
           }
         ],
         "falsePositives": [],
-        "correctPatternNoise": [
+        "unmatchedFindings": [
           {
-            "page": "w3c-bad/WAI/demos/bad/after/home.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentright > p:nth-of-type(2) > a",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/news.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > div:nth-of-type(2) > div:nth-of-type(3) > div > div > h3",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/news.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > div:nth-of-type(2) > div:nth-of-type(3) > div > p",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/news.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > div:nth-of-type(2) > div:nth-of-type(3) > div > p > q:nth-of-type(1)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/news.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > div:nth-of-type(2) > div:nth-of-type(3) > div > p > q:nth-of-type(2)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/news.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#story3",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/news.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#yourshout > p:nth-of-type(1) > q",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/news.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#yourshout > p:nth-of-type(2) > strong",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/news.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#yourshout > p:nth-of-type(2) > strong > a",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/news.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "#header > a",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#c10",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#c12",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#c13",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#c6",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#c7",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#c9",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > div:nth-of-type(2) > div > h2",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > div:nth-of-type(2) > div > ol > li:nth-of-type(1)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > div:nth-of-type(2) > div > ol > li:nth-of-type(2)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > div:nth-of-type(2) > div > ol > li:nth-of-type(3)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(2) > td:nth-of-type(1)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(2) > td:nth-of-type(2)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(2) > td:nth-of-type(3)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(2) > td:nth-of-type(4)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(3) > td:nth-of-type(1)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(3) > td:nth-of-type(2)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(3) > td:nth-of-type(3)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(3) > td:nth-of-type(4)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(5) > td:nth-of-type(1)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(5) > td:nth-of-type(2)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(5) > td:nth-of-type(3)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(5) > td:nth-of-type(4)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(6) > td:nth-of-type(1)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(6) > td:nth-of-type(2)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(6) > td:nth-of-type(3)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(6) > td:nth-of-type(4)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(8) > td:nth-of-type(1)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(8) > td:nth-of-type(2)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(8) > td:nth-of-type(3)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(8) > td:nth-of-type(4)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(9) > td:nth-of-type(1)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(9) > td:nth-of-type(2)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(9) > td:nth-of-type(3)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#content > table > tbody > tr:nth-of-type(9) > td:nth-of-type(4)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "#header > a",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > table > caption",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(1)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(2)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(3)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(4)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(5)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > td:nth-of-type(6)",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#contentmain > table > tbody > tr:nth-of-type(1) > th",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-            "ruleId": "static/color-contrast",
-            "selector": "#surveyresults",
-            "tier": "needs-review"
-          },
-          {
-            "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-            "ruleId": "voice/no-visible-label",
-            "selector": "#header > a",
-            "tier": "needs-review"
+            "page": "w3c-bad/WAI/demos/bad/before/home.html",
+            "ruleId": "keyboard/focus-order-backward",
+            "selector": "#content > div:nth-of-type(2) > div:nth-of-type(1) > a",
+            "tier": "needs-review",
+            "wcag": [
+              "2.4.3"
+            ],
+            "state": "default",
+            "message": "Tab leaves the row of `#tickets > a` for `#survey > a` below it, then goes back up to \"Heat wave linked to temperatures\", drawn beside `#tickets > a` on that row. If the row reads across, keyboard-only and switch users fill in the fields out of order and may miss one."
           }
         ],
-        "correctPatternPagesWithNoise": 4,
-        "outsideScope": 60,
+        "correctPatternNoise": [],
+        "correctPatternPagesWithNoise": 0,
+        "outsideScope": 56,
         "gaps": {
           "scans": 8,
-          "scansPartial": 5,
+          "scansPartial": 1,
           "pageViews": 8,
-          "pageViewsWithGap": 5,
-          "pageViewsPartial": 5,
+          "pageViewsWithGap": 1,
+          "pageViewsPartial": 1,
+          "partialByReason": {
+            "cap": 1
+          },
+          "partialByEngine": {
+            "engine-keyboard": 1
+          },
+          "pageViewsPartialRuleOnly": 1,
           "entries": [
-            {
-              "engine": "engine-visual",
-              "reason": "cap",
-              "ruleId": "visual/contrast-over-background",
-              "pageViews": 4,
-              "views": [
-                {
-                  "page": "WAI/demos/bad/after/home.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/demos/bad/after/news.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/demos/bad/after/survey.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/demos/bad/after/tickets.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                }
-              ]
-            },
-            {
-              "engine": "engine-visual",
-              "reason": "cap",
-              "ruleId": "visual/symbol-contrast",
-              "pageViews": 4,
-              "views": [
-                {
-                  "page": "WAI/demos/bad/after/home.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/demos/bad/after/news.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/demos/bad/after/survey.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/demos/bad/after/tickets.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                }
-              ]
-            },
             {
               "engine": "engine-keyboard",
               "reason": "cap",

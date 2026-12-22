@@ -1,5 +1,7 @@
 import { createFinding, type Finding, type PageRef } from '@clear-a11y/core';
+import { detectFrameNameMismatch, frameNameMismatchRule } from '../rules/frame-name-mismatch.js';
 import {
+  frameNameKey,
   frameSameNameDifferentContentRule,
   groupFramesByName,
   isAdvertSlotName,
@@ -96,6 +98,14 @@ export function collectFrames(selectors: readonly string[]): FrameRead {
         url: readable ? url : '',
         title: readable ? norm(doc!.title) : '',
         text: readable ? norm(doc!.body?.innerText).slice(0, 2_000) : '',
+        heading: readable
+          ? norm(
+              (
+                doc!.querySelector('h1') ??
+                doc!.querySelector('h2, h3, h4, h5, h6, [role="heading"]')
+              )?.textContent,
+            ).slice(0, 300)
+          : '',
         src: srcdoc !== null ? `srcdoc:${hash(srcdoc)}` : ((el as HTMLIFrameElement).src ?? ''),
       });
       if (readable) walk(doc!, `${selector} >>> `, depth + 1);
@@ -211,6 +221,61 @@ export function refineFrameFindings(
           },
         },
         ...(advert ? { question: AD_QUESTION } : {}),
+      }),
+    );
+  }
+  return out;
+}
+
+/** Most static/frame-name-mismatch questions per page. */
+const MAX_NAME_MISMATCHES = 5;
+
+const quote = (s: string, max = 80) => {
+  const t = s.replace(/\s+/g, ' ').trim();
+  return `"${t.length > max ? `${t.slice(0, max - 1)}…` : t}"`;
+};
+
+/**
+ * Pure: one `static/frame-name-mismatch` question (`needs-review`, 4.1.2) for each rendered,
+ * readable frame whose name shares no word with the page loaded in it (its title, first heading
+ * or the start of its text), at most five per page. A frame that shares its name with another
+ * rendered frame is left to `static/frame-same-name-different-content` and axe-core's
+ * `frame-title-unique`, which ask about names shared across frames, so one name gets one
+ * question.
+ */
+export function frameNameMismatchFindings(frames: readonly FrameInfo[], page: PageRef): Finding[] {
+  const counts = new Map<string, number>();
+  for (const f of frames) {
+    const key = frameNameKey(f.name);
+    if (f.rendered && key) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const out: Finding[] = [];
+  for (const f of frames) {
+    if (out.length >= MAX_NAME_MISMATCHES) break;
+    if ((counts.get(frameNameKey(f.name)) ?? 0) > 1) continue;
+    const heading = f.heading ?? '';
+    if (!detectFrameNameMismatch({ ...f, heading })) continue;
+    const shows = [
+      f.title ? `is titled ${quote(f.title)}` : '',
+      heading ? `has the heading ${quote(heading)}` : '',
+    ]
+      .filter(Boolean)
+      .join(' and ');
+    out.push(
+      createFinding({
+        ruleId: frameNameMismatchRule.id,
+        wcag: frameNameMismatchRule.wcag,
+        tier: frameNameMismatchRule.tier,
+        confidence: 0.5,
+        engine: ENGINE_NAME,
+        page,
+        target: { selector: f.selector, role: 'iframe', name: f.name },
+        message: `This frame is named ${quote(f.name)}, but the page in it ${shows}, and none of the name's words appear there. Screen reader users choose frames by name, so a name that points somewhere else sends them into the wrong frame or makes them skip the one they need.`,
+        fix: frameNameMismatchRule.fix,
+        evidence: {
+          data: { name: f.name, url: f.url || f.src, title: f.title, heading },
+        },
+        question: `The frame's name should say what it holds. Does the name ${quote(f.name)} describe the page shown in this frame?`,
       }),
     );
   }

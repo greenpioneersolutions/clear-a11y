@@ -2,6 +2,7 @@ import { startStaticServer } from '@clear-a11y/browser';
 import type { ClearA11yConfigInput, ExpectedPage, Finding } from '@clear-a11y/core';
 import { createScanner, type ScannerOptions } from '../scan.js';
 import type { PageTitleView } from '../page-titles.js';
+import type { PageLinksView } from '../incoming-link-titles.js';
 import type { PageControlNames } from '../repeated-blocks.js';
 import { createGapTally } from './gaps.js';
 import { loadExpected } from './load.js';
@@ -65,7 +66,8 @@ export async function collectFixtureFindings(
     (p) => !options.filter || p.page.startsWith(options.filter),
   );
   const expected = options.shard ? shardExpected(filtered, options.shard) : filtered;
-  const server = await startStaticServer({ root: options.siteDir });
+  // Seeded barriers can include response headers (`<page>.headers.json`, #209).
+  const server = await startStaticServer({ root: options.siteDir, headerFiles: true });
   const scanner = await createScanner({
     ...options,
     config: {
@@ -83,6 +85,8 @@ export async function collectFixtureFindings(
     const views = new Map<string, PageTitleView[]>();
     // Control names per page, for the repeated-block check across a fixture set.
     const names = new Map<string, PageControlNames[]>();
+    // Links per page, for what other pages of a fixture set call each page (#203).
+    const links = new Map<string, PageLinksView[]>();
     const byPage = await collectFindings({
       expected,
       baseUrl: base,
@@ -92,13 +96,14 @@ export async function collectFixtureFindings(
         tally.add(scan);
         if (scan.titleViews?.length) views.set(pagePathOf(url, base), scan.titleViews);
         if (scan.controlNames?.length) names.set(pagePathOf(url, base), scan.controlNames);
+        if (scan.pageLinks?.length) links.set(pagePathOf(url, base), scan.pageLinks);
         return scan.findings;
       },
       onPage: (page, findings) => options.onPage?.(page, findings.length),
     });
     return {
       expected,
-      findingsByPage: applySitePasses(byPage, expected, views, base, names),
+      findingsByPage: applySitePasses(byPage, expected, views, base, names, links),
       gaps: tally.summary(),
     };
   } finally {

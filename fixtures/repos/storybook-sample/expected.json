@@ -59,6 +59,15 @@
       "description": "Closing the dialog drops focus on the page body instead of returning it to the Subscribe button."
     },
     {
+      "id": "storybook-sample#modal-escape-does-not-close",
+      "story": "components-modal--no-focus-management",
+      "selector": "#newsletter-dialog",
+      "rule": "keyboard/escape-does-not-close",
+      "wcag": ["2.1.1"],
+      "layer": "keyboard",
+      "description": "Pressing Escape does not close the newsletter dialog (it has no key handler); keyboard users have to find the Close button."
+    },
+    {
       "id": "storybook-sample#card-low-contrast",
       "story": "components-card--low-contrast",
       "selector": ".card-note-muted | .card-note | #storybook-root > article > p:nth-of-type(2)",

@@ -1,0 +1,23 @@
+{
+  "page": "states/chart-color-only-canvas.html",
+  "title": "Shop report: canvas charts told apart only by colour",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/chart-color-only-canvas#1",
+      "wcag": ["1.4.1"],
+      "selector": "#visits-canvas",
+      "layer": "states",
+      "description": "A line chart drawn on a canvas tells search, social and email apart only by red, green and blue lines of about the same lightness, keyed by coloured squares in an HTML legend.",
+      "ruleId": "states/chart-color-only"
+    },
+    {
+      "id": "states/chart-color-only-canvas#2",
+      "wcag": ["1.4.1"],
+      "selector": "#orders-canvas",
+      "layer": "states",
+      "description": "A line chart drawn on a canvas tells online and in-store orders apart only by a purple and an orange line that look alike in grayscale, with no legend that says which is which by anything but colour.",
+      "ruleId": "states/chart-color-only"
+    }
+  ]
+}

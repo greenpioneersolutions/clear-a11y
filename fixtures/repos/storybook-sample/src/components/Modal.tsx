@@ -1,9 +1,9 @@
 import { useState } from 'react';
 
 /**
- * Seeded barrier: opening the dialog leaves focus on the button behind it, and closing it drops
- * focus on <body> (2.4.3). The wrapper carries the Clear A11Y source attribute a dev-build
- * Babel/SWC plugin would add, so runtime findings map back to this file.
+ * Seeded barriers: opening the dialog leaves focus on the button behind it, closing it drops focus
+ * on <body> (2.4.3), and Escape does not close it (2.1.1). The wrapper carries the Clear A11Y
+ * source attribute a dev-build Babel/SWC plugin would add, so findings map back to this file.
  */
 export function Modal() {
   const [open, setOpen] = useState(false);

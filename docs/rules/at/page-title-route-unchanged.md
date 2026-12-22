@@ -75,6 +75,8 @@ router.afterEach((to) => {
 
 Moving focus to the new view's heading, or announcing the change, helps screen reader users too, but it doesn't replace the title.
 
+A repo scan finds routes that set no title before they are deployed: [`repo/page-title/route-title-missing`](../repo/page-title.md) reads Next.js, React Router, Angular and Vue Router routes in source.
+
 ## Examples
 
 - Barrier: [`fixtures/site/at/page-title-route-unchanged.html`](../../../fixtures/site/at/page-title-route-unchanged.html)

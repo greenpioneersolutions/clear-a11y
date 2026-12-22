@@ -8,7 +8,9 @@ import type { InlineSpacingMeasure } from '../rules/text-spacing-inline-importan
 import type { LinkTextStyle } from '../rules/link-color-only.js';
 import type { ContentItem } from '../rules/reflow-content-lost.js';
 import type { FixedItem, FixedMeasure } from '../rules/reflow-fixed-cut-off.js';
+import type { TallFixedMeasure } from '../rules/reflow-fixed-too-tall.js';
 import type { PinnedBar } from '../rules/reflow-sticky-bars.js';
+import type { CulpritStyle } from './reflow-cause.js';
 import type { ZoomShortcutProbe } from '../rules/zoom-shortcut-blocked.js';
 
 export interface ReflowCulprit {
@@ -16,8 +18,13 @@ export interface ReflowCulprit {
   selector: string;
   box: Box;
   tag: string;
-  /** "exempt" = SC 1.4.10 two-dimensional exception (table, pre, code...); "media" = image-like. */
-  kind: 'content' | 'exempt' | 'media';
+  /**
+   * "exempt" = SC 1.4.10 two-dimensional exception (table, pre, code...); "media" = image-like;
+   * "vertical" = text in a vertical writing mode inside a horizontal page (#197).
+   */
+  kind: 'content' | 'exempt' | 'media' | 'vertical';
+  /** What sets its size, for the fix text (#197). */
+  style: CulpritStyle;
 }
 
 export interface ReflowScroller {
@@ -28,7 +35,8 @@ export interface ReflowScroller {
   scrollWidth: number;
   /**
    * Is a data table, code, map, media or toolbar, or contains one that is itself wider than the
-   * region (so it is what scrolls): covered by the SC exception.
+   * region (so it is what scrolls): covered by the SC exception. Also set for a region of
+   * vertical text no taller than the screen, which is read by scrolling sideways only.
    */
   exempt: boolean;
   /** Buttons next to the region (up to 6), with their names: possible previous/next controls. */
@@ -38,8 +46,21 @@ export interface ReflowScroller {
 export interface ReflowMeasure {
   viewportWidth: number;
   scrollWidth: number;
+  /**
+   * Elements whose right edge passes the viewport (horizontal pages), or whose bottom edge passes
+   * it (vertical pages, where content must fit the height instead).
+   */
   culprits: ReflowCulprit[];
   scrollers: ReflowScroller[];
+  /**
+   * The page's principal writing mode (the body's, else the root's): text in vertical lines
+   * (`writing-mode: vertical-rl | vertical-lr | sideways-*`) reflows to the 256 CSS px height and
+   * scrolls sideways, so the bar for it is vertical scrolling (#197).
+   */
+  writingMode: 'horizontal' | 'vertical';
+  viewportHeight: number;
+  /** Largest scrollHeight of html and body. */
+  scrollHeight: number;
 }
 
 export interface TargetInfo {
@@ -77,16 +98,48 @@ export interface ContrastCandidate {
    * visible content of its link, button, cell, list item or parent.
    */
   symbols?: { alone: boolean };
+  /**
+   * What is measured when it isn't the element's own text (#188): its `placeholder` (shown while
+   * the field is empty), the text of its `::before` or `::after`, or its own text painted as
+   * `gradient` text (a background image clipped to the glyphs, with a transparent fill). Each
+   * kind is captured with only that part hidden in the second shot.
+   */
+  part?: 'placeholder' | 'before' | 'after' | 'gradient';
+  /** Gradient text: the background image the glyphs are filled with (`color` is then empty). */
+  fill?: string;
+  /**
+   * The color pair, for the measuring order: the text color and the element that paints the
+   * background behind it (`planContrast` measures one of each pair first).
+   */
+  pair?: string;
+  /**
+   * Set when the background is one solid color fully determined by CSS (no image, overlap,
+   * filter or blending on the way): candidates with the same key have the same contrast, so one
+   * measurement stands for all of them.
+   */
+  sameAs?: string;
+  /**
+   * Generated text (#188) drawn on a box that paints its own opaque background color with no
+   * image: the element's, for a `::before`/`::after` in its flow, or the pseudo-element's own,
+   * when it is positioned. A numbered badge over a screenshot is the usual case. Only glyph
+   * pixels on that color are measured, so the box's anti-aliased edge and the image around it
+   * (pixels the two shots can render a level apart) don't count as glyphs.
+   */
+  ownFill?: string;
 }
+
+/** What `setHidden` hides: the element's own text by default, or one part of it (#188). */
+export type HidePart = NonNullable<ContrastCandidate['part']> | 'unclip' | 'mask';
 
 /** The text-contrast candidates of a page view, and what the probe could not hand over. */
 export interface ContrastCandidates {
   candidates: ContrastCandidate[];
-  /** More candidates were left after `max` (ADR 0026 `cap`). */
+  /** More candidates were left after `limit` of one kind (ADR 0026 `cap`). */
   truncated: boolean;
   /**
-   * Visible text the two-shot measurement can't handle yet: gradient text (`background-clip:
-   * text`) and a transparent text fill. Counted so the page view is marked incomplete.
+   * Visible text the measurement can't handle: a transparent text fill without a background
+   * clipped to the text (outlined text), or a fill drawn over a background clipped to the text.
+   * Counted so the page view is marked incomplete.
    */
   unmeasured: number;
 }
@@ -100,7 +153,40 @@ export interface NonTextCandidate {
   borderColors: { top: string; right: string; bottom: string; left: string };
   /** Has a box shadow, which can draw a cue on one side only. */
   shadow: boolean;
-  kind: 'input' | 'icon-button';
+  /**
+   * `toggle`: the drawn box of a checkbox, radio button or switch; `slider`: a slider's track and
+   * thumb (#194). Both are measured only when the author drew them, never a browser-drawn input.
+   */
+  kind: 'input' | 'icon-button' | 'toggle' | 'slider';
+  /** For `toggle` and `slider`: the control it is. */
+  control?: 'checkbox' | 'radio' | 'switch' | 'slider';
+  /**
+   * Largest corner radii in px (horizontal, vertical), scaled as CSS does when they don't fit: a
+   * round radio or a pill switch has no straight edge where the box's middle would be sampled.
+   */
+  radius?: { x: number; y: number };
+  /** Computed background color of the drawn box (`toggle`), to confirm the right box was found. */
+  background?: string;
+  /** The drawn box is not the control: a styled sibling or a `::before`/`::after` box. */
+  drawn?: 'sibling' | 'pseudo';
+  /** Native checkbox, radio or range whose state can be changed without events. */
+  native?: boolean;
+  /**
+   * For `toggle`: paints outside its border box at rest (an outer box shadow or an outline), which
+   * the boundary samples can't see, so its boundary is not judged.
+   */
+  outside?: boolean;
+  /** Checked now (native `checked`, or `aria-checked="true"`). */
+  checked?: boolean;
+  /** The probe id of the control people focus, when the drawn box is another element. */
+  controlId?: number;
+  /** For a `::before`/`::after` box: its border box relative to its element's border box. */
+  pseudo?: Box;
+  /**
+   * For a borderless field with a visible `<label>` just above it: the label's box relative to the
+   * field's border box (the label area pass, #194 item 3).
+   */
+  label?: Box;
 }
 
 /** A link inside a block of text, with its style and the style of the text around it (SC 1.4.1). */
@@ -226,14 +312,22 @@ export interface VisualProbe {
   setScrollLeft(id: number, left: number): void;
   /** Fixed-position elements with their text and controls, in viewport coordinates. */
   fixedElements(max: number): FixedMeasure[];
+  /**
+   * Fixed-position elements with the text and controls they paint outside any box that scrolls
+   * vertically, and those boxes, in viewport coordinates: what can't be reached when the element
+   * is taller than the screen (#197).
+   */
+  tallFixedElements(max: number): TallFixedMeasure[];
   /** Outermost fixed and sticky elements in the viewport, in viewport coordinates. */
   pinnedBars(): PinnedBar[];
   targets(equivalentSelectors: string[]): TargetInfo[];
   /**
-   * Up to `max` text elements whose background is not one solid color, then, in the slots left,
-   * elements whose own text is only symbols. Walks open shadow roots and same-origin frames.
+   * In page order, up to `limit` of each kind: text elements whose background is not one solid
+   * color; placeholders, `::before`/`::after` text and gradient text on any background; elements
+   * whose own text is only symbols. Walks open shadow roots and same-origin frames. `planContrast`
+   * picks the measuring order.
    */
-  contrastCandidates(max: number): ContrastCandidates;
+  contrastCandidates(limit: number): ContrastCandidates;
   nonTextCandidates(max: number): NonTextCandidate[];
   /**
    * Hover and focus triggers, at most `max`: the shared ones (`findHoverTriggers`, resolved from
@@ -291,7 +385,7 @@ export interface VisualProbe {
    * coordinates (the top viewport, for text in a frame). Undefined when it is gone or has no
    * rendered text.
    */
-  textViewportBox(id: number): Box | undefined;
+  textViewportBox(id: number, part?: ContrastCandidate['part']): Box | undefined;
   /**
    * For an element in a same-origin frame: the part of the top viewport where that frame shows
    * its content. Undefined for an element of the top document.
@@ -310,13 +404,26 @@ export interface VisualProbe {
   /** Blurs the element when it has focus (or holds the focused element). True when it did. */
   blurIfFocused(id: number): boolean;
   /**
+   * Changes a native checkbox or radio button's `checked`, or a range input's value (to its other
+   * end), without firing events, so only CSS redraws it. False when nothing changed.
+   * `restoreState` puts back every control it changed (a whole radio group too).
+   */
+  flipState(id: number): boolean;
+  restoreState(): void;
+  /**
    * Remembers the scroll position of the window and of every element that can scroll, so
    * `restoreScroll` can put them back after checks that scroll controls and text into view.
    */
   saveScroll(): void;
   /** Puts back what `saveScroll` remembered, at once (whatever `scroll-behavior` says). */
   restoreScroll(): void;
-  setHidden(id: number, hidden: boolean): void;
+  /**
+   * Hides the element's text for the second contrast shot (`part` picks the placeholder, the
+   * `::before`/`::after` text, or the background of gradient text), or shows it again. For
+   * gradient text, `mask` draws the glyphs in magenta without the background (where they are) and
+   * `unclip` paints the background over the element's whole box (the color of each glyph pixel).
+   */
+  setHidden(id: number, hidden: boolean, part?: HidePart): void;
   scaleFonts(factor: number): void;
   restoreFonts(): void;
   /**
@@ -815,11 +922,51 @@ export function installVisualProbe(): void {
     'table, pre, code, [role="grid"], [role="table"], [role="treegrid"], [role="toolbar"], [role="application"], math';
   const MEDIA = 'img, svg, canvas, video, iframe, object, embed, map, picture, [role="img"]';
 
+  const isVerticalMode = (wm: string): boolean =>
+    wm.startsWith('vertical') || wm.startsWith('sideways');
+  /** How a box lays out its children: a flex row that doesn't wrap, a grid, or anything else. */
+  const layoutOf = (cs: CSSStyleDeclaration): CulpritStyle['layout'] =>
+    cs.display.includes('flex') &&
+    !cs.flexDirection.startsWith('column') &&
+    cs.flexWrap === 'nowrap'
+      ? 'flex-row-nowrap'
+      : cs.display.includes('grid')
+        ? 'grid'
+        : 'other';
+  /** What sets a culprit's size, for the fix text (#197). */
+  const culpritStyle = (
+    el: Element,
+    cs: CSSStyleDeclaration,
+    parent: Element | null,
+  ): CulpritStyle => {
+    const out: CulpritStyle = {
+      width: cs.width,
+      minWidth: cs.minWidth,
+      nowrap:
+        cs.whiteSpace === 'nowrap' ||
+        cs.whiteSpace === 'pre' ||
+        cs.getPropertyValue('text-wrap-mode') === 'nowrap',
+      media: el.matches(MEDIA),
+      formField: el.matches('input, select, textarea, label'),
+      layout: layoutOf(cs),
+    };
+    if (parent) {
+      const layout = layoutOf(C.style(parent));
+      const selector = layout === 'other' ? undefined : C.selector(parent);
+      if (selector) out.parent = { id: idOf(parent), selector, layout };
+    }
+    return out;
+  };
+
   const reflow = (): ReflowMeasure => {
     renderCache.clear();
     const de = document.documentElement;
     const vw = de.clientWidth;
+    const vh = de.clientHeight;
     const scrollWidth = Math.max(de.scrollWidth, document.body.scrollWidth);
+    const scrollHeight = Math.max(de.scrollHeight, document.body.scrollHeight);
+    // The principal writing mode comes from the body in HTML (CSS Writing Modes, section 8).
+    const vertical = isVerticalMode(getComputedStyle(document.body ?? de).writingMode);
     const culprits: ReflowCulprit[] = [];
     const scrollers: ReflowScroller[] = [];
     /** Composed parent below body: a shadow root's host counts as its parent. */
@@ -828,18 +975,25 @@ export function installVisualProbe(): void {
       return p && p !== document.body && p !== de ? p : null;
     };
     const containedCache = new Map<Element, boolean>();
-    /** True when an ancestor below body contains horizontal overflow (scrolls or clips). */
+    /**
+     * True when an ancestor below body contains overflow along the page's scroll bar under test
+     * (scrolls or clips): sideways for horizontal pages, downwards for vertical ones.
+     */
     const contained = (el: Element | null): boolean => {
       if (!el) return false;
       const c = containedCache.get(el);
       if (c !== undefined) return c;
-      const v = C.style(el).overflowX !== 'visible' || contained(up(el));
+      const cs = C.style(el);
+      const v = (vertical ? cs.overflowY : cs.overflowX) !== 'visible' || contained(up(el));
       containedCache.set(el, v);
       return v;
     };
-    const overflowsRight = (el: Element): boolean => {
+    /** Past the right edge (horizontal pages) or the bottom edge (vertical pages, #197). */
+    const overflowsEnd = (el: Element): boolean => {
       const r = el.getBoundingClientRect();
-      return r.width > 0 && r.right + window.scrollX > vw + 1;
+      return vertical
+        ? r.height > 0 && r.width > 0 && r.bottom + window.scrollY > vh + 1
+        : r.width > 0 && r.right + window.scrollX > vw + 1;
     };
     /**
      * The region is exempt content itself, or exempt content inside it is wider than the region
@@ -858,7 +1012,9 @@ export function installVisualProbe(): void {
     for (const el of C.elements()) {
       if (el.ownerDocument !== document) continue;
       const cs = C.style(el);
+      // Vertical pages scroll sideways by design: regions that do too are not asked about.
       if (
+        !vertical &&
         isHtml(el) &&
         (cs.overflowX === 'auto' || cs.overflowX === 'scroll') &&
         el.scrollWidth > el.clientWidth + 1 &&
@@ -874,26 +1030,42 @@ export function installVisualProbe(): void {
             box: pageBox(el.getBoundingClientRect()),
             clientWidth: el.clientWidth,
             scrollWidth: el.scrollWidth,
-            exempt: exemptScroller(el),
+            // Vertical text that fits the height reads by scrolling sideways: one direction (#197).
+            exempt: exemptScroller(el) || (isVerticalMode(cs.writingMode) && el.clientHeight <= vh),
             buttons: nearbyButtons(el, up),
           });
       }
       if (cs.position === 'fixed' || !H.isVisible(el) || !isRendered(el)) continue;
-      if (!overflowsRight(el) || contained(up(el))) continue;
+      if (!overflowsEnd(el) || contained(up(el))) continue;
       const parent = up(el);
-      if (parent && overflowsRight(parent)) continue;
+      if (parent && overflowsEnd(parent)) continue;
       const selector = C.selector(el);
       if (!selector) continue;
-      const kind = C.closest(el, EXEMPT_2D) ? 'exempt' : C.closest(el, MEDIA) ? 'media' : 'content';
+      const kind = C.closest(el, EXEMPT_2D)
+        ? 'exempt'
+        : C.closest(el, MEDIA)
+          ? 'media'
+          : !vertical && isVerticalMode(cs.writingMode)
+            ? 'vertical'
+            : 'content';
       culprits.push({
         id: idOf(el),
         selector,
         box: pageBox(el.getBoundingClientRect()),
         tag: el.tagName.toLowerCase(),
         kind,
+        style: culpritStyle(el, cs, parent),
       });
     }
-    return { viewportWidth: vw, scrollWidth, culprits, scrollers };
+    return {
+      viewportWidth: vw,
+      scrollWidth,
+      culprits,
+      scrollers,
+      writingMode: vertical ? 'vertical' : 'horizontal',
+      viewportHeight: vh,
+      scrollHeight,
+    };
   };
 
   const BUTTONS = 'button, [role="button"]';
@@ -1135,6 +1307,79 @@ export function installVisualProbe(): void {
     return out;
   };
 
+  /** Scrolls vertically now: `overflow-y: auto | scroll` with more content than room. */
+  const scrollsY = (el: Element, cs: CSSStyleDeclaration): boolean =>
+    (cs.overflowY === 'auto' || cs.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 1;
+  /** Where a vertical scroller shows its content: its padding box inset by the padding. */
+  const contentEdges = (el: Element, cs: CSSStyleDeclaration) => {
+    const r = el.getBoundingClientRect();
+    const top = r.top + el.clientTop + (parseFloat(cs.paddingTop) || 0);
+    return {
+      top,
+      bottom: r.top + el.clientTop + el.clientHeight - (parseFloat(cs.paddingBottom) || 0),
+    };
+  };
+  const tallFixedElements = (max: number): TallFixedMeasure[] => {
+    renderCache.clear();
+    const out: TallFixedMeasure[] = [];
+    for (const el of C.elements()) {
+      if (out.length >= max) break;
+      if (el.ownerDocument !== document || !isHtml(el)) continue;
+      const cs = C.style(el);
+      if (cs.position !== 'fixed' || pinnedAncestor(el, ['fixed'])) continue;
+      if (!isRendered(el) || !H.isVisible(el) || C.closest(el, '[aria-hidden="true"]')) continue;
+      if (C.closest(el, 'marquee') || el.querySelector('marquee') || scrollsForever(el)) continue;
+      const selector = C.selector(el);
+      if (!selector) continue;
+      const items: FixedItem[] = [];
+      const scrollers: TallFixedMeasure['scrollers'] = [];
+      const visit = (node: Element, outer: Box | undefined) => {
+        if (items.length >= MAX_FIXED_ITEMS || !isHtml(node)) return;
+        const ns = C.style(node);
+        if (ns.display === 'none' || node.getAttribute('aria-hidden') === 'true') return;
+        const shown = isRendered(node) && H.isVisible(node);
+        // People can scroll this box to bring its content into view: measure where it shows it.
+        if (scrollsY(node, ns)) {
+          const sel = C.selector(node);
+          if (shown && sel && hasVisibleText(node))
+            scrollers.push({ selector: sel, ...contentEdges(node, ns) });
+          return;
+        }
+        const own =
+          ns.overflowX !== 'visible' || ns.overflowY !== 'visible'
+            ? (clipTo(viewBox(node.getBoundingClientRect()), outer) ?? NOTHING)
+            : outer;
+        if (shown) {
+          const sel = C.selector(node) ?? '';
+          if (node !== el && node.matches(INTERACTIVE)) {
+            const b = clipTo(viewBox(node.getBoundingClientRect()), outer);
+            if (b) items.push({ selector: sel, kind: 'control', box: b });
+          }
+          for (const t of ownText(node)) {
+            const range = document.createRange();
+            range.selectNodeContents(t);
+            for (const r of Array.from(range.getClientRects())) {
+              if (r.width < 1 || r.height < 1) continue;
+              const b = clipTo(viewBox(r), own);
+              if (b) items.push({ selector: sel, kind: 'text', box: b });
+            }
+          }
+        }
+        if (node.shadowRoot) for (const c of Array.from(node.shadowRoot.children)) visit(c, own);
+        for (const c of Array.from(node.children)) visit(c, own);
+      };
+      visit(el, undefined);
+      out.push({
+        id: idOf(el),
+        selector,
+        box: viewBox(el.getBoundingClientRect()),
+        items,
+        scrollers,
+      });
+    }
+    return out;
+  };
+
   const DIALOG_LIKE = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
   /** Sticky to a scrolling box inside the page, not to the viewport. */
   const stickyInScroller = (el: Element): boolean => {
@@ -1162,7 +1407,16 @@ export function installVisualProbe(): void {
       const selector = C.selector(el);
       if (!selector) continue;
       const r = el.getBoundingClientRect();
-      out.push({ selector, position, top: r.top, bottom: r.bottom, width: r.width });
+      out.push({
+        selector,
+        position,
+        top: r.top,
+        bottom: r.bottom,
+        width: r.width,
+        left: r.left,
+        right: r.right,
+        height: r.height,
+      });
     }
     return out;
   };
@@ -1371,33 +1625,297 @@ export function installVisualProbe(): void {
     return isSymbols(shown);
   };
 
-  const contrastCandidates = (max: number): ContrastCandidates => {
+  /**
+   * Mirrors `generatedContentText` (generated-text.ts), which the page can't import: the text a
+   * `content` value draws, from its quoted strings and `attr()` values, up to the ` / ` that starts
+   * its alternative text. Counters, images and quotes keywords add nothing. Parsed by hand: the
+   * value is page CSS (untrusted), so no backtracking pattern runs over it.
+   */
+  const generatedText = (content: string, attr: (name: string) => string | null): string => {
+    let out = '';
+    const v = content.slice(0, 2_000);
+    let i = 0;
+    while (i < v.length) {
+      const ch = v[i] as string;
+      if (ch === '"' || ch === "'") {
+        let j = i + 1;
+        while (j < v.length && v[j] !== ch) {
+          if (v[j] === '\\' && j + 1 < v.length) j++;
+          out += v[j];
+          j++;
+        }
+        i = j + 1;
+      } else if (ch === '/') {
+        break;
+      } else if (v.startsWith('attr(', i)) {
+        const close = v.indexOf(')', i);
+        if (close < 0) break;
+        const name = (
+          v
+            .slice(i + 5, close)
+            .trim()
+            .split(/\s/)[0] ?? ''
+        ).trim();
+        if (name) out += attr(name) ?? '';
+        i = close + 1;
+      } else i++;
+    }
+    return out;
+  };
+  /** True when the text has a letter or a digit in any script (not only symbols or spaces). */
+  const hasWords = (text: string): boolean => /[\p{L}\p{N}]/u.test(text);
+  /** Mirrors `isLargeText` (color.ts). */
+  const largeText = (size: number, weight: number) =>
+    size >= 24 || (size >= 18.66 && weight >= 700);
+  const opacityOf = (el: Element): number => {
+    let opacity = 1;
+    for (let n: Element | null = el; n; n = C.parent(n)) opacity *= Number(C.style(n).opacity);
+    return opacity;
+  };
+  /**
+   * The background behind an element when CSS alone decides it: every translucent background
+   * color from the element up to the first opaque one, as a key. Undefined when an image or
+   * gradient, a filter, a blend mode or a mask is on the way, or no opaque background is found
+   * (the canvas color then depends on the color scheme).
+   */
+  const solidBackground = (el: Element): string | undefined => {
+    const chain: string[] = [];
+    for (let n: Element | null = el; n; n = C.parent(n)) {
+      const cs = C.style(n);
+      if (hasBgImage(cs)) return undefined;
+      if (
+        (cs.filter && cs.filter !== 'none') ||
+        (cs.backdropFilter && cs.backdropFilter !== 'none') ||
+        (cs.mixBlendMode && cs.mixBlendMode !== 'normal') ||
+        (cs.maskImage && cs.maskImage !== 'none')
+      )
+        return undefined;
+      const a = alphaOf(cs.backgroundColor);
+      if (a > 0) chain.push(cs.backgroundColor);
+      if (a >= 1) return chain.join('>');
+    }
+    return undefined;
+  };
+  /** The element that paints the background behind `el`'s text: an image, or an opaque color. */
+  const backgroundOwner = (el: Element): number => {
+    for (let n: Element | null = el; n; n = C.parent(n)) {
+      const cs = C.style(n);
+      if (hasBgImage(cs) || alphaOf(cs.backgroundColor) >= 1) return idOf(n);
+    }
+    return 0;
+  };
+  /** True when another element covers one of the viewport points over `el`. */
+  const coveredAt = (el: Element, points: { x: number; y: number }[]): boolean => {
+    const root = C.root(el);
+    const view = C.view(el);
+    return points.some(({ x, y }) => {
+      if (!inViewport(x, y, view)) return false;
+      const top = root.elementFromPoint(x, y);
+      return !!top && top !== el && !C.contains(el, top);
+    });
+  };
+  /** The content box of a field, in its own viewport: where its placeholder is drawn. */
+  const contentBox = (el: Element): Box => {
+    const r = el.getBoundingClientRect();
+    const cs = C.style(el);
+    const h = el as HTMLElement;
+    const left = h.clientLeft + (parseFloat(cs.paddingLeft) || 0);
+    const top = h.clientTop + (parseFloat(cs.paddingTop) || 0);
+    const right =
+      r.width -
+      left -
+      (parseFloat(cs.paddingRight) || 0) -
+      (r.width - h.clientLeft - h.clientWidth);
+    const bottom =
+      r.height -
+      top -
+      (parseFloat(cs.paddingBottom) || 0) -
+      (r.height - h.clientTop - h.clientHeight);
+    return { x: r.x + left, y: r.y + top, width: Math.max(0, right), height: Math.max(0, bottom) };
+  };
+  /**
+   * Where a `::before`/`::after`'s text is drawn, in the element's own viewport: the element's
+   * border box for generated content in its flow, or the pseudo-element's own box when it is
+   * positioned with the element as its containing block. Undefined for a positioned
+   * pseudo-element whose place the computed style doesn't give exactly.
+   */
+  const generatedBox = (el: Element, which: '::before' | '::after'): Box | undefined => {
+    const r = el.getBoundingClientRect();
+    const pcs = C.view(el).getComputedStyle(el, which);
+    if (pcs.position !== 'absolute' && pcs.position !== 'fixed')
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    const p = pseudoBox(el, which)?.pseudo;
+    return p ? { x: r.x + p.x, y: r.y + p.y, width: p.width, height: p.height } : undefined;
+  };
+  /** A field's placeholder while it is shown, as a candidate. */
+  const placeholderCandidate = (el: Element): ContrastCandidate | undefined => {
+    if (!el.matches('input, textarea') || !el.matches(':placeholder-shown')) return undefined;
+    const text = (el.getAttribute('placeholder') ?? '').trim();
+    // A disabled field is an inactive component: SC 1.4.3 exempts its text.
+    if (!text || el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true')
+      return undefined;
+    if (!H.isVisible(el) || !isRendered(el)) return undefined;
+    const pcs = C.view(el).getComputedStyle(el, '::placeholder');
+    const color = pcs.webkitTextFillColor || pcs.color;
+    const opacity = opacityOf(el) * (Number(pcs.opacity) || 0);
+    if (alphaOf(color) === 0 || opacity === 0 || pcs.visibility === 'hidden') return undefined;
+    const selector = C.selector(el);
+    if (!selector) return undefined;
+    el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    const box = contentBox(el);
+    if (box.width < 2 || box.height < 2) return undefined;
+    const mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const reason =
+      nonSolidReason(el, mid) ??
+      (coveredAt(el, [mid, { x: box.x + 4, y: mid.y }]) ? 'obscured' : undefined) ??
+      'solid';
+    const fontSize = parseFloat(pcs.fontSize);
+    const fontWeight = Number(pcs.fontWeight) || 400;
+    const shift = C.frame(el);
+    const bg = reason === 'solid' && pcs.textShadow === 'none' ? solidBackground(el) : undefined;
+    return {
+      id: idOf(el),
+      selector,
+      clip: {
+        x: box.x + shift.x + window.scrollX,
+        y: box.y + shift.y + window.scrollY,
+        width: box.width,
+        height: box.height,
+      },
+      color,
+      opacity,
+      fontSize,
+      fontWeight,
+      reason,
+      text: text.slice(0, 80),
+      part: 'placeholder',
+      pair: `${color}|${backgroundOwner(el)}`,
+      ...(bg
+        ? { sameAs: `placeholder|${color}|${opacity}|${largeText(fontSize, fontWeight)}|${bg}` }
+        : {}),
+    };
+  };
+  /** The text of an element's `::before` or `::after`, when it has words, as a candidate. */
+  const generatedCandidate = (
+    el: Element,
+    which: '::before' | '::after',
+  ): ContrastCandidate | undefined => {
+    const pcs = C.view(el).getComputedStyle(el, which);
+    const content = pcs.content;
+    if (!content || content === 'none' || content === 'normal') return undefined;
+    if (pcs.display === 'none' || pcs.visibility !== 'visible') return undefined;
+    const text = generatedText(content, (n) => el.getAttribute(n)).trim();
+    // Symbols, punctuation and spaces only (an icon font glyph, a separator): not text.
+    if (!text || !hasWords(text)) return undefined;
+    const color = pcs.webkitTextFillColor || pcs.color;
+    const opacity = opacityOf(el) * (Number(pcs.opacity) || 0);
+    if (alphaOf(color) === 0 || opacity === 0 || parseFloat(pcs.fontSize) < 1) return undefined;
+    // Gradient generated text has no one color: not measured.
+    if (pcs.backgroundClip === 'text' || pcs.webkitBackgroundClip === 'text') return undefined;
+    if (!H.isVisible(el) || !isRendered(el)) return undefined;
+    const selector = C.selector(el);
+    if (!selector) return undefined;
+    el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    const box = generatedBox(el, which);
+    if (!box || box.width < 2 || box.height < 2) return undefined;
+    const mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const inFlow = pcs.position !== 'absolute' && pcs.position !== 'fixed';
+    const reason =
+      nonSolidReason(el, mid) ?? (drawnOverContent(el) ? 'overlap' : undefined) ?? 'solid';
+    const fontSize = parseFloat(pcs.fontSize);
+    const fontWeight = Number(pcs.fontWeight) || 400;
+    const part = which === '::before' ? 'before' : 'after';
+    const shift = C.frame(el);
+    // The box the glyphs sit on: the pseudo-element's own when it paints one, else (in the flow,
+    // with nothing painted by the pseudo-element) the element's.
+    const opaqueColor = (cs: CSSStyleDeclaration) =>
+      !hasBgImage(cs) && alphaOf(cs.backgroundColor) >= 1 ? cs.backgroundColor : undefined;
+    const ownFill =
+      opaqueColor(pcs) ??
+      (inFlow && !hasBgImage(pcs) && alphaOf(pcs.backgroundColor) === 0
+        ? opaqueColor(C.style(el))
+        : undefined);
+    const bg =
+      reason === 'solid' &&
+      inFlow &&
+      pcs.textShadow === 'none' &&
+      !hasBgImage(pcs) &&
+      alphaOf(pcs.backgroundColor) === 0
+        ? solidBackground(el)
+        : undefined;
+    return {
+      id: idOf(el),
+      selector,
+      clip: {
+        x: box.x + shift.x + window.scrollX,
+        y: box.y + shift.y + window.scrollY,
+        width: box.width,
+        height: box.height,
+      },
+      color,
+      opacity,
+      fontSize,
+      fontWeight,
+      reason,
+      text: text.slice(0, 80),
+      part,
+      pair: `${color}|${backgroundOwner(el)}`,
+      ...(ownFill ? { ownFill } : {}),
+      ...(bg
+        ? { sameAs: `${part}|${color}|${opacity}|${largeText(fontSize, fontWeight)}|${bg}` }
+        : {}),
+    };
+  };
+
+  const contrastCandidates = (limit: number): ContrastCandidates => {
     // `0` switches the check off (the run is then narrowed, not capped).
-    if (max <= 0) return { candidates: [], truncated: false, unmeasured: 0 };
+    if (limit <= 0) return { candidates: [], truncated: false, unmeasured: 0 };
     renderCache.clear();
-    const out: ContrastCandidate[] = [];
+    const text: ContrastCandidate[] = [];
+    const extra: ContrastCandidate[] = [];
     const symbols: ContrastCandidate[] = [];
     let truncated = false;
     let unmeasured = 0;
+    /** Adds a candidate; false once the list is full (the cap then left one out). */
+    const add = (list: ContrastCandidate[], c: ContrastCandidate | undefined): boolean => {
+      if (!c) return true;
+      if (list.length < limit) {
+        list.push(c);
+        return true;
+      }
+      truncated = true;
+      return false;
+    };
+    let extraFull = false;
     const sx = window.scrollX;
     const sy = window.scrollY;
     // Text in open shadow roots and same-origin frames too (#188): C.elements() walks into them.
     for (const el of C.elements()) {
       if (SKIP_TEXT.has(el.tagName) || el.closest('svg')) continue;
+      // Text no rules scanner measures, on any background (#188).
+      if (!extraFull) {
+        extraFull =
+          !add(extra, placeholderCandidate(el)) ||
+          !add(extra, generatedCandidate(el, '::before')) ||
+          !add(extra, generatedCandidate(el, '::after'));
+      }
       const texts = ownText(el);
       if (!texts.length || !H.isVisible(el) || !isRendered(el)) continue;
       const cs = C.style(el);
-      if (alphaOf(cs.color) === 0) continue;
-      // Gradient text and a transparent fill have no one text color to compare: not measured
-      // yet, so the page view is marked incomplete instead of passing silently (#188).
-      if (
-        alphaOf(cs.webkitTextFillColor || cs.color) === 0 ||
-        cs.backgroundClip === 'text' ||
-        cs.webkitBackgroundClip === 'text'
-      ) {
-        unmeasured++;
+      if (alphaOf(cs.color) === 0 && alphaOf(cs.webkitTextFillColor) === 0 && !hasBgImage(cs))
+        continue;
+      const clipped = cs.backgroundClip === 'text' || cs.webkitBackgroundClip === 'text';
+      const transparentFill = alphaOf(cs.webkitTextFillColor || cs.color) === 0;
+      // Gradient text: the glyphs show the element's background, clipped to the text, through a
+      // transparent fill. Measured from that background (#188). Outlined text (a transparent fill
+      // without it) and a fill painted over a clipped background have no measurable color: the
+      // page view is marked incomplete instead of passing silently.
+      const gradient = clipped && transparentFill;
+      if (!gradient && (clipped || transparentFill)) {
+        if (alphaOf(cs.color) > 0 || clipped) unmeasured++;
         continue;
       }
+      if (gradient && !(hasBgImage(cs) || alphaOf(cs.backgroundColor) > 0)) continue;
       const selector = C.selector(el);
       if (!selector) continue;
       // Ranges and rects of text in a frame are in the frame's viewport: shift them to the top's.
@@ -1428,6 +1946,31 @@ export function installVisualProbe(): void {
       if (!fr) continue;
       el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
       const fr2 = first.getClientRects()[0] ?? fr;
+      const fontSize = parseFloat(cs.fontSize);
+      const fontWeight = Number(cs.fontWeight) || 400;
+      if (gradient) {
+        // The element's own background is the fill: what is behind starts at its parent.
+        const parent = C.parent(el);
+        add(extra, {
+          id: idOf(el),
+          selector,
+          clip: union,
+          color: '',
+          fill:
+            cs.backgroundImage !== 'none' ? cs.backgroundImage.slice(0, 200) : cs.backgroundColor,
+          opacity: opacityOf(el),
+          fontSize,
+          fontWeight,
+          reason:
+            (parent &&
+              nonSolidReason(parent, { x: fr2.x + fr2.width / 2, y: fr2.y + fr2.height / 2 })) ??
+            'solid',
+          text: (el.textContent ?? '').trim().slice(0, 80),
+          part: 'gradient',
+          pair: `${cs.backgroundImage}|${parent ? backgroundOwner(parent) : 0}`,
+        });
+        continue;
+      }
       // axe-core leaves text that is only symbols open on any background (#188).
       const symbolOnly = isSymbols(texts.map((t) => t.textContent ?? '').join(''));
       const reason =
@@ -1435,77 +1978,382 @@ export function installVisualProbe(): void {
         (textObscured(el, texts) ? 'obscured' : drawnOverContent(el) ? 'overlap' : undefined) ??
         (symbolOnly ? 'solid' : undefined);
       if (!reason) continue;
-      // Every slot is taken and one more candidate was found: the cap left text unmeasured.
-      if (out.length >= max) {
-        truncated = true;
-        break;
-      }
-      let opacity = 1;
-      for (let n: Element | null = el; n; n = C.parent(n)) opacity *= Number(C.style(n).opacity);
+      const color = cs.webkitTextFillColor || cs.color;
+      const opacity = opacityOf(el);
       const candidate: ContrastCandidate = {
         id: idOf(el),
         selector,
         clip: union,
-        color: cs.webkitTextFillColor || cs.color,
+        color,
         opacity,
-        fontSize: parseFloat(cs.fontSize),
-        fontWeight: Number(cs.fontWeight) || 400,
+        fontSize,
+        fontWeight,
         reason,
         text: (el.textContent ?? '').trim().slice(0, 80),
-        ...(symbolOnly ? { symbols: { alone: symbolAlone(el) } } : {}),
+        pair: `${color}|${backgroundOwner(el)}`,
       };
-      // Symbols take only the slots text on images, gradients and overlaps leaves free.
-      if (!symbolOnly) out.push(candidate);
-      else if (symbols.length <= max) symbols.push(candidate);
+      if (symbolOnly) {
+        const alone = symbolAlone(el);
+        candidate.symbols = { alone };
+        const bg = reason === 'solid' && cs.textShadow === 'none' ? solidBackground(el) : undefined;
+        if (bg) candidate.sameAs = `symbols|${alone}|${color}|${opacity}|${bg}`;
+        add(symbols, candidate);
+      } else add(text, candidate);
     }
     window.scrollTo(sx, sy);
-    const room = Math.max(0, max - out.length);
-    if (symbols.length > room) truncated = true;
-    return { candidates: [...out, ...symbols.slice(0, room)], truncated, unmeasured };
+    return { candidates: [...text, ...extra, ...symbols], truncated, unmeasured };
   };
 
+  // --- SC 1.4.11: non-text contrast candidates (#194) --------------------------------------------
+  const TEXT_FIELDS =
+    'input:not([type]), input[type="text"], input[type="email"], input[type="password"], input[type="search"], ' +
+    'input[type="tel"], input[type="url"], input[type="number"], input[type="date"], select, textarea';
+  const NON_TEXT_SELECTOR =
+    `${TEXT_FIELDS}, button, [role="button"], input[type="checkbox"], input[type="radio"], ` +
+    'input[type="range"], [role="checkbox"], [role="radio"], [role="switch"], [role="slider"]';
+  type ToggleControl = NonNullable<NonTextCandidate['control']>;
+  /** A box drawn for a control: an element, or an element's `::before`/`::after` (`pseudo`). */
+  interface DrawnBox {
+    el: Element;
+    cs: CSSStyleDeclaration;
+    pseudo?: Box;
+  }
+  const BOX_SIDES = ['top', 'right', 'bottom', 'left'] as const;
+  const sideValue = (cs: CSSStyleDeclaration, side: string, part: string) =>
+    cs.getPropertyValue(`border-${side}-${part}`);
+  const sideWidth = (cs: CSSStyleDeclaration, side: string) => {
+    const style = sideValue(cs, side, 'style');
+    return style === 'none' || style === 'hidden'
+      ? 0
+      : parseFloat(sideValue(cs, side, 'width')) || 0;
+  };
+  /** Paints something of its own: a visible border, a fill, a background image or a shadow. */
+  const paints = (cs: CSSStyleDeclaration): boolean =>
+    BOX_SIDES.some((s) => sideWidth(cs, s) >= 1 && alphaOf(sideValue(cs, s, 'color')) > 0) ||
+    alphaOf(cs.backgroundColor) > 0 ||
+    !!hasBgImage(cs) ||
+    cs.boxShadow !== 'none';
+  /**
+   * Paints outside its border box at rest: an outer box shadow (a "ring") or an outline. The
+   * boundary samples sit inside the box and 2px outside it, so such a ring could be missed.
+   */
+  const drawsOutside = (cs: CSSStyleDeclaration): boolean => {
+    if (cs.outlineStyle !== 'none' && (parseFloat(cs.outlineWidth) || 0) >= 1) return true;
+    if (cs.boxShadow === 'none') return false;
+    // One entry per shadow: split on commas outside parentheses (colors have commas too).
+    let depth = 0;
+    let start = 0;
+    const shadows: string[] = [];
+    for (let i = 0; i < cs.boxShadow.length; i++) {
+      const ch = cs.boxShadow[i];
+      if (ch === '(') depth++;
+      else if (ch === ')') depth--;
+      else if (ch === ',' && depth === 0) {
+        shadows.push(cs.boxShadow.slice(start, i));
+        start = i + 1;
+      }
+    }
+    shadows.push(cs.boxShadow.slice(start));
+    return shadows.some((sh) => !sh.includes('inset'));
+  };
+  /**
+   * True when focus is in the control or its drawn box: a ring seen now may be its focus style,
+   * which is gone when the box is measured (blurred first), so it doesn't count as a resting ring.
+   */
+  const focusedIn = (...els: Element[]): boolean => {
+    let active: Element | null = document.activeElement;
+    while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+    return !!active && els.some((e) => e === active || e.contains(active));
+  };
+  const borderless = (cs: CSSStyleDeclaration): boolean =>
+    BOX_SIDES.every((s) => sideWidth(cs, s) < 1 || alphaOf(sideValue(cs, s, 'color')) === 0);
+  /** The size a checkbox or radio box, or a switch track, is drawn at. Anything else is not one. */
+  const toggleSized = (w: number, h: number, control: ToggleControl): boolean =>
+    control === 'switch'
+      ? h >= 8 && h <= 48 && w >= h && w <= 120
+      : w >= 8 && h >= 8 && w <= 48 && h <= 48;
+  /**
+   * Largest corner radii (horizontal, vertical) in px, scaled down as CSS does when they don't fit
+   * the box. A computed percentage is of the box's width (horizontal) or height (vertical).
+   */
+  const radiusOf = (cs: CSSStyleDeclaration, w: number, h: number): { x: number; y: number } => {
+    const px = (v: string, side: number) =>
+      (v.endsWith('%') ? (parseFloat(v) / 100) * side : parseFloat(v)) || 0;
+    let rx = 0;
+    let ry = 0;
+    for (const corner of ['top-left', 'top-right', 'bottom-right', 'bottom-left']) {
+      const [a = '0', b = a] = cs.getPropertyValue(`border-${corner}-radius`).trim().split(' ');
+      rx = Math.max(rx, px(a, w));
+      ry = Math.max(ry, px(b, h));
+    }
+    const f = Math.min(1, rx ? w / (2 * rx) : 1, ry ? h / (2 * ry) : 1);
+    return { x: rx * f, y: ry * f };
+  };
+  /**
+   * Understanding 1.4.11 exempts a control the author didn't restyle: its border and fill are the
+   * browser's. Compares the computed look with a fresh copy of the same control in a shadow root
+   * under `all: initial` (no page style reaches it), in the same color scheme.
+   */
+  const uaLookCache = new Map<string, string>();
+  const lookOf = (cs: CSSStyleDeclaration): string =>
+    [
+      cs.getPropertyValue('appearance'),
+      cs.backgroundColor,
+      cs.backgroundImage,
+      ...BOX_SIDES.flatMap((s) => [
+        sideValue(cs, s, 'style'),
+        sideValue(cs, s, 'width'),
+        sideValue(cs, s, 'color'),
+      ]),
+    ].join('|');
+  const userAgentLook = (el: Element, cs: CSSStyleDeclaration): boolean => {
+    const type = el.localName === 'input' ? (el as HTMLInputElement).type : '';
+    const select = el as HTMLSelectElement;
+    const multi = el.localName === 'select' && (select.multiple || select.size > 1);
+    const scheme = cs.getPropertyValue('color-scheme');
+    const key = `${el.localName}:${type}:${multi}:${scheme}`;
+    let look = uaLookCache.get(key);
+    if (look === undefined) {
+      const host = document.createElement('div');
+      host.setAttribute('style', 'all: initial; position: absolute; left: -9999px; top: 0;');
+      host.style.setProperty('color-scheme', scheme);
+      const root = host.attachShadow({ mode: 'open' });
+      const copy = document.createElement(el.localName);
+      if (type) copy.setAttribute('type', type);
+      if (multi) copy.setAttribute('multiple', '');
+      root.appendChild(copy);
+      document.documentElement.appendChild(host);
+      look = lookOf(getComputedStyle(copy));
+      host.remove();
+      uaLookCache.set(key, look);
+    }
+    return look === lookOf(cs);
+  };
+  /**
+   * The border box of an absolutely positioned `::before`/`::after` (the usual way a label draws a
+   * custom checkbox), relative to its element's border box. Only boxes whose place the computed
+   * style gives exactly: the element is their containing block, and any transform is a translation.
+   */
+  const pseudoBox = (host: Element, which: '::before' | '::after'): DrawnBox | undefined => {
+    const cs = getComputedStyle(host, which);
+    if (cs.content === 'none' || cs.content === 'normal' || cs.display === 'none') return undefined;
+    const hostCs = getComputedStyle(host);
+    if (cs.position !== 'absolute' || hostCs.position === 'static') return undefined;
+    if (hostCs.display.startsWith('inline') && hostCs.display !== 'inline-block') return undefined;
+    const px = (v: string) => (v.endsWith('px') ? parseFloat(v) : Number.NaN);
+    let width = px(cs.width);
+    let height = px(cs.height);
+    const left = px(cs.left);
+    const top = px(cs.top);
+    if (![width, height, left, top].every(Number.isFinite)) return undefined;
+    if (cs.boxSizing !== 'border-box') {
+      width +=
+        (parseFloat(cs.paddingLeft) || 0) +
+        (parseFloat(cs.paddingRight) || 0) +
+        sideWidth(cs, 'left') +
+        sideWidth(cs, 'right');
+      height +=
+        (parseFloat(cs.paddingTop) || 0) +
+        (parseFloat(cs.paddingBottom) || 0) +
+        sideWidth(cs, 'top') +
+        sideWidth(cs, 'bottom');
+    }
+    let tx = 0;
+    let ty = 0;
+    if (cs.transform !== 'none') {
+      const m = cs.transform.startsWith('matrix(')
+        ? cs.transform.slice(7, -1).split(',').map(Number)
+        : [];
+      if (m.length !== 6 || m[0] !== 1 || m[1] !== 0 || m[2] !== 0 || m[3] !== 1) return undefined;
+      tx = m[4] ?? 0;
+      ty = m[5] ?? 0;
+    }
+    const h = host as HTMLElement;
+    return {
+      el: host,
+      cs,
+      pseudo: {
+        x: h.clientLeft + left + (parseFloat(cs.marginLeft) || 0) + tx,
+        y: h.clientTop + top + (parseFloat(cs.marginTop) || 0) + ty,
+        width,
+        height,
+      },
+    };
+  };
+  /** An element drawn as a checkbox or radio box, or a switch track: no text, the right size, paints. */
+  const drawnElement = (el: Element, control: ToggleControl): DrawnBox | undefined => {
+    if (el.matches('input, select, textarea, button, img, svg, video, canvas, iframe, object'))
+      return undefined;
+    if ((el.textContent ?? '').trim() || !H.isVisible(el) || !isRendered(el)) return undefined;
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return toggleSized(r.width, r.height, control) && paints(cs) ? { el, cs } : undefined;
+  };
+  const drawnPseudo = (host: Element, control: ToggleControl): DrawnBox | undefined => {
+    if (!H.isVisible(host) || !isRendered(host)) return undefined;
+    for (const which of ['::before', '::after'] as const) {
+      const p = pseudoBox(host, which);
+      if (p?.pseudo && toggleSized(p.pseudo.width, p.pseudo.height, control) && paints(p.cs))
+        return p;
+    }
+    return undefined;
+  };
+  /**
+   * The box drawn inside `host` for its control: an element with no text (a switch button's
+   * track, the span a label draws as the box), else the host's own `::before`/`::after`.
+   */
+  const drawnInside = (host: Element, control: ToggleControl, skip?: Element) => {
+    for (const child of Array.from(host.querySelectorAll('*'))) {
+      if (skip && (child === skip || child.contains(skip))) continue;
+      const d = drawnElement(child, control);
+      if (d) return d;
+    }
+    return drawnPseudo(host, control);
+  };
+  /**
+   * The box people see for a checkbox or radio button they can't see (visually hidden, or
+   * transparent over its box): the styled element right after it, or what its label draws.
+   */
+  const drawnFor = (input: HTMLInputElement, control: ToggleControl): DrawnBox | undefined => {
+    const next = input.nextElementSibling;
+    if (next && next.localName !== 'label') {
+      const d = drawnElement(next, control) ?? drawnPseudo(next, control);
+      if (d) return d;
+    }
+    for (const label of Array.from(input.labels ?? [])) {
+      const d = drawnInside(label, control, input);
+      if (d) return d;
+    }
+    return undefined;
+  };
+  const toggleControlOf = (el: Element): ToggleControl | undefined => {
+    const role = (el.getAttribute('role') ?? '').trim();
+    if (role === 'checkbox' || role === 'radio' || role === 'switch' || role === 'slider')
+      return role;
+    if (el.localName !== 'input' || role) return undefined;
+    const type = (el as HTMLInputElement).type;
+    return type === 'checkbox' || type === 'radio' ? type : type === 'range' ? 'slider' : undefined;
+  };
+  const boxOf = (cs: CSSStyleDeclaration) => ({
+    borders: {
+      top: sideWidth(cs, 'top'),
+      right: sideWidth(cs, 'right'),
+      bottom: sideWidth(cs, 'bottom'),
+      left: sideWidth(cs, 'left'),
+    },
+    borderColors: {
+      top: cs.borderTopColor,
+      right: cs.borderRightColor,
+      bottom: cs.borderBottomColor,
+      left: cs.borderLeftColor,
+    },
+    shadow: cs.boxShadow !== 'none',
+  });
+  const selectorOf = (el: Element) => C.selector(el) ?? H.selector(el);
+  /** A visible `<label>` right above a field (at most 16px between), relative to the field. */
+  const labelAbove = (el: Element, r: DOMRect): Box | undefined => {
+    for (const l of Array.from((el as HTMLInputElement).labels ?? [])) {
+      if (!H.isVisible(l) || !isRendered(l)) continue;
+      const lr = l.getBoundingClientRect();
+      const gap = r.top - lr.bottom;
+      if (gap < -1 || gap > 16 || lr.right <= r.left || lr.left >= r.right) continue;
+      return { x: lr.x - r.x, y: lr.y - r.y, width: lr.width, height: lr.height };
+    }
+    return undefined;
+  };
+  /** Text fields and icon-only buttons, as before #194, minus the browser's own controls. */
+  const fieldCandidate = (el: Element): NonTextCandidate | undefined => {
+    if (!H.isVisible(el) || !isRendered(el)) return undefined;
+    let kind: NonTextCandidate['kind'];
+    if (el.matches(TEXT_FIELDS)) kind = 'input';
+    else {
+      const label = ((el as HTMLElement).innerText ?? '').trim();
+      if (label) return undefined;
+      if (!el.querySelector('svg, img') && !hasBgImage(getComputedStyle(el))) return undefined;
+      kind = 'icon-button';
+    }
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4) return undefined;
+    if (el.matches('input, select, textarea, button') && userAgentLook(el, cs)) return undefined;
+    const label = kind === 'input' && borderless(cs) ? labelAbove(el, r) : undefined;
+    return {
+      id: idOf(el),
+      selector: selectorOf(el),
+      box: pageBox(r),
+      ...boxOf(cs),
+      kind,
+      radius: radiusOf(cs, r.width, r.height),
+      ...(label ? { label } : {}),
+    };
+  };
+  /** A checkbox, radio button, switch or slider the author drew (#194 item 1). */
+  const toggleCandidate = (el: Element, control: ToggleControl): NonTextCandidate | undefined => {
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    const native = el.localName === 'input';
+    const seen = H.isVisible(el) && isRendered(el) && r.width >= 4 && r.height >= 4;
+    let drawn: DrawnBox | undefined;
+    if (native && seen) {
+      // Drawn by the browser (accent-color included): exempt, like any unstyled control.
+      if (cs.getPropertyValue('appearance') !== 'none') return undefined;
+      drawn = { el, cs };
+    } else if (native) {
+      if (control !== 'slider') drawn = drawnFor(el as HTMLInputElement, control);
+    } else if (seen) {
+      const own = ((el as HTMLElement).innerText ?? '').trim();
+      const fits = control === 'slider' ? r.height <= 64 : toggleSized(r.width, r.height, control);
+      if (!own && fits && paints(cs)) drawn = { el, cs };
+      else if (control !== 'slider') drawn = drawnInside(el, control);
+    }
+    if (!drawn) return undefined;
+    const hr = drawn.el.getBoundingClientRect();
+    const p = drawn.pseudo;
+    const rect = p
+      ? new DOMRect(hr.x + p.x, hr.y + p.y, p.width, p.height)
+      : new DOMRect(hr.x, hr.y, hr.width, hr.height);
+    if (rect.width < 4 || rect.height < 4) return undefined;
+    const how: NonTextCandidate['drawn'] = p ? 'pseudo' : drawn.el !== el ? 'sibling' : undefined;
+    const checked = native
+      ? (el as HTMLInputElement).checked
+      : el.getAttribute('aria-checked') === 'true';
+    return {
+      id: idOf(drawn.el),
+      selector: selectorOf(drawn.el),
+      box: pageBox(rect),
+      ...boxOf(drawn.cs),
+      kind: control === 'slider' ? 'slider' : 'toggle',
+      control,
+      radius: radiusOf(drawn.cs, rect.width, rect.height),
+      background: drawn.cs.backgroundColor,
+      ...(how ? { drawn: how } : {}),
+      ...(drawn.el !== el ? { controlId: idOf(el) } : {}),
+      ...(native ? { native: true } : {}),
+      ...(!focusedIn(el, drawn.el) && drawsOutside(drawn.cs) ? { outside: true } : {}),
+      checked,
+      ...(p ? { pseudo: p } : {}),
+    };
+  };
   const nonTextCandidates = (max: number): NonTextCandidate[] => {
     renderCache.clear();
     const out: NonTextCandidate[] = [];
-    const inputs =
-      'input:not([type]), input[type="text"], input[type="email"], input[type="password"], input[type="search"], ' +
-      'input[type="tel"], input[type="url"], input[type="number"], input[type="date"], select, textarea';
-    for (const el of Array.from(
-      document.body.querySelectorAll(`${inputs}, button, [role="button"]`),
-    )) {
+    const taken = new Set<string>();
+    // The composed tree, so fields inside open shadow roots (design-system components) are
+    // measured too. Frames are not: their pixels sit at an offset this check doesn't apply.
+    for (const el of C.elements()) {
       if (out.length >= max) break;
-      if (!H.isVisible(el) || !isRendered(el) || (el as HTMLButtonElement).disabled) continue;
-      if (el.closest('[aria-hidden="true"], [inert]')) continue;
-      let kind: NonTextCandidate['kind'];
-      if (el.matches(inputs)) kind = 'input';
-      else {
-        const label = ((el as HTMLElement).innerText ?? '').trim();
-        if (label) continue;
-        if (!el.querySelector('svg, img') && !hasBgImage(getComputedStyle(el))) continue;
-        kind = 'icon-button';
-      }
-      const cs = getComputedStyle(el);
-      const r = el.getBoundingClientRect();
-      if (r.width < 4 || r.height < 4) continue;
-      out.push({
-        id: idOf(el),
-        selector: H.selector(el),
-        box: pageBox(r),
-        borders: {
-          top: parseFloat(cs.borderTopWidth) || 0,
-          right: parseFloat(cs.borderRightWidth) || 0,
-          bottom: parseFloat(cs.borderBottomWidth) || 0,
-          left: parseFloat(cs.borderLeftWidth) || 0,
-        },
-        borderColors: {
-          top: cs.borderTopColor,
-          right: cs.borderRightColor,
-          bottom: cs.borderBottomColor,
-          left: cs.borderLeftColor,
-        },
-        shadow: cs.boxShadow !== 'none',
-        kind,
-      });
+      if (el.ownerDocument !== document || !el.matches(NON_TEXT_SELECTOR)) continue;
+      if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true')
+        continue;
+      if (C.closest(el, '[aria-hidden="true"], [inert]')) continue;
+      const control = toggleControlOf(el);
+      const c = control ? toggleCandidate(el, control) : fieldCandidate(el);
+      if (!c) continue;
+      // One box once: a label's box is not measured again for a second control.
+      const key = `${c.id}:${c.pseudo ? `${c.pseudo.x},${c.pseudo.y}` : ''}`;
+      if (taken.has(key)) continue;
+      taken.add(key);
+      out.push(c);
     }
     return out;
   };
@@ -1711,12 +2559,21 @@ export function installVisualProbe(): void {
     return { x: r.x, y: r.y, width: r.width, height: r.height };
   };
 
-  const textViewportBox = (id: number): Box | undefined => {
+  const textViewportBox = (id: number, part?: ContrastCandidate['part']): Box | undefined => {
     const el = byId.get(id);
     if (!el || !el.isConnected) return undefined;
     el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
     // Scrolling moves the frames too, so their offset is read after it.
     const shift = C.frame(el);
+    if (part === 'placeholder' || part === 'before' || part === 'after') {
+      const b =
+        part === 'placeholder'
+          ? contentBox(el)
+          : generatedBox(el, part === 'before' ? '::before' : '::after');
+      return b && b.width >= 1 && b.height >= 1
+        ? { x: b.x + shift.x, y: b.y + shift.y, width: b.width, height: b.height }
+        : undefined;
+    }
     let union: Box | undefined;
     for (const t of ownText(el)) {
       const range = el.ownerDocument.createRange();
@@ -1765,7 +2622,8 @@ export function installVisualProbe(): void {
     let top = 0;
     let right = document.documentElement.clientWidth;
     let bottom = document.documentElement.clientHeight;
-    for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+    // Composed parents: a field in a shadow root is cut by the containers around its host too.
+    for (let a = C.parent(el); a && a !== document.documentElement; a = C.parent(a)) {
       const cs = getComputedStyle(a);
       if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') {
         const r = a.getBoundingClientRect();
@@ -1798,6 +2656,40 @@ export function installVisualProbe(): void {
     const active = document.activeElement;
     if (!el || !active || active === document.body || !el.contains(active)) return false;
     (active as HTMLElement).blur?.();
+    return true;
+  };
+  const undoState: Array<() => void> = [];
+  const restoreState = () => {
+    for (const undo of undoState.splice(0).reverse()) undo();
+  };
+  const flipState = (id: number): boolean => {
+    restoreState();
+    const el = byId.get(id) as HTMLInputElement | undefined;
+    if (!el || el.localName !== 'input') return false;
+    if (el.type === 'range') {
+      const prev = el.value;
+      const min = el.min === '' ? 0 : Number(el.min);
+      const max = el.max === '' ? 100 : Number(el.max);
+      el.value = String(Number(prev) <= min ? max : min);
+      undoState.push(() => {
+        el.value = prev;
+      });
+      return el.value !== prev;
+    }
+    if (el.type !== 'checkbox' && el.type !== 'radio') return false;
+    // Checking a radio button unchecks the others in its group: remember them all.
+    const root = el.getRootNode() as Document | ShadowRoot;
+    const group =
+      el.type === 'radio' && el.name
+        ? Array.from(root.querySelectorAll('input[type="radio"]')).filter(
+            (r) => (r as HTMLInputElement).name === el.name,
+          )
+        : [el];
+    const saved = group.map((r) => [r, (r as HTMLInputElement).checked] as const);
+    undoState.push(() => {
+      for (const [r, was] of saved) (r as HTMLInputElement).checked = was;
+    });
+    el.checked = !el.checked;
     return true;
   };
 
@@ -1837,9 +2729,23 @@ export function installVisualProbe(): void {
   };
 
   const HIDE_STYLE_ID = 'ca11y-visual-hide';
-  const HIDE_CSS =
-    '[data-ca11y-hide]{color:transparent!important;-webkit-text-fill-color:transparent!important;' +
+  const GLYPHS_OFF =
+    '{color:transparent!important;-webkit-text-fill-color:transparent!important;' +
     'text-decoration-color:transparent!important;transition:none!important}';
+  // One attribute per part (#188): only that part's glyphs change between the two shots.
+  const HIDE_CSS =
+    `[data-ca11y-hide]${GLYPHS_OFF}` +
+    `[data-ca11y-hide-placeholder]::placeholder${GLYPHS_OFF}` +
+    `[data-ca11y-hide-before]::before${GLYPHS_OFF}` +
+    `[data-ca11y-hide-after]::after${GLYPHS_OFF}` +
+    // Gradient text: without its background nothing is painted in the glyphs; with a magenta fill
+    // instead, the glyphs show wherever they are, even where the gradient matches the page.
+    '[data-ca11y-hide-gradient]{background:none!important;transition:none!important}' +
+    '[data-ca11y-hide-mask]{background:none!important;-webkit-text-fill-color:#f0f!important;' +
+    'transition:none!important}' +
+    // Gradient text's background over the whole box: the color each glyph pixel is filled with.
+    '[data-ca11y-hide-unclip]{-webkit-background-clip:border-box!important;' +
+    'background-clip:border-box!important;text-shadow:none!important;transition:none!important}';
   /** Shadow roots and frame documents that already have the hide rule. */
   const hideRoots = new WeakSet<Node>();
   /**
@@ -1863,7 +2769,7 @@ export function installVisualProbe(): void {
       (root.nodeType === 9 ? (doc.head ?? doc.documentElement) : root).appendChild(s);
     }
   };
-  const setHidden = (id: number, hidden: boolean) => {
+  const setHidden = (id: number, hidden: boolean, part?: HidePart) => {
     if (!document.getElementById(HIDE_STYLE_ID)) {
       const s = document.createElement('style');
       s.id = HIDE_STYLE_ID;
@@ -1874,8 +2780,9 @@ export function installVisualProbe(): void {
     if (!el) return;
     const root = C.root(el);
     if (root !== document) addHideRule(root);
-    if (hidden) el.setAttribute('data-ca11y-hide', '');
-    else el.removeAttribute('data-ca11y-hide');
+    const attr = part ? `data-ca11y-hide-${part}` : 'data-ca11y-hide';
+    if (hidden) el.setAttribute(attr, '');
+    else el.removeAttribute(attr);
   };
 
   // The raw style attribute (null when there was none), so restoring puts back the exact text:
@@ -1886,12 +2793,22 @@ export function installVisualProbe(): void {
     const els = [document.documentElement, document.body, ...all()].filter(
       (e): e is HTMLElement => e instanceof HTMLElement,
     );
-    const sizes = els.map((e) => parseFloat(getComputedStyle(e).fontSize));
+    const styles = els.map((e) => getComputedStyle(e));
+    const sizes = styles.map((cs) => parseFloat(cs.fontSize));
+    // Mirrors `scaledLineHeight` (text-size.ts), which the page can't import: a line height in px
+    // doesn't follow a forced font size, so it is scaled too ("normal" follows the font).
+    const lines = styles.map((cs) => {
+      if (!cs.lineHeight.endsWith('px')) return undefined;
+      const px = Number(cs.lineHeight.slice(0, -2));
+      return Number.isFinite(px) && px > 0 ? px * factor : undefined;
+    });
     els.forEach((e, i) => {
       const size = sizes[i];
       if (!size) return;
       if (!savedFonts.has(e)) savedFonts.set(e, e.getAttribute('style'));
       e.style.setProperty('font-size', `${size * factor}px`, 'important');
+      const line = lines[i];
+      if (line) e.style.setProperty('line-height', `${line}px`, 'important');
     });
   };
   const restoreFonts = () => {
@@ -2332,6 +3249,7 @@ export function installVisualProbe(): void {
     scrollLeftOf,
     setScrollLeft,
     fixedElements,
+    tallFixedElements,
     pinnedBars,
     targets,
     contrastCandidates,
@@ -2357,6 +3275,8 @@ export function installVisualProbe(): void {
     focus,
     blur,
     blurIfFocused,
+    flipState,
+    restoreState,
     saveScroll,
     restoreScroll,
     setHidden,

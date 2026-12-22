@@ -1,0 +1,6 @@
+{
+  "page": "visual/non-text-contrast-radio-ok.html",
+  "title": "Checkout: visible custom radio buttons",
+  "correctPattern": true,
+  "issues": []
+}

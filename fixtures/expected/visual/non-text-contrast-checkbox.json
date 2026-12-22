@@ -1,0 +1,15 @@
+{
+  "page": "visual/non-text-contrast-checkbox.html",
+  "title": "Sign up: faint custom checkbox",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/non-text-contrast-checkbox#1",
+      "wcag": ["1.4.11"],
+      "selector": "#terms-box | #terms",
+      "layer": "visual",
+      "description": "The custom checkbox (a visually hidden input drawn as the span after it) has a #ccc border on white (about 1.6:1) and a white fill, so the box is not visible enough.",
+      "ruleId": "visual/non-text-contrast"
+    }
+  ]
+}

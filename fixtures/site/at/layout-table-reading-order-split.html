@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Concert tickets laid out in tables</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 44rem; margin: 0 auto; padding: 1rem; }
+      table { border-collapse: collapse; width: 100%; margin-bottom: 1.5rem; }
+      td { vertical-align: top; padding: 0.25rem 1rem 0.25rem 0; }
+      input, button { font: inherit; }
+      input { width: 100%; max-width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #595959; }
+      button { padding: 6px 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Concert tickets</h1>
+      <!-- Seeded barrier 1 (F49, modelled on the W3C BAD tickets page): the sentence in the first
+           cell leads into the box office number, which sits in the full-width row below. Read
+           row by row, the concert dates in the cell beside it come in between. WCAG 1.3.2.
+           Expected findings: fixtures/expected/at/layout-table-reading-order-split.json -->
+      <table id="offer-layout" role="presentation">
+        <tr>
+          <td>These seats are held for members until Friday, and you can only book them by calling the box office:</td>
+          <td>Concert dates: 12 March and 2 April.</td>
+        </tr>
+        <tr>
+          <td colspan="2">Box office 01632 960 123, open 10am to 6pm.</td>
+        </tr>
+      </table>
+      <!-- Seeded barrier 2 (F49, modelled on the W3C BAD survey page): each field's text sits in
+           the row below it, so a screen reader reads both fields and only then "Adults" and
+           "Children". The fields have no label either (1.3.1, 4.1.2). -->
+      <form action="#">
+        <table id="order-layout" role="presentation">
+          <tr>
+            <td><input type="text" id="adults" name="adults" inputmode="numeric" size="4" /></td>
+            <td><input type="text" id="children" name="children" inputmode="numeric" size="4" /></td>
+          </tr>
+          <tr>
+            <td>Adults</td>
+            <td>Children</td>
+          </tr>
+        </table>
+        <button type="submit">Book seats</button>
+      </form>
+    </main>
+  </body>
+</html>

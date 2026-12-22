@@ -19,6 +19,10 @@ export interface PinnedBar {
   top: number;
   bottom: number;
   width: number;
+  /** Left and right edges and height in viewport px, for pages in a vertical writing mode. */
+  left?: number;
+  right?: number;
+  height?: number;
 }
 
 export interface StickyBarsResult {
@@ -77,10 +81,39 @@ export function stickyBars(
   return { bars, covered, share: height > 0 ? covered / height : 0 };
 }
 
+/**
+ * The same measure across the width, for pages in a vertical writing mode (pure): their text
+ * scrolls sideways, so bars pinned to the left or right edge are what leave a thin strip to read
+ * through (#197). Bars without left and right edges are left out.
+ */
+export function stickyBarsAcross(
+  pinned: readonly PinnedBar[],
+  viewport: { width: number; height: number },
+): StickyBarsResult {
+  const turned = new Map<PinnedBar, PinnedBar>();
+  for (const b of pinned)
+    if (b.left !== undefined && b.right !== undefined && b.height !== undefined)
+      turned.set(
+        {
+          selector: b.selector,
+          position: b.position,
+          top: b.left,
+          bottom: b.right,
+          width: b.height,
+        },
+        b,
+      );
+  const r = stickyBars([...turned.keys()], { width: viewport.height, height: viewport.width });
+  return { ...r, bars: r.bars.map((b) => turned.get(b) ?? b) };
+}
+
 /** True when the bars together cover more than half the height (pure). */
 export function detectStickyBars(r: StickyBarsResult): boolean {
   return r.share > STICKY_SHARE_LIMIT;
 }
+
+export const REFLOW_STICKY_BARS_ACROSS_QUESTION =
+  'At 320 × 256 CSS px, fixed or sticky bars cover more than half of the width of this page of vertical text while it scrolls sideways. Can people still read and use the page comfortably, for example because the bars scroll away, collapse or can be closed?';
 
 export const REFLOW_STICKY_BARS_QUESTION =
   'At 320 × 256 CSS px, fixed or sticky bars cover more than half of the screen while the page scrolls. Can people still read and use the page comfortably, for example because the bars scroll away, collapse or can be closed?';

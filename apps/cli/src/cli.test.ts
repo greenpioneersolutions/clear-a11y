@@ -9,7 +9,13 @@ import {
   type Finding,
   type ScanResult,
 } from '@clear-a11y/core';
-import { applyVerdict, createSession, saveSession } from '@clear-a11y/review';
+import {
+  addManualFinding,
+  applyVerdict,
+  createManualFinding,
+  createSession,
+  saveSession,
+} from '@clear-a11y/review';
 import { KNOWLEDGE } from '@clear-a11y/knowledge';
 import {
   scanRepo,
@@ -478,6 +484,112 @@ describe('program', () => {
     ).toBe(0);
     expect(given.out.join('')).toContain(
       'Review session rev-1: 1 finding(s) a reviewer marked not a problem are not filed; 1 filed finding(s) were confirmed by a reviewer.',
+    );
+  });
+
+  it('issues: files the issues a tester logged in the review session, with their evidence, once (#182)', async () => {
+    const url = 'https://shop.example.com/';
+    const scanned = createFinding({
+      ruleId: 'keyboard/focus-not-visible',
+      wcag: ['2.4.7'],
+      tier: 'violation',
+      confidence: 0.9,
+      engine: 'engine-keyboard',
+      page: { url },
+      target: { selector: '#a' },
+      message: 'No focus indicator on #a.',
+    });
+    const result: ScanResult = {
+      schemaVersion: 1,
+      tool: { name: 'clear-a11y', version: '0.0.0' },
+      startedAt: '2026-01-01T00:00:00.000Z',
+      finishedAt: '2026-01-01T00:00:01.000Z',
+      targets: [url],
+      pages: [{ url, viewport: 'desktop', states: ['default'] }],
+      findings: [scanned],
+      errors: [],
+      summary: summarize([scanned]),
+    };
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-issues-logged-'));
+    const reportFile = join(dir, 'report.json');
+    const csv = join(dir, 'tickets.csv');
+    const config = join(dir, 'clear-a11y.json');
+    await writeFile(reportFile, JSON.stringify(result));
+    await writeFile(config, JSON.stringify({ tickets: { tracker: 'csv', csv: { file: csv } } }));
+    const logged = createManualFinding({
+      page: { url, state: 'default', viewport: 'desktop' },
+      selector: '#site-header a',
+      sc: '2.4.4',
+      note: 'The link text "More" does not say where it goes.',
+      tester: 'Robin Quist',
+      evidence: {
+        focusPath: [
+          { index: 0, selector: '#site-nav a', name: 'Shoes' },
+          { index: 1, selector: '#site-header a', role: 'link', name: 'More' },
+        ],
+        axTree: '- link "More":\n  - /url: "/more"',
+      },
+      now: new Date('2026-01-02T09:00:00.000Z'),
+    });
+    let session = createSession({
+      result,
+      reportPath: reportFile,
+      tester: 'Robin Quist',
+      id: 'rev-2',
+    });
+    session = addManualFinding(session, logged);
+    await saveSession(join(dir, 'review', 'rev-2'), session);
+
+    const dry = io();
+    expect(await run(['issues', reportFile, '-c', config, '--json'], { ...dry.io, env: {} })).toBe(
+      0,
+    );
+    const plan = JSON.parse(dry.out.join(''));
+    expect(plan.review).toEqual({ session: 'rev-2', rejected: 0, confirmed: 0, logged: 1 });
+    expect(plan.actions.map((a: { key: string }) => a.key).sort()).toEqual(
+      [scanned.id, logged.id].sort(),
+    );
+
+    const created = io();
+    expect(
+      await run(['issues', reportFile, '-c', config, '--create'], { ...created.io, env: {} }),
+    ).toBe(0);
+    expect(created.out.join('')).toContain(
+      '1 issue(s) the tester logged are filed with the findings.',
+    );
+    const rows = await readFile(csv, 'utf-8');
+    expect(rows).toContain(logged.id);
+    expect(rows).toContain('Logged by a tester in guided review (session');
+    expect(rows).toContain('#site-nav a');
+    expect(rows).toContain('link ""More""');
+    // Tickets name the review session, not the tester who logged the issue.
+    expect(rows).toContain('rev-2');
+    expect(rows).not.toContain('Robin Quist');
+
+    // Tracked by its key: a second run files nothing again.
+    const again = io();
+    expect(
+      await run(['issues', reportFile, '-c', config, '--create', '--json'], {
+        ...again.io,
+        env: {},
+      }),
+    ).toBe(0);
+    const second = JSON.parse(again.out.join(''));
+    expect(second.actions.map((a: { kind: string }) => a.kind)).toEqual(['skip', 'skip']);
+
+    // A session of another scan: its logged issues are left out, with a note.
+    const later: ScanResult = { ...result, finishedAt: '2026-01-03T00:00:00.000Z' };
+    const laterFile = join(dir, 'later.json');
+    await writeFile(laterFile, JSON.stringify(later));
+    const other = io();
+    expect(
+      await run(
+        ['issues', laterFile, '--tracker', 'csv', '--review-session', join(dir, 'review', 'rev-2')],
+        { ...other.io, env: {} },
+      ),
+    ).toBe(0);
+    expect(other.out.join('')).toContain(
+      'Note: 1 issue(s) logged in review session rev-2 not filed: the session reviewed another scan.',
     );
   });
 

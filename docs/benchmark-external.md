@@ -139,6 +139,17 @@ The benchmark refresh of 20 December 2026 (#278) had GDS precision of `violation
 
 From the next run these findings count outside the source's scope, as above.
 
+The unmatched `likely` findings of the refresh of 21 December 2026 (#359) were checked the same way (#187). Four GDS pages have a real barrier they weren't built to show, now recorded as `unlisted`:
+
+| Page                                                                                  | Rule and selector                                         | Barrier                                                                                                                   | SC    |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `tests/forms-error-messages-no-suggestion-for-corrections-given-e.g.-required-format` | `at/autocomplete-missing` on the phone field              | A Phone number field (`type="tel"`) with no `autocomplete`.                                                               | 1.3.5 |
+| `tests/forms-errors-are-not-identified`                                               | `at/autocomplete-missing` on Name, Surname, Date of birth | The user's name, surname and date of birth with no `autocomplete`.                                                        | 1.3.5 |
+| `tests/forms-non-unique-field-label-found`                                            | `at/autocomplete-missing` on `#x_3`, `#x_4`               | Two fields labelled Name with no `autocomplete`.                                                                          | 1.3.5 |
+| `tests/keyboard-access-concertina-items-dont-get-keyboard-focus`                      | `voice/non-actionable-match` on the three `dt`s           | Each `dt` opens its answer on a click but keeps its term role, with no `aria-expanded`, so it isn't exposed as a control. | 4.1.2 |
+
+Two other `at/autocomplete-missing` pages were left as they are. On `tests/forms-errors-identified-by-colour-only`, "Date of expiry" is a passport's, not a card's: `cc-exp` is the wrong purpose and no WCAG input purpose fits. On `tests/forms-errors-identified-with-a-poor-colour-contrast`, the fields ask for the claimant's details, and the person filling in the form may not be the claimant, so 1.3.5 may not apply.
+
 The ACT examples have the same problem: an example tests one rule, so a passed example can have a real barrier on the same criterion that another rule catches. These are recorded in `fixtures/external/act-rules/scoring.json` (#189, proposed in #277), in the same shape. Every ACT rule we score maps to one or two criteria, so an unlisted barrier usually leaves the example nothing to measure. Then the example is listed under "excluded" with the check note instead of being scored. After the CI run of 20 December 2026, three passed examples are recorded:
 
 | Example                                                                                             | Rule and selector                                          | Barrier                                                                                                                                                                                                             | SC    |
@@ -155,6 +166,15 @@ Sometimes a source lists a barrier that WCAG itself accepts as met. We don't cha
 
 - **GDS "Placeholder no label"** (`tests/forms-placeholder-no-label.html`). The search field has only a placeholder, but it sits next to a submit button labelled "Search". [Technique G167: Using an adjacent button to label the purpose of a field](https://www.w3.org/WAI/WCAG22/Techniques/general/G167) is a sufficient technique for [3.3.2 Labels or Instructions](https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html), so `at/placeholder-only-label` deliberately doesn't report a single field shown next to a button that names its purpose. GDS lists the page as a failure. Reason recorded: "G167: the adjacent Search button labels the field".
 
+### Rows that can't be matched offline: W3C BAD 1.4.1 on Tickets and Survey
+
+Two of the eight 1.4.1 rows can't be matched by any engine against the mirrored pages, so they stay in the misses (#200):
+
+- **Tickets** (`w3c-bad/before-tickets/1.4.1`). BAD's report fails 1.4.1 and cites only [F73](https://www.w3.org/WAI/WCAG22/Techniques/failures/F73) (links not visually evident without colour vision). Neither the report nor BAD's annotated Tickets page names an element, and the mirrored page has no link in a block of text that relies on colour: its navigation links are images, and its only text links, in the copyright line at the bottom, keep the browser's underline. With nothing on the page to find, no 1.4.1 finding can match the row.
+- **Survey** (`w3c-bad/before-survey/1.4.1`). The report cites F73, as on Tickets, and [F81](https://www.w3.org/WAI/WCAG22/Techniques/failures/F81) (required or error fields identified only by colour). The F81 barrier is on the page W3C's server returns when the survey is sent with questions unanswered ("Citylights Survey - Submission Failed"): the unanswered questions' headings are wrapped in `<font color="red">` and nothing else marks them. The form posts to `survey.php` on w3.org. The offline mirror has no server, so submitting the form leads to a page the mirror doesn't have, and the states engine never sees the error page. The survey page as it first loads marks no field by colour.
+
+The Home and News rows are F73 on links whose underline is removed (Home's "Read More..." links, the links in News's main column), which `visual/link-color-only` reads; the last run matched both.
+
 ## Noise on passing pages
 
 The 340 passing pages (ACT passed examples and the four BAD "after" pages) drew 119 findings: 99 `needs-review`, 16 `likely` and 4 `violation` (those 4 are in the table above).
@@ -170,9 +190,26 @@ The 340 passing pages (ACT passed examples and the four BAD "after" pages) drew 
 
 The report has a "Results by page" table: for each page with expected issues, how many were found, the rules whose findings matched them, the criteria of the issues that were missed, and the criteria of found issues that no matching finding cites. `latest.json` has the same detail per issue in `overall.matched` and `overall.missed`, so a match can be traced to the rule that earned it without scanning again.
 
+## Precision by tier and questions per page
+
+The report has a "Reporting-only metrics (all sources)" table and a "Precision by tier" section for all sources together: precision of `likely` and `needs-review` (findings in the source's scope that match an expected issue ÷ all such findings of the tier), the same by success criterion, review questions per page, instance recall and recall by issue type. Every source's own numbers are in `latest.json` under `sources[].result`. Most external issues use the `*` selector, so instance recall covers only the few that name an element and says how many page-level issues it left out. Questions per page count every `needs-review` finding on the page, in the source's scope or not, because a reviewer answers them all. None of these numbers gates CI yet; see `tools/bench/README.md` for the definitions.
+
+## Objective and subjective ACT rules
+
+Some ACT rules can be decided by a tool, and some need a person: is this alt text descriptive, is this heading descriptive, is this transcript equivalent to the video. Deterministic checkers do far worse on the second kind, so one recall number over both hides where we stand. Since #187 the report has a "Results by group: W3C ACT Rules test cases" table that scores the two groups apart: pages, recall, precision of each tier and noise, then recall by success criterion for each group. The JSON has the same in `sources[].result.byGroup` (and `overall.byGroup`, which only ACT pages are in).
+
+Each scored rule's group is in `fixtures/external/act-rules/rule-groups.json`, read from the rule's own metadata rather than our judgment. A rule is **subjective** when its [input aspects](https://www.w3.org/TR/act-rules-format-1.1/#input-aspects) include Language, Audio output or Visual output: a person has to read text for its meaning, listen or watch. For a composite rule, the input aspects of its input rules count. Every other rule is **objective**: its outcome follows from the DOM, CSS and the accessibility tree. Two rules are exceptions, each with its reason in the file:
+
+- `e88epe` "Image not in the accessibility tree is decorative" is subjective. Its input aspects list no Language, but whether an image is purely decorative is a person's call.
+- `afw4f7` "Text has minimum contrast" is objective. Language only sets aside text that is decorative or expresses no human language; the expectation is a measured ratio.
+
+That gives 20 subjective rules (descriptive names, headings, labels, links and titles; decorative images; language of text; error messages; images of text; visual references; bypass blocks; autoplaying audio; audio and video alternatives) and 38 objective ones. The generator fails when a scored rule has no entry, an entry names no scored rule, or a group doesn't follow from its input aspects without an override. The numbers are reported, not gated.
+
+A subjective failed example is "needs-review expected": the honest answer from a tool is a question for a person, so a `needs-review` finding on the right element counts as a match, as a finding of any tier always has. The group table is followed by "Matches by tier": for each group, how many matched issues were matched at best by a `violation`, by a `likely` finding, or only by a `needs-review` question, and the recall without those questions. For the subjective group that shows both readings: recall when a person answers the questions, and recall from the tool alone. The JSON has the same in `byGroup.<group>.matchedByTier` and `recallWithoutNeedsReview`. This is reporting only: precision of `violation` is computed as before.
+
 ## Gaps
 
-The report ends with a "Gaps (ADR 0026)" section: how many page views had an engine report an unfinished check (a cap, a time budget, a failed read), and how many scans would make a run `partial`. It is counting only and never changes recall or precision. The JSON has the same numbers in `gaps`, overall and for each source. Each row also has an Examples column that names up to 3 of its page views as `source/page` (plus `+N more`), so you can see which pages had the gap; the JSON lists them all in `views`.
+The report ends with a "Gaps (ADR 0026)" section: how many page views had an engine report an unfinished check (a cap, a time budget, a failed read), and how many scans would make a run `partial`, with those page views broken down by reason, by engine, and by whether only named rules or a whole engine's checks went unchecked. It is counting only and never changes recall or precision. The JSON has the same numbers in `gaps`, overall and for each source. Each row also has an Examples column that names up to 3 of its page views as `source/page` (plus `+N more`), so you can see which pages had the gap; the JSON lists them all in `views`.
 
 ## Caveats
 

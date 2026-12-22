@@ -416,6 +416,19 @@ export const ariaPatternInput = {
     ),
 };
 
+/** Longest component snippet check_widget reads (characters). */
+export const MAX_WIDGET_SNIPPET = 100_000;
+
+export const checkWidgetInput = {
+  html: z
+    .string()
+    .min(1)
+    .max(MAX_WIDGET_SNIPPET)
+    .describe(
+      'The markup of a component: HTML, or the JSX a component returns. Include the popup, list or panels the widget points at, so their roles can be checked.',
+    ),
+};
+
 export const listRulesInput = {
   engine: z
     .string()
@@ -620,12 +633,46 @@ export const ariaPatternOutput = {
   roles: z.array(z.string()),
   apg: z.string(),
   checks: z.array(z.object({ keys: z.array(z.string()), expect: z.string() })),
+  relationships: z.array(
+    z.object({
+      attributes: z.array(z.string()),
+      on: z.string(),
+      pointsAt: z.array(z.string()),
+      expect: z.string(),
+      tier: z.enum(['violation', 'likely']),
+      kind: z.string(),
+      example: z.string(),
+    }),
+  ),
   rules: z.array(
     z.object({ id: z.string(), title: z.string(), tier: z.string(), docUrl: z.string() }),
   ),
   wcag: z.array(scRef),
   related: z.array(z.string()),
   note: z.string(),
+};
+
+export const checkWidgetOutput = {
+  ruleId: z.string(),
+  docUrl: z.string().nullable(),
+  elements: z.number(),
+  truncated: z.boolean(),
+  problems: z.array(
+    z.object({
+      kind: z.string(),
+      tier: TIER,
+      wcag: z.array(z.string()),
+      element: z.string(),
+      line: z.number().nullable(),
+      target: z.string(),
+      targetRole: z.string().nullable(),
+      expected: z.array(z.string()),
+      message: z.string(),
+    }),
+  ),
+  fix: z.string(),
+  note: z.string(),
+  untrusted: z.string(),
 };
 
 export const listRulesOutput = {

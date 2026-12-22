@@ -1,0 +1,23 @@
+{
+  "page": "widgets/radio-group-state.html",
+  "title": "Checkout: radio groups that misreport the checked option",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "widgets/radio-group-state#1",
+      "wcag": ["4.1.2"],
+      "selector": "#delivery | #delivery-standard | #delivery-express | #delivery-collect",
+      "layer": "widgets",
+      "description": "The arrow keys and Space move focus and the dot to Express or Collect in store, but aria-checked=\"true\" stays on Standard, so screen readers announce the wrong delivery option as checked.",
+      "ruleId": "widgets/radio-group-keyboard"
+    },
+    {
+      "id": "widgets/radio-group-state#2",
+      "wcag": ["2.1.1"],
+      "selector": "#gift | #gift-none | #gift-paper | #gift-box",
+      "layer": "widgets",
+      "description": "The gift wrap radios' roving tabindex is broken: no radio ever gets tabindex=\"0\", so Tab skips the group and keyboard users cannot choose gift wrap, although the arrow keys and clicks would work.",
+      "ruleId": "widgets/radio-group-keyboard"
+    }
+  ]
+}

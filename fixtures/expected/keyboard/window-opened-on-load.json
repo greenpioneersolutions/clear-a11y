@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/window-opened-on-load.html",
+  "title": "Trail shop: a sale window opens when the page loads",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/window-opened-on-load#1",
+      "wcag": ["3.2.1"],
+      "selector": "html",
+      "layer": "keyboard",
+      "description": "A moment after the page loads it opens a sale window by itself, before the user has done anything (failure F52).",
+      "ruleId": "keyboard/window-opened-on-load"
+    }
+  ]
+}

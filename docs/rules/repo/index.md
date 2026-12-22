@@ -4,7 +4,7 @@ engine: repo-eslint
 
 # Repo rules (static source lint)
 
-The repo static layer lints a source repository's components with [eslint-plugin-jsx-a11y](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y) (React family), [eslint-plugin-vuejs-accessibility](https://github.com/vue-a11y/eslint-plugin-vuejs-accessibility) (Vue), our own React Native rules (repos that depend on `react-native`), our own input-purpose rules and, when you opt in, the Angular template accessibility rules. It runs under a fixed configuration and never runs code or config from the repo.
+The repo static layer lints a source repository's components with [eslint-plugin-jsx-a11y](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y) (React family), [eslint-plugin-vuejs-accessibility](https://github.com/vue-a11y/eslint-plugin-vuejs-accessibility) (Vue), our own React Native rules (repos that depend on `react-native`), our own input-purpose, page-language, context-change and images-of-text rules and, when you opt in, the Angular template accessibility rules. It runs under a fixed configuration and never runs code or config from the repo.
 
 Rule ids are `repo/<plugin>/<rule>`, for example `repo/jsx-a11y/alt-text`, `repo/vuejs-accessibility/form-control-has-label`, `repo/react-native/pressable-label`, `repo/input-purpose/autocomplete-missing` or `repo/angular-template/alt-text`. The engine is `repo-eslint`. Every finding has `source.file`, `source.line` and `source.column`.
 
@@ -26,6 +26,13 @@ When a repo depends on `react-native`, three more rules check the accessibility 
 
 They are never `violation`: a label or role can still arrive through props. To check the running app, scan it on a device: see [Native apps](../../native.md) and the [native rules](../native/index.md).
 
+## Route titles (2.4.2)
+
+One repo-wide check of our own reads the routes of Next.js (App and Pages Router), React Router, Angular and Vue Router apps, and the app's HTML templates. Before it reports a route, it follows the route's component and its imports, parent routes and layouts, the router file and the files around it, and app-wide title code. See [Route titles in source](page-title.md).
+
+- `repo/page-title/route-title-missing` (2.4.2, `needs-review`): a route that nothing in source gives a title, or a Vue Router `meta.title` that nothing copies into `document.title`. The finding's fix is written for the route's framework.
+- `repo/page-title/default-title` (2.4.2, `likely`): an HTML template that keeps its starter's or editor's default title (`Vite App`, `Vite + React + TS`, `React App`, `Document`) when no code in the app sets another title.
+
 ## Input purpose (1.3.5)
 
 Three rules of our own read form fields in JSX, Vue and Angular templates and decide with the same functions as the runtime check [`at/autocomplete-missing`](../at/autocomplete-missing.md): what the field asks for (from its label, fieldset, type and name) and whether its `autocomplete` token says so. See [Input purpose in source](input-purpose.md).
@@ -34,11 +41,33 @@ Three rules of our own read form fields in JSX, Vue and Angular templates and de
 - `repo/input-purpose/autocomplete-off` (1.3.5, `needs-review`): the same field with `autocomplete="off"`.
 - `repo/input-purpose/autocomplete-wrong-purpose` (1.3.5, `likely`): a valid token that names another purpose than the label (F107).
 
+## Page language (3.1.1)
+
+Four rules of our own check the `lang` of the page's root element where it is set in source: HTML documents read as text (`index.html`, `public/index.html` and whole documents in the source folders, in every repo), Next.js's `<Html>` from `next/document`, JSX `<html>`, and Nuxt's `htmlAttrs` (in `nuxt.config` and `useHead`). See [Page language in source](page-language.md).
+
+- `repo/page-language/html-lang-missing` (3.1.1, `likely`): an HTML document's `<html>`, or `<Html>`, with no `lang` (jsx-a11y's `html-has-lang` covers JSX `<html>`), and a Nuxt app that sets `lang` nowhere.
+- `repo/page-language/html-lang-empty` (3.1.1, `likely`, `violation` on a literal `<html>`): `lang=""`.
+- `repo/page-language/html-lang-invalid` (3.1.1, `likely`, `violation` on a literal `<html>`): a value that isn't a valid language tag, such as `en_US` or `english`. The finding's fix names the tag to use when it can tell (`lang="en-US"`).
+- `repo/page-language/html-lang-hard-coded` (3.1.1, `needs-review`): an app set up for two or more languages (its i18n config or its message files) whose `lang` is written in as one of them, with no code that sets it from the active locale.
+
+## Changes of context (3.2.1, 3.2.2)
+
+Two rules of our own read the change and focus handlers of JSX and Vue templates, and follow them into the file's own functions, up to three calls deep. See [Changes of context in source](context-change.md).
+
+- `repo/context-change/on-input` (3.2.2, `needs-review`): a `<select>`, checkbox or radio button whose change handler loads another page, opens a window or submits the form. The question: does text before the control say that changing it does this?
+- `repo/context-change/on-focus` (3.2.1, `likely`): any element whose focus handler does one of those things.
+
+## Images of text (1.4.5)
+
+One rule of our own reads `<img>`, `<input type="image">` and next/image's `<Image>` in JSX, Vue and Angular templates, finds the image file their source names, and uses the markup signals of the runtime rule [`at/image-of-text`](../at/image-of-text.md) that source can show. See [Images of text in source](images-of-text.md).
+
+- `repo/images-of-text/image-of-text` (1.4.5, `needs-review`): an SVG file in the repo that draws words, the only content of a link, button or heading with a file name that says text, alt text that is a printed sentence on a heading or button image, or a file name that says text (`btn-subscribe.png`, `heading-offers.png`). Logos, photos, icons and charts are left out.
+
 ## Why lint isn't enough on its own
 
 Lint sees the markup you write, not what renders: props passed in by callers, CSS, focus movement, announcements and reflow are invisible to it. Scan the running app's URL for those, and treat repo findings as early warnings with exact file and line.
 
 ## Fixtures
 
-- Barriers and correct patterns: `fixtures/repos/react-sample/`, `fixtures/repos/vue-sample/`, `fixtures/repos/react-native-sample/` (`*Ok.*` files must produce nothing)
+- Barriers and correct patterns: `fixtures/repos/react-sample/`, `fixtures/repos/vue-sample/`, `fixtures/repos/react-native-sample/`, `fixtures/repos/route-titles-sample/`, `fixtures/repos/i18n-sample/`, `fixtures/repos/context-images-sample/` (`*Ok.*` files and the other files in `correctFiles` must produce nothing)
 - Expected findings: `fixtures/repos/<name>/expected.json`

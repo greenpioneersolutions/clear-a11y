@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Poetry: a haiku sequence that scrolls in its own box</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Correct pattern: the vertical sequence is no wider than the screen and scrolls sideways in
+         its own named region, which keyboard users can reach with Tab. It is shorter than the
+         screen, so it is read in one direction, and the page itself only scrolls down. */
+      #haiku {
+        writing-mode: vertical-rl; height: 12em; max-width: 100%; overflow-x: auto; margin: 0;
+        font: 16px/1.75 system-ui, sans-serif;
+      }
+      #haiku p { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>A year of haiku</h1>
+      <p>Twenty short poems, one for each walk along the river, printed the way they were written.</p>
+      <div id="haiku" lang="ja" role="region" aria-label="Haiku sequence" tabindex="0">
+        <p>古池や</p><p>蛙飛び込む</p><p>水の音</p><p>春の海</p><p>ひねもすのたり</p>
+        <p>のたりかな</p><p>夏草や</p><p>兵どもが</p><p>夢の跡</p><p>閑さや</p>
+        <p>岩にしみ入る</p><p>蝉の声</p><p>柿くへば</p><p>鐘が鳴るなり</p><p>法隆寺</p>
+        <p>菜の花や</p><p>月は東に</p><p>日は西に</p><p>雪とけて</p><p>村いっぱいの</p>
+      </div>
+      <p>Read the notes on each poem in the next section.</p>
+    </main>
+  </body>
+</html>

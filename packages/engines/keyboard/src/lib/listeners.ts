@@ -1,9 +1,13 @@
 import { getCdpSession, type Page } from '@clear-a11y/browser';
-import type { ClickCandidate } from '../rules/click-not-focusable.js';
+import type { ClickCandidate, CompositeItem } from '../rules/click-not-focusable.js';
 import { delegatedSelectors, MAX_HANDLER_SOURCE } from './delegation.js';
 
 /** Event types that make an element act like a mouse control. */
 export const CLICK_EVENTS = ['click', 'mousedown', 'pointerdown', 'mouseup', 'pointerup'];
+/** Event types that let a focused widget answer arrow keys. */
+export const KEY_EVENTS = ['keydown', 'keyup', 'keypress'];
+/** Most nodes with a key listener marked per page (`window.__clearA11yKeyTargets`). */
+export const MAX_KEY_TARGETS = 200;
 /** Event types whose handlers are read for delegation (`closest('.card')`) and double-clicks. */
 export const DELEGATED_EVENTS = ['click', 'dblclick'];
 /** Most click and double-click handlers whose source is read per page. */
@@ -43,6 +47,10 @@ declare global {
     __clearA11yDelegated?: Map<Element, string>;
     /** Elements a double-click handler reacts to, with the selector it tests ('' for their own). */
     __clearA11yDblTargets?: Map<Element, string>;
+    /** Nodes (elements or the document) with a keydown, keyup or keypress listener. */
+    __clearA11yKeyTargets?: Set<Node>;
+    /** The key listeners were read, so a missing mark means no listener. */
+    __clearA11yKeyRead?: boolean;
   }
 }
 
@@ -133,6 +141,9 @@ export async function markListenerTargets(
           .map((l) => l.backendNodeId as number),
       ),
     ];
+    // Key listeners decide whether a composite widget's items have a keyboard path. A failed read
+    // leaves `__clearA11yKeyRead` unset, so those items are still reported.
+    await markKeyTargets(cdp, listeners).catch(() => undefined);
     let marked = 0;
     for (const [i, backendNodeId] of all.entries()) {
       if (i >= max * LISTENER_EXAMINE_FACTOR) return 'left';
@@ -156,6 +167,44 @@ export async function markListenerTargets(
   } finally {
     await cdp.detach().catch(() => undefined);
   }
+}
+
+/** Called on a node with a key listener (as `this`): marks it. */
+const MARK_KEY = `function () {
+  (window.__clearA11yKeyTargets ||= new Set()).add(this);
+  return true;
+}`;
+
+type CdpSession = Awaited<ReturnType<typeof getCdpSession>>;
+type CdpListener = { type: string; backendNodeId?: number };
+
+/**
+ * Marks, in the page, the nodes with a keydown, keyup or keypress listener (at most
+ * `MAX_KEY_TARGETS`, from the document read `markListenerTargets` already made). Listeners on
+ * `window` are not read: the engine's own context watch listens for Tab there, so every page
+ * would seem to answer keys. Sets `window.__clearA11yKeyRead` last, so a read cut short marks
+ * nothing as read.
+ */
+async function markKeyTargets(cdp: CdpSession, listeners: readonly CdpListener[]): Promise<void> {
+  const nodes = [
+    ...new Set(
+      listeners
+        .filter((l) => KEY_EVENTS.includes(l.type) && l.backendNodeId !== undefined)
+        .map((l) => l.backendNodeId as number),
+    ),
+  ].slice(0, MAX_KEY_TARGETS);
+  for (const backendNodeId of nodes) {
+    const { object } = await cdp
+      .send('DOM.resolveNode', { backendNodeId })
+      .catch(() => ({ object: undefined }));
+    if (!object?.objectId) continue;
+    await cdp.send('Runtime.callFunctionOn', {
+      objectId: object.objectId,
+      functionDeclaration: MARK_KEY,
+      returnByValue: true,
+    });
+  }
+  await cdp.send('Runtime.evaluate', { expression: 'window.__clearA11yKeyRead = true;' });
 }
 
 /** Called on a listener's node (as `this`): marks the elements the handler's selectors match. */
@@ -366,11 +415,131 @@ function analyzeClickCandidates(max: number): {
   const h = window.__clearA11y;
   const facts = window.__clearA11yClickFacts;
   if (!h || !facts) throw new Error('helpers not installed');
+
+  /**
+   * For an element that is (or sits in) an item of a listbox, menu, menubar, grid, treegrid or
+   * tree: how the keyboard reaches the items (`CompositeItem`). Declared here because
+   * `page.evaluate` sends only this function to the page.
+   */
+  function compositeReader(
+    helpers: NonNullable<Window['__clearA11y']>,
+  ): (el: Element) => CompositeItem | undefined {
+    const ITEM =
+      '[role=option], [role=menuitem], [role=menuitemcheckbox], [role=menuitemradio], [role=treeitem], [role=gridcell], [role=row]';
+    const CONTAINER =
+      '[role=listbox], [role=menu], [role=menubar], [role=grid], [role=treegrid], [role=tree]';
+    const FOCUSABLE =
+      'a[href], area[href], button, input:not([type=hidden]), select, textarea, iframe, summary, [contenteditable=""], [contenteditable="true"], [tabindex]';
+    const keyRead = window.__clearA11yKeyRead === true;
+    const keyTargets = window.__clearA11yKeyTargets ?? new Set<Node>();
+    const tabbable = (e: Element) =>
+      e.matches(FOCUSABLE) &&
+      (e as HTMLElement).tabIndex >= 0 &&
+      !(e as HTMLButtonElement).disabled &&
+      helpers.isVisible(e);
+    const ids = (e: Element, attr: string) =>
+      (e.getAttribute(attr) ?? '').split(' ').filter((t) => t.length > 0);
+    const keyHandler = (n: Node): boolean =>
+      keyTargets.has(n) ||
+      (n instanceof Element &&
+        (n.hasAttribute('onkeydown') ||
+          n.hasAttribute('onkeyup') ||
+          n.hasAttribute('onkeypress'))) ||
+      typeof (n as HTMLElement).onkeydown === 'function' ||
+      typeof (n as HTMLElement).onkeyup === 'function';
+    const keyListened = (owner: Element): boolean | undefined => {
+      if (!keyRead) return undefined;
+      // `window.onkeydown` is the page's own; listeners added to window are not read (see
+      // `markKeyTargets`).
+      if (typeof window.onkeydown === 'function') return true;
+      let n: Node | null = owner;
+      for (let i = 0; n && i < 60; i++) {
+        if (keyHandler(n)) return true;
+        n = n.parentNode ?? ((n as ShadowRoot).host || null);
+      }
+      return false;
+    };
+    const byContainer = new Map<Element, Omit<CompositeItem, 'itemRole'>>();
+    const ownerOf = (container: Element): Omit<CompositeItem, 'itemRole'> => {
+      const containerRole = (container.getAttribute('role') ?? '').trim();
+      let owner: Element | null = null;
+      let via: CompositeItem['via'] = null;
+      if (tabbable(container)) {
+        owner = container;
+        via = container.hasAttribute('aria-activedescendant') ? 'activedescendant' : 'container';
+      }
+      if (!owner) {
+        const id = container.id;
+        for (const e of Array.from(
+          document.querySelectorAll('[aria-activedescendant], [aria-controls], [aria-owns]'),
+        )) {
+          if (!tabbable(e)) continue;
+          const active = (e.getAttribute('aria-activedescendant') ?? '').trim();
+          const activeEl = active ? document.getElementById(active) : null;
+          if (activeEl && container.contains(activeEl)) {
+            owner = e;
+            via = 'activedescendant';
+            break;
+          }
+          const names =
+            !!id && (ids(e, 'aria-controls').includes(id) || ids(e, 'aria-owns').includes(id));
+          if (
+            names &&
+            e.matches('[role=combobox], input:not([type]), input[type=text], input[type=search]')
+          ) {
+            owner = e;
+            via = 'combobox';
+            break;
+          }
+        }
+      }
+      if (!owner) {
+        // ARIA 1.1 combobox: the combobox wraps the text box and the popup.
+        const box = container.parentElement?.closest('[role=combobox]');
+        const input = box
+          ? Array.from(box.querySelectorAll('input, [contenteditable="true"]')).find(tabbable)
+          : undefined;
+        if (input) {
+          owner = input;
+          via = 'combobox';
+        }
+      }
+      if (!owner) {
+        const item = Array.from(container.querySelectorAll(ITEM)).find(
+          (i) => i.closest(CONTAINER) === container && tabbable(i),
+        );
+        if (item) {
+          owner = item;
+          via = 'roving';
+        }
+      }
+      if (!owner) return { containerRole, via: null };
+      const listened = keyListened(owner);
+      return {
+        containerRole,
+        via,
+        owner: helpers.selector(owner),
+        ...(listened === undefined ? {} : { keyListener: listened }),
+      };
+    };
+    return (el: Element) => {
+      const item = el.closest(ITEM);
+      const container = item?.closest(CONTAINER);
+      if (!item || !container) return undefined;
+      let facts = byContainer.get(container);
+      if (!facts) {
+        facts = ownerOf(container);
+        byContainer.set(container, facts);
+      }
+      return { itemRole: (item.getAttribute('role') ?? '').trim(), ...facts };
+    };
+  }
   const listened = window.__clearA11yClickTargets ?? new Set<Element>();
   const delegated = window.__clearA11yDelegated ?? new Map<Element, string>();
   const pointer = (el: Element) => getComputedStyle(el).cursor === 'pointer';
   const onclick = (el: Element) =>
     el.hasAttribute('onclick') || typeof (el as HTMLElement).onclick === 'function';
+  const composite = compositeReader(h);
 
   const pool: Element[] = [];
   for (const el of listened) {
@@ -421,6 +590,7 @@ function analyzeClickCandidates(max: number): {
         ...(delegated.has(el)
           ? { delegated: true, delegatedSelector: delegated.get(el) ?? '' }
           : {}),
+        ...((item) => (item ? { composite: item } : {}))(composite(el)),
       };
     }),
     poolFull,

@@ -66,6 +66,68 @@ describe('applySitePasses', () => {
     expect(out.get('at/set/returns.html')).toEqual([]);
   });
 
+  it('asks about a title unlike the links to its page from the other pages of a set', () => {
+    const nav = (from: string) => ({
+      url: `${BASE}${from}`,
+      links: [
+        { href: `${BASE}at/set/index.html`, text: 'Help centre' },
+        { href: `${BASE}at/set/delivery.html`, text: 'Delivery' },
+        { href: `${BASE}at/set/returns.html`, text: 'Returns and refunds' },
+      ],
+    });
+    const views = new Map([
+      ['at/set/delivery.html', [view('at/set/delivery.html', 'Delivery', 'Delivery')]],
+      ['at/set/index.html', [view('at/set/index.html', 'Help centre', 'Help centre')]],
+      ['at/set/returns.html', [view('at/set/returns.html', 'Our promise', 'Returns and refunds')]],
+    ]);
+    const links = new Map(set.map((p) => [p.page, [nav(p.page)]]));
+    const byPage = new Map<string, Finding[]>(set.map((p) => [p.page, []]));
+    const out = applySitePasses(byPage, set, views, BASE, new Map(), links);
+    expect(out.get('at/set/returns.html')?.map((f) => f.ruleId)).toEqual([
+      'at/page-title-unlike-links',
+    ]);
+    expect(out.get('at/set/delivery.html')).toEqual([]);
+    expect(out.get('at/set/index.html')).toEqual([]);
+  });
+
+  it('names the headings of the pages a set links to in a same-name link question', () => {
+    const sameName = createFinding({
+      ruleId: 'at/link-same-name-different-destination',
+      wcag: ['2.4.4'],
+      tier: 'needs-review',
+      confidence: 0.5,
+      engine: 'engine-at',
+      page: { url: `${BASE}at/set/index.html` },
+      target: { selector: '#contact-1', role: 'link', name: 'Contact us' },
+      message:
+        '2 links are all named "Contact us", have the same context, and go to 2 different URLs.',
+      question: 'Do the 2 links named "Contact us" lead to pages that serve the same purpose?',
+      evidence: {
+        data: {
+          linkText: 'Contact us',
+          destinations: [`${BASE}at/set/delivery.html`, `${BASE}at/set/returns.html`],
+          links: ['#contact-1', '#contact-2'],
+        },
+      },
+    });
+    const views = new Map([
+      ['at/set/delivery.html', [view('at/set/delivery.html', 'Delivery', 'Delivery')]],
+      ['at/set/index.html', [view('at/set/index.html', 'Help centre', 'Help centre')]],
+      ['at/set/returns.html', [view('at/set/returns.html', 'Returns', 'Returns')]],
+    ]);
+    const byPage = new Map<string, Finding[]>([
+      ['at/set/delivery.html', []],
+      ['at/set/index.html', [sameName]],
+      ['at/set/returns.html', []],
+    ]);
+    const out = applySitePasses(byPage, set, views, BASE);
+    const [question] = out.get('at/set/index.html') ?? [];
+    expect(question?.ruleId).toBe('at/link-same-name-different-destination');
+    expect(question?.question).toContain('Delivery');
+    expect(question?.question).toContain('Returns');
+    expect(question?.evidence.data?.['destinationPages']).toHaveLength(2);
+  });
+
   it('moves a question repeated across a set onto its first page', () => {
     const byPage = new Map<string, Finding[]>([
       ['at/set/delivery.html', [siteNameOnly('at/set/delivery.html')]],

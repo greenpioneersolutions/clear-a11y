@@ -13,6 +13,20 @@ export const KeyboardOptionsSchema = z.object({
    * (footers included) while keeping the screenshot work per page state bounded.
    */
   focusVisibleMaxStops: z.number().int().nonnegative().default(100),
+  /**
+   * Most composite widgets per page state (tabs, menus, listboxes, trees, grids, toolbars, radio
+   * groups, comboboxes) whose arrow-key focus is checked: two arrow presses forward and two back,
+   * with two screenshots, on a stop whose own focus indicator is visible. A sampling cap: reaching
+   * it is not reported. `0` turns the check off.
+   */
+  focusVisibleMaxWidgets: z.number().int().nonnegative().default(4),
+  /**
+   * Most focus styles per page state measured again with forced colors emulated
+   * (keyboard/focus-not-visible-forced-colors): one stop per style, only styles whose indicator
+   * showed, draws no outline and uses a box shadow or a background color. A read cap: a page state
+   * with more such styles is reported (reason `cap`, for that rule only). `0` turns the check off.
+   */
+  focusVisibleForcedColorsMaxStops: z.number().int().nonnegative().default(8),
   /** Most findings per rule per page state, so one broken pattern doesn't flood the report. */
   maxFindingsPerRule: z.number().int().positive().default(10),
   /** Padding in CSS px around the element for focus-indicator crops (outlines sit outside the box). */

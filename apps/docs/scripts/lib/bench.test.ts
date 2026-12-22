@@ -7,6 +7,7 @@ import {
   precision,
   renderBenchmark,
   renderExternalBenchmark,
+  reportingOnlyRows,
   type BenchmarkFile,
 } from './bench.ts';
 
@@ -126,6 +127,50 @@ describe('renderBenchmark', () => {
     const wave2 = md.indexOf('| Wave 2 | 97.0% (65/67) | +69.7 pts |');
     expect(baseline).toBeGreaterThan(0);
     expect(wave2).toBeGreaterThan(baseline);
+  });
+});
+
+describe('reportingOnlyRows', () => {
+  it('adds nothing for results recorded before the tier metrics existed', () => {
+    expect(reportingOnlyRows(result())).toEqual([]);
+    expect(renderBenchmark(result(), [], getSuccessCriterion)).not.toContain('`likely`');
+  });
+
+  it('shows likely and needs-review precision, questions per page and instance recall', () => {
+    const md = renderBenchmark(
+      result({
+        precisionByTier: {
+          violation: { total: 5, matched: 5, unmatched: 0, onCorrectPatternPages: 0, precision: 1 },
+          likely: { total: 4, matched: 3, unmatched: 1, onCorrectPatternPages: 0, precision: 0.75 },
+          'needs-review': {
+            total: 0,
+            matched: 0,
+            unmatched: 0,
+            onCorrectPatternPages: 0,
+            precision: null,
+          },
+        },
+        questionsPerPage: {
+          pages: 10,
+          pagesWithQuestions: 0,
+          questions: 0,
+          mean: 0,
+          max: 0,
+          maxPage: null,
+        },
+        instanceRecall: { expected: 6, matched: 5, recall: 0.833, pageLevel: 2 },
+        issueTypeRecall: { expected: 5, matched: 5, recall: 1 },
+      }),
+      [],
+      getSuccessCriterion,
+    );
+    expect(md).toContain('| Precision of `likely` (reported, not gated) | 75.0% (3/4) |');
+    expect(md).toContain('| Precision of `needs-review` (reported, not gated) | n/a (0/0) |');
+    expect(md).toContain(
+      '| Review questions per page | mean 0.00, max 0 (0 questions on 0 of 10 pages) |',
+    );
+    expect(md).toContain('| Instance recall | 83.3% (5/6) |');
+    expect(md).toContain('| Recall by issue type | 100.0% (5/5) |');
   });
 });
 

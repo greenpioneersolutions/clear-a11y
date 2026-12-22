@@ -1,0 +1,31 @@
+{
+  "page": "states/context-change-on-input-windows.html",
+  "title": "Bike shop: a checkbox and radio buttons that open windows, and a warned store list",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/context-change-on-input-windows#1",
+      "wcag": ["3.2.2"],
+      "selector": "#size-chart",
+      "layer": "states",
+      "description": "Ticking \"Show the size chart\" opens the chart in a new window (F37), and nothing before the checkbox says so.",
+      "ruleId": "states/context-change-on-input"
+    },
+    {
+      "id": "states/context-change-on-input-windows#2",
+      "wcag": ["3.2.2"],
+      "selector": "#frame-aluminium | #frame-carbon",
+      "layer": "states",
+      "description": "Choosing another frame opens a page about it in a new window (F37), and nothing before the radio buttons says so.",
+      "ruleId": "states/context-change-on-input"
+    },
+    {
+      "id": "states/context-change-on-input-windows#3",
+      "wcag": ["3.2.2"],
+      "selector": "#store",
+      "layer": "states",
+      "description": "Choosing a store reloads the page. The hint before the list says so, so this is a question for a reviewer (needs-review): is the hint enough warning?",
+      "ruleId": "states/context-change-on-input"
+    }
+  ]
+}

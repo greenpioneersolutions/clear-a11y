@@ -31,6 +31,22 @@ describe('readPayload', () => {
     expect(read?.titleViews).toEqual([view]);
   });
 
+  it('keeps valid page links and drops malformed ones', async () => {
+    const links = { url: 'http://a/x', links: [{ href: 'http://a/y', text: 'Orders' }] };
+    const body = Buffer.from(
+      JSON.stringify({
+        ...emptyPayload(),
+        pageLinks: [links, { url: 'http://a/y', links: [{ href: 1 }] }, 'junk'],
+      }),
+    );
+    const read = await readPayload({
+      name: 'clear-a11y-scan',
+      contentType: 'application/json',
+      body,
+    });
+    expect(read?.pageLinks).toEqual([links]);
+  });
+
   it('skips payloads from another version of the fixture', async () => {
     const body = Buffer.from(JSON.stringify({ ...emptyPayload(), version: 99 }));
     expect(

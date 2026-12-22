@@ -13,7 +13,9 @@ import {
   importReportAnswers,
   isSessionPath,
   loadSession,
+  parseSampleFile,
   reopenCarried,
+  sampleCoverage,
   runLiveReview,
   saveSession,
   sessionDir,
@@ -41,6 +43,8 @@ export interface ReviewFlags {
   carry: boolean;
   previousSession?: string[];
   reopenCarried?: boolean;
+  /** A sample.json from `clear-a11y sample`. */
+  sample?: string;
 }
 
 const isHttpUrl = (value: string) => {
@@ -100,6 +104,10 @@ export function addReviewCommand(program: Command, io: Io): void {
       '--import-answers <file>',
       'merge the answers downloaded from the HTML report ("Download answers (JSON)")',
     )
+    .option(
+      '--sample <file>',
+      'a sample.json from `clear-a11y sample`: walk its pages in order (pages without findings too), mark each one reviewed after checking it by hand, and state the sample and how much of it was reviewed in the audit report. Scan the sample first: clear-a11y scan $(cat sample.txt)',
+    )
     .option('--no-browser', 'do not open a browser: only import answers and write the audit report')
     .option(
       '--previous-session <list>',
@@ -148,6 +156,9 @@ async function runReview(targets: string[], flags: ReviewFlags, io: Io): Promise
       );
     }
     io.out(`Resuming review session ${session.id}.\n`);
+    if (flags.sample) {
+      io.out('Note: a sample is set when a session starts; --sample is ignored when resuming.\n');
+    }
     if (flags.previousSession?.length) {
       io.out(
         'Note: verdicts are carried only when a session starts; --previous-session is ignored when resuming.\n',
@@ -171,14 +182,29 @@ async function runReview(targets: string[], flags: ReviewFlags, io: Io): Promise
       reportPath = target.path;
       result = parseScanResult(await readFile(target.path, 'utf-8'));
     }
+    const sample = flags.sample
+      ? parseSampleFile(JSON.parse(await readFile(flags.sample, 'utf-8')), flags.sample)
+      : undefined;
     session = createSession({
       result,
       reportPath,
       tester: flags.tester ?? defaultTester(),
       ...(flags.page?.length ? { pages: flags.page } : {}),
+      ...(sample ? { sample } : {}),
     });
     dir = sessionDir(join(outRoot, 'review'), session.id);
     io.out(`Started review session ${session.id} for ${session.tester}.\n`);
+    if (session.sample) {
+      const pages = session.sample.pages;
+      const unscanned = pages.filter((p) => p.scanned === false).length;
+      io.out(
+        `The review walks the sample of ${pages.length} page(s) in ${session.sample.templates.length} template(s), seed ${session.sample.seed}, in order.\n`,
+      );
+      if (unscanned)
+        io.out(
+          `Note: ${unscanned} sampled page(s) are not in this scan, so they have no findings to judge; check them by hand, or scan the sample first: clear-a11y scan $(cat sample.txt)\n`,
+        );
+    }
     if (flags.carry !== false) {
       session = await carryEarlier(session, flags, join(outRoot, 'review'), result, io, show);
     }
@@ -214,9 +240,10 @@ async function runReview(targets: string[], flags: ReviewFlags, io: Io): Promise
   }
 
   const before = sessionStats(session);
-  if (flags.browser && before.pending > 0) {
+  const openPages = sampleCoverage(session)?.open ?? 0;
+  if (flags.browser && (before.pending > 0 || openPages > 0)) {
     io.out(
-      `Opening a browser window to review ${before.pending} finding(s). In the window: Alt+Shift+A agree, Alt+Shift+D disagree, Alt+Shift+S skip, Alt+Shift+M new issue. Close the window to stop; the session is saved after every action.\n`,
+      `Opening a browser window to review ${before.pending} finding(s)${openPages ? ` on ${openPages} sampled page(s)` : ''}. In the window: Alt+Shift+A agree, Alt+Shift+D disagree, Alt+Shift+S skip, Alt+Shift+M new issue. Close the window to stop; the session is saved after every action.\n`,
     );
     const storageState = flags.storageState ?? config.auth.storageState;
     const out = await runLiveReview({
@@ -230,11 +257,18 @@ async function runReview(targets: string[], flags: ReviewFlags, io: Io): Promise
         const f = item.finding;
         io.out(`  ${position}/${total} ${f.tier} ${f.ruleId} ${f.target.selector}\n`);
       },
+      onShowPage: ({ stop, position, total }) => {
+        io.out(`  ${position}/${total} page ${stop.url} [${stop.template}]\n`);
+      },
     });
     session = out.session;
     if (out.reason === 'closed') io.out('The browser window was closed.\n');
   } else if (flags.browser) {
-    io.out('Every finding in scope already has a verdict.\n');
+    io.out(
+      session.sample
+        ? 'Every finding in scope has a verdict, and every sampled page is marked.\n'
+        : 'Every finding in scope already has a verdict.\n',
+    );
   }
 
   const written = await writeSessionOutputs(dir, session, TOOL);
@@ -246,9 +280,15 @@ async function runReview(targets: string[], flags: ReviewFlags, io: Io): Promise
       (s.averageItemMs ? `, ${formatDuration(s.averageItemMs)} per item on average.` : '.') +
       '\n',
   );
+  const coverage = sampleCoverage(session);
+  if (coverage) {
+    io.out(
+      `Sample: ${coverage.reviewed} of ${coverage.sampled} page(s) reviewed, covering ${coverage.templatesReviewed} of ${coverage.templates} template(s) (${coverage.pagesRepresented} of ${coverage.pagesFound} page(s) found).\n`,
+    );
+  }
   io.out(`Wrote audit report: ${show(written.auditHtml)} (and ${show(written.auditJson)})\n`);
   io.out(`Wrote calibration answers: ${show(written.calibration)}\n`);
-  if (s.pending) io.out(`Resume with: clear-a11y review ${show(dir)}\n`);
+  if (s.pending || coverage?.open) io.out(`Resume with: clear-a11y review ${show(dir)}\n`);
 }
 
 /**
@@ -277,12 +317,15 @@ async function carryEarlier(
   if (!earlier.length) return session;
   const carried = carryVerdicts(session, earlier, result.retest ? { retest: result.retest } : {});
   const s = carried.summary;
-  if (!s.carried && !s.askedAgain) return session;
+  if (!s.carried && !s.askedAgain && !s.groups) return session;
   const from = s.sessions.map((e) => e.id).join(', ');
   io.out(
     (s.carried
       ? `Carried ${s.carried} verdict(s) from earlier review session(s) ${from}: nothing they depend on has changed, so they are not asked again. Use --reopen-carried to answer them again, or Previous in the review window to change one.`
       : `No verdicts carried from earlier review session(s) ${from}.`) +
+      (s.groups
+        ? ` Carried ${s.groups} group answer(s) for problems repeated across pages; they filled in ${s.groupApplied} more verdict(s). Use "Ask the group again" on the group's item to undo one.`
+        : '') +
       (s.askedAgain
         ? ` ${s.askedAgain} question(s) are asked again because the evidence changed; the earlier verdict is shown with each.`
         : '') +

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Find us: a map frame named after something else</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      iframe { max-width: 100%; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Find us</h1>
+      <!-- Seeded barrier (4.1.2, #189): the frame shows the map of our shop, but its title was
+           copied from a newsletter frame on another page. Screen reader users who list the
+           frames hear "Newsletter sign-up" and skip the map they are looking for. -->
+      <iframe
+        id="shop-frame"
+        src="shop-map.html"
+        title="Newsletter sign-up"
+        width="280"
+        height="180"
+      ></iframe>
+      <p>12 Market Street, next to the station. Open Monday to Saturday, 9:00 to 18:00.</p>
+    </main>
+  </body>
+</html>

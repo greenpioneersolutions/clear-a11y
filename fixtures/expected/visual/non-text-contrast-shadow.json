@@ -1,0 +1,15 @@
+{
+  "page": "visual/non-text-contrast-shadow.html",
+  "title": "Sign up: faint field border in a web component",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/non-text-contrast-shadow#1",
+      "wcag": ["1.4.11"],
+      "selector": "#email-field",
+      "layer": "visual",
+      "description": "The email field inside the design-system component's open shadow root has a #ddd border on white (about 1.4:1) and no fill, so its boundary is not visible enough.",
+      "ruleId": "visual/non-text-contrast"
+    }
+  ]
+}

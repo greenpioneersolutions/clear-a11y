@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign in: a code whose boxes move on and submit by themselves</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      fieldset { border: 1px solid #595959; margin: 0; padding: 8px 12px 12px; }
+      legend { font-weight: 600; }
+      .digits { display: flex; flex-wrap: wrap; gap: 12px; }
+      .digit { display: flex; flex-direction: column; }
+      .digit label { font-size: 0.875rem; }
+      .digit input { width: 3rem; min-height: 44px; font: inherit; font-size: 1.25rem; text-align: center; border: 1px solid #595959; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Check it's you</h1>
+      <p>We sent a code to the phone number on your account.</p>
+      <!-- Seeded barriers (SC 3.2.2): a one-time code split into four boxes, as code-entry
+           components often build it.
+           1-3. #otp-1, #otp-2, #otp-3: typing a digit moves focus to the next box ("auto-tab"),
+                so people who type a digit to check it, or use a screen reader, lose their place.
+           4. #otp-4: typing the last digit submits the form at once (F36), with no Verify button.
+           Nothing on the page says the boxes move on or submit by themselves. -->
+      <form id="verify" action="context-change-on-input-otp.html" method="get">
+        <fieldset>
+          <legend>Code from your text message</legend>
+          <div class="digits">
+            <div class="digit"><label for="otp-1">Digit 1</label><input id="otp-1" name="d1" inputmode="numeric" maxlength="1" autocomplete="one-time-code" /></div>
+            <div class="digit"><label for="otp-2">Digit 2</label><input id="otp-2" name="d2" inputmode="numeric" maxlength="1" /></div>
+            <div class="digit"><label for="otp-3">Digit 3</label><input id="otp-3" name="d3" inputmode="numeric" maxlength="1" /></div>
+            <div class="digit"><label for="otp-4">Digit 4</label><input id="otp-4" name="d4" inputmode="numeric" maxlength="1" /></div>
+          </div>
+        </fieldset>
+      </form>
+    </main>
+    <script>
+      // What many code-entry components do: on input, move to the next box; on the last box,
+      // submit the form.
+      const boxes = [...document.querySelectorAll('.digit input')];
+      boxes.forEach((box, i) => {
+        box.addEventListener('input', () => {
+          if (box.value.length < 1) return;
+          const next = boxes[i + 1];
+          if (next) next.focus();
+          else document.getElementById('verify').requestSubmit();
+        });
+      });
+    </script>
+  </body>
+</html>

@@ -7,6 +7,7 @@ import { landmarkNavigationRule } from '../rules/landmark-navigation.js';
 import { readingOrderRule } from '../rules/reading-order.js';
 import type { AtConfig } from './config.js';
 import { atFinding, quote } from './findings.js';
+import { itemBoxesOf } from './order-shots.js';
 import { outlineReview } from './outline-review.js';
 import {
   duplicateLandmarks,
@@ -73,11 +74,14 @@ export function virtualFindings(
     if (controls.has(c.container)) continue;
     const spoken = c.spoken.map((s) => s.phrase);
     const shown = c.visual.map((s) => s.phrase);
+    const itemBoxes = itemBoxesOf(c.spoken.map((s) => s.rect));
     const data = {
       reorderedBy: c.kind,
       direction: c.direction,
       spokenOrder: spoken,
       visualOrder: shown,
+      // Each item's box in reading order, for the numbers the report draws on the crop.
+      ...(itemBoxes ? { itemBoxes } : {}),
     };
     // Numbered items shown in sequence and read out of it: the change of meaning is not in doubt.
     const said = spoken.map(spokenText);
@@ -207,6 +211,7 @@ export function virtualFindings(
     checked.add(it.selector);
     if (!partsOutOfOrder(it.nameParts)) continue;
     const spoken = it.nameParts.map((p) => p.text);
+    const itemBoxes = itemBoxesOf(it.nameParts.map((p) => p.rect));
     const shown = [...it.nameParts]
       .sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x)
       .map((p) => p.text);
@@ -218,7 +223,11 @@ export function virtualFindings(
         message: `A screen reader announces ${quote(it.phrase)}, but the control shows ${quote(shown.join(' '))}. The pieces of its name are read in a different order than they appear.`,
         evidence: {
           announcement: it.phrase,
-          data: { spokenParts: spoken, visualParts: shown },
+          data: {
+            spokenParts: spoken,
+            visualParts: shown,
+            ...(itemBoxes ? { itemBoxes } : {}),
+          },
         },
       }),
     );

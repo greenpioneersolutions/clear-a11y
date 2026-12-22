@@ -1,6 +1,6 @@
 import type { IncompletePage, ScanResult } from '@clear-a11y/core';
 import { describe, expect, it } from 'vitest';
-import { createGapTally, scoreBenchmark, benchmarkToMarkdown } from './index.js';
+import { createGapTally, mergeGaps, scoreBenchmark, benchmarkToMarkdown } from './index.js';
 import { externalBenchmarkToMarkdown, scoreExternalBenchmark } from './index.js';
 
 const entry = (
@@ -34,6 +34,9 @@ describe('createGapTally', () => {
       pageViews: 0,
       pageViewsWithGap: 0,
       pageViewsPartial: 0,
+      partialByReason: {},
+      partialByEngine: {},
+      pageViewsPartialRuleOnly: 0,
       entries: [],
     });
   });
@@ -159,10 +162,82 @@ describe('createGapTally', () => {
     ]);
   });
 
+  it('breaks partial page views down by reason, engine and rule scope', () => {
+    const t = createGapTally();
+    // A page view with a rule gap and an engine-wide gap of two reasons and engines.
+    t.add(
+      scan(
+        ['default'],
+        [
+          entry('default', 'engine-at', 'incomplete', 'at/page-language-mismatch'),
+          entry('default', 'engine-keyboard', 'cap'),
+        ],
+      ),
+    );
+    // Two rule gaps of one engine on one page view: counted once per reason and engine.
+    t.add(
+      scan(
+        ['default'],
+        [
+          entry('default', 'engine-visual', 'cap', 'visual/a'),
+          entry('default', 'engine-visual', 'cap', 'visual/b'),
+        ],
+      ),
+    );
+    // An opt-in engine's gap counts nowhere in the breakdown.
+    t.add(scan(['default'], [entry('default', 'ai-judges', 'time-budget')]));
+    expect(t.summary()).toMatchObject({
+      pageViewsPartial: 2,
+      partialByReason: { cap: 2, incomplete: 1 },
+      partialByEngine: { 'engine-at': 1, 'engine-keyboard': 1, 'engine-visual': 1 },
+      pageViewsPartialRuleOnly: 1,
+    });
+    expect(Object.keys(t.summary().partialByReason ?? {})).toEqual(['cap', 'incomplete']);
+  });
+
   it('adds page views but no gaps when incompletePages is absent', () => {
     const t = createGapTally();
     t.add(scan(['default']));
     expect(t.summary()).toMatchObject({ scans: 1, pageViews: 1, pageViewsWithGap: 0, entries: [] });
+  });
+});
+
+describe('mergeGaps', () => {
+  it('adds up the partial breakdown of every part, like one tally over all scans', () => {
+    const scans = [
+      scan(['default'], [entry('default', 'engine-at', 'incomplete', 'at/x')]),
+      scan(['default'], [entry('default', 'engine-keyboard', 'cap')]),
+      scan(['default'], [entry('default', 'engine-at', 'incomplete', 'at/x')]),
+    ];
+    const whole = createGapTally();
+    for (const s of scans) whole.add(s);
+    const a = createGapTally();
+    const b = createGapTally();
+    a.add(scans[0] as (typeof scans)[number]);
+    b.add(scans[1] as (typeof scans)[number]);
+    b.add(scans[2] as (typeof scans)[number]);
+    const merged = mergeGaps([a.summary(), b.summary()]);
+    expect(merged).toMatchObject({
+      partialByReason: whole.summary().partialByReason,
+      partialByEngine: whole.summary().partialByEngine,
+      pageViewsPartialRuleOnly: 2,
+    });
+    expect(Object.keys(merged.partialByReason ?? {})).toEqual(['incomplete', 'cap']);
+  });
+
+  it('leaves the breakdown out when every part predates it', () => {
+    const old = {
+      scans: 1,
+      scansPartial: 1,
+      pageViews: 1,
+      pageViewsWithGap: 1,
+      pageViewsPartial: 1,
+      entries: [],
+    };
+    const merged = mergeGaps([old, old]);
+    expect(merged).not.toHaveProperty('partialByReason');
+    expect(merged).not.toHaveProperty('pageViewsPartialRuleOnly');
+    expect(merged.pageViewsPartial).toBe(2);
   });
 });
 
@@ -179,7 +254,22 @@ describe('gaps in the markdown reports', () => {
       '1 of 2 page views (50.0%) had a gap; 1 page views in 1 of 1 scans would make a run partial.',
     );
     expect(md).toContain('| engine-keyboard | cap | keyboard/a | 1 |');
+    expect(md).toContain(
+      'Page views that would make a run partial, by reason: cap 1; by engine: engine-keyboard 1.',
+    );
+    expect(md).toContain(
+      "1 of the 1 left only named rules unchecked (every other check finished); 0 left a whole engine's checks unchecked.",
+    );
     expect(benchmarkToMarkdown(base)).not.toContain('Gaps (ADR 0026)');
+  });
+
+  it('omits the breakdown for results recorded before it, and when nothing is partial', () => {
+    const { partialByReason, partialByEngine, pageViewsPartialRuleOnly, ...old } = gaps;
+    expect([partialByReason, partialByEngine, pageViewsPartialRuleOnly]).toHaveLength(3);
+    expect(benchmarkToMarkdown({ ...base, gaps: old })).not.toContain('by reason');
+    const none = createGapTally();
+    none.add(scan(['default'], [entry('default', 'ai-judges')]));
+    expect(benchmarkToMarkdown({ ...base, gaps: none.summary() })).not.toContain('by reason');
   });
 
   it('externalBenchmarkToMarkdown shows the section only with gaps', () => {

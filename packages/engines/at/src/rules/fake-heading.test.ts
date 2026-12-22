@@ -1,4 +1,10 @@
-import { detectFakeHeading, fakeHeadingRule, type FakeHeadingInput } from './fake-heading.js';
+import {
+  detectFakeHeading,
+  fakeHeadingRule,
+  isLayoutTable,
+  type FakeHeadingInput,
+  type TableFacts,
+} from './fake-heading.js';
 
 const body = { length: 120, weight: 400, size: 16 };
 const input = (o: Partial<FakeHeadingInput> = {}): FakeHeadingInput => ({
@@ -89,5 +95,41 @@ describe('at/fake-heading', () => {
     // A currency word with no amount is a title, and so is a number with no currency.
     expect(detectFakeHeading(input({ text: 'Paying in euros' }))).toBe(true);
     expect(detectFakeHeading(input({ text: 'Top 10 recipes for summer' }))).toBe(true);
+  });
+
+  describe('tables', () => {
+    const layout: TableFacts = { presentation: false, dataRole: false, headers: false };
+    const data: TableFacts = { presentation: false, dataRole: false, headers: true };
+
+    it('tells layout tables from data tables by their markup', () => {
+      expect(isLayoutTable(layout)).toBe(true);
+      expect(isLayoutTable({ ...layout, presentation: true, headers: true })).toBe(true);
+      expect(isLayoutTable(data)).toBe(false);
+      expect(isLayoutTable({ ...layout, dataRole: true })).toBe(false);
+    });
+
+    it("flags a styled paragraph inside a page laid out in tables (W3C BAD's p.headline)", () => {
+      // <p class="headline">Welcome to CityLights</p>: 24px Impact over 15px body text, inside
+      // the nested layout tables that hold the whole page.
+      const headline = input({
+        text: 'Welcome to CityLights',
+        weight: 400,
+        size: 24,
+        bodySize: 15,
+        next: { length: 120, weight: 400, size: 15 },
+        tables: [layout, layout, { ...layout, presentation: true }],
+      });
+      expect(detectFakeHeading(headline)).toBe(true);
+      // <p class="subheadline">Elsewhere on the Web</p>: 20px.
+      expect(detectFakeHeading({ ...headline, text: 'Elsewhere on the Web', size: 20 })).toBe(true);
+    });
+
+    it('leaves table cells and text in data tables to the table rules', () => {
+      expect(detectFakeHeading(input({ inCell: true, tables: [layout] }))).toBe(false);
+      expect(detectFakeHeading(input({ tables: [data] }))).toBe(false);
+      // A layout table inside a data table cell is still data table content.
+      expect(detectFakeHeading(input({ tables: [layout, data] }))).toBe(false);
+      expect(detectFakeHeading(input({ tables: [] }))).toBe(true);
+    });
   });
 });

@@ -87,8 +87,17 @@ export interface ProbeReport {
   descriptions?: string[];
 }
 
+export interface AtRecorderMarkOptions {
+  /**
+   * Let a form the page doesn't handle submit natively (and navigate) instead of blocking it.
+   * Engine probes block it so they stay on the document; checks inside a user's own test (the
+   * Playwright fixture's status check) must never change what the test's action does.
+   */
+  keepSubmits?: boolean;
+}
+
 export interface AtRecorder {
-  mark(trigger?: Element | null): void;
+  mark(trigger?: Element | null, options?: AtRecorderMarkOptions): void;
   quiet(quietMs: number, maxMs: number): Promise<void>;
   report(): ProbeReport;
 }
@@ -212,6 +221,8 @@ export function installAtRecorder(): void {
     prevShown: [] as Element[],
     prevHidden: [] as Element[],
     nativeSubmit: false,
+    /** Native submits are let through (`AtRecorderMarkOptions.keepSubmits`). */
+    keepSubmits: false,
     /** The trigger's accessible description when the probe started. */
     descriptions: [] as string[],
   };
@@ -311,8 +322,9 @@ export function installAtRecorder(): void {
   window.addEventListener('submit', (event) => {
     if (!state.armed || event.defaultPrevented) return;
     // The page did not handle the submit itself. Block the navigation so the probe stays on
-    // this document; server-side validation can't be observed here anyway.
-    event.preventDefault();
+    // this document; server-side validation can't be observed here anyway. A user's own test
+    // (`keepSubmits`) keeps its submit: only the report notes it.
+    if (!state.keepSubmits) event.preventDefault();
     state.nativeSubmit = true;
   });
 
@@ -380,7 +392,8 @@ export function installAtRecorder(): void {
   };
 
   const recorder: AtRecorder = {
-    mark(trigger) {
+    mark(trigger, options) {
+      state.keepSubmits = options?.keepSubmits === true;
       state.prevShown = state.lastShown;
       state.prevHidden = state.lastHidden;
       state.announcements = [];

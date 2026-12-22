@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>町のお知らせ（縦書き・折り返し）</title>
+    <style>
+      /* Correct pattern: the page is written in vertical lines, right to left. Its lines wrap at
+         the bottom of the screen, so at 320 × 256 CSS px it scrolls sideways only, the reading
+         direction of vertical text, and the masthead scrolls with the page (1.4.10). */
+      html { writing-mode: vertical-rl; }
+      body { margin: 0; font: 16px/1.75 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { box-sizing: border-box; padding: 16px; }
+      h1 { margin: 0 0 0 16px; font-size: 1.5rem; }
+      p { margin: 0 0 0 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      #ward-notice { max-inline-size: 30em; padding: 8px; border: 2px solid #1a1a1a; }
+      #masthead { box-sizing: border-box; padding: 8px; border-left: 2px solid #1a1a1a; }
+      #masthead p { margin: 0; font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <header id="masthead">
+      <p>みどり町だより</p>
+    </header>
+    <main>
+      <h1>今月のお知らせ</h1>
+      <p>図書館は月曜日がお休みです。</p>
+      <p>ごみの日が変わります。</p>
+      <div id="ward-notice">
+        <p>道路工事のため、駅前の通りは十二月二十日から二十四日まで通れません。</p>
+      </div>
+      <p>来月は餅つき大会があります。</p>
+    </main>
+  </body>
+</html>

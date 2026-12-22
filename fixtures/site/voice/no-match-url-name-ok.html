@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: links that show their purpose, not their web address</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Annual report 2025</h1>
+      <p>Our results for the year, with the accounts and a letter from the chair.</p>
+      <!-- Correct pattern: no aria-label, so the link's name is the words it shows. -->
+      <p><a id="report-link" href="https://example.org/reports/annual-2025">Read the annual report</a></p>
+      <!-- Correct pattern: the aria-label starts with the visible words and adds the file type,
+           not the web address. "click Download the accounts" reaches it (2.5.3). -->
+      <p>
+        <a id="accounts-link" href="https://example.org/reports/accounts-2025.pdf" aria-label="Download the accounts (PDF, 2 MB)">Download the accounts</a>
+      </p>
+    </main>
+  </body>
+</html>

@@ -3,13 +3,16 @@ import type { Finding } from '@clear-a11y/core';
 import {
   findLinearizationBreak,
   layoutTableReadingOrderRule,
+  linearizationMessage,
   type LayoutCell,
 } from '../rules/layout-table-reading-order.js';
 import { detectSpacedWord, spacedLettersRule } from '../rules/spaced-letters.js';
 import { detectWhitespaceColumns, whitespaceLayoutRule } from '../rules/whitespace-layout.js';
 import { readingOrderRule } from '../rules/reading-order.js';
 import { atFinding, quote } from './findings.js';
+import { itemBoxesOf } from './order-shots.js';
 import { findFloatColumnBreaks, type FloatCell } from './float-columns.js';
+import { runPlacementChecks } from './placement-checks.js';
 
 /** Max findings per rule per page: the pattern usually repeats, and one example is enough to act on. */
 const MAX_FINDINGS = 10;
@@ -44,7 +47,9 @@ interface RawTable {
  * between their letters (F32), columns and tables made of spaces (F33, F34), layout tables
  * whose row-by-row reading breaks a sentence or a numbered sequence (F49), and columns built from
  * floats row by row, so a heading's text is read after the next column's heading (F1). One page
- * read collects candidates; the rule files and `float-columns.ts` decide.
+ * read collects candidates; the rule files and `float-columns.ts` decide. Then
+ * `placement-checks.ts` reads text drawn inside a box it isn't in the DOM, and right-to-left
+ * text laid out in another order than it is written (H34, H56).
  */
 export async function runSequenceChecks(ctx: PageContext): Promise<Finding[]> {
   await ensureHelpers(ctx.page);
@@ -127,6 +132,16 @@ export async function runSequenceChecks(ctx: PageContext): Promise<Finding[]> {
       }
 
       const tables: RawTable[] = [];
+      /** Fields a user types into or picks from: a layout table can split them from their text. */
+      const TEXT_FIELD =
+        'input:not([type=hidden], [type=radio], [type=checkbox], [type=submit], [type=button], [type=reset], [type=image], [type=file], [type=range], [type=color]), select, textarea';
+      /** No label, ARIA name, title or placeholder: only the text near it says what it is for. */
+      const unnamed = (f: HTMLElement) =>
+        !(f as HTMLInputElement).labels?.length &&
+        !clean(f.getAttribute('aria-label')) &&
+        !f.hasAttribute('aria-labelledby') &&
+        !clean(f.getAttribute('title')) &&
+        !clean(f.getAttribute('placeholder'));
       for (const t of Array.from(document.querySelectorAll('table')).slice(0, 50)) {
         if (!h.isVisible(t) || t.closest('[aria-hidden=true], [inert]')) continue;
         const presentation = /^\s*(presentation|none)\b/.test(t.getAttribute('role') ?? '');
@@ -146,11 +161,20 @@ export async function runSequenceChecks(ctx: PageContext): Promise<Finding[]> {
           rows: rows.map((r) =>
             Array.from(r.cells)
               .slice(0, 20)
-              .map((c) => ({
-                text: clean(c.innerText).slice(0, 400),
-                colspan: Math.max(1, c.colSpan || 1),
-                rowspan: Math.max(1, c.rowSpan || 1),
-              })),
+              .map((c) => {
+                const text = clean(c.innerText);
+                const r = c.getBoundingClientRect();
+                return {
+                  text: text.slice(0, 400),
+                  truncated: text.length > 400,
+                  fields: Array.from(c.querySelectorAll<HTMLElement>(TEXT_FIELD)).filter(
+                    (f) => h.isVisible(f) && unnamed(f),
+                  ).length,
+                  colspan: Math.max(1, c.colSpan || 1),
+                  rowspan: Math.max(1, c.rowSpan || 1),
+                  rect: { x: r.x + scrollX, y: r.y + scrollY, width: r.width, height: r.height },
+                };
+              }),
           ),
         });
       }
@@ -280,22 +304,13 @@ export async function runSequenceChecks(ctx: PageContext): Promise<Finding[]> {
   for (const t of raw.tables) {
     const found = findLinearizationBreak(t.rows);
     if (!found) continue;
-    const linear = found.linear.slice(0, 8).map((s) => quote(s, 40));
-    const message =
-      found.kind === 'sentence'
-        ? `Read row by row, as a screen reader reads a table, the text ${quote(found.from ?? '', 50)} is followed by ${quote(found.between ?? '', 40)} before it goes on in the cell below (${quote(found.to ?? '', 40)}).`
-        : `This table's numbered cells run down its columns (${found
-            .columnOrder!.slice(0, 4)
-            .map((s) => quote(s, 30))
-            .join(
-              ', ',
-            )}), but a screen reader reads a table row by row: ${linear.slice(0, 4).join(', ')}.`;
+    const itemBoxes = found.boxes ? itemBoxesOf(found.boxes) : undefined;
     findings.push(
       atFinding(ctx, layoutTableReadingOrderRule, {
         selector: t.selector,
         role: t.presentation ? 'presentation' : 'table',
-        confidence: found.kind === 'steps' ? 0.6 : 0.5,
-        message: `${message} The layout only makes sense read down the columns.`,
+        confidence: found.kind === 'steps' ? 0.6 : found.kind === 'lead-in' ? 0.45 : 0.5,
+        message: linearizationMessage(found),
         question:
           'Read the cells in the order below, row by row. Does the content still make sense in that order?',
         evidence: {
@@ -303,7 +318,12 @@ export async function runSequenceChecks(ctx: PageContext): Promise<Finding[]> {
           data: {
             kind: found.kind,
             linearReading: found.linear.slice(0, 30),
+            ...(found.kind === 'lead-in' || found.kind === 'field'
+              ? { from: found.from, between: found.between, to: found.to }
+              : {}),
             ...(found.columnOrder ? { columnOrder: found.columnOrder } : {}),
+            // Each cell's box in row-by-row order, for the numbers the report draws on the crop.
+            ...(itemBoxes ? { itemBoxes } : {}),
           },
         },
       }),
@@ -317,6 +337,7 @@ export async function runSequenceChecks(ctx: PageContext): Promise<Finding[]> {
     const next = b.between[0]!;
     const reading = g.cells.map((c) => c.text.slice(0, 120));
     const columns = g.columns.flat().map((c) => c.text.slice(0, 120));
+    const floatBoxes = itemBoxesOf(g.cells.map((c) => c.rect));
     findings.push(
       atFinding(ctx, readingOrderRule, {
         selector: g.selector,
@@ -331,6 +352,7 @@ export async function runSequenceChecks(ctx: PageContext): Promise<Finding[]> {
             direction: g.cells[0]?.direction ?? 'ltr',
             spokenOrder: reading.slice(0, 30),
             visualOrder: columns.slice(0, 30),
+            ...(floatBoxes ? { itemBoxes: floatBoxes } : {}),
             columns: g.columns.length,
             headingsSplit: g.breaks.slice(0, 10).map((x) => ({
               heading: x.heading.text.slice(0, 120),
@@ -342,6 +364,9 @@ export async function runSequenceChecks(ctx: PageContext): Promise<Finding[]> {
       }),
     );
   }
+
+  // Text drawn inside a box it isn't read with, and right-to-left text laid out out of order.
+  findings.push(...(await runPlacementChecks(ctx)));
 
   return findings;
 }

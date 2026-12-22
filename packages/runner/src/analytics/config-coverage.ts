@@ -78,9 +78,13 @@ const ZERO_DISABLES = {
   at: ['probeButtons', 'probeForms', 'probeFields', 'transientMessages'],
   keyboard: [
     'focusVisibleMaxStops',
+    'focusVisibleMaxWidgets',
+    'focusVisibleForcedColorsMaxStops',
     'maxOverlayProbes',
     'maxPointerProbes',
     'maxHoverContentProbes',
+    // The runner's Tab walk at 320 CSS px and 200% text (tab-walk-zoom.ts).
+    'zoomWalkMaxStops',
   ],
   states: ['maxStates', 'maxForms', 'maxInputs'],
   widgets: ['maxDialogProbes'],
@@ -120,8 +124,11 @@ function appNarrowed(native: NarrowingConfig['native']): boolean {
  * accessibility-tree engine's virtual screen reader, a `visual.*` check set to `false`, a
  * per-engine option that turns a check off with `0` (`visual.maxContrastCandidates`,
  * `visual.maxNonTextCandidates`, `visual.maxHoverTriggers`, `at.probeButtons`, `at.probeForms`,
- * `at.probeFields`, `at.transientMessages`, `keyboard.focusVisibleMaxStops`, `keyboard.maxOverlayProbes`,
- * `keyboard.maxPointerProbes`, `keyboard.maxHoverContentProbes`, `states.maxStates`,
+ * `at.probeFields`, `at.transientMessages`, `keyboard.focusVisibleMaxStops`,
+ * `keyboard.focusVisibleMaxWidgets`, `keyboard.focusVisibleForcedColorsMaxStops`,
+ * `keyboard.maxOverlayProbes`,
+ * `keyboard.maxPointerProbes`, `keyboard.maxHoverContentProbes`, `keyboard.zoomWalkMaxStops`,
+ * `states.maxStates`,
  * `states.maxForms`, `states.maxInputs`, `widgets.maxDialogProbes`), `states.viewports` leaving out a scanned viewport, or
  * `widgets.contracts` leaving out a widget kind.
  *
