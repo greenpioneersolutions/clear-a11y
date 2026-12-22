@@ -7,7 +7,13 @@ import {
 } from '../rules/context-change-on-input.js';
 import { snapshot } from './actions.js';
 import type { CustomControlRaw, CustomRole, InputCandidate } from './custom-controls.js';
-import { skipAfterFocus } from './input-probes.js';
+import {
+  FOCUS_ONLY_POLL_MS,
+  FOCUS_ONLY_WAIT_MS,
+  focusOnlySettled,
+  skipAfterFocus,
+  type AfterFocus,
+} from './input-probes.js';
 import type { StatesOptions } from './options.js';
 import { isDestructiveName, sameDocument } from './safety.js';
 import { visibleSetDiff } from './visible-set-diff.js';
@@ -797,6 +803,8 @@ export async function probeInput(
       // What focusing alone does is SC 3.2.1 (engine-keyboard); only the change counts here. A
       // control that lost focus (or loaded the page) on focus is skipped: the keys would go
       // elsewhere and the value never really changes. Other changes focusing made are cleared.
+      // A handler that moves focus on a later timer is caught after the change, by the
+      // focus-only pass (`probeFocusOnly`), which keeps this first look short.
       await page.waitForTimeout(50);
       const onFocus = await page.evaluate(readRecorder, input.selector).catch(() => null);
       if (skipAfterFocus(onFocus) !== null) return null;
@@ -905,6 +913,31 @@ export async function probeInput(
   } finally {
     page.off('request', onRequest);
     page.off('popup', onPopup);
+  }
+}
+
+/**
+ * The focus-only pass (#397): on the current fresh, route-guarded page, focuses the control (or the
+ * element the probe focuses for it) and changes nothing. Looks at where focus is every
+ * `FOCUS_ONLY_POLL_MS` and stops at the first move, or after `waitMs`. A focus handler that moves
+ * focus on a timer later than `probeInput`'s 50 ms look shows up here. Returns what the recorder
+ * saw; null when it is gone (focusing loaded the page).
+ */
+export async function probeFocusOnly(
+  page: Page,
+  input: Pick<InputCandidate, 'selector' | 'focusSelector'>,
+  opts: Pick<StatesOptions, 'candidateTimeoutMs'>,
+  waitMs = FOCUS_ONLY_WAIT_MS,
+): Promise<AfterFocus | null> {
+  const focusTarget = input.focusSelector ?? input.selector;
+  await page.evaluate(installInputRecorder);
+  await page.evaluate(watchFocus, focusTarget);
+  await page.locator(focusTarget).first().focus({ timeout: opts.candidateTimeoutMs });
+  const deadline = Date.now() + waitMs;
+  for (;;) {
+    await page.waitForTimeout(FOCUS_ONLY_POLL_MS);
+    const seen = await page.evaluate(readRecorder, input.selector).catch(() => null);
+    if (focusOnlySettled(seen) || Date.now() >= deadline) return seen;
   }
 }
 

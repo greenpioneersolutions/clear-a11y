@@ -1,5 +1,14 @@
 import type { Candidate } from './classify.js';
-import { inputStop, pickStateOpeners, skipAfterFocus } from './input-probes.js';
+import {
+  FOCUS_ONLY_POLL_MS,
+  FOCUS_ONLY_WAIT_MS,
+  focusAloneMoved,
+  focusOnlySettled,
+  inputStop,
+  needsFocusOnlyPass,
+  pickStateOpeners,
+  skipAfterFocus,
+} from './input-probes.js';
 
 const candidate = (selector: string, reason: Candidate['reason']): Candidate => ({
   selector,
@@ -80,5 +89,59 @@ describe('skipAfterFocus', () => {
     expect(
       skipAfterFocus({ gotFocus: false, focusKept: false, focusMovedTo: '#other' }),
     ).toBeNull();
+  });
+});
+
+describe('focus-only pass (#397)', () => {
+  const kept = { gotFocus: true, focusKept: true, focusMovedTo: null };
+  const jumped = { gotFocus: true, focusKept: false, focusMovedTo: '#quantity' };
+
+  it('runs only when the change seemed to move focus', () => {
+    expect(needsFocusOnlyPass('focus-moved')).toBe(true);
+    for (const kind of [
+      'form-submit',
+      'navigation',
+      'new-window',
+      'modal-opened',
+      'content-replaced',
+    ] as const) {
+      expect(needsFocusOnlyPass(kind)).toBe(false);
+    }
+  });
+
+  it('keeps looking while focus stays on the control, and stops at the first move', () => {
+    expect(focusOnlySettled(kept)).toBe(false);
+    expect(focusOnlySettled({ gotFocus: false, focusKept: false, focusMovedTo: null })).toBe(false);
+    expect(focusOnlySettled(jumped)).toBe(true);
+    expect(focusOnlySettled({ ...jumped, focusMovedTo: null })).toBe(true);
+    expect(focusOnlySettled(null)).toBe(true);
+  });
+
+  it("waits longer than the probe's first 50 ms look, in bounded steps", () => {
+    expect(FOCUS_ONLY_WAIT_MS).toBeGreaterThan(50);
+    expect(FOCUS_ONLY_WAIT_MS).toBeLessThanOrEqual(500);
+    expect(FOCUS_ONLY_POLL_MS).toBeGreaterThan(0);
+    expect(FOCUS_ONLY_POLL_MS).toBeLessThan(FOCUS_ONLY_WAIT_MS);
+  });
+
+  it('drops the 3.2.2 finding when focusing alone makes the same jump (a late focus timer)', () => {
+    expect(focusAloneMoved('#quantity', jumped)).toBe(true);
+  });
+
+  it('keeps the finding when focusing alone keeps focus (the change moved it)', () => {
+    expect(focusAloneMoved('#postcode', kept)).toBe(false);
+  });
+
+  it('keeps the finding when focusing alone sends focus somewhere else', () => {
+    expect(focusAloneMoved('#postcode', jumped)).toBe(false);
+  });
+
+  it('keeps the finding when focusing alone took focus away or loaded the page', () => {
+    expect(focusAloneMoved('#quantity', { ...jumped, focusMovedTo: null })).toBe(false);
+    expect(focusAloneMoved('#quantity', null)).toBe(false);
+  });
+
+  it('keeps the finding for a control that never took focus', () => {
+    expect(focusAloneMoved('#quantity', { ...jumped, gotFocus: false })).toBe(false);
   });
 });
