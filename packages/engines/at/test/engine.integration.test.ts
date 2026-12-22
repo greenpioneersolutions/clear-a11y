@@ -923,6 +923,88 @@ describe('engine-at (integration)', () => {
       });
     });
 
+    describe('text next to the media compared with its own words (#400)', () => {
+      const SHORT =
+        'Start your compost heap on bare soil in a sunny corner of the garden. Add green waste, such as vegetable peelings, tea leaves and grass cuttings, and mix in brown waste, such as dry leaves, straw and torn cardboard. After about six months, dark crumbly compost is ready to spread on your beds.';
+      const FULL = SHORT.replace(
+        'torn cardboard.',
+        'torn cardboard. Never add meat, fish, dairy or cooked food, because they attract rats. Turn the heap with a garden fork every two weeks to let air in.',
+      );
+      const LABEL =
+        '<p>The video below presents the same information as the text above, in video form.</p>';
+
+      it('asks about a labelled video whose captions say more than the text (seeded page)', async () => {
+        const findings = await scan('wcag/1-2-3-media-alternative-for-text-incomplete.html');
+        const f = expectFinding(findings, {
+          ruleId: 'at/media-alternative-missing',
+          selector: '#compost-video',
+        });
+        expect(f.tier).toBe('needs-review');
+        expect(f.wcag).toContain('1.2.3');
+        expect(f.question).toMatch(/Never add meat.*\?$/);
+        const gap = f.evidence.data?.['textGap'] as { source: string; coverage: number };
+        expect(gap.source).toBe('captions');
+        expect(gap.coverage).toBeLessThan(0.8);
+        // It has a captions track: only the alternative is in question.
+        expectNoFinding(findings, { ruleId: 'at/media-captions-missing' });
+        expect(await scan('wcag/1-2-3-media-alternative-for-text-complete-ok.html')).toEqual([]);
+      });
+
+      it('asks about audio whose transcript in place leaves out what its captions say (ACT e7aa44 Failed Example 1, with a track)', async () => {
+        const audio = (text: string) =>
+          `<audio id="talk" controls src="/_assets/media/podcast-episode-12.mp3">
+            <track kind="captions" src="/_assets/media/composting.en.vtt" srclang="en" />
+          </audio>
+          <p>The above recording contains the following speech: ${text}</p>`;
+        const f = expectFinding(await mediaPage(audio(SHORT)), {
+          ruleId: 'at/media-alternative-missing',
+          selector: '#talk',
+        });
+        expect(f.wcag).toEqual(['1.2.1']);
+        expectNoFinding(await mediaPage(audio(FULL)), {
+          ruleId: 'at/media-alternative-missing',
+        });
+      });
+
+      it('compares the labelled text with a linked same-origin transcript page', async () => {
+        const page = (text: string) =>
+          `<p>${text}</p>${LABEL}
+          <figure>
+            <video id="compost" controls src="/_assets/media/product-tour.mp4"></video>
+            <figcaption><a href="/_assets/media/composting-transcript.html">Read the transcript</a></figcaption>
+          </figure>`;
+        // The video says more than the text, so it is not a media alternative for text: it needs
+        // captions, and the transcript link leaves only audio description (1.2.5) in question.
+        const short = await mediaPage(page(SHORT));
+        expectFinding(short, { ruleId: 'at/media-captions-missing', selector: '#compost' });
+        const alt = expectFinding(short, {
+          ruleId: 'at/media-alternative-missing',
+          selector: '#compost',
+        });
+        expect(alt.wcag).toEqual(['1.2.5']);
+        expect((alt.evidence.data?.['textGap'] as { source: string }).source).toBe('transcript');
+        // The site navigation and footer of the transcript page are not compared.
+        const full = await mediaPage(page(FULL));
+        expectNoFinding(full, { ruleId: 'at/media-captions-missing' });
+        expectNoFinding(full, { ruleId: 'at/media-alternative-missing' });
+      });
+
+      it('does not compare a track from another origin, in another language, or that is not WebVTT', async () => {
+        for (const track of [
+          '<track kind="captions" src="https://example.invalid/composting.en.vtt" srclang="en" />',
+          '<track kind="captions" src="/_assets/media/composting.en.vtt" srclang="fr" />',
+          '<track kind="subtitles" src="/_assets/media/composting.en.vtt" />',
+          '<track kind="captions" src="/_assets/media/composting-transcript.html" srclang="en" />',
+        ])
+          expectNoFinding(
+            await mediaPage(
+              `<p>${SHORT}</p>${LABEL}<video id="v" controls src="/_assets/media/product-tour.mp4">${track}</video>`,
+            ),
+            { ruleId: 'at/media-alternative-missing' },
+          );
+      });
+    });
+
     it('finds personal-data fields without autocomplete tokens', async () => {
       const findings = await scan('wcag/1-3-5-input-purpose.html');
       expect(findings.map((f) => f.target.selector).sort()).toEqual([

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pool opening hours: table cells whose headers point at renamed ids</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      table { border-collapse: collapse; }
+      th, td { border: 1px solid #767676; padding: 4px 8px; text-align: left; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Pool opening hours</h1>
+      <!-- Seeded barrier (WCAG 1.3.1): the column headers' ids were renamed to "opens" and "closes",
+           but the time cells still list "open" and "close" in their headers attribute. No cell of the
+           table has those ids, so the times lose their column headers. axe-core's td-headers-attr
+           reports the table. -->
+      <!-- WCAG: 1.3.1. Expected findings live in fixtures/expected/static/td-headers-missing-id.json -->
+      <table id="hours">
+        <caption>
+          Pool opening hours
+        </caption>
+        <tr>
+          <th id="day">Day</th>
+          <th id="opens">Opens</th>
+          <th id="closes">Closes</th>
+        </tr>
+        <tr>
+          <th id="sat" headers="day">Saturday</th>
+          <td headers="sat open">08:00</td>
+          <td headers="sat close">18:00</td>
+        </tr>
+        <tr>
+          <th id="sun" headers="day">Sunday</th>
+          <td headers="sun open">09:00</td>
+          <td headers="sun close">16:00</td>
+        </tr>
+      </table>
+    </main>
+  </body>
+</html>

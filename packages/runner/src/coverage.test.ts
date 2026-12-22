@@ -1,5 +1,5 @@
 import type { ScanIndexEntry } from '@clear-a11y/core';
-import { computeCoverage, pagesInIndex } from './coverage.js';
+import { computeCoverage, pagesInIndex, readCoverageSample } from './coverage.js';
 
 const NOW = new Date('2026-12-10T12:00:00.000Z');
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
@@ -233,5 +233,155 @@ describe('pagesInIndex', () => {
       entry({ target: 'repo', pages: [view('https://a.test/repo-only')] }),
     ];
     expect(pagesInIndex(entries, 'https://a.test/start')).toEqual([A, 'https://a.test/b?x=1']);
+  });
+});
+
+/** A sample.json as `clear-a11y sample` writes it, with three known templates. */
+const P = (path: string) => `https://shop.test${path}`;
+const SAMPLE_FILE = {
+  v: 1,
+  generatedAt: '2026-12-09T09:00:00.000Z',
+  site: P('/'),
+  seed: 'abc123',
+  perTemplate: 1,
+  randomShare: 0,
+  pages: 7,
+  templates: [
+    { id: 't1', patterns: ['/'], members: [{ url: P('/') }] },
+    {
+      id: 't2',
+      patterns: ['/products/:n'],
+      members: [{ url: P('/products/1') }, { url: P('/products/2') }, { url: P('/products/3') }],
+    },
+    {
+      id: 't3',
+      patterns: ['/blog/:slug'],
+      members: [{ url: P('/blog/hello') }, { url: P('/blog/plans') }],
+    },
+    { id: 't4', patterns: ['/help/:slug'], members: [{ url: P('/help/returns') }] },
+  ],
+  sample: [
+    { url: P('/'), template: 't1', reasons: ['common'], kind: 'home' },
+    { url: P('/products/1'), template: 't2', reasons: ['template'] },
+    { url: P('/blog/hello'), template: 't3', reasons: ['template'] },
+    { url: P('/help/returns'), template: 't4', reasons: ['template'] },
+  ],
+  coveredBy: {
+    [P('/products/2')]: P('/products/1'),
+    [P('/products/3')]: P('/products/1'),
+    [P('/blog/plans')]: P('/blog/hello'),
+  },
+  discovery: { method: 'crawl', capped: false },
+  unreadable: [],
+};
+
+describe('readCoverageSample', () => {
+  it('reads the seed, every page the sample was drawn from, and coveredBy', () => {
+    const sample = readCoverageSample(SAMPLE_FILE, 'sample.json');
+    expect(sample).toEqual({
+      site: P('/'),
+      seed: 'abc123',
+      pages: [
+        P('/'),
+        P('/products/1'),
+        P('/products/2'),
+        P('/products/3'),
+        P('/blog/hello'),
+        P('/blog/plans'),
+        P('/help/returns'),
+      ],
+      coveredBy: SAMPLE_FILE.coveredBy,
+      capped: false,
+    });
+  });
+
+  it('refuses a file that is not a sample, and a representative outside the sample', () => {
+    expect(() => readCoverageSample({ hello: 1 }, 'x.json')).toThrow(
+      /x.json is not a sample.json from clear-a11y sample/,
+    );
+    expect(() =>
+      readCoverageSample(
+        { ...SAMPLE_FILE, coveredBy: { [P('/products/2')]: P('/products/3') } },
+        'x.json',
+      ),
+    ).toThrow(
+      `x.json: ${P('/products/2')} is covered by ${P('/products/3')}, which is not in the sample`,
+    );
+  });
+});
+
+describe('computeCoverage with a page sample', () => {
+  const sample = readCoverageSample(SAMPLE_FILE);
+  const both = { viewports: ['desktop', 'mobile'], now: NOW, representedBy: sample.coveredBy };
+  /** `url viewport: status`, with `-> representative` for represented page views. */
+  const represented = (result: ReturnType<typeof computeCoverage>) =>
+    result.pages.flatMap((p) =>
+      p.views.map(
+        (v) =>
+          `${v.url} ${v.viewport}: ${v.status}${v.representedBy ? ` -> ${v.representedBy}` : ''}`,
+      ),
+    );
+
+  it('names the scanned sampled page of each template on the pages it stands for', () => {
+    const entries = [
+      // /products/1 scanned at both viewports; /blog/hello only at desktop, and long ago.
+      entry({
+        pages: [view(P('/products/1')), view(P('/products/1'), 'default', 'mobile')],
+      }),
+      entry({ finishedAt: daysAgo(90), pages: [view(P('/blog/hello'))] }),
+      // /products/3 was scanned itself: it is not represented.
+      entry({ pages: [view(P('/products/3'))] }),
+    ];
+    const result = computeCoverage(sample.pages, entries, both);
+    expect(represented(result)).toEqual([
+      `${P('/')} desktop: not-scanned`,
+      `${P('/')} mobile: not-scanned`,
+      `${P('/blog/hello')} desktop: stale`,
+      `${P('/blog/hello')} mobile: not-scanned`,
+      `${P('/blog/plans')} desktop: not-scanned -> ${P('/blog/hello')}`,
+      `${P('/blog/plans')} mobile: not-scanned`,
+      `${P('/help/returns')} desktop: not-scanned`,
+      `${P('/help/returns')} mobile: not-scanned`,
+      `${P('/products/1')} desktop: covered`,
+      `${P('/products/1')} mobile: covered`,
+      `${P('/products/2')} desktop: not-scanned -> ${P('/products/1')}`,
+      `${P('/products/2')} mobile: not-scanned -> ${P('/products/1')}`,
+      `${P('/products/3')} desktop: covered`,
+      `${P('/products/3')} mobile: not-scanned -> ${P('/products/1')}`,
+    ]);
+    expect(result.summary).toEqual({
+      pages: 7,
+      views: 14,
+      covered: 3,
+      partial: 0,
+      stale: 1,
+      'not-scanned': 10,
+      represented: 4,
+    });
+  });
+
+  it('represents nothing while no sampled page is scanned, and counts zero', () => {
+    const result = computeCoverage(sample.pages, [], both);
+    expect(result.pages.flatMap((p) => p.views).some((v) => v.representedBy)).toBe(false);
+    expect(result.summary.represented).toBe(0);
+  });
+
+  it('counts a partial scan of the sampled page as scanned', () => {
+    const result = computeCoverage(
+      [P('/products/2')],
+      [entry({ incomplete: [view(P('/products/1'))] })],
+      { ...opts, representedBy: sample.coveredBy },
+    );
+    expect(result.pages[0]?.views[0]?.representedBy).toBe(P('/products/1'));
+  });
+
+  it('matches sample pages by pageKey and leaves the summary alone without a sample', () => {
+    const result = computeCoverage(
+      [`${P('/products/2')}?ref=nav`],
+      [entry({ pages: [view(`${P('/products/1')}#top`)] })],
+      { ...opts, representedBy: sample.coveredBy },
+    );
+    expect(result.pages[0]?.views[0]?.representedBy).toBe(P('/products/1'));
+    expect('represented' in computeCoverage([A], [], opts).summary).toBe(false);
   });
 });

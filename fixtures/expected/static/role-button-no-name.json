@@ -1,0 +1,15 @@
+{
+  "page": "static/role-button-no-name.html",
+  "title": "Recipe: a custom icon button without a name",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/role-button-no-name#1",
+      "wcag": ["4.1.2"],
+      "selector": "#share",
+      "layer": "static",
+      "description": "The share control is a span with role=button that shows only an icon hidden from screen readers, so it has no accessible name.",
+      "ruleId": "static/aria-command-name"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "page": "static/dlitem-ok.html",
+  "title": "Correct pattern: terms and definitions inside a description list",
+  "correctPattern": true,
+  "issues": []
+}

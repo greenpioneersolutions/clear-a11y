@@ -10,6 +10,7 @@ import {
   type RunEventSource,
   type ScanIndexEntry,
 } from '@clear-a11y/core';
+import { z } from 'zod';
 import { pageKey } from './analytics/page-hash.js';
 
 /** Scans older than this many days make a page view `stale` unless `maxAgeDays` says otherwise. */
@@ -24,6 +25,13 @@ export interface CoverageOptions {
   now: Date;
   /** Scans older than this many days count as stale. Default 30. */
   maxAgeDays?: number;
+  /**
+   * A page sample's `coveredBy` (#362): each page left out of the sample, with the sampled page of
+   * its template that stands for it. When given, a `not-scanned` page view whose page is listed
+   * here gets `representedBy` if the sampled page's `default` state was scanned at the same
+   * viewport, and the summary counts them in `represented`.
+   */
+  representedBy?: Readonly<Record<string, string>>;
 }
 
 export interface CoverageResult {
@@ -104,6 +112,10 @@ function viewOf(
  * - `not-scanned` when no entry lists it.
  * Ties on `finishedAt` go to the later line of the index. Every entry point counts, the extension
  * included. Pages are sorted by `pageKey`.
+ *
+ * With `representedBy` (a page sample's `coveredBy`), a `not-scanned` page view of a page the
+ * sample left out also names the sampled page of its template, when that page's `default` state
+ * was scanned (covered, partial or stale) at the same viewport. Its status stays `not-scanned`.
  */
 export function computeCoverage(
   pages: readonly string[],
@@ -137,6 +149,15 @@ export function computeCoverage(
     for (const view of entry.incomplete ?? []) add(view, 'incomplete');
   });
 
+  // The sampled page standing for each page left out of the sample, by page identity.
+  const representative = new Map<string, string>();
+  for (const [member, rep] of Object.entries(options.representedBy ?? {}))
+    if (pageIdOf(member) !== pageIdOf(rep)) representative.set(pageIdOf(member), rep);
+  const scannedAt = (url: string, viewport: string): boolean => {
+    const list = touches.get(pageKey(url, 'default', viewport)) ?? [];
+    return viewOf(url, 'default', viewport, list, cutoff).status !== 'not-scanned';
+  };
+
   const unique = new Map<string, string>();
   for (const page of pages) {
     const id = pageIdOf(page);
@@ -150,6 +171,7 @@ export function computeCoverage(
     partial: 0,
     stale: 0,
     'not-scanned': 0,
+    ...(options.representedBy ? { represented: 0 } : {}),
   };
   const out: CoveragePage[] = [];
   for (const [id, page] of [...unique.entries()].sort(([a], [b]) => compare(a, b))) {
@@ -163,6 +185,11 @@ export function computeCoverage(
           touches.get(pageKey(page, state, viewport)) ?? [],
           cutoff,
         );
+        const rep = representative.get(id);
+        if (view.status === 'not-scanned' && rep && scannedAt(rep, viewport)) {
+          view.representedBy = rep;
+          summary.represented = (summary.represented ?? 0) + 1;
+        }
         summary[view.status]++;
         views.push(view);
       }
@@ -195,4 +222,59 @@ export function pagesInIndex(entries: readonly ScanIndexEntry[], site: string): 
     }
   }
   return [...found.values()];
+}
+
+/** The parts of `sample.json` (written by `clear-a11y sample`) the coverage map reads. */
+const CoverageSampleFileSchema = z.object({
+  site: z.string().min(1),
+  seed: z.string(),
+  templates: z.array(z.object({ members: z.array(z.object({ url: z.string().min(1) })) })),
+  sample: z.array(z.object({ url: z.string().min(1) })).min(1),
+  coveredBy: z.record(z.string().min(1), z.string().min(1)),
+  discovery: z.object({ capped: z.boolean() }).optional(),
+});
+
+/** A page sample as the coverage map uses it. */
+export interface CoverageSample {
+  /** The site the sample was drawn for. */
+  site: string;
+  /** The sample's seed. */
+  seed: string;
+  /** Every page the sample was chosen from (template members, then sampled pages), once each. */
+  pages: string[];
+  /** Each page left out of the sample, with the sampled page of its template that stands for it. */
+  coveredBy: Record<string, string>;
+  /** True when the sample's discovery stopped at `crawl.maxPages`. */
+  capped: boolean;
+}
+
+/**
+ * Reads a `sample.json` from `clear-a11y sample` (already parsed from JSON) for the coverage map
+ * (#362). Throws a readable error when it isn't one, or when its `coveredBy` names a page that is
+ * not in the sample as a representative. Pure.
+ */
+export function readCoverageSample(data: unknown, file = 'the sample file'): CoverageSample {
+  const parsed = CoverageSampleFileSchema.safeParse(data);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const where = issue?.path.length ? `${issue.path.join('.')}: ` : '';
+    throw new Error(
+      `${file} is not a sample.json from clear-a11y sample (${where}${issue?.message ?? 'invalid'})`,
+    );
+  }
+  const s = parsed.data;
+  const sampled = new Set(s.sample.map((p) => p.url));
+  for (const [page, rep] of Object.entries(s.coveredBy))
+    if (!sampled.has(rep))
+      throw new Error(`${file}: ${page} is covered by ${rep}, which is not in the sample`);
+  const pages = [
+    ...new Set([...s.templates.flatMap((t) => t.members.map((m) => m.url)), ...sampled]),
+  ];
+  return {
+    site: s.site,
+    seed: s.seed,
+    pages,
+    coveredBy: s.coveredBy,
+    capped: s.discovery?.capped ?? false,
+  };
 }

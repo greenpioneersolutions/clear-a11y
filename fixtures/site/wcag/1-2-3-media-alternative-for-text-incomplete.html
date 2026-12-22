@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Composting guide with a video that says more than the text</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      img, video, audio { max-width: 100%; }
+      img, video { height: auto; }
+      figure { margin: 16px 0; max-width: 480px; }
+      video { background: #222; display: block; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Start a compost heap</h1>
+      <!-- Seeded barrier: the video is labelled as presenting the same information as the text
+           above it, but its captions (composting.en.vtt) give two steps the text leaves out: what
+           never to add, and turning the heap. The text is not a full alternative, so the video is
+           not a media alternative for text, and it has no audio description (1.2.3, 1.2.5).
+           Expected findings live in fixtures/expected/wcag/1-2-3-media-alternative-for-text-incomplete.json -->
+      <p>
+        Start your compost heap on bare soil in a sunny corner of the garden. Add green waste, such
+        as vegetable peelings, tea leaves and grass cuttings, and mix in brown waste, such as dry
+        leaves, straw and torn cardboard. After about six months, dark crumbly compost is
+        ready to spread on your beds.
+      </p>
+      <p>The video below presents the same information as the text above, in video form.</p>
+      <figure>
+        <video id="compost-video" controls width="480" height="270" preload="none">
+          <source src="../_assets/media/product-tour.mp4" type="video/mp4" />
+          <track kind="captions" src="../_assets/media/composting.en.vtt" srclang="en" label="English" default />
+        </video>
+        <figcaption>Starting a compost heap, 30 seconds</figcaption>
+      </figure>
+    </main>
+  </body>
+</html>

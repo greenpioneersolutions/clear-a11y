@@ -35,6 +35,8 @@ Each page view gets one status:
 - **Stale:** it was covered, but longer ago than the age limit (`--max-age`, 30 days by default).
 - **Not scanned:** no saved scan lists it.
 
+If you give the map a page sample (`--sample`; see [scanned or represented](#scanned-or-represented)), a not-scanned page view can also be **Represented, not scanned**: the sample left its page out, and the sampled page of the same template was scanned at that viewport.
+
 The page starts with a summary by status, then has a table for each page, sorted by address, with one row per page view. Each row shows:
 
 - the status, as text (never by colour alone);
@@ -52,6 +54,7 @@ Page views come from your config's viewports (`desktop` by default). Each page h
 - `site`, the index that was read, `maxAgeDays`, the viewports, and how the pages were found (`discovery.method`: `crawl`, `urls` or `index`; `discovery.capped`);
 - a `summary`, counting pages, page views and page views per status;
 - `pages`, each with its `views`. Each view has its `url`, `state`, `viewport`, `status`, `sources` and `optIn`, and, once scanned, `lastScannedAt` and the `report` path.
+- with `--sample` only: `sample` (the sample file and its seed), `summary.represented`, and `representedBy` on each represented view: the URL of the sampled page that stands for it. A represented view keeps the status `not-scanned`, and `summary.represented` is already counted in `summary["not-scanned"]`.
 
 Use it to drive the next round. For example, this scans every page with a page view that isn't covered:
 
@@ -86,12 +89,29 @@ The random pages come from a seed. The command prints it and records it in `samp
 
 It writes two files to `.clear-a11y/sample` (`--out` to change):
 
-- `sample.txt`: the sampled URLs, one per line. Scan them with `clear-a11y scan $(cat .clear-a11y/sample/sample.txt)`, and see how far you've got with `clear-a11y coverage https://example.com/ --urls .clear-a11y/sample/sample.txt`.
+- `sample.txt`: the sampled URLs, one per line. Scan them with `clear-a11y scan $(cat .clear-a11y/sample/sample.txt)`, and see how far you've got with `clear-a11y coverage https://example.com/ --sample .clear-a11y/sample/sample.json` (next section).
 - `sample.json`: the seed and settings, every template with its pages, the sample with the reason each page is in it (`common`, `essential`, `template`, `random`), and `coveredBy`: for each page left out, the sampled page of its template that stands for it.
 
 To review the sample page by page, scan it and pass `sample.json` to guided review: `clear-a11y review .clear-a11y/report.json --sample .clear-a11y/sample/sample.json`. The review walks the sampled pages in order, asks you to mark each one reviewed after its findings, and its audit report states the sample and how much of it was reviewed. See [walk a page sample](review.md#walk-a-page-sample-wcag-em).
 
 **A sample is a proposal.** Template grouping is a heuristic: check the templates in `sample.json`, and add pages with `--essential` when a page matters more than its template suggests. A page covered by its template's representative still needs its own content checked (its images, headings and link text), so a clean representative doesn't make the other pages accessible. Pages that didn't load are grouped by URL pattern only, and the command says how many.
+
+## Scanned or represented
+
+Once you've scanned a sample, draw the map with it:
+
+```sh
+clear-a11y coverage https://example.com/ --sample .clear-a11y/sample/sample.json
+```
+
+The map then lists every page the sample was chosen from (unless you also pass `--urls` or `--no-discover`, which choose the pages as usual), and fetches nothing. Each page view is one of two kinds:
+
+- **Scanned:** a saved scan lists the page view itself. It gets a status from the list above: covered, partial or stale.
+- **Represented, not scanned:** no saved scan lists it, but the sample left the page out because another page of the same template stands for it (`coveredBy` in `sample.json`), and that sampled page's `default` state was scanned at the same viewport. The row names the sampled page.
+
+A represented page view was **not tested**. Clear A11Y never loaded it. A shared template means the page has the same layout, header, navigation and components as its sampled page, so a barrier in those parts is likely on both. But the page's own content wasn't checked: its images and their text alternatives, its headings, its link text, its forms and anything else that differs from page to page. That's why the map shows represented as its own state, never as covered, and why the summary counts it apart from both covered and not scanned. When a represented page matters on its own, scan it, or add it to the sample with `--essential`.
+
+A page view stays plain **Not scanned** when its page is in the sample but not yet scanned, when the sample doesn't list its page, or when its sampled page hasn't been scanned at that viewport yet. Only the `default` state is represented: states such as an open menu are recorded per page by the scans that found them.
 
 ## Limits
 

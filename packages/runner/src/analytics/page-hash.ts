@@ -41,20 +41,55 @@ export function hashPage(salt: string, key: string): string {
   return createHmac('sha256', salt).update(key).digest('hex').slice(0, 32);
 }
 
+/** Options for which `incompletePages` entries cost run analytics coverage. */
+export interface AnalyticsGapOptions {
+  /**
+   * Count the entries `analyticsUnchecked` returns as gaps too: the run event's fallback when its
+   * `coverage.unchecked` list would go over `RUN_EVENT_MAX_UNCHECKED` (ADR 0026 Amendment 2).
+   */
+  uncheckedAsGaps?: boolean;
+}
+
+/**
+ * An entry whose reason is not a gap (`too-little-text`: the rule finished but had too little text
+ * to judge, `isGapReason`) and that names its rule. Without a rule id it would cover every finding
+ * of its engine, which `coverage.unchecked` can't say, so it stays a gap.
+ */
+const isUncheckedEntry = (entry: IncompletePage): entry is IncompletePage & { ruleId: string } =>
+  !isGapReason(entry.reason) && !!entry.ruleId;
+
 /**
  * The `incompletePages` entries that cost run analytics coverage: those of engines outside the
  * opt-in families. An opt-in engine's entry (ai, pdf, persona) always flags its family in
  * `incompleteFamilies` too, and the run event drops that family from `coverage.optIn`, so the
  * server already ignores its missing findings; the entry stays for diffs and retests
- * (decision 46). An entry whose reason is not a gap (`too-little-text`: the rule had too little
- * text to judge, `isGapReason`) costs nothing either; it too stays for diffs and retests
- * (ADR 0026 Amendment 1).
+ * (decision 46). An entry whose reason is not a gap and that names its rule (`analyticsUnchecked`)
+ * costs nothing either (ADR 0026 Amendment 1): the run event lists it in `coverage.unchecked`
+ * instead, so the server doesn't count that rule's findings on that page view as fixed
+ * (Amendment 2). With `uncheckedAsGaps`, those entries are gaps too.
  */
 export function analyticsGaps(
   incompletePages: readonly IncompletePage[] | undefined,
+  options: AnalyticsGapOptions = {},
 ): IncompletePage[] {
   return (incompletePages ?? []).filter(
-    (entry) => !familyOfEngine(entry.engine) && isGapReason(entry.reason),
+    (entry) =>
+      !familyOfEngine(entry.engine) &&
+      (options.uncheckedAsGaps === true || !isUncheckedEntry(entry)),
+  );
+}
+
+/**
+ * The `incompletePages` entries of engines outside the opt-in families whose rule finished but
+ * couldn't judge the page view (a reason that is not a gap, with a rule id). The run event sends
+ * them as `coverage.unchecked` (ADR 0026 Amendment 2).
+ */
+export function analyticsUnchecked(
+  incompletePages: readonly IncompletePage[] | undefined,
+): (IncompletePage & { ruleId: string })[] {
+  return (incompletePages ?? []).filter(
+    (entry): entry is IncompletePage & { ruleId: string } =>
+      !familyOfEngine(entry.engine) && isUncheckedEntry(entry),
   );
 }
 
@@ -83,8 +118,9 @@ const byKey = (views: Map<string, PageViewKey>): PageViewKey[] =>
  */
 export function pageViewCoverage(
   result: Pick<ScanResult, 'pages' | 'errors' | 'incompletePages'>,
+  options: AnalyticsGapOptions = {},
 ): PageViewCoverage {
-  const stops = [...result.errors, ...analyticsGaps(result.incompletePages)];
+  const stops = [...result.errors, ...analyticsGaps(result.incompletePages, options)];
   const failed = new Set(stops.map((e) => pageKey(e.url, e.state, e.viewport)));
   // Page views (keyed by their default state) where every state is out.
   const wholeView = new Set(
@@ -110,8 +146,9 @@ export function pageViewCoverage(
 /** The page views of `pageViewCoverage` that were scanned cleanly. */
 export function coveredPageViews(
   result: Pick<ScanResult, 'pages' | 'errors' | 'incompletePages'>,
+  options: AnalyticsGapOptions = {},
 ): PageViewKey[] {
-  return pageViewCoverage(result).covered;
+  return pageViewCoverage(result, options).covered;
 }
 
 /**
@@ -120,6 +157,46 @@ export function coveredPageViews(
  */
 export function coveredPageKeys(
   result: Pick<ScanResult, 'pages' | 'errors' | 'incompletePages'>,
+  options: AnalyticsGapOptions = {},
 ): string[] {
-  return coveredPageViews(result).map((v) => pageKey(v.url, v.state, v.viewport));
+  return coveredPageViews(result, options).map((v) => pageKey(v.url, v.state, v.viewport));
+}
+
+const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** One rule that couldn't judge one covered page view, by `pageKey`. */
+export interface UncheckedPageKey {
+  ruleId: string;
+  key: string;
+}
+
+/**
+ * The covered page views (`covered`, by `pageKey`) each `analyticsUnchecked` entry names, as rule
+ * and page key pairs: each pair once, sorted by rule id, then key. An entry of a
+ * `DEFAULT_STATE_ONLY_ENGINES` engine on `default` names every covered state of its page view, as
+ * in `pageViewCoverage`. A page view that is not covered is left out: it failed or had a gap, so the
+ * run is `partial` and the page view has no hash, and nothing there can count as fixed anyway.
+ */
+export function uncheckedPageKeys(
+  entries: readonly (IncompletePage & { ruleId: string })[],
+  covered: readonly PageViewKey[],
+): UncheckedPageKey[] {
+  const coveredKeys = new Set(covered.map((v) => pageKey(v.url, v.state, v.viewport)));
+  const pairs = new Map<string, UncheckedPageKey>();
+  const add = (ruleId: string, key: string): void => {
+    if (coveredKeys.has(key)) pairs.set(JSON.stringify([ruleId, key]), { ruleId, key });
+  };
+  for (const entry of entries) {
+    if (entry.state === 'default' && DEFAULT_STATE_ONLY_ENGINES.includes(entry.engine)) {
+      const view = pageKey(entry.url, 'default', entry.viewport);
+      for (const v of covered) {
+        if (pageKey(v.url, 'default', v.viewport) === view) {
+          add(entry.ruleId, pageKey(v.url, v.state, v.viewport));
+        }
+      }
+    } else {
+      add(entry.ruleId, pageKey(entry.url, entry.state, entry.viewport));
+    }
+  }
+  return [...pairs.values()].sort((a, b) => cmp(a.ruleId, b.ruleId) || cmp(a.key, b.key));
 }

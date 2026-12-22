@@ -30,6 +30,14 @@ export const VisualConfigSchema = z.looseObject({
   maxContrastCandidates: z.number().int().nonnegative().default(40),
   maxNonTextCandidates: z.number().int().nonnegative().default(40),
   /**
+   * SC 1.4.3 in hover and focus states (#188): links, buttons and other controls whose text is
+   * measured while hovered and while focused from the keyboard, per page (the page's own state
+   * only). One of each resting style first. Each costs a pointer move, a focus and, only when the
+   * state changes the text's colors, two screenshots per state. `0` switches the check off; it is
+   * also off when `contrast` is `false`.
+   */
+  maxHoverFocusContrast: z.number().int().nonnegative().default(10),
+  /**
    * Hover/focus triggers exercised per page state (each costs about 3 seconds). Triggers are
    * grouped by component and one of each component is tested first.
    */

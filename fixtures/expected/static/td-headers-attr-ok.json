@@ -1,0 +1,6 @@
+{
+  "page": "static/td-headers-attr-ok.html",
+  "title": "Correct pattern: table cells whose headers attribute points at header cells",
+  "correctPattern": true,
+  "issues": []
+}

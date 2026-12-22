@@ -1,0 +1,15 @@
+{
+  "page": "wcag/1-2-3-media-alternative-for-text-incomplete.html",
+  "title": "Composting guide with a video that says more than the text",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "wcag/1-2-3-media-alternative-for-text-incomplete#1",
+      "wcag": ["1.2.3", "1.2.5"],
+      "selector": "#compost-video",
+      "layer": "at",
+      "description": "The video is labelled as presenting the same information as the text above it, but its captions give two steps the text leaves out (what never to add, and turning the heap). The text is not a full alternative, and the video has no audio description.",
+      "ruleId": "at/media-alternative-missing"
+    }
+  ]
+}

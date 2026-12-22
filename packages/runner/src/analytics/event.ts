@@ -8,6 +8,7 @@ import {
   RUN_EVENT_MAX_FINDINGS,
   RUN_EVENT_MAX_FIXED_IDS,
   RUN_EVENT_MAX_PAGES,
+  RUN_EVENT_MAX_UNCHECKED,
   RUN_EVENT_SCHEMA_VERSION,
   RunEventV2Schema,
   stableHash,
@@ -16,10 +17,19 @@ import {
   type RunEvent,
   type RunEventSource,
   type RunEventTargetType,
+  type RunEventUnchecked,
   type ScanResult,
 } from '@clear-a11y/core';
 import { incompleteFamiliesOf } from '../incomplete-families.js';
-import { analyticsGaps, coveredPageKeys, hashPage, pageKey } from './page-hash.js';
+import {
+  analyticsGaps,
+  analyticsUnchecked,
+  coveredPageKeys,
+  coveredPageViews,
+  hashPage,
+  pageKey,
+  uncheckedPageKeys,
+} from './page-hash.js';
 
 /** The parts of a scan the event builder reads. */
 export type RunEventInput = Pick<
@@ -42,8 +52,8 @@ export interface RunEventContext {
    * How much of the target the run covered. Any engine or page load error, or a page view an
    * engine outside the opt-in families did not finish (`result.incompletePages`), downgrades
    * `full` to `partial`. An opt-in engine's unfinished page view drops its family from `optIn`
-   * instead (decision 46). A `too-little-text` entry is not a gap and changes neither
-   * (ADR 0026 Amendment 1).
+   * instead (decision 46). A `too-little-text` entry with a rule id is not a gap and changes
+   * neither (ADR 0026 Amendment 1); it is sent in `coverage.unchecked` instead (Amendment 2).
    */
   scope: CoverageScope;
   /**
@@ -105,13 +115,33 @@ export function buildRunEvent(result: RunEventInput, context: RunEventContext): 
   const timestamp =
     context.timestamp ??
     (Number.isNaN(finishedAt.getTime()) ? new Date() : finishedAt).toISOString();
+  // Rules that finished but couldn't judge a page view (`too-little-text`): sent as
+  // `coverage.unchecked` so the server doesn't count their findings there as fixed (ADR 0026
+  // Amendment 2). Findings with an unusable rule id are not sent, so neither are their entries.
+  const uncheckedEntries = analyticsUnchecked(result.incompletePages).filter((e) =>
+    RULE_ID.test(e.ruleId),
+  );
+  const salt = context.pageHashSalt;
+  const cleanViews = coveredPageViews(result);
+  const mayHash =
+    !!salt &&
+    context.narrowed !== 'engines' &&
+    cleanViews.length > 0 &&
+    cleanViews.length <= RUN_EVENT_MAX_PAGES;
+  const uncheckedPairs = mayHash ? uncheckedPageKeys(uncheckedEntries, cleanViews) : [];
+  const uncheckedSize = mayHash
+    ? uncheckedPairs.length
+    : new Set(uncheckedEntries.map((e) => e.ruleId)).size;
+  // Over the cap: count those entries as gaps, as before Amendment 1 (partial, no hash for those
+  // page views), and send no list.
+  const gapOptions = { uncheckedAsGaps: uncheckedSize > RUN_EVENT_MAX_UNCHECKED };
   const scope: CoverageScope =
     context.scope === 'full' &&
     !context.narrowed &&
     result.errors.length === 0 &&
     // An engine that ran out of time or hit a cap on a page didn't check all of it (ADR 0026).
     // An opt-in engine's gap is covered by its family leaving `optIn` instead (decision 46).
-    analyticsGaps(result.incompletePages).length === 0 &&
+    analyticsGaps(result.incompletePages, gapOptions).length === 0 &&
     result.pages.every((p) => !p.error)
       ? 'full'
       : 'partial';
@@ -129,9 +159,8 @@ export function buildRunEvent(result: RunEventInput, context: RunEventContext): 
   const assemble = (withHashes: boolean, maxFindings = RUN_EVENT_MAX_FINDINGS): unknown => {
     let hashes: string[] | undefined;
     const indexByKey = new Map<string, number>();
-    const salt = context.pageHashSalt;
     if (withHashes && salt && context.narrowed !== 'engines') {
-      const keys = coveredPageKeys(result);
+      const keys = coveredPageKeys(result, gapOptions);
       if (keys.length > 0 && keys.length <= RUN_EVENT_MAX_PAGES) {
         const byHash = new Map(keys.map((k) => [hashPage(salt, k), k] as const));
         hashes = [...byHash.keys()].sort();
@@ -150,6 +179,17 @@ export function buildRunEvent(result: RunEventInput, context: RunEventContext): 
           ...(page !== undefined ? { page } : {}),
         };
       });
+    const unchecked: RunEventUnchecked[] = gapOptions.uncheckedAsGaps
+      ? []
+      : hashes
+        ? uncheckedPairs
+            .flatMap(({ ruleId, key }) => {
+              const page = indexByKey.get(key);
+              return page === undefined ? [] : [{ ruleId, page }];
+            })
+            .sort((a, b) => (a.ruleId < b.ruleId ? -1 : a.ruleId > b.ruleId ? 1 : a.page - b.page))
+        : // No page hashes: the rule couldn't judge some page of the run.
+          [...new Set(uncheckedEntries.map((e) => e.ruleId))].sort().map((ruleId) => ({ ruleId }));
     const retest = result.retest
       ? {
           counts: Object.fromEntries(
@@ -178,6 +218,8 @@ export function buildRunEvent(result: RunEventInput, context: RunEventContext): 
         scope,
         ...(hashes ? { pages: hashes } : {}),
         ...(optIn ? { optIn } : {}),
+        // Omitted when empty, so most runs still reach servers that predate the field.
+        ...(unchecked.length ? { unchecked } : {}),
       },
       counts: { total: result.findings.length, byTier, bySc },
       findings: findings.slice(0, maxFindings),

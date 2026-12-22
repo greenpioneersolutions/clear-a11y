@@ -74,7 +74,12 @@ const VISUAL_CHECKS = [
 
 /** Per-engine options where `0` switches a check off, by config section. */
 const ZERO_DISABLES = {
-  visual: ['maxContrastCandidates', 'maxNonTextCandidates', 'maxHoverTriggers'],
+  visual: [
+    'maxContrastCandidates',
+    'maxNonTextCandidates',
+    'maxHoverTriggers',
+    'maxHoverFocusContrast',
+  ],
   at: ['probeButtons', 'probeForms', 'probeFields', 'transientMessages'],
   keyboard: [
     'focusVisibleMaxStops',
@@ -123,7 +128,8 @@ function appNarrowed(native: NarrowingConfig['native']): boolean {
  * URL and repo scans: an engine in `engines` (all but `pdf` are on by default), the
  * accessibility-tree engine's virtual screen reader, a `visual.*` check set to `false`, a
  * per-engine option that turns a check off with `0` (`visual.maxContrastCandidates`,
- * `visual.maxNonTextCandidates`, `visual.maxHoverTriggers`, `at.probeButtons`, `at.probeForms`,
+ * `visual.maxNonTextCandidates`, `visual.maxHoverTriggers`, `visual.maxHoverFocusContrast`,
+ * `at.probeButtons`, `at.probeForms`,
  * `at.probeFields`, `at.transientMessages`, `keyboard.focusVisibleMaxStops`,
  * `keyboard.focusVisibleMaxWidgets`, `keyboard.focusVisibleForcedColorsMaxStops`,
  * `keyboard.maxOverlayProbes`,
