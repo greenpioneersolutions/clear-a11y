@@ -128,7 +128,7 @@ Then:
 2. **Write the failing unit test**, then implement the pure check. Keep analysis in small pure functions (for example `isBackwardJump(prev, next)`) that run without a browser. Browser I/O lives in the engine, separate from the decision.
 3. **Write an integration test** (`test/**/*.integration.test.ts`) that runs the engine against both fixture pages: one finding on the barrier page, none on the `-ok` page.
 4. **Fill in the rule doc page**: what it catches, WCAG criterion, tier, who is affected, how to fix it, and examples.
-5. **Run the benchmark** (`pnpm nx run bench:run`) and paste the before and after precision and recall into your PR. Don't commit `bench-results/` or the README benchmark block; a separate refresh PR does that (see [Avoiding merge conflicts](#avoiding-merge-conflicts)). The PDF layer needs veraPDF and Java 11+; without them it is recorded as not measured (CI's `pdf` job measures it). The native layer runs from committed recordings and needs no device.
+5. **Run the benchmark** (`pnpm nx run bench:run`) and paste the before and after precision and recall into your PR. Don't commit `bench-results/` or the README benchmark block; a separate refresh PR does that (see [Avoiding merge conflicts](#avoiding-merge-conflicts)). The PDF layer needs veraPDF and Java 11+; without them it is recorded as not measured (CI measures it in benchmark shard 1, which installs both). The native layer runs from committed recordings and needs no device.
 
 If a check can't be made deterministic, say so on the issue and propose it for the AI layer instead of shipping a flaky heuristic. When in doubt, use `needs-review` rather than `violation`.
 

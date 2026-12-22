@@ -246,7 +246,7 @@ export function pdfBenchmarkToMarkdown(r: PdfBenchmarkResult): string {
     return [
       '## PDF layer (veraPDF)',
       '',
-      `Not measured on this machine: ${r.skipped}. The PDF layer needs veraPDF; CI measures it in the PDF job.`,
+      `Not measured on this machine: ${r.skipped}. The PDF layer needs veraPDF; CI measures it in benchmark shard 1.`,
       '',
     ].join('\n');
   const lines: string[] = [
