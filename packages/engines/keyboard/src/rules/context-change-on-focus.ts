@@ -291,6 +291,8 @@ export interface PressWindow {
   pressAt: number;
   /** The press changed the address through the history API (`isRouteChange`). */
   routeChanged?: boolean;
+  /** The element was a hidden 1-pixel sentinel (focus traps that forward focus). */
+  tiny?: boolean;
   /** What the press changed on screen, when it was measured. */
   view?: ViewChange;
 }
@@ -333,6 +335,40 @@ export function lateCandidates(
       (e) => e.at >= press.pressAt - CLOCK_SLACK_MS && e.at <= press.pressAt + e.windowMs,
     );
     if (caused) add(press.trigger);
+  }
+  return out;
+}
+
+/** Longest handler source read for `handlerMovesFocus`. */
+export const MAX_FOCUS_HANDLER_SOURCE = 4000;
+
+/**
+ * Whether a `focus` or `focusin` handler's source moves focus somewhere: it calls `.focus(`.
+ * Such a handler may move focus on a timer, and only when the element still has focus then
+ * (`if (document.activeElement === size) quantity.focus()`), which the walk can miss: its own
+ * measurements blur the stop, and Tab moves on, before the timer fires. Pure; reads at most
+ * `MAX_FOCUS_HANDLER_SOURCE` characters.
+ */
+export function handlerMovesFocus(source: string): boolean {
+  return /\.focus\s*\(/.test(source.slice(0, MAX_FOCUS_HANDLER_SOURCE));
+}
+
+/**
+ * Elements the walk reached whose own `focus` or `focusin` handler moves focus (`movers`), in
+ * walk order, once each, leaving out those the walk already reported (`known`) and focus-trap
+ * sentinels (`tiny`), which forward focus on purpose. They are
+ * confirmed after the walk like late changes, because the confirmation keeps the element
+ * focused for the whole wait. Pure.
+ */
+export function focusHandlerCandidates(
+  presses: readonly PressWindow[],
+  movers: ReadonlySet<string>,
+  known: ReadonlySet<string> = new Set(),
+): string[] {
+  const out: string[] = [];
+  for (const { trigger, tiny } of presses) {
+    if (tiny || !movers.has(trigger) || known.has(trigger) || out.includes(trigger)) continue;
+    out.push(trigger);
   }
   return out;
 }

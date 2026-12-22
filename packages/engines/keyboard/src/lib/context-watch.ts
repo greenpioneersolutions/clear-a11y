@@ -1,6 +1,8 @@
-import type { Page, Snapshot } from '@clear-a11y/browser';
+import { getCdpSession, type Page, type Snapshot } from '@clear-a11y/browser';
 import {
+  handlerMovesFocus,
   isRouteChange,
+  MAX_FOCUS_HANDLER_SOURCE,
   measureViewChange,
   type FocusPressInput,
   type LateEvent,
@@ -535,6 +537,81 @@ const NAV_WAIT_MS = 300;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** Most `focus` and `focusin` handlers read by `readFocusMovers`. */
+const MAX_FOCUS_HANDLERS = 200;
+
+/** Called on a handler function (as `this`): its source text, or '' for a listener object. */
+const HANDLER_SOURCE = `function (max) {
+  try {
+    return Function.prototype.toString.call(this).slice(0, max);
+  } catch (e) {
+    return '';
+  }
+}`;
+
+/** Called on a listener's node (as `this`): its deep selector, or '' for the page itself. */
+const NODE_SELECTOR = `function () {
+  if (!(this instanceof Element) || this === document.body || this === document.documentElement)
+    return '';
+  const h = window.__clearA11y;
+  return h ? h.deepSelector(this) : '';
+}`;
+
+/**
+ * The elements with their own `focus` or `focusin` listener whose handler moves focus
+ * (`handlerMovesFocus`), by deep selector: the selectors the walk's presses use. Read once after
+ * the walk through the DevTools protocol (`DOMDebugger.getEventListeners` over the whole tree,
+ * shadow roots included), at most `MAX_FOCUS_HANDLERS` handlers. Listeners on `window`,
+ * `document`, `<html>` and `<body>` are left out: they react to focus anywhere.
+ */
+export async function readFocusMovers(page: Page): Promise<Set<string>> {
+  const out = new Set<string>();
+  const cdp = await getCdpSession(page);
+  const objectGroup = 'clear-a11y-focus-handlers';
+  try {
+    await cdp.send('DOM.getDocument', { depth: 0 });
+    const doc = await cdp.send('Runtime.evaluate', { expression: 'document', objectGroup });
+    if (!doc.result.objectId) return out;
+    const { listeners } = await cdp.send('DOMDebugger.getEventListeners', {
+      objectId: doc.result.objectId,
+      depth: -1,
+      pierce: true,
+    });
+    let read = 0;
+    for (const l of listeners) {
+      if (l.type !== 'focus' && l.type !== 'focusin') continue;
+      if (l.backendNodeId === undefined || !l.handler?.objectId) continue;
+      if (read >= MAX_FOCUS_HANDLERS) break;
+      read += 1;
+      const { result: src } = await cdp
+        .send('Runtime.callFunctionOn', {
+          objectId: l.handler.objectId,
+          functionDeclaration: HANDLER_SOURCE,
+          arguments: [{ value: MAX_FOCUS_HANDLER_SOURCE }],
+          returnByValue: true,
+        })
+        .catch(() => ({ result: { value: '' } }));
+      if (typeof src.value !== 'string' || !handlerMovesFocus(src.value)) continue;
+      const { object } = await cdp
+        .send('DOM.resolveNode', { backendNodeId: l.backendNodeId, objectGroup })
+        .catch(() => ({ object: undefined }));
+      if (!object?.objectId) continue;
+      const { result: sel } = await cdp
+        .send('Runtime.callFunctionOn', {
+          objectId: object.objectId,
+          functionDeclaration: NODE_SELECTOR,
+          returnByValue: true,
+        })
+        .catch(() => ({ result: { value: '' } }));
+      if (typeof sel.value === 'string' && sel.value) out.add(sel.value);
+    }
+    return out;
+  } finally {
+    await cdp.send('Runtime.releaseObjectGroup', { objectGroup }).catch(() => undefined);
+    await cdp.detach().catch(() => undefined);
+  }
+}
+
 /** Starts watching. Call after the page (and any state) is loaded, right before the walk. */
 export async function startContextWatch(page: Page): Promise<ContextWatch> {
   const startUrl = page.url();
@@ -632,6 +709,7 @@ export async function startContextWatch(page: Page): Promise<ContextWatch> {
           trigger: first.selector,
           pressAt: log.pressAt,
           ...(routeChanged ? { routeChanged: true } : {}),
+          ...(first.tiny ? { tiny: true } : {}),
           // What the route change did on screen goes to the confirmation (`detectSettledChange`).
           ...(routeChanged && press.view ? { view: press.view } : {}),
         });
