@@ -23,7 +23,7 @@ import {
   type Landmark,
   type VirtualReading,
 } from './spoken.js';
-import { inSequence, sequenceBroken } from './sequence.js';
+import { orderMeaning } from './order-meaning.js';
 import { readWithVirtualScreenReader } from './virtual-reader.js';
 
 /** Where findings from the virtual screen reader come from, in `evidence.data.source`. */
@@ -83,9 +83,13 @@ export function virtualFindings(
       // Each item's box in reading order, for the numbers the report draws on the crop.
       ...(itemBoxes ? { itemBoxes } : {}),
     };
+    // Whether the order can change the meaning decides the tier and the question (1.3.2).
+    const meaning = orderMeaning(c);
+    // Controls on their own (buttons, links, fields with their labels) say what they are
+    // wherever they are read: their order is a focus order question (2.4.3, engine-keyboard).
+    if (meaning.kind === 'controls') continue;
     // Numbered items shown in sequence and read out of it: the change of meaning is not in doubt.
-    const said = spoken.map(spokenText);
-    if (sequenceBroken(said) && inSequence(shown.map(spokenText))) {
+    if (meaning.kind === 'numbered') {
       add(
         atFinding(ctx, readingOrderRule, {
           selector: c.container,
@@ -94,19 +98,44 @@ export function virtualFindings(
           message: `The page shows these numbered items in order (${list(shown)}), but a screen reader reads them as ${list(spoken)} (${c.kind}). A blind user hears the steps out of sequence.`,
           evidence: {
             announcement: spoken.join(' / '),
-            data: { ...data, sequence: 'numbers read out of order' },
+            data: { ...data, meaning: meaning.kind, sequence: 'numbers read out of order' },
           },
         }),
       );
       continue;
     }
+    const order = `A screen reader reads these items as ${list(spoken)}, but the page shows them as ${list(shown)} (${c.kind}).`;
+    const asked =
+      meaning.kind === 'continuation'
+        ? {
+            confidence: 0.7,
+            message: `${order} On screen ${quote(meaning.from, 50)} runs on into ${quote(meaning.to, 50)}, but a screen reader reads them apart, so a blind user hears the sentence broken up.`,
+            question: `On screen ${quote(meaning.from, 50)} runs on into ${quote(meaning.to, 50)}, and a screen reader reads them apart. Does reading these items in the order ${list(spoken, 3)} change their meaning?`,
+            extra: { from: meaning.from, to: meaning.to },
+          }
+        : meaning.kind === 'text-among-fields'
+          ? {
+              confidence: 0.65,
+              message: `${order} The text ${quote(meaning.text, 50)} is read next to a different form field than the one it is shown with, so a blind user may take it as being about the wrong field.`,
+              question: `The text ${quote(meaning.text, 50)} is shown among form fields in a different place than a screen reader reads it. Does reading it in the order ${list(spoken, 3)} change which field it seems to be about?`,
+              extra: { text: meaning.text },
+            }
+          : {
+              confidence: 0.6,
+              message: `${order} A blind user hears them in a different order than everyone else sees them.`,
+              question: `Does reading these items in the order ${list(spoken, 3)} change their meaning compared with the order on screen?`,
+              extra: {},
+            };
     add(
       atFinding(ctx, readingOrderRule, {
         selector: c.container,
-        confidence: 0.6,
-        message: `A screen reader reads these items as ${list(spoken)}, but the page shows them as ${list(shown)} (${c.kind}). A blind user hears them in a different order than everyone else sees them.`,
-        question: `Does reading these items in the order ${list(spoken, 3)} change their meaning compared with the order on screen?`,
-        evidence: { announcement: spoken.join(' / '), data },
+        confidence: asked.confidence,
+        message: asked.message,
+        question: asked.question,
+        evidence: {
+          announcement: spoken.join(' / '),
+          data: { ...data, meaning: meaning.kind, ...asked.extra },
+        },
       }),
     );
   }
