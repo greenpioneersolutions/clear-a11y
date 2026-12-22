@@ -69,6 +69,8 @@ const mapped = await mapFindingsToSource(runtimeFindings, './my-app', {
 
 Strategies: the `data-clear-a11y-src="src/Card.tsx:12"` attribute convention (also `data-source-file`/`data-source-line` and react-dev-inspector's attributes), React dev-build debug info, then a literal search for unique ids, test ids, classes and text with a confidence score. `source` is only set at confidence 0.8 or higher; we never guess. Story findings without a match fall back to the story's own file and export line.
 
+`linkHandlerSources(findings)` runs after the mapping on a repo scan's static and runtime findings together. A runtime 3.2.1 or 3.2.2 finding (`keyboard/context-change-on-focus`, `states/context-change-on-input`) on the same element as `repo/context-change/on-focus` or `on-input` takes the handler's file and line as its `source`, and the repo finding is folded into it. See [Repo scanning](../../docs/repo-scanning.md#changes-of-context-the-handler-line).
+
 ## API
 
 | Export                                                        | Purpose                                                                           |
@@ -80,6 +82,7 @@ Strategies: the `data-clear-a11y-src="src/Card.tsx:12"` attribute convention (al
 | `lintSvelteSource()`, `loadSvelteCompiler()`                  | Svelte compiler warnings for one `.svelte` file; load the optional peer `svelte`. |
 | `toFindings()` / `RULE_MAP`                                   | Normalization and the WCAG/tier map.                                              |
 | `mapFindingsToSource()`                                       | Runtime → source mapping.                                                         |
+| `linkHandlerSources()`, `matchHandler()`                      | Runtime 3.2.1/3.2.2 findings → the handler line the repo rules found.             |
 | `sourceAttributesProbe`, `reactDebugSourceProbe`              | Page-side helpers for Playwright's `evaluate`.                                    |
 | `chooseRuntime(detection, config)`                            | Which runtime layer applies (Storybook URL, built Storybook, dev server, none).   |
 | `parseStoryIndex()`, `selectStories()`, `storyIframeUrl()`    | Storybook `index.json` (v3 to v5), filtering and caps, preview iframe URLs.       |

@@ -34,6 +34,23 @@ describe('memberPath', () => {
 });
 
 describe('handlerActions', () => {
+  it('records the line of the code and whether it was in a followed function', () => {
+    const program = parse(
+      'function go(v) {\n  router.push(v);\n}\nconst a = (e) => go(e.target.value);\nconst b = () => window.open("/x");\n',
+    );
+    const init = (name: string) =>
+      (program.body as AstNode[]).find(
+        (s) => s.type === 'VariableDeclaration' && s.declarations[0].id.name === name,
+      )?.declarations[0].init as AstNode;
+    const index = indexFunctions(program);
+    expect(handlerActions(init('a'), index)).toEqual([
+      { kind: 'navigation', code: 'router.push()', line: 2, followed: true },
+    ]);
+    expect(handlerActions(init('b'), index)).toEqual([
+      { kind: 'new-window', code: 'window.open()', line: 5, followed: false },
+    ]);
+  });
+
   it.each([
     ['(e) => router.push(`/shop/${e.target.value}`)', 'navigation', 'router.push()'],
     ['(e) => navigate(e.target.value)', 'navigation', 'navigate()'],

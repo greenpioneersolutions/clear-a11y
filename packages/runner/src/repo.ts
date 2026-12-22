@@ -26,6 +26,7 @@ import {
   assertLocalStorybookUrl,
   chooseRuntime,
   fetchStoryIndex,
+  linkHandlerSources,
   mapFindingsToSource,
   planDevServer,
   reactDebugSourceProbe,
@@ -476,9 +477,10 @@ export async function scanRepo(options: RepoScanOptions): Promise<FullRepoScanRe
     : undefined;
   for (const n of pdf?.notices ?? []) log.warn(n);
   out.pages.push(...(pdf?.pages ?? []));
+  // A runtime 3.2.1/3.2.2 finding and the repo rule's handler on the same element become one
+  // finding with the handler line as its source (#397).
   const findings = finalizeFindings([
-    ...staticScan.result.findings,
-    ...runtimeFindings,
+    ...linkHandlerSources([...staticScan.result.findings, ...runtimeFindings]),
     ...(pdf?.findings ?? []),
   ]);
   const target = repoTarget(root);

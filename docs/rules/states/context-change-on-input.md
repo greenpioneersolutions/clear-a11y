@@ -62,6 +62,8 @@ It never presses a submit button. The [route guard](../../../packages/engines/st
 
 Changes made only to the URL fragment (`#section`) and content that changes in place (a filtered list, a revealed hint) are not reported. A hint that appears below a field when it gets focus, even a moment later, is a change of content, not of context: focus stays in the field.
 
+**Repo scans: the handler's line.** When a repo scan boots the app or scans its Storybook, and the repo rule [`repo/context-change/on-input`](../repo/context-change.md) found the change handler of the same control in source, this finding's `source` is the line of the code that changes the context (for example the `router.push()` call in the function `onChange` names), not just the control's. The repo question is folded into this finding (`evidence.data.alsoReportedBy`, `evidence.data.handler`), and the tier stays this rule's. See [Repo scanning](../../repo-scanning.md#changes-of-context-the-handler-line).
+
 ## How to fix
 
 Start the change of context with an explicit button, or tell people before the control what will happen.

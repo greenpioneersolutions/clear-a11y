@@ -56,6 +56,8 @@ Navigation and new windows are certain changes of context, so they are `violatio
 
 Most of the page replaced is `needs-review`, never more. The Understanding document counts "significantly re-arranging the page" as a change of context, but whether a swap is that or content that belongs with the element (a tab panel without `aria-controls`, a list that redraws as focus scrolls it) is a judgment, so a person answers the question. A list that only shows the rows near focus (a virtualized list) can raise it too.
 
+**Repo scans: the handler's line.** When a repo scan boots the app or scans its Storybook, and the repo rule [`repo/context-change/on-focus`](../repo/context-change.md) found the focus handler of the same element in source, this finding's `source` is the line of the code that changes the context (for example the `window.open()` call), not just the element's. The repo finding is folded into this one (`evidence.data.alsoReportedBy`, `evidence.data.handler`), and the tier stays this rule's. See [Repo scanning](../../repo-scanning.md#changes-of-context-the-handler-line).
+
 ## How to fix
 
 Change context only when the user activates a control or submits a form. Show help inline instead of opening a window or dialog on focus, and never move focus away from a `focus` handler.

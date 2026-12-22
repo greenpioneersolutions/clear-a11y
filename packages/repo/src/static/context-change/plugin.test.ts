@@ -141,7 +141,7 @@ describe('context-change plugin', () => {
       wcag: ['3.2.2'],
       tier: 'needs-review',
       source: { file: 'src/Jump.tsx', line: 3, component: 'Jump' },
-      evidence: { data: { change: 'navigation', code: 'router.push()' } },
+      evidence: { data: { change: 'navigation', code: 'router.push()', handlerLine: 3 } },
     });
     expect(f?.fix).toContain('Move router.push() out of the change handler');
     expect(f?.question).toMatch(/\?$/);
@@ -155,6 +155,37 @@ describe('context-change plugin', () => {
     expect(contextChangeParts('nothing')).toEqual({});
     const start = Date.now();
     contextChangeParts(`Change: navigation, \`${'a'.repeat(100_000)}`);
+    contextChangeParts(`Change: navigation, \`go()\` at ${'a'.repeat(100_000)}`);
+    contextChangeParts(`Change: navigation, \`go()\` at line ${'1'.repeat(100_000)}`);
+    contextChangeParts('Change: submit, `f.submit()` at '.repeat(20_000));
     expect(Date.now() - start).toBeLessThan(500);
+  });
+
+  it("names the handler's line, also in a followed function, and reads it back", () => {
+    const code = [
+      'export function Jump({ router }) {',
+      '  function go(e) {',
+      '    router.push(e.target.value);',
+      '  }',
+      '  return <select aria-label="Go to" onChange={go}><option>A</option></select>;',
+      '}',
+    ].join('\n');
+    const [m] = lint(code, 'src/Jump.tsx');
+    expect(m?.message).toBe(
+      'Changing this select runs onChange code that loads another page. Change: navigation, `router.push()` at line 3.',
+    );
+    expect(contextChangeParts(m?.message ?? '')).toEqual({
+      kind: 'navigation',
+      code: 'router.push()',
+      handlerLine: 3,
+    });
+    expect(
+      contextChangeParts('Change: new-window, `window.open()` at src/app/a.component.ts:21.'),
+    ).toEqual({
+      kind: 'new-window',
+      code: 'window.open()',
+      handlerFile: 'src/app/a.component.ts',
+      handlerLine: 21,
+    });
   });
 });

@@ -12,6 +12,16 @@ export interface ContextChangeAction {
   kind: ContextChangeKind;
   /** The call or assignment as written, shortened: "router.push()", "window.location.href =". */
   code: string;
+  /**
+   * 1-based line of the call or assignment in the parsed source, when the parser gave locations.
+   * Lets a runtime finding on the same element point at the handler line (#397).
+   */
+  line?: number;
+  /**
+   * True when the action is in a named function the handler calls or names (`onChange={go}`),
+   * false when it is in the handler code bound on the element itself.
+   */
+  followed?: boolean;
 }
 
 /** Functions of one file by name: declarations, `const f = () => …`, object and class methods. */
@@ -225,21 +235,30 @@ function localTargets(node: AstNode, index: FunctionIndex): readonly AstNode[] {
  * local functions it calls or names, up to three functions deep. `handler` is what the template
  * binds: a function, a name (`onChange={go}`, `@change="go"`), a call (`go($event)`) or a
  * statement list. A handler passed in from outside (`props.onChange`) can't be read and gives
- * nothing. The first action of each kind is kept, in source order.
+ * nothing. The first action of each kind is kept, in source order, with its line and whether it
+ * was found in a followed function.
  */
 export function handlerActions(handler: AstNode, index: FunctionIndex): ContextChangeAction[] {
   const found = new Map<ContextChangeKind, ContextChangeAction>();
   const followed = new Set<AstNode>();
   let budget = MAX_NODES;
+  const keep = (action: ContextChangeAction | undefined, node: AstNode, depth: number) => {
+    if (!action || found.has(action.kind)) return;
+    const line = (node.loc as { start?: { line?: unknown } } | undefined)?.start?.line;
+    found.set(action.kind, {
+      ...action,
+      ...(typeof line === 'number' && line > 0 ? { line } : {}),
+      followed: depth > 0,
+    });
+  };
   const walk = (node: AstNode, depth: number) => {
     if (--budget < 0) return;
     if (node.type === 'CallExpression') {
       const action = callAction(node);
-      if (action && !found.has(action.kind)) found.set(action.kind, action);
+      keep(action, node, depth);
       if (!action) follow(node.callee as AstNode, depth);
     } else if (node.type === 'AssignmentExpression') {
-      const action = assignAction(node);
-      if (action && !found.has(action.kind)) found.set(action.kind, action);
+      keep(assignAction(node), node, depth);
     }
     eachChild(node, (c) => walk(c, depth));
   };
