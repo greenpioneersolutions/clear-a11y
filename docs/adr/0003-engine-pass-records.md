@@ -144,7 +144,7 @@ One consequence to accept with it: the runner folds its own 320 px Tab-walk loss
 
 ## Amendment 6 (2026-12-22, #206): the runner operates heading and landmark navigation with the virtual screen reader
 
-- Status: Proposed (the maintainer must accept it before the PR merges)
+- Status: Accepted (2026-12-22, accepted by the maintainer)
 
 Amendments 1 and 2 say landmarks and headings never produce a pass, because engine-keyboard doesn't operate them: it counts a heading after the start of the leading block as a way past it ([H69](https://www.w3.org/WAI/WCAG22/Techniques/html/H69)) and stays silent, wherever that heading is. Screen reader users do operate them: most go to headings first ([WebAIM Screen Reader User Survey #11](https://webaim.org/projects/screenreadersurvey11/)). engine-at has a model of a screen reader (Guidepup's Virtual Screen Reader); engines never import each other, so the runner joins the two in a step (`createBypassNavigationCheck` in `packages/runner`), on a fresh load of the default state at the first viewport:
 
