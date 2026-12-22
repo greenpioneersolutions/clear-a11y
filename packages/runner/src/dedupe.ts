@@ -49,6 +49,12 @@ export function finalizeFindings(findings: readonly Finding[]): Finding[] {
  *   engine-visual also measures line height and `normal` values, which axe can pass. axe's rule
  *   comes first so its finding id stays the same when both agree; the merged finding keeps the
  *   visual layer's measured values in `evidence.data`.
+ * - engine-visual's `visual/symbol-contrast` and axe-core's `static/color-contrast` question
+ *   ("Element content contains only non-text characters") are about the same symbol-only
+ *   element, such as an arrow link. When the symbol reaches 3:1 the visual pass settles the
+ *   question (ADR 0003); when it doesn't, the measured finding takes the question in, so the
+ *   reader gets one finding with the measurement instead of a second, open question (#188).
+ *   engine-visual comes first: a measured `needs-review` is kept over axe's `needs-review`.
  */
 export const OVERLAPPING_RULES: readonly (readonly string[])[] = [
   ['static/label-content-name-mismatch', 'at/label-in-name', 'voice/no-match'],
@@ -56,6 +62,7 @@ export const OVERLAPPING_RULES: readonly (readonly string[])[] = [
   ['static/link-in-text-block', 'visual/link-color-only'],
   ['visual/target-size', 'static/target-size'],
   ['static/avoid-inline-spacing', 'visual/text-spacing-inline-important'],
+  ['visual/symbol-contrast', 'static/color-contrast'],
 ];
 
 /**

@@ -1,0 +1,6 @@
+{
+  "page": "static/color-without-background-ok.html",
+  "title": "Opening hours: library notice (colors set in pairs)",
+  "correctPattern": true,
+  "issues": []
+}
