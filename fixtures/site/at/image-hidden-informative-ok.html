@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail Shop: visit us</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      img { max-width: 100%; height: auto; }
+      .brand { display: flex; align-items: center; gap: 0.5rem; font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Visit the shop</h1>
+      <!-- Correct pattern (1.1.1): informative images are exposed with alt text; a decorative
+           divider has alt="" and nothing else; a logo hidden with aria-hidden sits beside the
+           same words in text, so nothing is lost. -->
+      <div class="brand">
+        <img id="brand-logo" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80'%3E%3Crect width='160' height='80' fill='%23345'/%3E%3C/svg%3E" width="48" height="24" alt="Trail Shop" aria-hidden="true" />
+        <span>Trail Shop</span>
+      </div>
+      <img id="opening-hours" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80'%3E%3Crect width='160' height='80' fill='%23345'/%3E%3C/svg%3E" width="160" height="80" alt="Open Monday to Friday, 9am to 5pm" />
+      <img id="divider" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80'%3E%3Crect width='160' height='80' fill='%23345'/%3E%3C/svg%3E" width="160" height="16" alt="" />
+      <h2>Finding us</h2>
+      <img id="store-map" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80'%3E%3Crect width='160' height='80' fill='%23345'/%3E%3C/svg%3E" width="160" height="80" alt="The shop front, next to the station entrance" />
+    </main>
+  </body>
+</html>

@@ -82,6 +82,9 @@ export function parseCsv(text: string): string[][] {
   return rows.filter((r) => r.length > 1 || r[0] !== '');
 }
 
+/** Distinct values in first-seen order, one per line. */
+const distinct = (values: readonly string[]) => [...new Set(values)].join('\n');
+
 const where = (f: Finding) => (f.page.url.startsWith('repo:') ? f.page.url.slice(5) : f.page.url);
 
 /**
@@ -142,9 +145,10 @@ export class CsvTracker implements TrackerAdapter {
       tier: ticket.tier,
       rule: ticket.ruleId,
       wcag: f.wcag.join(' '),
-      page: where(f),
-      state: f.page.state,
-      viewport: f.page.viewport,
+      // Grouped tickets (by instance) can span pages, states and viewports: list each once.
+      page: distinct(ticket.findings.map(where)),
+      state: distinct(ticket.findings.map((x) => x.page.state)),
+      viewport: distinct(ticket.findings.map((x) => x.page.viewport)),
       element: ticket.findings.map((x) => x.target.selector).join('\n'),
       source: f.source ? `${f.source.file}:${f.source.line}` : '',
       findings: ticket.findings.map((x) => x.id).join(' '),

@@ -1,0 +1,23 @@
+{
+  "page": "at/layout-table-reading-order.html",
+  "title": "Village news laid out in a table",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/layout-table-reading-order#1",
+      "wcag": ["1.3.2"],
+      "selector": "#news-layout",
+      "layer": "at",
+      "description": "The fete story runs down the left column of a layout table, so a screen reader reads \"Parking\" in the middle of its sentence (F49).",
+      "ruleId": "at/layout-table-reading-order"
+    },
+    {
+      "id": "at/layout-table-reading-order#2",
+      "wcag": ["1.3.2"],
+      "selector": "#tea-steps",
+      "layer": "at",
+      "description": "Numbered steps run down the columns of a layout table, so a screen reader reads them 1, 4, 2, 5, 3, 6 (F49).",
+      "ruleId": "at/layout-table-reading-order"
+    }
+  ]
+}

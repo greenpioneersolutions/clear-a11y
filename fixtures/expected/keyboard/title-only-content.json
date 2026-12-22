@@ -1,0 +1,23 @@
+{
+  "page": "keyboard/title-only-content.html",
+  "title": "Your parking permit: details kept in title tooltips",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/title-only-content#1",
+      "wcag": ["2.1.1"],
+      "selector": "#fee-note",
+      "layer": "keyboard",
+      "description": "That the fee is waived for Blue Badge holders is only in the title of a span the keyboard can't reach, so keyboard users who can see the screen never see it.",
+      "ruleId": "keyboard/title-only-content"
+    },
+    {
+      "id": "keyboard/title-only-content#2",
+      "wcag": ["2.1.1"],
+      "selector": "#zone-badge",
+      "layer": "keyboard",
+      "description": "Which streets zone C covers is only in the badge's title tooltip, which keyboard focus can't show.",
+      "ruleId": "keyboard/title-only-content"
+    }
+  ]
+}

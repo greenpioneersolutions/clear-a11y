@@ -1,0 +1,5 @@
+## 2026-10-31: Contrast candidates now include text axe gives up on
+
+- **Decision:** Besides background images/gradients and painted layers between text and its background, engine-visual measures text that another element covers in part (`obscured`: an `elementFromPoint` sample on the text's line boxes hits an element that is not the text's own element, a descendant or an ancestor) and text whose box is drawn over other content (`overlap`: `elementsFromPoint` at five points of the box finds a non-ancestor, non-descendant below it, e.g. an absolutely positioned tooltip). Only the visible glyphs are measured (covered glyphs produce no screenshot difference).
+- **Why:** These are axe's "partially overlaps other elements" and "overlapped by another element" incomplete cases, which made up five of the six benchmark noise items (tooltip states). The measurement is the same real-pixel method, so a failure there is a real 1.4.3 failure.
+- **Alternatives:** Asking the runner to pass axe's incomplete selectors to engine-visual (cross-engine coupling inside an engine run).

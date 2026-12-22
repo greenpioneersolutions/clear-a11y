@@ -1,0 +1,15 @@
+{
+  "page": "visual/non-text-contrast-radio.html",
+  "title": "Checkout: faint custom radio buttons",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/non-text-contrast-radio#1",
+      "wcag": ["1.4.11"],
+      "selector": "#delivery-standard | #delivery-express",
+      "layer": "visual",
+      "description": "The custom radio buttons have a #d0d0d0 ring on white (about 1.5:1) and a white fill, so they are not visible enough.",
+      "ruleId": "visual/non-text-contrast"
+    }
+  ]
+}

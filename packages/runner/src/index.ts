@@ -16,7 +16,14 @@ export {
   type EngineRegistration,
   type EngineShared,
 } from './engines.js';
-export { exploreStates, noStates, type DiscoveredState, type StateDiscoverer } from './states.js';
+export {
+  createStateExplorer,
+  exploreStates,
+  noStates,
+  type DiscoveredState,
+  type StateDiscoverer,
+  type StateExplorerOptions,
+} from './states.js';
 export {
   dropStateDuplicates,
   finalizeFindings,
@@ -24,6 +31,32 @@ export {
   OVERLAPPING_RULES,
 } from './dedupe.js';
 export { allRules } from './rules.js';
+export {
+  collapseTitleQuestions,
+  duplicateTitleGroups,
+  normalizeTitle,
+  pageKey,
+  pageTitleDuplicateRule,
+  pageTitleRouteUnchangedRule,
+  RUNNER_ENGINE,
+  shortPath,
+  siteTitlePass,
+  type PageTitleView,
+} from './page-titles.js';
+export {
+  incomingLinkTexts,
+  incomingLinkTitlePass,
+  pageTitleUnlikeLinksRule,
+  type IncomingLink,
+  type PageLinksView,
+} from './incoming-link-titles.js';
+export {
+  blockRepetition,
+  repeatedBlockPass,
+  type BlockRepetition,
+  type PageControlNames,
+} from './repeated-blocks.js';
+export { staleTitleFindings, titleChecksSelected, titleViewsOfSteps } from './title-steps.js';
 export { readConfigFile } from './config-file.js';
 export { scanRepo, waitForStory, REPO_RUNTIME_ENGINE } from './repo.js';
 export type { RepoScanOptions, RepoRuntimeSummary, FullRepoScanResult } from './repo.js';
@@ -52,5 +85,42 @@ export {
   type CoverageResult,
 } from './coverage.js';
 export { discoverPages, type DiscoverDeps, type DiscoveredPages } from './discover.js';
+export {
+  sampleSite,
+  type SampleSiteDeps,
+  type SampleSiteOptions,
+  type SiteSample,
+} from './sample.js';
 export * from './app/index.js';
 export { checkCli, CLI_TOOLS, type CliCheckResult, type CliTool } from '@clear-a11y/ai';
+export {
+  compareWalks,
+  createZoomWalkCheck,
+  foldTabWalkLosses,
+  lossFinding,
+  lossMessage,
+  lossQuestion,
+  lossTier,
+  nameKey,
+  pickToggles,
+  reflowTabStopLostRule,
+  stopSight,
+  tabWalkZoomRules,
+  textResizeTabStopLostRule,
+  toPathStop,
+  zoomWalkBudgetMs,
+  zoomWalkCheckEnabled,
+  zoomWalkOptions,
+  DEFAULT_ZOOM_WALK_MAX_STOPS,
+  REFLOW_LAYOUT,
+  type ComparedStop,
+  type StopSight,
+  type TabStopLoss,
+  type ToggleFact,
+  type WalkComparison,
+  type WalkView,
+  type ZoomMode,
+  type ZoomWalkDeps,
+  type ZoomWalkOptions,
+} from './tab-walk-zoom.js';
+export { textFollowsSetting, withDefaultTextSize, zoomWalkPageDeps } from './tab-walk-zoom-page.js';

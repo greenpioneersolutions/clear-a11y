@@ -1,0 +1,23 @@
+{
+  "page": "visual/text-resize-clipped-narrow.html",
+  "title": "Services: strip that holds two rows only",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/text-resize-clipped-narrow#1",
+      "wcag": ["1.4.4"],
+      "selector": "#services",
+      "layer": "visual",
+      "description": "The services strip holds two rows and hides the rest. At 200% zoom of a 1024 px window the services need three rows, and the last row is cut off.",
+      "ruleId": "visual/text-resize-clipped"
+    },
+    {
+      "id": "visual/text-resize-clipped-narrow#2",
+      "wcag": ["1.4.10"],
+      "selector": "#services",
+      "layer": "visual",
+      "description": "At 320 CSS px wide the services need four rows and the strip shows two, so the rest is cut off (the same box as the 1.4.4 issue).",
+      "ruleId": "visual/reflow-clipped"
+    }
+  ]
+}

@@ -1,5 +1,6 @@
 export type {
   ArtifactSink,
+  DocumentResponse,
   Engine,
   Logger,
   PageContext,
@@ -17,11 +18,55 @@ export {
   VIEWPORTS,
 } from './session.js';
 export type { BrowserSession, LaunchOptions, OpenedPage } from './session.js';
+export {
+  documentResponseFrom,
+  documentResponseOf,
+  recordDocumentResponse,
+  trackDocumentResponses,
+} from './document-response.js';
 export { installHelpers, ensureHelpers, selectorFor } from './helpers.js';
+export {
+  clipPathHidesAll,
+  clipRectHidesAll,
+  isHiddenPiece,
+  isIconFont,
+  isIconPiece,
+  primaryFontFamily,
+  renderedLabelText,
+  stripTrailingHint,
+  suggestName,
+} from './label-text.js';
+export type { ClipBox, LabelPiece } from './label-text.js';
+export {
+  hasUnspacedScript,
+  labelWords,
+  matchLabel,
+  nameHasLabel,
+  normalizeLabelText,
+  stripTrailingShortcut,
+} from './label-words.js';
+export type { LabelMatch } from './label-words.js';
 export { installAtRecorder } from './recorder.js';
+export {
+  cssHoverTargets,
+  findHoverTriggers,
+  HOVER_TRIGGER_SOURCES,
+  parseHoverSelector,
+  readRevealRules,
+  resolveHoverTriggers,
+  splitSelectorList,
+} from './hover-triggers.js';
+export type {
+  CssHoverTarget,
+  HoverTrigger,
+  HoverTriggerEvent,
+  HoverTriggerOptions,
+  HoverTriggerSource,
+} from './hover-triggers.js';
 export type {
   Announcement,
   AtRecorder,
+  AtRecorderMarkOptions,
   ChangedElement,
   FocusInfo,
   FocusKind,
@@ -31,8 +76,8 @@ export type {
 } from './recorder.js';
 export { consoleLogger, silentLogger } from './logger.js';
 export { fileArtifactSink, memoryArtifactSink, nullArtifactSink } from './artifacts.js';
-export { captureElement, padRect } from './screenshot.js';
-export { startStaticServer, resolveInside } from './server.js';
+export { captureElement, captureElementPng, padRect, toPlaywrightSelector } from './screenshot.js';
+export { startStaticServer, resolveInside, parseHeaderFile } from './server.js';
 export type { StaticServer } from './server.js';
 export type { Page, BrowserContext, CDPSession, Locator, ElementHandle } from 'playwright';
 export {

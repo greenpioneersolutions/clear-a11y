@@ -1,0 +1,39 @@
+{
+  "page": "states/selected-color-only.html",
+  "title": "Your orders: the current page, selected tab and pressed button shown only by colour",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/selected-color-only#1",
+      "wcag": ["1.4.1"],
+      "selector": "#nav-orders",
+      "layer": "states",
+      "description": "The current page in the main menu (aria-current=\"page\") differs from the other menu links only by its blue text, under 3:1 in lightness. No underline, weight or border marks it.",
+      "ruleId": "states/selected-color-only"
+    },
+    {
+      "id": "states/selected-color-only#2",
+      "wcag": ["1.4.1"],
+      "selector": "#tab-open",
+      "layer": "states",
+      "description": "The selected tab (aria-selected=\"true\") differs from the other tabs only by its blue text.",
+      "ruleId": "states/selected-color-only"
+    },
+    {
+      "id": "states/selected-color-only#3",
+      "wcag": ["1.4.1"],
+      "selector": "#view-list",
+      "layer": "states",
+      "description": "The pressed \"List\" button (aria-pressed=\"true\") differs from the other view buttons only by a pale blue background.",
+      "ruleId": "states/selected-color-only"
+    },
+    {
+      "id": "states/selected-color-only#4",
+      "wcag": ["1.4.1"],
+      "selector": "#page-2",
+      "layer": "states",
+      "description": "The current page number is marked only with the class \"active\" and blue text: nothing else shows it, and screen readers aren't told either.",
+      "ruleId": "states/selected-color-only"
+    }
+  ]
+}

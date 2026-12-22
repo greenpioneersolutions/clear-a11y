@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Offers: a faint arrow link</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; }
+      .next { display: inline-block; min-width: 44px; min-height: 44px; font-size: 24px; line-height: 44px; text-align: center; text-decoration: none; }
+      /* Seeded barrier (SC 1.4.11): the arrow is the link's only visible content, and its light
+         gray reaches about 1.7:1 on white. Characters used as symbols are non-text content
+         (Understanding 1.4.11, "symbolic or graphical text characters"), so it needs 3:1. */
+      #next-offers { color: #c4c4c4; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Offers</h1>
+      <p>Tents and sleeping bags are 20 percent off until Sunday.</p>
+      <p><a class="next" id="next-offers" href="#more" aria-label="Next: more offers">→</a></p>
+      <h2 id="more">More offers</h2>
+      <p>Free delivery on orders over 50 euros.</p>
+    </main>
+  </body>
+</html>

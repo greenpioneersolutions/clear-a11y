@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Registrieren: Pflichtfelder rot und in Worten markiert</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      .field { display: flex; flex-direction: column; max-width: 100%; width: 22rem; margin-bottom: 16px; }
+      .field label { color: #1a1a1a; }
+      .field label.needed { color: #b3261e; }
+      input { box-sizing: border-box; max-width: 100%; border: 2px solid #5e5c64; padding: 4px; font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Konto anlegen</h1>
+      <!-- Correct pattern (1.4.1, G14 and H90, #200): the labels of the required fields are still
+           red, but each also says "(Pflichtfeld)" in text, and the fields have the required
+           attribute. The colour is an extra cue. The engine reads the German word because the
+           page says lang="de". -->
+      <form id="konto" action="#">
+        <div class="field">
+          <label class="needed" for="konto-name">Vollständiger Name (Pflichtfeld)</label>
+          <input id="konto-name" type="text" autocomplete="name" required />
+        </div>
+        <div class="field">
+          <label class="needed" for="konto-email">E-Mail-Adresse (Pflichtfeld)</label>
+          <input id="konto-email" type="email" autocomplete="email" required />
+        </div>
+        <div class="field">
+          <label for="konto-phone">Telefonnummer</label>
+          <input id="konto-phone" type="tel" autocomplete="tel" />
+        </div>
+        <div class="field">
+          <label for="konto-company">Firma</label>
+          <input id="konto-company" type="text" autocomplete="organization" />
+        </div>
+        <button type="submit">Konto anlegen</button>
+      </form>
+    </main>
+  </body>
+</html>

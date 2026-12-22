@@ -1,0 +1,15 @@
+{
+  "page": "at/name-not-updated.html",
+  "title": "Podcast player: a play button whose name never changes",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/name-not-updated#1",
+      "wcag": ["4.1.2"],
+      "selector": "#play-button",
+      "layer": "at",
+      "description": "Pressing the button swaps the play icon for a pause icon, and back, but its accessible name stays Play episode, so a screen reader says Play episode while the episode is playing (F20).",
+      "ruleId": "at/name-not-updated"
+    }
+  ]
+}

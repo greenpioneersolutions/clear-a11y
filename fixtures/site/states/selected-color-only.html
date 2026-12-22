@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your orders: the current page, selected tab and pressed button shown only by colour</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .site-nav ul, .pager { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; margin: 0 0 16px; }
+      .site-nav a { color: #1a1a1a; }
+      .site-nav a[aria-current='page'] { color: #0054a6; }
+      .pager a { display: inline-block; min-width: 24px; min-height: 24px; padding: 4px 8px; color: #1a1a1a; }
+      .pager a.active { color: #0054a6; }
+      [role='tablist'] { display: flex; gap: 4px; margin-bottom: 8px; }
+      [role='tab'] { padding: 8px 16px; border: 1px solid #555; background: #fff; color: #1a1a1a; font: inherit; }
+      [role='tab'][aria-selected='true'] { color: #0054a6; }
+      .view { display: flex; gap: 4px; margin: 16px 0; }
+      .view button { padding: 8px 16px; border: 1px solid #555; background: #f3f4f6; color: #1a1a1a; font: inherit; }
+      .view button[aria-pressed='true'] { background: #dbeafe; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="/" id="nav-home">Home</a></li>
+          <li><a href="/orders" id="nav-orders" aria-current="page">Your orders</a></li>
+          <li><a href="/account" id="nav-account">Account</a></li>
+          <li><a href="/help" id="nav-help">Help</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Your orders</h1>
+      <!-- Seeded barrier (1.4.1): each selected or current item differs from the items next to it
+           only by its colour, under 3:1 in lightness, with no underline, border, weight or icon.
+           - the current page in the main menu: blue text (aria-current="page");
+           - the selected tab: blue text (aria-selected="true");
+           - the pressed "List" button: a pale blue background (aria-pressed="true");
+           - the current page number: blue text, marked only with the class "active" (no ARIA).
+           Expected findings: fixtures/expected/states/selected-color-only.json -->
+      <div role="tablist" aria-label="Orders">
+        <button role="tab" id="tab-open" aria-selected="true" aria-controls="panel-open" tabindex="0">Open</button>
+        <button role="tab" id="tab-delivered" aria-selected="false" aria-controls="panel-delivered" tabindex="-1">Delivered</button>
+        <button role="tab" id="tab-returned" aria-selected="false" aria-controls="panel-returned" tabindex="-1">Returned</button>
+      </div>
+      <div role="tabpanel" id="panel-open" aria-labelledby="tab-open" tabindex="0"><p>2 open orders.</p></div>
+      <div role="tabpanel" id="panel-delivered" aria-labelledby="tab-delivered" tabindex="0" hidden><p>14 delivered orders.</p></div>
+      <div role="tabpanel" id="panel-returned" aria-labelledby="tab-returned" tabindex="0" hidden><p>1 returned order.</p></div>
+      <div class="view" role="group" aria-label="Show orders as">
+        <button type="button" id="view-list" aria-pressed="true">List</button>
+        <button type="button" id="view-cards" aria-pressed="false">Cards</button>
+        <button type="button" id="view-table" aria-pressed="false">Table</button>
+      </div>
+      <nav aria-label="Pages of orders">
+        <ul class="pager">
+          <li><a href="?page=1" id="page-1">1</a></li>
+          <li><a href="?page=2" id="page-2" class="active">2</a></li>
+          <li><a href="?page=3" id="page-3">3</a></li>
+          <li><a href="?page=4" id="page-4">4</a></li>
+        </ul>
+      </nav>
+    </main>
+    <script>
+      const tabs = [...document.querySelectorAll('[role=tab]')];
+      function select(tab) {
+        for (const t of tabs) {
+          const selected = t === tab;
+          t.setAttribute('aria-selected', String(selected));
+          t.tabIndex = selected ? 0 : -1;
+          document.getElementById(t.getAttribute('aria-controls')).hidden = !selected;
+        }
+        tab.focus();
+      }
+      tabs.forEach((tab, i) => {
+        tab.addEventListener('click', () => select(tab));
+        tab.addEventListener('keydown', (event) => {
+          const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[event.key];
+          if (next === undefined) return;
+          event.preventDefault();
+          select(tabs[(next + tabs.length) % tabs.length]);
+        });
+      });
+      const views = [...document.querySelectorAll('.view button')];
+      views.forEach((b) =>
+        b.addEventListener('click', () => views.forEach((v) => v.setAttribute('aria-pressed', String(v === b)))),
+      );
+    </script>
+  </body>
+</html>

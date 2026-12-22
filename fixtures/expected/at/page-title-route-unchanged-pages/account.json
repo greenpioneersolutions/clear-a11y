@@ -1,0 +1,15 @@
+{
+  "page": "at/page-title-route-unchanged-pages/account.html",
+  "title": "Single-page app whose routes all keep the title \"Northwind Shop\" (first page of the set)",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/page-title-route-unchanged-pages/account#1",
+      "wcag": ["2.4.2"],
+      "selector": "title",
+      "layer": "at",
+      "description": "Moving between the account settings and order history routes changes the address and the heading without loading a new page, but the title stays \"Northwind Shop\". One router causes it on both pages, so it is one finding for the set, on its first page.",
+      "ruleId": "at/page-title-route-unchanged"
+    }
+  ]
+}

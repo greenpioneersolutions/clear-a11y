@@ -1,0 +1,6 @@
+{
+  "page": "states/context-change-on-input-custom-ok.html",
+  "title": "Store settings: custom controls that change content in place",
+  "correctPattern": true,
+  "issues": []
+}

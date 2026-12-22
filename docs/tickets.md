@@ -51,7 +51,8 @@ Each ticket has:
 - the **source file and line** (and component) for repo findings,
 - the **evidence**: the screenshot (attached in Jira and Azure DevOps; named in GitHub, whose API can't upload files), the keyboard focus path as a numbered list, the announcement, the HTML snippet, the accessibility-tree snippet and the measurements,
 - **how to fix it**: the finding's own fix, the rule's guidance with a code example, and links to the rule page and its correct-pattern fixture (the same guidance as `clear-a11y explain` and the MCP `fix_guidance` tool),
-- **how to verify**: the `clear-a11y retest <report.json>` command (with `--repo .` for repo reports), and a re-scan of just that rule.
+- **how to verify**: the `clear-a11y retest <report.json>` command (with `--repo .` for repo reports), and a re-scan of just that rule,
+- when a reviewer confirmed the finding in [guided review](review.md), a **Review** line that says so (see [verdicts from guided review](#verdicts-from-guided-review)).
 
 The title names the rule, the element and the page, for example `Focus indicator not visible: "Contact" on /checkout`.
 
@@ -59,9 +60,67 @@ Tickets never contain this machine's folders: the report path is written relativ
 
 ## Which findings get a ticket
 
-- **Tiers**: `violation` and `likely` by default. `needs-review` findings are questions for a person; add them with `--tier violation,likely,needs-review` if your team answers them in the tracker.
-- **Grouping**: one ticket per finding (`--group finding`, the default), or one per rule per page, state and viewport (`--group rule-page`). A grouped ticket lists up to 25 elements.
+- **Tiers**: `violation` and `likely` by default. `needs-review` findings are questions for a person; add them with `--tier violation,likely,needs-review` if your team answers them in the tracker. A `needs-review` finding a reviewer confirmed in guided review is filed either way: its question was answered.
+- **Review verdicts**: findings a reviewer marked not a problem in guided review are not filed. See [verdicts from guided review](#verdicts-from-guided-review).
+- **Grouping**: one ticket per finding (`--group finding`, the default), one per rule per page, state and viewport (`--group rule-page`), or one per problem repeated across pages and components (`--group instance`, see below). A rule-per-page ticket lists up to 25 elements.
+
+### One ticket for a problem repeated on many pages
+
+Real sites repeat the same broken component on many pages: the header, the footer, a card, a form field from a design system. With `--group instance` (`tickets.group: "instance"`), Clear A11Y files **one ticket per problem**, not one per page:
+
+```sh
+clear-a11y issues audit-1/report.json -c clear-a11y.json --group instance --tracker github --create
+```
+
+Two findings are the same problem when they have the same rule and the same target signature: the source location when the scan knows it, else the element's HTML structure with text and ids removed, else its selector. This is the same instance key that [guided review](review.md#the-same-problem-on-many-pages) uses to let you judge a repeated problem once. The key leans toward splitting: two different elements never share a ticket, even if that sometimes means two tickets for one component.
+
+An instance ticket has:
+
+- a title such as `Focus indicator not visible: "Search" in 23 places on 9 pages`,
+- the rule, WCAG criteria, highest tier and engine, and how the instances were matched (source location, HTML structure or selector),
+- the first instance in full, with its evidence (only its screenshot is attached: the others show the same problem),
+- **every instance**, one line each: page, state, viewport, element, tier and finding id (up to 100; the rest are counted),
+- how to fix it and how to verify the fix, as in any ticket.
+
+Its tracking key comes from the instance key, which leaves out the page, state, viewport and tier. So when the problem shows up on more pages in a later scan, the same ticket is found again: it is skipped, or rewritten with the longer list of instances with `--update`. A problem found on only one page gets a normal one-finding ticket with the same kind of key, so it is found again once it spreads.
+
+With `--close-resolved`, an instance ticket is closed only when every instance is fixed. If one page is fixed and another still has the problem, or another page wasn't scanned again (a diff's `unverified` findings, a retest's `element-removed` or `not-verifiable` items), the ticket stays open.
+
 - **Limit**: at most 50 new tickets per run (`--max`, `tickets.maxTickets`), so a wrong filter can't flood a tracker. The rest are listed as skipped.
+
+### Verdicts from guided review
+
+When someone has [reviewed the scan](review.md) with `clear-a11y review`, `issues` uses their verdicts:
+
+```sh
+clear-a11y review audit-1/report.json --out audit-1   # a tester agrees or disagrees with each finding
+clear-a11y issues audit-1/report.json -c clear-a11y.json --tracker jira --create
+```
+
+```text
+Review session 20261204-101500-1a2b3c4d: 3 finding(s) a reviewer marked not a problem are not filed; 12 filed finding(s) were confirmed by a reviewer.
+```
+
+| Verdict                       | What `issues` does                                                                                                                                                                                        |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Disagree** (`rejected`)     | Not filed, at any tier. With `--close-resolved`, an open ticket for it is closed with a comment that says a reviewer marked it not a problem. Without the flag, existing tickets are left alone.          |
+| **Agree** (`confirmed`)       | Filed as usual, with a line in the ticket: "Confirmed by a reviewer (guided review session …, 2026-12-04)". A confirmed `needs-review` finding is filed even when `needs-review` is not one of the tiers. |
+| **Skip**, or not reviewed yet | Nothing changes: the finding is filed or not by its tier, as without a review.                                                                                                                            |
+
+**Problems repeated on many pages.** When the reviewer judged a [repeated problem](review.md#the-same-problem-on-many-pages) once and applied the verdict to every instance, the ticket says so: "Confirmed by a reviewer for all 23 instances of this problem, in one decision, spot-checked on 2 other instances". An instance ticket (`--group instance`) whose instances were judged one by one says how many were confirmed ("Confirmed by a reviewer: 5 of 9 instances") and marks each confirmed instance in its list. Instances a reviewer rejected are left out of the ticket, and the ticket says how many. With `--close-resolved`, a grouped ticket (rule per page, or instance) is closed only when every finding of it that is still present was rejected; one that is not rejected keeps it open.
+
+**Issues the tester logged.** Issues a tester logged in guided review (**New issue**, rule `human/manual`) are filed with the findings, at tier `violation`, so the default tiers include them. Each ticket has the tester's description, the evidence captured when the issue was logged (the screenshot crop, the keyboard path and the accessibility tree; see [log an issue the scan missed](review.md#log-an-issue-the-scan-missed)) and a line: "Logged by a tester in guided review (session …, 2026-12-04): the automated scan did not report it." The ticket names the session, not the tester. A logged issue is tracked by its own key like any finding, so running `issues` again never files it twice. Logged issues are filed only from a session **of the same scan**: with `--review-session` pointing at a session of another scan, a note says how many were left out, and you file them with that scan's report. With `--close-resolved`, their tickets are never closed: nothing retests a logged issue.
+
+```text
+Review session 20261204-101500-1a2b3c4d: 3 finding(s) a reviewer marked not a problem are not filed; 12 filed finding(s) were confirmed by a reviewer. 2 issue(s) the tester logged are filed with the findings.
+```
+
+**Which session.** By default `issues` reads the most recently saved review session **of the same scan**: a session whose report finished at the same time and scanned the same targets as the input. It looks in `review/` next to the input file and in `.clear-a11y/review` (the review command's default folder). For a diff, that is a review of the diff's newer report. When several sessions reviewed the scan, it says which one it used.
+
+- `--review-session <path>` uses another session folder (or its `session.json`). A session of an earlier scan works too: its verdicts are used only for findings whose evidence has not changed since (the same check that [carries verdicts forward](review.md#answered-before-verdicts-carried-from-an-earlier-review)). A note says how many changed; they are filed by their tier, as without a review.
+- `--no-review-session` ignores review verdicts and logged issues.
+
+A verdict never changes a finding's tier or a retest status ([ADR 0019](adr/0019-human-verdict-layer.md)): it only decides whether the finding is filed and what the ticket says. Tickets name the session and the day, not the tester: the tester's name is left out of every ticket body (GitHub Issues, Jira Cloud, Azure DevOps and CSV), including the measurements of issues they logged, and tickets never include the tester's notes on verdicts. The tester's name stays on the [audit report](review.md#output), which is the tester's own record. Sessions are read from your own folders; nothing else leaves the machine.
 
 ### Only new findings
 
@@ -80,7 +139,7 @@ A diff files its `new` findings. A retest result files every current finding, or
 
 ## No duplicates
 
-Every ticket carries a **tracking key**: the finding id (a stable hash of the rule, selector, page, state and viewport), or for grouped tickets a hash of the rule, page, state and viewport.
+Every ticket carries a **tracking key**: the finding id (a stable hash of the rule, selector, page, state and viewport), for rule-per-page tickets a hash of the rule, page, state and viewport, and for instance tickets `i` followed by the instance key.
 
 | Tracker      | Where the key is                                                 | How existing tickets are found                       |
 | ------------ | ---------------------------------------------------------------- | ---------------------------------------------------- |
@@ -108,8 +167,9 @@ With `--close-resolved`, tickets whose findings the input marks fixed get a comm
 
 - from a **retest result**: findings with the status `resolved` or `resolved-differently`. `element-removed` and `not-verifiable` never close a ticket: they need a person.
 - from a **diff**: findings in `fixed`, which means the newer scan checked the same page, state and viewport and the issue is gone. `unverified` findings never close a ticket.
+- from a **review session** (any input): findings still present that a reviewer marked not a problem. The comment says so and names the session.
 
-A grouped ticket closes only when none of its findings remains. Closing means: GitHub `state: closed` (reason "completed"), the first Jira transition into the **Done** status category (`tickets.jira.doneCategory`), or the Azure DevOps state in `tickets.azureDevOps.closedState` (`Closed`; use `Done` for the Basic and Scrum processes).
+A grouped ticket (rule per page, or instance) closes only when none of its findings remains and none was left unchecked: an `unverified` finding of a diff, or a retest item that is not resolved, keeps it open. Closing means: GitHub `state: closed` (reason "completed"), the first Jira transition into the **Done** status category (`tickets.jira.doneCategory`), or the Azure DevOps state in `tickets.azureDevOps.closedState` (`Closed`; use `Done` for the Basic and Scrum processes).
 
 ## Set up a tracker
 

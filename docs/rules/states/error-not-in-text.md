@@ -22,6 +22,8 @@ The tier is `likely`, not `violation`: a style change after submitting is a stro
 
 When some text does appear, but it doesn't say which field is wrong (for example a general "Some answers need fixing" at the top) and the field only turns red, [`states/error-color-only`](error-color-only.md) reports it instead.
 
+A field whose only change is turning green (a green border, background or shadow, and no red, orange or amber) is not reported: green marks an accepted answer, not an error. [`states/valid-color-only`](valid-color-only.md) asks about that field instead. That includes a light green that turns a darker green, and a pale green tint too light to count as green on its own, such as a saved field's `rgb(240, 253, 244)` background. A field that also becomes `aria-invalid="true"` is still reported.
+
 WCAG references: [Understanding SC 3.3.1 Error Identification](https://www.w3.org/WAI/WCAG22/Understanding/error-identification.html) requires the error to be described to the user in text. [Understanding SC 1.4.1 Use of Color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html) fails when colour is the only way the information is shown (failure [F81](https://www.w3.org/WAI/WCAG22/Techniques/failures/F81)).
 
 ## Who it affects
@@ -41,3 +43,4 @@ Keep the colour as an extra cue, and add a text message next to each field in er
 
 - Barrier: [`fixtures/site/states/error-not-in-text.html`](../../../fixtures/site/states/error-not-in-text.html)
 - Correct pattern: [`fixtures/site/states/error-not-in-text-ok.html`](../../../fixtures/site/states/error-not-in-text-ok.html)
+- Correct pattern: [`fixtures/site/states/error-not-in-text-green-ok.html`](../../../fixtures/site/states/error-not-in-text-green-ok.html): a saved field takes a pale green tint and a tick icon appears in a status region. No text appears, and the field isn't reported.

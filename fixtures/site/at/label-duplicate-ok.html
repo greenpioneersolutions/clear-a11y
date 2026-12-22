@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Checkout: fields told apart by their groups</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 12px; }
+      fieldset { max-width: 360px; margin: 0 0 12px; border: 1px solid #767676; }
+      input { font: inherit; border: 2px solid #767676; padding: 4px; }
+      table { border-collapse: collapse; margin-bottom: 12px; }
+      th, td { border: 1px solid #767676; padding: 4px 8px; text-align: left; }
+      td input { width: 4em; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Checkout</h1>
+      <!-- Correct pattern: the same labels are told apart by a fieldset legend, by a heading
+           shown on screen (ACT cc0f0a passed example 5), or by the table row they sit in. -->
+      <form id="basket" action="#">
+        <table>
+          <caption>Your basket</caption>
+          <thead>
+            <tr><th scope="col">Item</th><th scope="col">Quantity</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Ridge runner trail shoe</th>
+              <td><label for="qty-1">Quantity</label> <input id="qty-1" name="qty-1" type="number" min="0" value="1" /></td>
+            </tr>
+            <tr>
+              <th scope="row">Merino running socks</th>
+              <td><label for="qty-2">Quantity</label> <input id="qty-2" name="qty-2" type="number" min="0" value="2" /></td>
+            </tr>
+          </tbody>
+        </table>
+        <fieldset>
+          <legend>Shipping address</legend>
+          <div class="field">
+            <label for="ship-name">Name</label>
+            <input id="ship-name" name="ship-name" autocomplete="shipping name" />
+          </div>
+          <div class="field">
+            <label for="ship-street">Street</label>
+            <input id="ship-street" name="ship-street" autocomplete="shipping street-address" />
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Billing address</legend>
+          <div class="field">
+            <label for="bill-name">Name</label>
+            <input id="bill-name" name="bill-name" autocomplete="billing name" />
+          </div>
+          <div class="field">
+            <label for="bill-street">Street</label>
+            <input id="bill-street" name="bill-street" autocomplete="billing street-address" />
+          </div>
+        </fieldset>
+        <h2>Gift message</h2>
+        <div class="field">
+          <label for="gift-from">From</label>
+          <input id="gift-from" name="gift-from" />
+        </div>
+        <h2>Delivery note</h2>
+        <div class="field">
+          <label for="note-from">From</label>
+          <input id="note-from" name="note-from" />
+        </div>
+        <button type="submit">Pay now</button>
+      </form>
+    </main>
+  </body>
+</html>

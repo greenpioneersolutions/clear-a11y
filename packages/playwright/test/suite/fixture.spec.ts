@@ -102,6 +102,36 @@ test.describe('autoScan navigation', () => {
     const found = a11y.findings().find((f) => f.target.selector === '#step-two');
     expect(found?.page.url).toMatch(/\/static\/ok\.html\?step=2$/);
   });
+
+  test('records titles across client-side route changes', async ({ page, a11y }) => {
+    await page.goto('at/page-title-route-unchanged.html');
+    await a11y.settled();
+    // The app's router changes the address and the heading, but never the title.
+    await page.getByRole('link', { name: 'Account settings' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Account settings');
+    await a11y.settled();
+    const stale = a11y.findings().filter((f) => f.ruleId === 'at/page-title-route-unchanged');
+    expect(stale.map((f) => new URL(f.page.url).pathname)).toEqual([
+      '/at/page-title-route-unchanged.html',
+    ]);
+    expect(stale[0]?.evidence.data?.['to']).toMatch(/\/at\/page-title-route-unchanged\/settings$/);
+  });
+
+  test('records the links each page shows, for the title checks across tests', async ({
+    page,
+    a11y,
+  }) => {
+    await page.goto('at/page-title-unlike-links/index.html');
+    await a11y.settled();
+    await page.getByRole('link', { name: 'Delivery', exact: true }).click();
+    await expect(page).toHaveTitle('Delivery – Northwind Gardens');
+    await a11y.settled();
+    await page.getByRole('link', { name: 'Returns and refunds', exact: true }).click();
+    await expect(page).toHaveTitle('Our promise – Northwind Gardens');
+    await a11y.settled();
+    // Links on other pages are compared with each title across every test, in the reporter.
+    expect(a11y.findings().some((f) => f.ruleId === 'at/page-title-unlike-links')).toBe(false);
+  });
 });
 
 test.describe('autoScan end', () => {
@@ -125,5 +155,43 @@ test.describe('interactive engines', () => {
     expect(result.findings.map((f) => f.ruleId)).toContain('keyboard/focus-order-backward');
     expect(await page.evaluate(() => document.activeElement?.id)).toBe('last-name');
     expect(context.pages()).toEqual([page]);
+  });
+});
+
+test.describe('status messages', () => {
+  test('a message written into a status region is announced', async ({ page, a11y }) => {
+    await page.goto('at/status-message-not-announced-ok.html');
+    const save = page.getByRole('button', { name: 'Save draft' });
+    const result = await a11y.status(() => save.click(), { trigger: save });
+    expect(result).toHaveAnnouncedStatus('draft saved');
+    expect(result).toHaveAnnouncedStatus();
+    expect(result.announcements.map((a) => `${a.politeness}: ${a.text}`)).toEqual([
+      'polite: Draft saved.',
+    ]);
+    expect(result.findings).toEqual([]);
+  });
+
+  test('a message shown without an announcement is reported as likely', async ({ page, a11y }) => {
+    await page.goto('at/status-message-not-announced.html');
+    const save = page.getByRole('button', { name: 'Save draft' });
+    const result = await a11y.status(() => save.click(), { trigger: save });
+    expect(result).not.toHaveAnnouncedStatus();
+    expect(result.unannounced).toEqual(['Draft saved.']);
+    expect(result.findings.map((f) => `${f.ruleId} ${f.tier} ${f.target.selector}`)).toEqual([
+      'at/status-message-not-announced likely #save-status',
+    ]);
+    // `likely` fails the test only with failOn: 'likely' or lower.
+    expect(result.failing).toEqual([]);
+    // The check only listened: the page is as the action left it.
+    await expect(page.getByText('Draft saved.')).toBeVisible();
+  });
+
+  test('toHaveAnnouncedStatus fails when nothing said the message', async ({ page, a11y }) => {
+    test.fail();
+    await page.goto('at/status-message-not-announced.html');
+    const result = await a11y.status(() =>
+      page.getByRole('button', { name: 'Save draft' }).click(),
+    );
+    expect(result).toHaveAnnouncedStatus('Draft saved');
   });
 });

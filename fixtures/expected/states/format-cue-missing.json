@@ -1,0 +1,23 @@
+{
+  "page": "states/format-cue-missing.html",
+  "title": "Create an account: formats shown only in errors",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/format-cue-missing#1",
+      "wcag": ["3.3.2"],
+      "selector": "#dob | #password",
+      "layer": "states",
+      "description": "The date format (DD/MM/YYYY) and the password rules (at least 8 characters, including a number) appear only in the error messages after submitting; nothing before input says so.",
+      "ruleId": "states/format-cue-missing"
+    },
+    {
+      "id": "states/format-cue-missing#2",
+      "wcag": ["3.3.2"],
+      "selector": "#ni",
+      "layer": "states",
+      "description": "The National Insurance number field only accepts two letters, six digits and a letter (its pattern attribute), but no label, hint or placeholder gives the format.",
+      "ruleId": "states/format-cue-missing"
+    }
+  ]
+}

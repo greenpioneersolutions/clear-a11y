@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Quarterly report: charts with only a short alt</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      img, svg { max-width: 100%; height: auto; }
+      figure { margin: 1.5rem 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Quarterly report</h1>
+      <!-- Seeded barriers (1.1.1): a bar chart, an organisation chart and a campus map each have
+           a short text alternative that names them, and nothing near them gives the information
+           they show: no data table, no long description or link to one, no aria-describedby
+           (technique G92). Screen reader users learn what each image is, not what it shows. -->
+      <figure>
+        <img id="sales-chart" src="../_assets/image-set/sales-chart.svg" width="360" height="200" alt="Sales by quarter, 2025: bar chart" />
+        <figcaption>Figure 1. Sales by quarter</figcaption>
+      </figure>
+      <p>It was our best year so far.</p>
+      <h2>Who to contact</h2>
+      <svg id="org-chart" role="img" aria-label="Organisation chart of the support team" width="320" height="160" viewBox="0 0 320 160">
+        <rect x="120" y="10" width="80" height="36" fill="#1d5c8c" />
+        <path d="M160 46v24M60 70h200M60 70v24M160 70v24M260 70v24" stroke="#345" stroke-width="3" fill="none" />
+        <rect x="20" y="94" width="80" height="36" fill="#345" />
+        <rect x="120" y="94" width="80" height="36" fill="#345" />
+        <rect x="220" y="94" width="80" height="36" fill="#345" />
+      </svg>
+      <h2>Visit us</h2>
+      <img id="campus-map" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='180'%3E%3Crect width='320' height='180' fill='%23e8eef2'/%3E%3Cpath d='M0 90h320M160 0v180' stroke='%239aa5b1' stroke-width='10'/%3E%3Crect x='40' y='20' width='80' height='50' fill='%231d5c8c'/%3E%3Crect x='200' y='110' width='90' height='50' fill='%23345'/%3E%3C/svg%3E" width="320" height="180" alt="Campus map" />
+      <p>Parking is free after 6pm.</p>
+    </main>
+  </body>
+</html>

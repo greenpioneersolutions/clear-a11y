@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/focus-order-positive-tabindex.html",
+  "title": "Sign in: positive tabindex skips the password",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/focus-order-positive-tabindex#1",
+      "wcag": ["2.4.3"],
+      "selector": "#password | #sign-in",
+      "layer": "keyboard",
+      "description": "Positive tabindex on Email and Sign in (F44) makes Tab go Email, Sign in, then back up to Password.",
+      "ruleId": "keyboard/focus-order-backward"
+    }
+  ]
+}

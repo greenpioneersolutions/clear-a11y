@@ -32,6 +32,20 @@ resolveConfig({ viewports: [{ name: 'mobile', width: 375, height: 812 }] }); // 
 
 `needs-review` findings must carry a yes/no `question` for the human reviewer; `createFinding` throws otherwise. Reports from `clear-a11y scan` are `ScanResult` objects: validate them with `ScanResultSchema`. A retest adds an optional `retest` block (`RetestSummarySchema`): one `RetestItem` per previous finding with its status (`RETEST_STATUSES`), and `decideRetestStatus` is the pure rule that assigns it (see [ADR 0016](../../docs/adr/0016-retest-status-model.md)). An optional `checked` list holds the pass records AI judges made for elements they reviewed and judged sufficient (`checkedRecords`, [ADR 0017](../../docs/adr/0017-ai-set-judges.md)); they never drop a finding. With `ai.recommend` on, AI findings carry an `AiRecommendation` in `evidence.data.recommendation` (always `aiGenerated: true`); read it with `recommendationOf` and label it with `recommendationText` ([ADR 0020](../../docs/adr/0020-ai-recommendations.md)).
 
+`findInstructionLikeText(input)` returns the first snippet of page text that reads like instructions to an AI ("Ignore previous instructions…", "Note to the AI:"), searching a string or any nested object of strings, or `undefined`; engine-at's `at/alt-text-instructions` rule and the AI layer's prompt-injection guard use the same patterns (`INSTRUCTION_PATTERNS`).
+
+`colorFamily(color)` sorts a computed CSS colour into the families sites use to mark a form field's state: `red` or `amber` for an error, `green` for success, or `undefined` for anything else (greys, blues, teals, browns, near-whites, nearly transparent). `parseColor` reads `rgb()`/`rgba()`, `oklch()`, `oklab()` and `color(srgb …)`; `rgbaColorFamily` sorts channels you parsed yourself. engine-states (`states/error-color-only`, `states/valid-color-only`) and engine-at (`at/error-not-identified`) share them. `hueName(color)` gives a colour's everyday name (`red`, `orange`, `yellow`, `green`, `blue`, `purple`, `pink`, `brown`) or `undefined` for greys and dull or nearly transparent colours; engine-states matches it against colour words in instructions and legends. `relativeLuminance(rgb)` and `contrastRatio(a, b)` are the WCAG 2.x formulas for colours already parsed into channels (engine-visual and engine-keyboard keep their own pixel maths).
+
+`instanceKey(finding)` identifies the same problem repeated across pages, states, viewports and component instances (#177), so a reviewer can answer it once and a ticket can list every place it appears. It is the rule id plus a signature of the target, computed from fields the finding already has, so nothing is stored on the finding. The signature uses the best evidence there is: the source location (`source.file`, `line`, `column`) when source mapping knows it; else the element's html from `evidence.html` with text and ids removed (`htmlSignature`: tag names, class names, attribute names, `role` and `type` values, and children, with repeated siblings counted once); else the normalized selector (`normalizeSelector`: canonical spacing, `:nth-child(3)` read as `:nth-child(*)`). The target's role is always part of it. `instanceKeyOf` also returns which `basis` decided it and the readable `signature`; `groupByInstance(findings)` groups a list by key and lists each group's pages ("appears 23 times on 9 pages"). When in doubt the key splits rather than merges: a split costs one more question, a wrong merge would put one verdict on a different problem.
+
+```ts
+import { groupByInstance } from '@clear-a11y/core';
+
+for (const g of groupByInstance(report.findings)) {
+  console.log(g.ruleId, `${g.findings.length} times on ${g.pages.length} pages`, g.basis);
+}
+```
+
 The Finding schema is a public API. Changes to it go through an architecture decision record and are called out in the changelog.
 
 ## Documentation

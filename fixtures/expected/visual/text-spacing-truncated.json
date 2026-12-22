@@ -1,0 +1,15 @@
+{
+  "page": "visual/text-spacing-truncated.html",
+  "title": "Orders: item name shortened further under text spacing",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/text-spacing-truncated#1",
+      "wcag": ["1.4.12"],
+      "selector": "#item-name",
+      "layer": "visual",
+      "description": "With WCAG letter and word spacing the one-line item name no longer fits its box and its end is hidden behind an ellipsis, and the full name isn't shown anywhere else on the page.",
+      "ruleId": "visual/text-spacing-clipped"
+    }
+  ]
+}

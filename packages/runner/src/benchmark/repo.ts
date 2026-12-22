@@ -5,6 +5,7 @@ import { storyIdFromUrl } from '@clear-a11y/repo';
 import { z } from 'zod';
 import { scanRepo } from '../repo.js';
 import { selectorsMatch } from './match.js';
+import { tallyCriteria, type CriterionTally } from './criteria.js';
 import { round } from './score.js';
 import type { Ratio } from './types.js';
 
@@ -86,6 +87,7 @@ export interface RepoBenchmarkResult {
     precision: number | null;
   };
   findings: { total: number; byTier: Record<Tier, number> };
+  /** Per criterion, counting every criterion an issue lists (rule in `criteria.ts`). */
   bySc: Record<string, Ratio>;
   byRepo: Record<string, Ratio>;
   /** Recall by the layer expected to catch each issue (`repo` for static lint, engine layers for stories). */
@@ -101,6 +103,23 @@ export interface RepoBenchmarkResult {
   falsePositives: Array<{ repo: string; ruleId: string; where: string; message: string }>;
   /** Findings of any tier in correct-pattern files or on correct-pattern stories. */
   correctFileNoise: Array<{ repo: string; ruleId: string; where: string; tier: Tier }>;
+  /**
+   * `likely` and `needs-review` findings outside correct-pattern files and stories that match no
+   * expected issue, repo by repo in finding order, with the state they were found in. Unmatched
+   * `violation` findings are `falsePositives`, and findings in correct-pattern files and stories are
+   * `correctFileNoise`. Not scored: the list shows a refresh what a rule reports beyond the expected
+   * entries, to decide whether a repo needs one. Absent in results recorded before it existed.
+   */
+  unmatchedFindings?: Array<{
+    repo: string;
+    ruleId: string;
+    /** `file:line` for source findings, `story:<id> <selector>` for story findings. */
+    where: string;
+    tier: Exclude<Tier, 'violation'>;
+    wcag: string[];
+    state: string;
+    message: string;
+  }>;
   /** Scan errors and notices (parse errors, skipped frameworks). */
   errors: Array<{ repo: string; message: string }>;
 }
@@ -132,7 +151,7 @@ const ratio = (e: number, m: number): Ratio => ({
 /** Scores repo scans against their expected.json files. Pure. */
 export function scoreRepoBenchmark(entries: readonly RepoBenchmarkEntry[]): RepoBenchmarkResult {
   const byTier: Record<Tier, number> = { violation: 0, likely: 0, 'needs-review': 0 };
-  const bySc: Record<string, { e: number; m: number }> = {};
+  const bySc: CriterionTally = {};
   const byRepo: Record<string, { e: number; m: number }> = {};
   const byLayer: Record<string, { e: number; m: number }> = {};
   const r: RepoBenchmarkResult = {
@@ -152,6 +171,7 @@ export function scoreRepoBenchmark(entries: readonly RepoBenchmarkEntry[]): Repo
     correctFileNoise: [],
     errors: [],
   };
+  const unmatched: NonNullable<RepoBenchmarkResult['unmatchedFindings']> = [];
   for (const { expected, findings, files, stories, errors } of entries) {
     const repo = expected.repo;
     r.files += files ?? 0;
@@ -168,22 +188,33 @@ export function scoreRepoBenchmark(entries: readonly RepoBenchmarkEntry[]): Repo
         : expected.correctFiles.includes(f.source?.file ?? '');
       if (noisy)
         r.correctFileNoise.push({ repo, ruleId: f.ruleId, where: whereOf(f), tier: f.tier });
-      if (f.tier !== 'violation') continue;
+      const matches = expected.issues.some((i) => repoFindingMatchesIssue(f, i));
+      if (f.tier !== 'violation') {
+        if (!noisy && !matches)
+          unmatched.push({
+            repo,
+            ruleId: f.ruleId,
+            where: whereOf(f),
+            tier: f.tier,
+            wcag: [...f.wcag],
+            state: f.page.state,
+            message: f.message,
+          });
+        continue;
+      }
       r.violation.total++;
-      if (expected.issues.some((i) => repoFindingMatchesIssue(f, i))) r.violation.truePositive++;
+      if (matches) r.violation.truePositive++;
       else r.falsePositives.push({ repo, ruleId: f.ruleId, where: whereOf(f), message: f.message });
     }
     for (const issue of expected.issues) {
-      const sc = issue.wcag[0] as string;
-      bySc[sc] ??= { e: 0, m: 0 };
+      const hits = findings.filter((f) => repoFindingMatchesIssue(f, issue));
+      tallyCriteria(bySc, issue.wcag, hits);
       byLayer[issue.layer] ??= { e: 0, m: 0 };
       r.expectedIssues++;
-      bySc[sc].e++;
       byRepo[repo].e++;
       byLayer[issue.layer].e++;
-      if (findings.some((f) => repoFindingMatchesIssue(f, issue))) {
+      if (hits.length) {
         r.matchedIssues++;
-        bySc[sc].m++;
         byRepo[repo].m++;
         byLayer[issue.layer].m++;
       } else
@@ -196,6 +227,7 @@ export function scoreRepoBenchmark(entries: readonly RepoBenchmarkEntry[]): Repo
         });
     }
   }
+  r.unmatchedFindings = unmatched;
   r.recall = r.expectedIssues === 0 ? 0 : round(r.matchedIssues / r.expectedIssues);
   r.violation.falsePositive = r.violation.total - r.violation.truePositive;
   r.violation.precision =
@@ -277,6 +309,11 @@ export function repoBenchmarkToMarkdown(r: RepoBenchmarkResult): string {
     `| Precision of \`violation\` | ${pct(r.violation.precision)} (${r.violation.truePositive}/${r.violation.total}) |`,
     `| Findings | ${r.findings.total} (violation ${r.findings.byTier.violation}, likely ${r.findings.byTier.likely}, needs-review ${r.findings.byTier['needs-review']}) |`,
     `| Noise in correct-pattern files and stories | ${r.correctFileNoise.length} |`,
+    ...(r.unmatchedFindings
+      ? [
+          `| Unmatched findings (likely and needs-review, not scored) | ${r.unmatchedFindings.length} |`,
+        ]
+      : []),
     '',
     '| Repo | Recall | Matched / expected |',
     '|---|---|---|',
@@ -306,6 +343,21 @@ export function repoBenchmarkToMarkdown(r: RepoBenchmarkResult): string {
     lines.push('', '### Repo findings in correct-pattern files and stories', '');
     for (const f of r.correctFileNoise)
       lines.push(`- \`${f.repo}/${f.where}\` ${f.ruleId} [${f.tier}]`);
+  }
+  if (r.unmatchedFindings?.length) {
+    lines.push(
+      '',
+      '### Repo unmatched findings (likely and needs-review)',
+      '',
+      `${r.unmatchedFindings.length} findings outside correct-pattern files and stories match no expected issue. They are not scored; add an expected entry when one is a real barrier.`,
+      '',
+    );
+    for (const f of r.unmatchedFindings) {
+      const state = f.state === 'default' || f.state === 'source' ? '' : `, state \`${f.state}\``;
+      lines.push(
+        `- \`${f.repo}/${f.where}\` ${f.ruleId} [${f.tier}] (${f.wcag.join(', ')}${state})`,
+      );
+    }
   }
   if (r.missed.length) {
     lines.push('', '### Repo issues missed', '');

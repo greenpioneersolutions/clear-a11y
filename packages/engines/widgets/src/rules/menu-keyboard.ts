@@ -9,8 +9,8 @@ export const menuKeyboardRule: RuleMeta = {
   tier: 'violation',
   title: 'Menu buttons and menubars work with the keyboard',
   description:
-    'Opens menu buttons with Enter, Space and Down Arrow, walks the items with the arrow keys and closes with Escape; walks menubar items with the arrow keys. A menu that opens only with the mouse, or whose items cannot be reached, blocks keyboard users (2.1.1). aria-expanded that stays "false" while the menu is open misreports state (4.1.2). Other deviations from the ARIA Authoring Practices menu pattern are reported for review.',
-  fix: 'Use a native <button> with aria-haspopup="menu" and aria-expanded. On Enter, Space or Down Arrow open the menu and move focus to the first item; Up/Down Arrow move between items (roving tabindex or aria-activedescendant); Escape closes the menu and returns focus to the button.',
+    'Opens menu buttons, and menubar items that open a submenu, with Enter, Space and Down Arrow, walks the items with the arrow keys and closes with Escape; walks menubar items with the arrow keys; presses Space (then Enter) on a menu item with a check mark (menuitemcheckbox or menuitemradio). A menu that opens only with the mouse, or whose items cannot be reached, blocks keyboard users (2.1.1). aria-expanded that stays "false" while the menu is open, or a check mark that changes while aria-checked stays the same, misreports state (4.1.2). Other deviations from the ARIA Authoring Practices menu pattern are reported for review.',
+  fix: 'Use a native <button> with aria-haspopup="menu" and aria-expanded (in a menubar, the same two attributes on the menuitem that opens a submenu). On Enter, Space or Down Arrow open the menu and move focus to the first item; Up/Down Arrow move between items (roving tabindex or aria-activedescendant); Escape closes the menu and returns focus to the button. For menuitemcheckbox and menuitemradio items, set aria-checked in the same code that shows or hides the check mark, or draw the mark from the attribute ([aria-checked="true"]::before).',
 };
 
 export const MENU_KEYS = ['Enter', 'Space', 'ArrowDown'] as const;
@@ -34,6 +34,24 @@ export interface MenuButtonObservation {
   steps: Step[];
   /** Escape pressed with the menu open (null when the keyboard cannot open it). */
   escape: { closed: boolean; focusOnButton: boolean } | null;
+  /** A key pressed on a menuitemcheckbox or menuitemradio, when the menu has one. */
+  check?: MenuCheckPress | null;
+}
+
+/** One menuitemcheckbox or menuitemradio of the open menu: its aria-checked and its look. */
+export interface MenuCheckState {
+  selector: string;
+  checked: string | null;
+  /** Class, inline style and `hidden` of the item and its first descendants. */
+  look: string;
+}
+
+/** The checkable items before and after a key on one of them, menu open and item focused both times. */
+export interface MenuCheckPress {
+  item: string;
+  key: string;
+  before: MenuCheckState[];
+  after: MenuCheckState[];
 }
 
 export interface MenubarObservation {
@@ -106,6 +124,17 @@ export function evaluateMenuButton(obs: MenuButtonObservation): Problem[] {
       });
     }
   }
+  const check = staleCheck(obs.check);
+  if (check) {
+    problems.push({
+      ...base,
+      wcag: ['4.1.2'],
+      tier: 'violation',
+      confidence: 0.85,
+      selector: check.item,
+      message: `${check.key} on this menu item changes how it looks (its check mark), but aria-checked stays "${check.checked ?? 'absent'}", so screen readers announce the old state.`,
+    });
+  }
   const stale = openKeys.find(
     (k) => obs.open[k].expanded !== null && obs.open[k].expanded !== 'true',
   );
@@ -143,6 +172,25 @@ export function evaluateMenuButton(obs: MenuButtonObservation): Problem[] {
     });
   }
   return problems;
+}
+
+/**
+ * Pure: the press when a key changed how the checkable items look while no aria-checked changed.
+ * Both reads are taken with the menu open and focus on the pressed item, so a focus style is the
+ * same in both and only the key's own effect differs.
+ */
+export function staleCheck(
+  press: MenuCheckPress | null | undefined,
+): { item: string; key: string; checked: string | null } | null {
+  if (!press || press.before.length === 0) return null;
+  const key = (s: readonly MenuCheckState[], f: (c: MenuCheckState) => string | null) =>
+    s.map((c) => `${c.selector}=${f(c)}`).join('\u0000');
+  if (key(press.before, (c) => c.selector) !== key(press.after, (c) => c.selector)) return null;
+  const checkedChanged = key(press.before, (c) => c.checked) !== key(press.after, (c) => c.checked);
+  const lookChanged = key(press.before, (c) => c.look) !== key(press.after, (c) => c.look);
+  if (checkedChanged || !lookChanged) return null;
+  const item = press.before.find((c) => c.selector === press.item);
+  return { item: press.item, key: press.key, checked: item?.checked ?? null };
 }
 
 /** Pure APG menubar check: every top-level item must be reachable with Tab or the arrow keys. */

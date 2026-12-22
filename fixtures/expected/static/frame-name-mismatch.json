@@ -1,0 +1,15 @@
+{
+  "page": "static/frame-name-mismatch.html",
+  "title": "Find us: a map frame named after something else",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/frame-name-mismatch#1",
+      "wcag": ["4.1.2"],
+      "selector": "#shop-frame",
+      "layer": "static",
+      "description": "The frame shows the map of the shop but is titled \"Newsletter sign-up\", a name that says nothing about what it holds, so screen reader users who pick frames by name skip the map.",
+      "ruleId": "static/frame-name-mismatch"
+    }
+  ]
+}

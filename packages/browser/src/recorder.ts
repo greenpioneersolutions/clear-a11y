@@ -11,8 +11,27 @@ export type Politeness = 'polite' | 'assertive';
 
 export interface Announcement {
   politeness: Politeness;
+  /** The live region's whole text after the change. */
   text: string;
   selector: string;
+  /**
+   * What a screen reader would read: the whole region when it is atomic (`aria-atomic="true"`,
+   * or `role=status`/`role=alert`), otherwise only the text that was added or changed. Empty when
+   * the change only removed text. Absent from recorders older than this field.
+   */
+  spoken?: string;
+  /**
+   * The region was not rendered when it changed (`display: none`, `visibility: hidden`, the
+   * `hidden` attribute, or inside `aria-hidden="true"`), so nothing is spoken. Visually hidden
+   * regions (clipped to 1px, the `sr-only` pattern) are rendered and still speak.
+   */
+  hidden?: boolean;
+  /**
+   * Every changed piece sits inside running text of the region (a number or word between other
+   * text, as in "You have <span>3</span> items"), not a whole entry of its own. With a
+   * non-atomic region, a screen reader then reads that piece without the words around it.
+   */
+  inSentence?: boolean;
 }
 
 export interface InsertedRegion {
@@ -59,10 +78,26 @@ export interface ProbeReport {
   focus: FocusInfo;
   /** A form submitted natively (the page did not handle it); the recorder blocked the navigation. */
   nativeSubmit: boolean;
+  /**
+   * The accessible description of the control acted on, and of the element focused after the
+   * action when that is another one: each `aria-description`, and the text each `aria-describedby`
+   * element had before the action. A screen reader reads it with the control, so a message that is
+   * this text was told to the user. Absent from recorders older than this field.
+   */
+  descriptions?: string[];
+}
+
+export interface AtRecorderMarkOptions {
+  /**
+   * Let a form the page doesn't handle submit natively (and navigate) instead of blocking it.
+   * Engine probes block it so they stay on the document; checks inside a user's own test (the
+   * Playwright fixture's status check) must never change what the test's action does.
+   */
+  keepSubmits?: boolean;
 }
 
 export interface AtRecorder {
-  mark(trigger?: Element | null): void;
+  mark(trigger?: Element | null, options?: AtRecorderMarkOptions): void;
   quiet(quietMs: number, maxMs: number): Promise<void>;
   report(): ProbeReport;
 }
@@ -131,10 +166,49 @@ export function installAtRecorder(): void {
     });
   };
 
+  /** Not rendered, so assistive technology ignores it (unlike the 1px `sr-only` pattern). */
+  const unrendered = (el: Element): boolean => {
+    if (!el.isConnected || el.closest('[aria-hidden=true]')) return true;
+    const he = el as HTMLElement & { checkVisibility?: (o?: Record<string, boolean>) => boolean };
+    if (he.checkVisibility) return !he.checkVisibility({ checkVisibilityCSS: true });
+    return getComputedStyle(el).display === 'none' || getComputedStyle(el).visibility === 'hidden';
+  };
+  /** `aria-atomic` from the changed node up to the region; status and alert are atomic by default. */
+  const atomic = (region: Element, changed: Node): boolean => {
+    let el: Element | null =
+      changed.nodeType === Node.ELEMENT_NODE ? (changed as Element) : changed.parentElement;
+    for (; el; el = el.parentElement) {
+      const a = el.getAttribute('aria-atomic');
+      if (a === 'true' || a === 'false') return a === 'true';
+      if (el === region) break;
+    }
+    const role = region.getAttribute('role');
+    return role === 'status' || role === 'alert';
+  };
+  const squash = (t: string) => t.replace(/\s+/g, ' ').trim();
+  /** The changed node (or the inline element holding it) has readable text right beside it. */
+  const inSentence = (region: Element, changed: Node): boolean => {
+    let node: Node = changed;
+    if (changed.nodeType === Node.TEXT_NODE && changed.parentElement !== region)
+      node = changed.parentElement ?? changed;
+    const readable = (n: Node | null) =>
+      !!n && n.nodeType === Node.TEXT_NODE && /[\p{L}\p{N}]/u.test(n.textContent ?? '');
+    for (let n = node.previousSibling; n; n = n.previousSibling) if (readable(n)) return true;
+    for (let n = node.nextSibling; n; n = n.nextSibling) if (readable(n)) return true;
+    return false;
+  };
+
   const state = {
     armed: false,
     lastMutation: 0,
-    announcements: [] as Array<{ politeness: 'polite' | 'assertive'; text: string; el: Element }>,
+    announcements: [] as Array<{
+      politeness: 'polite' | 'assertive';
+      text: string;
+      el: Element;
+      spoken: string;
+      hidden: boolean;
+      inSentence: boolean;
+    }>,
     inserted: [] as Array<{ politeness: 'polite' | 'assertive'; text: string; el: Element }>,
     changed: [] as Element[],
     snapshot: new Map<Element, boolean>(),
@@ -147,6 +221,10 @@ export function installAtRecorder(): void {
     prevShown: [] as Element[],
     prevHidden: [] as Element[],
     nativeSubmit: false,
+    /** Native submits are let through (`AtRecorderMarkOptions.keepSubmits`). */
+    keepSubmits: false,
+    /** The trigger's accessible description when the probe started. */
+    descriptions: [] as string[],
   };
 
   const observer = new MutationObserver((records) => {
@@ -170,27 +248,50 @@ export function installAtRecorder(): void {
           if (!t) continue;
           const politeness = politenessOf(reg) as 'polite' | 'assertive';
           if (reg.getAttribute('role') === 'alert')
-            state.announcements.push({ politeness: 'assertive', text: t, el: reg });
+            state.announcements.push({
+              politeness: 'assertive',
+              text: t,
+              el: reg,
+              spoken: t,
+              hidden: unrendered(reg),
+              inSentence: false,
+            });
           else state.inserted.push({ politeness, text: t, el: reg });
         }
       }
     }
     // Pass 2: text changes. Inside an existing live region: announced. Elsewhere: silent.
-    const announced = new Set<Element>();
+    // Per region in this batch: the text a screen reader would read (all of it when atomic,
+    // otherwise only what was added or changed).
+    const announced = new Map<
+      Element,
+      { politeness: 'polite' | 'assertive'; parts: string[]; whole: boolean; sentence: boolean }
+    >();
     for (const r of records) {
       const live = liveRegionOf(r.target);
       if (live) {
         if (addedRegions.some((a) => a === live.el || a.contains(live.el) || live.el.contains(a)))
           continue;
-        if (announced.has(live.el)) continue;
-        announced.add(live.el);
-        const t = text(live.el);
-        if (t)
-          state.announcements.push({
+        let entry = announced.get(live.el);
+        if (!entry) {
+          entry = {
             politeness: live.politeness as 'polite' | 'assertive',
-            text: t,
-            el: live.el,
-          });
+            parts: [],
+            whole: false,
+            sentence: true,
+          };
+          announced.set(live.el, entry);
+        }
+        if (atomic(live.el, r.target)) entry.whole = true;
+        else if (r.type === 'characterData') {
+          entry.parts.push(r.target.textContent ?? '');
+          entry.sentence &&= inSentence(live.el, r.target);
+        } else
+          for (const n of Array.from(r.addedNodes)) {
+            if (!(n.textContent ?? '').trim()) continue;
+            entry.parts.push(n.textContent ?? '');
+            entry.sentence &&= inSentence(live.el, n);
+          }
         continue;
       }
       if (r.type === 'characterData') {
@@ -203,14 +304,27 @@ export function installAtRecorder(): void {
           state.changed.push(r.target as Element);
       }
     }
+    for (const [el, entry] of announced) {
+      const t = text(el);
+      if (!t) continue;
+      state.announcements.push({
+        politeness: entry.politeness,
+        text: t,
+        el,
+        spoken: entry.whole ? t : squash(entry.parts.join(' ')).slice(0, 300),
+        hidden: unrendered(el),
+        inSentence: !entry.whole && entry.parts.length > 0 && entry.sentence,
+      });
+    }
   });
   observer.observe(document, { subtree: true, childList: true, characterData: true });
 
   window.addEventListener('submit', (event) => {
     if (!state.armed || event.defaultPrevented) return;
     // The page did not handle the submit itself. Block the navigation so the probe stays on
-    // this document; server-side validation can't be observed here anyway.
-    event.preventDefault();
+    // this document; server-side validation can't be observed here anyway. A user's own test
+    // (`keepSubmits`) keeps its submit: only the report notes it.
+    if (!state.keepSubmits) event.preventDefault();
     state.nativeSubmit = true;
   });
 
@@ -246,6 +360,26 @@ export function installAtRecorder(): void {
     return false;
   };
 
+  /**
+   * The parts of an element's accessible description: its `aria-description`, and the text of each
+   * `aria-describedby` element (hidden ones too, as in the description computation). With
+   * `atMark`, only text those elements had when the probe started: text written into them during
+   * the action is not read with the control.
+   */
+  const descriptionsOf = (el: Element | null, atMark: boolean): string[] => {
+    if (!el) return [];
+    const out: string[] = [];
+    const own = squash(el.getAttribute('aria-description') ?? '').slice(0, 300);
+    if (own) out.push(own);
+    for (const id of (el.getAttribute('aria-describedby') ?? '').split(/\s+/)) {
+      const ref = id ? document.getElementById(id) : null;
+      if (!ref) continue;
+      const t = atMark ? state.textAtMark.get(ref) : text(ref);
+      if (t) out.push(t);
+    }
+    return out;
+  };
+
   const focusKind = (el: Element | null): FocusKind => {
     if (!el || el === document.body || el === document.documentElement) return 'body';
     if (state.trigger && el === state.trigger) return 'trigger';
@@ -258,7 +392,8 @@ export function installAtRecorder(): void {
   };
 
   const recorder: AtRecorder = {
-    mark(trigger) {
+    mark(trigger, options) {
+      state.keepSubmits = options?.keepSubmits === true;
       state.prevShown = state.lastShown;
       state.prevHidden = state.lastHidden;
       state.announcements = [];
@@ -270,6 +405,7 @@ export function installAtRecorder(): void {
       const els = elementsOf();
       state.snapshot = new Map(els.map((e) => [e, visible(e)]));
       state.textAtMark = new Map(els.map((e) => [e, text(e)]));
+      state.descriptions = descriptionsOf(state.trigger, false);
       state.lastMutation = performance.now();
       state.armed = true;
     },
@@ -325,6 +461,9 @@ export function installAtRecorder(): void {
           politeness: a.politeness,
           text: a.text,
           selector: selector(a.el),
+          spoken: a.spoken,
+          hidden: a.hidden,
+          inSentence: a.inSentence,
         })),
         insertedWithContent: state.inserted
           .filter((a) => a.el.isConnected)
@@ -339,6 +478,12 @@ export function installAtRecorder(): void {
           kind: focusKind(focused),
         },
         nativeSubmit: state.nativeSubmit,
+        descriptions: [
+          ...state.descriptions,
+          ...(focused && focused !== state.trigger && focused !== state.focusBefore
+            ? descriptionsOf(focused, true)
+            : []),
+        ],
       };
       state.armed = false;
       return out;

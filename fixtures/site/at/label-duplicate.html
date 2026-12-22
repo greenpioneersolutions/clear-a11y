@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Checkout: fields in one form share a label</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 12px; }
+      fieldset { max-width: 360px; margin: 0 0 12px; border: 1px solid #767676; }
+      input { font: inherit; border: 2px solid #767676; padding: 4px; }
+      .offscreen { position: absolute; top: -9999px; left: -9999px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Checkout</h1>
+      <!-- Seeded barrier (WCAG 2.4.6, ACT cc0f0a failed example 4): the shipping and billing
+           fieldsets have no legend. Only headings moved off screen say which is which, so sighted
+           users, and screen reader users listing the form fields, see "Name" and "Street" twice.
+           Expected findings: fixtures/expected/at/label-duplicate.json -->
+      <form id="checkout" action="#">
+        <fieldset>
+          <h2 class="offscreen">Shipping address</h2>
+          <div class="field">
+            <label for="ship-name">Name</label>
+            <input id="ship-name" name="ship-name" autocomplete="shipping name" />
+          </div>
+          <div class="field">
+            <label for="ship-street">Street</label>
+            <input id="ship-street" name="ship-street" autocomplete="shipping street-address" />
+          </div>
+        </fieldset>
+        <fieldset>
+          <h2 class="offscreen">Billing address</h2>
+          <div class="field">
+            <label for="bill-name">Name</label>
+            <input id="bill-name" name="bill-name" autocomplete="billing name" />
+          </div>
+          <div class="field">
+            <label for="bill-street">Street</label>
+            <input id="bill-street" name="bill-street" autocomplete="billing street-address" />
+          </div>
+        </fieldset>
+        <button type="submit">Pay now</button>
+      </form>
+      <!-- Seeded barrier (WCAG 2.4.6, GDS "non-unique field label"): two password fields with the
+           same label, and nothing says the second one is to confirm the first. -->
+      <h2>Create an account</h2>
+      <form id="account" action="#">
+        <div class="field">
+          <label for="email">Email address</label>
+          <input id="email" name="email" type="email" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="new-password" />
+        </div>
+        <div class="field">
+          <label for="password-2">Password</label>
+          <input id="password-2" name="password-2" type="password" autocomplete="new-password" />
+        </div>
+        <button type="submit">Create account</button>
+      </form>
+    </main>
+  </body>
+</html>

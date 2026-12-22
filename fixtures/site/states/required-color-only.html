@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Register: required fields marked only in red</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 16px; }
+      .field label { color: #1a1a1a; }
+      .field label.needed { color: #b3261e; }
+      input { border: 2px solid #5e5c64; padding: 4px; font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Create an account</h1>
+      <!-- Seeded barrier (1.4.1, failure F81): the labels of the two required fields are red and the
+           optional ones are near black. No asterisk, no "required" or "optional" text and no icon:
+           only the colour says which fields must be filled in.
+           Expected findings: fixtures/expected/states/required-color-only.json -->
+      <form id="register" action="#">
+        <p>Fields in red must be filled in.</p>
+        <div class="field">
+          <label id="register-name-label" class="needed" for="register-name">Full name</label>
+          <input id="register-name" type="text" autocomplete="name" required />
+        </div>
+        <div class="field">
+          <label id="register-email-label" class="needed" for="register-email">Email address</label>
+          <input id="register-email" type="email" autocomplete="email" required />
+        </div>
+        <div class="field">
+          <label id="register-phone-label" for="register-phone">Phone number</label>
+          <input id="register-phone" type="tel" autocomplete="tel" />
+        </div>
+        <div class="field">
+          <label id="register-company-label" for="register-company">Company</label>
+          <input id="register-company" type="text" autocomplete="organization" />
+        </div>
+        <button type="submit">Create account</button>
+      </form>
+    </main>
+  </body>
+</html>

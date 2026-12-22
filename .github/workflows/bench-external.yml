@@ -1,0 +1,108 @@
+name: External benchmark
+
+# Runs the external benchmark suite (ADR 0024, docs/benchmark-external.md): the vendored GDS audit
+# pages, the W3C Before and After Demonstration and the W3C ACT Rules test cases in
+# fixtures/external, scored against each source's own published issue list. A benchmark refresh PR
+# takes bench-results/external/ from this workflow's `bench-results-external` artifact, and the
+# seeded results from ci.yml's `bench-results` artifact, so nobody has to run either locally.
+#
+# The suite needs no network: each source is served on 127.0.0.1 and every other host is refused.
+# It runs on push to main (only when something that changes its results changes) and on demand.
+# Fork-safe: no secrets, no Nx Cloud, read-only token.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to benchmark (default the branch the run starts from).
+        required: false
+        default: ''
+  push:
+    branches: [main]
+    # What the external results depend on: the engines and everything bench:run builds and runs
+    # for them, the vendored pages and their expected findings, the harness, and the pinned
+    # third-party versions (axe-core, Playwright). Docs and tests inside packages don't count.
+    paths:
+      - 'packages/core/**'
+      - 'packages/browser/**'
+      - 'packages/engines/**'
+      - 'packages/ai/**'
+      - 'packages/crawler/**'
+      - 'packages/runner/**'
+      - 'packages/test-utils/**'
+      - 'fixtures/external/**'
+      - 'fixtures/expected/external/**'
+      - 'tools/bench/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/actions/setup/**'
+      - '.github/workflows/bench-external.yml'
+      - '!packages/**/*.md'
+      - '!packages/**/*.test.ts'
+      - '!packages/**/test/**'
+      - '!tools/bench/**/*.md'
+      - '!tools/bench/**/*.test.ts'
+
+run-name: External benchmark (${{ inputs.ref || github.sha }})
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.ref || github.ref }}
+  cancel-in-progress: true
+
+env:
+  NX_NO_CLOUD: true
+  NX_DAEMON: false
+
+jobs:
+  external:
+    name: External benchmark
+    runs-on: ubuntu-latest
+    # About 700 pages with every engine. It took 36 minutes on main at 3cbefda (December 2026).
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Set up pnpm, Node.js, dependencies and Chromium
+        uses: ./.github/actions/setup
+        with:
+          playwright: 'true'
+
+      # The committed results (including axe-only.*, which this run doesn't write) are removed so the
+      # artifact holds only what this run produced.
+      - name: Remove the committed external results
+        run: rm -rf bench-results/external
+
+      - name: Run the external benchmark
+        run: pnpm nx run bench:run -- --suite=external
+
+      - name: Add the external benchmark results to the job summary
+        if: always()
+        env:
+          REF: ${{ inputs.ref || github.sha }}
+        run: |
+          {
+            echo "Benchmarked ref: \`$REF\` (commit \`$(git rev-parse HEAD)\`)"
+            echo
+            if [ -f bench-results/external/latest.md ]; then
+              cat bench-results/external/latest.md
+            else
+              echo "No external benchmark results were written."
+            fi
+            if [ -f bench-results/external/bypass-diagnostic.md ]; then
+              echo
+              cat bench-results/external/bypass-diagnostic.md
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the external benchmark results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-results-external
+          path: bench-results/external/
+          if-no-files-found: ignore

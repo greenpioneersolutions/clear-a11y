@@ -1,0 +1,15 @@
+{
+  "page": "at/toggle-state-missing.html",
+  "title": "Recipe: a favourite button that only looks pressed",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/toggle-state-missing#1",
+      "wcag": ["4.1.2"],
+      "selector": "#favourite",
+      "layer": "at",
+      "description": "The Favourite button fills its heart when pressed and empties it when pressed again, but it has no aria-pressed and keeps the same name, so screen reader users can't tell whether the recipe is saved.",
+      "ruleId": "at/toggle-state-missing"
+    }
+  ]
+}

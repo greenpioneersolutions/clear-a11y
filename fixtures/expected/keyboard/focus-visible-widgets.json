@@ -1,0 +1,23 @@
+{
+  "page": "keyboard/focus-visible-widgets.html",
+  "title": "Plans and sizes: arrow keys move to items that show no focus",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/focus-visible-widgets#1",
+      "wcag": ["2.4.7"],
+      "selector": "#tab-team | #tab-business | #tab-basic",
+      "layer": "keyboard",
+      "description": "The focus ring is drawn only on the selected tab. Left and Right Arrow move focus to the tabs that are not selected (manual activation), whichever tab that is, and nothing marks them.",
+      "ruleId": "keyboard/focus-not-visible"
+    },
+    {
+      "id": "keyboard/focus-visible-widgets#2",
+      "wcag": ["2.4.7"],
+      "selector": "#size-42 | #size-43 | #size-44",
+      "layer": "keyboard",
+      "description": "Down Arrow moves the listbox's active option (aria-activedescendant), but the active option is only highlighted under the mouse, so keyboard users cannot see which size is active.",
+      "ruleId": "keyboard/focus-not-visible"
+    }
+  ]
+}

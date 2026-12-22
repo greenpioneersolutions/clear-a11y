@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { ExpectedPageSchema, getSuccessCriterion, LAYERS } from '@clear-a11y/core';
+import { ExpectedPageSchema, getSuccessCriterion, LAYERS, RECALL_KINDS } from '@clear-a11y/core';
 import { expectedDir, expectedPdfDir, externalExpectedDir, siteDir } from './index.js';
 
 const walk = (dir: string): string[] =>
@@ -29,7 +29,14 @@ describe('fixtures', () => {
         expect(LAYERS as readonly string[]).toContain(issue.layer);
         for (const sc of issue.wcag)
           expect(getSuccessCriterion(sc), `${issue.id}: unknown SC ${sc}`).toBeDefined();
+        // Split recall (#204, #208): an issue of a criterion in RECALL_KINDS names its kind.
+        const kinds = (RECALL_KINDS as Record<string, Record<string, string>>)[issue.wcag[0] ?? ''];
+        if (kinds || issue.kind)
+          expect(Object.keys(kinds ?? {}), `${issue.id}: kind "${issue.kind}"`).toContain(
+            issue.kind,
+          );
       }
+      expect(page.group, `${page.page}: seeded pages have no group`).toBeUndefined();
     },
   );
 
@@ -48,9 +55,10 @@ describe('fixtures', () => {
       if (!page.endsWith('wcag/2-4-2-page-titled.html'))
         expect(html, page).toMatch(/<title>[^<]+<\/title>/);
       // Any letters, digits and hyphens: "en", "en-GB" and "es-419" are language tags, and the
-      // html-lang-valid barrier's "english" is meant to be checked by axe, not here.
+      // html-lang-valid barrier's "english" is meant to be checked by axe, not here. An xml:lang
+      // may follow (the html-xml-lang-mismatch pages).
       if (!page.endsWith('missing-lang.html'))
-        expect(html, page).toMatch(/<html lang="[A-Za-z0-9-]+">/);
+        expect(html, page).toMatch(/<html lang="[A-Za-z0-9-]+"(?: xml:lang="[A-Za-z0-9-]+")?>/);
     }
   });
 

@@ -165,7 +165,7 @@ See [docs/audit-import.md](../../docs/audit-import.md).
 clear-a11y review .clear-a11y/report.json --tester "Sam Rivera"
 ```
 
-Opens each scanned page with the finding highlighted, so a tester agrees or disagrees, logs issues the scan missed and gets an audit report. It also takes URLs, or a session folder to resume. `--import-answers` reads needs-review answers from a file, and `--no-browser` only imports answers and writes the report. Details: [docs/review.md](../../docs/review.md).
+Opens each scanned page with the finding highlighted, so a tester agrees or disagrees, logs issues the scan missed and gets an audit report. It also takes URLs, or a session folder to resume. `--import-answers` reads needs-review answers from a file, and `--no-browser` only imports answers and writes the report. `--export-missed <dir>` turns the issues you logged in a session into sanitized fixture drafts and missed-issue reports (local files only). A new session fills in the verdicts of earlier sessions of the same pages where nothing changed (`--previous-session`, `--no-carry`, `--reopen-carried`). `--sample <sample.json>` walks a page sample from `clear-a11y sample` in order, page by page, and the audit report states the sample and how much of it was reviewed. Details: [docs/review.md](../../docs/review.md).
 
 ## File tickets
 
@@ -174,7 +174,7 @@ clear-a11y issues .clear-a11y/report.json --tracker github --project acme/shop  
 clear-a11y issues .clear-a11y/report.json -c clear-a11y.json --tracker jira --create
 ```
 
-Files findings in GitHub Issues, Jira Cloud, Azure DevOps or a CSV file, never twice; `--close-resolved` closes tickets a retest or diff proves fixed. Jira and Azure DevOps need the `tickets` section of a config file. Details: [docs/tickets.md](../../docs/tickets.md).
+Files findings in GitHub Issues, Jira Cloud, Azure DevOps or a CSV file, never twice; `--close-resolved` closes tickets a retest or diff proves fixed. Verdicts from a guided-review session of the same scan are used: findings a reviewer marked not a problem are not filed, confirmed ones say so, and issues the tester logged are filed with the findings (`--review-session <path>`, `--no-review-session`). Jira and Azure DevOps need the `tickets` section of a config file. Details: [docs/tickets.md](../../docs/tickets.md).
 
 ## Draft fixes
 
@@ -221,6 +221,14 @@ clear-a11y coverage https://example.com/
 ```
 
 Lists the site's pages (its sitemap and links within your `crawl` settings, a `--urls <file>`, or with `--no-discover` the pages already in the scan index), compares each page view with the local scan index, and writes `coverage.json` and a self-contained, accessible `coverage.html` to `.clear-a11y/coverage` (`--out` to change). Each page view is covered, partial, stale (older than `--max-age` days, default 30) or not scanned. Covered means someone checked it recently, not that it passes WCAG. Only fetches the site you name. Details: [CLI guide](https://greenpioneersolutions.github.io/clear-a11y/guides/cli/#coverage-map).
+
+## Page sample (WCAG-EM)
+
+```sh
+clear-a11y sample https://example.com/ --essential /cart,/checkout
+```
+
+Proposes a WCAG-EM style sample: groups the site's pages into templates by DOM structure and URL pattern, then picks the home, contact, help, legal and accessibility statement pages, the `--essential` pages, one page per template (`--per-template 2` for two) and a seeded random extra 10% (`--random`, `--seed`). Writes `sample.json` and `sample.txt` (one URL per line, for `scan` and `coverage --urls`) to `.clear-a11y/sample`. Details: [CLI guide](https://greenpioneersolutions.github.io/clear-a11y/guides/cli/#page-sample-wcag-em).
 
 Exit codes: `0` success, `1` findings at or above `--fail-on` (for `diff`: a new finding; for `issues`: a ticket action failed; for `fix`: a location failed with an error), `2` usage or runtime error.
 

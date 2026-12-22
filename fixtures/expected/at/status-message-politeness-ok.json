@@ -1,0 +1,6 @@
+{
+  "page": "at/status-message-politeness-ok.html",
+  "title": "Correct pattern: routine messages in status, time warnings in alert",
+  "correctPattern": true,
+  "issues": []
+}

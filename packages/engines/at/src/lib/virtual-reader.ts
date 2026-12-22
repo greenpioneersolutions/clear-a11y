@@ -2,7 +2,12 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { ensureHelpers, type Page } from '@clear-a11y/browser';
 import type { Rect } from '@clear-a11y/core';
-import type { SpokenItem, SpokenStop, VirtualReading } from './spoken.js';
+import {
+  withoutButtonValue,
+  type SpokenItem,
+  type SpokenStop,
+  type VirtualReading,
+} from './spoken.js';
 
 /**
  * Offline "what would be spoken" layer, using Guidepup's Virtual Screen Reader
@@ -102,9 +107,94 @@ export async function walkInPage(opts: WalkOptions): Promise<VirtualReading> {
     height: r.height,
   });
 
-  /** The nearest element (itself or an ancestor) that its parent's CSS moves out of DOM order. */
-  const reordered = (el: Element | null) => {
-    for (let node = el, depth = 0; node && node !== document.body && depth < 8; depth++) {
+  const CONTROL =
+    'a[href], button, [role=button], [role=link], [role=tab], [role=menuitem], [role=option], [role=checkbox], [role=radio], [role=switch]';
+  /**
+   * Landmarks, overlays and popups: where they sit on screen is not a reading sequence (a
+   * sidebar beside the content, a menu or dialog over it).
+   */
+  const NOT_SEQUENCE =
+    'nav, aside, main, header, footer, [role=navigation], [role=complementary], [role=main], [role=banner], [role=contentinfo], [role=search], [role=region], dialog, [role=dialog], [role=alertdialog], [role=tooltip], [role=menu], [role=listbox], [popover]';
+
+  /** Text inside `el` that isn't part of a control: content a reader takes in, not a button. */
+  const hasContentText = (el: Element) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let t = walker.nextNode(), i = 0; t && i < 200; t = walker.nextNode(), i++) {
+      if (!(t.textContent ?? '').trim()) continue;
+      const control = t.parentElement?.closest(CONTROL);
+      if (!control || !el.contains(control)) return true;
+    }
+    return false;
+  };
+
+  /** A translation or offset counts when it moves a box by at least half its size (and 8 px). */
+  const far = (dx: number, dy: number, r: DOMRect) =>
+    Math.abs(dx) >= Math.max(8, r.width / 2) || Math.abs(dy) >= Math.max(8, r.height / 2);
+
+  const geometryCache = new Map<Element, string | undefined>();
+  /**
+   * CSS on the element itself that can draw it away from its place in the flow: a float, absolute
+   * positioning, or a relative offset or translation of at least half its size. Left out: fixed
+   * and sticky boxes, which are pinned to the viewport (headers, sidebars, banners, chat buttons)
+   * and have no place in the page's reading sequence; tiny and off-screen boxes (text only for
+   * screen readers, skip links); controls (Tab order is checked by engine-keyboard); landmarks,
+   * overlays and popups; boxes with no text of their own; and multi-column layout, which keeps
+   * DOM order column by column.
+   */
+  const geometryKind = (node: Element, parent: Element, ps: CSSStyleDeclaration) => {
+    if (geometryCache.has(node)) return geometryCache.get(node);
+    const kind = ((): string | undefined => {
+      const cs = getComputedStyle(node);
+      if (cs.position === 'fixed' || cs.position === 'sticky') return undefined;
+      const r = node.getBoundingClientRect();
+      let k: string | undefined;
+      if (cs.position === 'absolute') k = 'position: absolute';
+      else if (cs.float !== 'none' && !ps.display.includes('flex') && !ps.display.includes('grid'))
+        k = `float: ${cs.float}`;
+      else {
+        const px = (v: string) => parseFloat(v) || 0;
+        if (
+          cs.position === 'relative' &&
+          far(px(cs.left) || -px(cs.right), px(cs.top) || -px(cs.bottom), r)
+        )
+          k = 'position: relative (offset)';
+        else if (cs.transform !== 'none') {
+          const m = new DOMMatrixReadOnly(cs.transform);
+          if (far(m.e, m.f, r)) k = 'transform: translate';
+        }
+      }
+      if (!k) return undefined;
+      if (ps.columnCount !== 'auto' || ps.columnWidth !== 'auto') return undefined;
+      if (r.width < 4 || r.height < 4 || r.right + scrollX <= 0 || r.bottom + scrollY <= 0)
+        return undefined;
+      if (node.closest(CONTROL) || node.matches(NOT_SEQUENCE) || node.querySelector(NOT_SEQUENCE))
+        return undefined;
+      if (parent.closest('[role=img], svg, math')) return undefined;
+      return hasContentText(node) ? k : undefined;
+    })();
+    geometryCache.set(node, kind);
+    return kind;
+  };
+
+  type Moved = {
+    item: string;
+    container: string;
+    kind: string;
+    direction: 'ltr' | 'rtl';
+    /** Moved by its own float, position or transform, not by its parent's flex or grid. */
+    geometry: boolean;
+  };
+  const movedCache = new Map<Element, Moved | null>();
+  /** The nearest element (itself or an ancestor) that CSS moves out of DOM order. */
+  const moved = (el: Element | null): Moved | undefined => {
+    if (!el) return undefined;
+    if (movedCache.has(el)) return movedCache.get(el) ?? undefined;
+    let found: Moved | null = null;
+    for (
+      let node: Element | null = el, depth = 0;
+      node && node !== document.body && depth < 8;
+      depth++
+    ) {
       const parent: Element | null = node.parentElement;
       if (!parent) break;
       const ps = getComputedStyle(parent);
@@ -118,14 +208,32 @@ export async function walkInPage(opts: WalkOptions): Promise<VirtualReading> {
       else if (grid && (cs.gridRowStart !== 'auto' || cs.gridColumnStart !== 'auto'))
         kind = 'grid placement';
       else if (grid && ps.gridAutoFlow.includes('dense')) kind = 'grid-auto-flow: dense';
-      if (kind) return { item: h.selector(node), container: h.selector(parent), kind };
+      const geometry = !kind;
+      if (!kind) kind = geometryKind(node, parent, ps);
+      if (kind) {
+        const direction = ps.direction === 'rtl' ? 'rtl' : 'ltr';
+        found = {
+          item: h.selector(node),
+          container: h.selector(parent),
+          kind,
+          direction,
+          geometry,
+        };
+        break;
+      }
       node = parent;
     }
-    return undefined;
+    movedCache.set(el, found);
+    return found ?? undefined;
+  };
+  /** What the stop reports: the move without the internal flag. */
+  const reordered = (el: Element | null) => {
+    const m = moved(el);
+    return m
+      ? { item: m.item, container: m.container, kind: m.kind, direction: m.direction }
+      : undefined;
   };
 
-  const CONTROL =
-    'a[href], button, [role=button], [role=link], [role=tab], [role=menuitem], [role=option], [role=checkbox], [role=radio], [role=switch]';
   const textBox = (node: Node) => {
     const range = document.createRange();
     range.selectNodeContents(node);
@@ -146,8 +254,13 @@ export async function walkInPage(opts: WalkOptions): Promise<VirtualReading> {
       return parts.length > 1 ? parts : undefined;
     }
     if (el.hasAttribute('aria-label') || ids.length) return undefined;
-    const moved = Array.from(el.querySelectorAll('*')).some((d) => reordered(d));
-    if (!moved) return undefined;
+    // Text a parent's flex or grid reorders inside the control. Geometry moves never start inside
+    // a control (see geometryKind), so they leave the name alone.
+    const reorderedInside = Array.from(el.querySelectorAll('*')).some((d) => {
+      const m = moved(d);
+      return !!m && !m.geometry;
+    });
+    if (!reorderedInside) return undefined;
     const parts: Array<{ text: string; rect: ReturnType<typeof box> }> = [];
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     for (let t = walker.nextNode(); t; t = walker.nextNode()) {
@@ -169,15 +282,25 @@ export async function walkInPage(opts: WalkOptions): Promise<VirtualReading> {
       : h.isVisible(el)
         ? box(el.getBoundingClientRect())
         : undefined;
-    const moved = reordered(el);
+    const move = reordered(el);
     const parts = isText ? undefined : nameParts(el);
+    // The reader speaks a <button>'s value after its name; real screen readers don't. Taken out
+    // of the phrase outside the page (withoutButtonValue).
+    const buttonValue =
+      !isText &&
+      el instanceof HTMLButtonElement &&
+      !el.getAttribute('aria-valuetext') &&
+      !el.getAttribute('aria-valuenow')
+        ? el.value
+        : '';
     return {
       phrase,
       selector: h.selector(el),
       text: isText,
       ...(rect ? { rect } : {}),
-      ...(moved ? { reorder: moved } : {}),
+      ...(move ? { reorder: move } : {}),
       ...(parts ? { nameParts: parts } : {}),
+      ...(buttonValue ? { buttonValue } : {}),
     };
   };
 
@@ -256,7 +379,27 @@ export async function readWithVirtualScreenReader(
 ): Promise<VirtualReading> {
   await ensureHelpers(page);
   await page.evaluate(virtualReaderScript());
-  return page.evaluate(walkInPage, opts);
+  return asRealReadersSay(await page.evaluate(walkInPage, opts));
+}
+
+/** A stop as a real screen reader says it: without a `<button>`'s value. */
+function spoken<T extends SpokenStop>(stop: T): T {
+  const { buttonValue, ...rest } = stop;
+  return { ...rest, phrase: withoutButtonValue(stop.phrase, buttonValue) } as T;
+}
+
+/**
+ * Pure: the reading with each phrase as real screen readers say it. The virtual reader speaks a
+ * `<button>` element's value after its name ("button, Cancel, cancel"), which made a dialog's
+ * `<button value="cancel">Cancel</button>` read as a doubled name (at/announcement-redundant).
+ */
+export function asRealReadersSay(reading: VirtualReading): VirtualReading {
+  return {
+    ...reading,
+    items: reading.items.map(spoken),
+    headings: reading.headings.map(spoken),
+    landmarks: reading.landmarks.map(spoken),
+  };
 }
 
 export type { Rect };

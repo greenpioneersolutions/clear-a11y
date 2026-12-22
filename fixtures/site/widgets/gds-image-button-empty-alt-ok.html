@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: an image button whose alt text names its action</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 24px; }
+      form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      input[type='search'] { max-width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Search the trail shop</h1>
+      <!-- Correct pattern for the GDS row "Buttons: Empty alt attribute on image button": the
+           image button's alt text says what the button does (technique H36,
+           https://www.w3.org/WAI/WCAG22/Techniques/html/H36). -->
+      <form action="ok.html" role="search">
+        <label for="q">Search for</label>
+        <input id="q" name="q" type="search" />
+        <input id="search-go" type="image" src="../_assets/search-icon.svg" alt="Search" width="32" height="32" />
+      </form>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop report: a canvas chart with a dashed second series</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      figure { margin: 24px 0; max-width: 640px; }
+      /* The canvas scales down at 320 px instead of scrolling sideways (1.4.10). */
+      canvas { display: block; max-width: 100%; height: auto; }
+      .chart-legend { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; margin: 8px 0; }
+      .swatch { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: middle; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Shop report, first half of the year</h1>
+      <!-- Correct pattern (1.4.1, G111, #200): a line chart drawn on a canvas. Its red and green
+           lines look alike in grayscale, but the second series is drawn dashed (setLineDash) and
+           the first solid, and the legend says which is which in words. The legend's keys are
+           plain coloured squares, so only the line styles the page drew with tell the engine that
+           the series differ by more than colour. -->
+      <figure>
+        <figcaption>Visits by source, January to June (thousands)</figcaption>
+        <canvas id="visits-canvas" class="line-chart" width="600" height="300" role="img" aria-label="Visits by source, January to June: search grew from 120 to 190 thousand, social from 80 to 170 thousand."></canvas>
+        <ul class="chart-legend">
+          <li><span class="swatch" style="background: rgb(200, 30, 30)"></span>Search (solid line)</li>
+          <li><span class="swatch" style="background: rgb(0, 120, 0)"></span>Social (dashed line)</li>
+        </ul>
+      </figure>
+    </main>
+    <script>
+      const c = document.getElementById('visits-canvas').getContext('2d');
+      c.fillStyle = '#ffffff';
+      c.fillRect(0, 0, 600, 300);
+      c.strokeStyle = '#444444';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(60, 20);
+      c.lineTo(60, 250);
+      c.lineTo(560, 250);
+      c.stroke();
+      c.lineWidth = 3;
+      const series = [
+        { color: 'rgb(200, 30, 30)', dash: [], points: [130, 115, 100, 90, 75, 60] },
+        { color: 'rgb(0, 120, 0)', dash: [10, 6], points: [170, 150, 155, 120, 110, 80] },
+      ];
+      for (const { color, dash, points } of series) {
+        c.strokeStyle = color;
+        c.setLineDash(dash);
+        c.beginPath();
+        points.forEach((y, i) => (i ? c.lineTo(60 + i * 100, y) : c.moveTo(60, y)));
+        c.stroke();
+      }
+      c.setLineDash([]);
+    </script>
+  </body>
+</html>

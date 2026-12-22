@@ -1,0 +1,43 @@
+{
+  "page": "at/status-message-triggers.html",
+  "title": "Find a walk: result counts and character counts not announced",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/status-message-triggers#1",
+      "kind": "input",
+      "wcag": ["4.1.3"],
+      "selector": "#search-count | #walk-search",
+      "layer": "at",
+      "description": "Typing into \"Search walks\" updates the result count (\"No walks found\") in a plain paragraph after a short debounce. It is not a live region and focus stays in the field, so screen reader users are not told how many walks match.",
+      "ruleId": "at/status-message-not-announced"
+    },
+    {
+      "id": "at/status-message-triggers#2",
+      "kind": "change",
+      "wcag": ["4.1.3"],
+      "selector": "#sort-status | #walk-sort",
+      "layer": "at",
+      "description": "Choosing another \"Sort by\" option shows \"Sorted by distance\" in a plain paragraph, which screen readers do not announce.",
+      "ruleId": "at/status-message-not-announced"
+    },
+    {
+      "id": "at/status-message-triggers#3",
+      "kind": "change",
+      "wcag": ["4.1.3"],
+      "selector": "#filter-count | #dog-friendly",
+      "layer": "at",
+      "description": "Ticking \"Dog-friendly only\" updates \"Showing 4 of 6 walks\" in a plain paragraph, which screen readers do not announce.",
+      "ruleId": "at/status-message-not-announced"
+    },
+    {
+      "id": "at/status-message-triggers#4",
+      "kind": "input",
+      "wcag": ["4.1.3"],
+      "selector": "#notes-count | #trip-notes",
+      "layer": "at",
+      "description": "Typing into \"Trip notes\" updates \"You have 197 characters left\" in a plain paragraph, so screen reader users are not told how much room is left.",
+      "ruleId": "at/status-message-not-announced"
+    }
+  ]
+}

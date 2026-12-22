@@ -1,0 +1,6 @@
+{
+  "page": "states/context-change-on-input-windows-ok.html",
+  "title": "Bike shop: a checkbox and radio buttons that show content in place",
+  "correctPattern": true,
+  "issues": []
+}

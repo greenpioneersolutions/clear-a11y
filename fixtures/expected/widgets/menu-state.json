@@ -1,0 +1,31 @@
+{
+  "page": "widgets/menu-state.html",
+  "title": "Drawing editor: menus that misreport their state",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "widgets/menu-state#1",
+      "wcag": ["4.1.2"],
+      "selector": "#menu-file",
+      "layer": "widgets",
+      "description": "The File item of the editor menubar opens its submenu, but aria-expanded stays \"false\", so screen readers announce File as collapsed while its menu is open.",
+      "ruleId": "widgets/menu-keyboard"
+    },
+    {
+      "id": "widgets/menu-state#2",
+      "wcag": ["4.1.2"],
+      "selector": "#view-grid | #view-rulers",
+      "layer": "widgets",
+      "description": "Space and Enter on \"Show grid\" and \"Show rulers\" in the View menu turn the check mark on and off, but aria-checked stays \"false\", so screen readers always announce them as not checked.",
+      "ruleId": "widgets/menu-keyboard"
+    },
+    {
+      "id": "widgets/menu-state#3",
+      "wcag": ["4.1.2"],
+      "selector": "#sort-button",
+      "layer": "widgets",
+      "description": "The Sort by menu opens with Enter, Space, Down Arrow or a click, but the button keeps aria-expanded=\"false\", so screen readers announce it as collapsed while the menu is open.",
+      "ruleId": "widgets/menu-keyboard"
+    }
+  ]
+}

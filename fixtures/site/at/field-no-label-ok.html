@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Leave a review: every field labelled</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      .row { margin-top: 1.5rem; }
+      .row > label { display: block; }
+      input, textarea, button { font: inherit; }
+      input, textarea { max-width: 100%; box-sizing: border-box; }
+      input[type='search'], input[type='text'], textarea { padding: 6px 8px; border: 1px solid #595959; }
+      input[type='checkbox'] { width: 24px; height: 24px; vertical-align: middle; }
+      button { padding: 6px 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Correct pattern (G167): a single search field whose button says what it is for. The
+           placeholder is its name for assistive technology, and the "Search" button labels it
+           for sighted users, so it meets 3.3.2. -->
+      <form role="search" action="#">
+        <input id="site-search" name="q" type="search" placeholder="Search reviews" />
+        <button type="submit">Search</button>
+      </form>
+    </header>
+    <main>
+      <h1>Leave a review</h1>
+      <form action="#">
+        <div class="row">
+          <label for="review">Your review</label>
+          <textarea id="review" name="review" rows="4" cols="40"></textarea>
+        </div>
+        <div class="row">
+          <input id="public" name="public" type="checkbox" />
+          <label for="public">Show my name with the review</label>
+        </div>
+        <button type="submit">Post review</button>
+      </form>
+    </main>
+  </body>
+</html>

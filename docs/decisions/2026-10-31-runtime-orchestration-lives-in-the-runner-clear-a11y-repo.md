@@ -1,0 +1,5 @@
+## 2026-10-31: Runtime orchestration lives in the runner; `@clear-a11y/repo` stays browser-free
+
+- **Decision:** `@clear-a11y/repo` gets `src/runtime/` with pure or Node-only pieces (story index parsing/selection, localhost checks, framework detection, command building, process management, `planDevServer`/`startDevServer`, `chooseRuntime`). `@clear-a11y/runner` gets `src/repo.ts` with `scanRepo` (static + runtime: serves `storybook-static` with `startStaticServer`, scans with `createScanner`, crawls the dev server, maps findings, merges). `createScanner` gained one optional `prepare(page)` hook (waits for `#storybook-root`). The CLI calls the runner's `scanRepo` and no longer depends on `@clear-a11y/repo` directly. The static-only `scanRepo` in `@clear-a11y/repo` is unchanged.
+- **Why:** `repo` cannot depend on `runner` (cycle) and S09 designed it to never need a browser; feature → data-access (browser) is allowed for the runner, which already owns scanning.
+- **Alternatives:** A browser dependency in `repo` (duplicates scanner logic).

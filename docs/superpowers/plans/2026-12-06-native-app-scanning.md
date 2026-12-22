@@ -566,4 +566,4 @@ Build the fixture app, run Appium locally against an Android emulator and an iOS
 
 ### Task 24: Integrate, verify, ship
 
-Merge task branches; `pnpm install`, `pnpm nx sync`, `pnpm format`; lint and typecheck affected projects once; `docs/PROGRESS.md` and `docs/DECISIONS.md` entries; final whole-branch review; open the PR; watch CI to green; merge.
+Merge task branches; `pnpm install`, `pnpm nx sync`, `pnpm format`; lint and typecheck affected projects once; `docs/PROGRESS.md` and `docs/decisions/` entries; final whole-branch review; open the PR; watch CI to green; merge.

@@ -14,6 +14,7 @@ import {
 import { detectHintNotAssociated, hintNotAssociatedRule } from '../rules/hint-not-associated.js';
 import { cssContentText, cssGeneratedContentRule } from '../rules/css-generated-content.js';
 import { atFinding, quote } from './findings.js';
+import { runTableChecks } from './table-checks.js';
 
 /** Max elements read per page, so huge pages stay fast. */
 const MAX_ELEMENTS = 3000;
@@ -56,7 +57,8 @@ interface RawPseudo {
 /**
  * Structure that exists only in styling (1.3.1): text styled as a heading, lines styled as a
  * list, header rows made of data cells, hints not linked to their field, and text inserted with
- * CSS. Each page read collects facts; the rule files decide.
+ * CSS; then table structure (`table-checks.ts`). Each page read collects facts; the rule files
+ * decide.
  */
 export async function runStructureChecks(ctx: PageContext): Promise<Finding[]> {
   await ensureHelpers(ctx.page);
@@ -67,12 +69,45 @@ export async function runStructureChecks(ctx: PageContext): Promise<Finding[]> {
     const h = window.__clearA11y!;
     const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
     const SKIP =
-      'h1, h2, h3, h4, h5, h6, [role=heading], label, legend, caption, figcaption, table, [role=table], [role=grid], ul, ol, dl, menu, [role=list], [role=listitem], button, a, summary, select, textarea, pre, code, nav, header, footer, [role=navigation], [role=banner], [role=contentinfo], [role=button], [role=link], [role=tab], [role=menuitem], [role=option], [aria-hidden=true], [inert], script, style, template, noscript';
+      'h1, h2, h3, h4, h5, h6, [role=heading], label, legend, caption, figcaption, [role=table], [role=grid], [role=treegrid], ul, ol, dl, menu, [role=list], [role=listitem], button, a, summary, select, textarea, pre, code, nav, header, footer, [role=navigation], [role=banner], [role=contentinfo], [role=button], [role=link], [role=tab], [role=menuitem], [role=option], [aria-hidden=true], [inert], script, style, template, noscript';
     const INTERACTIVE =
       'a[href], button, input, select, textarea, [tabindex], [role=link], [role=button]';
+    /** Form controls and groups of them: text they name through aria-labelledby is a form label. */
+    const LABELLED_FORM =
+      'input, select, textarea, fieldset, [role=combobox], [role=listbox], [role=textbox], [role=searchbox], [role=spinbutton], [role=slider], [role=checkbox], [role=switch], [role=radio], [role=radiogroup], [role=group]';
+    const labelsControl = (el: Element): boolean =>
+      !!el.id &&
+      Array.from(document.querySelectorAll(`[aria-labelledby~="${CSS.escape(el.id)}"]`)).some((c) =>
+        c.matches(LABELLED_FORM),
+      );
     const isBlock = (el: Element) => {
       const d = getComputedStyle(el).display;
       return d !== 'none' && d !== 'contents' && !d.startsWith('inline');
+    };
+    /** Table cells: the table rules read them. Text in a block inside a layout table's cell is read. */
+    const CELL = 'td, th, [role=cell], [role=gridcell], [role=rowheader], [role=columnheader]';
+    /** The tables around an element, innermost first, and what their markup says. */
+    const tablesOf = (el: Element) => {
+      const out: Array<{ presentation: boolean; dataRole: boolean; headers: boolean }> = [];
+      for (
+        let t = el.closest('table');
+        t && out.length < 10;
+        t = t.parentElement?.closest('table') ?? null
+      ) {
+        const role = t.getAttribute('role') ?? '';
+        out.push({
+          presentation: /^\s*(presentation|none)\b/.test(role),
+          dataRole: /^\s*(table|grid|treegrid)\b/.test(role),
+          headers:
+            !!t.tHead ||
+            !!clean(t.caption?.textContent) ||
+            !!clean(t.getAttribute('summary')) ||
+            Array.from(t.rows).some((r) =>
+              Array.from(r.cells).some((c) => c.tagName === 'TH' || c.hasAttribute('scope')),
+            ),
+        });
+      }
+      return out;
     };
     /** Text style of an element: lightest weight and smallest size over its visible text nodes. */
     const styleOf = (el: Element) => {
@@ -127,7 +162,7 @@ export async function runStructureChecks(ctx: PageContext): Promise<Finding[]> {
     const out: RawFakeHeading[] = [];
     for (let i = 0; i < leaves.length && out.length < 50; i++) {
       const el = leaves[i]!;
-      if (el.closest(SKIP)) continue;
+      if (el.closest(SKIP) || el.matches(CELL)) continue;
       // Moved off screen or shrunk to a pixel (skip-link targets, screen-reader-only text).
       const r = el.getBoundingClientRect();
       if (r.width < 4 || r.height < 4 || r.right + scrollX <= 0 || r.bottom + scrollY <= 0)
@@ -155,6 +190,9 @@ export async function runStructureChecks(ctx: PageContext): Promise<Finding[]> {
         lines: raw.split('\n').filter((l) => l.trim()).length,
         ...own,
         interactive: !!el.querySelector(INTERACTIVE) || el.matches(INTERACTIVE),
+        labelsControl: labelsControl(el),
+        inCell: el.matches(CELL),
+        tables: tablesOf(el),
         bodySize,
         next,
       });
@@ -504,6 +542,10 @@ export async function runStructureChecks(ctx: PageContext): Promise<Finding[]> {
       }),
     );
   }
+
+  // at/row-header-not-marked, at/table-header-empty, at/table-header-nested-table,
+  // at/column-header-no-cells, at/layout-table-header-markup
+  findings.push(...(await runTableChecks(ctx)));
 
   return findings;
 }

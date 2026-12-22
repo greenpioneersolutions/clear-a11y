@@ -28,6 +28,7 @@ playwright/.cache/
 
 # Docs site: generated pages (nx run docs:generate) and Astro's cache
 apps/docs/src/content/docs/
+apps/docs/src/data/bench.json
 apps/docs/.astro/
 
 # Clear A11Y outputs

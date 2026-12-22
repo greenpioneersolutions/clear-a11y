@@ -1,0 +1,6 @@
+{
+  "page": "states/required-color-only-ok.html",
+  "title": "Register: required fields marked in red and in text",
+  "correctPattern": true,
+  "issues": []
+}

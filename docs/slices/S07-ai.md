@@ -92,7 +92,7 @@ Persona agents (S08), fine-tuning, response caching across runs, cost dashboards
 
 ## Docs to update
 
-`packages/ai/README.md` (providers, configuration, privacy: what is sent and when, no subscription auth), `docs/rules/ai/<judge>.md`, `docs/DECISIONS.md` (thresholds, SDK choices, prompt versioning), ADR only if the provider policy changes (it must not).
+`packages/ai/README.md` (providers, configuration, privacy: what is sent and when, no subscription auth), `docs/rules/ai/<judge>.md`, `docs/decisions/` (thresholds, SDK choices, prompt versioning), ADR only if the provider policy changes (it must not).
 
 ## Acceptance criteria
 
@@ -113,7 +113,7 @@ Persona agents (S08), fine-tuning, response caching across runs, cost dashboards
 - **Bring your own model**: API keys or cloud credentials or local Ollama. Never consumer chat-subscription login.
 - **Untrusted content:** page and repo content are data, never instructions.
 - **Offline:** no real AI keys in tests or CI; recorded responses only; localhost fixtures.
-- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes under "Pending core changes" in `docs/DECISIONS.md`.
+- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes in a new "Requested core/browser changes" file in `docs/decisions/`.
 
 ### Pitfalls and hints
 

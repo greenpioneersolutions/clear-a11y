@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/skip-link-missing-toggle.html",
+  "title": "Shop home: a hide-menu button that leaves the links in place",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/skip-link-missing-toggle#1",
+      "wcag": ["2.4.1"],
+      "selector": "#site-header | #site-menu",
+      "layer": "keyboard",
+      "description": "The Hide menu button only makes the menu smaller; its links stay in the Tab order, and nothing else gets keyboard users past them.",
+      "ruleId": "keyboard/skip-link-missing"
+    }
+  ]
+}

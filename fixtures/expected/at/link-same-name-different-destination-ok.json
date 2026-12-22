@@ -1,0 +1,6 @@
+{
+  "page": "at/link-same-name-different-destination-ok.html",
+  "title": "Offices: links with the same name, told apart by context",
+  "correctPattern": true,
+  "issues": []
+}

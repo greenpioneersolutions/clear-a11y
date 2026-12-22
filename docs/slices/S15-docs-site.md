@@ -22,7 +22,7 @@ All engine slices (rule metadata and `docs/rules/**`), S01/S06 (CLI with `create
 
 ## Scope
 
-**Framework**: recommended **Astro Starlight** (static output, accessible defaults: skip link, landmarks, keyboard-friendly nav, dark mode, offline Pagefind search, no client framework required). Confirm it meets our needs (version compatible with the workspace's Node/Vite, builds offline, no remote fonts/scripts), then record the choice and alternatives (Docusaurus, VitePress) in `docs/DECISIONS.md`. Disable telemetry (`ASTRO_TELEMETRY_DISABLED=1` in targets).
+**Framework**: recommended **Astro Starlight** (static output, accessible defaults: skip link, landmarks, keyboard-friendly nav, dark mode, offline Pagefind search, no client framework required). Confirm it meets our needs (version compatible with the workspace's Node/Vite, builds offline, no remote fonts/scripts), then record the choice and alternatives (Docusaurus, VitePress) in `docs/decisions/`. Disable telemetry (`ASTRO_TELEMETRY_DISABLED=1` in targets).
 
 **Nx targets** (explicit, since there's no official Astro plugin): `build` (`astro build`, outputs `{projectRoot}/dist`), `serve` (`astro dev`, continuous), `preview`, `generate` (runs before build: rules + CLI reference + benchmark data), `test` (Vitest for generators), `test-integration` (dogfood scan). Inputs for `generate`/`build` include `{workspaceRoot}/docs/rules/**/*`, `{workspaceRoot}/bench-results/latest.json`, and the CLI reference JSON.
 
@@ -46,7 +46,7 @@ Versioned docs, i18n, blog, hosting other than GitHub Pages, API reference via T
 
 ## Files to create/change
 
-`apps/docs/{package.json,astro.config.mjs,README.md,src/content/docs/**,src/content.config.ts,scripts/{generate-rules.ts,generate-cli.ts,generate-bench.ts,generate-config.ts},scripts/*.test.ts,test/dogfood.integration.test.ts,public/**}`; `apps/cli/package.json` (`docs:cli` target), `apps/cli/src/docs-json.ts`; `.github/workflows/docs.yml`; `.gitignore` (generated reference dir); root `README.md` (docs link); `docs/DECISIONS.md`.
+`apps/docs/{package.json,astro.config.mjs,README.md,src/content/docs/**,src/content.config.ts,scripts/{generate-rules.ts,generate-cli.ts,generate-bench.ts,generate-config.ts},scripts/*.test.ts,test/dogfood.integration.test.ts,public/**}`; `apps/cli/package.json` (`docs:cli` target), `apps/cli/src/docs-json.ts`; `.github/workflows/docs.yml`; `.gitignore` (generated reference dir); root `README.md` (docs link); `docs/decisions/`.
 
 ## Tests
 
@@ -59,11 +59,11 @@ No new barrier pages. Optionally commit one built docs page under `fixtures/site
 
 ## Docs to update
 
-This slice is docs. Also: `CONTRIBUTING.md` (where user docs live, how generated pages work), `AGENTS.md` Commands (`pnpm nx run docs:serve`, `docs:build`), `docs/DECISIONS.md`.
+This slice is docs. Also: `CONTRIBUTING.md` (where user docs live, how generated pages work), `AGENTS.md` Commands (`pnpm nx run docs:serve`, `docs:build`), `docs/decisions/`.
 
 ## Acceptance criteria
 
-- [ ] Framework choice recorded in `docs/DECISIONS.md`.
+- [ ] Framework choice recorded in `docs/decisions/`.
 - [ ] All listed pages exist; rules and CLI reference are generated and fail on drift.
 - [ ] `pnpm nx run docs:build` works offline; no external requests at runtime (fonts/scripts local).
 - [ ] Dogfood scan of the built site: zero `violation`s; internal links valid.
@@ -81,7 +81,7 @@ This slice is docs. Also: `CONTRIBUTING.md` (where user docs live, how generated
 - **Provider policy** must be stated: bring your own model; no consumer chat-subscription login; default `none`.
 - **Practice what we test:** zero `violation`s on the site.
 - **Offline:** build and tests without network; deploy happens in CI only.
-- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes under "Pending core changes" in `docs/DECISIONS.md`.
+- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes in a new "Requested core/browser changes" file in `docs/decisions/`.
 
 ### Pitfalls and hints
 

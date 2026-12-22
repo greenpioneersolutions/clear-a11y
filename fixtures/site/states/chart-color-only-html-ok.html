@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop report: HTML bar charts told apart by more than colour</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 16px; }
+      figure { margin: 24px 0; max-width: 640px; }
+      .bar-chart { display: flex; align-items: flex-end; gap: 16px; height: 200px; padding: 8px 0; border-bottom: 1px solid #444; }
+      .group { display: flex; align-items: flex-end; gap: 4px; }
+      .bar { width: 24px; border-radius: 2px 2px 0 0; box-sizing: border-box; }
+      .new { background: rgb(110, 60, 160); }
+      .returning, .swatch-hatched {
+        border: 2px solid rgb(190, 80, 0);
+        background: repeating-linear-gradient(45deg, rgb(190, 80, 0) 0 2px, #fff 2px 5px);
+      }
+      .quarters { display: flex; gap: 16px; margin: 4px 0 0; }
+      .quarters span { width: 52px; text-align: center; font-size: 14px; }
+      .chart-legend { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; margin: 8px 0; }
+      .swatch { display: inline-block; box-sizing: border-box; width: 12px; height: 12px; margin-right: 6px; vertical-align: middle; }
+      .hbar-chart { display: grid; gap: 8px; max-width: 320px; }
+      .hbar { color: #fff; padding: 2px 8px; font-size: 14px; border-radius: 2px; }
+      .online { background: rgb(110, 60, 160); }
+      .in-store { background: rgb(160, 60, 0); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Shop report, first half of the year</h1>
+      <!-- Correct pattern (1.4.1, G111, #200): bar charts built from HTML elements whose series
+           have a cue besides colour.
+           1. Sign-ups by quarter: returning customers are hatched, outlined bars, new customers
+              solid bars, and the legend shows the same fills.
+           2. Orders by channel: each bar says its series in text ("Online 120"). -->
+      <figure>
+        <figcaption>Sign-ups by quarter (hundreds)</figcaption>
+        <div id="signups-chart" class="bar-chart" role="img" aria-label="Sign-ups by quarter: new customers 40, 55, 70 and 90 hundred; returning customers 60, 50, 65 and 80 hundred.">
+          <div class="group"><div class="bar new" style="height: 80px"></div><div class="bar returning" style="height: 120px"></div></div>
+          <div class="group"><div class="bar new" style="height: 110px"></div><div class="bar returning" style="height: 100px"></div></div>
+          <div class="group"><div class="bar new" style="height: 140px"></div><div class="bar returning" style="height: 130px"></div></div>
+          <div class="group"><div class="bar new" style="height: 180px"></div><div class="bar returning" style="height: 160px"></div></div>
+        </div>
+        <div class="quarters"><span>Q1</span><span>Q2</span><span>Q3</span><span>Q4</span></div>
+        <ul class="chart-legend">
+          <li><span class="swatch" style="background: rgb(110, 60, 160)"></span>New customers (solid)</li>
+          <li><span class="swatch swatch-hatched"></span>Returning customers (hatched)</li>
+        </ul>
+      </figure>
+
+      <figure>
+        <figcaption>Orders by channel, first half of the year</figcaption>
+        <div id="orders-chart" class="hbar-chart">
+          <div class="hbar online" style="width: 60%">Online 120</div>
+          <div class="hbar in-store" style="width: 80%">In store 160</div>
+          <div class="hbar online" style="width: 100%">Online 200</div>
+          <div class="hbar in-store" style="width: 55%">In store 110</div>
+        </div>
+        <ul class="chart-legend">
+          <li><span class="swatch" style="background: rgb(110, 60, 160)"></span>Online</li>
+          <li><span class="swatch" style="background: rgb(160, 60, 0)"></span>In store</li>
+        </ul>
+      </figure>
+    </main>
+  </body>
+</html>

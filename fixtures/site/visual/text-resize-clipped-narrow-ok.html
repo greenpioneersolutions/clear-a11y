@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Services: strip grows with its rows</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      #services { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+      #services li { box-sizing: border-box; width: 9em; height: 1.5em; line-height: 1.5em; white-space: nowrap; }
+      /* Correct pattern: a minimum height, so the strip grows when the services need more rows. */
+      #services { min-height: 3.5em; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Our services</h1>
+      <ul id="services">
+        <li>Free returns</li>
+        <li>Next day</li>
+        <li>Collection</li>
+        <li>Gift wrap</li>
+        <li>Price match</li>
+        <li>Repairs</li>
+        <li>Rentals</li>
+      </ul>
+    </main>
+  </body>
+</html>

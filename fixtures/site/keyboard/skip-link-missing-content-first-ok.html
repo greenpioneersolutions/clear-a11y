@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Story: the chapter comes before the menu</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 16px; }
+      nav ul, .utility { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; }
+      .title { font-size: 28px; font-weight: 700; margin: 16px 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .skip { position: absolute; left: -9999px; }
+      .skip:focus { left: 8px; top: 8px; background: #fff; padding: 8px; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern: the chapter text comes first and the site menu after it, so nobody has
+         to get past the menu to reach the content (ACT rule cf77f2, content placed first). There
+         is no in-page link, heading or main landmark, so axe-core asks; the keyboard engine sees
+         the content before the first Tab stop and records a pass that settles the question. -->
+    <div class="story" id="story">
+      <p>
+        The river was high that spring, and the ferry ran only in the mornings. Mara packed bread,
+        a map of the old roads and her grandmother's letters, and walked down to the landing
+        before the sun was up.
+      </p>
+      <p>
+        The ferryman knew her by name. He took her coins, pointed at the clouds and said nothing
+        more until they reached the far bank. <a href="?chapter=2">Read chapter two</a>.
+      </p>
+    </div>
+    <nav aria-label="Site">
+      <ul>
+        <li><a href="?section=shoes">Shoes</a></li>
+        <li><a href="?section=clothing">Clothing</a></li>
+        <li><a href="?section=accessories">Accessories</a></li>
+        <li><a href="?section=sale">Sale</a></li>
+        <li><a href="?section=stores">Stores</a></li>
+        <li><a href="?section=blog">Blog</a></li>
+        <li><a href="?section=help">Help</a></li>
+      </ul>
+    </nav>
+  </body>
+</html>

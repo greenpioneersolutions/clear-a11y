@@ -18,6 +18,13 @@ describe('matchKind', () => {
     expect(matchKind('Email me offers', 'Marketing consent')).toBeUndefined();
     expect(matchKind('', 'anything')).toBeUndefined();
   });
+
+  it('finds words of scripts written without spaces in the control language (#205)', () => {
+    expect(matchKind('検索', '商品を検索', 'ja')).toBe('contains');
+    expect(matchKind('搜索', '搜索商品', 'zh')).toBe('prefix');
+    expect(matchKind('ค้นหา', 'ค้นหาสินค้า', 'th')).toBe('prefix');
+    expect(matchKind('検索', '商品を探す', 'ja')).toBeUndefined();
+  });
 });
 
 describe('resolveCommand', () => {
@@ -46,6 +53,36 @@ describe('spokenPhrases', () => {
       spokenPhrases('Ridge trail guide\nTwelve kilometres along the ridge, with views'),
     ).toEqual(['Ridge trail guide', 'Twelve kilometres along the ridge, with views']);
     expect(spokenPhrases('Cart\n3')).toEqual(['Cart 3', 'Cart', '3']);
+  });
+
+  it('drops icon-font glyphs (Private Use Area), which nobody can say', () => {
+    expect(spokenPhrases('\uF07A Basket')).toEqual(['Basket']);
+    expect(spokenPhrases('\uE8B6Search')).toEqual(['Search']);
+    expect(spokenPhrases('\uF07A')).toEqual([]);
+    expect(normalizeSpeech('\uF07A\uF07B')).toBe('');
+    // Long adversarial input stays linear.
+    expect(normalizeSpeech(`${'\uE000'.repeat(50_000)}a`)).toBe('a');
+  });
+
+  it('also tries the label without a hint in parentheses at the end', () => {
+    // ACT 2ee8b8, Passed Example 14.
+    expect(spokenPhrases('Search by date (YYYY-MM-DD)')).toEqual([
+      'Search by date (YYYY-MM-DD)',
+      'Search by date',
+    ]);
+    expect(spokenPhrases('Order (two) now')).toEqual(['Order (two) now']);
+  });
+
+  it('with shortcuts, also tries a menu item without its keyboard shortcut', () => {
+    expect(spokenPhrases('Rename F2', { shortcuts: true })).toEqual(['Rename F2', 'Rename']);
+    expect(spokenPhrases('Rename F2')).toEqual(['Rename F2']);
+  });
+
+  it('counts the words of scripts without spaces against the phrase length', () => {
+    expect(spokenPhrases('商品を検索', { lang: 'ja' })).toEqual(['商品を検索']);
+    // More than eight words in one unspaced run: too long to be one spoken phrase.
+    const long = '私たちは東京の駅の近くで新しい店を開きました';
+    expect(spokenPhrases(long, { lang: 'ja' })).toEqual([]);
   });
 
   it('drops icons and symbols', () => {

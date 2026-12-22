@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ExternalSuiteSchema, getSuccessCriterion, LAYERS } from '@clear-a11y/core';
 import {
+  actGroup,
   actScope,
   AAA,
   buildExternalExpected,
@@ -60,6 +61,43 @@ describe('external suites', () => {
     for (const e of suite.excluded) expect(e.reason.length, e.item).toBeGreaterThan(10);
   });
 
+  it('puts every ACT example in the objective or subjective group of its rule (#187)', () => {
+    const suite = ExternalSuiteSchema.parse(JSON.parse(built['act-rules'] as string));
+    const groups = JSON.parse(
+      readFileSync(join(externalDir, 'act-rules', 'rule-groups.json'), 'utf-8'),
+    ) as { rules: Record<string, { group: string }> };
+    for (const page of suite.pages) {
+      const rule = page.page.split('/')[4] as string;
+      expect(page.group, page.page).toBe(groups.rules[rule]?.group);
+    }
+    expect(new Set(suite.pages.map((p) => p.group))).toEqual(new Set(['objective', 'subjective']));
+    // Rules whose outcome needs a person: descriptive text, decorative images, media alternatives.
+    for (const rule of ['qt1vmo', 'b49b2e', '5effbb', 'c4a8a4', 'e88epe', 'c5a4ea'])
+      expect(groups.rules[rule]?.group, rule).toBe('subjective');
+    for (const rule of ['23a2a8', '97a4e1', 'afw4f7', '73f2c2', 'b5c3f8'])
+      expect(groups.rules[rule]?.group, rule).toBe('objective');
+  });
+
+  it('derives an ACT rule group from its input aspects unless an override says why', () => {
+    const rules = {
+      lang: { group: 'subjective', inputAspects: ['DOM Tree', 'Language'] },
+      dom: { group: 'objective', inputAspects: ['DOM Tree'] },
+      media: { group: 'subjective', inputAspects: ['Audio output'] },
+      wrong: { group: 'objective', inputAspects: ['Language'] },
+      excused: { group: 'objective', inputAspects: ['Language'], override: 'measured ratio' },
+      needless: { group: 'objective', inputAspects: ['DOM Tree'], override: 'not needed' },
+      odd: { group: 'maybe', inputAspects: [] },
+    };
+    expect(actGroup('lang', rules)).toBe('subjective');
+    expect(actGroup('dom', rules)).toBe('objective');
+    expect(actGroup('media', rules)).toBe('subjective');
+    expect(actGroup('excused', rules)).toBe('objective');
+    expect(() => actGroup('wrong', rules)).toThrow(/add an override/);
+    expect(() => actGroup('needless', rules)).toThrow(/follows from its input aspects/);
+    expect(() => actGroup('odd', rules)).toThrow(/group "maybe"/);
+    expect(() => actGroup('missing', rules)).toThrow(/no entry/);
+  });
+
   it('gives every WCAG 2.2 A/AA criterion an expected layer', () => {
     for (const [sc, layer] of Object.entries(LAYER_BY_SC)) {
       expect(getSuccessCriterion(sc), sc).toBeDefined();
@@ -83,6 +121,34 @@ describe('external suites', () => {
       },
       { sc: '1.4.6', level: 'AAA', name: 'Contrast (Enhanced)', status: 'pass', failures: [] },
     ]);
+  });
+
+  it('sets aside ACT passed examples with a checked, unlisted barrier on their only criteria', () => {
+    const notes = JSON.parse(
+      readFileSync(join(externalDir, 'act-rules', 'scoring.json'), 'utf-8'),
+    ) as Record<
+      string,
+      { rule: string; example: string; unlisted?: Array<{ wcag: string[]; checked: string }> }
+    >;
+    const suite = ExternalSuiteSchema.parse(JSON.parse(built['act-rules'] as string));
+    const paths = Object.keys(notes);
+    expect(paths.length).toBeGreaterThan(0);
+    for (const path of paths) {
+      const unlisted = notes[path]?.unlisted ?? [];
+      const page = suite.pages.find((p) => p.page.endsWith(path));
+      if (page) {
+        // Some criteria are left: the unlisted ones are out of the page's scope.
+        for (const sc of unlisted.flatMap((u) => u.wcag)) expect(page.scope).not.toContain(sc);
+      } else {
+        const note = notes[path];
+        const entry = suite.excluded.find(
+          (e) =>
+            e.item.startsWith(`ACT rule ${note?.rule} `) && e.item.endsWith(`: ${note?.example}`),
+        );
+        expect(entry, path).toBeDefined();
+        for (const u of unlisted) expect(entry?.reason).toContain(u.checked);
+      }
+    }
   });
 
   it("keeps only an ACT rule's A/AA conformance requirements", () => {

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spring sale: letters spaced with CSS</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 44rem; margin: 0 auto; padding: 1rem; }
+      .spread { letter-spacing: 0.5em; text-transform: uppercase; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Spring sale</h1>
+      <!-- Correct pattern (C8): the words are written normally and spread out with CSS
+           letter-spacing. Initials and letter grades are not spaced-out words. -->
+      <p id="sale-banner"><span class="spread">Sale</span>: up to half price on garden furniture</p>
+      <h2 id="menu-heading" class="spread">Menu</h2>
+      <p>Lunch is served from noon until three.</p>
+      <p>This month's book club reads The Hobbit by J. R. R. Tolkien.</p>
+      <p>Food hygiene grades run A B C D E, and every stall at the fair has an A.</p>
+    </main>
+  </body>
+</html>

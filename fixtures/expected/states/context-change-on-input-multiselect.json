@@ -1,0 +1,23 @@
+{
+  "page": "states/context-change-on-input-multiselect.html",
+  "title": "Bike shop: multi-select lists that act on every choice",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/context-change-on-input-multiselect#1",
+      "wcag": ["3.2.2"],
+      "selector": "#brands",
+      "layer": "states",
+      "description": "Choosing one more brand in the multi-select list submits the filter form at once, with no Apply button and no warning.",
+      "ruleId": "states/context-change-on-input"
+    },
+    {
+      "id": "states/context-change-on-input-multiselect#2",
+      "wcag": ["3.2.2"],
+      "selector": "#topics",
+      "layer": "states",
+      "description": "Toggling a topic with Space in the multi-select listbox loads another page at once, with no Apply button and no warning.",
+      "ruleId": "states/context-change-on-input"
+    }
+  ]
+}

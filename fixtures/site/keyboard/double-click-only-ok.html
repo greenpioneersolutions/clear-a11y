@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tasks and files: edit and open from the keyboard too</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      main { max-width: 40rem; }
+      ul { list-style: none; padding: 0; }
+      li { display: flex; gap: 8px; align-items: center; padding: 4px 0; }
+      .file { padding: 4px 8px; border: 1px solid #767676; }
+      .edit { font: inherit; padding: 2px 6px; }
+      button { font: inherit; min-height: 32px; }
+      #preview { border: 2px solid #1a1a1a; padding: 8px 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>My tasks</h1>
+      <!-- Correct pattern: double-click still renames a task, and an Edit button next to it does
+           the same from the keyboard. -->
+      <ul id="todo-list">
+        <li><input type="checkbox" aria-label="Done: Pick up oat milk" /><span id="todo-text-1" class="todo-text">Pick up oat milk</span><button type="button" class="edit-button" aria-label="Edit Pick up oat milk">Edit</button></li>
+        <li><input type="checkbox" aria-label="Done: Book the dentist" /><span id="todo-text-2" class="todo-text">Book the dentist</span><button type="button" class="edit-button" aria-label="Edit Book the dentist">Edit</button></li>
+      </ul>
+
+      <h2>Shared files</h2>
+      <!-- Correct pattern: a focusable file opens on double-click, Enter or F2. -->
+      <ul>
+        <li id="file-report" class="file" tabindex="0" ondblclick="openFile(this)">Annual report 2026.pdf</li>
+      </ul>
+      <section id="preview" aria-label="Preview" hidden></section>
+    </main>
+    <script>
+      function openFile(item) {
+        const preview = document.getElementById('preview');
+        preview.textContent = `${item.textContent}: 12 pages, updated 3 December 2026.`;
+        preview.hidden = false;
+      }
+      document.getElementById('file-report').addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === 'F2') openFile(event.currentTarget);
+      });
+      function startEditing(text) {
+        const input = document.createElement('input');
+        input.className = 'edit';
+        input.value = text.textContent;
+        input.setAttribute('aria-label', 'Task name');
+        text.replaceWith(input);
+        input.focus();
+        input.addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter') return;
+          text.textContent = input.value;
+          input.replaceWith(text);
+        });
+      }
+      const list = document.getElementById('todo-list');
+      list.addEventListener('dblclick', (event) => {
+        const text = event.target.closest('.todo-text');
+        if (text) startEditing(text);
+      });
+      list.addEventListener('click', (event) => {
+        const button = event.target.closest('.edit-button');
+        if (button) startEditing(button.parentElement.querySelector('.todo-text'));
+      });
+    </script>
+  </body>
+</html>

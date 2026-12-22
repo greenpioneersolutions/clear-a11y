@@ -1,0 +1,5 @@
+## 2026-12-05: Ticket export (ADR 0022)
+
+- **Decision:** `clear-a11y issues <input>` and `@clear-a11y/tickets` file findings in GitHub Issues, Jira Cloud, Azure DevOps or a CSV file. Dry run by default; `--create` writes. A tracking key (finding id, or a hash of rule, page, state and viewport for grouped tickets) is stored as a hidden marker (GitHub), a `clear-a11y-id-<key>` label (Jira) or tag (Azure DevOps), or the CSV `key` column; existing tickets are skipped or, with `--update`, rewritten. `--close-resolved` closes tickets a retest (`resolved`, `resolved-differently`) or diff (`fixed`) marks fixed. See [ADR 0022](../adr/0022-ticket-export.md).
+- **Why:** Enterprises run work through ticket trackers; copying findings by hand loses the evidence and duplicates them on every scan.
+- **Alternatives:** Tracker text search for dedup (rate-limited, fuzzy); one GitHub label per finding (thousands of labels); credentials in config (against policy); writing by default (a wrong filter floods the tracker).

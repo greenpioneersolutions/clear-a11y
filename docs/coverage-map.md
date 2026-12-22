@@ -67,6 +67,32 @@ clear-a11y scan $(jq -r '.pages[] | select(any(.views[]; .status != "covered")) 
 
 Every flag is described in the [CLI guide](/guides/cli/#coverage-map). The [scan history](/guides/cli/#scan-history) section explains what the index records, and how to prune it or turn it off.
 
+## Choose a sample first (WCAG-EM)
+
+A real audit can't test every page. The W3C's [WCAG-EM](https://www.w3.org/TR/WCAG-EM/) method picks a sample instead (step 3): the common pages, the pages of essential flows, an example of each kind of page, and a few random pages. `clear-a11y sample` proposes one:
+
+```sh
+clear-a11y sample https://example.com/ --essential /cart,/checkout
+```
+
+It finds the site's pages the same way `coverage` does, loads each one once, and groups them into **templates**: pages that share a layout, such as every product page of a shop. Two pages share a template when their DOM structure is alike (the tree of tags and ARIA roles, with text, ids and classes left out, and the header, navigation and footer that every page shares counting for little) and, for pages that are only somewhat alike, when their URLs follow the same pattern, such as `/products/:n`. Then it picks:
+
+1. **Common pages:** the home page, and the contact, help, legal (privacy, terms, cookies) and accessibility statement pages when it finds them, by their URL or title.
+2. **Essential flows:** the pages you name with `--essential`, as URLs or paths. They're always in the sample, even if the crawl didn't find them.
+3. **One page of each template** (`--per-template 2` for two: the first page found, then the one least like it). A common or essential page counts for its template.
+4. **Random pages:** an extra 10% of the pages above, rounded up (`--random <percent>`), from the pages left over.
+
+The random pages come from a seed. The command prints it and records it in `sample.json`; run it again with `--seed <seed>` on the same pages and you get the same sample.
+
+It writes two files to `.clear-a11y/sample` (`--out` to change):
+
+- `sample.txt`: the sampled URLs, one per line. Scan them with `clear-a11y scan $(cat .clear-a11y/sample/sample.txt)`, and see how far you've got with `clear-a11y coverage https://example.com/ --urls .clear-a11y/sample/sample.txt`.
+- `sample.json`: the seed and settings, every template with its pages, the sample with the reason each page is in it (`common`, `essential`, `template`, `random`), and `coveredBy`: for each page left out, the sampled page of its template that stands for it.
+
+To review the sample page by page, scan it and pass `sample.json` to guided review: `clear-a11y review .clear-a11y/report.json --sample .clear-a11y/sample/sample.json`. The review walks the sampled pages in order, asks you to mark each one reviewed after its findings, and its audit report states the sample and how much of it was reviewed. See [walk a page sample](review.md#walk-a-page-sample-wcag-em).
+
+**A sample is a proposal.** Template grouping is a heuristic: check the templates in `sample.json`, and add pages with `--essential` when a page matters more than its template suggests. A page covered by its template's representative still needs its own content checked (its images, headings and link text), so a clean representative doesn't make the other pages accessible. Pages that didn't load are grouped by URL pattern only, and the command says how many.
+
 ## Limits
 
 - Coverage is for URL scans only. Repo and app scans in the index are ignored.

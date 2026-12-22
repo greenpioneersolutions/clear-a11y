@@ -1,0 +1,16 @@
+{
+  "page": "wcag/1-3-5-input-purpose-de.html",
+  "title": "Kontaktformular ohne autocomplete",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "wcag/1-3-5-input-purpose-de#1",
+      "kind": "missing",
+      "wcag": ["1.3.5"],
+      "selector": "#vorname | #nachname | #email | #telefon | #strasse | #plz | #ort",
+      "layer": "at",
+      "description": "The German name, email, phone and address fields collect the user's own data but have no autocomplete tokens.",
+      "ruleId": "at/autocomplete-missing"
+    }
+  ]
+}

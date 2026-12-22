@@ -1,5 +1,10 @@
 import type { ChangedElement, FocusInfo } from '../lib/recorder.js';
-import { detectErrorNotAnnounced, errorNotAnnouncedRule } from './error-not-announced.js';
+import {
+  detectErrorNotAnnounced,
+  errorMessageText,
+  errorNotAnnouncedRule,
+  MAX_ERROR_MESSAGES,
+} from './error-not-announced.js';
 
 const err = (over: Partial<ChangedElement> = {}): ChangedElement => ({
   selector: '#email-error',
@@ -26,8 +31,41 @@ describe('at/error-not-announced', () => {
         announcements: [],
         focus: stay,
         knownTrigger: true,
+      }).map((e) => e.selector),
+    ).toEqual(['#email-error']);
+  });
+
+  it('reports each error message on its own, even when two say the same thing', () => {
+    expect(
+      detectErrorNotAnnounced({
+        errors: [
+          err({ selector: '#email-error' }),
+          err({ selector: '#password-error' }),
+          err({ selector: '#email-error' }),
+        ],
+        announcements: [],
+        focus: stay,
+        knownTrigger: true,
+      }).map((e) => e.selector),
+    ).toEqual(['#email-error', '#password-error']);
+  });
+
+  it('reports at most MAX_ERROR_MESSAGES messages per submit', () => {
+    const errors = Array.from({ length: 12 }, (_, i) => err({ selector: `#e${i}` }));
+    expect(
+      detectErrorNotAnnounced({ errors, announcements: [], focus: stay, knownTrigger: true }),
+    ).toHaveLength(MAX_ERROR_MESSAGES);
+  });
+
+  it('reports nothing when focus is on one of the messages', () => {
+    expect(
+      detectErrorNotAnnounced({
+        errors: [err({ selector: '#summary', hasFocus: true }), err()],
+        announcements: [],
+        focus: { before: '#signup > button', after: '#summary', kind: 'other' },
+        knownTrigger: true,
       }),
-    ).toBe(true);
+    ).toEqual([]);
   });
 
   it('does not flag the correct pattern (summary announced or focus moved to the field)', () => {
@@ -40,7 +78,7 @@ describe('at/error-not-announced', () => {
         focus: stay,
         knownTrigger: true,
       }),
-    ).toBe(false);
+    ).toEqual([]);
     expect(
       detectErrorNotAnnounced({
         errors: [err()],
@@ -48,12 +86,21 @@ describe('at/error-not-announced', () => {
         focus: { before: '#signup > button', after: '#email', kind: 'field' },
         knownTrigger: true,
       }),
-    ).toBe(false);
+    ).toEqual([]);
   });
 
   it('needs errors to report anything', () => {
     expect(
       detectErrorNotAnnounced({ errors: [], announcements: [], focus: stay, knownTrigger: true }),
-    ).toBe(false);
+    ).toEqual([]);
+  });
+
+  it('names the one message in each finding, and how many appeared with it', () => {
+    expect(errorMessageText('Enter your email address', 1)).toBe(
+      'After submitting, the error message "Enter your email address" appeared without a live region or a focus move, so screen reader users are not told the form was rejected.',
+    );
+    expect(errorMessageText('Enter your full name', 2)).toMatch(
+      /"Enter your full name".* It is one of 2 error messages that appeared, none of them announced\.$/,
+    );
   });
 });

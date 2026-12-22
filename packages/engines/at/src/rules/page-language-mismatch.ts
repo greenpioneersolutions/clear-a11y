@@ -1,10 +1,21 @@
 import type { RuleMeta } from '@clear-a11y/core';
 import {
+  assessLanguage,
+  cleanForDetection,
+  countLetters,
   judgeLanguage,
   MIN_LETTERS_DECLARED,
+  primaryLanguage,
   type LanguageVerdict,
 } from '../lib/content-language.js';
+import {
+  claimsFor,
+  combineClaims,
+  type ClaimsVerdict,
+  type LanguageClaim,
+} from '../lib/language-claims.js';
 import type { LanguageDetector } from '../lib/language-detector.js';
+import { judgeScript, writtenIn, type ScriptVerdict } from '../lib/language-script.js';
 
 export const pageLanguageMismatchRule: RuleMeta = {
   id: 'at/page-language-mismatch',
@@ -25,6 +36,8 @@ export interface PageLanguageInput {
    * the names of images that inherit it.
    */
   texts: string[];
+  /** The page's other language claims (`languageClaims`), when they were read. */
+  claims?: LanguageClaim[];
 }
 
 /**
@@ -38,4 +51,92 @@ export function detectPageLanguageMismatch(
 ): LanguageVerdict | null {
   const text = input.texts.join(' ');
   return judgeLanguage(text, input.lang, detector, { minLetters: MIN_LETTERS_DECLARED });
+}
+
+/** What at/page-language-mismatch found, and on what basis. */
+export type PageLanguageResult =
+  /** The detector reads the text as another language. */
+  | { basis: 'detector'; verdict: LanguageVerdict; agreeing: LanguageClaim[] }
+  /**
+   * The text is written in a script the page's language isn't written in. `detected` is the
+   * detector's reading when it reliably names a language written in that script.
+   */
+  | { basis: 'script'; verdict: ScriptVerdict; detected?: string; agreeing: LanguageClaim[] }
+  /** The text couldn't settle it, and the page's other language claims disagree with `lang`. */
+  | { basis: 'claims'; verdict: ClaimsVerdict };
+
+/**
+ * Pure analysis for at/page-language-mismatch with every signal (#209), in order of certainty:
+ * 1. the script check: the text's letters are mostly in a script `lang`'s language isn't written
+ *    in (`likely` from 10 letters, `needs-review` from 5);
+ * 2. the detector, as in `detectPageLanguageMismatch`;
+ * 3. the page's other language claims, when the text didn't settle it (`needs-review`).
+ * `agreeing` lists the claims that name the language found, for evidence.
+ */
+export function detectPageLanguage(
+  input: PageLanguageInput,
+  detector: LanguageDetector,
+): PageLanguageResult | null {
+  const text = input.texts.join(' ');
+  const claims = input.claims ?? [];
+  const assessment = assessLanguage(text, input.lang, detector, {
+    minLetters: MIN_LETTERS_DECLARED,
+  });
+  const script = judgeScript(text, input.lang);
+  if (script) {
+    // The detector's reading, when it names a language written in the script found.
+    const reading =
+      assessment.kind === 'mismatch'
+        ? assessment.verdict.detected
+        : assessment.kind === 'borderline'
+          ? assessment.detected
+          : undefined;
+    const detected = reading && writtenIn(reading, script.foundScript) ? reading : undefined;
+    return {
+      basis: 'script',
+      verdict: script,
+      ...(detected ? { detected } : {}),
+      agreeing: detected ? claimsFor(claims, detected) : [],
+    };
+  }
+  if (assessment.kind === 'mismatch')
+    return {
+      basis: 'detector',
+      verdict: assessment.verdict,
+      agreeing: claimsFor(claims, assessment.verdict.detected),
+    };
+  const fromClaims = combineClaims(input.lang, claims, assessment);
+  return fromClaims ? { basis: 'claims', verdict: fromClaims } : null;
+}
+
+/**
+ * Why at/page-language-mismatch couldn't check the page's language against its text (#209):
+ * - `unsupported-language`: `lang` names a language the detector doesn't know (Welsh, Irish,
+ *   Swahili and others). The script check may have passed, but the language itself is unconfirmed.
+ * - `too-little-text`: the text that takes the page's language has fewer letters than the
+ *   detector needs.
+ */
+export type PageLanguageGap = 'unsupported-language' | 'too-little-text';
+
+/**
+ * Pure: the gap to record when at/page-language-mismatch couldn't judge the page, or null when it
+ * could (a finding, or text the detector read). Only when no signal found a problem: a script,
+ * detector or claims finding settles the page. A page with no usable `lang` isn't a gap here
+ * (engine-static reports a missing or invalid `lang`), and neither is text the detector read
+ * without a clear answer (a name, an unsure or borderline result): it was checked.
+ */
+export function pageLanguageGap(
+  input: PageLanguageInput,
+  detector: LanguageDetector,
+): PageLanguageGap | null {
+  const declared = primaryLanguage(input.lang);
+  if (!declared) return null;
+  // The same order as `assessLanguage`, without running the detector on long text.
+  const gap: PageLanguageGap | null = !detector.languages.has(declared)
+    ? 'unsupported-language'
+    : countLetters(cleanForDetection(input.texts.join(' '))) < MIN_LETTERS_DECLARED
+      ? 'too-little-text'
+      : null;
+  if (!gap) return null;
+  return detectPageLanguage(input, detector) ? null : gap;
 }

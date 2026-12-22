@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cesta de setas: los colores con la misma información en texto</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .venenosa { color: #a1150b; }
+      .comestible { color: #0a6703; }
+      .acciones { display: flex; gap: 8px; }
+      .acciones button { padding: 8px 16px; border: 0; border-radius: 4px; color: #fff; font: inherit; }
+      .acciones .pagar { background: #0a6703; }
+      .acciones .vaciar { background: #a1150b; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Su cesta de setas</h1>
+      <!-- Correct pattern (1.4.1, G14, #200): the Spanish version of
+           states/color-coded-content-ok. The colours are still there, but the information is in
+           text: each poisonous mushroom says so, and the instruction names the button ("Pagar
+           ahora") as well as its colour. The sentence above the list says "nuestra red de
+           tiendas": in Spanish "red" is a network, not the colour, so it must not be read as the
+           English colour word next to the red items. -->
+      <p>Las setas marcadas como «venenosa» son mortales. Las demás se pueden comer. Encuentre más variedades en nuestra red de tiendas.</p>
+      <ul id="setas">
+        <li class="venenosa">Amanita (venenosa)</li>
+        <li class="comestible">Rebozuelo</li>
+        <li class="comestible">Boleto</li>
+        <li class="comestible">Shiitake</li>
+        <li class="venenosa">Tylopilus (venenosa)</li>
+      </ul>
+      <h2>Pagar</h2>
+      <p>Cuando su cesta esté lista, pulse Pagar ahora (el botón verde).</p>
+      <div class="acciones">
+        <button type="button" class="pagar">Pagar ahora</button>
+        <button type="button" class="vaciar">Vaciar la cesta</button>
+      </div>
+    </main>
+  </body>
+</html>

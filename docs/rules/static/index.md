@@ -17,13 +17,20 @@ Rule ids are `static/<axe rule id>`, for example `static/image-alt` or `static/c
 
 For the axe rules that fire most, we write our own page: what the rule catches, who it affects, how to fix it with code, a correct pattern that a fixture proves produces no finding, and how to retest. The pages are in our own words and link to Deque University and the W3C Understanding documents for more. Pages so far:
 
+- [`aria-hidden-focus`](aria-hidden-focus.md): hidden content that keyboard focus can still reach.
+- [`aria-input-field-name`](aria-input-field-name.md): custom input without a name.
+- [`aria-required-attr`](aria-required-attr.md): role without the state it needs.
 - [`aria-valid-attr-value`](aria-valid-attr-value.md): ARIA attribute with an invalid value.
+- [`autocomplete-valid`](autocomplete-valid.md): autocomplete value that browsers don't recognize.
 - [`button-name`](button-name.md): button without a name.
+- [`bypass`](bypass.md): no way to skip the repeated header and menu.
 - [`color-contrast`](color-contrast.md): text with too little contrast against its background.
 - [`document-title`](document-title.md): page without a title.
 - [`frame-title`](frame-title.md): frame without a title.
+- [`frame-title-unique`](frame-title-unique.md): frames that share a title.
 - [`html-has-lang`](html-has-lang.md): page without a language.
 - [`html-lang-valid`](html-lang-valid.md): page language is not a valid language code.
+- [`html-xml-lang-mismatch`](html-xml-lang-mismatch.md): page `lang` and `xml:lang` name different languages.
 - [`image-alt`](image-alt.md): image without a text alternative.
 - [`input-image-alt`](input-image-alt.md): image button without alt text.
 - [`label`](label.md): form field without a label.
@@ -31,6 +38,7 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 - [`link-name`](link-name.md): link without a name.
 - [`list`](list.md): list with children that aren't list items.
 - [`meta-refresh`](meta-refresh.md): page that reloads or redirects on a timer.
+- [`nested-interactive`](nested-interactive.md): control inside another control.
 - [`no-autoplay-audio`](no-autoplay-audio.md): sound that plays on its own.
 - [`scrollable-region-focusable`](scrollable-region-focusable.md): scrolling area that the keyboard can't reach.
 - [`select-name`](select-name.md): dropdown without a label.
@@ -127,6 +135,8 @@ axe does **not** catch the 1.3.1 fixture (`wcag/1-3-1-info-relationships.html`, 
 Where axe misses a form of a barrier that can still be decided from the DOM alone, the static layer adds its own rule, with its own page:
 
 - [`static/meta-viewport-zoom-blocked`](meta-viewport-zoom-blocked.md) (1.4.4): a viewport meta tag that blocks zoom with a value axe's `meta-viewport` doesn't read, such as `user-scalable=invalid` or `maximum-scale=no`. It only reports tags axe didn't already report.
+- [`static/frame-same-name-different-content`](frame-same-name-different-content.md) (4.1.2): frames that share an accessible name (from `title`, `aria-label` or `aria-labelledby`) but load different pages (ACT 4b1c6c). The engine opens the frames it can read; when they load the same page, axe's `frame-title-unique` question is dropped instead.
+- [`static/frame-name-mismatch`](frame-name-mismatch.md) (4.1.2, `needs-review`): a frame whose name shares no word with the page loaded in it (its title, first heading or the start of its text), such as a map titled "Newsletter sign-up". The engine opens the frames it can read and asks a person.
 
 ## Fixtures
 

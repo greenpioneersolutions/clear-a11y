@@ -1,0 +1,23 @@
+{
+  "page": "states/context-change-on-input-dialog.html",
+  "title": "Garden shop: controls in a dialog and a panel that act as soon as they change",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/context-change-on-input-dialog#1",
+      "wcag": ["3.2.2"],
+      "selector": "#dialog-store",
+      "layer": "states",
+      "description": "The store list inside the \"Change store\" dialog loads the chosen store's page as soon as an option is chosen (a single Down Arrow is enough), with no button and no warning. It is only on the page once the dialog is open.",
+      "ruleId": "states/context-change-on-input"
+    },
+    {
+      "id": "states/context-change-on-input-dialog#2",
+      "wcag": ["3.2.2"],
+      "selector": "#gift-wrap",
+      "layer": "states",
+      "description": "Ticking \"Wrap it as a gift\" inside the collapsed \"Delivery options\" panel submits the basket form straight away (F36), with no warning.",
+      "ruleId": "states/context-change-on-input"
+    }
+  ]
+}

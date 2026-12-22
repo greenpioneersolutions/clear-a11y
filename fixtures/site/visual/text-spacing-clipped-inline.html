@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Product page: stock note clipped once its inline line height is overridden</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      /* Seeded barrier (1.4.12): a one-line box sized for a tight line height. */
+      #stock-note { height: 1.25em; overflow: hidden; margin: 0 0 16px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Ridge 3 trail shoe</h1>
+      <!-- The tight line height is set inline with !important, so a spacing style sheet can't
+           change it and the text looks fine with a bookmarklet. A user style sheet (or the engine,
+           which sets the WCAG values inline too) makes the line 1.5 tall, taller than the box,
+           and the text is cut off. Single line, so the inline !important itself is not a finding
+           (ACT 78fd32 only applies to wrapping text). -->
+      <p id="stock-note" style="line-height: 1.2 !important">Only 3 left in your size</p>
+      <p>Lightweight, grippy and made for wet rock.</p>
+    </main>
+  </body>
+</html>

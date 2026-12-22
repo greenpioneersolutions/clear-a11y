@@ -1,0 +1,6 @@
+{
+  "page": "static/aria-input-field-name-ok.html",
+  "title": "Correct pattern: custom text field with a name",
+  "correctPattern": true,
+  "issues": []
+}

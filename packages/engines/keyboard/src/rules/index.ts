@@ -1,4 +1,13 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { titleOnlyContentRule } from './title-only-content.js';
+import { focusNotVisibleForcedColorsRule } from './focus-not-visible-forced-colors.js';
+import { windowOpenedOnLoadRule } from './window-opened-on-load.js';
+import { focusOrderOpenedContentRule } from './focus-order-opened-content.js';
+import { doubleClickOnlyRule } from './double-click-only.js';
+import { hoverOnlyContentRule } from './hover-only-content.js';
+import { skipLinkLateRule } from './skip-link-late.js';
+import { focusInvisibleRunRule } from './focus-invisible-run.js';
+import { hoverLinkUnreachableRule } from './hover-link-unreachable.js';
 import { overlayFocusNotContainedRule } from './overlay-focus-not-contained.js';
 import { iframeExcludedFromTabOrderRule } from './iframe-excluded-from-tab-order.js';
 import { focusRemovedRule } from './focus-removed.js';
@@ -16,6 +25,15 @@ import { focusOrderBackwardRule } from './focus-order-backward.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  titleOnlyContentRule,
+  focusNotVisibleForcedColorsRule,
+  windowOpenedOnLoadRule,
+  focusOrderOpenedContentRule,
+  doubleClickOnlyRule,
+  hoverOnlyContentRule,
+  skipLinkLateRule,
+  focusInvisibleRunRule,
+  hoverLinkUnreachableRule,
   overlayFocusNotContainedRule,
   iframeExcludedFromTabOrderRule,
   focusRemovedRule,

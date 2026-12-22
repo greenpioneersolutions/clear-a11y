@@ -14,7 +14,7 @@ A page with no `<title>` element, or with a `<title>` that is empty or only spac
 
 Only the top-level page is checked, not the pages inside its frames. The usual causes are templates and pages built outside the main layout (error pages, prototypes, generated reports), and single-page apps whose `index.html` has an empty `<title>` that is meant to be filled in by script.
 
-axe only checks that a title exists. It can't tell whether the title describes the page, or whether every page of a site has the same title ("Home", or just the company name), so a person needs to check that. It also sees only the title the page has at the moment of the scan: in a single-page app, scan each view (each URL or state) to check that the title changes with it.
+axe only checks that a title exists. It can't tell whether the title describes the page, or whether every page of a site has the same title ("Home", or just the company name), so a person needs to check that. engine-at catches some of these on its own: a framework default or placeholder title ([`at/page-title-default`](../at/page-title-default.md)), a second `<title>` that fits the page better than the first ([`at/page-title-multiple`](../at/page-title-multiple.md)), and an inner page titled with only the site name ([`at/page-title-site-name-only`](../at/page-title-site-name-only.md)). When a scan covers several pages, the runner also compares them: different pages that share one title ([`at/page-title-duplicate`](../at/page-title-duplicate.md)), single-page app routes that change the address and the heading but keep the old title ([`at/page-title-route-unchanged`](../at/page-title-route-unchanged.md)), and titles that share no words with the links that lead to their page ([`at/page-title-unlike-links`](../at/page-title-unlike-links.md)). Title findings on a page that other scanned pages link to carry those link texts as evidence, with a title suggested from them. A title question that several pages share is asked once for all of them. axe itself sees only the title the page has at the moment of the scan.
 
 ## Who it affects
 
@@ -22,7 +22,7 @@ Screen reader users hear the title first, and use it to confirm they reached the
 
 ## How to fix
 
-Add a `<title>` inside `<head>` that says what this page is, followed by the name of the site. Put the specific part first, so it still makes sense when a narrow tab cuts the end off.
+Add a `<title>` inside `<head>` that says what this page is, followed by the name of the site. Put the specific part first, so it still makes sense when a narrow tab cuts the end off. The page's main heading is usually the right start: a page headed "Your orders" on the Trail Shop site becomes "Your orders | Trail Shop".
 
 ```html
 <head>
@@ -49,7 +49,35 @@ function OrdersPage() {
 }
 ```
 
-In the Next.js App Router, export `metadata` (or `generateMetadata`) with a `title` from each page instead; a `title.template` in the root layout adds the site name. In older versions of React, set `document.title` in an effect.
+In the Next.js App Router, export `metadata` (or `generateMetadata`) with a `title` from each page instead; a `title.template` in the root layout adds the site name:
+
+```tsx
+// app/layout.tsx
+export const metadata = { title: { template: '%s | Trail Shop', default: 'Trail Shop' } };
+
+// app/orders/page.tsx
+export const metadata = { title: 'Your orders' };
+```
+
+In older versions of React (with React Router, for example), set `document.title` in an effect in each route's component:
+
+```jsx
+useEffect(() => {
+  document.title = 'Your orders | Trail Shop';
+}, []);
+```
+
+**Angular:** give each route a `title`; the router sets it on every navigation. For titles that depend on data, call the `Title` service:
+
+```ts
+const routes: Routes = [{ path: 'orders', component: OrdersComponent, title: 'Your orders | Trail Shop' }];
+
+// or, in the component:
+constructor(private title: Title) {}
+ngOnInit() {
+  this.title.setTitle(`Order ${this.order.id} | Trail Shop`);
+}
+```
 
 **Vue:** set the title when the route changes, for example from a title you keep in each route's `meta`:
 

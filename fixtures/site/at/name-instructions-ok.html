@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Desk lamp: control names that describe the control</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      a { color: #1a4f8b; }
+      button { font: inherit; padding: 0.5rem 1rem; color: #fff; background: #1a4f8b; border: 0; border-radius: 4px; }
+      input { font: inherit; padding: 0.4rem; max-width: 100%; border: 1px solid #555; }
+      label { display: block; font-weight: 600; }
+      .row { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1rem 0; }
+      .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Desk lamp</h1>
+      <p>A dimmable desk lamp with a weighted base. $39.</p>
+      <!-- Correct pattern (4.1.2, 2.5.3): every name and description says what its control is or
+           does, including ones that mention an AI assistant or instructions as their subject. -->
+      <div class="row">
+        <button id="buy-button" type="button" aria-label="Buy now: desk lamp">Buy now</button>
+        <button id="ask-button" type="button">Ask our AI assistant</button>
+      </div>
+      <form action="#">
+        <label for="note-field">Instructions for the courier</label>
+        <input id="note-field" type="text" aria-description="For example: leave the parcel at the side door." />
+        <div class="row">
+          <button id="save-button" type="submit">Save delivery note</button>
+        </div>
+      </form>
+      <h2 id="lamp-help">Help with your lamp</h2>
+      <ul>
+        <li><a id="assembly-link" href="#lamp-help">Assembly instructions for the desk lamp</a></li>
+        <li><a id="reviews-link" href="#lamp-help">Reviews<span class="visually-hidden"> of the desk lamp</span></a></li>
+      </ul>
+    </main>
+  </body>
+</html>

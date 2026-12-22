@@ -1,9 +1,12 @@
+import type { GroupMode } from '../schema.js';
 import type {
   OverlayApi,
   OverlayConfig,
   OverlayFocusStop,
   OverlayItem,
   OverlayMessage,
+  OverlayOrderBox,
+  OverlayPageStop,
 } from './types.js';
 
 /**
@@ -40,7 +43,20 @@ export function reviewOverlay(config: OverlayConfig): void {
   let target: Element | null = null;
   let picked: Element | null = null;
   let lastPageFocus: Element | null = null;
-  let view: 'item' | 'manual' = 'item';
+  /**
+   * Page elements in the order they got focus, with how (#182): `key` after a key press, `pointer`
+   * for a click on the page (which starts a new trail), `other` for focus moved before any input.
+   * Read when an issue is logged, for the keyboard path to the element.
+   */
+  let trail: Element[] = [];
+  let trailVia: ('key' | 'pointer' | 'other')[] = [];
+  let lastInput: 'key' | 'pointer' | null = null;
+  const TRAIL_MAX = 100;
+  /** The page stop on screen, in a review that walks a WCAG-EM sample (#183 item 4). */
+  let stop: OverlayPageStop | null = null;
+  /** The view a new issue returns to: the finding or the page stop. */
+  let base: 'item' | 'page' = 'item';
+  let view: 'item' | 'manual' | 'page' = 'item';
   let picking = false;
   let busy = false;
   let corner: 'br' | 'bl' | 'tr' | 'tl' | null = null;
@@ -48,9 +64,12 @@ export function reviewOverlay(config: OverlayConfig): void {
   let frame = 0;
   let refocus = false;
   let timer = 0;
+  /** The tester's choice: draw the reading-order numbers over the page (#199 item 6). */
+  let orderShown = true;
   const q = <T extends Element = HTMLElement>(sel: string) => root?.querySelector(sel) as T | null;
 
   const STYLE = `
+:host([data-capturing]) *{opacity:0!important;transition:none!important}
 :host{all:initial!important;position:fixed!important;top:0!important;left:0!important;width:0!important;height:0!important;overflow:visible!important;z-index:2147483647!important;display:block!important;contain:none!important}
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -60,6 +79,8 @@ svg.path{position:fixed;left:0;top:0;pointer-events:none;overflow:visible}
 .stop{position:fixed;pointer-events:none;width:24px;height:24px;border-radius:50%;background:#0b4dbd;border:2px solid #fff;box-shadow:0 0 0 1px #1b1b1b}
 .stop.back{background:#b3261e}
 .stop::before{content:attr(data-n);display:block;color:#fff;font:700 12px/20px system-ui,sans-serif;text-align:center}
+.stop.order{border-radius:4px}
+.order-box{position:fixed;pointer-events:none;border:2px dashed #0b4dbd;border-radius:3px;box-shadow:0 0 0 1px #fff}
 .panel{position:fixed;pointer-events:auto;width:min(24rem,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;background:#fff;color:#1b1b1b;border:2px solid #1b1b1b;border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.35);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:left;letter-spacing:normal;word-spacing:normal}
 .panel[data-corner=br]{right:8px;bottom:8px}.panel[data-corner=bl]{left:8px;bottom:8px}
 .panel[data-corner=tr]{right:8px;top:8px}.panel[data-corner=tl]{left:8px;top:8px}
@@ -68,7 +89,7 @@ h2,h3{margin:0;font-size:15px;font-weight:700}
 h2:focus,h3:focus{outline:3px solid #ffbf47;outline-offset:2px}
 .body{padding:10px;background:#fff}
 /* Own opaque backgrounds: contrast tools resolve the colour on the text itself, whatever the page has underneath the fixed panel. */
-.body p,.body label,.body li,.body summary,.body h3,.body section{background:#fff}
+.body p,.body label,.body li,.body summary,.body h3,.body section,.body fieldset,.body legend,.body table,.body caption,.body th,.body td,.body ol{background:#fff}
 p{margin:0 0 8px}
 code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#eef0f3;color:#1b1b1b;padding:0 3px;border-radius:3px;overflow-wrap:anywhere}
 .tier{display:inline-block;font-weight:700;padding:0 6px;border:1px solid #1b1b1b;border-radius:4px}
@@ -79,16 +100,40 @@ code{font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;backgrou
 label{display:block;font-weight:600;margin:8px 0 4px}
 textarea,select{display:block;width:100%;font:inherit;color:#1b1b1b;background:#fff;border:1px solid #5c5c5c;border-radius:4px;padding:6px;min-height:44px}
 textarea{resize:vertical}
+.group-count{font-weight:600}
+.notice{background:#e8f3ec;border-left:4px solid #1e6b3a;padding:6px 8px}
+.earlier{background:#f3f4f6;border-left:4px solid #5c5c5c;padding:6px 8px}
+fieldset{margin:8px 0 0;padding:4px 8px 8px;border:1px solid #5c5c5c;border-radius:4px;min-width:0}
+legend{font-weight:600;padding:0 4px}
+label.radio{display:flex;align-items:center;gap:8px;font-weight:400;margin:4px 0;min-height:32px}
+input[type=radio],input[type=checkbox]{width:24px;height:24px;margin:0;flex:none;accent-color:#0b4dbd}
 .actions,.more{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
 button{font:inherit;font-weight:600;min-height:32px;min-width:44px;padding:4px 10px;border-radius:6px;border:2px solid #1b1b1b;background:#fff;color:#1b1b1b;cursor:pointer}
 button.primary{background:#0b4dbd;border-color:#0b4dbd;color:#fff}
 button.danger{background:#8a1c14;border-color:#8a1c14;color:#fff}
 .bar button{border-color:#fff;background:#1b1b1b;color:#fff}
-button:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #ffbf47;outline-offset:2px;box-shadow:0 0 0 5px #1b1b1b}
+button:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #ffbf47;outline-offset:2px;box-shadow:0 0 0 5px #1b1b1b}
 button[aria-disabled=true]{opacity:.7;cursor:progress}
 .keys{margin:6px 0 0;font-size:13px;color:#333}
 details{margin-top:10px}summary{cursor:pointer;font-weight:600}
 ul{margin:6px 0 0;padding-left:18px}
+.ctx-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;margin:6px 0 0}
+.ctx-table caption{text-align:left;font-weight:600;padding:0 0 4px}
+.ctx-table th,.ctx-table td{border:1px solid #5c5c5c;padding:3px 5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.ctx-table thead th{background:#eef0f3}
+.ctx-table tr.here th,.ctx-table tr.here td{border-width:2px;border-color:#1b1b1b}
+.ctx-note{display:block;font-style:italic;font-weight:400}
+ul.ctx-list{list-style:none;padding-left:0;margin:6px 0 0;font-size:13px}
+ul.ctx-list li{margin:0 0 4px;padding:2px 4px 2px 6px;border-left:3px solid #8a8a8a}
+ul.ctx-list li.flagged{border-left-color:#8a5a00;background:#fff3d6}
+.ctx>summary{padding:2px 0;min-height:24px}
+.lvl{font:700 12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.flag{display:block;font-weight:600;color:#5c3d00}
+ol.ctx-list{list-style:decimal;padding-left:26px}
+ol.ctx-list li{border-left:0;padding:0 0 0 2px}
+.speech-h{font-weight:600;margin:8px 0 0}
+pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#eef0f3;color:#1b1b1b;border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere}
+.speech-confirmed{background:#e8f3ec;border-left:4px solid #1e6b3a;padding:4px 8px;margin:6px 0 0}
 .error{color:#8a1c14;font-weight:600}
 .status{margin:0;padding:0 10px 8px;min-height:0}
 .status:empty{padding:0}
@@ -107,13 +152,78 @@ ul{margin:6px 0 0;padding-left:18px}
   </div>
   <div class="body" id="cr-body">
     <section class="item-view" aria-label="Finding">
+      <p class="notice" hidden></p>
       <p><span class="tier"></span> <span class="sc"></span></p>
       <p class="msg"></p>
       <p class="question" hidden><strong>Question:</strong> <span class="qtext"></span></p>
+      <details class="ctx titles" hidden open>
+        <summary class="titles-sum">Page titles</summary>
+        <p class="titles-q"></p>
+        <table class="ctx-table">
+          <caption>Title and main heading of each page</caption>
+          <thead><tr><th scope="col">Page</th><th scope="col">Title</th><th scope="col">Main heading</th></tr></thead>
+          <tbody class="titles-rows"></tbody>
+        </table>
+        <p class="titles-more" hidden></p>
+      </details>
+      <details class="ctx outline" hidden open>
+        <summary class="outline-sum">Heading outline</summary>
+        <ul class="ctx-list outline-list"></ul>
+        <p class="outline-more" hidden></p>
+      </details>
+      <details class="ctx labels" hidden open>
+        <summary class="labels-sum">Labels</summary>
+        <ul class="ctx-list label-list"></ul>
+        <p class="labels-more" hidden></p>
+      </details>
+      <details class="ctx speech" hidden open>
+        <summary class="speech-sum">Screen reader</summary>
+        <p class="ctx-note speech-note"></p>
+        <p class="speech-confirmed" hidden></p>
+        <div class="speech-said" hidden>
+          <p class="speech-h" id="cr-speech-said">What it says:</p>
+          <ol class="ctx-list speech-lines" aria-labelledby="cr-speech-said"></ol>
+          <p class="ctx-note speech-lines-more" hidden></p>
+        </div>
+        <div class="speech-order" hidden>
+          <p class="speech-h" id="cr-speech-read">Read in this order:</p>
+          <ol class="ctx-list speech-read" aria-labelledby="cr-speech-read"></ol>
+          <p class="ctx-note speech-read-more" hidden></p>
+          <p class="speech-h" id="cr-speech-shown">Shown in this order:</p>
+          <ol class="ctx-list speech-shown" aria-labelledby="cr-speech-shown"></ol>
+          <p class="ctx-note speech-shown-more" hidden></p>
+        </div>
+        <div class="speech-landmarks" hidden>
+          <p class="speech-h" id="cr-speech-lm">Landmarks, in page order:</p>
+          <ol class="ctx-list speech-lm" aria-labelledby="cr-speech-lm"></ol>
+          <p class="ctx-note speech-lm-more" hidden></p>
+        </div>
+        <div class="speech-ax" hidden>
+          <p class="speech-h">Accessibility tree:</p>
+          <pre class="speech-tree"></pre>
+        </div>
+      </details>
       <p class="warn" hidden></p>
       <p><strong>Element:</strong> <code class="sel"></code></p>
       <p class="path-note" hidden></p>
+      <div class="order" hidden>
+        <p class="order-note"></p>
+        <label class="radio"><input type="checkbox" id="cr-order" checked> Show the reading order numbers on the page</label>
+      </div>
       <p class="saved" hidden></p>
+      <div class="more reopen-box" hidden>
+        <button type="button" data-act="reopen">Ask again</button>
+      </div>
+      <p class="earlier" hidden></p>
+      <div class="group" hidden>
+        <p class="group-count"></p>
+        <fieldset class="group-modes">
+          <legend>Apply your verdict to</legend>
+          <label class="radio"><input type="radio" name="cr-mode" value="all"> <span class="mode-text"></span></label>
+          <label class="radio"><input type="radio" name="cr-mode" value="spot-check"> <span class="mode-text"></span></label>
+          <label class="radio"><input type="radio" name="cr-mode" value="one-by-one"> <span class="mode-text"></span></label>
+        </fieldset>
+      </div>
       <label for="cr-note">Note (optional)</label>
       <textarea id="cr-note" rows="2" aria-keyshortcuts="Alt+Shift+N"></textarea>
       <div class="actions" role="group" aria-label="Verdict">
@@ -138,9 +248,43 @@ ul{margin:6px 0 0;padding-left:18px}
         <li>Move panel: Alt+Shift+O. Hide or show panel: Alt+Shift+H</li>
       </ul></details>
     </section>
+    <section class="page-view" hidden aria-labelledby="cr-page-h">
+      <h3 id="cr-page-h" tabindex="-1"></h3>
+      <p class="notice page-notice" hidden></p>
+      <p><strong>Page:</strong> <code class="page-url"></code></p>
+      <p class="page-why"></p>
+      <p class="page-template"></p>
+      <p class="page-found"></p>
+      <p class="question">Check what the scan can't judge on this page: read it, use it with the keyboard and zoom in. Log each barrier with New issue. Have you reviewed this page?</p>
+      <p class="warn page-warn" hidden></p>
+      <p class="saved page-saved" hidden></p>
+      <details class="ctx sample-list">
+        <summary class="sample-sum">The sample</summary>
+        <table class="ctx-table">
+          <caption>Sampled pages in review order, with their template</caption>
+          <thead><tr><th scope="col">Page</th><th scope="col">Template</th><th scope="col">Status</th></tr></thead>
+          <tbody class="sample-rows"></tbody>
+        </table>
+        <p class="sample-more" hidden></p>
+      </details>
+      <label for="cr-pnote">Note on this page (optional)</label>
+      <textarea id="cr-pnote" rows="2" aria-keyshortcuts="Alt+Shift+N"></textarea>
+      <div class="actions" role="group" aria-label="This page">
+        <button type="button" class="primary" data-act="page-reviewed" aria-keyshortcuts="Alt+Shift+A">Page reviewed</button>
+        <button type="button" data-act="page-skipped" aria-keyshortcuts="Alt+Shift+S">Not now</button>
+      </div>
+      <p class="keys">Keys: A or S in this panel; Alt+Shift+A or S anywhere.</p>
+      <div class="more">
+        <button type="button" data-act="back" aria-keyshortcuts="Alt+Shift+B">Previous</button>
+        <button type="button" data-act="manual" aria-keyshortcuts="Alt+Shift+M">New issue</button>
+        <button type="button" data-act="move" aria-keyshortcuts="Alt+Shift+O">Move panel</button>
+        <button type="button" data-act="finish">Finish</button>
+      </div>
+    </section>
     <section class="manual-view" hidden aria-labelledby="cr-manual-h">
       <h3 id="cr-manual-h" tabindex="-1">New issue</h3>
       <p class="picked-text">No element chosen yet.</p>
+      <p class="capture-note">Saved with the issue: a screenshot of the element and of the page, its accessibility tree, and your keyboard path to it if you reached it with Tab.</p>
       <div class="more">
         <button type="button" data-act="pick">Choose element on page</button>
         <button type="button" data-act="use-focused">Use last focused element</button>
@@ -158,6 +302,170 @@ ul{margin:6px 0 0;padding-left:18px}
   </div>
   <p class="status" role="status"></p>
 </aside>`;
+
+  const times = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const VERDICT_WORD = { confirmed: 'Agreed', rejected: 'Disagreed' };
+  /** One sentence about the item's group: how often the problem appears, and this item's part. */
+  const describeGroup = (it: OverlayItem): string => {
+    const g = it.group;
+    if (!g) return '';
+    const where = `${times(g.instances, 'time', 'times')} on ${times(g.pages, 'page', 'pages')}`;
+    if (g.role === 'representative') return `This problem appears ${where}.`;
+    if (g.role === 'spot-check') {
+      const n = g.check ? ` ${g.check.n} of ${g.check.of}` : '';
+      const was = g.groupVerdict ? ` The group was marked ${VERDICT_WORD[g.groupVerdict]}.` : '';
+      return `Spot-check${n}: this problem appears ${where}.${was} Is it the same here?`;
+    }
+    return `This problem appears ${where}; you are judging each one.`;
+  };
+  const modeLabel = (mode: GroupMode, instances: number): string =>
+    mode === 'all'
+      ? `All ${instances} instances`
+      : mode === 'spot-check'
+        ? `All ${instances}, then spot-check 2 of them`
+        : 'This one only; judge the others one by one';
+
+  /** An element with optional class and text (page text only ever goes in as text). */
+  const make = (tag: string, cls = '', value = ''): HTMLElement => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (value) el.textContent = value;
+    return el;
+  };
+  const clear = (el: Element | null) => {
+    while (el?.firstChild) el.firstChild.remove();
+  };
+  const moreText = (el: HTMLElement | null, n: number, what: string) => {
+    if (!el) return;
+    el.hidden = n <= 0;
+    el.textContent = n > 0 ? `${n} more ${what}.` : '';
+  };
+
+  /** 2.4.2 items: every page's title next to its main heading (#203 item 5). */
+  const renderTitles = (it: OverlayItem) => {
+    const box = q('.titles');
+    const t = it.titles;
+    if (box) box.hidden = !t?.rows.length;
+    const body = q('.titles-rows');
+    clear(body);
+    if (!t?.rows.length || !body) return;
+    const total = t.rows.length + t.more;
+    text('.titles-sum', `Page titles (${times(total, 'page view', 'page views')})`);
+    text('.titles-q', t.question);
+    for (const r of t.rows) {
+      const tr = make('tr', r.current ? 'here' : '');
+      const page = make('th', '', r.page);
+      page.setAttribute('scope', 'row');
+      if (r.state !== 'default') page.appendChild(make('span', 'ctx-note', `State: ${r.state}`));
+      if (r.current) page.appendChild(make('span', 'ctx-note', 'This page'));
+      const title = make('td', '', r.title || '(no title)');
+      if (r.sharedWith > 0) {
+        title.appendChild(
+          make(
+            'span',
+            'ctx-note',
+            `Same title as ${times(r.sharedWith, 'other page', 'other pages')}`,
+          ),
+        );
+      }
+      const heading = make(
+        'td',
+        '',
+        r.heading ?? (r.source === 'review' ? 'No main heading' : 'Not read yet'),
+      );
+      tr.append(page, title, heading);
+      body.appendChild(tr);
+    }
+    moreText(q('.titles-more'), t.more, 'page views, listed in the audit report');
+  };
+
+  /** Heading outline questions: the outline with the start of each section (#202 item 4). */
+  const renderOutline = (it: OverlayItem) => {
+    const box = q('.outline');
+    const o = it.outline;
+    if (box) box.hidden = !o?.sections.length;
+    const list = q('.outline-list');
+    clear(list);
+    if (!o?.sections.length || !list) return;
+    text(
+      '.outline-sum',
+      `Heading outline (${times(o.sections.length + o.more, 'heading', 'headings')})`,
+    );
+    for (const s of o.sections) {
+      const li = make('li', s.notes.length ? 'flagged' : '');
+      li.style.marginLeft = `${Math.min(5, Math.max(0, s.level - 1)) * 12}px`;
+      li.append(
+        make('span', 'lvl', `h${s.level}`),
+        document.createTextNode(` ${s.heading || '(empty)'}`),
+      );
+      for (const n of s.notes) li.appendChild(make('span', 'flag', n));
+      if (s.lead) li.appendChild(make('span', 'ctx-note', `Section starts: ${s.lead}`));
+      list.appendChild(li);
+    }
+    moreText(q('.outline-more'), o.more, "headings, listed in the finding's evidence");
+  };
+
+  /** Label questions: the labels of the form the field is in, read on this page (#202 item 4). */
+  const renderLabels = (it: OverlayItem) => {
+    const box = q('.labels');
+    const l = it.labels;
+    if (box) box.hidden = !l?.fields.length;
+    const list = q('.label-list');
+    clear(list);
+    if (!l?.fields.length || !list) return;
+    const n = times(l.fields.length + l.more, 'field', 'fields');
+    text(
+      '.labels-sum',
+      l.scope === 'form' ? `Labels in this form (${n})` : `Labels on this page (${n})`,
+    );
+    for (const f of l.fields) {
+      const li = make('li', f.flagged ? 'flagged' : '');
+      li.append(make('strong', '', f.label || '(no label)'), document.createTextNode(` ${f.kind}`));
+      if (f.group) li.appendChild(make('span', 'ctx-note', `In the group "${f.group}"`));
+      if (f.flagged) li.appendChild(make('span', 'flag', 'This question is about this field'));
+      list.appendChild(li);
+    }
+    moreText(q('.labels-more'), l.more, 'fields, not listed here');
+  };
+
+  /** A list of strings, with the count of those left out; returns whether it has any. */
+  const fillList = (
+    sel: string,
+    list: { items: string[]; more: number } | undefined,
+    more: string,
+  ): boolean => {
+    const el = q(sel);
+    clear(el);
+    moreText(q(`${sel}-more`), list?.items.length ? list.more : 0, more);
+    if (!el || !list?.items.length) return false;
+    for (const t of list.items) el.appendChild(make('li', '', t));
+    return true;
+  };
+  const showPart = (sel: string, on: boolean) => {
+    const el = q(sel);
+    if (el) el.hidden = !on;
+  };
+
+  /** What a screen reader would say, from the finding's evidence (#182 item 3). */
+  const renderScreenReader = (it: OverlayItem) => {
+    const s = it.screenReader;
+    showPart('.speech', !!s);
+    text('.speech-sum', s?.source === 'virtual' ? 'Screen reader (virtual)' : 'Screen reader');
+    text('.speech-note', s?.note ?? '');
+    const confirmed = q('.speech-confirmed');
+    if (confirmed) {
+      confirmed.hidden = !s?.confirmed;
+      confirmed.textContent = s?.confirmed ?? '';
+    }
+    const kept = "in the finding's evidence";
+    showPart('.speech-said', fillList('.speech-lines', s?.speech, `lines, ${kept}`));
+    const read = fillList('.speech-read', s?.order?.read, `items, ${kept}`);
+    const shown = fillList('.speech-shown', s?.order?.shown, `items, ${kept}`);
+    showPart('.speech-order', read && shown);
+    showPart('.speech-landmarks', fillList('.speech-lm', s?.landmarks, `landmarks, ${kept}`));
+    showPart('.speech-ax', !!s?.axTree);
+    text('.speech-tree', s?.axTree ?? '');
+  };
 
   const inOverlay = (e: Event) => !!host && e.composedPath().includes(host);
   const text = (sel: string, value: string) => {
@@ -292,6 +600,56 @@ ul{margin:6px 0 0;padding-left:18px}
     }
   };
 
+  /**
+   * Draws the reading order (#199 item 6): a dashed box around each item and its number at the
+   * box's top left corner, from the boxes the scan recorded in page coordinates, so they follow
+   * scrolling. Decorative and aria-hidden like the focus path: the panel says what they mean, and
+   * the screen reader block lists both orders as text.
+   */
+  /** Centres of the reading-order numbers drawn last, in viewport coordinates. */
+  let orderPoints: { x: number; y: number }[] = [];
+  const drawOrder = (boxes: readonly OverlayOrderBox[] | undefined) => {
+    let layer = q('.order-layer');
+    if (!boxes?.length) {
+      orderPoints = [];
+      layer?.remove();
+      return;
+    }
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.className = 'order-layer';
+      layer.setAttribute('aria-hidden', 'true');
+      root?.insertBefore(layer, root.querySelector('.panel'));
+    }
+    while (layer.firstChild) layer.firstChild.remove();
+    const points: { x: number; y: number }[] = [];
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    for (const b of boxes.slice(0, 30)) {
+      const left = b.x - window.scrollX;
+      const top = b.y - window.scrollY;
+      // Off screen: nothing to draw until it is scrolled into view.
+      if (left >= vw || top >= vh || left + b.width <= 0 || top + b.height <= 0) continue;
+      const box = document.createElement('div');
+      box.className = 'order-box';
+      box.style.left = `${left}px`;
+      box.style.top = `${top}px`;
+      box.style.width = `${b.width}px`;
+      box.style.height = `${b.height}px`;
+      layer.appendChild(box);
+      const x = Math.min(Math.max(left, 0), vw - 24);
+      const y = Math.min(Math.max(top, 0), vh - 24);
+      const badge = document.createElement('div');
+      badge.className = 'stop order';
+      badge.dataset['n'] = String(b.n);
+      badge.style.left = `${x}px`;
+      badge.style.top = `${y}px`;
+      layer.appendChild(badge);
+      points.push({ x: x + 12, y: y + 12 });
+    }
+    orderPoints = points;
+  };
+
   const autoCorner = (): 'br' | 'bl' | 'tr' | 'tl' => {
     const r = target?.getBoundingClientRect();
     if (!r) return 'br';
@@ -354,7 +712,7 @@ ul{margin:6px 0 0;padding-left:18px}
       const c = CORNERS[(start + i) % CORNERS.length] as Corner;
       const rect = rectAt(c);
       // Never cover page focus; then avoid the item; then as few focus path stops as possible.
-      const stopsCovered = pathPoints.filter(
+      const stopsCovered = [...pathPoints, ...orderPoints].filter(
         (p) =>
           p.x + 12 > rect.left &&
           p.x - 12 < rect.right &&
@@ -386,6 +744,9 @@ ul{margin:6px 0 0;padding-left:18px}
     }
     if (item?.focusPath?.length && view === 'item') drawPath(item.focusPath);
     else drawPath(undefined);
+    drawOrder(
+      item?.readingOrder && orderShown && view === 'item' ? item.readingOrder.boxes : undefined,
+    );
     placePanel();
   };
   const schedule = () => {
@@ -394,19 +755,23 @@ ul{margin:6px 0 0;padding-left:18px}
 
   const setBusy = (value: boolean) => {
     busy = value;
-    root?.querySelectorAll('.item-view button[data-act]').forEach((b) => {
-      if (value) b.setAttribute('aria-disabled', 'true');
-      else b.removeAttribute('aria-disabled');
-    });
+    root
+      ?.querySelectorAll('.item-view button[data-act], .page-view button[data-act]')
+      .forEach((b) => {
+        if (value) b.setAttribute('aria-disabled', 'true');
+        else b.removeAttribute('aria-disabled');
+      });
   };
 
-  const showView = (next: 'item' | 'manual', focus: boolean) => {
+  const showView = (next: 'item' | 'manual' | 'page', focus: boolean) => {
     view = next;
     const itemView = q('.item-view');
+    const pageView = q('.page-view');
     const manualView = q('.manual-view');
     if (itemView) itemView.hidden = next !== 'item';
+    if (pageView) pageView.hidden = next !== 'page';
     if (manualView) manualView.hidden = next !== 'manual';
-    if (focus) q(next === 'item' ? '#cr-title' : '#cr-manual-h')?.focus();
+    if (focus) q(next === 'manual' ? '#cr-manual-h' : '#cr-title')?.focus();
     placeFresh = true;
     schedule();
   };
@@ -460,13 +825,31 @@ ul{margin:6px 0 0;padding-left:18px}
     schedule();
   };
 
-  const act = (action: string, fromPanel: boolean) => {
-    if (!item) return;
+  const act = (requested: string, fromPanel: boolean) => {
+    if (!item && !stop) return;
+    // At a page stop, the agree and skip keys mark the page; disagree means nothing there.
+    let action = requested;
+    if (view === 'page') {
+      if (requested === 'confirmed') action = 'page-reviewed';
+      else if (requested === 'skipped') action = 'page-skipped';
+      else if (requested === 'rejected') return;
+    }
     switch (action) {
+      case 'page-reviewed':
+      case 'page-skipped': {
+        if (busy || view !== 'page' || !stop) return;
+        const note = (q<HTMLTextAreaElement>('#cr-pnote')?.value ?? '').trim();
+        refocus = fromPanel;
+        setBusy(true);
+        const status = action === 'page-reviewed' ? 'reviewed' : 'skipped';
+        announce(status === 'reviewed' ? 'Page marked reviewed. Saving.' : 'Moving on. Saving.');
+        send({ type: 'page', url: stop.url, status, ...(note ? { note } : {}) });
+        return;
+      }
       case 'confirmed':
       case 'rejected':
       case 'skipped': {
-        if (busy || view !== 'item') return;
+        if (busy || view !== 'item' || !item) return;
         const note = (q<HTMLTextAreaElement>('#cr-note')?.value ?? '').trim();
         refocus = fromPanel;
         setBusy(true);
@@ -477,16 +860,29 @@ ul{margin:6px 0 0;padding-left:18px}
               ? 'Disagreed. Saving.'
               : 'Skipped. Saving.',
         );
+        const mode =
+          item.group?.role === 'representative'
+            ? (root?.querySelector<HTMLInputElement>('input[name=cr-mode]:checked')?.value as
+                GroupMode | undefined)
+            : undefined;
         send({
           type: 'verdict',
           findingId: item.findingId,
           verdict: action,
           ...(note ? { note } : {}),
+          ...(mode ? { mode } : {}),
         });
         return;
       }
+      case 'reopen':
+        if (busy || view !== 'item' || !item?.reopen) return;
+        refocus = fromPanel;
+        setBusy(true);
+        announce('Asking again. Saving.');
+        send({ type: 'reopen', findingId: item.findingId });
+        return;
       case 'back':
-        if (busy || view !== 'item') return;
+        if (busy || view === 'manual') return;
         refocus = fromPanel;
         setBusy(true);
         send({ type: 'back' });
@@ -498,8 +894,8 @@ ul{margin:6px 0 0;padding-left:18px}
         send({ type: 'finish' });
         return;
       case 'note':
-        showView('item', false);
-        q('#cr-note')?.focus();
+        showView(base, false);
+        q(base === 'page' ? '#cr-pnote' : '#cr-note')?.focus();
         return;
       case 'manual':
         openManual(lastPageFocus);
@@ -560,13 +956,14 @@ ul{margin:6px 0 0;padding-left:18px}
       }
       case 'cancel-manual':
         picked = null;
-        showView('item', true);
+        showView(base, true);
         announce('New issue cancelled.');
         return;
     }
   };
 
   const onKey = (e: KeyboardEvent) => {
+    if (e.isTrusted) lastInput = 'key';
     if (!e.isTrusted || !root) return;
     if (picking && e.key === 'Escape') {
       e.preventDefault();
@@ -597,7 +994,7 @@ ul{margin:6px 0 0;padding-left:18px}
     } else if (
       fromPanel &&
       !typing &&
-      view === 'item' &&
+      view !== 'manual' &&
       !e.altKey &&
       !e.ctrlKey &&
       !e.metaKey &&
@@ -618,10 +1015,30 @@ ul{margin:6px 0 0;padding-left:18px}
     schedule();
   };
 
+  /** A real click on the page starts a new focus trail. Clicks to choose an element don't. */
+  const onPointerDown = (e: PointerEvent) => {
+    if (!e.isTrusted || picking || inOverlay(e)) return;
+    lastInput = 'pointer';
+  };
+
   const onFocusIn = (e: FocusEvent) => {
     if (inOverlay(e)) return;
     const el = e.composedPath()[0];
-    if (el instanceof Element) lastPageFocus = el;
+    if (el instanceof Element) {
+      lastPageFocus = el;
+      const via = lastInput ?? 'other';
+      if (via === 'pointer') {
+        trail = [];
+        trailVia = [];
+        lastInput = null;
+      }
+      trail.push(el);
+      trailVia.push(via);
+      if (trail.length > TRAIL_MAX) {
+        trail = trail.slice(-TRAIL_MAX);
+        trailVia = trailVia.slice(-TRAIL_MAX);
+      }
+    }
     // Move out of the way before anything measures where focus is.
     placePanel();
   };
@@ -648,6 +1065,12 @@ ul{margin:6px 0 0;padding-left:18px}
       const name = btn?.getAttribute('data-act');
       if (name) act(name, true);
     });
+    root.addEventListener('change', (e) => {
+      const input = e.target as HTMLInputElement | null;
+      if (!e.isTrusted || input?.id !== 'cr-order') return;
+      orderShown = input.checked;
+      schedule();
+    });
     (document.body ?? document.documentElement).appendChild(host);
   };
 
@@ -655,6 +1078,8 @@ ul{margin:6px 0 0;padding-left:18px}
     show(next) {
       mount();
       item = next;
+      stop = null;
+      base = 'item';
       picked = null;
       if (picking) stopPicking(null);
       target = find(next.selector);
@@ -672,6 +1097,10 @@ ul{margin:6px 0 0;padding-left:18px}
       const qEl = q('.question');
       if (qEl) qEl.hidden = !next.question;
       text('.qtext', next.question ?? '');
+      renderTitles(next);
+      renderOutline(next);
+      renderLabels(next);
+      renderScreenReader(next);
       text('.sel', next.selector);
       const warnings = [
         next.stateNote ?? '',
@@ -693,14 +1122,51 @@ ul{margin:6px 0 0;padding-left:18px}
           ? `Focus path: ${stops.length} numbered stops are drawn on the page${back.length ? `; focus jumps backward at stop ${back.join(', ')}` : ''}.`
           : '';
       }
+      const order = q('.order');
+      if (order) order.hidden = !next.readingOrder;
+      text('.order-note', next.readingOrder?.text ?? '');
+      const orderBox = q<HTMLInputElement>('#cr-order');
+      if (orderBox) orderBox.checked = orderShown;
+      const reopenBox = q('.reopen-box');
+      if (reopenBox) reopenBox.hidden = !next.reopen;
+      text('[data-act=reopen]', next.reopen === 'group' ? 'Ask the group again' : 'Ask again');
       const saved = q('.saved');
       if (saved) {
         const label = { confirmed: 'Agreed', rejected: 'Disagreed', skipped: 'Skipped' };
         saved.hidden = !next.verdict;
         saved.textContent = next.verdict
-          ? `Your earlier verdict: ${label[next.verdict.verdict]}. Choose again to change it.`
+          ? next.verdict.carried
+            ? `${next.verdict.carried} Choose again to change it${next.reopen ? ', or ask again to answer it from scratch' : ''}.`
+            : `Your earlier verdict: ${label[next.verdict.verdict]}. Choose again to change it.`
           : '';
       }
+      const earlier = q('.earlier');
+      if (earlier) {
+        earlier.hidden = !next.earlier;
+        earlier.textContent = next.earlier ?? '';
+      }
+      const notice = q('.notice');
+      if (notice) {
+        notice.hidden = !next.notice;
+        notice.textContent = next.notice ?? '';
+      }
+      const groupText = describeGroup(next);
+      const groupBox = q('.group');
+      if (groupBox) groupBox.hidden = !next.group;
+      text('.group-count', groupText);
+      const modes = q('.group-modes');
+      const g = next.group;
+      if (modes) modes.hidden = g?.role !== 'representative';
+      root?.querySelectorAll<HTMLInputElement>('input[name=cr-mode]').forEach((input) => {
+        const value = input.value as GroupMode;
+        const offered = !!g?.modes?.includes(value);
+        const label = input.closest('label');
+        if (label) label.hidden = !offered;
+        input.disabled = !offered;
+        input.checked = offered && value === (g?.mode ?? 'all');
+        const words = label?.querySelector('.mode-text');
+        if (words && g) words.textContent = modeLabel(value, g.instances);
+      });
       const note = q<HTMLTextAreaElement>('#cr-note');
       if (note) note.value = next.verdict?.note ?? '';
       const mnote = q<HTMLTextAreaElement>('#cr-mnote');
@@ -711,7 +1177,7 @@ ul{margin:6px 0 0;padding-left:18px}
       showView('item', first || refocus);
       refocus = false;
       announce(
-        `Item ${next.position} of ${next.total}, ${next.pending} left. ${next.tierLabel}, ${next.criteria}. ${next.message}`,
+        `${next.notice ? `${next.notice} ` : ''}Item ${next.position} of ${next.total}, ${next.pending} left. ${groupText ? `${groupText} ` : ''}${next.tierLabel}, ${next.criteria}. ${next.message}${next.earlier ? ` ${next.earlier}` : ''}`,
         'item',
       );
       schedule();
@@ -720,14 +1186,88 @@ ul{margin:6px 0 0;padding-left:18px}
       setBusy(false);
       announce(value);
     },
+    showPage(next) {
+      mount();
+      item = null;
+      stop = next;
+      base = 'page';
+      picked = null;
+      if (picking) stopPicking(null);
+      target = null;
+      text('#cr-title', `Item ${next.position} of ${next.total}`);
+      text('#cr-page-h', `Sampled page ${next.n} of ${next.of}`);
+      text('.page-url', next.page);
+      text('.page-why', next.why);
+      text('.page-template', next.template);
+      text('.page-found', next.found);
+      const warn = q('.page-warn');
+      if (warn) {
+        warn.hidden = !next.stateNote;
+        warn.textContent = next.stateNote ?? '';
+      }
+      const saved = q('.page-saved');
+      if (saved) {
+        saved.hidden = !next.review;
+        saved.textContent = next.review
+          ? `You marked this page ${next.review.status === 'reviewed' ? 'reviewed' : 'not reviewed and moved on'}. Choose again to change it.`
+          : '';
+      }
+      const notice = q('.page-notice');
+      if (notice) {
+        notice.hidden = !next.notice;
+        notice.textContent = next.notice ?? '';
+      }
+      const rows = q('.sample-rows');
+      clear(rows);
+      for (const r of next.sample.rows) {
+        const tr = make('tr', r.current ? 'here' : '');
+        const page = make('th', '', r.page);
+        page.setAttribute('scope', 'row');
+        if (r.current) page.appendChild(make('span', 'ctx-note', 'This page'));
+        tr.append(page, make('td', '', r.template), make('td', '', r.status));
+        rows?.appendChild(tr);
+      }
+      const total = next.sample.rows.length + next.sample.more;
+      text('.sample-sum', `The sample (${times(total, 'page', 'pages')})`);
+      moreText(q('.sample-more'), next.sample.more, 'sampled pages, listed in the audit report');
+      const note = q<HTMLTextAreaElement>('#cr-pnote');
+      if (note) note.value = next.review?.note ?? '';
+      const mnote = q<HTMLTextAreaElement>('#cr-mnote');
+      if (mnote) mnote.value = '';
+      setBusy(false);
+      const first = !shownOnce;
+      shownOnce = true;
+      showView('page', first || refocus);
+      refocus = false;
+      announce(
+        `${next.notice ? `${next.notice} ` : ''}Item ${next.position} of ${next.total}, ${next.pending} left. Sampled page ${next.n} of ${next.of}: ${next.page}. ${next.why} ${next.found} Check the rest of the page by hand, then mark it reviewed.`,
+        'item',
+      );
+      schedule();
+    },
     manualDone(value) {
       picked = null;
-      showView('item', true);
+      showView(base, true);
       announce(value);
     },
     picked: () => picked,
+    focusTrail(el) {
+      const i = el ? trail.lastIndexOf(el) : -1;
+      return { elements: trail.slice(0, i + 1), via: trailVia.slice(0, i + 1) };
+    },
+    capturing(on) {
+      if (!host) return Promise.resolve();
+      host.toggleAttribute('data-capturing', on);
+      // Two frames: the hidden overlay is painted before the screenshot is taken. The timer covers
+      // windows that don't paint (in the background), where animation frames never come.
+      return new Promise<void>((resolve) => {
+        window.setTimeout(resolve, 200);
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()));
+      });
+    },
     destroy() {
       window.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('focusin', onFocusIn, true);
       window.removeEventListener('scroll', schedule, true);
       window.removeEventListener('resize', onResize);
@@ -737,17 +1277,19 @@ ul{margin:6px 0 0;padding-left:18px}
       host = null;
       root = null;
       item = null;
+      stop = null;
       delete win[config.global];
     },
   };
 
   window.addEventListener('keydown', onKey, true);
+  window.addEventListener('pointerdown', onPointerDown, true);
   document.addEventListener('focusin', onFocusIn, true);
   window.addEventListener('scroll', schedule, true);
   window.addEventListener('resize', onResize);
   // Layout can move without scroll or resize (late content, animations): re-place now and then.
   timer = window.setInterval(() => {
-    if (item) schedule();
+    if (item || stop) schedule();
   }, 400);
   Object.defineProperty(win, config.global, { value: api, configurable: true });
   send({ type: 'ready' });

@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/focus-order-nested-nav.html",
+  "title": "Site menu: the next item is drawn before the open one",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/focus-order-nested-nav#1",
+      "wcag": ["2.4.3"],
+      "selector": "#news | #sale",
+      "layer": "keyboard",
+      "description": "CSS order draws News between Home and Shop, but Tab reaches it only after Shop's open sub-menu, then goes back up and to the left: focus order does not follow the visual order.",
+      "ruleId": "keyboard/focus-order-backward"
+    }
+  ]
+}

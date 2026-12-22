@@ -1,0 +1,31 @@
+{
+  "page": "visual/text-spacing-inline-important.html",
+  "title": "Store notices: text spacing locked in style attributes",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/text-spacing-inline-important#1",
+      "wcag": ["1.4.12"],
+      "selector": "#opening-hours",
+      "layer": "visual",
+      "description": "The style attribute locks the letter spacing at 0.05em with !important, below the 0.12em people must be able to set.",
+      "ruleId": "visual/text-spacing-inline-important"
+    },
+    {
+      "id": "visual/text-spacing-inline-important#2",
+      "wcag": ["1.4.12"],
+      "selector": "#returns-note",
+      "layer": "visual",
+      "description": "The style attribute locks the word spacing at 1px with !important, below the 0.16em people must be able to set.",
+      "ruleId": "visual/text-spacing-inline-important"
+    },
+    {
+      "id": "visual/text-spacing-inline-important#3",
+      "wcag": ["1.4.12"],
+      "selector": "#pickup-note",
+      "layer": "visual",
+      "description": "The style attribute locks the line height of this wrapping 20px text at 20px with !important, below the 30px (1.5 times the font size) people must be able to set.",
+      "ruleId": "visual/text-spacing-inline-important"
+    }
+  ]
+}

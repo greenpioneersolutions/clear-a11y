@@ -52,6 +52,66 @@ const urls = await crawl(
 - `robots: true` skips discovered pages that robots.txt disallows for the `clear-a11y` agent (RFC 9309: the most specific group, longest matching rule, `Allow` wins a tie, `*` and `$` patterns). The start targets are always kept: you asked for them.
 - `browserTextSource` fetches through the browser, so the same network rules apply as to scanned pages. `parseRobots`, `robotsAllows`, `parseSitemap` and `sitemapUrls` are exported for other callers.
 
+## Templates and WCAG-EM samples
+
+Group pages into templates and propose a [WCAG-EM](https://www.w3.org/TR/WCAG-EM/) style sample (common pages, essential flows, one or two pages per template, a seeded random extra):
+
+```ts
+import { browserPageVisit, proposeSample } from '@clear-a11y/crawler';
+
+const visit = browserPageVisit(session);
+const shapes = [];
+for (const url of urls) shapes.push((await visit(url)).shape);
+
+const sample = proposeSample(shapes, {
+  site: 'https://example.com/',
+  seed: 'audit-2026',
+  essential: ['https://example.com/checkout'],
+});
+// sample.templates, sample.sample (url, template, reasons), sample.coveredBy
+```
+
+- `browserPageVisit` loads a page once and returns its links and its shape: the `<title>` and a DOM skeleton with tag names and ARIA roles only. Text, ids, classes and attribute values are never kept.
+- `groupByTemplate(shapes)` compares each page's skeleton paths with the first page of each template (weighted Jaccard similarity, 0.7 to join, 0.5 when the URLs share a variable pattern such as `/products/:n`). Paths on 90% or more of the pages (the shared header, navigation and footer) count a fifth as much as the rest. Pages without a skeleton join only by an identical variable URL pattern. Deterministic.
+- `proposeSample(shapes, options)` picks the sample. The same pages and `seed` always give the same sample; the random pages are drawn from the remaining pages sorted by URL.
+- `captureSkeleton`, `templateSignature`, `skeletonPaths`, `urlPattern`, `commonPageKind` and `seededPick` are exported for other callers.
+
+## Title recording
+
+Record the title of each page view in a flow someone drives (a test, a recorded flow), with how the view was reached:
+
+```ts
+import { TitleRecorder } from '@clear-a11y/crawler';
+
+const titles = new TitleRecorder();
+await page.goto('https://shop.example.com/orders');
+await titles.record(page, { viewport: 'desktop' });
+await page.getByRole('link', { name: 'Account settings' }).click(); // a client-side route
+await titles.record(page, { viewport: 'desktop' });
+titles.steps();
+// [{ url: '.../orders', title: 'Orders – Shop', heading: 'Orders', load: 'document', ... },
+//  { url: '.../settings', title: 'Orders – Shop', heading: 'Account settings', load: 'same-document', ... }]
+```
+
+- Each step has the address, `document.title`, the main heading (the first visible `<h1>` in `<main>`, else the first visible `<h1>`), a short hash of the start of the main text (`contentKey`; the text itself is never kept), the state name you gave (default `default`), the viewport name and `load`: `document` for a new document, `same-document` for a client-side route change. The load type comes from the document's `performance.timeOrigin`, so recording only reads the page.
+- After a client-side route change that kept the previous title, `record` reads again for up to 1.5 s (`TITLE_SETTLE_MS`), because routers often set the title after the new view renders.
+- The same view read twice in a row is one step, a read that fails (the page navigated or closed) records nothing, and a recorder keeps at most 500 steps.
+- The checks are not here: `@clear-a11y/runner`'s `staleTitleFindings(steps)` reports `at/page-title-route-unchanged`, and `titleViewsOfSteps(steps)` feeds `siteTitlePass`. `@clear-a11y/playwright` records one recorder per page of a test. `readTitleSnapshot`, `titleLoadOf` and `mayBeUnsettled` are exported for other callers.
+
+## Link text
+
+What other pages call a page is evidence for its title (2.4.2). `readPageLinks(page)` reads every `a[href]` and `area[href]` to an `http:` or `https:` address on a page that is already loaded, with its text: the `aria-labelledby` text, else `aria-label`, else the link's text (image `alt` and SVG `<title>` included, `aria-hidden` content left out), else `title`.
+
+```ts
+import { readPageLinks } from '@clear-a11y/crawler';
+
+const links = await readPageLinks(page);
+// [{ href: 'https://shop.test/help/returns', text: 'Returns and refunds' }, ...]
+```
+
+- It only reads: nothing is clicked or fetched. Links without text are left out, the same address and text twice on one page is kept once, and a read keeps at most 500 links of at most 150 characters each (`PAGE_LINK_LIMITS`).
+- The check is not here: `@clear-a11y/runner` reads the links of each scanned page and its `incomingLinkTitlePass` compares each page's title with the texts of links on other scanned pages that point at it ([`at/page-title-unlike-links`](../../docs/rules/at/page-title-unlike-links.md)).
+
 ## Documentation
 
 - Docs site: https://greenpioneersolutions.github.io/clear-a11y/ (CLI guide, configuration reference)

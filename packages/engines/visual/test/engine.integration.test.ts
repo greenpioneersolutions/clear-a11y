@@ -1,7 +1,8 @@
-import type { PassInput } from '@clear-a11y/browser';
+import { installHelpers, type PassInput } from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
 import { expectFinding, expectNoFinding, fixtureHarness } from '@clear-a11y/test-utils';
 import { createVisualEngine } from '../src/index.js';
+import { installComposedTree } from '../src/lib/composed.js';
 
 const harness = fixtureHarness();
 
@@ -33,10 +34,54 @@ const OK_PAGES = [
   'visual/ok.html',
   'visual/reflow-horizontal-scroll-ok.html',
   'visual/reflow-two-dimensional-ok.html',
+  // #197: clipping, lost content, fixed content cut off and pinned bars at 320 CSS px; a wide
+  // strip in a shadow root; a scrolling carousel whose buttons work.
+  'visual/reflow-clipped-ok.html',
+  'visual/reflow-content-lost-ok.html',
+  'visual/reflow-fixed-cut-off-ok.html',
+  'visual/reflow-sticky-bars-ok.html',
+  'visual/reflow-horizontal-scroll-shadow-ok.html',
+  'visual/reflow-two-dimensional-carousel-ok.html',
+  // #197: a fixed notice that scrolls inside a short screen, a page in vertical lines that wraps
+  // at 256 px, and a block of vertical text that scrolls in its own region.
+  'visual/reflow-fixed-too-tall-ok.html',
+  'visual/reflow-vertical-text-ok.html',
+  'visual/reflow-vertical-text-block-ok.html',
   'visual/text-resize-clipped-ok.html',
+  // #198: a narrow-screen style and a 512 px zoom layout, text sizes and form control text.
+  'visual/text-resize-clipped-breakpoint-ok.html',
+  'visual/text-resize-clipped-narrow-ok.html',
+  'visual/text-not-resizable-ok.html',
+  'visual/control-text-not-resized-ok.html',
+  // #198: a shortened summary with a link to the full text, a menu behind a button at 200% zoom,
+  // and a map that zooms itself only under the pointer.
+  'visual/text-resize-truncated-answered-ok.html',
+  'visual/resize-content-lost-ok.html',
+  'visual/zoom-shortcut-blocked-ok.html',
   'visual/text-spacing-clipped-ok.html',
+  // #212: inline !important spacing that meets the minimums, and a component in a shadow root
+  // whose note grows with the spacing.
+  'visual/text-spacing-inline-important-ok.html',
+  'visual/text-spacing-clipped-shadow-ok.html',
   'visual/text-overlap-ok.html',
+  // #198: px fonts with line heights as tight as the text (W3C BAD's tickets page): with font
+  // sizes forced to double, the line heights double too, and touching line boxes aren't overlap.
+  'visual/text-overlap-line-height-ok.html',
   'visual/contrast-over-background-ok.html',
+  // #188: text in a modern color syntax, in an open shadow root and in a same-origin frame.
+  'visual/contrast-modern-color-ok.html',
+  'visual/contrast-in-shadow-root-ok.html',
+  'visual/contrast-in-frame-ok.html',
+  // #188: symbols measured against 1.4.11's 3:1, including stars at 3.4:1.
+  'visual/symbol-contrast-ok.html',
+  // #188: readable placeholders (three fields that share one style), readable ::before/::after
+  // text, counters and a required star (not words), and dark gradient text.
+  'visual/placeholder-contrast-ok.html',
+  'visual/generated-text-contrast-ok.html',
+  // #188: numbered badges drawn by ::before on their own color over a pale photo (the desktop
+  // focus view and the review overlay): the badge edges over the photo are not glyphs.
+  'visual/generated-text-badge-ok.html',
+  'visual/contrast-gradient-text-ok.html',
   'visual/non-text-contrast-ok.html',
   // Found by dogfooding the report's search dialog: a field in an open modal dialog on a scrolled
   // page was measured on a capture of the whole page, where the dialog is not.
@@ -44,11 +89,31 @@ const OK_PAGES = [
   // #103: a text area taller than the screen, in that kind of dialog, was still captured from the
   // whole page.
   'visual/non-text-contrast-tall-ok.html',
+  // #194: custom checkboxes, radio buttons, switches and sliders, a field in a shadow root, a
+  // browser-default field (exempt), a borderless field under its label, and a clear checked state.
+  'visual/non-text-contrast-checkbox-ok.html',
+  'visual/non-text-contrast-radio-ok.html',
+  'visual/non-text-contrast-switch-ok.html',
+  'visual/non-text-contrast-slider-ok.html',
+  'visual/non-text-contrast-shadow-ok.html',
+  'visual/non-text-contrast-default-ok.html',
+  'visual/non-text-contrast-label-above-ok.html',
+  'visual/state-change-contrast-ok.html',
   'visual/target-size-ok.html',
   'visual/target-size-inline-link-ok.html',
   'visual/hover-content-not-dismissible-ok.html',
   'visual/hover-content-not-hoverable-ok.html',
   'visual/hover-content-not-persistent-ok.html',
+  // #211: a script-only tooltip, 21 help icons, Escape after focus, a status that updates
+  // itself, Bootstrap- and Popper-style tooltips, a CSS fly-out menu, and content 1.4.13 exempts.
+  'visual/hover-content-script-tooltip-ok.html',
+  'visual/hover-content-many-icons-ok.html',
+  'visual/hover-content-escape-focus-ok.html',
+  'visual/hover-content-timer-ok.html',
+  'visual/hover-content-bootstrap-tooltip-ok.html',
+  'visual/hover-content-popover-ok.html',
+  'visual/hover-content-flyout-nav-ok.html',
+  'visual/hover-content-exempt-ok.html',
   // Found by scanning the docs site (S15): inline links wrapping across lines were compared by
   // their bounding boxes, and a hover-revealed heading anchor "covered" only the heading's padding.
   'visual/wrapped-links-ok.html',
@@ -80,6 +145,10 @@ describe('engine-visual (integration)', () => {
       expect(f.tier).toBe('violation');
       expect(f.evidence.data).toMatchObject({ viewportWidth: 320, documentScrollWidth: 976 });
       expect(f.evidence.screenshot).toMatch(/^memory:/);
+      // #197: the fix names the declaration that fixes the width, with where it is set.
+      expect(f.evidence.data).toMatchObject({ causeKind: 'fixed-width', computedWidth: '960px' });
+      expect(f.fix).toContain('Replace `width: 960px` with `max-width: 960px`');
+      expect(f.fix).toContain("the page's <style>");
       expect(fx.page.viewportSize()).toEqual({ width: 1280, height: 800 });
       await fx.close();
     });
@@ -98,6 +167,112 @@ describe('engine-visual (integration)', () => {
       });
       expect(f.tier).toBe('needs-review');
       expect(f.question).toMatch(/two-dimensional/);
+    });
+
+    it('finds the text box cut off at 320 CSS px that showed in full at the wide render', async () => {
+      const f = expectFinding(await scan('visual/reflow-clipped.html'), {
+        ruleId: 'visual/reflow-clipped',
+        selector: '#returns-policy',
+      });
+      expect(f.tier).toBe('violation');
+      expect(f.wcag).toEqual(['1.4.10']);
+      // #197: the height set only in the narrow-screen media query is named, read at 320 px.
+      expect(f.message).toContain('`height: 4.5em`');
+      expect(f.fix).toContain('`min-height: 4.5em`');
+    });
+
+    it('cites 1.4.10 on the 1.4.4 finding when the same box is cut off at 320 CSS px', async () => {
+      const findings = await scan('visual/text-resize-clipped-card.html');
+      const f = expectFinding(findings, {
+        ruleId: 'visual/text-resize-clipped',
+        selector: '#plan-description',
+      });
+      expect(f.wcag).toEqual(['1.4.4', '1.4.10']);
+      expect(findings.filter((x) => x.ruleId === 'visual/reflow-clipped')).toHaveLength(0);
+    });
+
+    it('finds navigation that is gone at 320 CSS px with no menu to reach it', async () => {
+      const f = expectFinding(await scan('visual/reflow-content-lost.html'), {
+        ruleId: 'visual/reflow-content-lost',
+        selector: '#site-nav',
+      });
+      expect(f.tier).toBe('likely');
+    });
+
+    it('asks about navigation the menu button does not bring back', async () => {
+      const f = expectFinding(await scan('visual/reflow-content-lost-menu.html'), {
+        ruleId: 'visual/reflow-content-lost',
+        selector: '#main-nav',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.question).toBeTruthy();
+    });
+
+    it('finds the fixed banner whose buttons are cut off at 320 CSS px', async () => {
+      const f = expectFinding(await scan('visual/reflow-fixed-cut-off.html'), {
+        ruleId: 'visual/reflow-fixed-cut-off',
+        selector: '#cookie-banner',
+      });
+      expect(f.tier).toBe('violation');
+    });
+
+    it('asks about pinned bars that cover most of a 320 x 256 screen', async () => {
+      const findings = await scan('visual/reflow-sticky-bars.html');
+      const f = findings.find((x) => x.ruleId === 'visual/reflow-sticky-bars');
+      expect(f?.tier).toBe('needs-review');
+      expect(f?.question).toBeTruthy();
+    });
+
+    it('finds a wide strip inside a shadow root', async () => {
+      const findings = await scan('visual/reflow-horizontal-scroll-shadow.html');
+      const f = findings.find((x) => x.ruleId === 'visual/reflow-horizontal-scroll');
+      expect(f?.target.selector).toContain('#wide-strip');
+    });
+
+    it('finds the fixed notice whose heading runs off the top of a 256 px tall screen', async () => {
+      const f = expectFinding(await scan('visual/reflow-fixed-too-tall.html'), {
+        ruleId: 'visual/reflow-fixed-too-tall',
+        selector: '#cookie-notice',
+      });
+      expect(f.tier).toBe('violation');
+      expect(f.evidence.data?.['cutOff']).toEqual(
+        expect.arrayContaining([expect.objectContaining({ selector: '#cookie-title' })]),
+      );
+    });
+
+    it('finds a page in vertical lines that scrolls down at 256 px tall', async () => {
+      const findings = await scan('visual/reflow-vertical-text.html');
+      const f = expectFinding(findings, {
+        ruleId: 'visual/reflow-vertical-text',
+        selector: '#ward-notice',
+      });
+      expect(f.tier).toBe('violation');
+      expect(f.evidence.data).toMatchObject({ writingMode: 'vertical', viewportHeight: 256 });
+      // Sideways scrolling is the reading direction of a vertical page.
+      expectNoFinding(findings, { ruleId: 'visual/reflow-horizontal-scroll' });
+      // The masthead pinned to the right edge covers more than half of the width.
+      const bars = findings.find((x) => x.ruleId === 'visual/reflow-sticky-bars');
+      expect(bars?.target.selector).toBe('#masthead');
+      expect(bars?.tier).toBe('needs-review');
+    });
+
+    it('asks about a block of vertical text that widens a horizontal page', async () => {
+      const findings = await scan('visual/reflow-vertical-text-block.html');
+      const f = expectFinding(findings, {
+        ruleId: 'visual/reflow-vertical-text',
+        selector: '#haiku',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.question).toMatch(/\?$/);
+      expectNoFinding(findings, { ruleId: 'visual/reflow-horizontal-scroll' });
+    });
+
+    it('asks about a small table-like row that scrolls sideways', async () => {
+      const f = expectFinding(await scan('visual/reflow-two-dimensional-small-table.html'), {
+        ruleId: 'visual/reflow-two-dimensional',
+        selector: '#plan-row',
+      });
+      expect(f.tier).toBe('needs-review');
     });
   });
 
@@ -123,6 +298,78 @@ describe('engine-visual (integration)', () => {
       expect(f.evidence.data).toMatchObject({ mode: 'zoom' });
     });
 
+    it('names the CSS that clips the card and adds a crop from before the zoom', async () => {
+      const f = expectFinding(await scan('visual/text-resize-clipped-card.html'), {
+        ruleId: 'visual/text-resize-clipped',
+        selector: '#plan-description',
+      });
+      expect(f.evidence.data?.['cause']).toEqual(
+        expect.arrayContaining([expect.objectContaining({ property: 'height', value: '4.5em' })]),
+      );
+      expect(f.fix).toContain('`min-height: 4.5em`');
+      expect(f.message).toContain('`height: 4.5em`');
+      expect(f.evidence.screenshot).toMatch(/^memory:/);
+      expect(f.evidence.data?.['beforeScreenshot']).toMatch(/^memory:/);
+    });
+
+    it('records a pass instead of asking when a link right after the box leads to the full text', async () => {
+      const fx = await harness.open('visual/text-resize-truncated-answered-ok.html');
+      const passes: PassInput[] = [];
+      fx.ctx.recordPass = (p) => passes.push(p);
+      const findings = await createVisualEngine().run(fx.ctx);
+      await fx.close();
+      expectNoFinding(findings, { ruleId: 'visual/text-resize-clipped' });
+      const pass = passes.find(
+        (p) => p.ruleId === 'visual/text-resize-clipped' && p.selector === '#forms-summary',
+      );
+      expect(pass?.evidence?.data).toMatchObject({
+        truncated: true,
+        answer: { kind: 'link', text: 'Full description of the forms course' },
+      });
+    });
+
+    it('finds a box that only clips in the zoomed layout (a narrow-screen style)', async () => {
+      // ACT 59br37 Failed Example 3: the fixed height and overflow: hidden come from a media
+      // query, so the note doesn't clip at all at full size.
+      const f = expectFinding(await scan('visual/text-resize-clipped-breakpoint.html'), {
+        ruleId: 'visual/text-resize-clipped',
+        selector: '#delivery-note',
+      });
+      expect(f.tier).toBe('violation');
+      expect(f.evidence.data).toMatchObject({ mode: 'zoom', before: 'not clipping' });
+    });
+
+    it('finds a box that holds its text at 640 px but cuts it off at 512 px', async () => {
+      const f = expectFinding(await scan('visual/text-resize-clipped-narrow.html'), {
+        ruleId: 'visual/text-resize-clipped',
+        selector: '#services',
+      });
+      expect(f.tier).toBe('violation');
+      expect(f.evidence.data).toMatchObject({
+        mode: 'zoom',
+        layout: '512x320',
+        window: '1024x640',
+      });
+    });
+
+    it('finds text sized in viewport units that does not grow when zoomed (F94)', async () => {
+      const f = expectFinding(await scan('visual/text-not-resizable.html'), {
+        ruleId: 'visual/text-not-resizable',
+        selector: '#sale-banner',
+      });
+      expect(f.tier).toBe('violation');
+      expect(f.evidence.data).toMatchObject({ fontSize: 25.6, viewport: '1280x800' });
+    });
+
+    it('finds the form field whose text keeps its size when the text size is doubled (F80)', async () => {
+      const f = expectFinding(await scan('visual/control-text-not-resized.html'), {
+        ruleId: 'visual/control-text-not-resized',
+        selector: '#contact-email',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ fontSizeBefore: 16, fontSizeAfter: 16 });
+    });
+
     it('finds the heading that overlaps the paragraph when text is enlarged', async () => {
       const f = expectFinding(await scan('visual/text-overlap.html'), {
         ruleId: 'visual/text-overlap',
@@ -130,6 +377,54 @@ describe('engine-visual (integration)', () => {
       });
       expect(f.tier).toBe('likely');
       expect(f.wcag).toEqual(['1.4.4']);
+      // All of its text is in px, so the browser's text size setting leaves it alone: the
+      // engine forces the font sizes instead, and shows the heading before and after.
+      expect(f.evidence.data).toMatchObject({ change: 'text-only', method: 'font-sizes-forced' });
+      expect(f.evidence.screenshot).toMatch(/^memory:/);
+      expect(f.evidence.data?.['beforeScreenshot']).toMatch(/^memory:/);
+    });
+
+    it('asks about links that disappear at 200% zoom with nothing in their place', async () => {
+      const f = expectFinding(await scan('visual/resize-content-lost.html'), {
+        ruleId: 'visual/resize-content-lost',
+        selector: '#account-nav',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.wcag).toEqual(['1.4.4']);
+      expect(f.question).toMatch(/"Orders"/);
+      expect(f.evidence.data).toMatchObject({ layout: '640x400', window: '1280x800' });
+    });
+
+    it('asks about a page that cancels the zoom-in shortcuts', async () => {
+      const f = expectFinding(await scan('visual/zoom-shortcut-blocked.html'), {
+        ruleId: 'visual/zoom-shortcut-blocked',
+        selector: 'html',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.question?.endsWith('?')).toBe(true);
+      expect(f.evidence.data?.['blocked']).toEqual(
+        expect.arrayContaining(['Ctrl+=', 'Cmd+=', 'Ctrl+wheel']),
+      );
+    });
+
+    it('does not count an open listbox drawn over the list under it as an overlap (#188)', async () => {
+      // The states engine scans this page with the region popup open; at 200% text the options
+      // sit over other stores than before, which is not text running into text.
+      const fx = await harness.open('states/context-change-on-input-custom-ok.html', {
+        config: {
+          visual: {
+            ...Object.fromEntries(OTHER_CHECKS.map((c) => [c, false])),
+            motion: false,
+            textResize: true,
+            reflow: true,
+          },
+        },
+      });
+      await fx.page.click('#region');
+      expect(await fx.page.getAttribute('#region', 'aria-expanded')).toBe('true');
+      const findings = await createVisualEngine().run(fx.ctx);
+      await fx.close();
+      expectNoFinding(findings, { ruleId: 'visual/text-overlap' });
     });
   });
 
@@ -147,6 +442,87 @@ describe('engine-visual (integration)', () => {
         ruleId: 'visual/text-spacing-clipped',
         selector: '#card-text',
       });
+    });
+
+    it('names the CSS that clips and suggests min-height (C36)', async () => {
+      const f = expectFinding(await scan('visual/text-spacing-clipped.html'), {
+        ruleId: 'visual/text-spacing-clipped',
+        selector: '#shipping-note',
+      });
+      expect(f.fix).toContain('`min-height: 1.2em`');
+      expect(f.message).toContain('`height: 1.2em`');
+      expect(f.evidence.data?.['cause']).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            property: 'height',
+            value: '1.2em',
+            selector: '#shipping-note',
+          }),
+        ]),
+      );
+    });
+
+    it('reports spacing locked by inline !important, likely (ACT 24afc2, 9e45ec, 78fd32)', async () => {
+      const findings = await scan('visual/text-spacing-inline-important.html');
+      for (const selector of ['#opening-hours', '#returns-note', '#pickup-note']) {
+        const f = expectFinding(findings, {
+          ruleId: 'visual/text-spacing-inline-important',
+          selector,
+        });
+        expect(f.tier).toBe('likely');
+        expect(f.wcag).toEqual(['1.4.12']);
+      }
+      expect(
+        findings.find((f) => f.target.selector === '#pickup-note')?.evidence.data?.['failures'],
+      ).toEqual([expect.objectContaining({ property: 'line-height', usedPx: 20, requiredPx: 30 })]);
+    });
+
+    it('overrides an inline !important line height to find the clipped note', async () => {
+      const f = expectFinding(await scan('visual/text-spacing-clipped-inline.html'), {
+        ruleId: 'visual/text-spacing-clipped',
+        selector: '#stock-note',
+      });
+      expect(f.tier).toBe('violation');
+    });
+
+    it('applies the spacing inside an open shadow root', async () => {
+      const findings = await scan('visual/text-spacing-clipped-shadow.html');
+      const f = findings.find(
+        (x) =>
+          x.ruleId === 'visual/text-spacing-clipped' &&
+          x.target.selector.startsWith('#delivery-card >>> '),
+      );
+      expect(f?.tier).toBe('violation');
+    });
+
+    it('asks about an ellipsis that hides more of the line, as for 1.4.4', async () => {
+      const f = expectFinding(await scan('visual/text-spacing-truncated.html'), {
+        ruleId: 'visual/text-spacing-clipped',
+        selector: '#item-name',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.question).toMatch(/another way/);
+    });
+
+    it('puts back every style attribute and shadow root style it changed', async () => {
+      const fx = await harness.open('visual/text-spacing-clipped-inline.html');
+      const before = await fx.page.evaluate(
+        () => document.getElementById('stock-note')?.getAttribute('style') ?? null,
+      );
+      await createVisualEngine().run(fx.ctx);
+      const after = await fx.page.evaluate(
+        () => document.getElementById('stock-note')?.getAttribute('style') ?? null,
+      );
+      expect(after).toBe(before);
+      await fx.close();
+
+      const shadow = await harness.open('visual/text-spacing-clipped-shadow.html');
+      await createVisualEngine().run(shadow.ctx);
+      const sheets = await shadow.page.evaluate(
+        () => document.getElementById('delivery-card')?.shadowRoot?.adoptedStyleSheets.length,
+      );
+      expect(sheets).toBe(0);
+      await shadow.close();
     });
 
     it('removes the spacing overrides afterwards', async () => {
@@ -210,6 +586,254 @@ describe('engine-visual (integration)', () => {
     it('does not duplicate axe on plain solid-color contrast', async () => {
       expectNoFinding(await scan('static/low-contrast.html'), {
         ruleId: 'visual/contrast-over-background',
+      });
+    });
+
+    describe('text the pixel pass used to skip (#188)', () => {
+      const passesOn = async (page: string): Promise<PassInput[]> => {
+        const fx = await harness.open(page);
+        const passes: PassInput[] = [];
+        fx.ctx.recordPass = (p) => passes.push(p);
+        expect(await createVisualEngine().run(fx.ctx)).toEqual([]);
+        await fx.close();
+        return passes;
+      };
+
+      it('measures a heading whose color is written in oklch', async () => {
+        const f = expectFinding(await scan('visual/contrast-modern-color.html'), {
+          ruleId: 'visual/contrast-over-background',
+          selector: '#hero-title',
+        });
+        expect(f.tier).toBe('violation');
+        expect(f.evidence.data).toMatchObject({
+          method: 'real-pixel',
+          threshold: 3,
+          color: 'oklch(0.97 0.01 90)',
+        });
+        expect(f.evidence.data?.['median']).toBeLessThan(1.5);
+      });
+
+      it('records passes for oklch and color-mix() text (ADR 0003)', async () => {
+        const passes = await passesOn('visual/contrast-modern-color-ok.html');
+        const bySelector = Object.fromEntries(passes.map((p) => [p.selector, p.evidence?.data]));
+        expect(bySelector['#hero-title']).toMatchObject({ color: 'oklch(0.99 0 0)' });
+        // color-mix() is reported by Chromium as color(srgb ...).
+        expect(String(bySelector['#hero-note']?.['color'])).toMatch(/^color\(srgb /);
+      });
+
+      it('measures text inside an open shadow root', async () => {
+        const f = expectFinding(await scan('visual/contrast-in-shadow-root.html'), {
+          ruleId: 'visual/contrast-over-background',
+          selector: '#spring-promo >>> #promo-title',
+        });
+        expect(f.tier).toBe('violation');
+        expect(f.evidence.data?.['median']).toBeLessThan(1.5);
+      });
+
+      it('measures text inside a same-origin frame, where the frame shows it', async () => {
+        const f = expectFinding(await scan('visual/contrast-in-frame.html'), {
+          ruleId: 'visual/contrast-over-background',
+          selector: '#promo-frame >>> #frame-title',
+        });
+        expect(f.tier).toBe('violation');
+        expect(f.evidence.data?.['median']).toBeLessThan(1.5);
+      });
+
+      it('records passes inside shadow roots and frames, with the selectors axe uses', async () => {
+        // The same selector form as engine-static's flattened axe targets, so a pass settles
+        // axe's "background could not be determined" question for that text.
+        expect(
+          (await passesOn('visual/contrast-in-shadow-root-ok.html')).map((p) => p.selector),
+        ).toEqual(['#spring-promo >>> #promo-title']);
+        expect((await passesOn('visual/contrast-in-frame-ok.html')).map((p) => p.selector)).toEqual(
+          ['#promo-frame >>> #frame-title'],
+        );
+      });
+
+      it('reports a faint arrow that is all its link shows (1.4.11)', async () => {
+        const f = expectFinding(await scan('visual/symbol-contrast.html'), {
+          ruleId: 'visual/symbol-contrast',
+          selector: '#next-offers',
+        });
+        expect(f.tier).toBe('likely');
+        expect(f.wcag).toEqual(['1.4.11']);
+        expect(f.evidence.data).toMatchObject({
+          method: 'real-pixel',
+          threshold: 3,
+          content: 'symbols',
+          background: 'solid',
+          alone: true,
+        });
+        expect(f.evidence.data?.['median']).toBeLessThan(2);
+      });
+
+      it('records passes for symbols on a solid background, settling axe questions', async () => {
+        const passes = await passesOn('visual/symbol-contrast-ok.html');
+        const bySelector = Object.fromEntries(passes.map((p) => [p.selector, p]));
+        for (const selector of ['#next-offers', '#in-stock-mark', '#rating-stars']) {
+          expect(bySelector[selector]).toMatchObject({
+            ruleId: 'visual/symbol-contrast',
+            wcag: ['1.4.3', '1.4.11'],
+          });
+        }
+        // 3.4:1 is below the 4.5:1 text bar and above the 3:1 non-text bar.
+        expect(bySelector['#rating-stars']?.evidence?.data?.['median']).toBeGreaterThan(3);
+        expect(bySelector['#rating-stars']?.evidence?.data?.['median']).toBeLessThan(4.5);
+      });
+
+      it('measures placeholders, a faint one and one faded with opacity', async () => {
+        const findings = await scan('visual/placeholder-contrast.html');
+        const email = expectFinding(findings, {
+          ruleId: 'visual/placeholder-contrast',
+          selector: '#newsletter-email',
+        });
+        expect(email.tier).toBe('violation');
+        expect(email.evidence.data).toMatchObject({
+          method: 'real-pixel',
+          part: 'placeholder',
+          threshold: 4.5,
+          suggestedColor: expect.stringMatching(/^#[0-9a-f]{6}$/),
+        });
+        expect(email.evidence.data?.['median']).toBeLessThan(2.5);
+        expect(email.fix).toContain('::placeholder');
+        const search = expectFinding(findings, {
+          ruleId: 'visual/placeholder-contrast',
+          selector: '#shop-search',
+        });
+        expect(search.evidence.data?.['median']).toBeLessThan(2);
+        expect(search.fix).toContain('Remove the opacity');
+      });
+
+      it('measures text added with ::before and ::after, and names the rule that colors it', async () => {
+        const findings = await scan('visual/generated-text-contrast.html');
+        const badge = expectFinding(findings, {
+          ruleId: 'visual/generated-text-contrast',
+          selector: '#ridge-runner',
+        });
+        expect(badge.tier).toBe('violation');
+        expect(badge.evidence.data).toMatchObject({ part: 'after', threshold: 4.5 });
+        expect(badge.evidence.data?.['colorRule']).toMatchObject({
+          selector: '[data-badge]::after',
+          property: 'color',
+          value: '#c4c4c4',
+        });
+        expect(badge.fix).toContain('`[data-badge]::after { color: #c4c4c4 }`');
+        const tag = expectFinding(findings, {
+          ruleId: 'visual/generated-text-contrast',
+          selector: '#fell-card',
+        });
+        expect(tag.evidence.data).toMatchObject({ part: 'before' });
+        expect(tag.evidence.data?.['median']).toBeLessThan(2);
+      });
+
+      it('measures gradient text from the gradient that fills its glyphs', async () => {
+        const f = expectFinding(await scan('visual/contrast-gradient-text.html'), {
+          ruleId: 'visual/contrast-over-background',
+          selector: '#sale-title',
+        });
+        expect(f.tier).toBe('violation');
+        expect(f.evidence.data).toMatchObject({ part: 'gradient', threshold: 3 });
+        expect(f.evidence.data?.['median']).toBeLessThan(1.5);
+        expect(f.fix).toContain('gradient colors');
+      });
+
+      it("records a pass for dark gradient text, settling axe's gradient question", async () => {
+        const passes = await passesOn('visual/contrast-gradient-text-ok.html');
+        expect(passes.find((p) => p.selector === '#sale-title')).toMatchObject({
+          ruleId: 'visual/contrast-over-background',
+          wcag: ['1.4.3'],
+          evidence: { data: { part: 'gradient' } },
+        });
+      });
+
+      it('never records a pass for a placeholder or generated text', async () => {
+        const passes = [
+          ...(await passesOn('visual/placeholder-contrast-ok.html')),
+          ...(await passesOn('visual/generated-text-contrast-ok.html')),
+        ];
+        expect(passes).toEqual([]);
+      });
+
+      it('names a suggested color and the CSS rule in the fix for text over an image', async () => {
+        const f = expectFinding(await scan('visual/contrast-over-image.html'), {
+          ruleId: 'visual/contrast-over-background',
+          selector: '#hero-title',
+        });
+        expect(f.evidence.data).toMatchObject({
+          suggestedColor: expect.stringMatching(/^#[0-9a-f]{6}$/),
+          colorRule: { selector: '#hero-title', property: 'color' },
+        });
+        expect(f.fix).toMatch(/The nearest color with the same hue is #[0-9a-f]{6}, darker/);
+      });
+
+      it('walks open shadow roots in tree order (the composed tree)', async () => {
+        const fx = await harness.open('visual/contrast-in-shadow-root.html');
+        await fx.page.evaluate(installHelpers);
+        await fx.page.evaluate(installComposedTree);
+        const walk = await fx.page.evaluate(() => {
+          const C = window.__ca11yComposed;
+          const els = C.elements();
+          const host = document.getElementById('spring-promo') as Element;
+          const title = els.find((e) => e.id === 'promo-title') as Element;
+          const hero = title.parentElement as Element;
+          return {
+            ids: els.map((e) => e.id).filter(Boolean),
+            selector: C.selector(title),
+            heroParentIsHost: C.parent(hero) === host,
+            hostContainsTitle: C.contains(host, title),
+            closestMain: C.closest(title, 'main')?.localName,
+            inShadow: C.root(title) !== document,
+            frame: C.frame(title),
+          };
+        });
+        await fx.close();
+        expect(walk).toEqual({
+          ids: ['spring-promo', 'promo-title'],
+          selector: '#spring-promo >>> #promo-title',
+          heroParentIsHost: true,
+          hostContainsTitle: true,
+          closestMain: 'main',
+          inShadow: true,
+          frame: { x: 0, y: 0 },
+        });
+      });
+
+      it('walks same-origin frames and places their content in the top viewport', async () => {
+        const fx = await harness.open('visual/contrast-in-frame.html');
+        for (const frame of fx.page.frames()) await frame.evaluate(installHelpers);
+        await fx.page.evaluate(installComposedTree);
+        const walk = await fx.page.evaluate(() => {
+          const C = window.__ca11yComposed;
+          const els = C.elements();
+          const frame = document.getElementById('promo-frame') as HTMLIFrameElement;
+          const title = els.find((e) => e.id === 'frame-title') as Element;
+          const r = frame.getBoundingClientRect();
+          return {
+            ids: els.map((e) => e.id).filter(Boolean),
+            selector: C.selector(title),
+            rootParentIsFrame: C.parent(title.ownerDocument.documentElement) === frame,
+            frameContainsTitle: C.contains(frame, title),
+            frames: C.frameDocuments().length,
+            color: C.style(title).color,
+            offset: C.frame(title),
+            frameBox: { x: r.x, y: r.y, width: frame.clientWidth, height: frame.clientHeight },
+          };
+        });
+        await fx.close();
+        expect(walk).toMatchObject({
+          ids: ['promo-frame', 'frame-title'],
+          selector: '#promo-frame >>> #frame-title',
+          rootParentIsFrame: true,
+          frameContainsTitle: true,
+          frames: 1,
+          color: 'rgb(255, 255, 255)',
+        });
+        // The frame has no border or padding: its content starts at its box.
+        expect(walk.offset).toEqual({
+          x: walk.frameBox.x,
+          y: walk.frameBox.y,
+          bounds: walk.frameBox,
+        });
       });
     });
 
@@ -282,6 +906,109 @@ describe('engine-visual (integration)', () => {
       await fx.close();
       expect(before).toEqual([1200, 0]);
       expect(after).toEqual(before);
+    });
+
+    describe('custom controls, shadow roots and browser defaults (#194)', () => {
+      const only = {
+        ...Object.fromEntries(OTHER_CHECKS.map((c) => [c, false])),
+        motion: false,
+        nonTextContrast: true,
+      };
+
+      it('finds a faint custom checkbox drawn by the span after a hidden input', async () => {
+        const f = expectFinding(await scan('visual/non-text-contrast-checkbox.html', only), {
+          ruleId: 'visual/non-text-contrast',
+          selector: '#terms-box',
+        });
+        expect(f.tier).toBe('likely');
+        expect(f.evidence.data).toMatchObject({ control: 'checkbox', drawn: 'sibling' });
+        const { borderRatios } = f.evidence.data as { borderRatios: number[] };
+        expect(Math.max(...borderRatios)).toBeCloseTo(1.6, 1);
+      });
+
+      it('finds faint round radio buttons and puts the checked one back', async () => {
+        const fx = await harness.open('visual/non-text-contrast-radio.html', {
+          config: { visual: only },
+        });
+        const findings = await createVisualEngine().run(fx.ctx);
+        const checked = await fx.page.evaluate(
+          () => (document.querySelector('input[name="delivery"]:checked') as HTMLInputElement).id,
+        );
+        await fx.close();
+        for (const selector of ['#delivery-standard', '#delivery-express']) {
+          const f = expectFinding(findings, { ruleId: 'visual/non-text-contrast', selector });
+          expect(f.evidence.data).toMatchObject({ control: 'radio' });
+        }
+        // The dot is clear (6.4:1), so the checked state is not reported.
+        expectNoFinding(findings, { ruleId: 'visual/state-change-contrast' });
+        expect(checked).toBe('delivery-standard');
+      });
+
+      it('finds a faint switch', async () => {
+        const f = expectFinding(await scan('visual/non-text-contrast-switch.html', only), {
+          ruleId: 'visual/non-text-contrast',
+          selector: '#dark-mode',
+        });
+        expect(f.evidence.data).toMatchObject({ control: 'switch' });
+      });
+
+      it('finds a faint slider and a thumb that barely stands out, and puts the value back', async () => {
+        const fx = await harness.open('visual/non-text-contrast-slider.html', {
+          config: { visual: only },
+        });
+        const findings = await createVisualEngine().run(fx.ctx);
+        const value = await fx.page.evaluate(
+          () => (document.getElementById('volume') as HTMLInputElement).value,
+        );
+        await fx.close();
+        const f = expectFinding(findings, {
+          ruleId: 'visual/non-text-contrast',
+          selector: '#volume',
+        });
+        expect((f.evidence.data as { iconRatio: number }).iconRatio).toBeLessThan(3);
+        expectFinding(findings, { ruleId: 'visual/state-change-contrast', selector: '#volume' });
+        expect(value).toBe('5');
+      });
+
+      it('finds a checked state drawn only with a faint fill (#194 item 2)', async () => {
+        const fx = await harness.open('visual/state-change-contrast.html', {
+          config: { visual: only },
+        });
+        const findings = await createVisualEngine().run(fx.ctx);
+        const checked = await fx.page.evaluate(
+          () => (document.getElementById('updates') as HTMLInputElement).checked,
+        );
+        await fx.close();
+        const f = expectFinding(findings, {
+          ruleId: 'visual/state-change-contrast',
+          selector: '#updates',
+        });
+        expect(f.tier).toBe('likely');
+        expect(f.evidence.data).toMatchObject({ strongPixels: 0 });
+        // Its border is clear: only the state is reported.
+        expectNoFinding(findings, { ruleId: 'visual/non-text-contrast' });
+        expect(checked).toBe(false);
+      });
+
+      it('finds a faint field inside an open shadow root, with the selector axe uses', async () => {
+        const findings = await scan('visual/non-text-contrast-shadow.html', only);
+        const f = findings.find((x) => x.ruleId === 'visual/non-text-contrast');
+        expect(f?.target.selector).toBe('#email-field >>> #email');
+      });
+
+      it('records a pass for a borderless field whose fill stands out from its label area', async () => {
+        const fx = await harness.open('visual/non-text-contrast-label-above-ok.html', {
+          config: { visual: only },
+        });
+        const passes: PassInput[] = [];
+        fx.ctx.recordPass = (p) => passes.push(p);
+        expect(await createVisualEngine().run(fx.ctx)).toEqual([]);
+        await fx.close();
+        expect(passes.find((p) => p.selector === '#q')).toMatchObject({
+          ruleId: 'visual/non-text-contrast',
+          evidence: { data: { cue: 'fill-against-label-area' } },
+        });
+      });
     });
   });
 
@@ -394,6 +1121,111 @@ describe('engine-visual (integration)', () => {
         selector: '#password-help',
       });
       expectNoFinding(findings, { ruleId: 'visual/hover-content-not-hoverable' });
+    });
+
+    // #211 item 1: triggers from listeners, and one of each component first.
+    it('finds a tooltip built only by mouseenter and focus listeners', async () => {
+      const f = expectFinding(await scan('visual/hover-content-script-tooltip.html'), {
+        ruleId: 'visual/hover-content-not-dismissible',
+        selector: '#delivery-info',
+      });
+      expect(f.evidence.data).toMatchObject({ source: 'listener' });
+    });
+
+    it('tests the one different help icon after eight copies, within the default cap', async () => {
+      const findings = await scan('visual/hover-content-many-icons.html');
+      const f = expectFinding(findings, {
+        ruleId: 'visual/hover-content-not-dismissible',
+        selector: '#export-help',
+      });
+      expect(f.evidence.data).toMatchObject({ triggersTested: 6 });
+      // Taken in page order, the first six triggers would all be copies of the first icon.
+      expect(Number(f.evidence.data?.['triggersFound'])).toBeGreaterThan(8);
+      expect(findings.filter((x) => x.target.selector.startsWith('#tip-'))).toEqual([]);
+    });
+
+    // #211 item 2: each requirement in hover mode and in focus mode.
+    it('finds a tooltip that only ignores Escape after it got focus', async () => {
+      const f = expectFinding(await scan('visual/hover-content-escape-focus.html'), {
+        ruleId: 'visual/hover-content-not-dismissible',
+        selector: '#returns-help',
+      });
+      expect(f.evidence.data).toMatchObject({ mode: 'focus', modes: ['focus'] });
+    });
+
+    it('reports both modes when a tooltip fails in each', async () => {
+      const f = expectFinding(await scan('visual/hover-content-not-persistent.html'), {
+        ruleId: 'visual/hover-content-not-persistent',
+        selector: '#password-help',
+      });
+      expect(f.evidence.data).toMatchObject({ modes: ['hover', 'focus'], clock: 'controlled' });
+    });
+
+    // #211 item 3: persistence on a controlled clock.
+    it('finds a tooltip that hides after 3 seconds, without waiting 3 seconds', async () => {
+      const started = Date.now();
+      const findings = await scan('visual/hover-content-timer.html', {
+        reflow: false,
+        textResize: false,
+        textSpacing: false,
+        contrast: false,
+        nonTextContrast: false,
+        linkColor: false,
+        targetSize: false,
+        motion: false,
+        orientation: false,
+        animatedImages: false,
+      });
+      const f = expectFinding(findings, {
+        ruleId: 'visual/hover-content-not-persistent',
+        selector: '#sync-help',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ waitedMs: 10_000 });
+      // Two triggers, two modes, ten seconds each on the page's clock: far less in real time.
+      expect(Date.now() - started).toBeLessThan(20_000);
+    });
+
+    // #211 item 4: the pointer path.
+    it('proves a tooltip with no gap is not hoverable (violation, F95)', async () => {
+      const f = expectFinding(await scan('visual/hover-content-bootstrap-tooltip.html'), {
+        ruleId: 'visual/hover-content-not-hoverable',
+        selector: '#promo-help',
+      });
+      expect(f.tier).toBe('violation');
+      expect(f.evidence.data).toMatchObject({ gapPx: 0, pathInsideBoxes: true });
+    });
+
+    it('keeps a tooltip across a gap likely, with the gap recorded', async () => {
+      const f = expectFinding(await scan('visual/hover-content-popover.html'), {
+        ruleId: 'visual/hover-content-not-hoverable',
+        selector: '#size-guide',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ gapPx: 8, pathInsideBoxes: false });
+    });
+
+    it('existing gap fixture stays likely', async () => {
+      const f = expectFinding(await scan('visual/hover-content-not-hoverable.html'), {
+        ruleId: 'visual/hover-content-not-hoverable',
+        selector: '#shipping-info',
+      });
+      expect(f.tier).toBe('likely');
+    });
+
+    // #211 item 5: a CSS fly-out menu.
+    it('finds a CSS fly-out menu that covers the page, ignores Escape and has a gap', async () => {
+      const findings = await scan('visual/hover-content-flyout-nav.html');
+      expect(
+        expectFinding(findings, {
+          ruleId: 'visual/hover-content-not-dismissible',
+          selector: '#nav-services',
+        }).tier,
+      ).toBe('violation');
+      expectFinding(findings, {
+        ruleId: 'visual/hover-content-not-hoverable',
+        selector: '#nav-services',
+      });
     });
   });
 

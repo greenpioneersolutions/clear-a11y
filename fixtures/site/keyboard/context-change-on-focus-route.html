@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dashboard: tabbing onto Reports changes the route</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      nav ul { display: flex; gap: 8px; list-style: none; padding: 0; margin: 0 0 16px; }
+      nav a { display: inline-block; padding: 10px 12px; color: #1a1a1a; }
+      nav a[aria-current='page'] { font-weight: 700; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Dashboard</h1>
+      <!-- Seeded barrier (SC 3.2.1): this single-page app changes route as soon as the Reports link
+           receives focus. pushState moves the address to ?view=reports and the view is redrawn, so
+           a keyboard user tabbing past the link is taken to another view without activating it. -->
+      <nav aria-label="Dashboard views">
+        <ul>
+          <li><a id="overview-link" href="?view=overview" data-view="overview" aria-current="page">Overview</a></li>
+          <li><a id="reports-link" href="?view=reports" data-view="reports">Reports</a></li>
+        </ul>
+      </nav>
+      <h2 id="view-title">Overview</h2>
+      <p id="view-text">Three orders shipped today.</p>
+    </main>
+    <script>
+      const views = {
+        overview: ['Overview', 'Three orders shipped today.'],
+        reports: ['Reports', 'Sales are up 4% on last month.'],
+      };
+      const show = (view) => {
+        document.getElementById('view-title').textContent = views[view][0];
+        document.getElementById('view-text').textContent = views[view][1];
+        for (const link of document.querySelectorAll('nav a')) {
+          if (link.dataset.view === view) link.setAttribute('aria-current', 'page');
+          else link.removeAttribute('aria-current');
+        }
+      };
+      const go = (view) => {
+        history.pushState({ view }, '', `?view=${view}`);
+        show(view);
+      };
+      document.getElementById('reports-link').addEventListener('focus', () => go('reports'));
+      for (const link of document.querySelectorAll('nav a')) {
+        link.addEventListener('click', (e) => {
+          e.preventDefault();
+          go(link.dataset.view);
+        });
+      }
+    </script>
+  </body>
+</html>

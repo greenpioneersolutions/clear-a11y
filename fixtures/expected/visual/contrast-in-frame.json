@@ -1,0 +1,15 @@
+{
+  "page": "visual/contrast-in-frame.html",
+  "title": "Spring sale: embedded banner frame with white text on a pale gradient",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/contrast-in-frame#1",
+      "wcag": ["1.4.3"],
+      "selector": "#promo-frame >>> #frame-title",
+      "layer": "visual",
+      "description": "White heading inside the embedded banner frame (same origin), over a pale gradient: under 1.5:1 in real pixels.",
+      "ruleId": "visual/contrast-over-background"
+    }
+  ]
+}

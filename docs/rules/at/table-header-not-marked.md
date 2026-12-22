@@ -20,6 +20,8 @@ A data table with no header cells at all (no `<th>`, no `<td scope>`, no cell wi
 
 The first row needs at least two cells with short text (up to 60 characters; a blank top-left corner is fine) and at least one row under it. Tables with `role="presentation"` or `role="none"`, tables that contain other tables (layout), and hidden tables are left alone. Up to 10 per page.
 
+A first column of row names made of `<td>` cells is reported by [`at/row-header-not-marked`](row-header-not-marked.md), and empty header cells by [`at/table-header-empty`](table-header-empty.md).
+
 ## Who it affects
 
 Screen readers announce a data cell together with its column header ("Price, £3.95"), and let people move along a row or down a column hearing the headers change. Without `<th>`, a table of prices becomes a list of unlabelled numbers, and people have to remember the first row to make sense of every cell after it.

@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/reflow-tab-stop-lost.html",
+  "title": "Running shoes: size filters leave the Tab order on small screens",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/reflow-tab-stop-lost#1",
+      "wcag": ["1.4.10"],
+      "selector": "#filters",
+      "layer": "keyboard",
+      "description": "Below 600 CSS px a script sets tabindex=\"-1\" on the size filter buttons. They are still shown, but at 320 CSS px wide Tab no longer reaches them and nothing new leads to them, so keyboard users who zoom in can't filter by size.",
+      "ruleId": "keyboard/reflow-tab-stop-lost"
+    }
+  ]
+}

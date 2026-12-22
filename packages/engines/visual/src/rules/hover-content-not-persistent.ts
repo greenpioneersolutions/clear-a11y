@@ -1,4 +1,4 @@
-import type { RuleMeta } from '@clear-a11y/core';
+import type { RuleMeta, Tier } from '@clear-a11y/core';
 
 export const hoverContentNotPersistentRule: RuleMeta = {
   id: 'visual/hover-content-not-persistent',
@@ -22,3 +22,30 @@ export interface HoverPersistentInput {
 export function detectHoverContentNotPersistent(input: HoverPersistentInput): boolean {
   return input.appeared && !input.visibleAfterWait;
 }
+
+export interface PersistentFacts extends HoverPersistentInput {
+  /**
+   * The content is in a live region (`role="status"`, `"alert"` or `"log"`, or `aria-live`): a
+   * message such as "Copied" that may hide because it is no longer valid, which 1.4.13 allows.
+   */
+  live: boolean;
+  /**
+   * The pointer (hover) or focus was still on the trigger after the wait. When it wasn't, the
+   * content may have closed because it moved, and nothing is reported.
+   */
+  stillOnTrigger: boolean;
+}
+
+/**
+ * Pure tier for visual/hover-content-not-persistent (#211 item 3): `likely` for content that hid
+ * itself while pointer and focus stayed put, `needs-review` when it is a live message that may no
+ * longer be valid. Undefined when it stayed, or when the pointer or focus moved.
+ */
+export function classifyPersistent(f: PersistentFacts): Tier | undefined {
+  if (!f.stillOnTrigger || !detectHoverContentNotPersistent(f)) return undefined;
+  return f.live ? 'needs-review' : 'likely';
+}
+
+/** The question for a live message that hid itself. Context first, question last. */
+export const PERSISTENT_LIVE_QUESTION =
+  'This message is in a live region and hid itself while the pointer or focus stayed on its trigger. 1.4.13 allows that only when the information is no longer valid, such as a "Copied" confirmation. Was the message still valid when it disappeared?';

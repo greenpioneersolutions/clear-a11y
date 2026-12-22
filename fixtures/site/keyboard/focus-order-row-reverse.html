@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Checkout: buttons reversed with flex row-reverse</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      form { max-width: 480px; }
+      .field { display: flex; flex-direction: column; margin-bottom: 16px; }
+      input { max-width: 100%; }
+      /* The barrier: row-reverse draws Back on the left and Continue on the right, while the
+         page order is Continue, then Back. */
+      .actions { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 12px; }
+      button { padding: 0.5em 1em; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Delivery details</h1>
+      <!-- Seeded barrier: `flex-direction: row-reverse` puts the buttons in the opposite order to
+           the page. Tab goes Postcode, Continue (on the right), then back left to Back, against
+           the reading order (2.4.3). Which button comes first doesn't change what either
+           means, so this is not a 1.3.2 barrier. -->
+      <form action="#">
+        <div class="field">
+          <label for="postcode">Postcode</label>
+          <input id="postcode" autocomplete="postal-code" />
+        </div>
+        <div class="actions">
+          <button id="continue" type="submit">Continue</button>
+          <button id="back" type="button">Back</button>
+        </div>
+      </form>
+    </main>
+  </body>
+</html>

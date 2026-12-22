@@ -143,3 +143,118 @@ describe('describeFailures', () => {
     expect(text).toMatch(/\.\.\.and 1 more\.$/);
   });
 });
+
+describe('mergePayloads title views (2.4.2)', () => {
+  const view = (path: string, title: string, heading: string) => ({
+    url: `http://localhost:3000${path}`,
+    viewport: '1280x720',
+    title,
+    heading,
+  });
+
+  it('compares the titles of every test and reports a title shared by different pages once', () => {
+    const merged = mergePayloads([
+      payload({ titleViews: [view('/returns', 'Help – Shop', 'Returns')] }),
+      payload({ titleViews: [view('/delivery', 'Help – Shop', 'Delivery')] }),
+      payload({ titleViews: [view('/returns', 'Help – Shop', 'Returns')] }),
+    ]);
+    const shared = merged.findings.filter((f) => f.ruleId === 'at/page-title-duplicate');
+    expect(shared).toHaveLength(1);
+    // Pages in address order, whatever order the tests finished in.
+    expect(shared[0]?.page.url).toBe('http://localhost:3000/delivery');
+    expect(shared[0]?.evidence.data?.['pageCount']).toBe(2);
+    expect(merged.titleViews).toBeUndefined();
+  });
+
+  it('adds nothing without title views or when the titles differ', () => {
+    expect(mergePayloads([payload({}), payload({})]).findings).toEqual([]);
+    const merged = mergePayloads([
+      payload({ titleViews: [view('/returns', 'Returns – Shop', 'Returns')] }),
+      payload({ titleViews: [view('/delivery', 'Delivery – Shop', 'Delivery')] }),
+    ]);
+    expect(merged.findings).toEqual([]);
+  });
+});
+
+describe('mergePayloads incoming link text (2.4.2, #203 lead 2)', () => {
+  const url = (path: string) => `http://localhost:3000${path}`;
+  const view = (path: string, title: string, heading: string) => ({
+    url: url(path),
+    viewport: '1280x720',
+    title,
+    heading,
+  });
+  const nav = (path: string) => ({
+    url: url(path),
+    links: [
+      { href: url('/'), text: 'Help centre' },
+      { href: url('/delivery'), text: 'Delivery' },
+      { href: url('/returns'), text: 'Returns and refunds' },
+    ],
+  });
+  // Three tests, one page each: the returns page's title shares no word with the links to it.
+  const tests = [
+    payload({
+      titleViews: [view('/', 'Help centre – Northwind', 'Help centre')],
+      pageLinks: [nav('/')],
+    }),
+    payload({
+      titleViews: [view('/delivery', 'Delivery – Northwind', 'Delivery')],
+      pageLinks: [nav('/delivery')],
+    }),
+    payload({
+      titleViews: [view('/returns', 'Our promise – Northwind', 'Returns and refunds')],
+      pageLinks: [nav('/returns')],
+    }),
+  ];
+
+  it('asks about a title unlike the links on other tests’ pages, with those links as evidence', () => {
+    const merged = mergePayloads(tests);
+    const unlike = merged.findings.filter((f) => f.ruleId === 'at/page-title-unlike-links');
+    expect(unlike.map((f) => f.page.url)).toEqual([url('/returns')]);
+    expect(unlike[0]?.tier).toBe('needs-review');
+    expect(unlike[0]?.question).toMatch(/"Returns and refunds".*\?$/);
+    expect(unlike[0]?.evidence.data?.['incomingLinks']).toEqual([
+      {
+        page: url('/returns'),
+        links: [
+          {
+            text: 'Returns and refunds',
+            from: [url('/'), url('/delivery')],
+            pageCount: 2,
+          },
+        ],
+      },
+    ]);
+    expect(merged.pageLinks).toBeUndefined();
+  });
+
+  it('gives the same findings whatever order the tests finished in', () => {
+    const ids = (ps: ScanPayload[]) =>
+      mergePayloads(ps).findings.map((f) => [f.id, f.question, f.evidence.data]);
+    expect(ids([...tests].reverse())).toEqual(ids(tests));
+  });
+
+  it('adds link text to the title questions of other rules, without changing their tier', () => {
+    const merged = mergePayloads([
+      ...tests.slice(0, 2),
+      payload({
+        titleViews: [view('/returns', 'Help centre – Northwind', 'Returns and refunds')],
+        pageLinks: [nav('/returns')],
+      }),
+    ]);
+    const shared = merged.findings.filter((f) => f.ruleId === 'at/page-title-duplicate');
+    expect(shared).toHaveLength(1);
+    expect(shared[0]?.tier).toBe('needs-review');
+    expect(shared[0]?.question).toMatch(/^Links on other pages of this scan call /);
+    expect(shared[0]?.evidence.data?.['incomingLinks']).toBeDefined();
+    expect(merged.findings.some((f) => f.ruleId === 'at/page-title-unlike-links')).toBe(false);
+  });
+
+  it('adds nothing without links, or with links but no title views', () => {
+    const noLinks = tests.map(({ pageLinks: _l, ...p }) => payload(p));
+    expect(mergePayloads(noLinks).findings).toEqual([]);
+    const noViews = tests.map(({ titleViews: _t, ...p }) => payload(p));
+    expect(mergePayloads(noViews).findings).toEqual([]);
+  });
+});

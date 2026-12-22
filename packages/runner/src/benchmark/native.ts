@@ -10,6 +10,7 @@ import {
 import { loadCaptures, type Platform } from '@clear-a11y/device';
 import { z } from 'zod';
 import { scanCaptures } from '../app/scan-app.js';
+import { tallyCriteria, type CriterionTally } from './criteria.js';
 import { round } from './score.js';
 import type { Ratio } from './types.js';
 
@@ -81,6 +82,7 @@ export interface NativePlatformResult {
     precision: number | null;
   };
   findings: { total: number; byTier: Record<Tier, number> };
+  /** Per criterion, counting every criterion an issue lists (rule in `criteria.ts`). */
   bySc: Record<string, Ratio>;
   byScreen: Record<string, Ratio>;
   missed: Array<{ screen: string; id: string; wcag: string[]; description: string }>;
@@ -126,7 +128,7 @@ function emptyPlatform(): NativePlatformResult {
 
 function scorePlatform(entries: readonly NativeBenchmarkEntry[]): NativePlatformResult {
   const r = emptyPlatform();
-  const bySc: Record<string, { e: number; m: number }> = {};
+  const bySc: CriterionTally = {};
   const byScreen: Record<string, { e: number; m: number }> = {};
   r.screens = entries.length;
   for (const { platform, expected, findings } of entries) {
@@ -156,14 +158,12 @@ function scorePlatform(entries: readonly NativeBenchmarkEntry[]): NativePlatform
         });
     }
     for (const issue of issues) {
-      const sc = issue.wcag[0] as string;
-      bySc[sc] ??= { e: 0, m: 0 };
+      const hits = findings.filter((f) => nativeFindingMatchesIssue(f, issue, screen));
+      tallyCriteria(bySc, issue.wcag, hits);
       r.expectedIssues++;
-      bySc[sc].e++;
       byScreen[screen].e++;
-      if (findings.some((f) => nativeFindingMatchesIssue(f, issue, screen))) {
+      if (hits.length) {
         r.matchedIssues++;
-        bySc[sc].m++;
         byScreen[screen].m++;
       } else
         r.missed.push({ screen, id: issue.id, wcag: issue.wcag, description: issue.description });

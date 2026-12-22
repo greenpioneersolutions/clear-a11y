@@ -1,0 +1,15 @@
+{
+  "page": "at/reading-order-float-columns.html",
+  "title": "Town news: floated columns read row by row",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/reading-order-float-columns#1",
+      "wcag": ["1.3.2"],
+      "selector": "#news-stories | #headline-heat | #headline-violin | #story-heat | #story-violin",
+      "layer": "at",
+      "description": "F1 (W3C BAD news and home pages): two stories are shown as columns, each a headline over its text, but the headlines and stories are floated row by row, so a screen reader reads both headlines, then both stories, and each story comes after the other story's headline.",
+      "ruleId": "at/reading-order"
+    }
+  ]
+}

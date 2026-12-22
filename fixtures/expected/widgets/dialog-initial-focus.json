@@ -18,6 +18,38 @@
       "layer": "widgets",
       "description": "The Share dialog has no accessible name (no aria-labelledby or aria-label), so screen readers announce only \"dialog\".",
       "ruleId": "widgets/dialog-initial-focus"
+    },
+    {
+      "id": "widgets/dialog-initial-focus#3",
+      "wcag": ["2.4.3"],
+      "selector": "#filters-dialog",
+      "layer": "keyboard",
+      "description": "The Filters dialog is marked aria-modal=\"true\", but Tab moves focus out of it to the page behind it while it is open.",
+      "ruleId": "keyboard/overlay-focus-not-contained"
+    },
+    {
+      "id": "widgets/dialog-initial-focus#4",
+      "wcag": ["2.4.3"],
+      "selector": "#share-dialog",
+      "layer": "keyboard",
+      "description": "The Share dialog is marked aria-modal=\"true\", but Tab moves focus out of it to the page behind it while it is open.",
+      "ruleId": "keyboard/overlay-focus-not-contained"
+    },
+    {
+      "id": "widgets/dialog-initial-focus#5",
+      "wcag": ["2.1.1"],
+      "selector": "#filters-dialog",
+      "layer": "keyboard",
+      "description": "Pressing Escape does not close the Filters dialog; keyboard users have to find the Show results button.",
+      "ruleId": "keyboard/escape-does-not-close"
+    },
+    {
+      "id": "widgets/dialog-initial-focus#6",
+      "wcag": ["2.1.1"],
+      "selector": "#share-dialog",
+      "layer": "keyboard",
+      "description": "Pressing Escape does not close the Share dialog; keyboard users have to find the Done button.",
+      "ruleId": "keyboard/escape-does-not-close"
     }
   ]
 }

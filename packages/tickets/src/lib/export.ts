@@ -8,7 +8,8 @@ import {
   type Tier,
 } from '@clear-a11y/core';
 import type { FetchLike } from './http.js';
-import { parseTicketInput } from './input.js';
+import { parseTicketInput, type TicketInput } from './input.js';
+import { withLoggedIssues, type TicketReview } from './review.js';
 import {
   applyPlan,
   countActions,
@@ -71,6 +72,13 @@ export interface ExportTicketsOptions {
   /** Only findings new since the previous report (retest results). */
   newOnly?: boolean;
   closeResolved?: boolean;
+  /**
+   * Verdicts from a guided-review session, looked up once the input is read (the input says which
+   * scan it is: `finishedAt` and `targets`). Return undefined for none. Findings a reviewer
+   * rejected are not filed, and with `closeResolved` their open tickets are closed; confirmed
+   * findings say so in the ticket. Issues the tester logged (`logged`) are filed with the findings.
+   */
+  review?: (input: TicketInput) => Promise<TicketReview | undefined> | TicketReview | undefined;
   /** Actually create, update and close tickets. Default false: a dry run. */
   create?: boolean;
   env?: NodeJS.ProcessEnv;
@@ -103,7 +111,10 @@ export async function exportTickets(options: ExportTicketsOptions): Promise<Expo
     ...(options.max ? { maxTickets: options.max } : {}),
   });
   const cwd = options.cwd ?? process.cwd();
-  const input = parseTicketInput(options.json, { ...(options.newOnly ? { newOnly: true } : {}) });
+  const parsed = parseTicketInput(options.json, { ...(options.newOnly ? { newOnly: true } : {}) });
+  const review = await options.review?.(parsed);
+  // Issues a tester logged in the review session are filed with the findings (#182).
+  const input = withLoggedIssues(parsed, review);
   const adapter = createTracker(config.tracker, config, {
     env: options.env ?? process.env,
     fetch: options.fetch ?? ((url, init) => fetch(url, init)),
@@ -117,6 +128,7 @@ export async function exportTickets(options: ExportTicketsOptions): Promise<Expo
     config,
     ...(reportPath ? { reportPath } : {}),
     attachScreenshots: adapter.attaches,
+    ...(review ? { review } : {}),
   });
   const write = options.create === true;
   const plan = await planTickets({
@@ -125,6 +137,7 @@ export async function exportTickets(options: ExportTicketsOptions): Promise<Expo
     adapter,
     config,
     ...(options.closeResolved ? { closeResolved: true } : {}),
+    ...(review ? { review } : {}),
     write,
   });
   const reportDir = options.inputPath ? resolve(cwd, options.inputPath, '..') : undefined;
@@ -191,6 +204,11 @@ export function planToText(
     plan.existingChecked
       ? `Existing Clear A11Y tickets found: ${plan.existingCount}.`
       : `Existing tickets not checked. ${plan.existingNote ?? ''}`.trim(),
+    ...(plan.review
+      ? [
+          `Review session ${plan.review.session}: ${plan.review.rejected} finding(s) a reviewer marked not a problem are not filed; ${plan.review.confirmed} filed finding(s) were confirmed by a reviewer.${plan.review.logged ? ` ${plan.review.logged} issue(s) the tester logged are filed with the findings.` : ''}`,
+        ]
+      : []),
   ];
   for (const kind of ['create', 'update', 'close', 'skip'] as const) {
     const list = plan.actions.filter((a) => a.kind === kind);

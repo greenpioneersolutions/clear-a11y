@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail Shop: visit us</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      img { max-width: 100%; height: auto; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Visit the shop</h1>
+      <!-- Seeded barriers (1.1.1): each image's markup says it carries meaning, then hides it from
+           screen readers. axe-core passes all four: the markup is valid. -->
+      <!-- 1. Real alt text, hidden with aria-hidden="true" (ACT e88epe, failed example 2). -->
+      <div>
+        <img id="opening-hours" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80'%3E%3Crect width='160' height='80' fill='%23345'/%3E%3C/svg%3E" width="160" height="80" alt="Open Monday to Friday, 9am to 5pm" aria-hidden="true" />
+      </div>
+      <!-- 2. Real alt text, hidden with role="presentation" (ACT e88epe, failed example 3). -->
+      <div>
+        <img id="award-badge" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80'%3E%3Crect width='160' height='80' fill='%23345'/%3E%3C/svg%3E" width="160" height="80" alt="Winner, Best Small Shop 2026" role="presentation" />
+      </div>
+      <h2>Finding us</h2>
+      <!-- 3. alt="" with a title (GDS: image has empty alt and non-empty title). -->
+      <div>
+        <img id="store-map" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80'%3E%3Crect width='160' height='80' fill='%23345'/%3E%3C/svg%3E" width="160" height="80" alt="" title="Map: the shop is next to the station" />
+      </div>
+      <!-- 4. alt="" with an aria-describedby description that is not on screen. -->
+      <div>
+        <img id="parking-sign" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80'%3E%3Crect width='160' height='80' fill='%23345'/%3E%3C/svg%3E" width="160" height="80" alt="" aria-describedby="parking-note" />
+      </div>
+      <p id="parking-note" hidden>Free parking for two hours behind the shop.</p>
+    </main>
+  </body>
+</html>

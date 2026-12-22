@@ -1,0 +1,6 @@
+{
+  "page": "visual/text-spacing-clipped-shadow-ok.html",
+  "title": "Checkout: delivery card component adapts to text spacing",
+  "correctPattern": true,
+  "issues": []
+}

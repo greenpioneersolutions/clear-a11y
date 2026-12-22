@@ -15,9 +15,20 @@ import {
   type ClearA11yConfigInput,
   type Finding,
 } from '@clear-a11y/core';
+import { readTitleSnapshot } from '@clear-a11y/crawler';
 import { installRouteGuard, sameDocument } from '@clear-a11y/engine-states';
 import { z } from 'zod';
+import { captureLoggedEvidence } from './evidence-capture.js';
 import { createManualFinding } from './manual.js';
+import {
+  headingOutline,
+  isLabelQuestion,
+  labelQuestionFields,
+  MAX_LABEL_FIELDS,
+  readFormLabels,
+  type LabelList,
+} from './outline.js';
+import { captureElementSnapshot } from './snapshot-capture.js';
 import { reviewOverlay } from './overlay/page.js';
 import {
   BINDING_NAME,
@@ -26,11 +37,41 @@ import {
   type OverlayConfig,
   type OverlayItem,
   type OverlayMessage,
+  type OverlayPageStop,
 } from './overlay/types.js';
-import { buildQueue, groupOf, nextPending, startIndex } from './queue.js';
-import { VerdictValueSchema, type QueueItem, type ReviewSession } from './schema.js';
-import { addManualFinding, applyVerdict, recordRun, setCursor, sessionStats } from './session.js';
+import {
+  carriedCount,
+  carriedFromGroupCount,
+  describeCarried,
+  describeEarlier,
+  reopenCarried,
+  reopenCarriedGroup,
+} from './carry.js';
+import { decideItem, groupModesFor } from './groups.js';
+import { buildQueue, groupOf, type PageGroup } from './queue.js';
+import {
+  GroupModeSchema,
+  VerdictValueSchema,
+  type GroupMode,
+  type QueueItem,
+  type ReviewSession,
+} from './schema.js';
+import {
+  buildSteps,
+  isPendingStep,
+  markSamplePage,
+  nextStep,
+  SAMPLE_PAGE_STATUSES,
+  startStep,
+  toOverlayPage,
+  type ReviewSamplePage,
+  type ReviewStep,
+} from './sample.js';
+import { addManualFinding, recordRun, setCursor, sessionStats } from './session.js';
 import { createStateRestorer, viewportFor, type StateRestorer } from './states.js';
+import { readingOrderView } from './reading-order.js';
+import { screenReaderView } from './screen-reader.js';
+import { isTitleQuestion, recordTitleRow, titleTable, type TitleTable } from './titles.js';
 
 const TIER_LABEL = { violation: 'Violation', likely: 'Likely', 'needs-review': 'Needs review' };
 
@@ -41,7 +82,15 @@ const MessageSchema = z.discriminatedUnion('type', [
     findingId: z.string().min(1).max(200),
     verdict: VerdictValueSchema,
     note: z.string().max(4000).optional(),
+    mode: GroupModeSchema.optional(),
   }),
+  z.object({
+    type: z.literal('page'),
+    url: z.string().min(1).max(4000),
+    status: z.enum(SAMPLE_PAGE_STATUSES),
+    note: z.string().max(4000).optional(),
+  }),
+  z.object({ type: z.literal('reopen'), findingId: z.string().min(1).max(200) }),
   z.object({ type: z.literal('back') }),
   z.object({ type: z.literal('finish') }),
   z.object({ type: z.literal('ready') }),
@@ -51,6 +100,12 @@ const MessageSchema = z.discriminatedUnion('type', [
     note: z.string().min(1).max(4000),
   }),
 ]);
+
+/** Page-title rows shown in the overlay; the audit report lists them all. */
+export const OVERLAY_TITLE_ROWS = 30;
+
+/** Most elements copied around a logged issue (the sanitizer keeps at most 300). */
+const SNAPSHOT_CAPTURE_LIMIT = 200;
 
 type Event = OverlayMessage | { type: 'closed' };
 
@@ -65,6 +120,39 @@ export function overlayConfig(token: string): OverlayConfig {
   };
 }
 
+/** What the overlay says about a queued finding's group, if it has one. Pure. */
+function overlayGroup(item: QueueItem, lastMode: GroupMode): OverlayItem['group'] {
+  const g = item.group;
+  if (!g) return undefined;
+  const base = { instances: g.instances, pages: g.pages, role: g.role };
+  if (g.role === 'representative') {
+    const modes = groupModesFor(g.instances);
+    // Re-deciding shows the mode chosen before; otherwise the tester's last choice.
+    const wanted = g.decision?.representative === item.finding.id ? g.decision.mode : lastMode;
+    return { ...base, modes, mode: modes.includes(wanted) ? wanted : 'all' };
+  }
+  if (g.role === 'spot-check' && g.decision) {
+    const n = g.decision.spotChecks.indexOf(item.finding.id) + 1;
+    return {
+      ...base,
+      groupVerdict: g.decision.verdict,
+      ...(n > 0 ? { check: { n, of: g.decision.spotChecks.length } } : {}),
+    };
+  }
+  return base;
+}
+
+export interface OverlayItemExtras {
+  /** The group mode the tester chose last (default `all`). */
+  mode?: GroupMode;
+  /** What the last verdict did to other instances. */
+  notice?: string;
+  /** 2.4.2 questions: the site's page-title table (`titleTable`). */
+  titles?: TitleTable;
+  /** Label questions: the form's labels, read on the live page (`readFormLabels`). */
+  labels?: LabelList;
+}
+
 /** What the overlay shows for a queued finding. Pure. */
 export function toOverlayItem(
   item: QueueItem,
@@ -72,8 +160,15 @@ export function toOverlayItem(
   total: number,
   pending: number,
   stateNote?: string,
+  extras: OverlayItemExtras = {},
 ): OverlayItem {
   const f = item.finding;
+  const group = overlayGroup(item, extras.mode ?? 'all');
+  const outline = headingOutline(f);
+  const screenReader = screenReaderView(f);
+  const order = readingOrderView(f);
+  const carried = item.verdict ? describeCarried(item.verdict) : undefined;
+  const reopen = reopenKind(item);
   const criteria = f.wcag.length
     ? f.wcag
         .map((sc) => {
@@ -101,9 +196,12 @@ export function toOverlayItem(
           verdict: {
             verdict: item.verdict.verdict,
             ...(item.verdict.note ? { note: item.verdict.note } : {}),
+            ...(carried ? { carried } : {}),
           },
         }
       : {}),
+    ...(reopen ? { reopen } : {}),
+    ...(item.earlier ? { earlier: describeEarlier(item.earlier) } : {}),
     ...(f.evidence.focusPath?.length
       ? {
           focusPath: f.evidence.focusPath.map((s) => ({
@@ -116,7 +214,92 @@ export function toOverlayItem(
         }
       : {}),
     ...(stateNote ? { stateNote } : {}),
+    ...(group ? { group } : {}),
+    ...(extras.notice ? { notice: extras.notice } : {}),
+    ...(extras.titles?.rows.length && isTitleQuestion(f) ? { titles: extras.titles } : {}),
+    ...(outline ? { outline } : {}),
+    ...(extras.labels?.fields.length && isLabelQuestion(f) ? { labels: extras.labels } : {}),
+    ...(screenReader ? { screenReader } : {}),
+    ...(order ? { readingOrder: { boxes: order.boxes, text: order.text } } : {}),
   };
+}
+
+/**
+ * What "Ask again" undoes for a queued item: `group` for the representative of a group decision
+ * carried from an earlier review (#177), `verdict` for a verdict carried on its own (#178).
+ * Undefined when nothing carried is on the item. Pure.
+ */
+export function reopenKind(item: QueueItem): 'group' | 'verdict' | undefined {
+  const g = item.group;
+  if (g?.role === 'representative' && g.decision?.carried) return 'group';
+  return item.verdict?.carried ? 'verdict' : undefined;
+}
+
+/**
+ * Undoes what was carried on a queued item ("Ask again" in the panel): a carried group decision
+ * (`reopenCarriedGroup`) or the item's own carried verdict (`reopenCarried`). Returns the updated
+ * session and a sentence for the tester. Pure.
+ */
+export function reopenItem(
+  session: ReviewSession,
+  item: QueueItem,
+  now: Date,
+): { session: ReviewSession; notice: string } {
+  const kind = reopenKind(item);
+  if (kind === 'group' && item.group) {
+    const out = reopenCarriedGroup(session, item.group.key, now);
+    return {
+      session: out.session,
+      notice: `The carried group answer was undone: this problem's ${item.group.instances} instances are asked again, starting with this one.`,
+    };
+  }
+  if (kind === 'verdict') {
+    const out = reopenCarried(session, [item.finding.id], now);
+    return {
+      session: out.session,
+      notice: 'The carried verdict was undone: answer this item again.',
+    };
+  }
+  return { session, notice: 'Nothing carried to undo on this item.' };
+}
+
+/** The page-title table for a 2.4.2 item, with the page and state on screen marked. Pure. */
+export function overlayTitles(session: ReviewSession, f: Finding): TitleTable | undefined {
+  if (!isTitleQuestion(f) || !session.titles?.length) return undefined;
+  return titleTable(session.titles, {
+    current: { url: f.page.url, state: f.page.state },
+    limit: OVERLAY_TITLE_ROWS,
+  });
+}
+
+/** The labels of the form a label question's field is in, read on the live page. */
+async function overlayLabels(page: Page, f: Finding): Promise<LabelList | undefined> {
+  if (!isLabelQuestion(f)) return undefined;
+  return page
+    .evaluate(readFormLabels, {
+      selector: f.target.selector,
+      flagged: labelQuestionFields(f),
+      max: MAX_LABEL_FIELDS,
+    })
+    .catch(() => undefined);
+}
+
+/**
+ * What the first item says when verdicts were carried from an earlier review (#178): how many, and
+ * how to see or change them. Undefined when none were carried or the session was opened before.
+ */
+export function carriedNotice(session: ReviewSession): string | undefined {
+  if (session.runs.length) return undefined;
+  const g = carriedFromGroupCount(session);
+  const n = carriedCount(session) - g;
+  if (!n && !g) return undefined;
+  const own = n
+    ? `${n === 1 ? '1 verdict was' : `${n} verdicts were`} carried from an earlier review because nothing ${n === 1 ? 'it depends' : 'they depend'} on has changed, so ${n === 1 ? 'it is' : 'they are'} not asked again. Go back with Previous to see or change ${n === 1 ? 'it' : 'them'}.`
+    : '';
+  const fromGroups = g
+    ? `${g === 1 ? '1 verdict was' : `${g} verdicts were`} filled in from group answers given in an earlier review for the same problem. Go back with Previous to the group's item to see the answer, change it, or ask the group again.`
+    : '';
+  return [own, fromGroups].filter(Boolean).join(' ');
 }
 
 /**
@@ -138,26 +321,44 @@ export async function installOverlay(
 
 /** Shows an item in the overlay, installing the overlay first if the document has none. */
 export async function showInOverlay(page: Page, item: OverlayItem, token: string): Promise<void> {
+  await showWith(page, 'show', item, token);
+}
+
+/** Shows a page stop of a sample walk (#183 item 4), installing the overlay first if needed. */
+export async function showPageInOverlay(
+  page: Page,
+  stop: OverlayPageStop,
+  token: string,
+): Promise<void> {
+  await showWith(page, 'showPage', stop, token);
+}
+
+async function showWith(
+  page: Page,
+  method: 'show' | 'showPage',
+  value: OverlayItem | OverlayPageStop,
+  token: string,
+): Promise<void> {
+  type Api = Record<string, ((x: unknown) => void) | undefined>;
   const ok = await page
     .evaluate(
-      ([g, i]) => {
-        const api = (window as unknown as Record<string, { show(x: unknown): void } | undefined>)[
-          g as string
-        ];
-        if (!api) return false;
-        api.show(i);
+      ([g, m, v]) => {
+        const api = (window as unknown as Record<string, Api | undefined>)[g as string];
+        const fn = api?.[m as string];
+        if (!fn) return false;
+        fn(v);
         return true;
       },
-      [OVERLAY_GLOBAL, item] as const,
+      [OVERLAY_GLOBAL, method, value] as const,
     )
     .catch(() => false);
   if (ok) return;
   // Documents the init script missed (an error page): install by hand, then show.
   await page.evaluate(reviewOverlay, overlayConfig(token));
   await page.evaluate(
-    ([g, i]) =>
-      (window as unknown as Record<string, { show(x: unknown): void }>)[g as string]?.show(i),
-    [OVERLAY_GLOBAL, item] as const,
+    ([g, m, v]) =>
+      (window as unknown as Record<string, Api | undefined>)[g as string]?.[m as string]?.(v),
+    [OVERLAY_GLOBAL, method, value] as const,
   );
 }
 
@@ -181,6 +382,15 @@ export interface ShowEvent {
   page: Page;
 }
 
+/** A page stop on screen, in a review that walks a WCAG-EM sample (#183 item 4). */
+export interface ShowPageEvent {
+  stop: ReviewSamplePage;
+  /** 1-based position in the review walk. */
+  position: number;
+  total: number;
+  page: Page;
+}
+
 export interface LiveReviewOptions {
   session: ReviewSession;
   /** Persists the session. Called after every change, so a review can stop at any moment. */
@@ -198,8 +408,17 @@ export interface LiveReviewOptions {
   log?: Logger;
   /** Called each time an item is on screen (progress output, tests). Not awaited. */
   onShow?(event: ShowEvent): void | Promise<void>;
+  /** Called each time a sampled page's stop is on screen (sample walks only). Not awaited. */
+  onShowPage?(event: ShowPageEvent): void | Promise<void>;
   /** Milliseconds clock (tests). */
   clock?: () => number;
+  /**
+   * Show the same problem repeated across pages once, with a group verdict (default true). `false`
+   * queues every finding on its own.
+   */
+  groups?: boolean;
+  /** Random numbers in [0, 1) for choosing spot-checks (tests). */
+  random?: () => number;
 }
 
 export interface LiveReviewResult {
@@ -219,8 +438,10 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
   const log = options.log ?? silentLogger;
   const config = resolveConfig(options.config);
   let session = options.session;
-  let queue = buildQueue(session);
-  let index = startIndex(session, queue);
+  const groups = options.groups !== false;
+  let queue = buildQueue(session, { groups });
+  let steps = buildSteps(session, queue);
+  let index = startStep(session, steps);
   if (index === -1) return { session, reason: 'empty' };
 
   const restore = options.restoreState ?? createStateRestorer(config);
@@ -233,8 +454,8 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
       ...(options.storageState ? { storageState: options.storageState } : {}),
       ...(options.executablePath ? { executablePath: options.executablePath } : {}),
     }));
-  const first = queue[index] as QueueItem;
-  const opened = await browser.newPage(viewportFor(first.finding.page.viewport));
+  const first = stepGroup(steps[index] as ReviewStep, session);
+  const opened = await browser.newPage(viewportFor(first.viewport));
   const page = opened.page;
 
   const inbox: Event[] = [];
@@ -270,11 +491,14 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
   let stateNote: string | undefined;
   /** Time on screen for items left with Previous, added when they are decided. */
   const carried = new Map<string, number>();
+  /** The group mode chosen last, offered again for the next group. */
+  let lastMode: GroupMode = 'all';
+  /** What the last verdict did to other instances, shown with the next item. */
+  let notice: string | undefined = carriedNotice(session);
   const loop = async (): Promise<LiveReviewResult['reason']> => {
     for (;;) {
-      const item = queue[index] as QueueItem;
-      const f = item.finding;
-      const group = groupOf(f);
+      const step = steps[index] as ReviewStep;
+      const group = stepGroup(step, session);
       if (loaded !== group.key || !sameDocument(page.url(), group.url)) {
         const viewport = viewportFor(group.viewport);
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -284,24 +508,65 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
           await gotoAndSettle(page, group.url, config.timeoutMs);
           const restored = await restore(page, { url: group.url, state: group.state, viewport });
           if (!restored.ok) stateNote = restored.note;
+          else {
+            // The title and main heading the reviewer sees, for the page-title table (#203).
+            const read = await readTitleSnapshot(page).catch(() => undefined);
+            if (read) {
+              session = recordTitleRow(session, {
+                url: group.url,
+                state: group.state,
+                viewport: group.viewport,
+                title: read.title.replace(/\s+/g, ' ').trim(),
+                ...(read.heading ? { heading: read.heading } : {}),
+                source: 'review',
+              });
+            }
+          }
         } catch (err) {
           if (page.isClosed()) return 'closed';
           stateNote = `The page did not load (${(err as Error).message}).`;
         }
         loaded = group.key;
       }
-      const pending = queue.filter((q) => !q.verdict).length;
-      await showInOverlay(
-        page,
-        toOverlayItem(item, index + 1, queue.length, pending, stateNote),
-        token,
-      );
+      const pending = steps.filter(isPendingStep).length;
+      if (step.kind === 'finding') {
+        const f = step.item.finding;
+        const titles = overlayTitles(session, f);
+        const labels = await overlayLabels(page, f);
+        await showInOverlay(
+          page,
+          toOverlayItem(step.item, index + 1, steps.length, pending, stateNote, {
+            mode: lastMode,
+            ...(notice ? { notice } : {}),
+            ...(titles ? { titles } : {}),
+            ...(labels ? { labels } : {}),
+          }),
+          token,
+        );
+      } else {
+        await showPageInOverlay(
+          page,
+          toOverlayPage(session, step, index + 1, steps.length, pending, {
+            ...(stateNote ? { stateNote } : {}),
+            ...(notice ? { notice } : {}),
+          }),
+          token,
+        );
+      }
+      notice = undefined;
       const shownAt = clock();
-      session = setCursor(session, f.id);
+      session = setCursor(session, step.id);
       await persist();
       // Not awaited: progress output (or a test driving the page) must not hold up the messages.
       void Promise.resolve(
-        options.onShow?.({ item, position: index + 1, total: queue.length, page }),
+        step.kind === 'finding'
+          ? options.onShow?.({ item: step.item, position: index + 1, total: steps.length, page })
+          : options.onShowPage?.({
+              stop: step.page,
+              position: index + 1,
+              total: steps.length,
+              page,
+            }),
       ).catch((err: unknown) => log.warn('onShow failed', { message: String(err) }));
 
       let moved = false;
@@ -310,22 +575,85 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
         if (e.type === 'closed') return 'closed';
         if (e.type === 'finish') return 'finished';
         if (e.type === 'back') {
-          carried.set(f.id, (carried.get(f.id) ?? 0) + (clock() - shownAt));
+          carried.set(step.id, (carried.get(step.id) ?? 0) + (clock() - shownAt));
           index = Math.max(0, index - 1);
           moved = true;
-        } else if (e.type === 'verdict') {
-          if (e.findingId !== f.id) continue; // stale or forged: not the item on screen
-          session = applyVerdict(session, {
-            findingId: f.id,
-            verdict: e.verdict,
+        } else if (e.type === 'reopen') {
+          // Stale or forged: not the item on screen.
+          if (step.kind !== 'finding' || e.findingId !== step.id) continue;
+          const item = step.item;
+          const undone = reopenItem(session, item, new Date(clock()));
+          session = undone.session;
+          notice = undone.notice;
+          await persist();
+          queue = buildQueue(session, { groups });
+          steps = buildSteps(session, queue);
+          // Stay on the item, or on its group's representative when the group is asked again.
+          const key = item.group?.key;
+          let at = steps.findIndex((s) => s.id === item.finding.id);
+          if (at === -1 && key) {
+            at = steps.findIndex(
+              (s) =>
+                s.kind === 'finding' &&
+                s.item.group?.key === key &&
+                s.item.group.role === 'representative',
+            );
+          }
+          index = at === -1 ? Math.max(0, Math.min(index, steps.length - 1)) : at;
+          moved = true;
+        } else if (e.type === 'page') {
+          // Stale or forged: not the page stop on screen.
+          if (step.kind !== 'page' || e.url !== step.page.url) continue;
+          session = markSamplePage(session, {
+            url: step.page.url,
+            status: e.status,
             ...(e.note ? { note: e.note } : {}),
-            timeSpentMs: clock() - shownAt + (carried.get(f.id) ?? 0),
+            timeSpentMs: clock() - shownAt + (carried.get(step.id) ?? 0),
             now: new Date(clock()),
           });
+          carried.delete(step.id);
+          await persist();
+          steps = buildSteps(session, queue);
+          const after = nextStep(steps, step.id);
+          if (after === -1) {
+            session = setCursor(session, undefined);
+            return 'complete';
+          }
+          index = after;
+          moved = true;
+        } else if (e.type === 'verdict') {
+          // Stale or forged: not the item on screen.
+          if (step.kind !== 'finding' || e.findingId !== step.id) continue;
+          const item = step.item;
+          const f = item.finding;
+          // The mode only counts for a group's representative, and only if it was offered,
+          // whatever the page sent.
+          const g = item.group;
+          const mode =
+            g?.role === 'representative' && e.mode && groupModesFor(g.instances).includes(e.mode)
+              ? e.mode
+              : undefined;
+          const decided = decideItem(
+            session,
+            {
+              findingId: f.id,
+              verdict: e.verdict,
+              ...(e.note ? { note: e.note } : {}),
+              ...(mode ? { mode } : {}),
+              timeSpentMs: clock() - shownAt + (carried.get(f.id) ?? 0),
+              now: new Date(clock()),
+              ...(options.random ? { random: options.random } : {}),
+            },
+            { groups },
+          );
+          session = decided.session;
+          notice = decided.notice;
+          if (mode) lastMode = mode;
           carried.delete(f.id);
           await persist();
-          queue = buildQueue(session);
-          const after = nextPending(queue, index + 1);
+          queue = buildQueue(session, { groups });
+          steps = buildSteps(session, queue);
+          const after = nextStep(steps, f.id);
           if (after === -1) {
             session = setCursor(session, undefined);
             return 'complete';
@@ -333,7 +661,10 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
           index = after;
           moved = true;
         } else if (e.type === 'manual') {
-          const saved = await saveManual(page, session, group, e.sc, e.note);
+          const saved = await saveManual(page, session, group, e.sc, e.note, {
+            screenshots: config.output.screenshots,
+            timeoutMs: Math.min(config.timeoutMs, 10_000),
+          });
           if (saved.finding) {
             session = addManualFinding(session, saved.finding, new Date(clock()));
             await persist();
@@ -361,12 +692,21 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
   return { session, reason };
 }
 
+/** The page, viewport and state a step opens: a page stop opens its page in the default state. */
+function stepGroup(step: ReviewStep, session: ReviewSession): PageGroup {
+  if (step.kind === 'finding') return groupOf(step.item.finding);
+  const url = step.page.url;
+  const viewport = session.findings.find((f) => f.page.url === url)?.page.viewport ?? 'desktop';
+  return { key: `${url}|${viewport}|default`, url, viewport, state: 'default' };
+}
+
 async function saveManual(
   page: Page,
   session: ReviewSession,
   group: { url: string; state: string; viewport: string },
   sc: string,
   note: string,
+  capture: { screenshots: boolean; timeoutMs: number },
 ): Promise<{ finding?: Finding; message: string }> {
   const handle = await page
     .evaluateHandle(
@@ -392,6 +732,17 @@ async function saveManual(
         html: e.outerHTML.replace(/\s+/g, ' ').slice(0, 200),
       };
     });
+    // A copy of the element and its surroundings for fixture drafts (sanitized before saving).
+    const snapshot = await el
+      .evaluate(captureElementSnapshot, SNAPSHOT_CAPTURE_LIMIT)
+      .catch(() => undefined);
+    // Evidence for the people who fix it (#182): screenshots, keyboard path, accessibility tree.
+    const evidence = await captureLoggedEvidence(
+      page,
+      el as Parameters<typeof selectorFor>[0],
+      selector,
+      capture,
+    ).catch(() => undefined);
     const finding = createManualFinding({
       page: { url: group.url, state: group.state, viewport: group.viewport },
       selector,
@@ -401,6 +752,8 @@ async function saveManual(
       ...(info.role ? { role: info.role } : {}),
       ...(info.name ? { name: info.name } : {}),
       html: info.html,
+      ...(snapshot ? { snapshot } : {}),
+      ...(evidence ? { evidence } : {}),
     });
     return { finding, message: `Saved a new issue against ${sc}. Back to the finding.` };
   } catch (err) {

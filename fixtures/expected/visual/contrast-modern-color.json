@@ -1,0 +1,15 @@
+{
+  "page": "visual/contrast-modern-color.html",
+  "title": "Spring sale: near-white oklch heading over a pale gradient",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/contrast-modern-color#1",
+      "wcag": ["1.4.3"],
+      "selector": "#hero-title",
+      "layer": "visual",
+      "description": "Near-white heading color set as oklch(0.97 0.01 90) over a pale gradient: under 1.5:1 in real pixels. Modern color syntax used to be skipped silently.",
+      "ruleId": "visual/contrast-over-background"
+    }
+  ]
+}

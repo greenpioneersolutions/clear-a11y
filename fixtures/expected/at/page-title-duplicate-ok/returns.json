@@ -1,0 +1,6 @@
+{
+  "page": "at/page-title-duplicate-ok/returns.html",
+  "title": "Returns help page with its own title",
+  "correctPattern": true,
+  "issues": []
+}

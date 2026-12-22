@@ -1,10 +1,11 @@
 import { userInfo } from 'node:os';
 import { existsSync, statSync } from 'node:fs';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { buildAuditReport } from './audit.js';
 import { renderAuditHtml } from './audit-html.js';
 import { sessionCalibration } from './calibration.js';
+import { reviewsScan } from './decided.js';
 import { ReviewSessionSchema, type ReviewSession } from './schema.js';
 
 /**
@@ -54,6 +55,98 @@ export async function loadSession(path: string): Promise<{ session: ReviewSessio
   const parsed = ReviewSessionSchema.safeParse(data);
   if (!parsed.success) throw new Error(`${file} is not a Clear A11Y review session`);
   return { session: parsed.data, dir: dirname(file) };
+}
+
+export interface EarlierSessions {
+  /** Sessions that share at least one page in scope with the new one, newest first. */
+  sessions: ReviewSession[];
+  /** Folders under the root with a session.json that could not be read (skipped). */
+  unreadable: string[];
+}
+
+/**
+ * Earlier review sessions of the same pages (#178): every `<root>/<id>/session.json` whose scope
+ * shares a page with `session`, except `session` itself, newest first. Only the tester's own
+ * folder is read; nothing leaves the machine. A missing root gives no sessions.
+ */
+export async function findEarlierSessions(
+  root: string,
+  session: Pick<ReviewSession, 'id' | 'scope'>,
+): Promise<EarlierSessions> {
+  const out: EarlierSessions = { sessions: [], unreadable: [] };
+  let entries: string[];
+  try {
+    entries = (await readdir(root, { withFileTypes: true }))
+      .filter((e) => e.isDirectory() && e.name !== session.id)
+      .map((e) => e.name);
+  } catch {
+    return out;
+  }
+  const pages = new Set(session.scope.pages);
+  for (const name of entries.sort()) {
+    const dir = join(root, name);
+    if (!existsSync(join(dir, SESSION_FILE))) continue;
+    try {
+      const { session: s } = await loadSession(dir);
+      if (s.id !== session.id && s.scope.pages.some((p) => pages.has(p))) out.sessions.push(s);
+    } catch {
+      out.unreadable.push(dir);
+    }
+  }
+  out.sessions.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
+  return out;
+}
+
+export interface ReportSessions {
+  /** Sessions of the scan, the most recently saved first, with their folders. */
+  sessions: { session: ReviewSession; dir: string }[];
+  /** Folders with a session.json that could not be read (skipped). */
+  unreadable: string[];
+}
+
+/**
+ * Review sessions of one scan (#177: ticket export reads their verdicts): every
+ * `<root>/<id>/session.json`, in any of `roots`, whose source is the scan that finished at
+ * `scan.finishedAt` with the same targets. Most recently saved first. Only the tester's own
+ * folders are read; missing roots give no sessions.
+ */
+export async function findReportSessions(
+  roots: readonly string[],
+  scan: { finishedAt: string; targets: readonly string[] },
+): Promise<ReportSessions> {
+  const out: ReportSessions = { sessions: [], unreadable: [] };
+  const seen = new Set<string>();
+  for (const root of roots) {
+    let entries: string[];
+    try {
+      entries = (await readdir(root, { withFileTypes: true }))
+        .filter((e) => e.isDirectory())
+        .map((e) => e.name);
+    } catch {
+      continue;
+    }
+    for (const name of entries.sort()) {
+      const dir = join(root, name);
+      if (!existsSync(join(dir, SESSION_FILE))) continue;
+      try {
+        const { session } = await loadSession(dir);
+        if (seen.has(session.id)) continue;
+        if (!reviewsScan(session, scan)) continue;
+        seen.add(session.id);
+        out.sessions.push({ session, dir });
+      } catch {
+        out.unreadable.push(dir);
+      }
+    }
+  }
+  out.sessions.sort((a, b) =>
+    a.session.updatedAt < b.session.updatedAt
+      ? 1
+      : a.session.updatedAt > b.session.updatedAt
+        ? -1
+        : 0,
+  );
+  return out;
 }
 
 export interface WrittenOutputs {

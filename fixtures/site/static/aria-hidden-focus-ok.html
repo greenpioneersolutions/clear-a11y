@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: aria-hidden only on content that can't take focus</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      .products { list-style: none; margin: 0; padding: 0; }
+      .card { max-width: 260px; }
+      .card a { display: inline-block; color: #1a4f8b; font-size: 1.25rem; font-weight: 600; }
+      .card img { display: block; margin-bottom: 8px; }
+      .card button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Jackets</h1>
+      <!-- Correct pattern for docs/rules/static/aria-hidden-focus.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <ul class="products">
+        <li class="card">
+          <a href="/products/rain-jacket">
+            <img src="/_assets/image-set/jacket-front.svg" alt="" width="120" height="120" />
+            <span>Hooded rain jacket</span>
+          </a>
+          <p>€89</p>
+          <button type="button">
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 16 16">
+              <path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" />
+            </svg>
+            Add to basket
+          </button>
+        </li>
+      </ul>
+    </main>
+  </body>
+</html>

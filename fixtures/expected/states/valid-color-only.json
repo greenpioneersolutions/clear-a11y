@@ -1,0 +1,24 @@
+{
+  "page": "states/valid-color-only.html",
+  "title": "Update your details: accepted answers marked only in green",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/valid-color-only#1",
+      "wcag": ["1.4.1"],
+      "selector": "#details-name",
+      "layer": "states",
+      "description": "After submitting with an email address in the wrong format, the email field gets a message, but the accepted name field only turns its border green. Nothing but colour says which answer was accepted.",
+      "ruleId": "states/valid-color-only"
+    },
+    {
+      "id": "states/valid-color-only#2",
+      "wcag": ["4.1.3"],
+      "selector": "#details-name-msg | #details-email-msg",
+      "layer": "at",
+      "description": "Each error message appears silently: no live region, and focus stays on the Save button, so screen reader users are not told the form was rejected.",
+      "ruleId": "at/error-not-announced",
+      "kind": "submit"
+    }
+  ]
+}

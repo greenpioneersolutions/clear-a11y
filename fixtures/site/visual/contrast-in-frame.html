@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spring sale: embedded banner frame with white text on a pale gradient</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      iframe { display: block; width: 100%; height: 160px; border: 0; margin: 16px 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Running gear</h1>
+      <!-- Seeded barrier (#188): a same-origin frame (srcdoc; text only, so out of the Tab order)
+           shows white text on a pale gradient: under 1.5:1 in real pixels (1.4.3). The visual
+           probe must walk into the frame and place the text in the top page's coordinates to
+           capture it. -->
+      <iframe
+        id="promo-frame"
+        title="Spring sale banner"
+        tabindex="-1"
+        srcdoc="<!doctype html><html lang='en'><head><title>Spring sale banner</title><style>body{margin:0;font:16px/1.5 system-ui,sans-serif}.hero{padding:40px 24px;background-color:#1a1a1a;background-image:linear-gradient(120deg,#f6f5f4 0%,#deddda 100%)}#frame-title{color:#ffffff;margin:0}</style></head><body><div class='hero'><h2 id='frame-title'>Spring sale</h2></div></body></html>"
+      ></iframe>
+      <p>Up to 30 percent off shoes and jackets until Sunday.</p>
+    </main>
+  </body>
+</html>

@@ -12,7 +12,7 @@ tier: likely
 
 ## What it catches
 
-Changing the value of a form control, without pressing any submit button, changes the context:
+Changing the value of a form control, without pressing any submit button, changes the context. This covers native controls (including multi-select lists and date and time fields) and custom ones built with ARIA roles (a select-only or editable combobox, a single- or multi-select listbox, a switch, an ARIA checkbox or radio button, a slider):
 
 - the form is submitted;
 - another page loads (also a reload, or a new URL through the history API);
@@ -21,22 +21,37 @@ Changing the value of a form control, without pressing any submit button, change
 - focus jumps to another element (for example "auto-tab" when a short field is full);
 - most of the page is replaced (`needs-review`: it can be a legitimate filter).
 
-The classic example is a "jump menu": a country or language list that loads a page as soon as an option is chosen.
+The classic example is a "jump menu": a country or language list that loads a page as soon as an option is chosen. Custom selects do the same thing when choosing an option in their popup, or moving through a listbox with the arrow keys, loads a page. App frameworks make it easy to write: a React `onChange` or Vue `@change` handler that calls the router's `navigate()` or `push()`, submits the form, or sets `location.search`. Other common cases are a date field that loads that day's results as soon as the date changes, a multi-select filter that submits on every choice, and a one-time code split into boxes that move focus to the next box and submit the form after the last digit.
+
+Opening a combobox's list, showing suggestions while someone types, or a tab panel that follows the arrow keys are changes of content, not of context, and are not reported. The [Understanding document](https://www.w3.org/WAI/WCAG22/Understanding/on-input.html) lists what counts as a change of context: a new window, moved focus, a page load, or content that changes so much it changes the meaning of the page.
 
 ## Who it affects
 
-Keyboard users change a `<select>` with the arrow keys, and every arrow press is a change, so they are sent to the first option they pass. Screen reader users and people with cognitive disabilities often change a value just to explore the options and don't expect to be taken somewhere else. Moved focus makes people lose their place.
+Keyboard users change a `<select>` or a listbox with the arrow keys, and every arrow press is a change, so they are sent to the first option they pass. Screen reader users and people with cognitive disabilities often change a value just to explore the options and don't expect to be taken somewhere else. Moved focus makes people lose their place.
 
 ## How it's measured
 
-The state explorer collects visible, enabled form controls in DOM order (`states.maxInputs`, 10 by default): single selects, checkboxes, one unchecked radio button per group and text-like inputs. For each, on a freshly loaded page, it:
+The state explorer collects visible, enabled form controls in DOM order: single and multiple selects, checkboxes and switches, one unchecked radio button per group, text-like inputs and text areas, date and time fields (`date`, `month`, `week`, `time`, `datetime-local`), range inputs, and custom controls by ARIA role (`combobox`, single- and multi-select `listbox`, `checkbox`, `switch`, `radio`, `slider`; `aria-disabled` and `aria-readonly` ones are skipped). When the page also has form controls inside hidden content (a closed dialog, a collapsed panel, another tab), it opens the states that show them, the way the state explorer does: first the controls whose `aria-controls`, `popovertarget` or `<details>` holds a hidden control, then other toggles, summaries, tabs and buttons (a button that opens a dialog by script names nothing), at most six. The controls each state shows are changed in that state, which is re-opened on a fresh page before each one, and the finding names the state (for example `dialog:open#store-dialog`).
 
-1. focuses the control and changes it: chooses another option, clicks the checkbox or radio button, or types a value (a field with a short `maxlength` is filled to its maximum, because auto-submit and auto-tab usually trigger there), then leaves a text field so `change` fires;
+For each control, on a freshly loaded page (in its state, when it has one), it:
+
+1. focuses the control and changes it the way its [ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/) pattern expects:
+   - a select: presses Down Arrow once while the list is closed, when the option it lands on doesn't look destructive. That is what keyboard users press first, and in Chrome and Firefox on Windows and Linux it already changes the value. When that one press changes the context, it is the finding (`keys: ["ArrowDown"]`, `arrowDown: true`). Otherwise (nothing happened, or the browser opened the list instead, as Safari and Chrome on macOS do), it chooses another option;
+   - a multi-select list (`<select multiple>`): chooses one more option, keeping the options already chosen (`multiple: true` in the evidence);
+   - a checkbox, switch or radio button (native or ARIA): clicks it;
+   - a text field or text area: types a value (a field with a short `maxlength` is filled to its maximum, because auto-submit and auto-tab usually trigger there), then leaves it so `change` fires;
+   - a date or time field: changes it with the keyboard, the way keyboard users do. The browser draws the field as parts (month, day and year, for example), and Up Arrow steps the part that has focus. A field with a value gets one Up Arrow. An empty field gets a value only once every part has one, so each part gets Up Arrow (its first value, or this year) and Right Arrow moves to the next part; this works whatever order the locale puts the parts in. Then it leaves the field, as for a text field. The evidence holds the keys and the value they left (`value`);
+   - a slider or range input: presses Right Arrow once (Left Arrow at the maximum);
+   - a single-select listbox: presses Down Arrow once (Up Arrow from the last option), or clicks the next option when nothing in the listbox takes focus;
+   - a multi-select listbox (`aria-multiselectable="true"`): presses the same arrow key, which moves without selecting in the APG pattern, then Space to toggle the option it lands on (or clicks the option when nothing takes focus);
+   - a combobox whose popup is a listbox: presses Down Arrow twice (open the list, move to the next option), then Enter when an option is active, unless the arrow keys alone already changed the context (then that is the finding). An editable combobox that shows no option is typed into like a text field. A combobox whose popup is a dialog, grid, tree or menu (a date picker, for example) is not opened; when it is a text field, it is typed into like one;
 2. records submit events and `form.submit()` calls, main-frame navigations, `window.open()` calls and popups, modal dialogs that appeared, where focus went, and how much of the page stopped being visible.
 
-It never presses a submit button. The [route guard](../../../packages/engines/states/README.md#safety-model) stays installed: non-GET requests are aborted and navigations to another document are answered locally with `204 No Content`, so nothing reaches the server and the browser stays on the page. `window.open()` is answered with `null`, so no window opens. Controls and options whose name looks destructive (`delete`, `pay`, `sign out`, ...) are skipped.
+**Budget.** The page as loaded and the states opened for it share one time budget (`states.inputBudgetMs`, 20 seconds by default, per page and viewport) and one cap on the number of controls changed (`states.maxInputs`, 25 by default; `0` turns the check off). Controls left over when either runs out are logged, and the page view is reported as not checked for this rule (`time-budget` or `cap` in `incompletePages`), so a later run that reaches them doesn't make earlier findings look fixed.
 
-**Tier.** The change itself is observed, but SC 3.2.2 allows it when users were advised before using the control, and the engine can't be sure it saw every warning. So findings are `likely`, and `needs-review` (with a yes/no question) when text near the control (its label, hint, `aria-describedby` text, fieldset legend, or its form) may announce the behaviour, such as "updates automatically", "opens in a new window" or "the page reloads when you choose". Most of the page being replaced is always `needs-review`.
+It never presses a submit button. The [route guard](../../../packages/engines/states/README.md#safety-model) stays installed: non-GET requests are aborted and navigations to another document are answered locally with `204 No Content`, so nothing reaches the server and the browser stays on the page. `window.open()` is answered with `null`, so no window opens. Controls and options whose name looks destructive (`delete`, `pay`, `sign out`, ...) are skipped, including the option a combobox or listbox would land on.
+
+**Tier.** The change itself is observed, but SC 3.2.2 allows it when users were advised before using the control, and the engine can't be sure it saw every warning. So findings are `likely`, and `needs-review` (with a yes/no question that quotes the text) when text people meet before the control may announce the behaviour, such as "updates automatically", "opens in a new window" or "the page reloads when you choose". Advance notice ([G13](https://www.w3.org/WAI/WCAG22/Techniques/general/G13)) is text in the control's label, `aria-describedby` or `aria-details` text, title, fieldset legend or group label, wherever it sits, or text that comes before the control in reading order in its form or container (and the paragraph just before a form). Visually hidden text and icon names (an image's `alt`, an ARIA image's label, such as "opens in a new window") count, because screen readers read them; text hidden from everyone doesn't. Text that warns but comes only after the control is not advance notice: people reading or tabbing in order meet it once the change has happened, so the finding stays `likely` and says so. The evidence holds the warning sentence found (`warningText`, or `none found`) and where it was (`warningSource`), any warning after the control (`warningAfter`), and a screenshot crop of the control with its label and the text around it, as it was before the change. The engine can't tell a real warning from a coincidence ("prices update automatically every hour"): that is why a match only lowers the finding to `needs-review`. Most of the page being replaced is always `needs-review`. A page load or form submission right after Enter accepted a suggestion in an editable combobox is `needs-review` too: Enter in a text field is also how people submit, so a site search that opens the chosen result may be what they expect. Focus that moves, or the page view that changes, after Enter on a suggestion is not reported when the combobox itself closed with it, as in a search or command palette that opens the chosen result in the page: Enter opened something, like following a link, and no setting stayed in a control that is gone (Understanding 3.2.2: activating a link is not changing a setting, and a changed setting persists after the user stops interacting with the control). Focus moved by the arrow keys, or after Enter in a combobox that stays on screen, is still reported, and a page load or form submission after it stays `needs-review`. The evidence lists the control kind (`aria: true` for ARIA controls), the option chosen and the keys pressed.
 
 Changes made only to the URL fragment (`#section`) and content that changes in place (a filtered list, a revealed hint) are not reported.
 
@@ -60,6 +75,60 @@ Start the change of context with an explicit button, or tell people before the c
 </form>
 ```
 
+In an app, keep the value in component state when it changes, and navigate or submit when the user presses the button. The same rule holds whichever router you use: navigate on the button, not on change.
+
+```jsx
+// React with React Router (Next.js: const router = useRouter(); router.push(...))
+// Before: <select value={sort} onChange={(e) => navigate(`?sort=${e.target.value}`)}>
+function SortForm() {
+  const navigate = useNavigate();
+  const [sort, setSort] = useState('popular');
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        navigate(`?sort=${sort}`);
+      }}
+    >
+      <label htmlFor="sort">Sort by</label>
+      <select id="sort" value={sort} onChange={(e) => setSort(e.target.value)}>
+        ...
+      </select>
+      <button type="submit">Apply</button>
+    </form>
+  );
+}
+```
+
+```vue
+<!-- Vue with Vue Router. Before: <select v-model="sort" @change="router.push({ query: { sort } })"> -->
+<form @submit.prevent="router.push({ query: { sort } })">
+  <label for="sort">Sort by</label>
+  <select id="sort" v-model="sort">...</select>
+  <button type="submit">Apply</button>
+</form>
+```
+
+```html
+<!-- Angular. Before: <select [(ngModel)]="sort" (ngModelChange)="router.navigate([], { queryParams: { sort: $event } })"> -->
+<form (ngSubmit)="router.navigate([], { queryParams: { sort } })">
+  <label for="sort">Sort by</label>
+  <select id="sort" name="sort" [(ngModel)]="sort">
+    ...
+  </select>
+  <button type="submit">Apply</button>
+</form>
+```
+
+Changing content in place is fine: sorting or filtering a list on the page, or showing a hint, is a change of content, not of context.
+
+For other controls:
+
+- **Date fields.** Keyboard users change a date one part at a time, so every arrow press is a new date. Load results when the user presses a button, not on `change` or `input`.
+- **Multi-select lists.** People usually choose several options in a row. Apply the filter with a button once they have chosen.
+- **One-time codes.** Use one field with `autocomplete="one-time-code"` and `inputmode="numeric"`, and a Verify button. If the design needs separate boxes, don't move focus or submit by script, or say before the boxes that focus moves on by itself and the code is sent after the last digit.
+- **Checkboxes and radio buttons** that open more information: show it in the page, or use a link that says it opens a new window.
+
 ## WCAG
 
 [SC 3.2.2 On Input](https://www.w3.org/WAI/WCAG22/Understanding/on-input.html) (A): "Changing the setting of any user interface component does not automatically cause a change of context unless the user has been advised of the behavior before using the component." Related failures: [F36](https://www.w3.org/WAI/WCAG22/Techniques/failures/F36) (submitting a form automatically when the last field gets a value) and [F37](https://www.w3.org/WAI/WCAG22/Techniques/failures/F37) (opening a new window when a radio button, checkbox or select changes). Sufficient techniques include [G80](https://www.w3.org/WAI/WCAG22/Techniques/general/G80) (a submit button starts the change) and [G13](https://www.w3.org/WAI/WCAG22/Techniques/general/G13) (describing what will happen before the change).
@@ -68,3 +137,19 @@ Start the change of context with an explicit button, or tell people before the c
 
 - Barrier: [`fixtures/site/states/context-change-on-input.html`](../../../fixtures/site/states/context-change-on-input.html) (choosing a country loads its page)
 - Correct pattern: [`fixtures/site/states/context-change-on-input-ok.html`](../../../fixtures/site/states/context-change-on-input-ok.html) (a Go button; filters change content in place)
+- Barrier: [`fixtures/site/states/context-change-on-input-custom.html`](../../../fixtures/site/states/context-change-on-input-custom.html) (custom controls: a select-only combobox and a listbox that load a page, a switch that submits the form, a radio group that loads a page)
+- Correct pattern: [`fixtures/site/states/context-change-on-input-custom-ok.html`](../../../fixtures/site/states/context-change-on-input-custom-ok.html) (custom combobox, editable combobox, listbox, switch, radio group, sliders and a text area that change content in place)
+- Correct pattern: [`fixtures/site/states/context-change-on-input-search-ok.html`](../../../fixtures/site/states/context-change-on-input-search-ok.html) (a topic search, like a command palette: Enter on a suggestion closes the search and opens the topic, moving focus to its heading)
+- Barrier: [`fixtures/site/states/context-change-on-input-dialog.html`](../../../fixtures/site/states/context-change-on-input-dialog.html) (a store list inside a dialog that loads a page on Down Arrow, and a checkbox inside a collapsed panel that submits the form)
+- Correct pattern: [`fixtures/site/states/context-change-on-input-dialog-ok.html`](../../../fixtures/site/states/context-change-on-input-dialog-ok.html) (the dialog's store list waits for "Use this store"; the panel's checkbox shows a note in place)
+- Barrier: [`fixtures/site/states/context-change-on-input-warned-after.html`](../../../fixtures/site/states/context-change-on-input-warned-after.html) (a sort list that reloads the page, warned about only in text after the list)
+- Barrier: [`fixtures/site/states/context-change-on-input-frameworks.html`](../../../fixtures/site/states/context-change-on-input-frameworks.html) (controls wired the way app frameworks wire them: a sort list whose `onChange` calls the router, a checkbox whose `@change` submits the form, and a list that reloads the page with a new query string)
+- Correct pattern: [`fixtures/site/states/context-change-on-input-frameworks-ok.html`](../../../fixtures/site/states/context-change-on-input-frameworks-ok.html) (sorting and filtering change the list in place; an Apply button sends the rest)
+- Barrier: [`fixtures/site/states/context-change-on-input-otp.html`](../../../fixtures/site/states/context-change-on-input-otp.html) (a one-time code in four boxes that move focus on by themselves and submit after the last digit, F36)
+- Correct pattern: [`fixtures/site/states/context-change-on-input-otp-ok.html`](../../../fixtures/site/states/context-change-on-input-otp-ok.html) (one code field and a Verify button)
+- Barrier: [`fixtures/site/states/context-change-on-input-date.html`](../../../fixtures/site/states/context-change-on-input-date.html) (a date field that loads that day's bookings on one Up Arrow, and an empty date field that submits its form once it is complete)
+- Correct pattern: [`fixtures/site/states/context-change-on-input-date-ok.html`](../../../fixtures/site/states/context-change-on-input-date-ok.html) (the same date fields with Show and Book buttons)
+- Barrier: [`fixtures/site/states/context-change-on-input-multiselect.html`](../../../fixtures/site/states/context-change-on-input-multiselect.html) (a `<select multiple>` that submits its form and a multi-select ARIA listbox that loads a page on every choice)
+- Correct pattern: [`fixtures/site/states/context-change-on-input-multiselect-ok.html`](../../../fixtures/site/states/context-change-on-input-multiselect-ok.html) (the same lists with an Apply button)
+- Barrier: [`fixtures/site/states/context-change-on-input-windows.html`](../../../fixtures/site/states/context-change-on-input-windows.html) (a checkbox and radio buttons that open a new window, F37; and a store list that reloads the page, with a hint before it that says so, reported as `needs-review`)
+- Correct pattern: [`fixtures/site/states/context-change-on-input-windows-ok.html`](../../../fixtures/site/states/context-change-on-input-windows-ok.html) (the checkbox and radio buttons show content in place; a button changes the store)

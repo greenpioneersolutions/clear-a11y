@@ -5,6 +5,8 @@ import {
   type Finding,
   type PageRef,
 } from '@clear-a11y/core';
+import { assembleEvidence, type LoggedEvidence } from './evidence.js';
+import { readSnapshot } from './snapshot.js';
 
 /** Engine name of issues a tester logs by hand. */
 export const HUMAN_ENGINE = 'human';
@@ -23,6 +25,17 @@ export interface ManualFindingInput {
   note: string;
   tester: string;
   html?: string;
+  /**
+   * The element and its nearest meaningful ancestor, as captured on the page (untrusted). Stored
+   * only after sanitizing, as `evidence.data.snapshot`, for fixture drafts (`--export-missed`).
+   */
+  snapshot?: unknown;
+  /**
+   * Evidence captured when the issue was logged (#182): screenshots, the keyboard path and the
+   * accessibility-tree snippet. Checked and clipped before it is stored (`assembleEvidence`): the
+   * crop goes to `evidence.screenshot`, the page screenshot to `evidence.data.viewportScreenshot`.
+   */
+  evidence?: LoggedEvidence;
   now?: Date;
 }
 
@@ -40,6 +53,9 @@ export function createManualFinding(input: ManualFindingInput): Finding {
   const selector = input.selector.trim();
   if (!selector) throw new Error('mark an element for the issue');
   const at = (input.now ?? new Date()).toISOString();
+  const snapshot =
+    input.snapshot === undefined ? undefined : readSnapshot(input.snapshot)?.snapshot;
+  const captured: LoggedEvidence = input.evidence ? assembleEvidence(input.evidence) : {};
   return createFinding({
     id: stableHash(
       [MANUAL_RULE_ID, selector, input.page.url, input.page.state, input.sc, at].join('|'),
@@ -56,8 +72,16 @@ export function createManualFinding(input: ManualFindingInput): Finding {
       ...(input.name ? { name: input.name } : {}),
     },
     evidence: {
+      ...(captured.screenshot ? { screenshot: captured.screenshot } : {}),
+      ...(captured.focusPath ? { focusPath: captured.focusPath } : {}),
+      ...(captured.axTree ? { axTree: captured.axTree } : {}),
       ...(input.html ? { html: input.html } : {}),
-      data: { tester: input.tester, loggedAt: at },
+      data: {
+        tester: input.tester,
+        loggedAt: at,
+        ...(captured.viewportScreenshot ? { viewportScreenshot: captured.viewportScreenshot } : {}),
+        ...(snapshot ? { snapshot } : {}),
+      },
     },
     message: note,
   });

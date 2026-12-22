@@ -6,6 +6,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Runs CI on merge-queue groups, so a merge queue can be turned on without editing this file.
+  merge_group:
 
 permissions:
   contents: read
@@ -18,25 +20,24 @@ env:
   NX_NO_CLOUD: true
   NX_DAEMON: false
 
+# The jobs run side by side; the slowest (a benchmark shard plus the merge, or an integration
+# shard) sets the wall-clock time. "CI passed" fails unless every other job succeeded, so it is the
+# one check to wait for or to require.
 jobs:
-  main:
-    name: Lint, typecheck, test, build, bench
+  checks:
+    name: Checks, lint, typecheck, test, build
     runs-on: ubuntu-latest
-    # A change to the lockfile marks every project affected: about 24 minutes of integration tests
-    # plus about 16 of benchmark, which left no room under the old 45.
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - name: Check out (full history for nx affected)
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      # Firefox and WebKit run the report app's fragment-focus tests in the other two engines.
-      - name: Set up pnpm, Node.js, dependencies and Playwright browsers
+      - name: Set up pnpm, Node.js, dependencies and Chromium
         uses: ./.github/actions/setup
         with:
           playwright: 'true'
-          browsers: chromium firefox webkit
 
       - name: Derive base and head SHAs for nx affected
         uses: nrwl/nx-set-shas@v4
@@ -47,15 +48,132 @@ jobs:
       - name: Check formatting
         run: pnpm format:check
 
+      # The README BENCH block is written from the committed bench-results/ by
+      # `pnpm nx run docs:readme-bench` (docs/decisions/2026-12-20-bench-data-layer.md).
+      - name: Check the README benchmark block matches bench-results/
+        working-directory: apps/docs
+        run: node scripts/readme-bench.ts --check
+
       - name: Lint, typecheck, test and build affected projects
         run: pnpm nx affected -t lint typecheck test build
 
-      # docs:test-integration is the docs dogfood scan, which dogfood.yml runs on every change.
-      - name: Integration and end-to-end tests for affected projects
-        run: pnpm nx affected -t test-integration e2e --exclude=docs
+  # The affected projects with test-integration or e2e targets, split across the matrix by
+  # .github/scripts/integration-shard.mjs. engine-at's test files are split over two shards of
+  # their own, each with an explicit file list in that script (which fails if a file is in no
+  # part); the other projects share the remaining two. Each shard builds what
+  # its projects depend on. To change the shard count, change the matrix: the script reads it.
+  integration:
+    name: Integration and e2e (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    # A change to the lockfile marks every project affected. After the engine-at split (#308) the
+    # shards took 19 to 27 minutes in December 2026 (#308 to #322, and main at 3cbefda); 40 leaves
+    # room for growth without letting a hung browser hold a runner for an hour.
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Check out (full history for nx affected)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Run the benchmark
-        run: pnpm nx run bench:run
+      - name: Set up pnpm, Node.js and dependencies
+        uses: ./.github/actions/setup
+
+      - name: Derive base and head SHAs for nx affected
+        uses: nrwl/nx-set-shas@v4
+
+      - name: Pick this shard's affected projects
+        id: plan
+        run: node .github/scripts/integration-shard.mjs ${{ matrix.shard }} ${{ strategy.job-total }}
+
+      # Firefox and WebKit only for the shard that runs the report app's fragment-focus tests.
+      - name: Install Playwright browsers
+        if: steps.plan.outputs.projects != '' || steps.plan.outputs.split != ''
+        uses: ./.github/actions/setup
+        with:
+          dependencies: 'false'
+          playwright: 'true'
+          browsers: ${{ steps.plan.outputs.browsers }}
+
+      - name: Integration and end-to-end tests for this shard's projects
+        if: steps.plan.outputs.projects != ''
+        env:
+          PROJECTS: ${{ steps.plan.outputs.projects }}
+        run: pnpm nx run-many -t test-integration e2e --projects="$PROJECTS" --parallel=2
+
+      - name: Integration tests, one part of a split project's test files
+        if: steps.plan.outputs.split != ''
+        env:
+          SPLIT: ${{ steps.plan.outputs.split }}
+          FILES: ${{ steps.plan.outputs.files }}
+        # Word splitting on $FILES is intended: one vitest file filter per file.
+        run: pnpm nx run "$SPLIT:test-integration" -- $FILES
+
+  # The seeded benchmark, split across the matrix by `bench:run -- --shard=<i>/<n>`: each shard
+  # scans its share of the fixture pages (page sets stay together) and uploads its findings
+  # unscored. `bench-merge` scores them together. It only needs the projects bench:run builds, so
+  # it runs beside the tests. To change the shard count, change the matrix.
+  bench:
+    name: Benchmark shard (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    # The unsharded run took 39 to 41 minutes in December 2026. The three shards took 13 to 16
+    # minutes each (#308 to #322, and main at 3cbefda); 25 leaves room for new fixture pages.
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm, Node.js, dependencies and Chromium
+        uses: ./.github/actions/setup
+        with:
+          playwright: 'true'
+
+      - name: Run this shard of the benchmark
+        run: pnpm nx run bench:run -- --shard=${{ matrix.shard }}/${{ strategy.job-total }} --out=bench-shard
+
+      - name: Upload this shard's findings
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-shard-${{ matrix.shard }}
+          path: bench-shard/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Scores every shard's findings together, so precision, recall and noise are computed on the
+  # whole page set, and writes bench-results/latest.{json,md} exactly as an unsharded run would.
+  # The artifact name stays `bench-results` for the refresh PR process.
+  bench-merge:
+    name: Benchmark
+    needs: bench
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm, Node.js and dependencies
+        uses: ./.github/actions/setup
+
+      - name: Download the shards' findings
+        uses: actions/download-artifact@v4
+        with:
+          pattern: bench-shard-*
+          path: bench-shards
+          merge-multiple: true
+
+      # The checkout holds the committed results. Remove them first, so a merge that stops early
+      # can't upload or summarise them as if this run had produced them.
+      - name: Merge and score the shards
+        run: |
+          rm -f bench-results/latest.json bench-results/latest.md
+          pnpm nx run bench:merge -- --from=bench-shards
 
       - name: Add benchmark results to the job summary
         if: always()
@@ -147,3 +265,19 @@ jobs:
           else
             echo "No PDF benchmark results were written." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs: [checks, integration, bench, bench-merge, pdf]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail unless every CI job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done

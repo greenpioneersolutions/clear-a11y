@@ -1,0 +1,6 @@
+{
+  "page": "wcag/1-3-5-input-purpose-settings-ok.html",
+  "title": "App settings form with fields that are not about the user",
+  "correctPattern": true,
+  "issues": []
+}

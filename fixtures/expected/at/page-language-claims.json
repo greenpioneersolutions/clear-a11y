@@ -1,0 +1,15 @@
+{
+  "page": "at/page-language-claims.html",
+  "title": "Boulangerie du Pont",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/page-language-claims#1",
+      "wcag": ["3.1.1"],
+      "selector": "html",
+      "layer": "at",
+      "description": "The page's text is French and its content-language, hreflang and og:locale say French, but <html lang> says English, so screen readers read it with English pronunciation.",
+      "ruleId": "at/page-language-mismatch"
+    }
+  ]
+}

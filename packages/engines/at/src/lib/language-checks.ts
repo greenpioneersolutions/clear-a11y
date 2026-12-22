@@ -1,8 +1,11 @@
-import { ensureHelpers, type PageContext } from '@clear-a11y/browser';
+import { ensureHelpers, type Page, type PageContext } from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
 import {
-  detectPageLanguageMismatch,
+  detectPageLanguage,
+  pageLanguageGap,
   pageLanguageMismatchRule,
+  type PageLanguageGap,
+  type PageLanguageResult,
 } from '../rules/page-language-mismatch.js';
 import {
   detectPartLanguageMismatch,
@@ -11,7 +14,16 @@ import {
 } from '../rules/part-language-mismatch.js';
 import { languageName, type LanguageVerdict } from './content-language.js';
 import { atFinding, quote } from './findings.js';
+import {
+  confidenceWithHeader,
+  describeClaims,
+  languageClaims,
+  withResponseHeader,
+  type LanguageClaim,
+  type RawClaimSources,
+} from './language-claims.js';
 import { loadLanguageDetector, type LanguageDetector } from './language-detector.js';
+import { scriptName, writtenIn } from './language-script.js';
 
 /** Max text segments read per page, so huge pages stay fast. */
 const MAX_SEGMENTS = 400;
@@ -44,6 +56,8 @@ export interface RawLangElement {
 export interface RawLanguageRead {
   langs: RawLangElement[];
   segments: RawSegment[];
+  /** The page's other language claims (#209), when they could be read. */
+  claims?: RawClaimSources;
 }
 
 /**
@@ -63,12 +77,65 @@ export async function runLanguageChecks(ctx: PageContext): Promise<Finding[]> {
     );
     return [];
   }
-  await ensureHelpers(ctx.page);
-  const read = await ctx.page.evaluate(readLanguageSegments, {
-    max: MAX_SEGMENTS,
-    maxChars: MAX_SEGMENT_CHARS,
-  });
-  return judgeLanguageRead(ctx, read, detector);
+  const read = await readPageLanguage(ctx.page);
+  let claims: RawClaimSources | undefined;
+  try {
+    claims = await ctx.page.evaluate(readClaimSources);
+  } catch (err) {
+    // The claims only add to the text checks: without them the page is judged on its text alone.
+    ctx.log.warn(`engine-at: page language claims not read: ${String(err)}`);
+  }
+  // The Content-Language response header describes the document as it was served: only the
+  // default state is that document (a switched or opened state may have changed text and lang).
+  const header = ctx.state === 'default' ? ctx.documentResponse?.contentLanguage : undefined;
+  claims = withResponseHeader(claims, ctx.url, header);
+  const full = claims ? { ...read, claims } : read;
+  const findings = judgeLanguageRead(ctx, full, detector);
+  // Say what wasn't checked (#209, ADR 0026): a page too short to judge, or in a language the
+  // detector doesn't know, is listed as not checked for this rule instead of passing silently.
+  const gap = findings.some((f) => f.ruleId === pageLanguageMismatchRule.id)
+    ? null
+    : pageLanguageGapOf(full, detector);
+  if (gap) {
+    ctx.reportIncomplete?.('incomplete', { ruleId: pageLanguageMismatchRule.id });
+    ctx.log.debug(`engine-at: page language not checked on ${ctx.url}: ${gap}`, {
+      ruleId: pageLanguageMismatchRule.id,
+      reason: gap,
+    });
+  }
+  return findings;
+}
+
+/** Reads the page's text grouped by the element its language comes from (`readLanguageSegments`). */
+export async function readPageLanguage(page: Page): Promise<RawLanguageRead> {
+  await ensureHelpers(page);
+  return page.evaluate(readLanguageSegments, { max: MAX_SEGMENTS, maxChars: MAX_SEGMENT_CHARS });
+}
+
+/**
+ * Pure: the element that sets the page's language and the text that takes it (capped like the
+ * check reads it), or null when no text takes the page's language.
+ */
+export function pageTextOf(read: RawLanguageRead): { el: RawLangElement; texts: string[] } | null {
+  const index = read.langs.findIndex((l) => l.page);
+  const el = read.langs[index];
+  if (!el) return null;
+  const texts = read.segments.filter((s) => s.langIndex === index).map((s) => s.text);
+  return texts.length ? { el, texts: capped(texts) } : null;
+}
+
+/**
+ * Pure: why at/page-language-mismatch couldn't check this read (`pageLanguageGap`), or null. A page
+ * with no text that takes its language has nothing to check, so it isn't a gap.
+ */
+export function pageLanguageGapOf(
+  read: RawLanguageRead,
+  detector: LanguageDetector,
+): PageLanguageGap | null {
+  const page = pageTextOf(read);
+  if (!page) return null;
+  const claims = read.claims ? languageClaims(read.claims) : [];
+  return pageLanguageGap({ lang: page.el.lang, texts: page.texts, claims }, detector);
 }
 
 /** Turns a page read into findings. Exported for tests. */
@@ -78,6 +145,7 @@ export function judgeLanguageRead(
   detector: LanguageDetector,
 ): Finding[] {
   const findings: Finding[] = [];
+  const claims = read.claims ? languageClaims(read.claims) : [];
   let parts = 0;
   const groups = new Map<number, RawSegment[]>();
   for (const s of read.segments) {
@@ -97,18 +165,9 @@ export function judgeLanguageRead(
     const texts = capped(segments.map((s) => s.text));
     const sample = texts.join(' ');
     if (el.page) {
-      const v = detectPageLanguageMismatch({ lang: el.lang, texts }, detector);
-      if (v) {
-        findings.push(
-          atFinding(ctx, pageLanguageMismatchRule, {
-            selector: el.selector,
-            tier: v.tier,
-            confidence: confidenceOf(v),
-            message: `The page says its language is ${languageName(v.declared)} (lang="${el.lang}"), but its text reads as ${languageName(v.detected)}, for example ${quote(sample)}. Screen readers will read the page with ${languageName(v.declared)} pronunciation.`,
-            question: `Is most of this page written in ${languageName(v.detected)} rather than ${languageName(v.declared)}? If yes, the page's lang should be "${v.detected}".`,
-            evidence: { data: evidenceData(v, detector.name, sample) },
-          }),
-        );
+      const result = detectPageLanguage({ lang: el.lang, texts, claims }, detector);
+      if (result) {
+        findings.push(pageFinding(ctx, el, result, sample, detector.name, claims));
         continue;
       }
     } else if (parts < MAX_FINDINGS) {
@@ -159,6 +218,107 @@ export function judgeLanguageRead(
   return findings;
 }
 
+/**
+ * The at/page-language-mismatch finding for one result, worded for its basis. `claims` are all
+ * the page's other language claims: the response header among them moves the confidence a step
+ * (`confidenceWithHeader`).
+ */
+function pageFinding(
+  ctx: Pick<PageContext, 'url' | 'state' | 'viewport'>,
+  el: RawLangElement,
+  result: PageLanguageResult,
+  sample: string,
+  detectorName: string,
+  claims: readonly LanguageClaim[],
+): Finding {
+  const base = { selector: el.selector, tier: result.verdict.tier };
+  const header = claims.find((c) => c.source === 'http-header');
+  // The language the finding says the page is in, for the header's agreement.
+  const found =
+    result.basis === 'detector'
+      ? result.verdict.detected
+      : result.basis === 'claims'
+        ? result.verdict.claimed
+        : (result.detected ??
+          (header && writtenIn(header.lang, result.verdict.foundScript) ? header.lang : ''));
+  const confidence = (c: number) => confidenceWithHeader(c, claims, result.verdict.declared, found);
+  const headerData = header ? { contentLanguageHeader: header.value } : {};
+  const claimData = (list: LanguageClaim[]) =>
+    list.length ? { claims: list.map((c) => ({ source: c.source, value: c.value })) } : {};
+  const agreed = (list: LanguageClaim[]) =>
+    list.length ? ` The page's other language claims agree: ${describeClaims(list)}.` : '';
+  if (result.basis === 'detector') {
+    const v = result.verdict;
+    return atFinding(ctx, pageLanguageMismatchRule, {
+      ...base,
+      confidence: confidence(confidenceOf(v)),
+      message: `The page says its language is ${languageName(v.declared)} (lang="${el.lang}"), but its text reads as ${languageName(v.detected)}, for example ${quote(sample)}. Screen readers will read the page with ${languageName(v.declared)} pronunciation.${agreed(result.agreeing)}`,
+      question: `Is most of this page written in ${languageName(v.detected)} rather than ${languageName(v.declared)}? If yes, the page's lang should be "${v.detected}".`,
+      evidence: {
+        data: {
+          basis: 'detector',
+          ...evidenceData(v, detectorName, sample),
+          ...claimData(result.agreeing),
+          ...headerData,
+        },
+      },
+    });
+  }
+  if (result.basis === 'script') {
+    const v = result.verdict;
+    const script = scriptName(v.foundScript);
+    const reads = result.detected ? ` It reads as ${languageName(result.detected)}.` : '';
+    return atFinding(ctx, pageLanguageMismatchRule, {
+      ...base,
+      confidence: confidence(v.tier === 'likely' ? 0.85 : 0.6),
+      message: `The page says its language is ${languageName(v.declared)} (lang="${el.lang}"), but its text is written in the ${script} script, which ${languageName(v.declared)} isn't written in, for example ${quote(sample)}.${reads} Screen readers will read the page with ${languageName(v.declared)} pronunciation, or skip the text.${agreed(result.agreeing)}`,
+      question: result.detected
+        ? `Is most of this page written in ${languageName(result.detected)} rather than ${languageName(v.declared)}? If yes, the page's lang should be "${result.detected}".`
+        : `Is most of this page written in a language that uses the ${script} script, rather than ${languageName(v.declared)}? If yes, set the page's lang to that language.`,
+      evidence: {
+        data: {
+          basis: 'script',
+          declared: v.declared,
+          ...(result.detected ? { detected: result.detected, detector: detectorName } : {}),
+          expectedScripts: v.expectedScripts,
+          foundScript: v.foundScript,
+          foundShare: v.foundShare,
+          letters: v.letters,
+          text: clip(sample),
+          ...claimData(result.agreeing),
+          ...headerData,
+        },
+      },
+    });
+  }
+  const v = result.verdict;
+  const reading = v.detected
+    ? ` Its text leans towards ${languageName(v.detected)} too, but is too close to call on its own.`
+    : " Its text alone can't settle which language it is in.";
+  return atFinding(ctx, pageLanguageMismatchRule, {
+    ...base,
+    confidence: confidence(v.detected ? 0.55 : 0.45),
+    message: `The page says its language is ${languageName(v.declared)} (lang="${el.lang}"), but ${describeClaims(v.claims)}.${reading} If the page is in ${languageName(v.claimed)}, screen readers will read it with ${languageName(v.declared)} pronunciation.`,
+    question: `Is this page written in ${languageName(v.claimed)} rather than ${languageName(v.declared)}? If yes, the page's lang should be "${v.claimed}".`,
+    evidence: {
+      data: {
+        basis: v.detected ? 'claims+detector' : 'claims',
+        declared: v.declared,
+        claimed: v.claimed,
+        ...(v.detected
+          ? { detected: v.detected, scoreRatio: v.ratio, detector: detectorName }
+          : {}),
+        ...(v.letters !== undefined ? { letters: v.letters } : {}),
+        text: clip(sample),
+        ...claimData(v.claims),
+        ...headerData,
+      },
+    },
+  });
+}
+
+const clip = (text: string) => (text.length > 300 ? `${text.slice(0, 299)}…` : text);
+
 function capped(texts: string[]): string[] {
   const out: string[] = [];
   let chars = 0;
@@ -179,7 +339,25 @@ function evidenceData(v: LanguageVerdict, detector: string, text: string) {
     letters: v.letters,
     scoreRatio: v.ratio,
     detector,
-    text: text.length > 300 ? `${text.slice(0, 299)}…` : text,
+    text: clip(text),
+  };
+}
+
+/**
+ * Runs in the page. The page's language claims besides `lang`: `<meta http-equiv=
+ * "content-language">`, `og:locale`, `<link rel="alternate" hreflang>` (with `href` resolved) and
+ * the address. Attribute names and the values of `http-equiv` and `rel` are matched without case.
+ */
+function readClaimSources(): RawClaimSources {
+  const contents = (selector: string) =>
+    [...document.querySelectorAll(selector)].map((m) => m.getAttribute('content') ?? '');
+  return {
+    url: location.href,
+    contentLanguage: contents('meta[http-equiv="content-language" i][content]'),
+    ogLocale: contents('meta[property="og:locale" i][content]'),
+    alternates: [
+      ...document.querySelectorAll<HTMLLinkElement>('link[rel~="alternate" i][hreflang][href]'),
+    ].map((l) => ({ hreflang: l.getAttribute('hreflang') ?? '', href: l.href })),
   };
 }
 

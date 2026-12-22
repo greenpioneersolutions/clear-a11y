@@ -167,6 +167,117 @@ describe('mergeOverlappingRules', () => {
     expect(icon.map((f) => f.ruleId)).toEqual(['at/role-missing']);
   });
 
+  describe('inline !important spacing (1.4.12) found by axe and by engine-visual', () => {
+    const visual = (selector = '#promo') =>
+      createFinding({
+        ruleId: 'visual/text-spacing-inline-important',
+        wcag: ['1.4.12'],
+        tier: 'likely',
+        confidence: 0.85,
+        engine: 'engine-visual',
+        page: { url: 'u', state: 'default' },
+        target: { selector },
+        message: 'letter-spacing: 0px !important is under 0.12em',
+        evidence: {
+          html: '<p id="promo">',
+          data: { failures: [{ property: 'letter-spacing', used: 0, required: 1.92 }] },
+        },
+      });
+    const axe = (selector = '#promo') =>
+      createFinding({
+        ruleId: 'static/avoid-inline-spacing',
+        wcag: ['1.4.12'],
+        tier: 'violation',
+        confidence: 0.95,
+        engine: 'engine-static',
+        page: { url: 'u', state: 'default' },
+        target: { selector },
+        message: 'Inline text spacing must be adjustable with custom stylesheets',
+        evidence: { html: '<p id="promo">', data: { axeRule: 'avoid-inline-spacing' } },
+      });
+
+    it('keeps one finding: the axe violation, with the measured values folded in', () => {
+      const out = mergeOverlappingRules([visual(), axe()]);
+      expect(out).toHaveLength(1);
+      expect(out[0]!.ruleId).toBe('static/avoid-inline-spacing');
+      expect(out[0]!.tier).toBe('violation');
+      expect(out[0]!.evidence.data).toMatchObject({
+        axeRule: 'avoid-inline-spacing',
+        failures: [{ property: 'letter-spacing' }],
+        alsoReportedBy: ['visual/text-spacing-inline-important'],
+      });
+    });
+
+    it('keeps the visual finding where axe passed (line height), and other elements apart', () => {
+      const findings = [visual('#promo'), axe('#footer-note')];
+      expect(mergeOverlappingRules(findings)).toEqual(findings);
+      expect(mergeOverlappingRules([visual()])).toEqual([visual()]);
+    });
+  });
+
+  describe('target size (2.5.8) found by axe and by engine-visual', () => {
+    const visual = (tier: 'violation' | 'needs-review', selector = '#page-1') =>
+      createFinding({
+        ruleId: 'visual/target-size',
+        wcag: ['2.5.8'],
+        tier,
+        confidence: tier === 'violation' ? 0.95 : 0.5,
+        engine: 'engine-visual',
+        page: { url: 'u', state: 'default' },
+        target: { selector },
+        message: 'This target is 12 x 14 CSS px',
+        evidence: { html: '<a id="page-1">', data: { width: 12, height: 14 } },
+        ...(tier === 'needs-review' ? { question: 'Is there another control?' } : {}),
+      });
+    const axe = (tier: 'violation' | 'needs-review', selector = '#page-1') =>
+      createFinding({
+        ruleId: 'static/target-size',
+        wcag: ['2.5.8'],
+        tier,
+        confidence: tier === 'violation' ? 0.95 : 0.5,
+        engine: 'engine-static',
+        page: { url: 'u', state: 'default' },
+        target: { selector },
+        message: 'All touch targets must be 24px large, or leave sufficient space',
+        evidence: { html: '<a id="page-1">', data: { axeRule: 'target-size', impact: 'serious' } },
+        ...(tier === 'needs-review' ? { question: 'Does this target meet 2.5.8?' } : {}),
+      });
+
+    it('keeps the engine-visual finding, with its measured size, when both are violations', () => {
+      const out = mergeOverlappingRules([axe('violation'), visual('violation')]);
+      expect(out).toHaveLength(1);
+      expect(out[0]!.ruleId).toBe('visual/target-size');
+      expect(out[0]!.tier).toBe('violation');
+      expect(out[0]!.evidence.data).toEqual({
+        axeRule: 'target-size',
+        impact: 'serious',
+        width: 12,
+        height: 14,
+        alsoReportedBy: ['static/target-size'],
+      });
+    });
+
+    it('keeps the visual violation when axe is unsure', () => {
+      const out = mergeOverlappingRules([axe('needs-review'), visual('violation')]);
+      expect(out.map((f) => `${f.ruleId} ${f.tier}`)).toEqual(['visual/target-size violation']);
+      expect(out[0]!.question).toBeUndefined();
+    });
+
+    it('never lowers a tier: an axe violation beats a visual needs-review (equivalent listed)', () => {
+      const out = mergeOverlappingRules([visual('needs-review'), axe('violation')]);
+      expect(out.map((f) => `${f.ruleId} ${f.tier}`)).toEqual(['static/target-size violation']);
+      expect(out[0]!.evidence.data).toMatchObject({
+        width: 12,
+        alsoReportedBy: ['visual/target-size'],
+      });
+    });
+
+    it('leaves targets the two engines report on different elements alone', () => {
+      const findings = [visual('violation', '#page-1'), axe('violation', '#page-2')];
+      expect(mergeOverlappingRules(findings)).toEqual(findings);
+    });
+  });
+
   it('keeps a keyboard barrier and a voice barrier on the same element apart', () => {
     const findings = [
       make('keyboard/click-not-focusable', 'likely', { engine: 'engine-keyboard' }),

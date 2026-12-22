@@ -6,7 +6,7 @@
     <title>Correct pattern: tabs</title>
     <style>
       body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
-      [role='tablist'] { display: flex; gap: 4px; }
+      [role='tablist'] { display: flex; flex-wrap: wrap; gap: 4px; }
       [role='tab'] { padding: 8px 16px; border: 1px solid #555; background: #fff; color: #1a1a1a; font: inherit; }
       [role='tab'][aria-selected='true'] { background: #1a5fb4; color: #fff; }
       :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }

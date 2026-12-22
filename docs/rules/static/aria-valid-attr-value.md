@@ -25,6 +25,8 @@ axe asks a person to check (`needs-review`) when it can't be sure the value is w
 - `aria-level` above 6, which some screen readers don't support;
 - `aria-controls` on a button with `aria-haspopup`, even when the id exists, because axe can't tell whether it points at the popup or at something inside it.
 
+Clear A11Y settles that last question itself: when every id in `aria-controls` names an element on the page and one of them has the role `aria-haspopup` promises (`listbox`, `menu` for `true` or `menu`, `tree`, `grid` or `dialog`), the question is dropped. A select-only combobox with `aria-haspopup="listbox"` that controls its `role="listbox"` popup is the common case. When an id names nothing (the popup is added only when it opens) or the controlled element is a different kind of popup, the question stays.
+
 An `aria-controls` that points at nothing is not reported while the control is collapsed (`aria-expanded="false"`) or is a tab that isn't selected (`aria-selected="false"`).
 
 This rule checks values, not whether the state is kept up to date. Clear A11Y's [`states/expanded-state-mismatch`](../states/expanded-state-mismatch.md) checks that `aria-expanded` changes when a panel opens, and [`at/state-missing`](../at/state-missing.md) checks for states a widget needs but doesn't have.

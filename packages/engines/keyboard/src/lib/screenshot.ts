@@ -1,17 +1,28 @@
 import { ensureHelpers, padRect, type Page } from '@clear-a11y/browser';
 import type { Rect } from '@clear-a11y/core';
 import { classifyFocusIndicator, type FocusIndicator } from '../rules/focus-not-visible.js';
+import { intersect, MIN_UNMASKED, sameRect, type CompositeMove } from './composite.js';
+import { copyRegion, cropImage } from './focus-evidence.js';
 import {
+  activeExpanded,
   blurActive,
+  clientRectOf,
+  compositeActive,
   focusedSelector,
+  forcedColorsActive,
   hasFocus,
   installStableStyles,
   nextFrames,
   refocus,
 } from './page-scripts.js';
-import { focusChange, type FocusChange } from './pixels.js';
-import { decodePng, type RgbaImage } from './png.js';
-import { MIN_PRESS_GAP_MS, type WalkStop } from './walker.js';
+import { focusChange, isOnlyShift, type FocusChange } from './pixels.js';
+import { decodePng, encodePng, type RgbaImage } from './png.js';
+import {
+  invisibleFocusStop,
+  MIN_PRESS_GAP_MS,
+  type HiddenReason,
+  type WalkStop,
+} from './walker.js';
 
 /** Installs helpers and stable styles, parks the mouse and waits for web fonts. Idempotent. */
 export async function preparePage(page: Page): Promise<void> {
@@ -57,19 +68,39 @@ export interface FocusMeasure {
   change: FocusChange;
   /** Pixels that changed anywhere in the viewport, measured only when the crop showed nothing. */
   viewportChanged?: number;
-  /** PNG of the focused crop, for evidence. */
+  /** PNG of the focused crop (the whole viewport for a hidden stop), for evidence. */
   focusedPng: Buffer;
   clip: Rect;
+  /** Set when the indicator is `hidden`: why nobody can see the element while it has focus. */
+  hidden?: HiddenReason;
+  /** The crop changed, but only because content moved by a pixel or two (`isOnlyShift`). */
+  onlyShift?: boolean;
+  /**
+   * Both crops, kept only when the indicator isn't `visible`, so a finding can show them side by
+   * side with the pixels that changed (#192 item 3).
+   */
+  crops?: { unfocused: RgbaImage; focused: RgbaImage };
 }
+
+/** Keeps both crops on a measure that may become a finding. */
+const withCrops = <T extends FocusMeasure>(m: T, unfocused: RgbaImage, focused: RgbaImage): T =>
+  m.indicator === 'visible' ? m : { ...m, crops: { unfocused, focused } };
 
 /**
  * Compares the element's padded box while focused (reached with Tab) and after blur.
  * When the crop shows no change at all, the whole viewport is compared as well, so focus styles
- * drawn on a distant container are not missed. Leaves the element focused again.
- * Returns null when the element can't be measured: off screen, it refuses to blur, it no longer
- * has focus when the focused crop is taken (a script moved focus away; focus is left where the
- * page put it, so the walk sees the move), or it has focus again when the unfocused crop is taken
- * (a blur handler put focus back a moment later).
+ * drawn on a distant container are not missed. A change that only moves content by a pixel or
+ * two is `weak`, not `visible` (`isOnlyShift`). Leaves the element focused again.
+ *
+ * A stop nobody can see while it has focus (clipped, off screen, transparent or without a size;
+ * `invisibleFocusStop`) is measured on the whole viewport instead: when nothing at all changes,
+ * it is `hidden`. When something changes (a styled label next to a visually hidden checkbox, a
+ * ring on a container), focus is shown somewhere and the stop is left alone (null).
+ *
+ * Returns null when the element can't be measured: too small or a focus guard, it refuses to
+ * blur, it no longer has focus when the focused crop is taken (a script moved focus away; focus
+ * is left where the page put it, so the walk sees the move), or it has focus again when the
+ * unfocused crop is taken (a blur handler put focus back a moment later).
  */
 export async function measureFocusIndicator(
   page: Page,
@@ -77,9 +108,88 @@ export async function measureFocusIndicator(
   pad: number,
 ): Promise<FocusMeasure | null> {
   const viewport = page.viewportSize();
-  if (!viewport || stop.tiny) return null;
+  if (!viewport) return null;
+  const view = invisibleFocusStop(stop, viewport);
+  if (view.kind === 'hidden') return measureHiddenStop(page, stop, view.reason, viewport);
+  if (view.kind !== 'measurable') return null;
   const clip = clipAround(stop.client, pad, viewport);
   if (!clip) return null;
+  return withUnfocused(page, stop, clip, async (focused, unfocused) => {
+    const change = focusChange(unfocused.image, focused.image);
+    const shortSide = Math.min(stop.client.width, stop.client.height);
+    const plain = classifyFocusIndicator(change, shortSide);
+    if (plain === 'visible' && isOnlyShift(unfocused.image, focused.image)) {
+      const indicator = classifyFocusIndicator(change, shortSide, true);
+      return withCrops(
+        { indicator, change, focusedPng: focused.png, clip, onlyShift: true },
+        unfocused.image,
+        focused.image,
+      );
+    }
+    if (plain !== 'none') {
+      return withCrops(
+        { indicator: plain, change, focusedPng: focused.png, clip },
+        unfocused.image,
+        focused.image,
+      );
+    }
+
+    const unfocusedFull = await shoot(page);
+    await page.evaluate(refocus, stop.selector);
+    await page.evaluate(nextFrames);
+    const focusedFull = await shoot(page);
+    const whole = focusChange(unfocusedFull.image, focusedFull.image);
+    const viewportChanged = whole.changed;
+    return withCrops(
+      {
+        indicator: classifyFocusIndicator(whole, shortSide),
+        change,
+        viewportChanged,
+        focusedPng: focused.png,
+        clip,
+      },
+      unfocused.image,
+      focused.image,
+    );
+  });
+}
+
+/**
+ * A stop nobody can see while it has focus: compares the whole viewport focused and unfocused.
+ * `hidden` only when no pixel changed anywhere.
+ */
+async function measureHiddenStop(
+  page: Page,
+  stop: WalkStop,
+  reason: HiddenReason,
+  viewport: { width: number; height: number },
+): Promise<FocusMeasure | null> {
+  const clip = { x: 0, y: 0, width: viewport.width, height: viewport.height };
+  return withUnfocused(page, stop, undefined, async (focused, unfocused) => {
+    const change = focusChange(unfocused.image, focused.image);
+    if (change.changed > 0) return null;
+    return {
+      indicator: 'hidden',
+      hidden: reason,
+      change,
+      viewportChanged: 0,
+      focusedPng: focused.png,
+      clip,
+    };
+  });
+}
+
+/**
+ * Takes the `clip` (whole viewport when undefined) while the stop has focus, blurs it, takes it
+ * again and hands both to `compare`. Always refocuses the stop afterwards. Null when the stop
+ * lost focus before the first shot, refuses to blur, or takes focus back during the second.
+ */
+async function withUnfocused(
+  page: Page,
+  stop: WalkStop,
+  clip: Rect | undefined,
+  compare: (focused: Shot, unfocused: Shot) => Promise<FocusMeasure | null>,
+): Promise<FocusMeasure | null> {
   await page.evaluate(nextFrames);
   if (!(await page.evaluate(hasFocus, stop.selector))) return null;
   const focused = await shoot(page, clip);
@@ -95,24 +205,7 @@ export async function measureFocusIndicator(
     // A blur handler put focus back while the crop was taken: it shows the focused state again.
     if (after === stop.selector) return null;
     moved = after !== null;
-    const change = focusChange(unfocused.image, focused.image);
-    const shortSide = Math.min(stop.client.width, stop.client.height);
-    const indicator = classifyFocusIndicator(change, shortSide);
-    if (indicator !== 'none') return { indicator, change, focusedPng: focused.png, clip };
-
-    const unfocusedFull = await shoot(page);
-    await page.evaluate(refocus, stop.selector);
-    await page.evaluate(nextFrames);
-    const focusedFull = await shoot(page);
-    const whole = focusChange(unfocusedFull.image, focusedFull.image);
-    const viewportChanged = whole.changed;
-    return {
-      indicator: classifyFocusIndicator(whole, shortSide),
-      change,
-      viewportChanged,
-      focusedPng: focused.png,
-      clip,
-    };
+    return await compare(focused, unfocused);
   } finally {
     await page.evaluate(refocus, stop.selector);
     if (moved) {
@@ -121,5 +214,141 @@ export async function measureFocusIndicator(
       await new Promise((resolve) => setTimeout(resolve, MIN_PRESS_GAP_MS));
       await page.evaluate(refocus, stop.selector);
     }
+  }
+}
+
+/** What measuring a stop again with forced colors emulated gave. */
+export type ForcedColorsResult =
+  /** The measurement, made with `forced-colors: active` emulated. */
+  | { kind: 'measured'; m: FocusMeasure }
+  /** Not measured: the stop couldn't be (see `measureFocusIndicator`), or the page already
+   * renders in forced colors mode, so the normal measurement covered it. */
+  | { kind: 'skipped' }
+  /** The browser didn't apply the emulation: the check can't run on this page. */
+  | { kind: 'unsupported' };
+
+/**
+ * Measures a focused stop's indicator again with `forced-colors: active` emulated (#192,
+ * keyboard/focus-not-visible-forced-colors), the way a Windows contrast theme renders the page:
+ * box shadows are dropped and author colors are replaced with system colors. Same measurement as
+ * `measureFocusIndicator` (the crop, then the whole viewport when the crop shows nothing). The
+ * emulation is switched off again afterwards, and the stop is left focused.
+ */
+export async function measureForcedColors(
+  page: Page,
+  stop: WalkStop,
+  pad: number,
+): Promise<ForcedColorsResult> {
+  if (await page.evaluate(forcedColorsActive)) return { kind: 'skipped' };
+  try {
+    try {
+      await page.emulateMedia({ forcedColors: 'active' });
+    } catch {
+      return { kind: 'unsupported' };
+    }
+    if (!(await page.evaluate(forcedColorsActive))) return { kind: 'unsupported' };
+    const m = await measureFocusIndicator(page, stop, pad);
+    return m ? { kind: 'measured', m } : { kind: 'skipped' };
+  } finally {
+    await page.emulateMedia({ forcedColors: null }).catch(() => undefined);
+    await page.evaluate(nextFrames).catch(() => undefined);
+  }
+}
+
+/** What arrow-key focus inside a composite widget showed (#192). */
+export interface CompositeMeasure extends FocusMeasure {
+  /** The item an arrow key moved focus (or `aria-activedescendant`) to. */
+  target: string;
+  /** Its `aria-label` or text, or ''. */
+  targetName: string;
+  move: CompositeMove;
+  /** The item the next arrow key moved to, whose box was left out of the comparison. */
+  next: string;
+}
+
+/**
+ * Presses `move.key` twice inside a composite widget whose stop has focus, and compares the item
+ * the first press moved to (focused, or named by `aria-activedescendant`) in two shots: right
+ * after the first press (it should look focused) and after the second (focus moved on to the next
+ * item, so it should not). The next item's padded box is left out of the comparison, so its own
+ * ring next to the first item doesn't count as a change. Then presses `move.back` twice and puts
+ * focus back on the stop, so the walk carries on from where it was. A closed popup the presses
+ * opened (a combobox) is closed again with Escape.
+ *
+ * Null when the presses didn't move anything, the item moved or scrolled between the shots, or
+ * the next item's box covers most of the crop.
+ */
+export async function measureCompositeMove(
+  page: Page,
+  stop: WalkStop,
+  move: CompositeMove,
+  pad: number,
+): Promise<CompositeMeasure | null> {
+  const viewport = page.viewportSize();
+  if (!viewport) return null;
+  const expandedBefore = await page.evaluate(activeExpanded);
+  let presses = 0;
+  const press = async (key: string) => {
+    await page.keyboard.press(key);
+    await page.evaluate(nextFrames);
+  };
+  try {
+    await press(move.key);
+    presses++;
+    const first = await page.evaluate(compositeActive);
+    if (!first || first.selector === stop.selector) return null;
+    const clip = clipAround(first.client, pad, viewport);
+    if (!clip) return null;
+    const focused = await shoot(page);
+    await press(move.key);
+    presses++;
+    const second = await page.evaluate(compositeActive);
+    if (!second || second.selector === first.selector) return null;
+    const unfocused = await shoot(page);
+    const again = await page.evaluate(clientRectOf, first.selector);
+    if (!again || !sameRect(again, first.client)) return null;
+
+    const before = cropImage(unfocused.image, clip);
+    const after = cropImage(focused.image, clip);
+    if (!before || !after || before.width !== after.width || before.height !== after.height) {
+      return null;
+    }
+    // The next item's padded box, in crop coordinates, is left out.
+    const nextBox = intersect(padRect(second.client, pad, viewport), clip);
+    const masked = nextBox
+      ? copyRegion(before, after, {
+          x: nextBox.x - clip.x,
+          y: nextBox.y - clip.y,
+          width: nextBox.width,
+          height: nextBox.height,
+        })
+      : { image: after, masked: 0 };
+    if (masked.masked > after.width * after.height * (1 - MIN_UNMASKED)) return null;
+    const change = focusChange(before, masked.image);
+    const shortSide = Math.min(first.client.width, first.client.height);
+    const plain = classifyFocusIndicator(change, shortSide);
+    const onlyShift = plain === 'visible' && isOnlyShift(before, masked.image);
+    const indicator = onlyShift ? classifyFocusIndicator(change, shortSide, true) : plain;
+    const measure: CompositeMeasure = {
+      indicator,
+      change,
+      focusedPng: encodePng(after),
+      clip,
+      target: first.selector,
+      targetName: first.name,
+      next: second.selector,
+      move,
+      ...(onlyShift ? { onlyShift: true } : {}),
+    };
+    return withCrops(measure, before, masked.image);
+  } finally {
+    for (; presses > 0; presses--) await press(move.back).catch(() => undefined);
+    if (expandedBefore !== 'true' && (await page.evaluate(activeExpanded)) === 'true') {
+      await press('Escape').catch(() => undefined);
+    }
+    if (!(await page.evaluate(hasFocus, stop.selector))) {
+      await page.evaluate(refocus, stop.selector);
+    }
+    await page.evaluate(nextFrames);
   }
 }

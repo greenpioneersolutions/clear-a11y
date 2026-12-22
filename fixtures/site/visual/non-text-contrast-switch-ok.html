@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Settings: visible switch</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; }
+      .row { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+      /* A switch drawn by the page: a pill track with a round white thumb. */
+      /* Correct pattern: the #767676 track is 4.5:1 against the white page, and the white thumb 4.5:1
+         against the track. */
+      .switch {
+        appearance: none; position: relative; box-sizing: border-box; flex: none;
+        width: 48px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 14px;
+        background: #767676; cursor: pointer;
+      }
+      .switch::after {
+        content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px;
+        border-radius: 50%; background: #ffffff;
+      }
+      .switch[aria-checked='true'] { background: #1a5fb4; }
+      .switch[aria-checked='true']::after { left: 23px; }
+      .switch:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Display settings</h1>
+      <div class="row">
+        <span id="dark-mode-label">Dark mode</span>
+        <button id="dark-mode" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="dark-mode-label"></button>
+      </div>
+    </main>
+    <script>
+      const toggle = document.getElementById('dark-mode');
+      toggle.addEventListener('click', () => {
+        toggle.setAttribute('aria-checked', String(toggle.getAttribute('aria-checked') !== 'true'));
+      });
+    </script>
+  </body>
+</html>

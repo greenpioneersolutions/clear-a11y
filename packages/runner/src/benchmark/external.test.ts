@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   externalBenchmarkToMarkdown,
   externalGaps,
+  externalPages,
   loadExpected,
   loadExternalSuites,
   offlineEgress,
@@ -174,6 +175,107 @@ describe('scoreExternalBenchmark', () => {
     );
     expect(md).toContain('| 1 | 1.1.1 | Non-text Content | 1/1 | act 1 |');
     expect(md).toContain('## Recall by WCAG success criterion');
+    expect(md).toContain('## Reporting-only metrics (all sources)');
+    expect(md).toContain('| Precision of `likely` (reporting only) | n/a (0/0) |');
+    expect(md).toContain('## Precision by tier');
+  });
+});
+
+describe('per-criterion credit and per-page results', () => {
+  const tooltip: ExternalSuite = {
+    source: source('gov'),
+    excluded: [],
+    pages: [
+      {
+        page: 'tests/tooltip.html',
+        title: 'tooltip',
+        correctPattern: false,
+        issues: [
+          {
+            id: 'gov/tooltip',
+            wcag: ['2.1.1', '1.4.13'],
+            selector: '*',
+            layer: 'states',
+            description: 'tooltip only on hover',
+          },
+        ],
+      },
+      {
+        page: 'tests/a.html',
+        title: 'a',
+        correctPattern: false,
+        issues: [
+          {
+            id: 'gov/a',
+            wcag: ['2.4.7'],
+            selector: '*',
+            layer: 'keyboard',
+            description: 'focus not visible',
+          },
+        ],
+      },
+    ],
+  };
+  const r = scoreExternalBenchmark(
+    [tooltip],
+    new Map([
+      [
+        'gov',
+        new Map([
+          [
+            'tests/tooltip.html',
+            [finding('tests/tooltip.html', ['1.4.13'], 'likely', 'engine-states')],
+          ],
+        ]),
+      ],
+    ]),
+    { now: new Date(0) },
+  );
+
+  it('credits a criterion only when a matching finding cites it', () => {
+    expect(r.overall.matchedIssues).toBe(1);
+    expect(r.overall.bySc).toEqual({
+      '1.4.13': { expected: 1, matched: 1, recall: 1 },
+      '2.1.1': { expected: 1, matched: 0, recall: 0 },
+      '2.4.7': { expected: 1, matched: 0, recall: 0 },
+    });
+    // 2.1.1 is a gap even though its issue was matched (through 1.4.13).
+    expect(externalGaps(r).map((g) => [g.sc, g.missed, g.expected])).toEqual([
+      ['2.1.1', 1, 1],
+      ['2.4.7', 1, 1],
+    ]);
+  });
+
+  it('reports found and missed issues per page, with the rule that earned each match', () => {
+    expect(externalPages(r)).toEqual([
+      {
+        page: 'gov/tests/a.html',
+        expected: 1,
+        found: 0,
+        rules: [],
+        missed: ['2.4.7'],
+        uncited: [],
+      },
+      {
+        page: 'gov/tests/tooltip.html',
+        expected: 1,
+        found: 1,
+        rules: ['states/rule-1.4.13'],
+        missed: [],
+        uncited: ['2.1.1'],
+      },
+    ]);
+    const md = externalBenchmarkToMarkdown(r);
+    expect(md).toContain('## Results by page');
+    expect(md).toContain('| `gov/tests/tooltip.html` | 1/1 | states/rule-1.4.13 | – | 2.1.1 |');
+    expect(md).toContain('| `gov/tests/a.html` | 0/1 | – | 2.4.7 | – |');
+  });
+
+  it('says when a stored result predates per-page results', () => {
+    const { matched: _matched, ...old } = r.overall;
+    expect(externalBenchmarkToMarkdown({ ...r, overall: old })).toContain(
+      'Not recorded (this result predates per-page results)',
+    );
   });
 });
 

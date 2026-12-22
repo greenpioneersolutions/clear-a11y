@@ -26,4 +26,19 @@ export {
   type ScreenReaderAdapter,
 } from './lib/guidepup.js';
 export { confirmFindings, expectedSpeech, spokenInOrder } from './lib/confirm.js';
+export {
+  loadLanguageSwitchPicker,
+  switcherTarget,
+  type LanguageSwitchPicker,
+} from './lib/language-switcher.js';
+export {
+  checkStatusMessages,
+  statusActionKind,
+  statusActionOf,
+  unannouncedTexts,
+  type HeardStatus,
+  type StatusCheckOptions,
+  type StatusCheckResult,
+  type StatusTrigger,
+} from './lib/status-check.js';
 export { rules } from './rules/index.js';

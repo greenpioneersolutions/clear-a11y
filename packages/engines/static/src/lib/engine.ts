@@ -9,8 +9,34 @@ import type { Finding } from '@clear-a11y/core';
 import axe from 'axe-core';
 import type { AxeResults, RunOptions } from 'axe-core';
 import { AXE_TAGS, ENGINE_NAME, mapAxeResults } from './map-axe.js';
+import {
+  collectLabelContexts,
+  collectLabelPieces,
+  labelMismatchSelectors,
+  refineLabelMismatches,
+} from './label-mismatch.js';
+import {
+  collectFrames,
+  frameNameMismatchFindings,
+  frameTitleUniqueSelectors,
+  refineFrameFindings,
+} from './frames.js';
 import { collectMetaViewports, metaViewportFindings } from './meta-viewport.js';
 import { applySharedSelectors, collectSharedSelectors } from './shared-selectors.js';
+import {
+  collectControls,
+  collectPopupCovers,
+  controlsQuestionSelectors,
+  popupOverlapSelectors,
+  settleControlsQuestions,
+  settlePopupOverlaps,
+} from './popup-questions.js';
+import { collectSvgTexts, settleSvgTextQuestions, svgTextQuestionSelectors } from './svg-text.js';
+import {
+  collectListboxSelects,
+  listboxSelectQuestionSelectors,
+  settleListboxSelectQuestions,
+} from './listbox-select.js';
 
 export { ENGINE_NAME };
 
@@ -38,6 +64,122 @@ async function withSharedSelectors(page: Page, findings: Finding[]): Promise<Fin
   await ensureHelpers(page);
   const shared = await page.evaluate(collectSharedSelectors, plain);
   return applySharedSelectors(findings, shared);
+}
+
+/**
+ * Checks axe's label-in-name results against the text the page draws (icon fonts, clipped text,
+ * one-letter symbols), so an icon-font ligature is not reported as a mismatch (#205).
+ */
+async function withRenderedLabels(page: Page, findings: Finding[]): Promise<Finding[]> {
+  const selectors = labelMismatchSelectors(findings);
+  if (!selectors.length) return findings;
+  await ensureHelpers(page);
+  const pieces = await page.evaluate(collectLabelPieces, selectors).catch(() => undefined);
+  if (!pieces) return findings;
+  const contexts = await page.evaluate(collectLabelContexts, selectors).catch(() => undefined);
+  return refineLabelMismatches(
+    findings,
+    new Map(selectors.map((s, i) => [s, pieces[i] ?? null])),
+    contexts ? new Map(selectors.map((s, i) => [s, contexts[i] ?? null])) : undefined,
+  );
+}
+
+/**
+ * Settles frames that share a name from what they load (ACT 4b1c6c): drops axe-core's
+ * `frame-title-unique` question when they show the same content, and reports
+ * `static/frame-same-name-different-content` when they don't (pages with two frames or more).
+ * Then asks about each frame whose name shares no word with the page in it
+ * (`static/frame-name-mismatch`).
+ */
+async function withFrameChecks(
+  page: Page,
+  findings: Finding[],
+  ref: { url: string; state: string; viewport: string },
+): Promise<Finding[]> {
+  const selectors = frameTitleUniqueSelectors(findings);
+  await ensureHelpers(page);
+  const read = await page.evaluate(collectFrames, selectors).catch(() => undefined);
+  if (!read || !read.frames.length) return findings;
+  const refined =
+    read.frames.length < 2
+      ? findings
+      : refineFrameFindings(
+          findings,
+          {
+            frames: read.frames,
+            targets: new Map(selectors.map((s, i) => [s, read.targets[i] ?? null])),
+          },
+          ref,
+        );
+  return [...refined, ...frameNameMismatchFindings(read.frames, ref)];
+}
+
+/**
+ * Settles two kinds of axe question that open popups cause (#255):
+ * - in a state the explorer opened, a contrast question about page content that the state's own
+ *   popup is drawn over (the content is measured in the default state, where it is visible);
+ * - an `aria-controls` question on an element with `aria-haspopup`, when every id it names exists
+ *   and one of them has the role `aria-haspopup` promises.
+ * When the page can't be read, the questions stay.
+ */
+async function withPopupQuestions(
+  page: Page,
+  findings: Finding[],
+  state: string,
+  triggerSelector: string | undefined,
+): Promise<Finding[]> {
+  const covered = popupOverlapSelectors(findings, state);
+  const controls = controlsQuestionSelectors(findings);
+  if (!covered.length && !controls.length) return findings;
+  await ensureHelpers(page);
+  let out = findings;
+  if (covered.length) {
+    const covers = await page
+      .evaluate(collectPopupCovers, { selectors: covered, triggerSelector })
+      .catch(() => undefined);
+    if (covers)
+      out = settlePopupOverlaps(out, new Map(covered.map((s, i) => [s, covers[i] ?? null])));
+  }
+  if (controls.length) {
+    const reads = await page.evaluate(collectControls, controls).catch(() => undefined);
+    if (reads)
+      out = settleControlsQuestions(out, new Map(controls.map((s, i) => [s, reads[i] ?? null])));
+  }
+  return out;
+}
+
+/**
+ * Settles axe's contrast questions about SVG text (#188): axe can't see behind text in an
+ * `<svg>`, so it asks. When a solid colour is drawn behind the text and nothing else lies across
+ * it, the contrast is measured from computed styles: text that meets 1.4.3 is dropped, and text
+ * under the threshold keeps its question with the measurement. When the page can't be read, the
+ * questions stay.
+ */
+async function withSvgText(page: Page, findings: Finding[]): Promise<Finding[]> {
+  const selectors = svgTextQuestionSelectors(findings);
+  if (!selectors.length) return findings;
+  await ensureHelpers(page);
+  const reads = await page.evaluate(collectSvgTexts, selectors).catch(() => undefined);
+  if (!reads) return findings;
+  return settleSvgTextQuestions(findings, new Map(selectors.map((s, i) => [s, reads[i] ?? null])));
+}
+
+/**
+ * Settles axe's contrast questions about list-box selects (`<select multiple>`, `size` above 1):
+ * the options lie over the select, so axe can't see behind it and asks on every page. The
+ * options' computed colours are measured instead (#231). When the page can't be read, the
+ * questions stay.
+ */
+async function withListboxSelects(page: Page, findings: Finding[]): Promise<Finding[]> {
+  const selectors = listboxSelectQuestionSelectors(findings);
+  if (!selectors.length) return findings;
+  await ensureHelpers(page);
+  const reads = await page.evaluate(collectListboxSelects, selectors).catch(() => undefined);
+  if (!reads) return findings;
+  return settleListboxSelectQuestions(
+    findings,
+    new Map(selectors.map((s, i) => [s, reads[i] ?? null])),
+  );
 }
 
 /**
@@ -74,7 +216,21 @@ export function createStaticEngine(): Engine {
       };
       const results = await ctx.page.evaluate((opts) => window.axe!.run(document, opts), options);
       const page = { url: ctx.url, state: ctx.state, viewport: ctx.viewport.name };
-      const findings = await withSharedSelectors(ctx.page, mapAxeResults(results, page));
+      const framed = await withFrameChecks(
+        ctx.page,
+        await withRenderedLabels(
+          ctx.page,
+          await withSharedSelectors(ctx.page, mapAxeResults(results, page)),
+        ),
+        page,
+      );
+      const findings = await withListboxSelects(
+        ctx.page,
+        await withSvgText(
+          ctx.page,
+          await withPopupQuestions(ctx.page, framed, ctx.state, ctx.stateMeta?.triggerSelector),
+        ),
+      );
       // Our own checks for what axe misses (static/meta-viewport-zoom-blocked).
       await ensureHelpers(ctx.page);
       findings.push(

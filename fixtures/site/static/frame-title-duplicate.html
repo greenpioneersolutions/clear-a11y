@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Find us: two maps whose frames have the same title</title>
+  </head>
+  <body>
+    <main>
+      <h1>Find us</h1>
+      <p>Visit the shop, or collect your order from the pickup point.</p>
+      <!-- Seeded barrier: the two iframes show different maps but share the title "Map", so screen
+           reader users can't tell from the frame names which one shows the shop and which one the
+           pickup point (WCAG 4.1.2). -->
+      <iframe id="shop-frame" src="shop-map.html" title="Map" width="280" height="180"></iframe>
+      <iframe id="pickup-frame" src="pickup-map.html" title="Map" width="280" height="180"></iframe>
+    </main>
+  </body>
+</html>

@@ -1,56 +1,24 @@
 import type { BenchmarkResult, ExternalBenchmarkResult } from '@clear-a11y/runner';
 import { compareSc } from '@clear-a11y/core';
+import { historyLabel, type BenchmarkFile, type HistoryEntry } from './bench-data.ts';
 import { cell, prose } from './markdown.ts';
 import { layerName, layerRank, type ScLookup } from './wcag.ts';
+
+// The types and helpers that read bench-results/ live in bench-data.ts (no runtime workspace
+// imports, so the README writer runs without a build). Re-exported for the existing callers.
+export {
+  historyLabel,
+  isHistoryFile,
+  type BenchmarkFile,
+  type HistoryEntry,
+  type PdfBenchmark,
+  type RepoBenchmark,
+} from './bench-data.ts';
 
 interface Ratio {
   expected: number;
   matched: number;
   recall: number;
-}
-
-/** The repo-layer block bench:run appends to latest.json. */
-export interface RepoBenchmark {
-  repos: number;
-  files: number;
-  stories?: number;
-  expectedIssues: number;
-  matchedIssues: number;
-  recall: number;
-  violation: {
-    total: number;
-    truePositive: number;
-    falsePositive: number;
-    precision: number | null;
-  };
-  findings: { total: number };
-  correctPatternNoise?: unknown[];
-  byLayer?: Record<string, Ratio>;
-}
-
-/** The PDF-layer block bench:run appends to latest.json (`skipped` without veraPDF). */
-export interface PdfBenchmark {
-  skipped?: string;
-  documents: number;
-  expectedIssues: number;
-  matchedIssues: number;
-  recall: number;
-  violation: {
-    total: number;
-    truePositive: number;
-    falsePositive: number;
-    precision: number | null;
-  };
-  findings: { total: number };
-  correctPatternNoise: unknown[];
-}
-
-export type BenchmarkFile = BenchmarkResult & { repo?: RepoBenchmark; pdf?: PdfBenchmark };
-
-export interface HistoryEntry {
-  /** File name without extension, e.g. "wave3" or "s01-axe-baseline". */
-  name: string;
-  result: BenchmarkFile;
 }
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
@@ -70,6 +38,43 @@ export function precision(v: {
     : ratio(v.truePositive, v.total, v.precision);
 }
 
+/** "62.5% (5/8)", or "n/a (0/0)" when there is nothing to divide. */
+const ratioOrNa = (matched: number, total: number, value: number | null) =>
+  value === null ? `n/a (${matched}/${total})` : ratio(matched, total, value);
+
+/**
+ * Rows for the reporting-only metrics (#187): precision of `likely` and `needs-review`, review
+ * questions per page, instance recall and recall by issue type. Empty for results recorded before
+ * they existed, so the page shows them from the first benchmark refresh that has them.
+ */
+export function reportingOnlyRows(r: BenchmarkFile): string[][] {
+  const rows: string[][] = [];
+  const t = r.precisionByTier;
+  if (t) {
+    rows.push(
+      [
+        'Precision of `likely` (reported, not gated)',
+        ratioOrNa(t.likely.matched, t.likely.total, t.likely.precision),
+      ],
+      [
+        'Precision of `needs-review` (reported, not gated)',
+        ratioOrNa(t['needs-review'].matched, t['needs-review'].total, t['needs-review'].precision),
+      ],
+    );
+  }
+  const q = r.questionsPerPage;
+  if (q)
+    rows.push([
+      'Review questions per page',
+      `mean ${q.mean.toFixed(2)}, max ${q.max} (${q.questions} questions on ${q.pagesWithQuestions} of ${q.pages} pages)`,
+    ]);
+  const i = r.instanceRecall;
+  if (i) rows.push(['Instance recall', ratioOrNa(i.matched, i.expected, i.recall)]);
+  const k = r.issueTypeRecall;
+  if (k) rows.push(['Recall by issue type', ratio(k.matched, k.expected, k.recall)]);
+  return rows;
+}
+
 /** Signed change in percentage points ("+22.7 pts", "±0 pts"), or "–" for the first row. */
 export function delta(current: number, previous: number | undefined): string {
   if (previous === undefined) return '–';
@@ -77,18 +82,6 @@ export function delta(current: number, previous: number | undefined): string {
   if (pts === 0) return '±0 pts';
   return `${pts > 0 ? '+' : '−'}${Math.abs(pts).toFixed(1)} pts`;
 }
-
-/** Human label for a saved benchmark file name. */
-export function historyLabel(name: string): string {
-  const wave = /^wave(\d+)$/.exec(name);
-  if (wave) return `Wave ${wave[1]}`;
-  if (name === 's01-axe-baseline') return 'S01 baseline (axe-core only)';
-  return name;
-}
-
-/** The files that make up the progression table: the S01 baseline and each wave's result. */
-export const isHistoryFile = (name: string) =>
-  name === 's01-axe-baseline' || /^wave\d+$/.test(name);
 
 function table(header: string[], rows: string[][]): string {
   return [
@@ -124,6 +117,7 @@ export function renderBenchmark(
           `${latest.findings.total} (violation ${latest.findings.byTier.violation}, likely ${latest.findings.byTier.likely}, needs-review ${latest.findings.byTier['needs-review']})`,
         ],
         ['Findings on correct-pattern pages (noise)', String(latest.correctPatternNoise.length)],
+        ...reportingOnlyRows(latest),
       ],
     ),
   );
@@ -198,7 +192,7 @@ export function renderBenchmark(
           ['Findings', String(r.findings.total)],
           [
             'Noise in correct-pattern files and stories',
-            String(r.correctPatternNoise?.length ?? 0),
+            String((r.correctFileNoise ?? r.correctPatternNoise ?? []).length),
           ],
         ],
       ),

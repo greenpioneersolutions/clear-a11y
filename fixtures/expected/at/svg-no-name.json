@@ -1,0 +1,23 @@
+{
+  "page": "at/svg-no-name.html",
+  "title": "Trail Shop: about us",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/svg-no-name#1",
+      "wcag": ["1.1.1"],
+      "selector": "#certification-logo",
+      "layer": "at",
+      "description": "The certification logo is an inline SVG with no role and no name: screen reader users never learn who certified the shop.",
+      "ruleId": "at/svg-no-name"
+    },
+    {
+      "id": "at/svg-no-name#2",
+      "wcag": ["1.1.1"],
+      "selector": "#rating-stars",
+      "layer": "at",
+      "description": "The four-star rating is an inline SVG with no text alternative, so the rating is not available as text.",
+      "ruleId": "at/svg-no-name"
+    }
+  ]
+}

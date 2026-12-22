@@ -12,7 +12,7 @@ tier: violation
 
 ## What it catches
 
-Show/hide controls: a button (or `role="button"`) with `aria-expanded`, outside any composite widget and without `aria-haspopup`. On a fresh page each time, the engine presses Enter, presses Space, and clicks, and records `aria-expanded` and whether the region in `aria-controls` is shown.
+Show/hide controls: a button (or `role="button"`) with `aria-expanded`, outside any composite widget and without `aria-haspopup`. On a fresh page each time, the engine presses Enter, presses Space, and clicks, and records `aria-expanded` and whether the region in `aria-controls` is shown. A region that is rendered but placed outside what anyone can see or scroll to (an off-canvas drawer moved past the viewport edge, or content parked at `left: -9999px`) counts as hidden, so `aria-expanded="false"` on a closed off-canvas menu is correct.
 
 Controls without `aria-expanded` are not disclosures for this rule; a button that toggles content but exposes no expanded state at all is reported by `engine-at`.
 

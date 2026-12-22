@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: help text read with the button it describes</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      main { max-width: 40rem; }
+      .hint-button { font: inherit; min-width: 32px; min-height: 32px; padding: 0 8px; border: 2px solid #1a1a1a; border-radius: 16px; background: #1a1a1a; color: #fff; }
+      /* The hint shows on hover and while focus is inside the wrapper. */
+      .hint-text { display: none; margin-top: 4px; padding: 4px 8px; background: #f3f2f1; border-left: 4px solid #1a1a1a; }
+      .hint-wrap:hover .hint-text,
+      .hint-wrap:focus-within .hint-text { display: block; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Residents' parking permits</h1>
+      <p>You can apply for a permit for each car registered at your address.</p>
+      <!-- Correct pattern (WCAG 4.1.3). Each help button shows its hint while it has focus (and on
+           hover). The hint is the button's own accessible description, so a screen reader reads
+           it with the button: it is not a status message that needs a live region. Found in
+           PR #296, where engine-at reported the first hint as a silent status message.
+           1. "Help with proof of address" points to its hint with aria-describedby.
+           2. "Phone line hours" carries the same text as its hint in aria-description. -->
+      <h2>Proof of address</h2>
+      <div class="hint-wrap">
+        <button type="button" id="proof-help" class="hint-button" aria-describedby="proof-help-text">Help with proof of address</button>
+        <p id="proof-help-text" class="hint-text">Use a council tax bill or a tenancy agreement in your name at this address.</p>
+      </div>
+
+      <h2>Contact the parking team</h2>
+      <div class="hint-wrap">
+        <button type="button" id="hours-help" class="hint-button" aria-description="Phone lines are open from Monday to Friday, during office hours.">Phone line hours</button>
+        <p class="hint-text">Phone lines are open from Monday to Friday, during office hours.</p>
+      </div>
+    </main>
+  </body>
+</html>

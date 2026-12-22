@@ -1,4 +1,10 @@
-import { judgeLanguageRead, type RawLanguageRead, type RawSegment } from './language-checks.js';
+import {
+  judgeLanguageRead,
+  pageLanguageGapOf,
+  pageTextOf,
+  type RawLanguageRead,
+  type RawSegment,
+} from './language-checks.js';
 import { loadLanguageDetector } from './language-detector.js';
 
 const ctx = {
@@ -106,5 +112,200 @@ describe('judgeLanguageRead', () => {
     const found = rules(judgeLanguageRead(ctx, r, d));
     expect(found).toHaveLength(10);
     expect(found.every((f) => f.startsWith('at/part-language-mismatch #de'))).toBe(true);
+  });
+});
+
+describe('judgeLanguageRead with the page’s other signals (#209)', () => {
+  const claims = {
+    url: 'http://localhost/fr/accueil.html',
+    contentLanguage: ['fr'],
+    ogLocale: ['fr_FR'],
+    alternates: [{ hreflang: 'fr', href: 'http://localhost/fr/accueil.html' }],
+  };
+
+  it('reports a page in another script, with the script in evidence', async () => {
+    const d = await loadLanguageDetector();
+    const r = read({ html: { lang: 'en', page: true } }, [
+      ['h1', 'Часы работы', 'html'],
+      ['p', 'Наша пекарня у реки открыта каждый день, кроме понедельника.', 'html'],
+    ]);
+    const [f, ...rest] = judgeLanguageRead(ctx, r, d);
+    expect(rest).toEqual([]);
+    expect(f).toMatchObject({ ruleId: 'at/page-language-mismatch', tier: 'likely' });
+    expect(f!.evidence.data).toMatchObject({
+      basis: 'script',
+      declared: 'en',
+      detected: 'ru',
+      foundScript: 'Cyrl',
+    });
+    expect(f!.message).toContain('Cyrillic script');
+  });
+
+  it('asks about a short page when its metadata names another language', async () => {
+    const d = await loadLanguageDetector();
+    const r = {
+      ...read({ html: { lang: 'en', page: true } }, [['h1', 'Bienvenue', 'html']]),
+      claims,
+    };
+    const [f, ...rest] = judgeLanguageRead(ctx, r, d);
+    expect(rest).toEqual([]);
+    expect(f).toMatchObject({ ruleId: 'at/page-language-mismatch', tier: 'needs-review' });
+    expect(f!.evidence.data).toMatchObject({ basis: 'claims', declared: 'en', claimed: 'fr' });
+    expect(f!.evidence.data?.['claims']).toEqual([
+      { source: 'content-language', value: 'fr' },
+      { source: 'hreflang', value: 'fr' },
+      { source: 'og:locale', value: 'fr_FR' },
+      { source: 'url-path', value: 'fr' },
+    ]);
+    expect(f!.question).toContain('lang should be "fr"');
+  });
+
+  it('adds the claims that agree to a detector finding', async () => {
+    const d = await loadLanguageDetector();
+    const r = {
+      ...read({ html: { lang: 'de', page: true } }, [
+        ['h1', 'Opening hours', 'html'],
+        ['p', EN, 'html'],
+      ]),
+      claims: { ...claims, url: 'http://localhost/en/home.html', contentLanguage: ['en'] },
+    };
+    const [f] = judgeLanguageRead(ctx, r, d);
+    expect(f!.evidence.data).toMatchObject({ basis: 'detector', declared: 'de', detected: 'en' });
+    expect(f!.evidence.data?.['claims']).toEqual([
+      { source: 'content-language', value: 'en' },
+      { source: 'url-path', value: 'en' },
+    ]);
+    expect(f!.message).toContain('other language claims agree');
+  });
+
+  it('asks about a short page when the Content-Language header names another language', async () => {
+    const d = await loadLanguageDetector();
+    const r = {
+      ...read({ html: { lang: 'en', page: true } }, [['h1', 'Bienvenue', 'html']]),
+      claims: {
+        url: 'http://localhost/accueil.html',
+        contentLanguage: [],
+        ogLocale: [],
+        alternates: [],
+        httpContentLanguage: 'fr',
+      },
+    };
+    const [f, ...rest] = judgeLanguageRead(ctx, r, d);
+    expect(rest).toEqual([]);
+    expect(f).toMatchObject({ ruleId: 'at/page-language-mismatch', tier: 'needs-review' });
+    expect(f!.evidence.data).toMatchObject({
+      basis: 'claims',
+      declared: 'en',
+      claimed: 'fr',
+      contentLanguageHeader: 'fr',
+    });
+    expect(f!.evidence.data?.['claims']).toEqual([{ source: 'http-header', value: 'fr' }]);
+    expect(f!.message).toContain('the Content-Language response header says "fr"');
+    // 0.45 for claims alone, one step up for the header that names the language asked about.
+    expect(f!.confidence).toBe(0.5);
+  });
+
+  it('moves a detector finding’s confidence with the header, never its tier', async () => {
+    const d = await loadLanguageDetector();
+    const page = read({ html: { lang: 'de', page: true } }, [
+      ['h1', 'Opening hours', 'html'],
+      ['p', EN, 'html'],
+    ]);
+    const bare = {
+      url: 'http://localhost/home.html',
+      contentLanguage: [],
+      ogLocale: [],
+      alternates: [],
+    };
+    const [plain] = judgeLanguageRead(ctx, page, d);
+    const [agrees] = judgeLanguageRead(
+      ctx,
+      { ...page, claims: { ...bare, httpContentLanguage: 'en' } },
+      d,
+    );
+    const [backsLang] = judgeLanguageRead(
+      ctx,
+      { ...page, claims: { ...bare, httpContentLanguage: 'de-DE' } },
+      d,
+    );
+    expect(plain!.tier).toBe('likely');
+    expect(agrees!.tier).toBe('likely');
+    expect(backsLang!.tier).toBe('likely');
+    expect(agrees!.confidence).toBeCloseTo(plain!.confidence + 0.05);
+    expect(backsLang!.confidence).toBeCloseTo(plain!.confidence - 0.05);
+    expect(backsLang!.evidence.data).toMatchObject({ contentLanguageHeader: 'de-DE' });
+  });
+
+  it('lets lang win when the text agrees with it, whatever the header says', async () => {
+    const d = await loadLanguageDetector();
+    const r = {
+      ...read({ html: { lang: 'en', page: true } }, [['p', EN, 'html']]),
+      claims: {
+        url: 'http://localhost/home.html',
+        contentLanguage: [],
+        ogLocale: [],
+        alternates: [],
+        httpContentLanguage: 'fr',
+      },
+    };
+    expect(judgeLanguageRead(ctx, r, d)).toEqual([]);
+  });
+
+  it('leaves the correct patterns alone', async () => {
+    const d = await loadLanguageDetector();
+    const fr = {
+      ...read({ html: { lang: 'fr', page: true } }, [['h1', 'Bienvenue', 'html']]),
+      claims,
+    };
+    expect(judgeLanguageRead(ctx, fr, d)).toEqual([]);
+    const ru = read({ html: { lang: 'ru', page: true } }, [
+      ['p', 'Наша пекарня у реки открыта каждый день, кроме понедельника.', 'html'],
+    ]);
+    expect(judgeLanguageRead(ctx, ru, d)).toEqual([]);
+  });
+});
+
+describe('pageLanguageGapOf', () => {
+  it('records a page whose text is too short to judge', async () => {
+    const d = await loadLanguageDetector();
+    const r = read({ html: { lang: 'en', page: true } }, [['h1', 'Sign in', 'html']]);
+    expect(pageLanguageGapOf(r, d)).toBe('too-little-text');
+    expect(judgeLanguageRead(ctx, r, d)).toEqual([]);
+  });
+
+  it('records a page in a language the detector does not know', async () => {
+    const d = await loadLanguageDetector();
+    const r = read({ html: { lang: 'cy', page: true } }, [
+      ['p', 'Mae’r llyfrgell ar agor bob dydd o’r wythnos o naw tan chwech gyda’r nos.', 'html'],
+    ]);
+    expect(pageLanguageGapOf(r, d)).toBe('unsupported-language');
+  });
+
+  it('records nothing when no text takes the page language, or the text was read', async () => {
+    const d = await loadLanguageDetector();
+    expect(
+      pageLanguageGapOf(
+        read({ html: { lang: 'en', page: true }, '#q': { lang: 'fr' } }, [
+          ['#q', 'Bonjour à tous', '#q'],
+        ]),
+        d,
+      ),
+    ).toBeNull();
+    expect(pageLanguageGapOf(read({ html: { lang: 'en', page: true } }, []), d)).toBeNull();
+    expect(
+      pageLanguageGapOf(read({ html: { lang: 'en', page: true } }, [['p', EN, 'html']]), d),
+    ).toBeNull();
+  });
+
+  it('pageTextOf returns the page element and the text that takes its language', () => {
+    const r = read({ html: { lang: 'en', page: true }, '#q': { lang: 'fr' } }, [
+      ['h1', 'Opening hours', 'html'],
+      ['#q', 'Bonjour', '#q'],
+      ['p', EN, 'html'],
+    ]);
+    expect(pageTextOf(r)).toEqual({
+      el: { selector: 'html', html: '<html>', lang: 'en', page: true },
+      texts: ['Opening hours', EN],
+    });
   });
 });

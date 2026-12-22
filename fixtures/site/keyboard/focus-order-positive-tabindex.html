@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign in: positive tabindex skips the password</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      form { max-width: 480px; }
+      .field { display: flex; flex-direction: column; margin-bottom: 16px; }
+      input { max-width: 100%; }
+      button { padding: 0.5em 1em; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sign in</h1>
+      <!-- Seeded barrier (failure F44): the email field and the Sign in button have positive
+           tabindex values, the password field doesn't. Tab goes Email, Sign in, then back up to
+           Password, which comes before the button on screen (2.4.3). -->
+      <form action="#">
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" type="email" autocomplete="email" tabindex="1" />
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" type="password" autocomplete="current-password" />
+        </div>
+        <p><button id="sign-in" type="submit" tabindex="2">Sign in</button></p>
+      </form>
+    </main>
+  </body>
+</html>

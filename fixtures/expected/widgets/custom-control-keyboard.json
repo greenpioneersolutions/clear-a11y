@@ -1,0 +1,47 @@
+{
+  "page": "widgets/custom-control-keyboard.html",
+  "title": "Trail shoe: custom controls that ignore Enter or Space",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "widgets/custom-control-keyboard#1",
+      "wcag": ["2.1.1"],
+      "selector": "#notify",
+      "layer": "widgets",
+      "description": "Notify me is a div with role=\"button\" and tabindex=\"0\" that only listens for clicks: Enter and Space do nothing, so keyboard users cannot ask to be notified.",
+      "ruleId": "widgets/custom-control-keyboard"
+    },
+    {
+      "id": "widgets/custom-control-keyboard#2",
+      "wcag": ["2.1.1"],
+      "selector": "#copy-link",
+      "layer": "widgets",
+      "description": "Copy a link is a focusable div that only listens for clicks: Enter and Space do nothing.",
+      "ruleId": "widgets/custom-control-keyboard"
+    },
+    {
+      "id": "widgets/custom-control-keyboard#3",
+      "wcag": ["4.1.2"],
+      "selector": "#copy-link",
+      "layer": "at",
+      "description": "Copy a link takes focus and reacts to clicks but has no role, so screen readers read it as plain text.",
+      "ruleId": "at/role-missing"
+    },
+    {
+      "id": "widgets/custom-control-keyboard#4",
+      "wcag": ["2.1.1", "4.1.2"],
+      "selector": "#newsletter",
+      "layer": "widgets",
+      "description": "The newsletter switch toggles with a click and Enter but not with Space, the key people expect to toggle a switch.",
+      "ruleId": "widgets/custom-control-keyboard"
+    },
+    {
+      "id": "widgets/custom-control-keyboard#5",
+      "wcag": ["2.1.1", "4.1.2"],
+      "selector": "#continue",
+      "layer": "widgets",
+      "description": "Continue is a link with role=\"button\": screen readers announce a button, but Space does nothing (only Enter follows the link).",
+      "ruleId": "widgets/custom-control-keyboard"
+    }
+  ]
+}

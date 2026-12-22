@@ -6,7 +6,8 @@
     <title>Visit us: map panel without a dialog role</title>
     <style>
       body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
-      .map-panel { position: fixed; top: 25%; left: 50%; width: 380px; margin-left: -200px; padding: 10px; background: #fff; border: 3px solid #1a1a1a; }
+      /* Fits a 320 CSS px wide screen too (1.4.10), so this page only shows its keyboard barrier. */
+      .map-panel { position: fixed; top: 25%; left: max(0px, calc(50% - 200px)); width: min(380px, calc(100% - 26px)); padding: 10px; background: #fff; border: 3px solid #1a1a1a; }
       .is-hidden { display: none; }
       .map-panel .close { float: right; cursor: pointer; font-size: 1.25rem; }
       :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }

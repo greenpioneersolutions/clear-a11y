@@ -1,0 +1,6 @@
+{
+  "page": "at/autocomplete-shadow-ok.html",
+  "title": "Your details: text field web components that pass their autocomplete token on",
+  "correctPattern": true,
+  "issues": []
+}

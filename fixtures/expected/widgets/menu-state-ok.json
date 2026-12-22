@@ -1,0 +1,6 @@
+{
+  "page": "widgets/menu-state-ok.html",
+  "title": "Correct pattern: drawing editor menus that report their state",
+  "correctPattern": true,
+  "issues": []
+}

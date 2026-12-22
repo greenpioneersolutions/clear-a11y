@@ -1,0 +1,47 @@
+{
+  "page": "at/link-purpose-unclear.html",
+  "title": "Gazette: links that say nothing about where they go",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/link-purpose-unclear#1",
+      "wcag": ["2.4.4"],
+      "selector": "#promo-more",
+      "layer": "at",
+      "description": "A lone \"More\" link with no sentence, description or heading around it to say what it opens.",
+      "ruleId": "at/link-purpose-unclear"
+    },
+    {
+      "id": "at/link-purpose-unclear#2",
+      "wcag": ["2.4.4"],
+      "selector": "#visit-dot",
+      "layer": "at",
+      "description": "A link whose whole name is a full stop, with no context.",
+      "ruleId": "at/link-purpose-unclear"
+    },
+    {
+      "id": "at/link-purpose-unclear#3",
+      "wcag": ["2.4.4"],
+      "selector": "#sport-read-more",
+      "layer": "at",
+      "description": "\"Read more\" with the explaining words hidden by display:none, so screen readers hear only \"Read more\".",
+      "ruleId": "at/link-purpose-unclear"
+    },
+    {
+      "id": "at/link-purpose-unclear#4",
+      "wcag": ["2.4.4"],
+      "selector": "#report-continue",
+      "layer": "at",
+      "description": "A lone \"Continue\" link under bold text that only looks like a heading, so it has no programmatic context.",
+      "ruleId": "at/link-purpose-unclear"
+    },
+    {
+      "id": "at/link-purpose-unclear#5",
+      "wcag": ["2.4.4"],
+      "selector": "#next-page",
+      "layer": "at",
+      "description": "A pagination link named only \"→\"; the heading above it is its only context.",
+      "ruleId": "at/link-purpose-unclear"
+    }
+  ]
+}

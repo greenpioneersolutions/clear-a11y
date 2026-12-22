@@ -1,4 +1,10 @@
-import { hiddenOverflow, isCleanTruncation, newlyClipped, type ClipMeasure } from './clipping.js';
+import {
+  classifyNewClips,
+  hiddenOverflow,
+  isCleanTruncation,
+  newlyClipped,
+  type ClipMeasure,
+} from './clipping.js';
 
 const m = (
   id: number,
@@ -45,6 +51,33 @@ describe('clipping', () => {
   it('ignores elements without a baseline', () => {
     expect(newlyClipped([], [m(1, 48, 96)])).toHaveLength(0);
   });
+
+  it('counts an element that only clips after the change when it was on screen before', () => {
+    // ACT 59br37 Failed Example 3: the fixed height and overflow: hidden come from a media query
+    // that only matches the zoomed layout, so the box has no clipping measure at the baseline.
+    const [c] = newlyClipped([], [m(1, 48, 96)], { renderedBefore: new Set([1]) });
+    expect(c).toMatchObject({ extra: { x: 0, y: 48 }, startedClipping: true });
+    expect(c?.before).toMatchObject({ clientHeight: 48, scrollHeight: 48 });
+  });
+
+  it('still ignores elements that only clip after the change but were not on screen before', () => {
+    expect(newlyClipped([], [m(2, 48, 96)], { renderedBefore: new Set([1]) })).toHaveLength(0);
+  });
+
+  it('does not report an element that starts clipping without hiding anything', () => {
+    expect(newlyClipped([], [m(1, 48, 49)], { renderedBefore: new Set([1]) })).toHaveLength(0);
+  });
+
+  it('keeps the measured baseline when there is one', () => {
+    const [c] = newlyClipped([m(1, 48, 72)], [m(1, 48, 96)], { renderedBefore: new Set([1]) });
+    expect(c?.startedClipping).toBeUndefined();
+    expect(c?.extra.y).toBe(24);
+  });
+
+  it('accepts the minimum growth as a number or an option', () => {
+    expect(newlyClipped([m(1, 48, 48)], [m(1, 48, 52)], 5)).toHaveLength(0);
+    expect(newlyClipped([m(1, 48, 48)], [m(1, 48, 52)], { minExtra: 3 })).toHaveLength(1);
+  });
 });
 
 describe('isCleanTruncation (ACT 59br37 exceptions)', () => {
@@ -82,5 +115,51 @@ describe('isCleanTruncation (ACT 59br37 exceptions)', () => {
         clip({ nowrap: true, ellipsis: true, lineHeight: 16, boxHeight: 40 }, { x: 500, y: 20 }),
       ),
     ).toBe(false);
+  });
+});
+
+describe('isCleanTruncation with wholeLine (text spacing)', () => {
+  const clip = (after: Partial<ClipMeasure>) => ({
+    before: m(1, 16, 16),
+    after: { ...m(1, 16, 16), ...after },
+    extra: { x: 0, y: 20 },
+  });
+
+  it('accepts a one-line box that still shows its whole line', () => {
+    const c = clip({ clientHeight: 24, lineHeight: 24, boxHeight: 24 });
+    expect(isCleanTruncation(c, { wholeLine: true })).toBe(true);
+  });
+
+  it('rejects a one-line box whose line grew taller than the box', () => {
+    const c = clip({ clientHeight: 19, lineHeight: 24, boxHeight: 19.2 });
+    expect(isCleanTruncation(c)).toBe(true);
+    expect(isCleanTruncation(c, { wholeLine: true })).toBe(false);
+  });
+});
+
+describe('classifyNewClips (shared by 1.4.4, 1.4.10 and 1.4.12)', () => {
+  it('gives mid-line cuts the tier asked for and clean truncation needs-review', () => {
+    const cut = { ...m(1, 48, 48), lineHeight: 16, boxHeight: 48 };
+    const oneLine = { ...m(2, 16, 16), lineHeight: 16, boxHeight: 16 };
+    const r = classifyNewClips(
+      [cut, oneLine],
+      [
+        { ...cut, scrollHeight: 96 },
+        { ...oneLine, scrollHeight: 48 },
+      ],
+      { cutTier: 'likely' },
+    );
+    expect(r.map((c) => [c.after.id, c.tier, c.truncated])).toEqual([
+      [1, 'likely', false],
+      [2, 'needs-review', true],
+    ]);
+  });
+
+  it('passes renderedBefore on, so boxes that start clipping count', () => {
+    const after = [{ ...m(3, 48, 96), lineHeight: 16, boxHeight: 48 }];
+    expect(classifyNewClips([], after, { cutTier: 'violation' })).toEqual([]);
+    expect(
+      classifyNewClips([], after, { cutTier: 'violation', renderedBefore: new Set([3]) })[0],
+    ).toMatchObject({ tier: 'violation', startedClipping: true });
   });
 });

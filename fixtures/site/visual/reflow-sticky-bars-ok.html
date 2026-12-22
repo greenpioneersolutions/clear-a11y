@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Winter guide: a slim sticky header</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      /* Correct pattern: one slim sticky header (56px, about a fifth of a 256px tall screen) and
+         no other bar, so most of the screen is left for reading at 400% zoom. */
+      #site-header {
+        position: sticky; top: 0; height: 3.5rem; margin: 0; padding: 8px 16px; box-sizing: border-box;
+        background: #ffffff; border-bottom: 2px solid #1a1a1a;
+      }
+      #site-header p { margin: 0; font-size: 1.25rem; font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <header id="site-header">
+      <p>Trailhead</p>
+      <p>Outdoor gear since 1998</p>
+    </header>
+    <main>
+      <h1>Trail running in winter</h1>
+      <p>Short days and frozen paths call for different shoes and a different plan. Start later, finish earlier and carry a head torch even on a short walk.</p>
+      <p>Grip matters more than cushioning on ice. Lugs of five millimetres or more bite into packed snow, and a sticky rubber compound stays soft in the cold.</p>
+      <p>Layer up rather than wearing one thick jacket. A thin base layer, a fleece and a windproof shell let you adjust as you warm up on the climbs.</p>
+      <p>Tell someone where you are going and when you expect to be back. Phone batteries drain fast in the cold, so keep yours in an inside pocket.</p>
+      <p>Hydration is easy to forget when it is cold. Carry a flask of something warm and drink before you feel thirsty.</p>
+      <p>After the walk, dry your shoes slowly at room temperature. A radiator can crack the leather and weaken the glue that holds the sole.</p>
+    </main>
+  </body>
+</html>

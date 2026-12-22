@@ -3,7 +3,18 @@ import {
   escapeDoesNotCloseRule,
   isDialogKind,
   isOverlayKind,
+  isOverlayLayer,
+  type OverlayLayerFacts,
 } from './escape-does-not-close.js';
+
+const inFlow: OverlayLayerFacts = {
+  dialog: false,
+  modal: false,
+  popupRole: false,
+  popover: false,
+  positioned: false,
+  coversContent: false,
+};
 
 describe('keyboard/escape-does-not-close', () => {
   it('has rule metadata', () => {
@@ -28,5 +39,22 @@ describe('keyboard/escape-does-not-close', () => {
     expect(isOverlayKind(undefined)).toBe(false);
     expect(isDialogKind('dialog')).toBe(true);
     expect(isDialogKind('menu')).toBe(false);
+  });
+
+  describe('only overlays are expected to close on Escape', () => {
+    it('does not treat content shown in the page flow as an overlay (APG disclosure navigation)', () => {
+      expect(isOverlayLayer(inFlow)).toBe(false);
+    });
+
+    it.each([
+      ['a dialog', { dialog: true }],
+      ['an aria-modal panel', { modal: true }],
+      ['a role=menu or role=listbox popup', { popupRole: true }],
+      ['an open popover or top-layer element', { popover: true }],
+      ['an absolutely or fixed positioned panel', { positioned: true }],
+      ['content painted over other page content', { coversContent: true }],
+    ] as const)('treats %s as an overlay', (_label, facts) => {
+      expect(isOverlayLayer({ ...inFlow, ...facts })).toBe(true);
+    });
   });
 });

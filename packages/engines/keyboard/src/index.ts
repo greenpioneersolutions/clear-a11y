@@ -11,6 +11,26 @@ export {
   maxContrastChange,
 } from './lib/pixels.js';
 export { detectCycle, isStrictSubset } from './lib/trap.js';
+export {
+  checkHoverLinks,
+  tabPressesFor,
+  type HoverLinkMenu,
+  type HoverReachOptions,
+} from './lib/hover-reach.js';
+export {
+  detectHoverLinkUnreachable,
+  keysToTry,
+  type HoverLinkFacts,
+} from './rules/hover-link-unreachable.js';
+export { delegatedSelectors } from './lib/delegation.js';
+export { pageChange, sameResult, type PageChange, type PageSignature } from './lib/page-change.js';
+export { SCROLL_REGION_REACHED } from './lib/scroll-regions.js';
+export {
+  classifyHoverOnlyContent,
+  type HoverOnlyFacts,
+  type KeyboardTarget,
+} from './rules/hover-only-content.js';
+export { classifyDoubleClick, type DoubleClickFacts } from './rules/double-click-only.js';
 export { KeyboardOptionsSchema, parseKeyboardOptions } from './lib/options.js';
 export type { KeyboardOptions } from './lib/options.js';
 export { rules } from './rules/index.js';

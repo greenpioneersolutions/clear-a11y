@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery details in Arabic, Hebrew and Dutch: labels that match the fields</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 12px; }
+      input { font: inherit; border: 2px solid #767676; padding: 4px; }
+      .form-block { margin-bottom: 32px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Delivery details in your language</h1>
+      <p>Each form below asks for the same delivery details, in Arabic, Hebrew and Dutch.</p>
+      <!-- Correct pattern (2.4.6, part of #208): each label says, in the form's own language, what
+           the field's autocomplete token says it is for. The language comes from the lang
+           attribute on each block. -->
+      <div class="form-block" lang="ar" dir="rtl">
+        <h2>بيانات التوصيل</h2>
+        <p>املأ بياناتك أدناه، وسنستخدمها فقط لتوصيل طلبك إلى عنوانك.</p>
+        <form id="details-ar" action="#">
+          <div class="field">
+            <label for="ar-given-name">الاسم الأول</label>
+            <input id="ar-given-name" type="text" autocomplete="given-name" />
+          </div>
+          <div class="field">
+            <label for="ar-family-name">اسم العائلة</label>
+            <input id="ar-family-name" type="text" autocomplete="family-name" />
+          </div>
+          <div class="field">
+            <label for="ar-email">البريد الإلكتروني</label>
+            <input id="ar-email" type="email" autocomplete="email" />
+          </div>
+          <div class="field">
+            <label for="ar-postcode">الرمز البريدي</label>
+            <input id="ar-postcode" type="text" autocomplete="postal-code" />
+          </div>
+          <button type="submit">حفظ البيانات</button>
+        </form>
+      </div>
+      <div class="form-block" lang="he" dir="rtl">
+        <h2>פרטי משלוח</h2>
+        <p>מלאו את הפרטים שלכם למטה, ונשתמש בהם רק כדי לשלוח את ההזמנה לכתובת שלכם.</p>
+        <form id="details-he" action="#">
+          <div class="field">
+            <label for="he-given-name">שם פרטי</label>
+            <input id="he-given-name" type="text" autocomplete="given-name" />
+          </div>
+          <div class="field">
+            <label for="he-family-name">שם משפחה</label>
+            <input id="he-family-name" type="text" autocomplete="family-name" />
+          </div>
+          <div class="field">
+            <label for="he-email">דוא״ל</label>
+            <input id="he-email" type="email" autocomplete="email" />
+          </div>
+          <div class="field">
+            <label for="he-postcode">מיקוד</label>
+            <input id="he-postcode" type="text" autocomplete="postal-code" />
+          </div>
+          <button type="submit">שמירת הפרטים</button>
+        </form>
+      </div>
+      <div class="form-block" lang="nl">
+        <h2>Bezorggegevens</h2>
+        <p>Vul hieronder je gegevens in. We gebruiken ze alleen om je bestelling bij je thuis te bezorgen.</p>
+        <form id="details-nl" action="#">
+          <div class="field">
+            <label for="nl-given-name">Voornaam</label>
+            <input id="nl-given-name" type="text" autocomplete="given-name" />
+          </div>
+          <div class="field">
+            <label for="nl-family-name">Achternaam</label>
+            <input id="nl-family-name" type="text" autocomplete="family-name" />
+          </div>
+          <div class="field">
+            <label for="nl-city">Woonplaats</label>
+            <input id="nl-city" type="text" autocomplete="address-level2" />
+          </div>
+          <div class="field">
+            <label for="nl-postcode">Postcode</label>
+            <input id="nl-postcode" type="text" autocomplete="postal-code" />
+          </div>
+          <button type="submit">Gegevens opslaan</button>
+        </form>
+      </div>
+    </main>
+  </body>
+</html>

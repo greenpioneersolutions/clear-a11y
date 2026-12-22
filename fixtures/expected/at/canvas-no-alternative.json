@@ -1,0 +1,23 @@
+{
+  "page": "at/canvas-no-alternative.html",
+  "title": "Trail Shop: our year",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/canvas-no-alternative#1",
+      "wcag": ["1.1.1"],
+      "selector": "#orders-chart",
+      "layer": "at",
+      "description": "The orders chart is drawn on a canvas with no name and no fallback: its title and the number for each quarter are not available as text.",
+      "ruleId": "at/canvas-no-alternative"
+    },
+    {
+      "id": "at/canvas-no-alternative#2",
+      "wcag": ["1.1.1"],
+      "selector": "#score-badge",
+      "layer": "at",
+      "description": "The customer rating (\"Rated 4.8 of 5\") is drawn on a canvas with no text alternative.",
+      "ruleId": "at/canvas-no-alternative"
+    }
+  ]
+}

@@ -1,4 +1,6 @@
 import type { Tier } from '@clear-a11y/core';
+import type { DragGroup } from '../rules/drag-keyboard.js';
+import type { RelationshipRequirement } from './schema/types.js';
 
 export const WIDGET_KINDS = [
   'tabs',
@@ -12,6 +14,11 @@ export const WIDGET_KINDS = [
   'slider',
   'radiogroup',
   'tree',
+  'custom-control',
+  'unmarked-tabs',
+  'unmarked-accordion',
+  'unmarked-menu',
+  'drag',
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
@@ -27,6 +34,27 @@ export interface Widget {
   related?: string;
   /** For dialogs: the control that opens it. */
   trigger?: string;
+  /** For custom controls: the explicit role (absent when the element has none). */
+  role?: string;
+  /** For custom controls: an `<a href>` given a widget role, so Enter already follows the link. */
+  link?: boolean;
+  /**
+   * For unmarked widgets (found by structure, not by ARIA): each control and the content a click
+   * on it should show. `selector` is the group (tab strip, accordion) or the menu's trigger.
+   */
+  pairs?: RevealPair[];
+  /** For drag groups: the dragged items, their handle and what a keyboard user has near them. */
+  drag?: DragGroup;
+}
+
+/** One control of an unmarked widget and the content it shows. */
+export interface RevealPair {
+  /** What a mouse user clicks (a tab, an accordion heading, a menu's trigger). */
+  trigger: string;
+  /** The content the click shows (tab panel, accordion panel, menu list). */
+  region: string;
+  /** What the keyboard can focus to operate it: the trigger, or a focusable element inside it. */
+  focus: string | null;
 }
 
 /** One key press in a keyboard script and where focus ended up afterwards. */
@@ -76,4 +104,10 @@ export interface KeyboardContract {
   /** Rules that report problems found by this contract. */
   ruleIds: readonly string[];
   checks: readonly ContractCheck[];
+  /**
+   * What each relationship attribute of the widget's parts must point at, as
+   * widgets/widget-relationships checks it (set in KEYBOARD_CONTRACTS from
+   * RELATIONSHIP_REQUIREMENTS; empty when the widget's parts point at nothing).
+   */
+  relationships?: readonly RelationshipRequirement[];
 }

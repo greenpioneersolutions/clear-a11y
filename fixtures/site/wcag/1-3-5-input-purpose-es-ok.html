@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Formulario de contacto con autocomplete</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 12px; }
+      fieldset { max-width: 360px; margin: 0 0 12px; border: 1px solid #767676; }
+      fieldset .field { margin-bottom: 8px; }
+      input, select { font: inherit; border: 2px solid #767676; padding: 4px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sus datos de contacto</h1>
+      <!-- Correct pattern: the Spanish labels have their autofill tokens. -->
+      <form id="details" action="#">
+        <div class="field">
+          <label for="nombre">Nombre</label>
+          <input id="nombre" name="nombre" autocomplete="given-name" />
+        </div>
+        <div class="field">
+          <label for="apellidos">Apellidos</label>
+          <input id="apellidos" name="apellidos" autocomplete="family-name" />
+        </div>
+        <div class="field">
+          <label for="correo">Correo electrónico</label>
+          <input id="correo" name="correo" type="email" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="telefono">Teléfono</label>
+          <input id="telefono" name="telefono" type="tel" autocomplete="tel" />
+        </div>
+        <div class="field">
+          <label for="direccion">Dirección</label>
+          <input id="direccion" name="direccion" autocomplete="street-address" />
+        </div>
+        <div class="field">
+          <label for="codigo-postal">Código postal</label>
+          <input id="codigo-postal" name="codigo-postal" autocomplete="postal-code" />
+        </div>
+        <div class="field">
+          <label for="ciudad">Ciudad</label>
+          <input id="ciudad" name="ciudad" autocomplete="address-level2" />
+        </div>
+        <div class="field">
+          <label for="provincia">Provincia</label>
+          <input id="provincia" name="provincia" autocomplete="address-level1" />
+        </div>
+        <button type="submit">Guardar</button>
+      </form>
+    </main>
+  </body>
+</html>

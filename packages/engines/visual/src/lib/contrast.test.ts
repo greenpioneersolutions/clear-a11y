@@ -3,6 +3,9 @@ import { parseVisualConfig } from './config.js';
 import { VisualRun } from './context.js';
 import {
   checkNonTextContrast,
+  clampClip,
+  contrastGaps,
+  suggestionFor,
   isVerifiedPass,
   measureBoundary as measureOrUndefined,
   unmeasuredSidesMatch,
@@ -213,6 +216,57 @@ describe('viewportClip', () => {
   });
 });
 
+describe('clampClip', () => {
+  const viewport = { width: 1280, height: 800 };
+  const max = { width: 1200, height: 300 };
+
+  it('pads the text box and keeps it inside the viewport', () => {
+    expect(clampClip({ x: 10.4, y: 20.6, width: 100, height: 18 }, 2, viewport)).toEqual({
+      x: 8,
+      y: 18,
+      width: 105,
+      height: 23,
+    });
+    expect(clampClip({ x: 1270, y: 790, width: 40, height: 40 }, 2, viewport)).toEqual({
+      x: 1268,
+      y: 788,
+      width: 12,
+      height: 12,
+    });
+  });
+
+  it('samples long text from the top, up to the largest region', () => {
+    expect(clampClip({ x: 0, y: 0, width: 1280, height: 700 }, 2, viewport, max)).toEqual({
+      x: 0,
+      y: 0,
+      width: 1200,
+      height: 300,
+    });
+  });
+
+  it('cuts text in a frame to the part of the viewport the frame shows (#188)', () => {
+    const frame = { x: 100.5, y: 200, width: 300, height: 100 };
+    // The text runs past the frame's right and bottom edges: only the part seen is captured.
+    expect(clampClip({ x: 110, y: 280, width: 400, height: 40 }, 2, viewport, max, frame)).toEqual({
+      x: 108,
+      y: 278,
+      width: 292,
+      height: 22,
+    });
+    // Padding stops at the frame's edge, where the page around the frame starts.
+    expect(clampClip({ x: 100.5, y: 200, width: 50, height: 20 }, 2, viewport, max, frame)).toEqual(
+      { x: 101, y: 200, width: 52, height: 22 },
+    );
+  });
+
+  it('is undefined when the text is outside the frame it is in', () => {
+    const frame = { x: 100, y: 200, width: 300, height: 100 };
+    expect(clampClip({ x: 110, y: 400, width: 100, height: 20 }, 2, viewport, max, frame)).toBe(
+      undefined,
+    );
+  });
+});
+
 describe('checkNonTextContrast scroll restore', () => {
   it('reports the screenshot error, not a failed scroll restore after it', async () => {
     // page.evaluate answers in call order; once they run out, every call fails like a restore
@@ -253,5 +307,63 @@ describe('checkNonTextContrast scroll restore', () => {
     } as unknown as PageContext;
     const run = new VisualRun(ctx, parseVisualConfig(undefined), Date.now() + 60_000);
     await expect(checkNonTextContrast(run)).rejects.toThrow('screenshot failed');
+  });
+});
+
+describe('contrastGaps (ADR 0026, #188)', () => {
+  const rules = ['visual/contrast-over-background', 'visual/symbol-contrast'];
+
+  it('reports nothing when every candidate was handed over and measured', () => {
+    expect(contrastGaps({ truncated: false, unmeasured: 0 }, 0)).toEqual([]);
+  });
+
+  it('reports the cap for every text rule when candidates were left over', () => {
+    expect(contrastGaps({ truncated: true, unmeasured: 0 }, 0)).toEqual(
+      [...rules, 'visual/placeholder-contrast', 'visual/generated-text-contrast'].map((ruleId) => ({
+        reason: 'cap',
+        ruleId,
+      })),
+    );
+  });
+
+  it('reports outlined text, fills over clipped backgrounds and unreadable colors as incomplete', () => {
+    const incomplete = rules.map((ruleId) => ({ reason: 'incomplete', ruleId }));
+    expect(contrastGaps({ truncated: false, unmeasured: 2 }, 0)).toEqual(incomplete);
+    expect(contrastGaps({ truncated: false, unmeasured: 0 }, 1)).toEqual(incomplete);
+  });
+
+  it('reports both reasons when both happened', () => {
+    expect(contrastGaps({ truncated: true, unmeasured: 1 }, 0).map((g) => g.reason)).toEqual([
+      'incomplete',
+      'incomplete',
+      'cap',
+      'cap',
+      'cap',
+      'cap',
+    ]);
+  });
+});
+
+describe('suggestionFor (#188)', () => {
+  const white = { r: 255, g: 255, b: 255, a: 1 };
+  const gray = { r: 26, g: 26, b: 26, a: 1 };
+
+  it('suggests a color at the element opacity when one works', () => {
+    const s = suggestionFor(
+      { opacity: 1 },
+      { fg: { r: 190, g: 190, b: 190, a: 1 }, backgrounds: [white] },
+      4.5,
+    );
+    expect(s?.withoutOpacity).toBeUndefined();
+    expect(s?.direction).toBe('darker');
+  });
+
+  it('suggests a color without the opacity when the element is faded too far', () => {
+    const s = suggestionFor({ opacity: 0.2 }, { fg: gray, backgrounds: [white] }, 4.5);
+    expect(s?.withoutOpacity).toBe(0.2);
+  });
+
+  it('suggests nothing for gradient text, which has no one color', () => {
+    expect(suggestionFor({ opacity: 1 }, { backgrounds: [white] }, 4.5)).toBeUndefined();
   });
 });

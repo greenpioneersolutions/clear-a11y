@@ -25,13 +25,22 @@ export interface TicketInput {
   current: Finding[];
   /** Findings a retest or diff marks fixed: candidates for `--close-resolved`. */
   resolved: ResolvedFinding[];
+  /**
+   * Earlier findings a retest or diff could not mark fixed: a diff's `unverified` findings (their
+   * page, state or viewport was not scanned again) and retest items that are not resolved. They
+   * keep grouped tickets open, so an instance ticket isn't closed because one page was fixed while
+   * another wasn't checked.
+   */
+  unsettled: Finding[];
   scanKind: 'url' | 'repo';
   /** Repo root of a repo scan (from the `repo:` target). */
   repoRoot?: string;
   /** Tool version that produced the input. */
   toolVersion?: string;
-  /** When the newest run finished. */
+  /** When the newest run finished. With `targets`, it names the scan a review session reviewed. */
   finishedAt: string;
+  /** What the newest run scanned (URLs, `repo:` paths, `app://` ids). */
+  targets: string[];
 }
 
 export interface ParseInputOptions {
@@ -51,13 +60,14 @@ function fromScan(result: ScanResult, options: ParseInputOptions): TicketInput {
     ...(repoRoot ? { repoRoot } : {}),
     toolVersion: result.tool.version,
     finishedAt: result.finishedAt,
+    targets: result.targets,
   };
   if (!result.retest) {
     if (options.newOnly)
       throw new Error(
         '--new-only needs a retest result (clear-a11y retest) or a diff (clear-a11y diff --json); this is a plain report, where every finding is new.',
       );
-    return { kind: 'report', findings: result.findings, resolved: [], ...base };
+    return { kind: 'report', findings: result.findings, resolved: [], unsettled: [], ...base };
   }
   const fresh = new Set(result.retest.newFindingIds);
   return {
@@ -66,6 +76,9 @@ function fromScan(result: ScanResult, options: ParseInputOptions): TicketInput {
     resolved: result.retest.items
       .filter((i) => FIXED_STATUSES.includes(i.status))
       .map((i) => ({ finding: i.previous, status: i.status, note: i.note })),
+    unsettled: result.retest.items
+      .filter((i) => !FIXED_STATUSES.includes(i.status))
+      .map((i) => i.previous),
     ...base,
   };
 }
@@ -99,9 +112,11 @@ export function parseTicketInput(json: string, options: ParseInputOptions = {}):
       findings: diff.new,
       current: [...diff.new, ...diff.recurring],
       resolved: diff.fixed.map((f) => ({ finding: f, status: 'fixed' })),
+      unsettled: diff.unverified,
       scanKind: repoRoot ? 'repo' : 'url',
       ...(repoRoot ? { repoRoot } : {}),
       finishedAt: diff.current.finishedAt,
+      targets: diff.current.targets,
     };
   }
   const parsed = ScanResultSchema.safeParse(data);

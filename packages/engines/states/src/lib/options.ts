@@ -9,8 +9,19 @@ export const StatesOptionsSchema = z.object({
   maxCandidates: z.number().int().positive().default(60),
   /** Most forms submitted per page. */
   maxForms: z.number().int().nonnegative().default(5),
-  /** Most form controls whose value is changed to look for a change of context (SC 3.2.2). */
-  maxInputs: z.number().int().nonnegative().default(10),
+  /**
+   * Most form controls (native, or custom ones built with ARIA roles) whose value is changed to
+   * look for a change of context (SC 3.2.2), per page and viewport: on the page as loaded and in
+   * the states it opens to reach hidden controls. Controls left over are reported as not checked
+   * (`cap`, ADR 0026). `0` turns the check off.
+   */
+  maxInputs: z.number().int().nonnegative().default(25),
+  /**
+   * Time allowed for changing form controls (SC 3.2.2) per page and viewport, in ms, shared by the
+   * page as loaded and the states it opens. Controls left when it runs out are reported as not
+   * checked (`time-budget`, ADR 0026).
+   */
+  inputBudgetMs: z.number().int().positive().default(20_000),
   /** Time allowed for one action (click, hover, focus, submit) in ms. */
   candidateTimeoutMs: z.number().int().positive().default(2_000),
   /** Wait after an action before comparing the page, in ms. */

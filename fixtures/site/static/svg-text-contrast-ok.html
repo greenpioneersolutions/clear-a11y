@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery: step labels in SVG text with enough contrast</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      svg { display: block; width: 100%; max-width: 520px; height: auto; }
+      svg text { font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>How delivery works</h1>
+      <!-- Correct pattern (1.4.3): every label in the SVG has enough contrast with the solid colour
+           behind it.
+           - Dark labels (#1a1a1a) on the white page behind the SVG.
+           - White labels on a dark blue box (#1d4f91, about 8.6:1).
+           - Single digits ("1", "2"), which axe asks about because one character could be an icon. -->
+      <svg viewBox="0 0 520 140" role="img" aria-label="Delivery in three stages: you order, we pack, the courier brings it.">
+        <rect x="200" y="30" width="140" height="80" fill="#1d4f91" />
+        <text x="20" y="50">1</text>
+        <text x="20" y="75">You order</text>
+        <text x="215" y="50" fill="#ffffff">2</text>
+        <text x="215" y="75" fill="#ffffff">We pack</text>
+        <text x="380" y="75">Courier brings it</text>
+      </svg>
+      <p>Most orders arrive within three working days.</p>
+    </main>
+  </body>
+</html>

@@ -220,6 +220,52 @@ describe('buildIndex', () => {
     });
   });
 
+  it('keeps the relationships of each contract, without the counterexamples', () => {
+    const relationship = {
+      kind: 'tab-controls-not-tabpanel',
+      attributes: ['aria-controls'],
+      on: 'role="tab"',
+      pointsAt: ['tabpanel'],
+      expect: 'The tab panel.',
+      tier: 'likely' as const,
+      example: '<div role="tabpanel"></div>',
+      counterexample: '<div></div>',
+    };
+    const contracts = input().contracts.map((c) => ({
+      ...c,
+      ruleIds: ['keyboard/thing', 'widgets/widget-relationships'],
+      relationships: [relationship],
+    }));
+    const { index, errors } = buildIndex(input({ contracts }));
+    expect(errors).toEqual([
+      'Keyboard contract tabs names unknown rule widgets/widget-relationships.',
+    ]);
+    const { counterexample: _counterexample, ...kept } = relationship;
+    expect(index.patterns[0]?.relationships).toEqual([kept]);
+    // A contract with no relationships gets an empty list.
+    expect(buildIndex(input()).index.patterns[0]?.relationships).toEqual([]);
+  });
+
+  it('reports relationships listed without the rule that checks them', () => {
+    const contracts = input().contracts.map((c) => ({
+      ...c,
+      relationships: [
+        {
+          kind: 'tab-controls-not-tabpanel',
+          attributes: ['aria-controls'],
+          on: 'role="tab"',
+          pointsAt: ['tabpanel'],
+          expect: 'The tab panel.',
+          tier: 'likely' as const,
+          example: '<div role="tabpanel"></div>',
+        },
+      ],
+    }));
+    expect(buildIndex(input({ contracts })).errors).toEqual([
+      'Keyboard contract tabs lists relationships but not widgets/widget-relationships, the rule that checks them.',
+    ]);
+  });
+
   it('labels the coverage "latest" when the benchmark ran without --label', () => {
     const { label: _label, ...bench } = input().bench;
     const { index, errors } = buildIndex(input({ bench }));
@@ -256,6 +302,8 @@ describe('buildIndex', () => {
     expect(engineKeyOf('engine-visual')).toBe('visual');
     expect(engineKeyOf('persona-keyboard')).toBe('personas');
     expect(engineKeyOf('repo-eslint')).toBeNull();
+    // The runner's site pass runs when engine-at does.
+    expect(engineKeyOf('runner')).toBe('at');
     expect(lintAnchor('jsx-a11y/alt-text')).toBe('jsx-a11y-alt-text');
     expect(new URL(lintRuleDocUrl('vuejs-accessibility/alt-text') ?? '').hostname).toBe(
       'vue-a11y.github.io',

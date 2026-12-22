@@ -1,0 +1,6 @@
+{
+  "page": "states/context-change-on-input-frameworks-ok.html",
+  "title": "Bike shop: filters that change the list in place, and an Apply button",
+  "correctPattern": true,
+  "issues": []
+}

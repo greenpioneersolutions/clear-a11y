@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/escape-does-not-close-disclosure-ok.html",
+  "title": "Correct pattern: account links shown in the page flow",
+  "correctPattern": true,
+  "issues": []
+}

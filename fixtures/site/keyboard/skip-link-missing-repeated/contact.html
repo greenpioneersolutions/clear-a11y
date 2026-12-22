@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail Shop: contact us</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 16px; }
+      nav ul { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Seeded barrier: the same header and menu (eight links) come first on every page of this
+         set (index, services, contact), and nothing gets past them: no skip link, no main landmark
+         and no heading after them. One page alone could hold a one-off list of links; across the
+         set the block repeats, so the runner raises keyboard/skip-link-missing to likely (2.4.1). -->
+    <header id="site-header">
+      <a href="index.html">Trail Shop</a>
+      <nav id="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="index.html?section=shoes">Shoes</a></li>
+          <li><a href="index.html?section=clothing">Clothing</a></li>
+          <li><a href="index.html?section=camping">Camping</a></li>
+          <li><a href="index.html?section=sale">Sale</a></li>
+          <li><a href="services.html">Repairs and rentals</a></li>
+          <li><a href="index.html?section=stores">Stores</a></li>
+          <li><a href="contact.html">Contact us</a></li>
+        </ul>
+      </nav>
+    </header>
+    <div class="content">
+      <p>Contact us. Our team answers questions about orders, sizes and stock every day from nine to six, by phone, by email or in any of our stores.</p>
+      <p><a href="contact.html?topic=order">Ask about an order</a></p>
+    </div>
+  </body>
+</html>

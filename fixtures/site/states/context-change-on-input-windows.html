@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bike shop: a checkbox and radio buttons that open windows, and a warned store list</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      form { margin: 0 0 24px; }
+      fieldset { border: 1px solid #595959; margin: 0 0 12px; }
+      legend, .label { font-weight: 600; }
+      .label { display: block; }
+      .hint { margin: 0 0 4px; font-size: 0.875rem; }
+      select { font: inherit; padding: 8px; min-height: 44px; border: 1px solid #595959; box-sizing: border-box; max-width: 100%; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Order a city bike</h1>
+      <!-- Seeded barriers (SC 3.2.2):
+           1. #size-chart, a checkbox: ticking it opens the size chart in a new window (F37).
+           2. #frame-aluminium (the first radio button not chosen): choosing a frame opens a page
+              about that frame in a new window (F37).
+           Nothing before them says a window opens.
+           3. #store: choosing a store reloads the page with that store's stock. Its hint, before
+              the list, says so, so the finding is needs-review: a person checks the hint is enough. -->
+      <form id="order" action="context-change-on-input-windows.html" method="get">
+        <p>
+          <input type="checkbox" id="size-chart" name="size-chart" />
+          <label for="size-chart">Show the size chart</label>
+        </p>
+        <fieldset>
+          <legend>Frame</legend>
+          <p><input type="radio" id="frame-steel" name="frame" value="steel" checked /> <label for="frame-steel">Steel</label></p>
+          <p><input type="radio" id="frame-aluminium" name="frame" value="aluminium" /> <label for="frame-aluminium">Aluminium</label></p>
+          <p><input type="radio" id="frame-carbon" name="frame" value="carbon" /> <label for="frame-carbon">Carbon</label></p>
+        </fieldset>
+      </form>
+      <form id="store-form" action="context-change-on-input-windows.html" method="get">
+        <label class="label" for="store">Store</label>
+        <p class="hint" id="store-hint">The page reloads with the stock of the store you choose.</p>
+        <select id="store" name="store" aria-describedby="store-hint">
+          <option value="amsterdam" selected>Amsterdam</option>
+          <option value="utrecht">Utrecht</option>
+          <option value="rotterdam">Rotterdam</option>
+        </select>
+      </form>
+    </main>
+    <script>
+      // Window names and URLs come from these lists, not from page text.
+      const FRAMES = ['steel', 'aluminium', 'carbon'];
+      const STORES = ['amsterdam', 'utrecht', 'rotterdam'];
+      document.getElementById('size-chart').addEventListener('change', (event) => {
+        if (event.target.checked) window.open('context-change-on-input-windows.html?chart=sizes', 'chart');
+      });
+      document.querySelectorAll('input[name=frame]').forEach((radio, i) => {
+        radio.addEventListener('change', () => {
+          window.open('context-change-on-input-windows.html?frame=' + FRAMES[i], 'frame');
+        });
+      });
+      document.getElementById('store').addEventListener('change', (event) => {
+        window.location.search = '?store=' + (STORES[event.target.selectedIndex] || STORES[0]);
+      });
+    </script>
+  </body>
+</html>

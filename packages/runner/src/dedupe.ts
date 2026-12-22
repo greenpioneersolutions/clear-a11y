@@ -31,11 +31,26 @@ export function finalizeFindings(findings: readonly Finding[]): Finding[] {
  * - axe-core's `link-in-text-block` and engine-visual's `visual/link-color-only` both report a
  *   link in a sentence that only a color under 3:1 against the text sets apart (1.4.1, F73).
  *   axe's rule comes first so its finding id stays the same when both agree.
+ * - axe-core's `target-size` (run by default, tagged wcag22aa) and engine-visual's
+ *   `visual/target-size` both report a pointer target under 24 by 24 CSS px that fails the 2.5.8
+ *   spacing test. Both use the shared selector helper, so they land on the same selector.
+ *   engine-visual comes first: when both are `violation` (both at 0.95) its finding is kept,
+ *   because its evidence carries the measured width and height. When axe is unsure
+ *   (`needs-review`), the visual `violation` wins on tier. When the target is listed in
+ *   `visual.targetSizeEquivalent`, the visual finding is `needs-review` and an axe `violation`
+ *   on the same target wins on tier: the merge never lowers a tier (#207).
+ * - axe-core's `avoid-inline-spacing` and engine-visual's `visual/text-spacing-inline-important`
+ *   both report a style attribute that locks letter or word spacing with `!important` (1.4.12).
+ *   engine-visual also measures line height and `normal` values, which axe can pass. axe's rule
+ *   comes first so its finding id stays the same when both agree; the merged finding keeps the
+ *   visual layer's measured values in `evidence.data`.
  */
 export const OVERLAPPING_RULES: readonly (readonly string[])[] = [
   ['static/label-content-name-mismatch', 'at/label-in-name', 'voice/no-match'],
   ['at/role-missing', 'voice/non-actionable-match', 'voice/hidden-from-numbers'],
   ['static/link-in-text-block', 'visual/link-color-only'],
+  ['visual/target-size', 'static/target-size'],
+  ['static/avoid-inline-spacing', 'visual/text-spacing-inline-important'],
 ];
 
 /**

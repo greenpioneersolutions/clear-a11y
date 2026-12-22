@@ -1,0 +1,4 @@
+## 2026-10-31: Electron smoke test: skipped here (blocked by the offline policy)
+
+- **Decision:** `test/electron.integration.test.ts` (Playwright `_electron`: web preferences, blocked navigation, add target, scan, answer a review question, read it from SQLite) runs only when the binary exists, and is otherwise skipped with a logged reason. It **did not run on this machine**: the Electron binary is not installed and fetching it from GitHub releases is outside the allowed network. `xvfb-run` is not available here either (macOS); on Linux without a display the test skips and the README documents `xvfb-run -a pnpm nx run desktop:test-integration`.
+- **Why:** Everything except the Electron shell (main services, IPC handlers and validation, security settings, renderer, real scans) is covered without the binary by unit tests, the renderer integration test and the dogfood scan.

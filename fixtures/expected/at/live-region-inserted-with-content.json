@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "at/live-region-inserted-with-content#1",
+      "kind": "press",
       "wcag": ["4.1.3"],
       "selector": "#coupon-status | #apply-coupon",
       "layer": "at",

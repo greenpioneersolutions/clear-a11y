@@ -14,6 +14,8 @@ tier: likely
 
 A text field, select or textarea whose border and fill are both too faint against the page (below 3:1), or an icon-only button whose border, fill and icon are all too faint. A common case: a `#ddd` border on white (about 1.4:1).
 
+It also measures the checkboxes, radio buttons, switches and sliders a page draws itself: a box or ring, a switch track, or a slider's track and thumb that are too faint to find. A checked state that is too faint is reported by [`visual/state-change-contrast`](state-change-contrast.md).
+
 ## Who it affects
 
 People with low vision, and anyone using a dim or glare-affected screen. If they can't see the field's boundary, they can't find where to type.
@@ -30,9 +32,25 @@ It computes the contrast of the border against the outside per side, and of the 
 
 Only the part of the control that can be seen is captured: the viewport, cut by any dialog or list it scrolls inside. A control taller than the screen (a tall text area) or cut off by its container is judged by the sides that can be seen. It is reported only when each side that can't be seen has the same border width and color as one that was measured, and it has no box shadow (which can draw a cue on one side only). Otherwise it is skipped, so a strong underline below the screen is never reported as missing.
 
+Each side is sampled where its edge is straight. Rounded corners bend away from the box, so a round radio button or the ends of a pill-shaped switch are sampled at the middle of the side, where the curve touches the box.
+
+**Fields in web components.** Fields and buttons inside open shadow roots (design-system components) are measured too, and named with the selector axe-core uses (`#email-field >>> #email`). Same-origin frames aren't walked by this check.
+
+**Custom checkboxes, radio buttons, switches and sliders.** The engine measures the box people see, never a control the browser draws:
+
+- A native checkbox, radio button or range input with `appearance: none` is its own box.
+- A checkbox or radio button that is visually hidden (or transparent over its box) is drawn by something else. The engine takes the styled element right after it, or the element its `<label>` draws as the box (a span with no text, 8 to 48px on a side, with a border, fill or shadow), or the label's absolutely positioned `::before` or `::after`. That box is found from computed styles, so it is checked against the screenshot: a side must show the box's computed border color, or its fill its computed background. If neither shows, the box is skipped rather than reported. A box that draws a ring outside itself at rest (an outer `box-shadow` or an `outline`) is skipped too, because the samples look inside the box and 2px outside it.
+- An element with `role="checkbox"`, `"radio"`, `"switch"` or `"slider"` and no text of its own is its own box. One that holds text (a switch button with an "On" label) is measured by the box drawn inside it, such as its track.
+
+For these boxes the engine also measures what is drawn inside: the 99th-percentile contrast of the inner pixels against the fill, as for icon buttons. A switch with a faint track but a dark thumb is not reported. A native checkbox or radio button that is checked is measured unchecked (its state is flipped without events for the screenshot, then put back), because its boundary is what identifies it. A slider is reported when no part of its box (the track or the thumb) reaches 3:1 against the page.
+
+**Browser defaults are exempt.** Understanding 1.4.11 exempts controls whose look the author didn't change. A native checkbox, radio button or range input the browser draws (no `appearance: none`, `accent-color` included) is skipped. A text field, select, text area or button whose computed border and background are the same as a fresh copy of the same control in a style-free shadow root (same color scheme) is skipped too, even on a background where the browser's gray border is faint.
+
+**A label right above a borderless field.** When a field without a border has a visible `<label>` at most 16px above it, and its fill reaches 3:1 against the label's area (the median color of the label's box), the field is recorded as a pass instead of a finding: the fill identifies it there, even if the color just around the field is close to it.
+
 It's `likely`, not `violation`, because SC 1.4.11 accepts other ways to identify a control (a visible label next to an unbordered field can be enough in some designs), which the engine can't judge.
 
-**Limits.** Disabled controls are skipped (inactive components are exempt). Blurring a focused field can run the page's own blur handlers (for example, validation that shows an error), and focusing it again doesn't undo them. Checkboxes, radios and sliders aren't measured yet. Measurement assumes device scale factor 1, which is what the runner uses.
+**Limits.** Disabled controls (`disabled` or `aria-disabled="true"`) are skipped, since inactive components are exempt. Blurring a focused field can run the page's own blur handlers (for example, validation that shows an error), and focusing it again doesn't undo them. A custom box drawn by an inline `::before` (not absolutely positioned) isn't measured, because its place can't be read from computed styles. A selected tab, informative icons and chart lines aren't measured yet. Measurement assumes device scale factor 1, which is what the runner uses.
 
 ## How to fix
 
@@ -49,6 +67,21 @@ input {
 
 For icon-only buttons, make the icon (or the button's border or fill) at least 3:1 against what's behind it.
 
+For a custom checkbox, radio button or switch, give the box, ring or track a border or fill with at least 3:1 against the page:
+
+```css
+/* Before: about 1.6:1 */
+.box {
+  border: 2px solid #ccc;
+}
+/* After: 7:1 */
+.box {
+  border: 2px solid #595959;
+}
+```
+
+For a slider, make the track or the thumb at least 3:1 against the page.
+
 ## WCAG
 
 [SC 1.4.11 Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) (AA): visual information required to identify user interface components and states has at least 3:1 contrast against adjacent colors.
@@ -61,3 +94,15 @@ For icon-only buttons, make the icon (or the button's border or fill) at least 3
 - Correct pattern in an open dialog on a scrolled page: [`fixtures/site/visual/non-text-contrast-dialog-ok.html`](../../../fixtures/site/visual/non-text-contrast-dialog-ok.html)
 - Barrier hidden by a focus ring while the field has focus: [`fixtures/site/visual/non-text-contrast-focused.html`](../../../fixtures/site/visual/non-text-contrast-focused.html)
 - Correct pattern with a text area taller than the screen, in an open dialog on a scrolled page: [`fixtures/site/visual/non-text-contrast-tall-ok.html`](../../../fixtures/site/visual/non-text-contrast-tall-ok.html)
+- Barrier, a custom checkbox drawn by the span after a hidden input: [`fixtures/site/visual/non-text-contrast-checkbox.html`](../../../fixtures/site/visual/non-text-contrast-checkbox.html)
+- Correct pattern, a custom checkbox: [`fixtures/site/visual/non-text-contrast-checkbox-ok.html`](../../../fixtures/site/visual/non-text-contrast-checkbox-ok.html)
+- Barrier, round custom radio buttons: [`fixtures/site/visual/non-text-contrast-radio.html`](../../../fixtures/site/visual/non-text-contrast-radio.html)
+- Correct pattern, round custom radio buttons: [`fixtures/site/visual/non-text-contrast-radio-ok.html`](../../../fixtures/site/visual/non-text-contrast-radio-ok.html)
+- Barrier, a switch: [`fixtures/site/visual/non-text-contrast-switch.html`](../../../fixtures/site/visual/non-text-contrast-switch.html)
+- Correct pattern, a switch: [`fixtures/site/visual/non-text-contrast-switch-ok.html`](../../../fixtures/site/visual/non-text-contrast-switch-ok.html)
+- Barrier, a slider: [`fixtures/site/visual/non-text-contrast-slider.html`](../../../fixtures/site/visual/non-text-contrast-slider.html)
+- Correct pattern, a slider: [`fixtures/site/visual/non-text-contrast-slider-ok.html`](../../../fixtures/site/visual/non-text-contrast-slider-ok.html)
+- Barrier, a field in a web component's open shadow root: [`fixtures/site/visual/non-text-contrast-shadow.html`](../../../fixtures/site/visual/non-text-contrast-shadow.html)
+- Correct pattern, a field in a web component's open shadow root: [`fixtures/site/visual/non-text-contrast-shadow-ok.html`](../../../fixtures/site/visual/non-text-contrast-shadow-ok.html)
+- Correct pattern, a browser-default field on a gray band (exempt): [`fixtures/site/visual/non-text-contrast-default-ok.html`](../../../fixtures/site/visual/non-text-contrast-default-ok.html)
+- Correct pattern, a borderless field whose fill stands out from its label's area: [`fixtures/site/visual/non-text-contrast-label-above-ok.html`](../../../fixtures/site/visual/non-text-contrast-label-above-ok.html)

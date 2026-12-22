@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Field Guide: getting started (docs layout with a menu on small screens)</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      a { color: #0b4f9c; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 12px 16px; border-bottom: 1px solid #595959; }
+      .brand { font-weight: 700; color: #1a1a1a; }
+      .header-extras, .mobile-extras { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+      select { font: inherit; min-height: 44px; max-width: 100%; color: #1a1a1a; background: #ffffff; border: 2px solid #4a4a4a; }
+      #menu-button {
+        display: none;
+        font: inherit;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 8px 12px;
+        color: #1a1a1a;
+        background: #ffffff;
+        border: 2px solid #4a4a4a;
+        border-radius: 4px;
+      }
+      .layout { display: flex; flex-wrap: wrap; gap: 16px 32px; padding: 16px; }
+      #sidebar { flex: 0 0 200px; }
+      #sidebar ul, .toc ul, .mobile-toc ul { margin: 0 0 8px; padding-left: 1.25rem; }
+      #sidebar summary, .mobile-toc summary { font-weight: 600; min-height: 24px; }
+      #sidebar a, .toc a, .mobile-toc a { display: inline-block; padding: 4px 0; }
+      .mobile-extras { display: none; margin-top: 8px; }
+      main { flex: 1 1 18rem; min-width: 0; max-width: 40rem; }
+      main h1 { margin-top: 0; }
+      .toc { flex: 0 0 180px; }
+      .toc h2 { font-size: 1rem; margin: 0 0 8px; }
+      .mobile-toc { display: none; margin-bottom: 16px; }
+      /* Correct pattern, shaped like a Starlight docs site: below 600 CSS px the sidebar moves
+         behind a "Menu" button that controls it, the header's GitHub link and theme select move
+         into that menu, and the "On this page" list becomes a disclosure. Every control stays
+         reachable from the keyboard at 320 CSS px (1.4.10). */
+      @media (max-width: 600px) {
+        .header-extras { display: none; }
+        #menu-button { display: inline-block; }
+        #sidebar { display: none; flex-basis: 100%; }
+        #sidebar.open { display: block; }
+        .mobile-extras { display: flex; }
+        .toc { display: none; }
+        .mobile-toc { display: block; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./reflow-tab-stop-lost-menu-ok.html">Field Guide</a>
+      <div class="header-extras">
+        <a href="#source">Field Guide on GitHub</a>
+        <label for="theme-header">Theme</label>
+        <select id="theme-header">
+          <option>Dark</option>
+          <option>Light</option>
+        </select>
+      </div>
+      <button type="button" id="menu-button" aria-expanded="false" aria-controls="sidebar" aria-label="Menu">
+        <svg aria-hidden="true" focusable="false" width="20" height="20" viewBox="0 0 20 20">
+          <path d="M2 4h16M2 10h16M2 16h16" stroke="currentColor" stroke-width="2" />
+        </svg>
+      </button>
+    </header>
+    <div class="layout">
+      <nav id="sidebar" aria-label="Main">
+        <details open>
+          <summary>Start here</summary>
+          <ul>
+            <li><a href="#getting-started">Getting started</a></li>
+            <li><a href="#install">Install</a></li>
+          </ul>
+        </details>
+        <details open>
+          <summary>Guides</summary>
+          <ul>
+            <li><a href="#scanning">Scanning a site</a></li>
+          </ul>
+        </details>
+        <div class="mobile-extras">
+          <a href="#source">Field Guide on GitHub</a>
+          <label for="theme-mobile">Theme</label>
+          <select id="theme-mobile">
+            <option>Dark</option>
+            <option>Light</option>
+          </select>
+        </div>
+      </nav>
+      <main id="content">
+        <h1 id="getting-started">Getting started</h1>
+        <details class="mobile-toc">
+          <summary>On this page</summary>
+          <ul>
+            <li><a href="#overview">Overview</a></li>
+            <li><a href="#next-steps">Next steps</a></li>
+          </ul>
+        </details>
+        <h2 id="overview">Overview</h2>
+        <p>Install the command-line tool, then scan your first page.</p>
+        <h2 id="next-steps">Next steps</h2>
+        <p>Read the guides in the menu to scan a whole site.</p>
+      </main>
+      <aside class="toc" aria-labelledby="toc-heading">
+        <h2 id="toc-heading">On this page</h2>
+        <ul>
+          <li><a href="#overview">Overview</a></li>
+          <li><a href="#next-steps">Next steps</a></li>
+        </ul>
+      </aside>
+    </div>
+    <script>
+      const button = document.getElementById('menu-button');
+      const sidebar = document.getElementById('sidebar');
+      button.addEventListener('click', () => {
+        const open = button.getAttribute('aria-expanded') !== 'true';
+        button.setAttribute('aria-expanded', String(open));
+        sidebar.classList.toggle('open', open);
+      });
+    </script>
+  </body>
+</html>

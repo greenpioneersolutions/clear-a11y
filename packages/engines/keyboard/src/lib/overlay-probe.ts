@@ -9,7 +9,6 @@ import { detectFocusNotReturned, focusNotReturnedRule } from '../rules/focus-not
 import {
   detectOverlayFocusNotContained,
   overlayFocusNotContainedRule,
-  type ContainStep,
 } from '../rules/overlay-focus-not-contained.js';
 import {
   detectOverlayFocusNotMoved,
@@ -27,10 +26,11 @@ import {
 import type { Draft } from './engine.js';
 import { collectClickCandidates } from './listeners.js';
 import type { KeyboardOptions } from './options.js';
-import { closeOverlay, focusInto, isOpen } from './overlay.js';
+import { closeOverlay, containSteps, isOpen } from './overlay.js';
 import { focusInView, nextFrames } from './page-scripts.js';
+import { pressGuard } from './press-guard.js';
 import { preparePage } from './screenshot.js';
-import { MIN_PRESS_GAP_MS, type WalkResult } from './walker.js';
+import type { WalkResult } from './walker.js';
 
 /**
  * Overlays the page declares. The state explorer opens these as their own states, where
@@ -41,8 +41,6 @@ const DECLARED =
 /** Messages and hints, not overlays. */
 const LIVE =
   '[role=status], [role=alert], [role=log], [role=tooltip], [role=marquee], [role=timer], [aria-live=polite], [aria-live=assertive]';
-/** Tab presses the containment check makes at most. */
-const MAX_CONTAIN_PRESSES = 12;
 
 const WHO = 'Keyboard-only and switch users';
 
@@ -257,18 +255,6 @@ export function revealedOverlays(args: Selectors & { trigger: string }): Reveale
   return out.sort((a, b) => area(b) - area(a)).slice(0, 5);
 }
 
-/** Runs in the page: where focus is relative to the overlay, and whether it is still open. */
-export function focusPlace(overlay: string): ContainStep {
-  const h = window.__clearA11y;
-  const el = h?.query(overlay) ?? null;
-  const active = h?.deepActive() ?? null;
-  return {
-    overlayOpen: !!el && !!h?.isVisible(el),
-    place: !active ? 'none' : el && (el === active || el.contains(active)) ? 'inside' : 'outside',
-    selector: active && h ? h.deepSelector(active) : null,
-  };
-}
-
 /** Runs in the page: which of `selectors` are inside the overlay. */
 export function insideOverlay([overlay, selectors]: readonly [string, string[]]): string[] {
   const h = window.__clearA11y;
@@ -298,25 +284,6 @@ const baseData = (o: OverlayRef) => ({
   position: o.position,
   coverage: Math.round(o.coverage * 1000) / 1000,
 });
-
-/** Presses Tab from inside the open overlay and records where focus goes. */
-async function containSteps(
-  page: Page,
-  overlay: string,
-  focusables: number,
-): Promise<ContainStep[]> {
-  if (!(await page.evaluate(focusInto, overlay))) return [];
-  const steps: ContainStep[] = [];
-  const presses = Math.min(focusables + 2, MAX_CONTAIN_PRESSES);
-  for (let i = 0; i < presses; i++) {
-    await page.keyboard.press('Tab');
-    await page.waitForTimeout(MIN_PRESS_GAP_MS);
-    const step = await page.evaluate(focusPlace, overlay);
-    steps.push(step);
-    if (step.place === 'outside' || !step.overlayOpen) break;
-  }
-  return steps;
-}
 
 /**
  * Opens one trigger on a fresh load and, when it reveals an overlay, runs the overlay checks on
@@ -449,6 +416,7 @@ async function checkRevealed(
     drafts.push({
       rule: overlayFocusNotContainedRule,
       selector: o.overlay,
+      tier: 'needs-review',
       confidence: 0.6,
       message: `While ${describeOverlay(o)} is open, Tab moves keyboard focus out of it to ${escaped.selector ? `\`${escaped.selector}\`` : 'the page'} behind it. ${WHO} lose their place under the panel, and screen reader users may read the page it covers.`,
       question:
@@ -525,7 +493,8 @@ function explorerClicks(t: TriggerFacts): boolean {
   return t.tag === 'button' || t.role === 'button';
 }
 
-interface SavedStorage {
+/** Cookies and storage saved before a check presses controls that may write them. */
+export interface SavedStorage {
   cookies: Awaited<ReturnType<ReturnType<Page['context']>['cookies']>>;
   local: [string, string][];
   session: [string, string][];
@@ -560,12 +529,14 @@ function writeStorage(saved: { local: [string, string][]; session: [string, stri
   }
 }
 
-async function saveStorage(page: Page): Promise<SavedStorage> {
+/** Saves the context's cookies and the origin's storage (to put back with `restoreStorage`). */
+export async function saveStorage(page: Page): Promise<SavedStorage> {
   const cookies = await page.context().cookies();
   return { cookies, ...(await page.evaluate(readStorage)) };
 }
 
-async function restoreStorage(page: Page, saved: SavedStorage): Promise<void> {
+/** Puts back cookies and storage saved with `saveStorage`. */
+export async function restoreStorage(page: Page, saved: SavedStorage): Promise<void> {
   await page.context().clearCookies();
   if (saved.cookies.length) await page.context().addCookies(saved.cookies);
   await page.evaluate(writeStorage, { local: saved.local, session: saved.session });
@@ -604,25 +575,7 @@ export async function probeOverlays(
   // The address the page landed on: after a redirect it differs from the one requested.
   const base = page.url();
 
-  const guard: Parameters<Page['route']>[1] = async (route) => {
-    const req = route.request();
-    const method = req.method().toUpperCase();
-    if (method !== 'GET' && method !== 'HEAD') {
-      await route.abort('blockedbyclient').catch(() => undefined);
-      return;
-    }
-    let mainFrame = false;
-    try {
-      mainFrame = req.frame() === page.mainFrame();
-    } catch {
-      // Service worker requests have no frame.
-    }
-    if (req.isNavigationRequest() && mainFrame && !isSameDocument(req.url(), base)) {
-      await route.fulfill({ status: 204, body: '' }).catch(() => undefined);
-      return;
-    }
-    await route.fallback().catch(() => undefined);
-  };
+  const guard = pressGuard(page, base);
   const drafts: Draft[] = [];
   const seen = new Set<string>();
   const saved = await saveStorage(page).catch(() => null);

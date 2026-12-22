@@ -25,6 +25,14 @@
       "layer": "keyboard",
       "description": "Print list was not fixed: still a div with a click handler.",
       "ruleId": "keyboard/click-not-focusable"
+    },
+    {
+      "id": "retest/after#4",
+      "wcag": ["2.1.1"],
+      "selector": "#share",
+      "layer": "widgets",
+      "description": "Copy link takes focus now, but it still only listens for clicks: Enter and Space do nothing.",
+      "ruleId": "widgets/custom-control-keyboard"
     }
   ]
 }

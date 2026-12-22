@@ -4,6 +4,7 @@ import {
   isBehaviorOverlay,
   isProbeTrigger,
   orderTriggers,
+  unsafeToPress,
   viewportCoverage,
   type RevealedFacts,
   type TriggerFacts,
@@ -182,5 +183,16 @@ describe('orderTriggers', () => {
       { id: 'c', targetsCandidate: false },
     ];
     expect(orderTriggers(list).map((t) => t.id)).toEqual(['b', 'a', 'c']);
+  });
+});
+
+describe('unsafeToPress', () => {
+  it('flags names that change data or a kept setting', () => {
+    expect(unsafeToPress('Sign  out')).toBe(true);
+    expect(unsafeToPress('Accept all cookies')).toBe(true);
+  });
+
+  it('accepts ordinary menu controls', () => {
+    expect(unsafeToPress('Services')).toBe(false);
   });
 });

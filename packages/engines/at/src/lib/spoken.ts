@@ -9,9 +9,17 @@ export interface Reorder {
   /** The moved element: a child of `container`. */
   item: string;
   container: string;
-  /** e.g. "flex-direction: column-reverse", "order: 2", "grid placement". */
+  /**
+   * e.g. "flex-direction: column-reverse", "order: 2", "grid placement", "float: right",
+   * "position: absolute", "transform: translate".
+   */
   kind: string;
+  /** The container's writing direction; on a right-to-left page a line is read right to left. */
+  direction?: Direction;
 }
+
+/** Writing direction of a line of boxes. */
+export type Direction = 'ltr' | 'rtl';
 
 /** One stop of the virtual cursor. */
 export interface SpokenStop {
@@ -29,6 +37,13 @@ export interface SpokenStop {
    * than one id, or text that CSS reorders inside it): the pieces in the order the name uses.
    */
   nameParts?: NamePart[];
+  /**
+   * The `value` of a `<button>` element. The virtual reader speaks it after the name ("button,
+   * Cancel, cancel"); real screen readers don't, because only `<input type="button|submit|reset">`
+   * uses its value as the name. `readWithVirtualScreenReader` takes it out of the phrase
+   * (`withoutButtonValue`) and drops this field.
+   */
+  buttonValue?: string;
 }
 
 export interface SpokenItem extends SpokenStop {
@@ -58,26 +73,44 @@ const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
 const SLOP = 2;
 
 /**
- * True when box `b` comes before box `a` on screen in left-to-right, top-to-bottom reading:
- * `b` is entirely above `a`, or on the same line and entirely to its left.
+ * True when box `b` comes before box `a` on screen in top-to-bottom reading: `b` is entirely
+ * above `a`, or on the same line and entirely before it in the line's direction (to its left on
+ * a left-to-right page, to its right on a right-to-left one).
  */
-export function visuallyBefore(b: Rect, a: Rect): boolean {
+export function visuallyBefore(b: Rect, a: Rect, direction: Direction = 'ltr'): boolean {
   if (b.y + b.height <= a.y + SLOP) return true;
   if (a.y + a.height <= b.y + SLOP) return false;
   const overlap = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
   const sameLine = overlap >= Math.min(a.height, b.height) / 2;
-  return sameLine && b.x + b.width <= a.x + SLOP;
+  if (!sameLine) return false;
+  return direction === 'rtl' ? b.x + SLOP >= a.x + a.width : b.x + b.width <= a.x + SLOP;
 }
 
 /** Sorts boxes into visual reading order (a stable insertion sort using `visuallyBefore`). */
-export function visualOrder<T extends { rect: Rect }>(items: readonly T[]): T[] {
+export function visualOrder<T extends { rect: Rect }>(
+  items: readonly T[],
+  direction: Direction = 'ltr',
+): T[] {
   const out: T[] = [];
   for (const item of items) {
     let i = out.length;
-    while (i > 0 && visuallyBefore(item.rect, out[i - 1]!.rect)) i--;
+    while (i > 0 && visuallyBefore(item.rect, out[i - 1]!.rect, direction)) i--;
     out.splice(i, 0, item);
   }
   return out;
+}
+
+/**
+ * True when boxes listed in reading order (the order a screen reader speaks them) appear on
+ * screen in a different order: top to bottom, then along the line in `direction`. Geometry only,
+ * so it works the same whatever CSS moved them (flex, grid, floats, positioning, transforms).
+ */
+export function visualOrderDiffers(
+  items: ReadonlyArray<{ rect: Rect }>,
+  direction: Direction = 'ltr',
+): boolean {
+  const visual = visualOrder(items, direction);
+  return visual.some((v, i) => v !== items[i]);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -85,7 +118,9 @@ export function visualOrder<T extends { rect: Rect }>(items: readonly T[]): T[] 
 
 export interface ReorderedContainer {
   container: string;
+  /** What moved the items, each cause once: "float: right", "order: 2, order: 3". */
   kind: string;
+  direction: Direction;
   /** The container's moved children, as spoken (first phrase of each), in reading order. */
   spoken: Array<{ item: string; phrase: string; rect: Rect }>;
   /** The same children in the order they appear on screen. */
@@ -93,23 +128,30 @@ export interface ReorderedContainer {
 }
 
 /**
- * Containers whose CSS (reversed flex direction, `order`, explicit grid placement) shows their
- * children in a different order than a screen reader reads them. Each child counts once, with
- * the box of the child itself, and only visible children with something spoken take part.
+ * Containers whose CSS shows their children in a different order than a screen reader reads
+ * them: a reversed flex direction, `order`, explicit grid placement, or (compared by geometry)
+ * floats, absolute or offset positioning and translations. Each child counts once, with the box
+ * of the child itself, and only visible children with something spoken take part.
  */
 export function findReorderedContainers(items: readonly SpokenItem[]): ReorderedContainer[] {
   const texts = new Set<object>();
   const byContainer = new Map<
     string,
-    { kind: string; children: Map<string, { item: string; phrase: string; rect: Rect }> }
+    {
+      kinds: string[];
+      direction: Direction;
+      children: Map<string, { item: string; phrase: string; rect: Rect }>;
+    }
   >();
   for (const it of items) {
     if (!it.reorder || !it.rect || isEndPhrase(it.phrase) || !clean(it.phrase)) continue;
     const c = byContainer.get(it.reorder.container) ?? {
-      kind: it.reorder.kind,
+      kinds: [] as string[],
+      direction: it.reorder.direction ?? 'ltr',
       children: new Map(),
     };
     byContainer.set(it.reorder.container, c);
+    if (!c.kinds.includes(it.reorder.kind)) c.kinds.push(it.reorder.kind);
     const child = c.children.get(it.reorder.item);
     if (child) {
       child.rect = union(child.rect, it.rect);
@@ -125,12 +167,11 @@ export function findReorderedContainers(items: readonly SpokenItem[]): Reordered
     }
   }
   const out: ReorderedContainer[] = [];
-  for (const [container, { kind, children }] of byContainer) {
+  for (const [container, { kinds, direction, children }] of byContainer) {
     const spoken = [...children.values()];
-    if (spoken.length < 2) continue;
-    const visual = visualOrder(spoken);
-    if (visual.every((v, i) => v.item === spoken[i]!.item)) continue;
-    out.push({ container, kind, spoken, visual });
+    if (spoken.length < 2 || !visualOrderDiffers(spoken, direction)) continue;
+    const visual = visualOrder(spoken, direction);
+    out.push({ container, kind: kinds.slice(0, 4).join(', '), direction, spoken, visual });
   }
   return out;
 }
@@ -163,23 +204,178 @@ export function parseHeading(phrase: string): Heading | undefined {
 }
 
 export type OutlineProblem =
-  { kind: 'empty'; heading: Heading } | { kind: 'skipped'; heading: Heading; previous: Heading };
+  | { kind: 'empty'; heading: Heading }
+  | { kind: 'skipped'; heading: Heading; previous: Heading }
+  | { kind: 'duplicate'; heading: Heading; first: Heading; parent?: Heading }
+  | { kind: 'generic'; heading: Heading; wording: GenericWording };
 
 /**
- * What heading navigation reveals: headings that are announced with no text, and headings that
- * go more than one level deeper than the heading before them (h2 then h4), so the outline a
- * screen reader user builds from the "H" key has a hole in it.
+ * What heading navigation reveals: headings that are announced with no text, headings that go
+ * more than one level deeper than the heading before them (h2 then h4), so the outline a screen
+ * reader user builds from the "H" key has a hole in it, short headings with the same words at the
+ * same level in one section ("Details", "Details"), and headings whose words name no topic
+ * ("Section 1", "Heading", "More"; see `genericHeading`).
  */
 export function outlineProblems(headings: readonly Heading[]): OutlineProblem[] {
   const out: OutlineProblem[] = [];
   let previous: Heading | undefined;
+  // The open sections: the last heading seen at each level, so a heading's parent is the nearest
+  // one above it with a lower level.
+  const open: Heading[] = [];
+  // First heading seen for each parent, level and wording.
+  const seen = new Map<Heading | undefined, Map<string, Heading>>();
   for (const h of headings) {
     if (!h.name) out.push({ kind: 'empty', heading: h });
     else if (previous && h.level > previous.level + 1)
       out.push({ kind: 'skipped', heading: h, previous });
-    if (h.name) previous = h;
+    if (!h.name) continue;
+    previous = h;
+    while (open.length && open[open.length - 1]!.level >= h.level) open.pop();
+    const parent = open[open.length - 1];
+    const key = `${h.level}\u0000${headingKey(h.name)}`;
+    const siblings = seen.get(parent) ?? new Map<string, Heading>();
+    seen.set(parent, siblings);
+    const first = siblings.get(key);
+    if (first && isSectionName(h.name))
+      out.push({ kind: 'duplicate', heading: h, first, ...(parent ? { parent } : {}) });
+    else if (!first) siblings.set(key, h);
+    const wording = genericHeading(h.name);
+    if (wording) out.push({ kind: 'generic', heading: h, wording });
+    open.push(h);
   }
   return out;
+}
+
+const headingKey = (name: string) => clean(name).toLowerCase();
+
+/** Most words a repeated heading can have and still read as a section name ("Details", "More info"). */
+const SECTION_NAME_WORDS = 4;
+
+/**
+ * Short headings name sections; a long heading that repeats is usually an item in a list whose
+ * content repeats (two results or findings with the same title), told apart by the list.
+ */
+const isSectionName = (name: string) => clean(name).split(' ').length <= SECTION_NAME_WORDS;
+
+/**
+ * How a heading's words fail to name a topic:
+ * - `placeholder`: text left over from a template ("Heading", "Title", "Untitled", "Lorem ipsum").
+ * - `numbered`: a generic word and a number ("Section 1", "Part II", "Item 3").
+ * - `vague`: a generic word on its own ("More", "Details", "Info"). Sometimes fine in context, so
+ *   it is listed in the outline question but never asks one on its own.
+ *
+ * The word lists live here until a shared list of vague phrases exists (see #195).
+ */
+export type GenericWording = 'placeholder' | 'numbered' | 'vague';
+
+const PLACEHOLDER_HEADINGS = new Set([
+  'heading',
+  'subheading',
+  'header',
+  'title',
+  'subtitle',
+  'untitled',
+  'heading text',
+  'section title',
+  'section heading',
+  'title here',
+  'heading here',
+  'your heading here',
+  'your title here',
+  'placeholder',
+  'tbd',
+  'todo',
+]);
+
+const GENERIC_WORDS = new Set([
+  'section',
+  'part',
+  'item',
+  'block',
+  'panel',
+  'module',
+  'content',
+  'text',
+  'info',
+  'information',
+  'details',
+  'more',
+  'misc',
+  'miscellaneous',
+  'other',
+  'stuff',
+]);
+
+/** "1", "12", "II", "iv", "A": what follows a generic word in a numbered heading. */
+function isOrdinal(word: string): boolean {
+  if (word.length === 0 || word.length > 5) return false;
+  if ([...word].every((c) => c >= '0' && c <= '9')) return true;
+  if ([...word].every((c) => 'ivx'.includes(c))) return true;
+  return word.length === 1 && word >= 'a' && word <= 'z';
+}
+
+/** Whether a heading's words name no topic, and how (see `GenericWording`). Pure, no regex on page text. */
+export function genericHeading(name: string): GenericWording | undefined {
+  const words = headingKey(name)
+    .split(' ')
+    .map((w) => {
+      let end = w.length;
+      while (end > 0 && ':.#'.includes(w.charAt(end - 1))) end--;
+      let start = 0;
+      while (start < end && w.charAt(start) === '#') start++;
+      return w.slice(start, end);
+    })
+    .filter(Boolean);
+  if (words.length === 0 || words.length > 6) return undefined;
+  const text = words.join(' ');
+  if (PLACEHOLDER_HEADINGS.has(text) || text.startsWith('lorem ipsum')) return 'placeholder';
+  const [first, second] = words;
+  if (words.length === 2 && PLACEHOLDER_HEADINGS.has(first!) && isOrdinal(second!))
+    return 'placeholder';
+  if (words.length === 1 && GENERIC_WORDS.has(first!)) return 'vague';
+  if (words.length === 2 && GENERIC_WORDS.has(first!) && isOrdinal(second!)) return 'numbered';
+  return undefined;
+}
+
+/** True for problems that ask the outline question on their own (vague words only join one). */
+export const asksOutlineQuestion = (p: OutlineProblem): boolean =>
+  p.kind === 'skipped' || p.kind === 'duplicate' || (p.kind === 'generic' && p.wording !== 'vague');
+
+/**
+ * The start of the section under a heading, from the linear reading: the text read after the
+ * heading and before the next one, up to the end of its first sentence (at most `max` characters).
+ * A starting point for a better heading.
+ */
+export function sectionLead(
+  items: readonly SpokenItem[],
+  selector: string,
+  max = 120,
+): string | undefined {
+  const isHeading = (it: SpokenItem) => !it.text && it.phrase.startsWith('heading,');
+  const start = items.findIndex((it) => it.selector === selector && isHeading(it));
+  if (start < 0) return undefined;
+  // The heading's own words are read as text stops inside it, up to "end of heading".
+  let from = start + 1;
+  for (let i = from; i < items.length && i < start + 20; i++) {
+    const it = items[i]!;
+    if (isHeading(it)) break;
+    if (!it.text && it.phrase.startsWith('end of heading')) {
+      from = i + 1;
+      break;
+    }
+  }
+  let text = '';
+  for (let i = from; i < items.length && text.length < max * 2; i++) {
+    const it = items[i]!;
+    if (isHeading(it)) break;
+    if (!it.text || it.selector === selector) continue;
+    text = text ? `${text} ${clean(it.phrase)}` : clean(it.phrase);
+  }
+  if (!text) return undefined;
+  for (let i = 0; i < text.length - 1 && i < max; i++) {
+    if ('.!?'.includes(text.charAt(i)) && text.charAt(i + 1) === ' ') return text.slice(0, i + 1);
+  }
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
 export const outlineText = (headings: readonly Heading[]): string =>
@@ -241,6 +437,27 @@ export function duplicateLandmarks(
 
 // ---------------------------------------------------------------------------------------------
 // at/announcement-redundant
+
+/**
+ * The phrase without a `<button>`'s value, which the virtual reader speaks after the name
+ * ("button, Cancel, cancel" -> "button, Cancel") and real screen readers don't. The phrase is the
+ * role, name, value, description and states joined with ", ". The value is taken out only after
+ * the name: when the name is the same as the value, or empty, the reader says the value once,
+ * right after the role, and that is left alone.
+ */
+export function withoutButtonValue(phrase: string, value: string | undefined): string {
+  if (!value) return phrase;
+  const role = phrase.indexOf(', ');
+  if (role < 0) return phrase;
+  const needle = `, ${value}`;
+  for (let at = phrase.indexOf(needle, role + 1); at >= 0; at = phrase.indexOf(needle, at + 1)) {
+    const end = at + needle.length;
+    if (end === phrase.length || phrase.startsWith(', ', end)) {
+      return phrase.slice(0, at) + phrase.slice(end);
+    }
+  }
+  return phrase;
+}
 
 const ROLE_PREFIX =
   /^(link|button|image|img|graphic|figure|heading|checkbox|radio|switch|tab|menuitem|option|textbox|combobox)(?:, |$)/;

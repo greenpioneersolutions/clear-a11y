@@ -1,7 +1,7 @@
 {
   "repo": "vue-sample",
   "title": "Vue 3 single-file components with seeded source-level barriers",
-  "correctFiles": ["src/App.vue", "src/components/ProductTileOk.vue"],
+  "correctFiles": ["src/App.vue", "src/components/ProductTileOk.vue", "src/static/PrivacyOk.html"],
   "issues": [
     {
       "id": "vue-sample#image-no-alt",
@@ -38,6 +38,24 @@
       "wcag": ["2.4.3"],
       "layer": "repo",
       "description": "Quantity input grabs focus on load."
+    },
+    {
+      "id": "vue-sample#index-no-lang",
+      "file": "index.html",
+      "line": 2,
+      "rule": "page-language/html-lang-missing",
+      "wcag": ["3.1.1"],
+      "layer": "repo",
+      "description": "The Vite entry document's <html> has no lang, so the whole app has no page language."
+    },
+    {
+      "id": "vue-sample#static-page-empty-lang",
+      "file": "src/static/Privacy.html",
+      "line": 2,
+      "rule": "page-language/html-lang-empty",
+      "wcag": ["3.1.1"],
+      "layer": "repo",
+      "description": "A static page has lang=\"\", which says its language is unknown."
     }
   ]
 }

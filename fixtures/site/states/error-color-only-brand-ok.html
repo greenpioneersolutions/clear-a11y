@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Event sign-up: an orange brand form with errors named in text</title>
+    <style>
+      :root { --brand: #c64600; --brand-pale: #ffedd5; }
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      h1 { border-bottom: 4px solid var(--brand); padding-bottom: 4px; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 16px; }
+      input { border: 2px solid #5e5c64; padding: 4px; background: #fff; }
+      input:focus { border-color: var(--brand); background: var(--brand-pale); }
+      input.featured { border-color: var(--brand); }
+      input[aria-invalid='true'] { border-color: #b3261e; }
+      .error { color: #a51d2d; font-size: 14px; margin: 4px 0 0; }
+      .summary { border: 2px solid #b3261e; padding: 8px 12px; margin-bottom: 16px; max-width: 360px; }
+      .summary h2 { font-size: 18px; margin: 0 0 8px; }
+      .summary a { color: #a51d2d; }
+      button { background: var(--brand); color: #fff; border: 0; padding: 8px 16px; font: inherit; }
+      :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sign up for the open day</h1>
+      <!-- Correct pattern: the site's brand colour is orange. Fields turn orange when they have
+           focus, and the discount code field always has an orange border. Neither is an error.
+           Real errors turn the border red, come with a message next to the field (linked with
+           aria-describedby, field marked aria-invalid) and an error summary that links to each
+           field. After a submit, focus moves to the first wrong field. -->
+      <form id="day" action="#" novalidate>
+        <div class="summary" id="day-summary" hidden>
+          <h2>There is a problem</h2>
+          <ul id="day-summary-list"></ul>
+        </div>
+        <div class="field">
+          <label for="day-name">Full name</label>
+          <input id="day-name" type="text" autocomplete="name" aria-describedby="day-name-msg" />
+          <p class="error" id="day-name-msg" hidden></p>
+        </div>
+        <div class="field">
+          <label for="day-email">Email address</label>
+          <input
+            id="day-email"
+            type="email"
+            autocomplete="email"
+            aria-describedby="day-email-msg"
+          />
+          <p class="error" id="day-email-msg" hidden></p>
+        </div>
+        <div class="field">
+          <label for="day-code">Discount code (optional)</label>
+          <input id="day-code" class="featured" type="text" />
+        </div>
+        <button type="submit">Sign up</button>
+      </form>
+    </main>
+    <script>
+      const check = {
+        'day-name': (v) => (v.trim() ? '' : 'Enter your full name'),
+        'day-email': (v) =>
+          !v.trim()
+            ? 'Enter your email address'
+            : /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)
+              ? ''
+              : 'Enter an email address in the correct format, like jo@example.com',
+      };
+      document.getElementById('day').addEventListener('submit', (event) => {
+        event.preventDefault();
+        const list = document.getElementById('day-summary-list');
+        list.replaceChildren();
+        let first = null;
+        for (const [id, rule] of Object.entries(check)) {
+          const input = document.getElementById(id);
+          const msg = document.getElementById(id + '-msg');
+          const text = rule(input.value);
+          msg.textContent = text;
+          msg.hidden = !text;
+          if (!text) {
+            input.removeAttribute('aria-invalid');
+            continue;
+          }
+          input.setAttribute('aria-invalid', 'true');
+          const link = document.createElement('a');
+          link.href = '#' + id;
+          link.textContent = text;
+          const item = document.createElement('li');
+          item.append(link);
+          list.append(item);
+          first = first || input;
+        }
+        document.getElementById('day-summary').hidden = list.children.length === 0;
+        if (first) first.focus();
+      });
+    </script>
+  </body>
+</html>

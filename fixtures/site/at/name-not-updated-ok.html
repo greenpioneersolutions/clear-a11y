@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: a play button whose name follows its icon</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 24px; }
+      .play {
+        display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px;
+        border: 2px solid #1a1a1a; border-radius: 50%; background: #fff; color: #1a1a1a;
+      }
+      .play svg { width: 24px; height: 24px; fill: currentColor; }
+      .play .pause-icon { display: none; }
+      .play.playing .play-icon { display: none; }
+      .play.playing .pause-icon { display: inline; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Episode 12: Gardening in small spaces</h1>
+      <p>Forty minutes on balcony boxes, window sills and shared plots.</p>
+      <!-- Correct pattern for at/name-not-updated: the handler that swaps the icon also changes the
+           accessible name. -->
+      <button id="play-button" class="play" type="button" aria-label="Play episode">
+        <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M8 5v14l11-7z" />
+        </svg>
+        <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M6 5h4v14H6zM14 5h4v14h-4z" />
+        </svg>
+      </button>
+    </main>
+    <script>
+      const play = document.getElementById('play-button');
+      play.addEventListener('click', () => {
+        const playing = play.classList.toggle('playing');
+        play.setAttribute('aria-label', playing ? 'Pause episode' : 'Play episode');
+      });
+    </script>
+  </body>
+</html>

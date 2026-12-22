@@ -32,7 +32,7 @@ Browse the site locally with `pnpm nx run fixtures:serve` (it serves `http://127
   "issues": [
     {
       "id": "keyboard/focus-order-backward#1",
-      "wcag": ["2.4.3", "1.3.2"],
+      "wcag": ["2.4.3"],
       "selector": "#last-name | #country",
       "layer": "keyboard",
       "description": "Tab goes First name, Country, then back up to Last name."
@@ -41,9 +41,10 @@ Browse the site locally with `pnpm nx run fixtures:serve` (it serves `http://127
 }
 ```
 
-- `wcag`: the first success criterion is the primary one (used for recall by criterion); the others are accepted alternatives.
+- `wcag`: every success criterion the issue fails. A finding that cites any of them can match. In recall by criterion the issue counts under each one, and as matched under a criterion only when a matching finding cites it, so list only criteria the barrier really fails.
 - `selector`: alternatives are separated by `|`. A finding matches when its selector equals or contains one of them, or the reverse.
 - `layer`: the engine layer expected to catch it: `static`, `keyboard`, `states`, `visual`, `at`, `widgets`, `voice`, `ai`, `persona` or `repo`.
+- `kind` (optional): what kind of barrier it is within its first criterion, for "Recall by kind" in the report. A 4.1.3 or 1.3.5 issue must have one: for 4.1.3 the action that shows the message (`press`, `submit`, `input`, `change`, `load` or `timer`), for 1.3.5 what is wrong with the token (`missing`, `off`, `wrong`, `conflicting` or `invalid`). The list is `RECALL_KINDS` in `packages/core/src/expected.ts`.
 - Correct-pattern pages have `"correctPattern": true` and no issues. Any finding on them counts as noise.
 
 ## Add a fixture
@@ -58,13 +59,15 @@ pnpm nx g @clear-a11y/workspace-plugin:fixture at/popover-menu-ok --correctPatte
 
 Keep fixtures minimal. Anything derived from a real audit must be sanitized: no real names, brands, URLs or screenshots. `pnpm nx test fixtures` validates every expected file.
 
+If you logged the barrier in guided review, `clear-a11y review <session> --export-missed <dir>` writes a sanitized fixture draft, its expected entry and a missed-issue report for each issue you logged. Check them, set the `layer`, and add them here. See [Guided review](/guides/review/#export-missed-issues-as-fixture-drafts).
+
 ## Run the benchmark
 
 ```sh
 pnpm nx run bench:run
 ```
 
-It scans every fixture page with every deterministic engine (AI off) and writes `bench-results/latest.json` and `latest.md`: recall overall, by success criterion and by layer, precision of `violation`, which layer found what, missed issues and noise on correct-pattern pages. It takes a few minutes and needs no network.
+It scans every fixture page with every deterministic engine (AI off) and writes `bench-results/latest.json` and `latest.md`: recall overall, by success criterion and by layer, precision of `violation`, which layer found what, missed issues and noise on correct-pattern pages. It also reports, without gating, precision of `likely` and `needs-review` (overall and by success criterion), review questions per page, instance recall, recall by issue type and recall by kind (4.1.3 by trigger, 1.3.5 by token problem); see [How coverage is measured](/concepts/coverage/). It takes a few minutes and needs no network.
 
 The report also has a "Gaps (ADR 0026)" section. It counts the page views where an engine reported it did not finish (a count cap, a time budget, a failed read) and how many of them would make a run `partial`, so you can see how often that happens. It is counting only: recall and precision are not affected.
 

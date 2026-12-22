@@ -176,6 +176,17 @@ export function buildAlphagov(dir = join(EXTERNAL_DIR, 'alphagov')) {
         issues: [],
         source,
       };
+      // Real barriers the page has but the source doesn't list, each checked by a person: the
+      // page is scored on every A/AA criterion except theirs, so a finding that cites only those
+      // counts as outside the source's scope instead of as a false positive.
+      if (entry.unlisted) {
+        const unlisted = new Set(entry.unlisted.flatMap((u) => u.wcag));
+        for (const sc of unlisted) layerOf(sc);
+        for (const u of entry.unlisted)
+          if (!u.selector || !(u.checked?.length > 20))
+            throw new Error(`alphagov: ${item} unlisted barrier needs a selector and a check note`);
+        p.scope = Object.keys(LAYER_BY_SC).filter((sc) => !unlisted.has(sc));
+      }
       p.issues.push({
         id: `alphagov/${anchor}`,
         wcag,
@@ -309,16 +320,86 @@ export function actScope(testcase) {
     .filter((sc) => !AAA.has(sc) && !OBSOLETE.has(sc));
 }
 
+/** Input aspects that mean a person must read for meaning, listen or watch (#187). */
+export const JUDGMENT_ASPECTS = new Set(['Language', 'Audio output', 'Visual output']);
+
+/**
+ * The group of an ACT rule from rule-groups.json: "subjective" when its input aspects include one
+ * of JUDGMENT_ASPECTS, "objective" otherwise, unless an `override` says why not. Throws when the
+ * entry is missing or its group doesn't follow from its aspects without an override.
+ */
+export function actGroup(ruleId, groups) {
+  const g = groups[ruleId];
+  if (!g) throw new Error(`act-rules: rule-groups.json has no entry for rule ${ruleId}`);
+  if (g.group !== 'objective' && g.group !== 'subjective')
+    throw new Error(`act-rules: rule-groups.json ${ruleId} has group "${g.group}"`);
+  const derived = (g.inputAspects ?? []).some((a) => JUDGMENT_ASPECTS.has(a))
+    ? 'subjective'
+    : 'objective';
+  if (g.override ? g.group === derived : g.group !== derived)
+    throw new Error(
+      g.override
+        ? `act-rules: rule-groups.json ${ruleId} has an override but its group follows from its input aspects`
+        : `act-rules: rule-groups.json ${ruleId} is ${g.group} but its input aspects make it ${derived}; add an override saying why`,
+    );
+  return g.group;
+}
+
 export function buildAct(dir = join(EXTERNAL_DIR, 'act-rules')) {
   const site = join(dir, 'site');
   const prefix = 'WAI/content-assets/wcag-act-rules/';
   const { testcases } = readJson(join(dir, 'testcases.json'));
+  // Per-example scoring notes, keyed by relativePath, in the same shape as the GDS wcag-map.json:
+  // `unlisted` (real barriers the example doesn't list, each checked by a person) and `outOfScope`.
+  const notes = existsSync(join(dir, 'scoring.json')) ? readJson(join(dir, 'scoring.json')) : {};
+  // Whether each rule's outcome needs human judgment (#187): pages are scored per group as well.
+  const groups = readJson(join(dir, 'rule-groups.json')).rules;
+  const grouped = new Set();
+  const used = new Set();
   const pages = [];
+  const excluded = [];
   const excludedRules = new Map();
   let inapplicable = 0;
   const inapplicableRules = new Set();
   for (const t of testcases) {
-    const scope = actScope(t);
+    let scope = actScope(t);
+    const note = notes[t.relativePath];
+    if (note) {
+      const item = `ACT rule ${t.ruleId} "${t.ruleName}": ${t.testcaseTitle}`;
+      if (note.rule !== t.ruleId || note.example !== t.testcaseTitle)
+        throw new Error(`act-rules: scoring.json ${t.relativePath} names the wrong example`);
+      if (!scope.length || t.expected === 'inapplicable')
+        throw new Error(`act-rules: scoring.json ${t.relativePath} is not a scored example`);
+      used.add(t.relativePath);
+      const source = `${t.rulePage}#${slug(t.testcaseTitle)}`;
+      if (note.outOfScope) {
+        excluded.push({ item, reason: note.outOfScope, source });
+        continue;
+      }
+      if (note.unlisted) {
+        if (t.expected !== 'passed')
+          throw new Error(`act-rules: ${item}: unlisted barriers go on passed examples only`);
+        for (const u of note.unlisted) {
+          for (const sc of u.wcag) layerOf(sc);
+          if (!u.selector || !(u.checked?.length > 20))
+            throw new Error(
+              `act-rules: ${item} unlisted barrier needs a selector and a check note`,
+            );
+        }
+        // Scored like GDS: every criterion of the rule except the unlisted ones. When none is
+        // left, the example can't measure noise, so it is listed as excluded instead.
+        const unlisted = new Set(note.unlisted.flatMap((u) => u.wcag));
+        scope = scope.filter((sc) => !unlisted.has(sc));
+        if (!scope.length) {
+          excluded.push({
+            item,
+            reason: `A real barrier the example doesn't list, on the rule's own criteria (${[...unlisted].join(', ')}), so the example can't be scored: ${note.unlisted.map((u) => `${u.selector}: ${u.checked}`).join(' ')}`,
+            source,
+          });
+          continue;
+        }
+      }
+    }
     if (!scope.length) {
       const reqs = Object.keys(t.ruleAccessibilityRequirements ?? {});
       const aaaOnly = reqs.some((k) => /^wcag2\d?:/.test(k) && AAA.has(k.split(':')[1]));
@@ -362,12 +443,20 @@ export function buildAct(dir = join(EXTERNAL_DIR, 'act-rules')) {
           : [],
       scope,
       source,
+      group: actGroup(t.ruleId, groups),
     });
+    grouped.add(t.ruleId);
   }
-  const excluded = [...excludedRules.values()].map(({ n, ...e }) => ({
-    ...e,
-    item: `${e.item} (${n} examples)`,
-  }));
+  for (const id of Object.keys(groups))
+    if (!grouped.has(id)) throw new Error(`act-rules: rule-groups.json ${id} is not a scored rule`);
+  for (const key of Object.keys(notes))
+    if (!used.has(key)) throw new Error(`act-rules: scoring.json ${key} matches no scored example`);
+  excluded.unshift(
+    ...[...excludedRules.values()].map(({ n, ...e }) => ({
+      ...e,
+      item: `${e.item} (${n} examples)`,
+    })),
+  );
   excluded.push({
     item: `Inapplicable examples of the scored rules (${inapplicable} examples across ${inapplicableRules.size} rules)`,
     reason:
@@ -386,7 +475,7 @@ export function buildAct(dir = join(EXTERNAL_DIR, 'act-rules')) {
       retrieved: '2026-12-05',
       siteDir: 'site',
       method:
-        "testcases.json gives every example its expected outcome and the rule its WCAG requirements. Each failed example of a rule that maps to WCAG A/AA criteria is one expected issue with those criteria; each passed example measures noise. Findings are scored only against the rule's criteria, because the example makes no claim about anything else.",
+        "testcases.json gives every example its expected outcome and the rule its WCAG requirements. Each failed example of a rule that maps to WCAG A/AA criteria is one expected issue with those criteria; each passed example measures noise. Findings are scored only against the rule's criteria, because the example makes no claim about anything else. A passed example with a real barrier it doesn't list, checked by a person (scoring.json), is not scored on that barrier's criteria.",
     },
     pages: pages.sort((a, b) => a.page.localeCompare(b.page)),
     excluded,

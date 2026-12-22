@@ -16,6 +16,11 @@ export function shortcutAnswer(e: KeyboardEvent): ReviewAnswer | undefined {
   return undefined;
 }
 
+/** How many verdicts a live review carried from an earlier review of the same pages (#178). */
+export function carriedText(n: number): string {
+  return `${n === 1 ? '1 verdict was' : `${n} verdicts were`} carried from an earlier review of these pages, because nothing ${n === 1 ? 'it depends' : 'they depend'} on has changed. To see or change ${n === 1 ? 'it' : 'them'}, press Review live and go back with Previous in the review window.`;
+}
+
 export function ReviewView({ api, route, scans, announce }: ViewProps) {
   const scanId = defaultScanId(scans, route.scanId);
   const [items, setItems] = useState<ReviewItem[]>([]);
@@ -64,7 +69,8 @@ export function ReviewView({ api, route, scans, announce }: ViewProps) {
       const summary = await api.review.live(scanId);
       setLiveSummary(summary);
       announce(
-        `Live review ended: ${summary.confirmed} confirmed, ${summary.rejected} rejected, ${summary.pending} not reviewed.`,
+        `Live review ended: ${summary.confirmed} confirmed, ${summary.rejected} rejected, ${summary.pending} not reviewed.` +
+          (summary.carried ? ` ${carriedText(summary.carried)}` : ''),
       );
       // Live verdicts on needs-review findings are answers here too.
       setReload((n) => n + 1);
@@ -183,6 +189,7 @@ export function ReviewView({ api, route, scans, announce }: ViewProps) {
               {liveRunning ? 'Live review is open' : 'Review live'}
             </button>
             {liveMessage ? <p class="hint live-review-status">{liveMessage}</p> : null}
+            {liveSummary?.carried ? <p class="hint">{carriedText(liveSummary.carried)}</p> : null}
             {liveSummary ? (
               <p class="hint">
                 Audit report saved to <span class="mono break">{liveSummary.auditHtml}</span>

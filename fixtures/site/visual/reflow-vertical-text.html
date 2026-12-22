@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>町のお知らせ（縦書き）</title>
+    <style>
+      /* The page is written in vertical lines, right to left, as Japanese often is. Its lines
+         reflow to the height of the screen and the page scrolls sideways (1.4.10). */
+      html { writing-mode: vertical-rl; }
+      body { margin: 0; font: 16px/1.75 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { box-sizing: border-box; padding: 16px; }
+      h1 { margin: 0 0 0 16px; font-size: 1.5rem; }
+      p { margin: 0 0 0 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Seeded barrier 1: the notice box is given a fixed length along its lines (30em, 480 CSS
+         px tall). At 320 × 256 CSS px its lines don't wrap at the bottom of the screen, so the
+         page scrolls down as well as sideways (1.4.10). */
+      #ward-notice { inline-size: 30em; padding: 8px; border: 2px solid #1a1a1a; }
+      /* Seeded barrier 2: the masthead is fixed to the right edge, where a vertical page starts,
+         and is 184 CSS px wide. At 320 CSS px wide it covers more than half of the screen while
+         the page scrolls sideways. */
+      #masthead {
+        position: fixed; top: 0; right: 0; bottom: 0; width: 184px; box-sizing: border-box;
+        margin: 0; padding: 8px; background: #ffffff; border-left: 2px solid #1a1a1a;
+      }
+      #masthead p { margin: 0; font-weight: 700; }
+      main { margin-right: 184px; }
+    </style>
+  </head>
+  <body>
+    <header id="masthead">
+      <p>みどり町だより</p>
+    </header>
+    <main>
+      <h1>今月のお知らせ</h1>
+      <p>図書館は月曜日がお休みです。</p>
+      <p>ごみの日が変わります。</p>
+      <div id="ward-notice">
+        <p>道路工事のため、駅前の通りは十二月二十日から二十四日まで通れません。</p>
+      </div>
+      <p>来月は餅つき大会があります。</p>
+    </main>
+  </body>
+</html>

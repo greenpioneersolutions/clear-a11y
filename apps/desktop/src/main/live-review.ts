@@ -2,18 +2,20 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ClearA11yConfigInput, ScanResult } from '@clear-a11y/core';
 import {
+  calibrationChanges,
+  carryVerdicts,
   createSession,
   defaultTester,
+  findEarlierSessions,
   loadSession,
   saveSession,
   sessionStats,
   SESSION_FILE,
-  toCalibrationAnswer,
   writeSessionOutputs,
+  type CarrySummary,
   type LiveReviewOptions,
   type LiveReviewResult,
   type ReviewSession,
-  type Verdict,
 } from '@clear-a11y/review';
 import type { LiveReviewProgress, LiveReviewSummary } from '../shared/api-types.js';
 import type { CalibrationStore } from './calibration.js';
@@ -47,15 +49,31 @@ export interface LiveReviewServiceOptions {
   headless?: boolean;
 }
 
-const sameVerdict = (a: Verdict | undefined, b: Verdict) =>
-  !!a && a.verdict === b.verdict && a.decidedAt === b.decidedAt && a.note === b.note;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** What carrying verdicts forward did, for the progress line. Empty when nothing was carried. */
+export function carryMessage(summary: CarrySummary | undefined): string {
+  if (!summary || (!summary.carried && !summary.askedAgain && !summary.groups)) return '';
+  const carried = summary.carried
+    ? `${plural(summary.carried, 'verdict')} carried from an earlier review of these pages: nothing ${summary.carried === 1 ? 'it depends' : 'they depend'} on has changed. Go back with Previous in the review window to see or change ${summary.carried === 1 ? 'it' : 'them'}.`
+    : '';
+  const groups = summary.groups
+    ? `${plural(summary.groups, 'group answer')} carried for problems repeated across pages, filling in ${plural(summary.groupApplied, 'more verdict')}. Use Ask the group again on the group's item to undo one.`
+    : '';
+  const again = summary.askedAgain
+    ? `${plural(summary.askedAgain, 'question')} asked again because the evidence changed; the earlier verdict is shown with each.`
+    : '';
+  return [carried, groups, again].filter(Boolean).join(' ');
+}
 
 /**
  * Live review from the desktop app: opens the scan's pages in a real browser window with the
  * guided review overlay (`@clear-a11y/review`). One review at a time. The session is kept per scan
- * under `<dataDir>/review/<scan id>/`, so starting again resumes it. Every verdict is also stored
- * in the app's calibration data, with the same finding id and scan id the Review questions view
- * uses, so both views agree.
+ * under `<dataDir>/review/<scan id>/`, so starting again resumes it. A new session carries the
+ * verdicts of earlier sessions of the same pages whose evidence has not changed (#178), as
+ * `clear-a11y review` does. Every verdict given in the session is also stored in the app's
+ * calibration data, with the same finding id and scan id the Review questions view uses, so both
+ * views agree; answers the session withdraws (a disagreeing spot-check, #177) are dropped again.
  */
 export class LiveReviewService {
   private running: string | undefined;
@@ -89,31 +107,45 @@ export class LiveReviewService {
     const progress = (p: Omit<LiveReviewProgress, 'scanId'>) => o.onProgress({ scanId, ...p });
     try {
       let session: ReviewSession;
+      let carried: CarrySummary | undefined;
       if (existsSync(join(dir, SESSION_FILE))) {
+        // Resuming: verdicts are carried only when a session starts (as in the CLI).
         ({ session } = await loadSession(dir));
       } else {
+        const result = await o.result(scanId);
         session = createSession({
-          result: await o.result(scanId),
+          result,
           reportPath: `scan ${scanId}`,
           tester: defaultTester(o.env),
         });
+        const earlier = await findEarlierSessions(o.root, session);
+        if (earlier.sessions.length) {
+          const out = carryVerdicts(
+            session,
+            earlier.sessions,
+            result.retest ? { retest: result.retest } : {},
+          );
+          session = out.session;
+          carried = out.summary;
+        }
         await saveSession(dir, session);
       }
-      const stored = new Map<string, Verdict>(Object.entries(session.verdicts));
+      // The session as the calibration store last saw it: verdicts in it (resumed or carried) are
+      // stored already, or belong to the session that gave them.
+      let stored = session;
       const toCalibration = async (s: ReviewSession) => {
-        for (const finding of s.findings) {
-          const verdict = s.verdicts[finding.id];
-          if (!verdict || sameVerdict(stored.get(finding.id), verdict)) continue;
-          await o.calibration.save(toCalibrationAnswer(finding, verdict, scanId, o.appVersion));
-          stored.set(finding.id, verdict);
-        }
+        const changes = calibrationChanges(stored, s, scanId, o.appVersion);
+        for (const answer of changes.withdrawn) await o.calibration.withdraw(answer);
+        for (const answer of changes.save) await o.calibration.save(answer);
+        stored = s;
       };
       const pending = sessionStats(session).pending;
+      const opening = pending
+        ? `Opening a browser window to review ${pending} finding(s).`
+        : 'Opening a browser window. Every finding already has a verdict.';
       progress({
         phase: 'opening',
-        message: pending
-          ? `Opening a browser window to review ${pending} finding(s).`
-          : 'Opening a browser window. Every finding already has a verdict.',
+        message: [opening, carryMessage(carried)].filter(Boolean).join(' '),
       });
       const out = await o.run({
         session,
@@ -157,13 +189,18 @@ export class LiveReviewService {
         skipped: st.skipped,
         pending: st.pending,
         manual: st.manual,
+        carried: st.carried,
         totalTimeMs: st.totalTimeMs,
         sessionDir: dir,
         auditHtml: written.auditHtml,
       };
       progress({
         phase: 'finished',
-        message: `Live review ended: ${st.confirmed} confirmed, ${st.rejected} rejected, ${st.skipped} skipped, ${st.pending} not reviewed, ${st.manual} logged by you.`,
+        message:
+          `Live review ended: ${st.confirmed} confirmed, ${st.rejected} rejected, ${st.skipped} skipped, ${st.pending} not reviewed, ${st.manual} logged by you.` +
+          (st.carried
+            ? ` ${st.carried} of the decisions were carried from an earlier review.`
+            : ''),
       });
       return summary;
     } catch (err) {

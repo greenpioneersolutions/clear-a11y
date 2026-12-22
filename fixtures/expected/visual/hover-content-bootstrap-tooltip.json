@@ -1,0 +1,15 @@
+{
+  "page": "visual/hover-content-bootstrap-tooltip.html",
+  "title": "Checkout: Bootstrap-style tooltip that closes as the pointer reaches it",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/hover-content-bootstrap-tooltip#1",
+      "wcag": ["1.4.13"],
+      "selector": "#promo-help | #tooltip-promo",
+      "layer": "visual",
+      "description": "A Bootstrap-style tooltip right below the button, with no gap, is removed on the button's mouseleave, so it disappears as soon as the pointer moves onto it (F95).",
+      "ruleId": "visual/hover-content-not-hoverable"
+    }
+  ]
+}

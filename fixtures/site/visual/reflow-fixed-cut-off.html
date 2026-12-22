@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>News: cookie banner wider than small screens</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      button { font: inherit; min-height: 44px; padding: 8px 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Seeded barrier: the cookie banner is fixed to the bottom of the screen with a fixed width.
+         At 320 CSS px wide (400% zoom of a 1280 px window) its text and its buttons run
+         past the right edge, and fixed content doesn't scroll, so they can't be read or pressed
+         (1.4.10). */
+      #cookie-banner {
+        position: fixed; left: 0; bottom: 0; width: 600px; margin: 0; padding: 8px 16px;
+        background: #ffffff; border-top: 2px solid #1a1a1a;
+      }
+      #cookie-banner p { margin: 0 0 4px; }
+      #cookie-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Local news</h1>
+      <p>The council approved new cycle lanes on three main roads on Tuesday.</p>
+    </main>
+    <section id="cookie-banner" aria-label="Cookies">
+      <p>We use cookies to remember your settings and to count visits.</p>
+      <div id="cookie-actions">
+        <button type="button">Accept all cookies</button>
+        <button type="button" id="reject-cookies">Reject</button>
+      </div>
+    </section>
+    <script>
+      for (const b of document.querySelectorAll('#cookie-actions button'))
+        b.addEventListener('click', () => document.getElementById('cookie-banner').remove());
+    </script>
+  </body>
+</html>

@@ -26,6 +26,22 @@
       "layer": "at",
       "description": "The review badge's alt text is the placeholder word \"image\".",
       "ruleId": "at/alt-text-suspicious"
+    },
+    {
+      "id": "at/alt-text-suspicious#4",
+      "wcag": ["1.1.1", "4.1.2"],
+      "selector": "#search-submit",
+      "layer": "at",
+      "description": "The search image button's alt text is \"click\", which says nothing about what the button does. The alt text is the button's name, so the button has no name that says what it does either.",
+      "ruleId": "at/alt-text-suspicious"
+    },
+    {
+      "id": "at/alt-text-suspicious#5",
+      "wcag": ["2.4.6"],
+      "selector": "#search-submit",
+      "layer": "voice",
+      "description": "The search button shows only a magnifier icon and its name is \"click\", so a voice control user who says \"click search\" reaches nothing and can't guess the word that works.",
+      "ruleId": "voice/no-visible-label"
     }
   ]
 }

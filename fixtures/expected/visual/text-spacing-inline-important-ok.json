@@ -1,0 +1,6 @@
+{
+  "page": "visual/text-spacing-inline-important-ok.html",
+  "title": "Store notices: inline spacing that meets the minimums",
+  "correctPattern": true,
+  "issues": []
+}

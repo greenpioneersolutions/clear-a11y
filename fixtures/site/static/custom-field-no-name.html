@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gift order: custom message field with no name</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      .label { display: block; font-weight: 600; margin: 0 0 4px; }
+      .field { min-height: 4.5rem; max-width: 24rem; padding: 8px; border: 1px solid #595959; border-radius: 4px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Add a gift message</h1>
+      <!-- Seeded barrier: the message field is a div with role="textbox" and no aria-label or
+           aria-labelledby. The text above it looks like a label but isn't connected, so screen
+           readers announce an edit field with no name (WCAG 4.1.2). -->
+      <span class="label">Gift message</span>
+      <div id="gift-message" class="field" role="textbox" contenteditable="true" aria-multiline="true"></div>
+    </main>
+  </body>
+</html>

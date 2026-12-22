@@ -1,0 +1,6 @@
+<label for="store-jump">Visit a store</label>
+<select id="store-jump" (change)="goToStore($any($event.target).value)">
+  <option value="london">London</option>
+  <option value="paris">Paris</option>
+  <option value="berlin">Berlin</option>
+</select>

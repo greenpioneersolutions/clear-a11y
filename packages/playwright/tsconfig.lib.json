@@ -17,6 +17,12 @@
       "path": "../reporter/tsconfig.lib.json"
     },
     {
+      "path": "../engines/at/tsconfig.lib.json"
+    },
+    {
+      "path": "../crawler/tsconfig.lib.json"
+    },
+    {
       "path": "../core/tsconfig.lib.json"
     },
     {

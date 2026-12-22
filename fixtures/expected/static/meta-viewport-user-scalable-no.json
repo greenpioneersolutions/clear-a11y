@@ -1,0 +1,15 @@
+{
+  "page": "static/meta-viewport-user-scalable-no.html",
+  "title": "Opening hours: pinch zoom turned off",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/meta-viewport-user-scalable-no#1",
+      "wcag": ["1.4.4"],
+      "selector": "meta",
+      "layer": "static",
+      "description": "The viewport meta tag sets user-scalable=no, so people can't pinch-zoom the text on a phone or tablet.",
+      "ruleId": "static/meta-viewport"
+    }
+  ]
+}

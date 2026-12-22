@@ -1,10 +1,17 @@
 import { startStaticServer } from '@clear-a11y/browser';
-import type { ClearA11yConfigInput } from '@clear-a11y/core';
+import type { ClearA11yConfigInput, ExpectedPage, Finding } from '@clear-a11y/core';
 import { createScanner, type ScannerOptions } from '../scan.js';
+import type { PageTitleView } from '../page-titles.js';
+import type { PageLinksView } from '../incoming-link-titles.js';
+import type { PageControlNames } from '../repeated-blocks.js';
 import { createGapTally } from './gaps.js';
 import { loadExpected } from './load.js';
-import { runBenchmark } from './run.js';
-import type { BenchmarkResult } from './types.js';
+import { pagePathOf } from './match.js';
+import { applySitePasses } from './page-sets.js';
+import { collectFindings } from './run.js';
+import { scoreBenchmark } from './score.js';
+import { shardExpected, type BenchmarkShard } from './shard.js';
+import type { BenchmarkGaps, BenchmarkResult } from './types.js';
 
 export interface FixtureBenchmarkOptions extends Omit<ScannerOptions, 'config'> {
   /** Directory with the fixture pages (served on localhost). */
@@ -20,18 +27,47 @@ export interface FixtureBenchmarkOptions extends Omit<ScannerOptions, 'config'> 
   label?: string;
   /** Only pages whose path starts with this prefix. */
   filter?: string;
+  /** Only this shard's share of the pages (after `filter`), see `shardExpected`. */
+  shard?: BenchmarkShard;
   concurrency?: number;
   onPage?: (page: string, findings: number) => void;
+}
+
+/** What scanning the fixture pages produced, before scoring. */
+export interface FixtureFindings {
+  /** The expected pages that were scanned, in file order. */
+  expected: ExpectedPage[];
+  /**
+   * Findings keyed by the fixture page they were reported on, after the page-set passes
+   * (`applySitePasses`). Every scanned page has a key, with an empty list when nothing was found.
+   */
+  findingsByPage: Map<string, Finding[]>;
+  gaps: BenchmarkGaps;
 }
 
 /** Serves a fixture site on 127.0.0.1, scans every expected page and scores the result. */
 export async function runFixtureBenchmark(
   options: FixtureBenchmarkOptions,
 ): Promise<BenchmarkResult> {
-  const expected = (await loadExpected(options.expectedDir)).filter(
+  const { expected, findingsByPage, gaps } = await collectFixtureFindings(options);
+  const result = scoreBenchmark(expected, findingsByPage, { label: options.label });
+  return { ...result, gaps };
+}
+
+/**
+ * Serves a fixture site on 127.0.0.1 and scans every expected page (or one shard's share of them),
+ * without scoring. A sharded run scores the merged findings of all its shards with
+ * `scoreBenchmark`, so its numbers are computed on the whole page set.
+ */
+export async function collectFixtureFindings(
+  options: FixtureBenchmarkOptions,
+): Promise<FixtureFindings> {
+  const filtered = (await loadExpected(options.expectedDir)).filter(
     (p) => !options.filter || p.page.startsWith(options.filter),
   );
-  const server = await startStaticServer({ root: options.siteDir });
+  const expected = options.shard ? shardExpected(filtered, options.shard) : filtered;
+  // Seeded barriers can include response headers (`<page>.headers.json`, #209).
+  const server = await startStaticServer({ root: options.siteDir, headerFiles: true });
   const scanner = await createScanner({
     ...options,
     config: {
@@ -45,19 +81,31 @@ export async function runFixtureBenchmark(
     const tally = createGapTally({
       pageOf: (u) => (u.startsWith(base) ? u.slice(base.length) : u),
     });
-    const result = await runBenchmark({
+    // Title views per page, for the checks that compare the pages of a fixture set.
+    const views = new Map<string, PageTitleView[]>();
+    // Control names per page, for the repeated-block check across a fixture set.
+    const names = new Map<string, PageControlNames[]>();
+    // Links per page, for what other pages of a fixture set call each page (#203).
+    const links = new Map<string, PageLinksView[]>();
+    const byPage = await collectFindings({
       expected,
       baseUrl: base,
-      label: options.label,
       concurrency: options.concurrency,
       scan: async (url) => {
         const scan = await scanner.scanUrl(url);
         tally.add(scan);
+        if (scan.titleViews?.length) views.set(pagePathOf(url, base), scan.titleViews);
+        if (scan.controlNames?.length) names.set(pagePathOf(url, base), scan.controlNames);
+        if (scan.pageLinks?.length) links.set(pagePathOf(url, base), scan.pageLinks);
         return scan.findings;
       },
       onPage: (page, findings) => options.onPage?.(page, findings.length),
     });
-    return { ...result, gaps: tally.summary() };
+    return {
+      expected,
+      findingsByPage: applySitePasses(byPage, expected, views, base, names, links),
+      gaps: tally.summary(),
+    };
   } finally {
     await scanner.close();
     await server.close();

@@ -8,13 +8,37 @@ tier: needs-review
 
 # Reading order differs from the visual order
 
-**Rule:** `at/reading-order` · **WCAG:** 1.3.2 · **Tier:** `needs-review` · **Engine:** `engine-at` (virtual screen reader)
+**Rule:** `at/reading-order` · **WCAG:** 1.3.2 · **Tier:** `needs-review` (`likely` for numbered steps) · **Engine:** `engine-at` (virtual screen reader; float columns from the DOM)
 
 ## What it catches
 
-A group of items that CSS shows in a different order than the DOM: a reversed flex direction (`row-reverse`, `column-reverse`), the `order` property, explicit grid placement or `grid-auto-flow: dense`. Screen readers follow the DOM, so they read the items in a different order than sighted users see them.
+A group of items that CSS shows in a different order than the DOM. Screen readers follow the DOM, so they read the items in a different order than sighted users see them. The rule looks at two kinds of move:
 
-The rule compares, for each such container, the order the virtual screen reader speaks its children in with their order on screen (top to bottom, then left to right). It reports only containers where the two differ, so a moved item that still ends up in reading order is fine. A control whose own name is reordered is reported by [`at/announcement-order`](announcement-order.md) instead.
+- **Flex and grid** (the fast path): a reversed flex direction (`row-reverse`, `column-reverse`), the `order` property, explicit grid placement or `grid-auto-flow: dense` on the container's children.
+- **Floats, positioning and transforms** (by geometry): children that are floated, absolutely positioned, moved by a relative offset, or translated with `transform`, by at least half their own size. This catches the pattern of three steps floated right, which shows the last one in the DOM first, and blocks placed with `position: absolute` in another order than they are written.
+
+For each container, the rule compares the order the virtual screen reader speaks the moved children in with their order on screen: top to bottom, then along the line in the container's writing direction (left to right, or right to left on a right-to-left page, so a row floated right on an Arabic or Hebrew page is in order). It reports only containers where the two differ, so a moved item that still ends up in reading order is fine. `evidence.data.reorderedBy` names the CSS that moved them.
+
+Some moves are left out on purpose, because their place on screen is not a reading sequence:
+
+- boxes pinned with `position: fixed` or `sticky` (page headers, sidebars, cookie banners, chat buttons);
+- landmarks (`nav`, `aside`, `main`, `header`, `footer` and their roles) and boxes holding one, dialogs, menus, listboxes, tooltips and popovers;
+- controls, and boxes whose only text is inside controls (Tab order is checked by [`keyboard/focus-order-backward`](../keyboard/focus-order-backward.md));
+- tiny or off-screen boxes (text only for screen readers, skip links), and boxes with no text, like images;
+- multi-column layout (`columns`), which keeps the DOM order column by column.
+
+A control whose own name is reordered is reported by [`at/announcement-order`](announcement-order.md) instead.
+
+### Columns built from floats row by row (F1)
+
+The W3C "Before and After" news and home pages show stories as columns, a headline over each story, but build them one row at a time: the headlines are floated left and right, then the stories under them. Every box is in order along its own row, so the check above sees nothing wrong. A sighted reader reads each column top to bottom, while a screen reader reads across: both headlines, then both stories, so each story comes after the other story's headline.
+
+Engine-at also reads every floated box with text from the DOM, groups the floats whose rows share a parent (one wrapper per row, or one container for the whole grid), and reports the group when:
+
+- a box is the heading of the text right under it in its column: it is a heading in the markup (or holds only headings), or it is short text in bold over text that isn't, or clearly larger (the same thresholds as [`at/fake-heading`](fake-heading.md)); and the text under it is plain text of at least four words, longer than the heading, with words outside links;
+- in reading order, another column's box comes between the heading and that text, and at least one of those boxes sits beside the heading on its row.
+
+A column or a story floated as one box (heading and text together, as in the correct pattern) is read in full, so it never matches. Neither does a grid of alike cards floated row by row, where no box is the heading of the one under it, nor short menu items. Boxes as wide as most of the group span the columns and are left out, and so are floats in navigation, menus, dialogs and popups. The finding is on the row when every box involved shares it, otherwise on the element holding the rows. It is always `needs-review`: whether the columns are meant to be read top to bottom is for a person to decide. This part reads the DOM in the engine's sequence checks, not with the virtual screen reader, so `"virtualScreenReader": false` leaves it on.
 
 Found by the **virtual screen reader**: engine-at loads [Guidepup's Virtual Screen Reader](https://github.com/guidepup/virtual-screen-reader) into the page (offline, nothing is fetched) and reads the page the way a screen reader's virtual cursor does. It is a model of a screen reader, not a real one, so this rule never reports a `violation`. Turn it off with `"at": { "virtualScreenReader": false }`.
 
@@ -24,15 +48,44 @@ Blind screen reader users, who hear step 3 before step 1, or a price before the 
 
 ## Tier
 
-`needs-review`: [Understanding 1.3.2 Meaningful Sequence](https://www.w3.org/WAI/WCAG22/Understanding/meaningful-sequence.html) only fails when the different order changes the meaning. Three independent product cards in any order are fine; numbered steps are not. The finding asks: "Does reading these items in this order change their meaning?"
+Most findings are `needs-review`: [Understanding 1.3.2 Meaningful Sequence](https://www.w3.org/WAI/WCAG22/Understanding/meaningful-sequence.html) only fails when the different order changes the meaning. Three independent product cards in any order are fine; numbered steps are not. The finding asks: "Does reading these items in this order change their meaning?"
+
+When every moved item is numbered (`1.`, `Step 2`, `Third`, `Finally`), the screen shows the numbers in sequence and the screen reader reads them out of sequence, the change of meaning is not in doubt, so the finding is `likely` and asks nothing. Items with no number of their own ("Then", "Next") or two items with the same number keep it a question. The virtual screen reader is a model, so the rule is never a `violation`.
 
 ## Evidence
 
-`evidence.announcement` is the spoken order; `evidence.data` has `spokenOrder`, `visualOrder` and `reorderedBy` (the CSS that moved them).
+`evidence.announcement` is the spoken order; `evidence.data` has `spokenOrder`, `visualOrder`, `reorderedBy` (the CSS that moved them, for example `float: right` or `position: absolute`) and `direction` (`ltr` or `rtl`). A `likely` finding also has `sequence`. `itemBoxes` holds each item's box (`x`, `y`, `width`, `height` in page CSS px), item for item with `spokenOrder`. When screenshots are on, `evidence.screenshot` is a crop around those boxes and `screenshotClip` says which part of the page it shows, in the same units.
+
+For columns built from floats, `reorderedBy` is `float (columns built row by row)`, `spokenOrder` is the boxes' text in DOM order, `visualOrder` is the same text column by column, `columns` is how many columns there are, and `headingsSplit` lists each heading, the text under it and what is read in between.
+
+The HTML report shows the two orders side by side: "Screen reader order" next to "On-screen order", as two numbered lists. Each item says where it sits in the other list ("shown 3rd", "read 1st", or "same place"), so you can answer the question without opening the page. Above the lists, the screenshot crop has each item's number in the screen reader order drawn at its top left corner, so following the numbers from 1 shows the reading order on the page itself. With JavaScript, the report's **Reading order** view lists every finding that has this comparison.
 
 ## How to fix
 
-Write the content in the order it should be read, and don't reorder it with CSS:
+Write the content in the order it should be read, and don't reorder it with CSS (flex or grid order, right floats, or positioning):
+
+For columns built from floats, float each column (or each story, its heading and its text together) as one element, so the DOM holds one column after the other:
+
+```html
+<!-- before: headlines floated as one row, stories as the next -->
+<div class="news">
+  <h2 class="left">Heat wave linked to hot weather</h2>
+  <h2 class="right">Man gets nine months for stealing a violin</h2>
+  <p class="left">After three years of study…</p>
+  <p class="right">The thief who took a rare violin…</p>
+</div>
+<!-- after: each story is one floated element -->
+<div class="news">
+  <article class="left">
+    <h2>Heat wave linked to hot weather</h2>
+    <p>After three years of study…</p>
+  </article>
+  <article class="right">
+    <h2>Man gets nine months for stealing a violin</h2>
+    <p>The thief who took a rare violin…</p>
+  </article>
+</div>
+```
 
 ```html
 <!-- before: written backwards, flipped back with column-reverse -->
@@ -53,3 +106,7 @@ Write the content in the order it should be read, and don't reorder it with CSS:
 
 - Barrier: [`fixtures/site/at/reading-order.html`](../../../fixtures/site/at/reading-order.html)
 - Correct pattern: [`fixtures/site/at/reading-order-ok.html`](../../../fixtures/site/at/reading-order-ok.html)
+- Barrier (floats and absolute positioning): [`fixtures/site/at/reading-order-float.html`](../../../fixtures/site/at/reading-order-float.html)
+- Correct pattern: [`fixtures/site/at/reading-order-float-ok.html`](../../../fixtures/site/at/reading-order-float-ok.html)
+- Barrier (columns built from floats row by row, F1): [`fixtures/site/at/reading-order-float-columns.html`](../../../fixtures/site/at/reading-order-float-columns.html)
+- Correct pattern: [`fixtures/site/at/reading-order-float-columns-ok.html`](../../../fixtures/site/at/reading-order-float-columns-ok.html)

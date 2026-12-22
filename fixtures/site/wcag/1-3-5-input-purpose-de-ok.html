@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kontaktformular mit autocomplete</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 12px; }
+      fieldset { max-width: 360px; margin: 0 0 12px; border: 1px solid #767676; }
+      fieldset .field { margin-bottom: 8px; }
+      input, select { font: inherit; border: 2px solid #767676; padding: 4px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Ihre Kontaktdaten</h1>
+      <!-- Correct pattern: the German labels have their autofill tokens. -->
+      <form id="details" action="#">
+        <div class="field">
+          <label for="vorname">Vorname</label>
+          <input id="vorname" name="vorname" autocomplete="given-name" />
+        </div>
+        <div class="field">
+          <label for="nachname">Nachname</label>
+          <input id="nachname" name="nachname" autocomplete="family-name" />
+        </div>
+        <div class="field">
+          <label for="email">E-Mail-Adresse</label>
+          <input id="email" name="email" type="email" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="telefon">Telefonnummer</label>
+          <input id="telefon" name="telefon" type="tel" autocomplete="tel" />
+        </div>
+        <div class="field">
+          <label for="strasse">Straße und Hausnummer</label>
+          <input id="strasse" name="strasse" autocomplete="street-address" />
+        </div>
+        <div class="field">
+          <label for="plz">PLZ</label>
+          <input id="plz" name="plz" autocomplete="postal-code" />
+        </div>
+        <div class="field">
+          <label for="ort">Ort</label>
+          <input id="ort" name="ort" autocomplete="address-level2" />
+        </div>
+        <button type="submit">Speichern</button>
+      </form>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,39 @@
+{
+  "page": "widgets/unmarked-widget-keyboard.html",
+  "title": "Trail shoe: tabs, FAQ and account menu built without ARIA",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "widgets/unmarked-widget-keyboard#1",
+      "wcag": ["2.1.1"],
+      "selector": "#account-toggle",
+      "layer": "widgets",
+      "description": "My account opens its menu of links on a mouse click, but Enter on the focused link does nothing, so keyboard users cannot reach Orders, Addresses or Sign-in settings.",
+      "ruleId": "widgets/unmarked-widget-keyboard"
+    },
+    {
+      "id": "widgets/unmarked-widget-keyboard#2",
+      "wcag": ["2.1.1"],
+      "selector": "#size-tabs",
+      "layer": "widgets",
+      "description": "The UK and US size tabs show their panels on a click, but Enter and Space on the focused tab links do nothing.",
+      "ruleId": "widgets/unmarked-widget-keyboard"
+    },
+    {
+      "id": "widgets/unmarked-widget-keyboard#3",
+      "wcag": ["2.1.1"],
+      "selector": "#faq",
+      "layer": "widgets",
+      "description": "The questions open their answers on a click, but they cannot take focus, so keyboard users cannot read the answers.",
+      "ruleId": "widgets/unmarked-widget-keyboard"
+    },
+    {
+      "id": "widgets/unmarked-widget-keyboard#4",
+      "wcag": ["4.1.2"],
+      "selector": "#faq > dt",
+      "layer": "voice",
+      "description": "The questions open their answers on a click but are exposed as terms, not buttons, with no expanded state, so screen readers announce text and voice control's \"click\" and \"show numbers\" can't reach them.",
+      "ruleId": "voice/non-actionable-match"
+    }
+  ]
+}

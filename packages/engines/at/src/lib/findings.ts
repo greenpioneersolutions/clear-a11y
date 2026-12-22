@@ -18,6 +18,8 @@ export interface FindingOptions {
   tier?: Tier;
   wcag?: string[];
   question?: string;
+  /** Overrides the rule's fix, for a remedy worked out for this element. */
+  fix?: string;
 }
 
 /** Builds a validated engine-at finding from rule metadata and what the probe saw. */
@@ -39,7 +41,7 @@ export function atFinding(
       ...(o.name ? { name: o.name } : {}),
     },
     message: o.message,
-    fix: rule.fix,
+    fix: o.fix ?? rule.fix,
     evidence: o.evidence ?? {},
     ...(o.question ? { question: o.question } : {}),
   });

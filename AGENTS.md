@@ -80,6 +80,7 @@ tools/
 docs/                         Contributor-facing docs (not the user docs site).
   ROADMAP.md
   adr/                        Architecture decision records.
+  decisions/                  Smaller decisions, one file each (YYYY-MM-DD-<slug>.md); see DECISIONS.md.
   rfcs/                       Proposals for large changes.
   slices/                     Build-plan slices (S00...).
 .github/                      Workflows, issue/PR templates, CODEOWNERS.
@@ -166,7 +167,7 @@ Docs are part of the change, not a follow-up.
 
 - **User docs** live in `apps/docs`: getting started, CLI, repo scanning, MCP/agent usage, desktop, providers, rules reference (one page per rule: what it catches, WCAG SC, tier, how to fix, examples), how coverage is measured, benchmark results.
 - **Contributor docs** live in `CONTRIBUTING.md` and `docs/`: architecture overview, how to add a rule, how to add an engine, fixtures and benchmark guide, release process.
-- **Decisions** that change architecture, the Finding schema, provider policy or public APIs get an ADR in `docs/adr/`. Large new capabilities start as an RFC in `docs/rfcs/`.
+- **Decisions** that change architecture, the Finding schema, provider policy or public APIs get an ADR in `docs/adr/`. Smaller decisions get a new file in `docs/decisions/` (one file per decision; see `docs/DECISIONS.md`). Large new capabilities start as an RFC in `docs/rfcs/`.
 - Rule docs and the CLI reference are generated from source where possible so they can't drift.
 - Write plainly. Assume the reader is a web developer who is new to accessibility.
 
@@ -197,7 +198,8 @@ AGENTS.md / CLAUDE.md  Agent instructions.
 1. Open or pick an issue. For new rules or engines, the proposal is agreed on the issue first; large changes go through an RFC.
 2. Fork, branch, and use the generators (`nx g @clear-a11y/workspace-plugin:rule ...`).
 3. Open a PR with the template filled in. Commits are signed off (DCO: `git commit -s`). No CLA.
-4. CI must be green, including the benchmark. One maintainer approval to merge; two for Finding schema, provider policy or security-sensitive changes.
+4. CI must be green, including the benchmark. One maintainer approval to merge; two for Finding schema, provider policy or security-sensitive changes. PRs are squash-merged, so the PR title must be a conventional commit (checked by `pr-title.yml`); it becomes the changelog line.
+5. Avoid merge conflicts (details in `CONTRIBUTING.md`, "Avoiding merge conflicts"): never edit `CHANGELOG.md`; feature PRs never commit `bench-results/` or the README BENCH block (a dedicated refresh PR does, from CI's bench artifact); record decisions as new files in `docs/decisions/YYYY-MM-DD-<slug>.md`, never in a shared log; take the next ADR number and renumber if it collides at merge time; regenerate generated files (lockfile, project references, generated docs) instead of hand-merging them.
 
 Note: the one-time autonomous bootstrap described in `BUILD-ALL.md` commits directly to `main`. After that bootstrap reaches v0.1, every change goes through the PR flow above.
 
@@ -221,6 +223,7 @@ pnpm nx run bench:run -- --suite=external           # external baseline (GDS, W3
 pnpm nx run bench:run -- --filter=native            # native layer from recordings, no device needed
 pnpm nx run docs:dev                                # docs site dev server (generates pages first)
 pnpm nx run docs:build                              # docs site -> apps/docs/dist (fails on rule/CLI/config doc drift)
+pnpm nx run docs:readme-bench                       # README BENCH block from bench-results/ (benchmark refresh PRs only; -- --check)
 pnpm nx run docs:test-integration                   # scan the built docs site with Clear A11Y + link check
 pnpm nx g @clear-a11y/workspace-plugin:engine <name>
 pnpm nx g @clear-a11y/workspace-plugin:rule --engine=<engine> --name=<rule> --wcag=<sc>

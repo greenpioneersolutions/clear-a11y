@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: checkout radio groups that report the checked option</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      [role='radio'] { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0; cursor: pointer; }
+      [role='radio']::before { content: ''; width: 16px; height: 16px; border: 2px solid #1a1a1a; border-radius: 50%; }
+      /* The dot is drawn from aria-checked, so the look and the state can't disagree. */
+      [role='radio'][aria-checked='true']::before { background: radial-gradient(#1a5fb4 45%, #fff 50%); }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Checkout</h1>
+      <!-- Correct pattern: ARIA Authoring Practices radio group. One Tab stop per group (the
+           checked radio), the arrow keys move focus and check, Space checks, and aria-checked
+           and tabindex move with the dot. -->
+      <p id="delivery-label">Delivery</p>
+      <div id="delivery" role="radiogroup" aria-labelledby="delivery-label">
+        <div id="delivery-standard" role="radio" aria-checked="true" tabindex="0">Standard, free</div>
+        <div id="delivery-express" role="radio" aria-checked="false" tabindex="-1">Express, £4.99</div>
+        <div id="delivery-collect" role="radio" aria-checked="false" tabindex="-1">Collect in store</div>
+      </div>
+      <p id="gift-label">Gift wrap</p>
+      <div id="gift" role="radiogroup" aria-labelledby="gift-label">
+        <div id="gift-none" role="radio" aria-checked="true" tabindex="0">No gift wrap</div>
+        <div id="gift-paper" role="radio" aria-checked="false" tabindex="-1">Paper, £2</div>
+        <div id="gift-box" role="radio" aria-checked="false" tabindex="-1">Gift box, £5</div>
+      </div>
+    </main>
+    <script>
+      function radioGroup(group, check) {
+        const radios = [...group.querySelectorAll('[role=radio]')];
+        radios.forEach((radio, i) => {
+          radio.addEventListener('click', () => check(radios, radio));
+          radio.addEventListener('keydown', (event) => {
+            const next = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1 }[event.key];
+            if (next !== undefined) check(radios, radios[(next + radios.length) % radios.length]);
+            else if (event.key === ' ') check(radios, radio);
+            else return;
+            event.preventDefault();
+          });
+        });
+      }
+      function check(radios, radio) {
+        for (const r of radios) {
+          r.setAttribute('aria-checked', String(r === radio));
+          r.tabIndex = r === radio ? 0 : -1;
+        }
+        radio.focus();
+      }
+      radioGroup(document.getElementById('delivery'), check);
+      radioGroup(document.getElementById('gift'), check);
+    </script>
+  </body>
+</html>

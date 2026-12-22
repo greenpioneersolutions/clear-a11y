@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Newsletter sign-up: the fields in row order</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      table.layout { table-layout: fixed; width: 100%; max-width: 640px; border-collapse: collapse; }
+      table.layout td { vertical-align: top; padding: 0 8px 0 0; }
+      .row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 48px; }
+      .choices { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+      .choices label { display: inline-flex; align-items: center; gap: 4px; }
+      input[type='text'], input[type='email'] { width: 12rem; max-width: 100%; box-sizing: border-box; font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Newsletter sign-up</h1>
+      <p>Get the parks newsletter once a month.</p>
+      <!-- Correct pattern (the W3C "Before and After" survey's "after" page): the same form, drawn
+           the same way, but each row of the form is a row of the table. Tab goes Title, Name, Email,
+           Confirm email, the order the form reads in. -->
+      <form action="#">
+        <table class="layout" role="presentation">
+          <tr>
+            <td>
+              <div class="row">
+                <span id="title-label">Title:</span>
+                <div class="choices" role="radiogroup" aria-labelledby="title-label">
+                  <label><input type="radio" name="title" id="title-mr" value="mr" /> Mr</label>
+                  <label><input type="radio" name="title" id="title-ms" value="ms" /> Ms</label>
+                </div>
+              </div>
+            </td>
+            <td>
+              <div class="row">
+                <label for="name">Name:</label>
+                <input type="text" id="name" name="name" autocomplete="name" />
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <div class="row">
+                <label for="email">Email:</label>
+                <input type="email" id="email" name="email" autocomplete="email" />
+              </div>
+            </td>
+            <td>
+              <div class="row">
+                <label for="confirm-email">Confirm email:</label>
+                <input type="email" id="confirm-email" name="confirm-email" autocomplete="email" />
+              </div>
+            </td>
+          </tr>
+        </table>
+        <p><button type="submit">Sign up</button></p>
+      </form>
+    </main>
+  </body>
+</html>

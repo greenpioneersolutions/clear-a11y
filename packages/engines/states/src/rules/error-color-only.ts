@@ -1,4 +1,7 @@
-import type { RuleMeta } from '@clear-a11y/core';
+import { colorFamily, type ColorFamily, type RuleMeta } from '@clear-a11y/core';
+
+// The colour helpers live in core (engine-at needs them too); re-exported for this engine's users.
+export { colorFamily, parseColor, type ColorFamily } from '@clear-a11y/core';
 
 export const errorColorOnlyRule: RuleMeta = {
   id: 'states/error-color-only',
@@ -7,8 +10,8 @@ export const errorColorOnlyRule: RuleMeta = {
   tier: 'likely',
   title: 'Form error shown by colour alone',
   description:
-    'A form field in error is marked only by turning red (its border, background, outline, shadow or text colour). Some text on the page may say that something is wrong, but no text, icon or linked message says which field. People who cannot tell red from other colours, and screen reader users, cannot find the field that needs fixing.',
-  fix: 'Identify every field in error in text: a message next to the field that says what is wrong, linked with aria-describedby (and aria-invalid="true" on the field), and an error summary at the top that names and links each field. Keep the red as an extra cue.',
+    'A form field in error is marked only by turning red, orange or amber (its border, background, outline, shadow or text colour). Some text on the page may say that something is wrong, but no text, icon or linked message says which field. People who cannot tell these colours from others, and screen reader users, cannot find the field that needs fixing.',
+  fix: 'Identify every field in error in text: a message next to the field that says what is wrong, linked with aria-describedby (and aria-invalid="true" on the field), and an error summary at the top that names and links each field. Keep the colour as an extra cue.',
 };
 
 /** Computed styles of a form control, as `getComputedStyle` returns them. */
@@ -37,77 +40,6 @@ export interface FieldLook {
 }
 
 export type ErrorChannel = 'border' | 'outline' | 'background' | 'shadow' | 'text';
-
-const NUM = '[-+]?[\\d.]+(?:e[-+]?\\d+)?%?';
-const RGB_RE = new RegExp(
-  `rgba?\\(\\s*(${NUM})[,\\s]+(${NUM})[,\\s]+(${NUM})(?:\\s*[,/]\\s*(${NUM}))?\\s*\\)`,
-  'i',
-);
-const FN_RE = new RegExp(
-  `(oklch|oklab|color)\\(\\s*(?:srgb\\s+)?(${NUM})\\s+(${NUM})\\s+(${NUM})(?:\\s*/\\s*(${NUM}))?\\s*\\)`,
-  'i',
-);
-
-const num = (v: string, percentOf = 1): number =>
-  v.endsWith('%') ? (parseFloat(v) / 100) * percentOf : Number(v);
-
-/** OKLab to sRGB 0..255 (Björn Ottosson's matrices), clamped to the sRGB gamut. */
-function oklabToRgb(L: number, a: number, b: number): [number, number, number] {
-  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
-  const lin = [
-    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
-  ];
-  return lin.map((v) => {
-    const c = Math.min(1, Math.max(0, v));
-    return 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
-  }) as [number, number, number];
-}
-
-/**
- * Parses a computed colour into channels 0..255 and alpha 0..1. Chrome keeps the author's colour
- * space in computed styles, so besides `rgb()`/`rgba()` this reads `oklch()`, `oklab()` and
- * `color(srgb ...)` (Tailwind v4 and `color-mix()` produce those).
- */
-export function parseColor(
-  color: string,
-): { r: number; g: number; b: number; a: number } | undefined {
-  const rgb = RGB_RE.exec(color);
-  if (rgb) {
-    return {
-      r: num(rgb[1]!, 255),
-      g: num(rgb[2]!, 255),
-      b: num(rgb[3]!, 255),
-      a: rgb[4] === undefined ? 1 : num(rgb[4]),
-    };
-  }
-  const fn = FN_RE.exec(color);
-  if (!fn) return undefined;
-  const kind = fn[1]!.toLowerCase();
-  const [x, y, z] = [fn[2]!, fn[3]!, fn[4]!];
-  const a = fn[5] === undefined ? 1 : num(fn[5]);
-  if (kind === 'color') {
-    if (!/color\(\s*srgb\s/i.test(color)) return undefined;
-    return { r: num(x) * 255, g: num(y) * 255, b: num(z) * 255, a };
-  }
-  const L = num(x);
-  let A: number;
-  let B: number;
-  if (kind === 'oklch') {
-    const C = num(y, 0.4);
-    const h = (parseFloat(z) * Math.PI) / 180;
-    A = C * Math.cos(h);
-    B = C * Math.sin(h);
-  } else {
-    A = num(y, 0.4);
-    B = num(z, 0.4);
-  }
-  const [r, g, b] = oklabToRgb(L, A, B);
-  return { r, g, b, a };
-}
 
 const STOPWORDS = new Set([
   'your',
@@ -158,20 +90,17 @@ export function namesField(name: string, text: string): boolean {
 }
 
 /**
- * True for the colours sites use to mark errors: a visible red (hue from 20° on the pink side to
- * 15° on the orange side of pure red, and clearly more red than green or blue, so not a warm grey).
- * Pale pinks count, because error backgrounds use them; orange, purple and greys don't.
+ * True for the colours sites use to mark errors: a red (pale pinks included) or a saturated
+ * orange or amber. See `colorFamily`.
  */
 export function isErrorColor(color: string): boolean {
-  const c = parseColor(color);
-  if (!c || c.a < 0.3) return false;
-  const max = Math.max(c.r, c.g, c.b);
-  const min = Math.min(c.r, c.g, c.b);
-  if (max !== c.r || max === min) return false;
-  if (c.r - Math.max(c.g, c.b) < 16) return false;
-  let hue = (60 * (c.g - c.b)) / (max - min);
-  if (hue < 0) hue += 360;
-  return hue <= 15 || hue >= 340;
+  const family = colorFamily(color);
+  return family === 'red' || family === 'amber';
+}
+
+/** True for the colours sites use to mark a valid answer: a green. See `colorFamily`. */
+export function isSuccessColor(color: string): boolean {
+  return colorFamily(color) === 'green';
 }
 
 const px = (v: string): number => {
@@ -225,10 +154,26 @@ export function toLook(raw: RawLook): FieldLook {
   };
 }
 
-/** The channels that show an error colour in `error` but not in `valid`, in a fixed order. */
-export function errorColorChannels(valid: FieldLook, error: FieldLook): ErrorChannel[] {
-  const red = (colors: readonly (string | null)[]) =>
-    colors.some((c) => c !== null && isErrorColor(c));
+/** What a field's new look is checked for: an error colour or a success colour. */
+export type ColorKind = 'error' | 'success';
+
+const KIND_TEST: Record<ColorKind, (color: string) => boolean> = {
+  error: isErrorColor,
+  success: isSuccessColor,
+};
+
+/**
+ * The channels that show a colour of `kind` in `after` but not in `before`, in a fixed order.
+ * Comparing with the field's own valid look is what keeps a brand colour out: a form whose fields
+ * are always orange has no channel that turned orange.
+ */
+export function stateColorChannels(
+  before: FieldLook,
+  after: FieldLook,
+  kind: ColorKind,
+): ErrorChannel[] {
+  const test = KIND_TEST[kind];
+  const has = (colors: readonly (string | null)[]) => colors.some((c) => c !== null && test(c));
   const pairs: [ErrorChannel, (l: FieldLook) => (string | null)[]][] = [
     ['border', (l) => l.borderColors],
     ['outline', (l) => [l.outlineColor]],
@@ -236,14 +181,43 @@ export function errorColorChannels(valid: FieldLook, error: FieldLook): ErrorCha
     ['shadow', (l) => l.shadowColors],
     ['text', (l) => [l.color]],
   ];
-  return pairs.filter(([, get]) => red(get(error)) && !red(get(valid))).map(([ch]) => ch);
+  return pairs.filter(([, get]) => has(get(after)) && !has(get(before))).map(([ch]) => ch);
 }
 
-/** What the engine saw for one field in its error state, compared with its valid look. */
+/** The channels that show an error colour in `error` but not in `valid`, in a fixed order. */
+export function errorColorChannels(valid: FieldLook, error: FieldLook): ErrorChannel[] {
+  return stateColorChannels(valid, error, 'error');
+}
+
+/** The family of the first colour of `kind` in the channels that changed (for the message). */
+export function channelFamily(
+  look: FieldLook,
+  channels: readonly ErrorChannel[],
+  kind: ColorKind,
+): ColorFamily {
+  const colors: Record<ErrorChannel, (string | null)[]> = {
+    border: look.borderColors,
+    outline: [look.outlineColor],
+    background: [look.backgroundColor],
+    shadow: look.shadowColors,
+    text: [look.color],
+  };
+  for (const ch of channels) {
+    for (const c of colors[ch]) {
+      if (c !== null && KIND_TEST[kind](c)) return colorFamily(c)!;
+    }
+  }
+  return kind === 'error' ? 'red' : 'green';
+}
+
+/**
+ * What the engine saw for one field in its new state, compared with its earlier look. For
+ * states/valid-color-only, `error` is the look after submitting, whatever it shows.
+ */
 export interface ErrorColorOnlyInput {
   /** The field's valid look: before submitting, or a field of the same kind with no error colour. */
   valid: FieldLook;
-  /** The field's look in the error state. */
+  /** The field's look in the new state (after submitting, or as the page loads with errors). */
   error: FieldLook;
   /** The field has focus (focus styles change colours too). */
   focused: boolean;
@@ -259,17 +233,19 @@ export interface ErrorColorOnlyInput {
 }
 
 /**
- * Pure check for states/error-color-only. Reports (with the channels that turned red) when the
- * field's error look differs from its valid look only by an error colour, and nothing that isn't
- * colour identifies the field: no text next to it or naming it, no icon, no thicker edge, and not
- * aria-invalid with a linked visible message. `likely`: red is a strong but not certain sign of an
- * error, and the engine can't read what an icon or a nearby text means.
+ * Pure check shared by states/error-color-only (`kind` "error") and states/valid-color-only
+ * (`kind` "success"). Reports the channels that turned to a colour of that kind, and the colour
+ * family, when the field's new look differs from its earlier look only by that colour, and nothing
+ * that isn't colour identifies the field: no text next to it or naming it, no icon, no thicker edge.
+ * For errors, `aria-invalid` with a linked visible message also identifies it. For success, a field
+ * that also took an error colour, or is `aria-invalid`, isn't reported (its state is mixed).
  */
-export function detectErrorColorOnly(
+export function detectColorOnly(
   input: ErrorColorOnlyInput,
-): { channels: ErrorChannel[] } | undefined {
+  kind: ColorKind,
+): { channels: ErrorChannel[]; family: ColorFamily } | undefined {
   if (input.focused) return undefined;
-  const channels = errorColorChannels(input.valid, input.error);
+  const channels = stateColorChannels(input.valid, input.error, kind);
   if (channels.length === 0) return undefined;
   if (input.error.edgeWidth >= input.valid.edgeWidth + 1) return undefined; // a shape cue
   if (
@@ -278,8 +254,26 @@ export function detectErrorColorOnly(
   )
     return undefined; // an icon drawn inside the field
   if (input.icon || input.nearbyText || input.namedElsewhere) return undefined;
-  if (input.ariaInvalid === 'true' && input.linkedMessage) return undefined;
-  return { channels };
+  if (kind === 'error' && input.ariaInvalid === 'true' && input.linkedMessage) return undefined;
+  if (kind === 'success') {
+    if (input.ariaInvalid === 'true') return undefined;
+    if (stateColorChannels(input.valid, input.error, 'error').length > 0) return undefined;
+  }
+  return { channels, family: channelFamily(input.error, channels, kind) };
+}
+
+/**
+ * Pure check for states/error-color-only. Reports (with the channels that took an error colour
+ * and its family) when the field's error look differs from its valid look only by a red, orange or
+ * amber, and nothing that isn't colour identifies the field: no text next to it or naming it, no
+ * icon, no thicker edge, and not aria-invalid with a linked visible message. `likely`: an error
+ * colour is a strong but not certain sign of an error, and the engine can't read what an icon or a
+ * nearby text means.
+ */
+export function detectErrorColorOnly(
+  input: ErrorColorOnlyInput,
+): { channels: ErrorChannel[]; family: ColorFamily } | undefined {
+  return detectColorOnly(input, 'error');
 }
 
 /** A form control on a page that may load with its errors already shown. */
@@ -310,7 +304,8 @@ export interface RenderedCandidate {
 /**
  * Picks the fields of a page that loads in an error state: in each group, fields that show an
  * error colour are compared with the most common look among the fields that don't. A group where
- * every field is red (or the only field) has no valid look to compare with, so it is skipped.
+ * every field shows an error colour (or the only field) has no valid look to compare with, so it is
+ * skipped.
  */
 export function pickRenderedErrors(fields: readonly RenderedField[]): RenderedCandidate[] {
   const NEUTRAL = toLook({

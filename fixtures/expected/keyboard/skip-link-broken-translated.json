@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/skip-link-broken-translated.html",
+  "title": "Laden: der Link zum Inhalt führt ins Leere",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/skip-link-broken-translated#1",
+      "wcag": ["2.4.1"],
+      "selector": "#skip-link",
+      "layer": "keyboard",
+      "description": "The German skip link Zum Inhalt springen targets #hauptinhalt, which does not exist, so keyboard users still have to Tab through the navigation.",
+      "ruleId": "keyboard/skip-link-broken"
+    }
+  ]
+}

@@ -4,7 +4,7 @@ import {
   type Page,
   type StaticServer,
 } from '@clear-a11y/browser';
-import type { Finding } from '@clear-a11y/core';
+import { createFinding, summarize, type Finding } from '@clear-a11y/core';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,15 +14,21 @@ import { startFixtureServer } from '@clear-a11y/test-utils';
 import {
   addManualFinding,
   applyVerdict,
+  captureLoggedEvidence,
+  carryVerdicts,
   createManualFinding,
   createSession,
+  markSamplePage,
+  parseSampleFile,
   recordRun,
   writeSessionOutputs,
   OVERLAY_GLOBAL,
   OVERLAY_TAG,
   overlayConfig,
   reviewOverlay,
+  type LoggedEvidence,
   type OverlayItem,
+  type OverlayPageStop,
 } from '../src/index.js';
 
 /** An item with a focus path through the elements of `blank.html`. */
@@ -46,13 +52,283 @@ const ITEM: OverlayItem = {
   ],
 };
 
-async function showOverlay(page: Page, view: 'item' | 'manual') {
+/** The same item as the representative of a repeated problem, after an earlier group verdict. */
+const GROUP_ITEM: OverlayItem = {
+  ...ITEM,
+  notice: 'Agreed for 22 other instances of this problem.',
+  group: {
+    instances: 23,
+    pages: 9,
+    role: 'representative',
+    modes: ['all', 'spot-check', 'one-by-one'],
+    mode: 'spot-check',
+  },
+};
+
+/** An item whose earlier verdict was carried forward, and one asked again (#178), in one view. */
+const CARRIED_ITEM: OverlayItem = {
+  ...ITEM,
+  notice:
+    '12 verdicts were carried from an earlier review because nothing they depend on has changed, so they are not asked again. Go back with Previous to see or change them.',
+  verdict: {
+    verdict: 'confirmed',
+    carried:
+      'Agreed, carried from the review by Sam on 2026-12-04 (session 20261204-101500-1a2b3c4d): nothing it depends on has changed.',
+  },
+  earlier:
+    'Earlier verdict by Sam on 2026-12-04: Agreed. Asked again because the HTML and the measured values changed.',
+  reopen: 'verdict',
+};
+
+/** The representative of a group whose answer was carried from an earlier review (#177). */
+const CARRIED_GROUP_ITEM: OverlayItem = {
+  ...GROUP_ITEM,
+  verdict: {
+    verdict: 'confirmed',
+    carried:
+      'Agreed, carried from the review by Sam on 2026-12-04 (session 20261204-101500-1a2b3c4d): nothing it depends on has changed.',
+  },
+  reopen: 'group',
+};
+
+/** The item without its focus path, for the views below. */
+const { focusPath: _path, ...NO_PATH } = ITEM;
+
+/** A 2.4.2 question with the site's page-title table (#203 item 5). */
+const TITLES_ITEM: OverlayItem = {
+  ...NO_PATH,
+  criteria: '2.4.2 Page Titled (A)',
+  rule: 'at/page-title-duplicate',
+  message:
+    '3 different pages have the same title, "Help": /help/delivery, /help/returns, /help/contact.',
+  question: '3 pages are all titled "Help". Does that title say what each of them is?',
+  selector: 'title',
+  titles: {
+    question: 'Does each title say what its page is about, and can you tell the pages apart?',
+    rows: [
+      {
+        url: 'http://127.0.0.1:4173/',
+        page: '/',
+        state: 'default',
+        title: 'Northwind Gardens',
+        heading: 'Welcome to Northwind Gardens',
+        sharedWith: 0,
+        current: false,
+        source: 'scan',
+      },
+      {
+        url: 'http://127.0.0.1:4173/help/delivery',
+        page: '/help/delivery',
+        state: 'default',
+        title: 'Help',
+        heading: 'Delivery',
+        sharedWith: 2,
+        current: true,
+        source: 'review',
+      },
+      {
+        url: 'http://127.0.0.1:4173/help/delivery',
+        page: '/help/delivery',
+        state: 'dialog:open#map',
+        title: 'Help',
+        sharedWith: 2,
+        current: false,
+        source: 'review',
+      },
+      {
+        url: 'http://127.0.0.1:4173/help/returns?ref=footer-navigation-link',
+        page: '/help/returns?ref=footer-navigation-link',
+        state: 'default',
+        title: 'Help',
+        sharedWith: 2,
+        current: false,
+        source: 'scan',
+      },
+      {
+        url: 'http://127.0.0.1:4173/untitled',
+        page: '/untitled',
+        state: 'default',
+        title: '',
+        sharedWith: 0,
+        current: false,
+        source: 'scan',
+      },
+    ],
+    more: 12,
+  },
+};
+
+/** The heading outline question (#202 item 4), with notes and the start of each section. */
+const OUTLINE_ITEM: OverlayItem = {
+  ...NO_PATH,
+  criteria: '1.3.1 Info and Relationships (A), 2.4.6 Headings and Labels (AA)',
+  rule: 'at/heading-outline',
+  message: "Heading navigation reveals 3 problems in this page's outline.",
+  question:
+    'Read the outline in the evidence, with the start of each section. Does each heading say what its section is about, with a level that matches how the sections nest?',
+  outline: {
+    sections: [
+      { level: 1, heading: 'Garden centre', notes: [] },
+      {
+        level: 2,
+        heading: 'Section 1',
+        lead: 'We sell plants, seeds and tools for every season.',
+        notes: ['Gives a number, not a topic'],
+      },
+      {
+        level: 4,
+        heading: 'Opening hours',
+        lead: 'Open daily from 9 to 5.',
+        notes: ['Skips from h2 to h4'],
+      },
+      { level: 3, heading: 'Details', notes: ['Same heading more than once in this section'] },
+    ],
+    more: 0,
+  },
+};
+
+/** A label question (#202 item 4) with the labels of the form. */
+const LABELS_ITEM: OverlayItem = {
+  ...NO_PATH,
+  criteria: '2.4.6 Headings and Labels (AA)',
+  rule: 'at/label-duplicate',
+  message: 'Two fields in this form are both labelled "Street".',
+  question: 'Can someone tell these fields apart by their labels?',
+  labels: {
+    scope: 'form',
+    fields: [
+      { label: 'Street', kind: 'text', group: 'Billing address', flagged: true },
+      { label: 'Street', kind: 'text', flagged: true },
+      { label: '', kind: 'email', flagged: false },
+      { label: 'Country', kind: 'menu', flagged: false },
+    ],
+    more: 3,
+  },
+};
+
+/**
+ * A reading-order question with the screen reader block (#182 item 3): every part at once, the
+ * spoken lines, the order read and shown, landmarks, a real screen reader's confirmation and the
+ * accessibility tree, with more entries than shown.
+ */
+const SPEECH_ITEM: OverlayItem = {
+  ...NO_PATH,
+  criteria: '1.3.2 Meaningful Sequence (A)',
+  rule: 'at/reading-order',
+  message:
+    'A screen reader reads these items as "Pay", "Ship", "Review", but the page shows them as "Review", "Ship", "Pay".',
+  question: 'Does reading these items in the order "Pay", "Ship", "Review" change their meaning?',
+  screenReader: {
+    source: 'virtual',
+    note: "From Clear A11Y's virtual screen reader during the scan: an offline model of how a screen reader reads the page, not a specific screen reader. Real screen readers word things differently.",
+    speech: { items: ['list, 3 items', 'Pay', 'Ship', 'Review', 'end of list'], more: 2 },
+    order: {
+      read: { items: ['Pay', 'Ship', 'Review'], more: 0 },
+      shown: { items: ['Review', 'Ship', 'Pay'], more: 1 },
+    },
+    landmarks: { items: ['banner', 'navigation, Main', 'main', 'contentinfo'], more: 0 },
+    confirmedBy: 'VoiceOver',
+    confirmed:
+      'VoiceOver said the same words in the same order when the scan ran with the real screen reader check turned on.',
+    axTree:
+      '- list:\n  - listitem: Pay\n  - listitem: Ship\n  - listitem: Review with a long name that has to wrap inside the narrow review panel without scrolling',
+  },
+};
+
+/**
+ * A reading-order question with its numbers drawn over the page (#199 item 6): one box on the
+ * paragraph and one on the heading of `blank.html`, read paragraph first.
+ */
+const ORDER_ITEM: OverlayItem = {
+  ...SPEECH_ITEM,
+  readingOrder: {
+    boxes: [
+      { n: 1, x: 8, y: 80, width: 280, height: 24 },
+      { n: 2, x: 8, y: 21, width: 200, height: 37 },
+    ],
+    text: '2 items are numbered on the page in the order a screen reader reads them, at the places the scan saw them.',
+  },
+};
+
+/**
+ * A page stop of a WCAG-EM sample walk (#183 item 4), with an earlier mark, a page that did not
+ * load, and the sample list open, with more pages than shown.
+ */
+const PAGE_STOP: OverlayPageStop = {
+  url: 'http://127.0.0.1:4173/products/garden-fork-with-a-long-name-that-has-to-wrap?colour=green',
+  page: '/products/garden-fork-with-a-long-name-that-has-to-wrap?colour=green',
+  position: 7,
+  total: 12,
+  pending: 5,
+  n: 3,
+  of: 8,
+  why: 'In the sample as the example of its template and a random pick.',
+  template: 'Template t2: 40 pages found with this layout.',
+  found: 'You decided 3 of its 4 findings. You logged 1 issue here.',
+  review: { status: 'skipped', note: 'Come back after the cart.' },
+  stateNote: 'The page did not load (timeout).',
+  notice: 'Agreed for 2 other instances of this problem.',
+  sample: {
+    rows: [
+      { page: '/', template: 't1', status: 'Reviewed', current: false },
+      { page: '/contact-us', template: 't3', status: 'Not reviewed (moved on)', current: false },
+      {
+        page: '/products/garden-fork-with-a-long-name-that-has-to-wrap?colour=green',
+        template: 't2',
+        status: 'Not reviewed yet',
+        current: true,
+      },
+    ],
+    more: 5,
+  },
+};
+
+type View =
+  | 'item'
+  | 'manual'
+  | 'group'
+  | 'carried'
+  | 'carried-group'
+  | 'titles'
+  | 'outline'
+  | 'labels'
+  | 'speech'
+  | 'order'
+  | 'page';
+
+const ITEMS: Record<Exclude<View, 'page'>, OverlayItem> = {
+  item: ITEM,
+  manual: ITEM,
+  group: GROUP_ITEM,
+  carried: CARRIED_ITEM,
+  'carried-group': CARRIED_GROUP_ITEM,
+  titles: TITLES_ITEM,
+  outline: OUTLINE_ITEM,
+  labels: LABELS_ITEM,
+  speech: SPEECH_ITEM,
+  order: ORDER_ITEM,
+};
+
+async function showOverlay(page: Page, view: View) {
   await page.evaluate(reviewOverlay, overlayConfig('dogfood-token'));
-  await page.evaluate(
-    ([g, item]) =>
-      (window as unknown as Record<string, { show(i: unknown): void }>)[g as string]?.show(item),
-    [OVERLAY_GLOBAL, ITEM] as const,
-  );
+  if (view === 'page') {
+    await page.evaluate(
+      ([g, stop]) =>
+        (window as unknown as Record<string, { showPage(s: unknown): void }>)[
+          g as string
+        ]?.showPage(stop),
+      [OVERLAY_GLOBAL, PAGE_STOP] as const,
+    );
+    // The sample list open, as a tester would open it.
+    await page.locator(`${OVERLAY_TAG} .sample-sum`).click();
+    await page.locator(`${OVERLAY_TAG} .sample-rows`).waitFor({ state: 'visible' });
+  } else {
+    await page.evaluate(
+      ([g, item]) =>
+        (window as unknown as Record<string, { show(i: unknown): void }>)[g as string]?.show(item),
+      [OVERLAY_GLOBAL, ITEMS[view]] as const,
+    );
+  }
   if (view === 'manual') {
     // A real (trusted) click, like a tester's.
     await page.locator(OVERLAY_TAG).getByRole('button', { name: 'New issue' }).click();
@@ -72,7 +348,11 @@ const isOverlay = (f: Finding) => f.target.selector.includes(OVERLAY_TAG);
  *
  * 1. The overlay itself passes Clear A11Y with zero findings of any tier: every engine scans
  *    `blank.html` (a page that has no findings of its own) with the overlay showing, in the item
- *    view with a focus path and in the new-issue form.
+ *    view with a focus path, in the new-issue form, and for a repeated problem (group count,
+ *    the "apply your verdict to" radio group and the notice about the last group verdict), and
+ *    with a verdict carried from an earlier review and an earlier verdict asked again, and with
+ *    the context shown next to title and heading questions: the page-title table (#203), the
+ *    heading outline and the form's labels (#202), and the screen reader block (#182).
  * 2. The overlay doesn't change the results being judged: on real fixture pages, the page's own
  *    findings with the overlay showing equal the findings without it.
  *
@@ -97,7 +377,7 @@ describe('review overlay dogfood (integration)', () => {
     await fixtures?.close();
   });
 
-  async function scanWith(url: string, view?: 'item' | 'manual'): Promise<Finding[]> {
+  async function scanWith(url: string, view?: View): Promise<Finding[]> {
     let prepared = 0;
     const scanner = await createScanner({
       session: browser,
@@ -124,12 +404,76 @@ describe('review overlay dogfood (integration)', () => {
     expect(describeAll(await scanWith(fixtures.url('blank.html')))).toEqual([]);
   }, 240_000);
 
-  for (const view of ['item', 'manual'] as const) {
+  for (const view of [
+    'item',
+    'manual',
+    'group',
+    'carried',
+    'carried-group',
+    'titles',
+    'outline',
+    'labels',
+    'speech',
+    'order',
+    'page',
+  ] as const) {
     it(`the overlay passes every engine with zero findings (${view} view)`, async () => {
       const findings = await scanWith(fixtures.url('blank.html'), view);
       expect(describeAll(findings)).toEqual([]);
     }, 240_000);
   }
+
+  it('draws the reading order over the page, follows scrolling, and hides it with the toggle', async () => {
+    const opened = await browser.newPage({ name: 'desktop', width: 1280, height: 800 });
+    try {
+      const page = opened.page;
+      await page.goto(fixtures.url('blank.html'));
+      await page.evaluate(() => {
+        document.body.style.minHeight = '3000px';
+      });
+      await page.evaluate(reviewOverlay, overlayConfig('dogfood-token'));
+      await page.evaluate(
+        ([g, item]) =>
+          (window as unknown as Record<string, { show(i: unknown): void }>)[g as string]?.show(
+            item,
+          ),
+        [OVERLAY_GLOBAL, ORDER_ITEM] as const,
+      );
+      const badges = page.locator(`${OVERLAY_TAG} .order-layer .stop.order`);
+      await expect.poll(() => badges.count()).toBe(2);
+      expect(await page.locator(`${OVERLAY_TAG} .order-layer`).getAttribute('aria-hidden')).toBe(
+        'true',
+      );
+      const topOf = async (n: string) =>
+        page
+          .locator(`${OVERLAY_TAG} .order-layer .stop.order[data-n="${n}"]`)
+          .evaluate((el) => (el as HTMLElement).getBoundingClientRect().top);
+      // Number 1 sits on the paragraph's box, at its top left corner.
+      expect(await topOf('1')).toBeCloseTo(80, 0);
+      await page.evaluate(() => window.scrollTo(0, 50));
+      await expect.poll(() => topOf('1')).toBeCloseTo(30, 0);
+      // The tester turns the numbers off, and on again.
+      const toggle = page
+        .locator(OVERLAY_TAG)
+        .getByRole('checkbox', { name: 'Show the reading order numbers on the page' });
+      expect(await toggle.isChecked()).toBe(true);
+      await toggle.click();
+      await expect.poll(() => badges.count()).toBe(0);
+      await toggle.click();
+      await expect.poll(() => badges.count()).toBe(2);
+      // Another finding without the reading order draws none.
+      await page.evaluate(
+        ([g, item]) =>
+          (window as unknown as Record<string, { show(i: unknown): void }>)[g as string]?.show(
+            item,
+          ),
+        [OVERLAY_GLOBAL, NO_PATH] as const,
+      );
+      await expect.poll(() => badges.count()).toBe(0);
+    } finally {
+      await opened.close();
+    }
+  }, 60_000);
 
   for (const path of ['keyboard/ok.html', 'keyboard/skip-link-missing.html']) {
     it(`leaves the page's own findings unchanged (${path})`, async () => {
@@ -143,9 +487,84 @@ describe('review overlay dogfood (integration)', () => {
 
   it('writes an audit report that passes a full Clear A11Y scan', async () => {
     const pages = ['keyboard/skip-link-missing.html', 'keyboard/focus-order-backward.html'];
-    const result = await scan({ targets: pages.map((p) => fixtures.url(p)), session: browser });
-    let session = createSession({ result, reportPath: 'report.json', tester: 'Demo Tester' });
-    const [first, second, third] = session.findings;
+    const scanned = await scan({ targets: pages.map((p) => fixtures.url(p)), session: browser });
+    // A virtual screen reader question with every part of the screen reader block (#182 item 3).
+    const spoken = createFinding({
+      ruleId: 'at/reading-order',
+      wcag: ['1.3.2'],
+      tier: 'needs-review',
+      confidence: 0.6,
+      engine: 'engine-at',
+      page: { url: fixtures.url(pages[0] as string) },
+      target: { selector: 'main' },
+      message:
+        'A screen reader reads these items as "Pay", "Ship", but the page shows them as "Ship", "Pay".',
+      question: 'Does reading these items in the order "Pay", "Ship" change their meaning?',
+      evidence: {
+        announcement: 'Pay / Ship',
+        axTree: '- main:\n  - listitem: Pay\n  - listitem: Ship',
+        data: {
+          source: 'virtual-screen-reader',
+          spokenOrder: ['Pay', 'Ship'],
+          visualOrder: ['Ship', 'Pay'],
+          landmarks: ['banner', 'main'],
+          confirmedBy: 'voiceover',
+        },
+      },
+    });
+    const result = {
+      ...scanned,
+      findings: [...scanned.findings, spoken],
+      summary: summarize([...scanned.findings, spoken]),
+    };
+    // A WCAG-EM sample (#183 item 4): both scanned pages and one the scan didn't load, so the
+    // report has the sample section with every status.
+    const sampled = [...pages.map((p) => fixtures.url(p)), fixtures.url('keyboard/ok.html')];
+    const sample = parseSampleFile({
+      site: fixtures.url(''),
+      seed: 'dogfood',
+      perTemplate: 1,
+      randomShare: 0.1,
+      pages: 12,
+      templates: [
+        {
+          id: 't1',
+          patterns: ['/keyboard/:slug'],
+          members: Array.from({ length: 11 }, (_, i) => ({
+            url: sampled[i] ?? fixtures.url(`keyboard/page-${i}.html`),
+          })),
+        },
+        { id: 't2', patterns: ['/'], members: [{ url: fixtures.url('') }] },
+      ],
+      sample: [
+        { url: sampled[0], template: 't1', reasons: ['template'] },
+        { url: sampled[1], template: 't1', reasons: ['essential'] },
+        { url: sampled[2], template: 't1', reasons: ['random'] },
+      ],
+    });
+    let session = createSession({
+      result,
+      reportPath: 'report.json',
+      tester: 'Demo Tester',
+      sample,
+    });
+    session = markSamplePage(session, {
+      url: sampled[0] as string,
+      status: 'reviewed',
+      note: 'Checked with the keyboard.',
+      timeSpentMs: 30_000,
+    });
+    session = markSamplePage(session, { url: sampled[1] as string, status: 'skipped' });
+    const [first, second, third, fourth] = session.findings;
+    if (fourth) {
+      // A verdict carried from an earlier review of the same pages (#178).
+      const earlier = applyVerdict(
+        createSession({ result, reportPath: 'report.json', tester: 'Sam', id: 'earlier' }),
+        { findingId: fourth.id, verdict: 'confirmed', timeSpentMs: 5000 },
+      );
+      session = carryVerdicts(session, [earlier]).session;
+      expect(session.verdicts[fourth.id]?.carried).toBeDefined();
+    }
     if (first)
       session = applyVerdict(session, {
         findingId: first.id,
@@ -165,6 +584,21 @@ describe('review overlay dogfood (integration)', () => {
         verdict: 'skipped',
         timeSpentMs: 3000,
       });
+    // A logged issue with the evidence guided review captures (#182): screenshots and the
+    // accessibility tree from the fixture page, and a keyboard path, so the report shows them all.
+    const opened = await browser.newPage({ name: 'desktop', width: 1280, height: 800 });
+    let evidence: LoggedEvidence | undefined;
+    try {
+      await opened.page.goto(fixtures.url(pages[0] as string));
+      const link = await opened.page.$('#site-header a');
+      if (!link) throw new Error('fixture link missing');
+      evidence = await captureLoggedEvidence(opened.page, link, '#site-header a', {
+        screenshots: true,
+      });
+    } finally {
+      await opened.close();
+    }
+    expect(evidence?.screenshot).toBeDefined();
     session = addManualFinding(
       session,
       createManualFinding({
@@ -173,12 +607,28 @@ describe('review overlay dogfood (integration)', () => {
         sc: '2.4.4',
         note: 'The link text "More" does not say where it goes.',
         tester: 'Demo Tester',
+        evidence: {
+          ...evidence,
+          focusPath: [
+            { index: 0, selector: '#site-nav a', name: 'Shoes' },
+            { index: 1, selector: '#site-header a', role: 'link', name: 'Trail Shop' },
+          ],
+        },
       }),
     );
     session = recordRun(session, new Date(Date.now() - 60_000), new Date());
     const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-audit-'));
     const out = await writeSessionOutputs(dir, session, { name: 'clear-a11y', version: '0.1.0' });
-    expect(await readFile(out.auditHtml, 'utf-8')).toContain('Issues logged by the tester');
+    const auditHtml = await readFile(out.auditHtml, 'utf-8');
+    expect(auditHtml).toContain('Issues logged by the tester');
+    expect(auditHtml).toContain('<img class="shot"');
+    expect(auditHtml).toContain('<img class="thumb"');
+    expect(auditHtml).toContain('<pre class="ax">');
+    expect(auditHtml).toContain('<dt>Screen reader</dt>');
+    // The page-title table (#203): every scanned page's title next to its main heading.
+    expect(auditHtml).toContain('<h2 id="titles-h">Page titles</h2>');
+    // The sample and its coverage (#183 item 4).
+    expect(auditHtml).toContain('<h2 id="sample-h">Page sample (WCAG-EM)</h2>');
     const server = await startStaticServer({ root: dir });
     try {
       const audit = await scan({ targets: [server.url('audit.html')], session: browser });

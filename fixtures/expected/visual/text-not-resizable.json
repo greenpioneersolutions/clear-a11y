@@ -1,0 +1,15 @@
+{
+  "page": "visual/text-not-resizable.html",
+  "title": "Summer sale: banner text sized in viewport units",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/text-not-resizable#1",
+      "wcag": ["1.4.4"],
+      "selector": "#sale-banner",
+      "layer": "visual",
+      "description": "The sale banner's text is sized in vw only, so it stays the same size on screen at 200% zoom and with a larger default text size (F94).",
+      "ruleId": "visual/text-not-resizable"
+    }
+  ]
+}

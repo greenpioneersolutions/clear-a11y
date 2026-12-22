@@ -1,0 +1,23 @@
+{
+  "page": "keyboard/focus-visible-patterns.html",
+  "title": "Product cards: focus styles that do not show",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/focus-visible-patterns#1",
+      "wcag": ["2.4.7"],
+      "selector": "#chip-waterproof | #chip-wide | #chip-vegan",
+      "layer": "keyboard",
+      "description": "The filter buttons remove the outline on focus and only change color on hover, so keyboard focus is invisible.",
+      "ruleId": "keyboard/focus-not-visible"
+    },
+    {
+      "id": "keyboard/focus-visible-patterns#2",
+      "wcag": ["2.4.7"],
+      "selector": "#card-ridge | #card-summit | #card-trail",
+      "layer": "keyboard",
+      "description": "The card links draw their outline outside the link, and the card's overflow: hidden cuts it off, so keyboard focus is invisible.",
+      "ruleId": "keyboard/focus-not-visible"
+    }
+  ]
+}

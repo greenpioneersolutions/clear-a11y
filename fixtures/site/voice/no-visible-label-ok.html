@@ -12,10 +12,19 @@
         color: #1a4f8b; background: #ffffff; font: inherit;
       }
       .icon-btn:focus-visible { outline: 3px solid #1a1a1a; outline-offset: 2px; }
+      /* A skip link moved above the page until it takes focus. */
+      .skip-link {
+        position: absolute; left: 1rem; top: 0; z-index: 10; transform: translateY(-110%);
+        display: inline-block; padding: 0.5rem 1rem; background: #ffffff; color: #1a4f8b;
+        border: 2px solid #1a4f8b;
+      }
+      .skip-link:focus { top: 0.75rem; transform: none; }
     </style>
   </head>
   <body>
-    <main>
+    <!-- Correct pattern: a skip link hidden until it takes focus shows text, not an icon. -->
+    <a id="skip" class="skip-link" href="#main">Skip to the product</a>
+    <main id="main" tabindex="-1">
       <h1>Trail running shoe</h1>
       <p>Sizes 36 to 47.</p>
       <!-- Correct pattern: the icon has a visible text label, so voice users can say it. -->

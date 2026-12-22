@@ -6,7 +6,7 @@ export const errorNotAssociatedRule: RuleMeta = {
   engine: 'engine-at',
   wcag: ['3.3.1', '1.3.1'],
   tier: 'likely',
-  title: 'Error message not associated with its field',
+  title: "Error message not in the field's accessible name or description",
   description:
     'An error message appears next to a field after a failed submit, but it is not part of the field\'s accessible name or description. When a screen reader user moves to the field, they hear "Email, edit text" and never the error.',
   fix: 'Give the error element an id and reference it from the field with aria-describedby (or aria-errormessage together with aria-invalid="true"). Set aria-invalid="true" on the field while it is in error.',

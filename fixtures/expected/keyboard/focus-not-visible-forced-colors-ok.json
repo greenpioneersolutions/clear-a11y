@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/focus-not-visible-forced-colors-ok.html",
+  "title": "Account settings: focus rings that stay in forced colors mode",
+  "correctPattern": true,
+  "issues": []
+}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail Shop: running club</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      .route {
+        width: 240px;
+        height: 120px;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='120'%3E%3Crect width='240' height='120' fill='%23e8f0e0'/%3E%3Cpath d='M20 100L80 40l60 40 80-60' stroke='%231d5c8c' stroke-width='6' fill='none'/%3E%3C/svg%3E");
+        background-size: 240px 120px;
+      }
+      .important {
+        background: url('../_assets/important.svg') no-repeat 0 2px;
+        background-size: 24px 24px;
+        padding-left: 32px;
+        min-height: 28px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Running club</h1>
+      <!-- Seeded barriers (1.1.1, failure F3): information given only by CSS background images.
+           1. The route is a background image and the element has no text and no name.
+           2. A warning sign before a message is a background image; the text doesn't say it is a
+              warning (the GDS "background image that conveys information" test). -->
+      <h2>This week's route</h2>
+      <div id="route-picture" class="route"></div>
+      <h2>Before you join</h2>
+      <p id="night-runs" class="important">The river path has no lights after 6pm in winter.</p>
+    </main>
+  </body>
+</html>

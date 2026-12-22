@@ -1,0 +1,15 @@
+{
+  "page": "visual/hover-content-popover.html",
+  "title": "Product page: popover the pointer can't reach across its gap",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/hover-content-popover#1",
+      "wcag": ["1.4.13"],
+      "selector": "#size-guide | #size-pop",
+      "layer": "visual",
+      "description": "The size guide popover sits 8px to the right of the button and hides on the button's mouseleave, so it is gone before the pointer crosses the gap.",
+      "ruleId": "visual/hover-content-not-hoverable"
+    }
+  ]
+}

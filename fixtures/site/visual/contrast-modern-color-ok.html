@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spring sale: white oklch heading over a dark gradient</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      /* Correct pattern for visual/contrast-modern-color.html: the same modern color syntax, with
+         enough contrast. The gradient and the heading are oklch; the paragraph is color-mix(),
+         which Chromium reports as color(srgb ...). Both are measured and pass. */
+      .hero {
+        padding: 48px 24px;
+        background-color: #1c2a3a;
+        background-image: linear-gradient(120deg, oklch(0.3 0.05 250) 0%, oklch(0.36 0.06 250) 100%);
+      }
+      #hero-title { color: oklch(0.99 0 0); margin: 0; }
+      #hero-note { color: color-mix(in srgb, #ffffff 92%, #1c2a3a); margin: 8px 0 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Running gear</h1>
+      <div class="hero">
+        <h2 id="hero-title">Spring sale</h2>
+        <p id="hero-note">Up to 30 percent off shoes and jackets until Sunday.</p>
+      </div>
+    </main>
+  </body>
+</html>

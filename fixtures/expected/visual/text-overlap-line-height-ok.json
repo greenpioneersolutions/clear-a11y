@@ -1,0 +1,6 @@
+{
+  "page": "visual/text-overlap-line-height-ok.html",
+  "title": "Concert tickets: prices in a table with tight line heights",
+  "correctPattern": true,
+  "issues": []
+}

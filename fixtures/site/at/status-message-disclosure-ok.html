@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: a checkbox, radio buttons and a select that show content in place</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; box-sizing: border-box; }
+      fieldset { border: 1px solid #595959; margin: 0 0 16px; }
+      legend { font-weight: 600; }
+      .label { display: block; font-weight: 600; }
+      select { font: inherit; padding: 8px; min-height: 44px; border: 1px solid #595959; box-sizing: border-box; max-width: 100%; }
+      .details { border-left: 4px solid #1a5fb4; padding: 0 0 0 12px; margin: 8px 0 16px; }
+      [hidden] { display: none !important; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Order a city bike</h1>
+      <!-- Correct pattern (WCAG 4.1.3): each control below shows more content in the element it
+           names with aria-controls. That content is a section the user opened, not a status
+           message, so it needs no live region, even though it has numbers in it. Nothing else on
+           the page changes. Expected findings: fixtures/expected/at/status-message-disclosure-ok.json -->
+      <p>
+        <input type="checkbox" id="show-sizes" aria-controls="size-chart" />
+        <label for="show-sizes">Show the size chart</label>
+      </p>
+      <div id="size-chart" class="details" hidden>
+        <p>Small frame: riders 150 to 165 cm tall.</p>
+        <p>Large frame: riders 175 to 190 cm tall.</p>
+      </div>
+
+      <fieldset>
+        <legend>Frame</legend>
+        <p>
+          <input type="radio" id="frame-steel" name="frame" value="steel" aria-controls="frame-note" checked />
+          <label for="frame-steel">Steel</label>
+        </p>
+        <p>
+          <input type="radio" id="frame-aluminium" name="frame" value="aluminium" aria-controls="frame-note" />
+          <label for="frame-aluminium">Aluminium</label>
+        </p>
+      </fieldset>
+      <p id="frame-note" class="details" hidden>An aluminium frame weighs 3 kg less than a steel one.</p>
+
+      <label class="label" for="delivery">Delivery</label>
+      <select id="delivery" aria-controls="delivery-details">
+        <option value="collect" selected>Collect in store</option>
+        <option value="home">Home delivery</option>
+      </select>
+      <div id="delivery-details">
+        <p id="delivery-home" class="details" hidden>Home delivery takes 2 to 4 working days and costs 15 euros.</p>
+      </div>
+    </main>
+    <script>
+      document.getElementById('show-sizes').addEventListener('change', (event) => {
+        document.getElementById('size-chart').hidden = !event.target.checked;
+      });
+      document.querySelectorAll('input[name=frame]').forEach((radio) => {
+        radio.addEventListener('change', () => {
+          document.getElementById('frame-note').hidden = !document.getElementById('frame-aluminium').checked;
+        });
+      });
+      document.getElementById('delivery').addEventListener('change', (event) => {
+        document.getElementById('delivery-home').hidden = event.target.value !== 'home';
+      });
+    </script>
+  </body>
+</html>

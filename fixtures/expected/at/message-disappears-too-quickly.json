@@ -18,6 +18,14 @@
       "layer": "at",
       "description": "Pressing \"Copy booking code\" shows a confirmation that is removed after 0.8 seconds, before it can be read.",
       "ruleId": "at/message-disappears-too-quickly"
+    },
+    {
+      "id": "at/message-disappears-too-quickly#3",
+      "wcag": ["1.4.13"],
+      "selector": "#visit-reference | #time-notice",
+      "layer": "visual",
+      "description": "The same time-limit notice is content shown on focus that hides itself while focus stays on the field, so it also fails the persistent requirement of 1.4.13.",
+      "ruleId": "visual/hover-content-not-persistent"
     }
   ]
 }

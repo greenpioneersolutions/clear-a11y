@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign in: no positive tabindex</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      form { max-width: 480px; }
+      .field { display: flex; flex-direction: column; margin-bottom: 16px; }
+      input { max-width: 100%; }
+      button { padding: 0.5em 1em; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sign in</h1>
+      <!-- Correct pattern: no positive tabindex. The page order is the order on screen, so Tab goes
+           Email, Password, Sign in. -->
+      <form action="#">
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" type="email" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" type="password" autocomplete="current-password" />
+        </div>
+        <p><button id="sign-in" type="submit">Sign in</button></p>
+      </form>
+    </main>
+  </body>
+</html>

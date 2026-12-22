@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery address: labels that disappear when you type</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      .field { position: relative; max-width: 22em; margin-bottom: 1em; }
+      .field label { position: absolute; left: 0.6em; top: 0.5em; line-height: 1.3; color: #595959; pointer-events: none; }
+      .field.filled label { opacity: 0; }
+      input { display: block; width: 100%; box-sizing: border-box; font: inherit; line-height: 1.3; padding: 0.45em 0.6em; border: 2px solid #5e5c64; }
+      input::placeholder { color: #595959; opacity: 1; }
+      .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+      button { font: inherit; padding: 0.4em 1em; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Delivery address</h1>
+      <!-- Seeded barrier (3.3.2): the only visible text that says what each field is for goes
+           away once someone types.
+           - Town or city: a label drawn inside the field that fades out when the field has a
+             value, instead of moving above it.
+           - Postcode: the placeholder is the only visible label. Its <label> is visually hidden,
+             so screen readers get a name, but sighted users see nothing once they type. -->
+      <form id="address" action="#" novalidate>
+        <div class="field" id="city-field">
+          <label for="city">Town or city</label>
+          <input id="city" name="city" type="text" autocomplete="address-level2" />
+        </div>
+        <div class="field">
+          <label for="postcode" class="visually-hidden">Postcode</label>
+          <input id="postcode" name="postcode" type="text" autocomplete="postal-code" placeholder="Postcode" />
+        </div>
+        <button type="submit">Save address</button>
+      </form>
+    </main>
+    <script>
+      const city = document.getElementById('city');
+      city.addEventListener('input', () => {
+        document.getElementById('city-field').classList.toggle('filled', city.value !== '');
+      });
+      document.getElementById('address').addEventListener('submit', (event) => {
+        event.preventDefault();
+      });
+    </script>
+  </body>
+</html>

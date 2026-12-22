@@ -1,0 +1,15 @@
+{
+  "page": "at/page-language-switcher.html",
+  "title": "Riverside Bakery",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/page-language-switcher#1",
+      "wcag": ["3.1.1"],
+      "selector": "#switch-fr | html",
+      "layer": "at",
+      "description": "Pressing the \"Français\" language switcher rewrites the page in French without a reload, but <html lang> stays \"en\", so screen readers read the French text with English pronunciation.",
+      "ruleId": "at/page-language-mismatch"
+    }
+  ]
+}

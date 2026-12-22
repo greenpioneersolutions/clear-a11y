@@ -115,13 +115,65 @@ On two BAD "before" pages, W3C fails 1.4.3 because of technique F24: a foregroun
 
 ### Fixed after the first run
 
-The first run (2026-12-05) found 17 false `violation`s, 96.3% overall and 90.4% on GDS. Seven came from our own rules, which would have failed a CI build, so they were fixed first, each with a correct-pattern fixture (details in `docs/DECISIONS.md`, 2026-12-07):
+The first run (2026-12-05) found 17 false `violation`s, 96.3% overall and 90.4% on GDS. Seven came from our own rules, which would have failed a CI build, so they were fixed first, each with a correct-pattern fixture (details in [`docs/decisions/2026-12-07-false-violations-found-by-the-external-benchmark.md`](decisions/2026-12-07-false-violations-found-by-the-external-benchmark.md)):
 
 - **`keyboard/keyboard-trap` (2, ACT passed examples).** The page tells users which key leaves the widget ("Press Ctrl+M to exit"). ACT rule 80af7b accepts that. The engine now reads modifier key combinations from the page text, presses them, and reports a trap only if focus still can't leave. [Rule page](rules/keyboard/keyboard-trap.md).
 - **`visual/text-resize-clipped` (3).** Two ACT examples shorten text on purpose (`white-space: nowrap` with an ellipsis, or a box exactly one line tall). ACT rule 59br37 lists both as exceptions, but the full text may still be missing, so these are now `needs-review` with a question. The GDS marquee page was measured mid-scroll; `<marquee>` and endlessly scrolling text are now skipped. [Rule page](rules/visual/text-resize-clipped.md).
 - **`keyboard/focus-not-visible` (2, GDS iframe pages).** The framed page draws its own focus indicator, and it may not load in an offline scan, so an unchanged frame box is now `needs-review`. [Rule page](rules/keyboard/focus-not-visible.md).
 
 The rest are axe-core rules, plus the GDS target-size and reflow cases above. They need a person's decision, not an engine change.
+
+### Real barriers a source doesn't list
+
+A GDS page is built to show one barrier, and some pages have a second, real one. When a person has checked an unmatched `violation` and confirmed it is a real barrier, it is recorded in the source's mapping (`fixtures/external/alphagov/wcag-map.json`) as `unlisted`: its success criteria, the selector, and a note saying who checked it and why. The generator (`node fixtures/scripts/external-expected.mjs`) then scores that page on every WCAG 2.2 A/AA criterion except the unlisted ones, so a finding that cites only those counts as "outside the source's scope": not a false positive, and not a match either, because the source makes no claim about it. Everything else on the page still counts.
+
+The GDS background-image page is recorded this way (#197): `.warning-icon` is `width: 30em` plus 40px of padding, 520px at 320 CSS px wide, so the page really scrolls sideways (1.4.10). From the next run, that `visual/reflow-horizontal-scroll` finding is counted outside the source's scope. The table above is from the earlier run.
+
+The benchmark refresh of 20 December 2026 (#278) had GDS precision of `violation` at 93.8% (60/64). All four remaining false `violation`s were checked by hand on the vendored pages, found to be real barriers, and recorded the same way:
+
+| Page                                                                      | Rule and selector                                                           | Barrier                                                                                                                                                                                                                 | SC     |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `tests/css-content-is-not-readable-and-functional-when-text-is-increased` | `visual/reflow-clipped` on `body > main > p`                                | `.resize` is `max-height: 64px; overflow: hidden`. At 320 CSS px the text wraps to more lines and the rest is cut off. The page is built to show the 1.4.4 text-only zoom barrier; the reflow clipping is a second one. | 1.4.10 |
+| `example-pages/keyboardtrap.html`                                         | `visual/target-size` on `li:nth-of-type(1) > a` and `li:nth-of-type(2) > a` | Two stacked list links about 17 CSS px tall with no space between them. They are not in a sentence (no Inline exception) and are author links, not a browser-drawn control (no User agent control exception).           | 2.5.8  |
+| `tests/page-layout-wide-page-forces-users-to-scroll-horizontally`         | `static/scrollable-region-focusable` on `body > main > div`                 | `.constrained-box` is `overflow: scroll` and holds nothing focusable, so a keyboard user can't reach it to scroll it in browsers that don't focus scroll containers themselves (ACT rule 0ssw9k).                       | 2.1.1  |
+
+From the next run these findings count outside the source's scope, as above.
+
+The unmatched `likely` findings of the refresh of 21 December 2026 (#359) were checked the same way (#187). Four GDS pages have a real barrier they weren't built to show, now recorded as `unlisted`:
+
+| Page                                                                                  | Rule and selector                                         | Barrier                                                                                                                   | SC    |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----- |
+| `tests/forms-error-messages-no-suggestion-for-corrections-given-e.g.-required-format` | `at/autocomplete-missing` on the phone field              | A Phone number field (`type="tel"`) with no `autocomplete`.                                                               | 1.3.5 |
+| `tests/forms-errors-are-not-identified`                                               | `at/autocomplete-missing` on Name, Surname, Date of birth | The user's name, surname and date of birth with no `autocomplete`.                                                        | 1.3.5 |
+| `tests/forms-non-unique-field-label-found`                                            | `at/autocomplete-missing` on `#x_3`, `#x_4`               | Two fields labelled Name with no `autocomplete`.                                                                          | 1.3.5 |
+| `tests/keyboard-access-concertina-items-dont-get-keyboard-focus`                      | `voice/non-actionable-match` on the three `dt`s           | Each `dt` opens its answer on a click but keeps its term role, with no `aria-expanded`, so it isn't exposed as a control. | 4.1.2 |
+
+Two other `at/autocomplete-missing` pages were left as they are. On `tests/forms-errors-identified-by-colour-only`, "Date of expiry" is a passport's, not a card's: `cc-exp` is the wrong purpose and no WCAG input purpose fits. On `tests/forms-errors-identified-with-a-poor-colour-contrast`, the fields ask for the claimant's details, and the person filling in the form may not be the claimant, so 1.3.5 may not apply.
+
+The ACT examples have the same problem: an example tests one rule, so a passed example can have a real barrier on the same criterion that another rule catches. These are recorded in `fixtures/external/act-rules/scoring.json` (#189, proposed in #277), in the same shape. Every ACT rule we score maps to one or two criteria, so an unlisted barrier usually leaves the example nothing to measure. Then the example is listed under "excluded" with the check note instead of being scored. After the CI run of 20 December 2026, three passed examples are recorded:
+
+| Example                                                                                             | Rule and selector                                          | Barrier                                                                                                                                                                                                             | SC    |
+| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| e086e5 "Form field has non-empty accessible name", Passed Example 6                                 | `static/aria-required-attr` on `body > div:nth-of-type(2)` | A disabled `role="combobox"` with no `aria-expanded`. WAI-ARIA 1.2 requires it and dropped its implicit `false`. ACT rule [4e8ab6](https://www.w3.org/WAI/standards-guidelines/act/rules/4e8ab6/) Failed Example 5. | 4.1.2 |
+| e086e5 "Form field has non-empty accessible name", Passed Example 7                                 | `static/aria-required-attr` on `body > div`                | A `role="checkbox"` with no `aria-checked`. WAI-ARIA 1.2 requires it and has no implicit value. ACT rule 4e8ab6 Failed Example 3.                                                                                   | 4.1.2 |
+| 4b1c6c "Iframe elements with identical accessible names have equivalent purpose", Passed Example 10 | `static/frame-title` on `#container`                       | The outer `srcdoc` frame has no accessible name, no negative `tabindex` and isn't decorative, so it fails ACT rule [cae760](https://www.w3.org/WAI/standards-guidelines/act/rules/cae760/).                         | 4.1.2 |
+
+ACT rule 4e8ab6 maps to 4.1.2 only as a secondary requirement, because some browsers fall back on a default value when a required state is missing. We keep axe's `violation` anyway: the DOM proves a MUST in WAI-ARIA 1.2 is broken, and the state a person hears then depends on the browser (decision of 20 December 2026, `docs/decisions/2026-12-20-toggle-states-stale-names-and-frame-purpose.md`). From the next run these three examples leave the 336 scored passed examples (333 remain), so the ACT row has no false `violation` left.
+
+### Known disagreements with a source
+
+Sometimes a source lists a barrier that WCAG itself accepts as met. We don't change an engine to agree with the source then. The item is marked `outOfScope` in the mapping with the reason, so it is listed under "excluded" in `fixtures/expected/external/<source>.json` instead of being scored as a miss.
+
+- **GDS "Placeholder no label"** (`tests/forms-placeholder-no-label.html`). The search field has only a placeholder, but it sits next to a submit button labelled "Search". [Technique G167: Using an adjacent button to label the purpose of a field](https://www.w3.org/WAI/WCAG22/Techniques/general/G167) is a sufficient technique for [3.3.2 Labels or Instructions](https://www.w3.org/WAI/WCAG22/Understanding/labels-or-instructions.html), so `at/placeholder-only-label` deliberately doesn't report a single field shown next to a button that names its purpose. GDS lists the page as a failure. Reason recorded: "G167: the adjacent Search button labels the field".
+
+### Rows that can't be matched offline: W3C BAD 1.4.1 on Tickets and Survey
+
+Two of the eight 1.4.1 rows can't be matched by any engine against the mirrored pages, so they stay in the misses (#200):
+
+- **Tickets** (`w3c-bad/before-tickets/1.4.1`). BAD's report fails 1.4.1 and cites only [F73](https://www.w3.org/WAI/WCAG22/Techniques/failures/F73) (links not visually evident without colour vision). Neither the report nor BAD's annotated Tickets page names an element, and the mirrored page has no link in a block of text that relies on colour: its navigation links are images, and its only text links, in the copyright line at the bottom, keep the browser's underline. With nothing on the page to find, no 1.4.1 finding can match the row.
+- **Survey** (`w3c-bad/before-survey/1.4.1`). The report cites F73, as on Tickets, and [F81](https://www.w3.org/WAI/WCAG22/Techniques/failures/F81) (required or error fields identified only by colour). The F81 barrier is on the page W3C's server returns when the survey is sent with questions unanswered ("Citylights Survey - Submission Failed"): the unanswered questions' headings are wrapped in `<font color="red">` and nothing else marks them. The form posts to `survey.php` on w3.org. The offline mirror has no server, so submitting the form leads to a page the mirror doesn't have, and the states engine never sees the error page. The survey page as it first loads marks no field by colour.
+
+The Home and News rows are F73 on links whose underline is removed (Home's "Read More..." links, the links in News's main column), which `visual/link-color-only` reads; the last run matched both.
 
 ## Noise on passing pages
 
@@ -130,22 +182,52 @@ The 340 passing pages (ACT passed examples and the four BAD "after" pages) drew 
 - **Color contrast questions on BAD "after" pages (53).** Table cells and text blocks where axe-core can't compute the contrast and the pixel measurement doesn't settle it either. The axe-core layer alone asks 132 such questions on these pages; the pixel pass settles the rest.
 - **`static/frame-title-unique` (14).** ACT iframe examples where two frames share a title on purpose because they have the same content.
 - **Media and motion questions (23).** `at/media-alternative-missing`, `at/motion-actuation` and `visual/motion-without-pause` ask on ACT media examples that do have an alternative, because we can't tell whether the alternative is complete.
-- **`keyboard/focus-order-backward` (4, `likely`).** One on each BAD "after" page, always on the main navigation link for the current page.
+- **`keyboard/focus-order-backward` (4, `likely`).** One on each BAD "after" page, always on the main navigation link for the current page. The current item holds a sub-panel drawn below the menu row, and Tab goes from the sub-panel back up to the next item. That order follows the menu's structure, so since #196 the rule treats it as a return from nested navigation and no longer reports it; the CI run of 20 December 2026 had none of these findings. The rule also no longer cites 1.3.2 (#199), so a focus-order finding can't count as a reading-order match on a page scored as a whole.
 
 `needs-review` noise costs a reviewer a yes/no answer. It never fails a build, but too many questions make people ignore them, so it is tracked.
 
+## Results by page
+
+The report has a "Results by page" table: for each page with expected issues, how many were found, the rules whose findings matched them, the criteria of the issues that were missed, and the criteria of found issues that no matching finding cites. `latest.json` has the same detail per issue in `overall.matched` and `overall.missed`, so a match can be traced to the rule that earned it without scanning again.
+
+## Precision by tier and questions per page
+
+The report has a "Reporting-only metrics (all sources)" table and a "Precision by tier" section for all sources together: precision of `likely` and `needs-review` (findings in the source's scope that match an expected issue ÷ all such findings of the tier), the same by success criterion, review questions per page, instance recall and recall by issue type. Every source's own numbers are in `latest.json` under `sources[].result`. Most external issues use the `*` selector, so instance recall covers only the few that name an element and says how many page-level issues it left out. Questions per page count every `needs-review` finding on the page, in the source's scope or not, because a reviewer answers them all. None of these numbers gates CI yet; see `tools/bench/README.md` for the definitions.
+
+## Objective and subjective ACT rules
+
+Some ACT rules can be decided by a tool, and some need a person: is this alt text descriptive, is this heading descriptive, is this transcript equivalent to the video. Deterministic checkers do far worse on the second kind, so one recall number over both hides where we stand. Since #187 the report has a "Results by group: W3C ACT Rules test cases" table that scores the two groups apart: pages, recall, precision of each tier and noise, then recall by success criterion for each group. The JSON has the same in `sources[].result.byGroup` (and `overall.byGroup`, which only ACT pages are in).
+
+Each scored rule's group is in `fixtures/external/act-rules/rule-groups.json`, read from the rule's own metadata rather than our judgment. A rule is **subjective** when its [input aspects](https://www.w3.org/TR/act-rules-format-1.1/#input-aspects) include Language, Audio output or Visual output: a person has to read text for its meaning, listen or watch. For a composite rule, the input aspects of its input rules count. Every other rule is **objective**: its outcome follows from the DOM, CSS and the accessibility tree. Two rules are exceptions, each with its reason in the file:
+
+- `e88epe` "Image not in the accessibility tree is decorative" is subjective. Its input aspects list no Language, but whether an image is purely decorative is a person's call.
+- `afw4f7` "Text has minimum contrast" is objective. Language only sets aside text that is decorative or expresses no human language; the expectation is a measured ratio.
+
+That gives 20 subjective rules (descriptive names, headings, labels, links and titles; decorative images; language of text; error messages; images of text; visual references; bypass blocks; autoplaying audio; audio and video alternatives) and 38 objective ones. The generator fails when a scored rule has no entry, an entry names no scored rule, or a group doesn't follow from its input aspects without an override. The numbers are reported, not gated.
+
+A subjective failed example is "needs-review expected": the honest answer from a tool is a question for a person, so a `needs-review` finding on the right element counts as a match, as a finding of any tier always has. The group table is followed by "Matches by tier": for each group, how many matched issues were matched at best by a `violation`, by a `likely` finding, or only by a `needs-review` question, and the recall without those questions. For the subjective group that shows both readings: recall when a person answers the questions, and recall from the tool alone. The JSON has the same in `byGroup.<group>.matchedByTier` and `recallWithoutNeedsReview`. This is reporting only: precision of `violation` is computed as before.
+
 ## Gaps
 
-The report ends with a "Gaps (ADR 0026)" section: how many page views had an engine report an unfinished check (a cap, a time budget, a failed read), and how many scans would make a run `partial`. It is counting only and never changes recall or precision. The JSON has the same numbers in `gaps`, overall and for each source. Each row also has an Examples column that names up to 3 of its page views as `source/page` (plus `+N more`), so you can see which pages had the gap; the JSON lists them all in `views`.
+The report ends with a "Gaps (ADR 0026)" section: how many page views had an engine report an unfinished check (a cap, a time budget, a failed read), and how many scans would make a run `partial`, with those page views broken down by reason, by engine, and by whether only named rules or a whole engine's checks went unchecked. It is counting only and never changes recall or precision. The JSON has the same numbers in `gaps`, overall and for each source. Each row also has an Examples column that names up to 3 of its page views as `source/page` (plus `+N more`), so you can see which pages had the gap; the JSON lists them all in `views`.
 
 ## Caveats
 
+- **Issues with several criteria.** Since #187, an issue counts under every criterion it lists, and as matched under a criterion only when a matching finding cites it. Before that, it counted only under its first criterion, matched or not by findings on any of them. The tables above are from a run before the change; the next run's per-criterion rows and the ranked misses will move, while overall recall stays the same.
 - **`*` selectors.** None of the sources name elements in a form we can match, so any finding with the right success criterion on the right page counts. On single-barrier GDS and ACT pages that is close to exact. On BAD pages, several barriers under one criterion count once, in both directions.
 - **Our mapping of GDS barriers to WCAG.** GDS doesn't give criteria. `fixtures/external/alphagov/wcag-map.json` maps each test from its name and markup, written before any scan. Changing it changes the score, visibly in review.
 - **ACT examples are fragments.** Many have no title, language or landmarks. Findings outside the rule's success criteria are reported as "outside scope" (577 on ACT pages) and not counted as noise.
 - **BAD reports predate WCAG 2.1.** Findings on criteria added later are outside scope (79 on BAD pages).
 - **No AI provider.** The default configuration; see miss group 1.
 - **Not a real audit.** These are demonstration and test pages. The number that matters for your team comes from your own audit: [Score against your own audit](audit-import.md).
+
+## 2.4.1 diagnostic: one row per bypass mechanism
+
+Five 2.4.1 issues across the scored sources don't say much about how each way past a repeated block is handled. W3C ACT splits Bypass Blocks (`cf77f2`, scored) into four atomic rules, one per mechanism: a block that can be collapsed (`3e12e1`), an instrument to move focus such as a skip link (`ye5d6e`), a heading at the start of the content (`047fe0`) and a landmark around it (`b40fd1`). They map to no WCAG criterion on their own, so they are excluded from scoring, but their 38 passed and failed examples are vendored in `fixtures/external/act-rules` and run as an unscored diagnostic with the ACT source (#206).
+
+Each example is scanned on its own and sorted by what the scan said about 2.4.1: **flagged** (a `violation` or `likely` finding), **asked** (a `needs-review` question), **verified** (an engine operated a bypass and recorded a pass, [ADR 0003](adr/0003-engine-pass-records.md)) or **silent**. On passed examples, every "asked" is a question a reviewer answers for nothing; on failed examples, "verified" or "silent" is a miss. The report is `bench-results/external/bypass-diagnostic.{md,json}`, separate from recall and precision, and the external workflow adds it to the job summary.
+
+The heading and landmark rows are expected to stay mostly silent on passed examples: headings and landmarks satisfy axe's `bypass` rule, and Clear A11Y doesn't yet navigate them the way a screen reader user does (the issue's follow-up on virtual screen reader navigation).
 
 ## Reproduce it
 
@@ -156,4 +238,29 @@ pnpm nx run bench:run -- --suite=external --engines=static   # axe-core layer on
 pnpm nx run bench:run -- --suite=external --sources=w3c-bad --filter=before
 ```
 
-Results are written to `bench-results/external/latest.{json,md}`. The expected findings are rebuilt from the vendored sources by `node fixtures/scripts/external-expected.mjs`; the fixtures test fails if they drift.
+Results are written to `bench-results/external/latest.{json,md}`, and the 2.4.1 diagnostic to `bench-results/external/bypass-diagnostic.{json,md}` (when the ACT source runs). The expected findings are rebuilt from the vendored sources by `node fixtures/scripts/external-expected.mjs`; the fixtures test fails if they drift.
+
+## In CI, and refreshing the committed results
+
+The `External benchmark` workflow (`.github/workflows/bench-external.yml`) runs `bench:run -- --suite=external` on GitHub Actions. It needs no network beyond installing dependencies and Chromium, uses no secrets, and runs:
+
+- on every push to `main` that changes something the results depend on (the engines, `core`, `browser`, `ai`, `crawler`, `runner`, `test-utils`, `fixtures/external`, `fixtures/expected/external`, `tools/bench`, or the lockfile);
+- on demand: `gh workflow run bench-external.yml` (add `-f ref=<branch, tag or commit>` to benchmark something other than `main`).
+
+Each run writes `latest.md` to its job summary and uploads `bench-results/external/` as the artifact `bench-results-external`. The seeded benchmark runs in `ci.yml` and uploads `bench-results/` as the artifact `bench-results`.
+
+A refresh PR (`chore(bench): refresh benchmark results`) takes both from CI instead of running them locally. Use a CI run and an external run for the same `main` commit: the external run's title and job summary name the commit it benchmarked.
+
+```sh
+gh run list --workflow=ci.yml --branch=main --status=success --limit=5
+gh run list --workflow=bench-external.yml --status=success --limit=5
+
+tmp=$(mktemp -d)
+gh run download <ci-run-id> -n bench-results -D "$tmp/seeded"
+gh run download <external-run-id> -n bench-results-external -D "$tmp/external"
+
+cp "$tmp"/seeded/latest.json "$tmp"/seeded/latest.md bench-results/
+cp "$tmp"/external/latest.json "$tmp"/external/latest.md bench-results/external/
+```
+
+Download into an empty folder and copy only `latest.*`: `gh run download` can refuse to overwrite files that already exist, and the `bench-results` artifact also carries copies of the other committed files from its checkout. Then update the numbers in the README benchmark block and on this page from the new `latest.md` files. The workflow doesn't write the axe-core-only comparison (`axe-only.*`). If that row needs refreshing, run it locally into a separate folder, so it doesn't replace `latest.*`, and copy `external/axe-only.*` from there: `pnpm nx run bench:run -- --suite=external --engines=static --label=axe-only --out="$tmp/axe-only"`.

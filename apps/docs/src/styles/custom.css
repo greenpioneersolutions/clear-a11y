@@ -83,6 +83,15 @@ starlight-theme-select select {
   font-size: 0;
 }
 /*
+ * keyboard/focus-not-visible (WCAG 2.4.7): with an empty field Pagefind hides the clear button
+ * with `opacity: 0` but leaves it in the Tab order, so Tab from the field landed on an invisible
+ * button. With nothing to clear it is now `visibility: hidden`, which also takes it out of the
+ * Tab order; it comes back as soon as there is text to clear.
+ */
+#starlight__search .pagefind-ui__search-clear.pagefind-ui__suppressed {
+  visibility: hidden;
+}
+/*
  * visual/non-text-contrast (WCAG 1.4.11): the search field's resting border was about 1.5:1
  * against the dialog. The field has focus when the dialog opens, and its focus ring hid that
  * until the check measured fields without their ring (#103). Anyone who tabs on to the results
@@ -90,6 +99,27 @@ starlight-theme-select select {
  */
 #starlight__search .pagefind-ui__search-input:not(:focus) {
   border-color: var(--sl-color-gray-3);
+}
+/*
+ * visual/control-text-not-resized (WCAG 1.4.4, failure F80): Pagefind sizes its controls in px
+ * (`calc(21px * var(--pagefind-ui-scale))`), so when people raise the browser's text size the
+ * page text grows but the search field and the "Load more results" button stay at 16.8px and
+ * 12.8px. The same sizes in rem follow the setting (21px and 16px times Pagefind's 0.8 scale).
+ */
+#starlight__search .pagefind-ui__search-input {
+  font-size: calc(1.3125rem * var(--pagefind-ui-scale));
+}
+/*
+ * visual/placeholder-contrast (WCAG 1.4.3): Pagefind fades the field's "Search" placeholder to
+ * `opacity: 0.2`, about 1.5:1 against the field. The theme's secondary text color at full
+ * opacity has a contrast ratio of at least 4.5:1 against the field in both themes.
+ */
+#starlight__search .pagefind-ui__search-input::placeholder {
+  color: var(--sl-color-gray-2);
+  opacity: 1;
+}
+#starlight__search .pagefind-ui__button {
+  font-size: calc(1rem * var(--pagefind-ui-scale));
 }
 #starlight__search .pagefind-ui__form::before,
 #starlight__search .pagefind-ui__result-link::after,
@@ -132,4 +162,14 @@ mobile-starlight-toc .dropdown {
   .rule-meta dd + dt {
     margin-top: 0.5rem;
   }
+}
+
+/*
+ * states/selected-color-only (WCAG 1.4.1): the "On this page" list marked the section in view
+ * (aria-current="true") only with the accent colour, under 3:1 in lightness against the other
+ * entries in both themes. Bold text adds a cue that isn't colour. The mobile list already adds a
+ * tick.
+ */
+starlight-toc a[aria-current='true'] {
+  font-weight: 600;
 }

@@ -1,8 +1,21 @@
-import type { TicketsConfig, TicketTracker } from '@clear-a11y/core';
+import {
+  TICKET_GROUPINGS,
+  type Finding,
+  type TicketsConfig,
+  type TicketTracker,
+} from '@clear-a11y/core';
 import { loadAttachment, type Attachment } from './attachments.js';
 import { code, text, type TicketDoc } from './doc.js';
 import { MissingCredentialError } from './http.js';
 import type { ResolvedFinding, TicketInput } from './input.js';
+import {
+  isConfirmed,
+  isLogged,
+  isRejected,
+  verdictOf,
+  type ReviewEffect,
+  type TicketReview,
+} from './review.js';
 import { routeFor, ticketKey, type PlannedTicket } from './ticket.js';
 import type { ExistingTicket, TrackerAdapter } from './trackers/types.js';
 
@@ -40,6 +53,8 @@ export interface TicketPlan {
   existingChecked: boolean;
   existingNote?: string;
   existingCount: number;
+  /** What the review session changed, when one was read. */
+  review?: ReviewEffect;
   actions: TicketAction[];
 }
 
@@ -52,6 +67,11 @@ export interface PlanOptions {
   closeResolved?: boolean;
   /** `--create`: credentials are required, so a missing one is an error, not a note. */
   write?: boolean;
+  /**
+   * Verdicts from a guided-review session. With `closeResolved`, an open ticket whose findings
+   * still present were all rejected by a reviewer is closed too, with a comment saying so.
+   */
+  review?: TicketReview;
 }
 
 export const countActions = (
@@ -83,6 +103,32 @@ function closeComment(r: ResolvedFinding, input: TicketInput): TicketDoc {
   };
 }
 
+function rejectedComment(
+  f: Finding,
+  key: string,
+  review: TicketReview,
+  input: TicketInput,
+): TicketDoc {
+  const v = verdictOf(review, f);
+  const what = key === f.id ? 'this finding' : 'every finding of this ticket that is still present';
+  return {
+    blocks: [
+      {
+        type: 'paragraph',
+        content: [
+          text(`Clear A11Y: a reviewer marked ${what} not a problem in guided review (session `),
+          code(review.session),
+          text(
+            `${v ? `, ${v.decidedAt.slice(0, 10)}` : ''}). The scan still reports it (run finished ${input.finishedAt}); the verdict doesn't change the finding, it only says it is not a barrier. Closed by `,
+          ),
+          code('clear-a11y issues --close-resolved'),
+          text('. Reopen this ticket if the barrier is there after all.'),
+        ],
+      },
+    ],
+  };
+}
+
 /**
  * Compares the tickets Clear A11Y wants with the tracker and decides what to do. Reads only: it
  * never creates, changes or closes anything. A ticket that exists (open or closed) is never filed
@@ -91,8 +137,13 @@ function closeComment(r: ResolvedFinding, input: TicketInput): TicketDoc {
 export async function planTickets(options: PlanOptions): Promise<TicketPlan> {
   const { input, tickets, adapter, config } = options;
   const projectOf = (t: { project?: string }) => t.project ?? adapter.defaultProject;
+  const review = options.review;
+  // Findings still present that a reviewer marked not a problem: they never keep a ticket open.
+  const rejected = review ? input.current.filter((f) => isRejected(review, f)) : [];
   const resolvedProjects = options.closeResolved
-    ? input.resolved.map((r) => routeFor(r.finding, config).project ?? adapter.defaultProject)
+    ? [...input.resolved.map((r) => r.finding), ...rejected].map(
+        (f) => routeFor(f, config).project ?? adapter.defaultProject,
+      )
     : [];
   const projects = [...new Set([...tickets.map(projectOf), ...resolvedProjects])];
 
@@ -153,15 +204,35 @@ export async function planTickets(options: PlanOptions): Promise<TicketPlan> {
 
   if (options.closeResolved) {
     const stillOpen = new Set<string>();
-    for (const f of input.current) {
-      stillOpen.add(ticketKey(f, 'finding'));
-      stillOpen.add(ticketKey(f, 'rule-page'));
-    }
+    const rejectedIds = new Set(rejected.map((f) => f.id));
+    // Findings still present (except those a reviewer rejected), and earlier ones the input could
+    // not check, keep their tickets open.
+    for (const f of [...input.current.filter((f) => !rejectedIds.has(f.id)), ...input.unsettled])
+      for (const g of TICKET_GROUPINGS) stillOpen.add(ticketKey(f, g));
     const closing = new Set<string>();
-    for (const r of input.resolved) {
-      const project = routeFor(r.finding, config).project ?? adapter.defaultProject;
-      // A ticket may have been filed per finding or per rule and page: check both keys.
-      for (const key of [ticketKey(r.finding, 'finding'), ticketKey(r.finding, 'rule-page')]) {
+    const candidates: {
+      finding: Finding;
+      reason: string;
+      comment: (key: string) => TicketDoc;
+    }[] = [
+      ...input.resolved.map((r) => ({
+        finding: r.finding,
+        reason: r.status === 'fixed' ? 'fixed in the run diff' : `retest: ${r.status}`,
+        comment: () => closeComment(r, input),
+      })),
+      ...(review
+        ? rejected.map((f) => ({
+            finding: f,
+            reason: 'a reviewer marked it not a problem',
+            comment: (key: string) => rejectedComment(f, key, review, input),
+          }))
+        : []),
+    ];
+    for (const c of candidates) {
+      const project = routeFor(c.finding, config).project ?? adapter.defaultProject;
+      // A ticket may have been filed under any grouping (per finding, per rule and page, or per
+      // instance key): check every key. An instance ticket stays open while any instance remains.
+      for (const key of TICKET_GROUPINGS.map((g) => ticketKey(c.finding, g))) {
         const found = existing.get(`${project}\n${key}`);
         if (!found?.open || stillOpen.has(key) || closing.has(`${project}\n${key}`)) continue;
         closing.add(`${project}\n${key}`);
@@ -170,13 +241,16 @@ export async function planTickets(options: PlanOptions): Promise<TicketPlan> {
           key,
           project,
           existing: found,
-          reason: r.status === 'fixed' ? 'fixed in the run diff' : `retest: ${r.status}`,
-          comment: closeComment(r, input),
+          reason: c.reason,
+          comment: c.comment(key),
         });
       }
     }
   }
 
+  const logged = review
+    ? tickets.reduce((n, t) => n + t.findings.filter((f) => isLogged(review, f)).length, 0)
+    : 0;
   return {
     tracker: adapter.tracker,
     trackerName: adapter.name,
@@ -186,6 +260,19 @@ export async function planTickets(options: PlanOptions): Promise<TicketPlan> {
     existingChecked,
     ...(existingNote ? { existingNote } : {}),
     existingCount: existing.size,
+    ...(review
+      ? {
+          review: {
+            session: review.session,
+            rejected: input.findings.filter((f) => isRejected(review, f)).length,
+            confirmed: tickets.reduce(
+              (n, t) => n + t.findings.filter((f) => isConfirmed(review, f)).length,
+              0,
+            ),
+            ...(logged ? { logged } : {}),
+          },
+        }
+      : {}),
     actions,
   };
 }

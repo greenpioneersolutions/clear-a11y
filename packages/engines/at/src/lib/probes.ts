@@ -1,9 +1,16 @@
 import { gotoAndSettle, installHelpers, type Page, type PageContext } from '@clear-a11y/browser';
+import { installCanvasTextRecorder } from './canvas-text.js';
 import type { Finding } from '@clear-a11y/core';
-import { errorNotAnnouncedRule, detectErrorNotAnnounced } from '../rules/error-not-announced.js';
+import {
+  errorMessageText,
+  errorNotAnnouncedRule,
+  detectErrorNotAnnounced,
+} from '../rules/error-not-announced.js';
 import { detectErrorNotAssociated, errorNotAssociatedRule } from '../rules/error-not-associated.js';
 import {
   detectErrorNotIdentified,
+  newTextAlternatives,
+  turnedGreenOnly,
   errorNotIdentifiedRule,
   type FieldChange,
 } from '../rules/error-not-identified.js';
@@ -13,24 +20,29 @@ import {
   expandedStateMissingRule,
   toggledContent,
 } from '../rules/expanded-state-missing.js';
-import {
-  detectLiveRegionInsertedWithContent,
-  liveRegionInsertedWithContentRule,
-} from '../rules/live-region-inserted-with-content.js';
-import {
-  detectStatusMessageNotAnnounced,
-  statusMessageNotAnnouncedRule,
-} from '../rules/status-message-not-announced.js';
+import { detectToggleStateMissing, toggleStateMissingRule } from '../rules/toggle-state-missing.js';
 import { formatAnnouncements, reduceAnnouncements } from './announcements.js';
+import { Cdp } from './cdp.js';
 import type { AtConfig } from './config.js';
 import { atFinding, quote } from './findings.js';
 import { hasReadableText } from './normalize-name.js';
 import { probeInteractions, type ProbeDriver } from './interaction-probes.js';
 import { installListenerSpy } from './listener-spy.js';
+import { controlChanged, snapshotControl, type ControlSnapshot } from './control-snapshot.js';
+import { actionLeftPage } from './left-page.js';
 import { installAtRecorder, type ChangedElement, type ProbeReport } from './recorder.js';
+import { settleStatus } from './status-check.js';
+import { judgePoliteness, judgeStatusMessages, type StatusObservation } from './status-messages.js';
+import { UNSAFE_CONTROL_NAME } from './safe-controls.js';
+import { probeStatusFields, type StatusFieldDriver } from './status-triggers.js';
+import { judgeStaleName, judgeToggleState } from './toggle-probes.js';
+import { installTransientWatcher } from './transient-messages.js';
 
-/** At most this many messages are reported per probe. */
-const MAX_MESSAGES = 3;
+/** The document an action started in, marked so a replacement is told apart. */
+type ActDocument = Document & { __clearA11yActing?: boolean };
+
+/** What triggered an observed announcement (ADR 0018 observations). */
+type TriggerAction = 'press' | 'submit' | 'replay' | 'input' | 'change';
 
 interface ButtonInfo {
   selector: string;
@@ -57,16 +69,23 @@ interface FormInfo {
 interface FieldAnalysis {
   fields: FieldSnapshot[];
   associations: Array<{ error: string; errorText: string; field: string; exposed: string }>;
+  /**
+   * The text alternatives of the visible images and icons on the page: `alt`, `aria-label`, the
+   * text `aria-labelledby` points at, or an SVG's `<title>` (at/error-not-identified).
+   */
+  textAlternatives: string[];
 }
 
 /**
  * Drives the page with the announcement recorder installed. Every probe starts from a fresh
  * load (`page.addInitScript` installs the recorder before the page's own scripts).
  */
-export class Prober implements ProbeDriver {
+export class Prober implements ProbeDriver, StatusFieldDriver {
   private navigated = false;
   private cut = false;
   private readonly deadline: number;
+  /** Time spent listening for late messages on this page (ms), capped by `lateBudgetMs`. */
+  private lateSpentMs = 0;
 
   constructor(
     readonly ctx: PageContext,
@@ -77,6 +96,10 @@ export class Prober implements ProbeDriver {
 
   get page(): Page {
     return this.ctx.page;
+  }
+
+  get settings(): AtConfig {
+    return this.config;
   }
 
   /**
@@ -102,11 +125,18 @@ export class Prober implements ProbeDriver {
     return probeInteractions(this);
   }
 
+  /** Status messages after typing into fields and changing selects and checkboxes (4.1.3). */
+  probeFields(): Promise<Finding[]> {
+    return probeStatusFields(this);
+  }
+
   async install(): Promise<void> {
     await this.page.addInitScript(installHelpers);
     await this.page.addInitScript(installAtRecorder);
     // After the helpers and the recorder, so only the page's own listeners are recorded.
     await this.page.addInitScript(installListenerSpy);
+    // Records the words scripts draw on canvases (at/canvas-no-alternative, at/image-of-text).
+    await this.page.addInitScript(installCanvasTextRecorder);
     this.page.on('framenavigated', (frame) => {
       if (frame === this.page.mainFrame()) this.navigated = true;
     });
@@ -118,19 +148,34 @@ export class Prober implements ProbeDriver {
     await this.page.evaluate(installHelpers);
     await this.page.evaluate(installAtRecorder);
     await this.page.evaluate(installListenerSpy);
+    // Notices messages that come late or go away again during a probe (and timers that may
+    // still show one). After the page's own scripts, so loading timers aren't counted.
+    await this.page.evaluate(installTransientWatcher);
     if (replay && this.ctx.stateMeta?.replay) await this.ctx.stateMeta.replay(this.page);
     this.navigated = false;
   }
 
   private async settle(): Promise<ProbeReport> {
-    const { settleMs, maxSettleMs } = this.config;
-    return this.page.evaluate(
-      async ([q, m]) => {
-        await window.__clearA11yAt!.quiet(q, m);
-        return window.__clearA11yAt!.report();
-      },
-      [settleMs, maxSettleMs] as const,
-    );
+    return (await this.settleWatched()).report;
+  }
+
+  /**
+   * Waits for the DOM to settle, then, while a timer the action started is due to fire within the
+   * late window (`at.lateMessageMs`, from a per-page budget), keeps listening and settles again,
+   * so a toast shown after a slow save is caught. Reports what the recorder heard and what the
+   * transient watcher saw appear and go.
+   */
+  private async settleWatched(listenLate = true): Promise<StatusObservation> {
+    const { settleMs, maxSettleMs, lateMessageMs, lateBudgetMs } = this.config;
+    const late = listenLate
+      ? Math.max(
+          0,
+          Math.min(lateMessageMs, lateBudgetMs - this.lateSpentMs, this.deadline - Date.now()),
+        )
+      : 0;
+    const out = await settleStatus(this.page, { settleMs, maxSettleMs, lateMs: late });
+    this.lateSpentMs += out.waited;
+    return { report: out.report, messages: out.messages };
   }
 
   /**
@@ -139,7 +184,7 @@ export class Prober implements ProbeDriver {
    */
   private observe(
     report: ProbeReport,
-    trigger: { selector: string; action: 'press' | 'submit' | 'replay' } | undefined,
+    trigger: { selector: string; action: TriggerAction } | undefined,
   ): void {
     if (!this.ctx.recordObservation) return;
     for (const a of reduceAnnouncements(report.announcements)) {
@@ -157,56 +202,110 @@ export class Prober implements ProbeDriver {
   private async press(
     selector: string,
     action: 'press' | 'submit' = 'press',
+    listenLate = true,
   ): Promise<ProbeReport | undefined> {
-    const found = await this.page.evaluate((sel) => {
-      const el = document.querySelector(sel);
-      if (!el) return false;
-      window.__clearA11yAt!.mark(el);
-      (el as HTMLElement).focus();
-      return true;
-    }, selector);
-    if (!found) return undefined;
-    try {
-      await this.page
-        .locator(selector)
-        .first()
-        .click({ force: true, timeout: 2_000, noWaitAfter: true });
-    } catch {
-      await this.page
-        .evaluate((sel) => (document.querySelector(sel) as HTMLElement | null)?.click(), selector)
-        .catch(() => undefined);
-    }
-    if (this.navigated) return undefined;
-    const report = await this.settle().catch(() => undefined);
-    if (report) this.observe(report, { selector, action });
-    return report;
+    return (await this.pressWatched(selector, action, listenLate))?.report;
   }
 
-  /** Buttons worth pressing: plain buttons outside composite widgets and dialogs, not submit/reset. */
+  private pressWatched(
+    selector: string,
+    action: 'press' | 'submit' = 'press',
+    listenLate = true,
+  ): Promise<StatusObservation | undefined> {
+    return this.act(selector, action, false, listenLate, async () => {
+      try {
+        await this.page
+          .locator(selector)
+          .first()
+          .click({ force: true, timeout: 2_000, noWaitAfter: true });
+      } catch {
+        await this.page
+          .evaluate((sel) => (document.querySelector(sel) as HTMLElement | null)?.click(), selector)
+          .catch(() => undefined);
+      }
+    });
+  }
+
+  /**
+   * Marks the recorder and the transient watcher with the control as the trigger, performs the
+   * action, waits for the DOM to settle (and for late messages) and reports. The control is
+   * focused after marking (a press: focus is part of it) or before (typing and changes: focusing
+   * a field may show a hint that isn't the action's message). `listenLate` keeps listening for
+   * late messages (see `settleWatched`). Undefined if the control is gone or the action left the
+   * page.
+   */
+  async act(
+    selector: string,
+    action: TriggerAction,
+    focusFirst: boolean,
+    listenLate: boolean,
+    perform: () => Promise<void>,
+  ): Promise<StatusObservation | undefined> {
+    const before = await this.page.evaluate(
+      ([sel, first]) => {
+        const el = document.querySelector(sel);
+        if (!el) return null;
+        if (first) (el as HTMLElement).focus();
+        window.__clearA11yAt!.mark(el);
+        window.__clearA11yTransient?.mark(el);
+        if (!first) (el as HTMLElement).focus();
+        // Marks this document, so a new one that replaced it is told apart after the action.
+        (document as ActDocument).__clearA11yActing = true;
+        return { href: location.href };
+      },
+      [selector, focusFirst] as const,
+    );
+    if (!before) return undefined;
+    await perform();
+    // Read in the page, not from the navigation event, which may arrive after this check.
+    const after = await this.page
+      .evaluate(() => ({
+        href: location.href,
+        sameDocument: (document as ActDocument).__clearA11yActing === true,
+      }))
+      .catch(() => null);
+    if (this.navigated || actionLeftPage(before, after)) return undefined;
+    const obs = await this.settleWatched(listenLate).catch(() => undefined);
+    if (obs) this.observe(obs.report, { selector, action });
+    return obs;
+  }
+
+  /**
+   * Buttons worth pressing: plain buttons outside composite widgets and dialogs, not submit/reset,
+   * and never one whose name says it may delete, buy, send or sign out (`isSafeToProbe`).
+   */
   private async buttons(max: number): Promise<ButtonInfo[]> {
-    const found = await this.page.evaluate((limit) => {
-      const h = window.__clearA11y!;
-      const composite =
-        'dialog, [role=dialog], [role=alertdialog], [role=menu], [role=menubar], [role=listbox], [role=tablist], [role=tree], [role=grid], [role=combobox]';
-      return Array.from(document.querySelectorAll('button, [role=button], input[type=button]'))
-        .filter((el) => {
-          const role = el.getAttribute('role');
-          if (role && role !== 'button') return false;
-          if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true')
-            return false;
-          if (el instanceof HTMLButtonElement && el.type !== 'button' && el.form) return false;
-          if ((el.getAttribute('aria-haspopup') ?? 'false') !== 'false') return false;
-          if (el.closest(composite)) return false;
-          return h.isVisible(el);
-        })
-        .slice(0, limit)
-        .map((el) => ({
-          selector: h.selector(el),
-          name: (el.getAttribute('aria-label') ?? (el as HTMLElement).innerText ?? '').trim(),
-          attributes: el.getAttributeNames(),
-          controls: el.hasAttribute('aria-controls'),
-        }));
-    }, max);
+    const found = await this.page.evaluate(
+      ([limit, unsafeSource]) => {
+        const h = window.__clearA11y!;
+        const unsafe = new RegExp(unsafeSource, 'i');
+        const composite =
+          'dialog, [role=dialog], [role=alertdialog], [role=menu], [role=menubar], [role=listbox], [role=tablist], [role=tree], [role=grid], [role=combobox]';
+        return Array.from(document.querySelectorAll('button, [role=button], input[type=button]'))
+          .filter((el) => {
+            const role = el.getAttribute('role');
+            if (role && role !== 'button') return false;
+            if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true')
+              return false;
+            if (el instanceof HTMLButtonElement && el.type !== 'button' && el.form) return false;
+            if ((el.getAttribute('aria-haspopup') ?? 'false') !== 'false') return false;
+            if (el.closest(composite)) return false;
+            // The name may come from aria-label, the text or an input's value: test them all,
+            // bounded (names are short and the pattern runs on page text).
+            const said = `${el.getAttribute('aria-label') ?? ''} ${(el as HTMLElement).innerText ?? ''} ${(el as HTMLInputElement).value ?? ''}`;
+            if (unsafe.test(said.slice(0, 300))) return false;
+            return h.isVisible(el);
+          })
+          .slice(0, limit)
+          .map((el) => ({
+            selector: h.selector(el),
+            name: (el.getAttribute('aria-label') ?? (el as HTMLElement).innerText ?? '').trim(),
+            attributes: el.getAttributeNames(),
+            controls: el.hasAttribute('aria-controls'),
+          }));
+      },
+      [max, UNSAFE_CONTROL_NAME.source] as const,
+    );
     return found.map(({ attributes, ...button }) => ({
       ...button,
       declaresState: declaresExpandedState(attributes),
@@ -216,39 +315,138 @@ export class Prober implements ProbeDriver {
   /**
    * Button probe (default state): press each button, watch what changes. Toggles without
    * aria-expanded, silent status messages and live regions inserted with content are reported.
+   * The button itself is read before and after each press (look, visible text, icon, accessible
+   * name, state attributes): when it changed, it is pressed a second time, and a look that toggles
+   * without a state, a stale `aria-pressed` and a name that doesn't follow its label are reported.
    */
   async probeButtons(): Promise<Finding[]> {
     if (this.config.probeButtons === 0) return [];
     const findings: Finding[] = [];
     await this.fresh();
     const buttons = await this.buttons(this.config.probeButtons);
-    let dirty = false;
-    for (const button of buttons) {
-      if (this.outOfTime()) break;
-      if (dirty) {
-        await this.fresh();
-        dirty = false;
+    const cdp = await Cdp.open(this.page).catch(() => undefined);
+    try {
+      let dirty = false;
+      for (const button of buttons) {
+        if (this.outOfTime()) break;
+        if (dirty) {
+          await this.fresh();
+          dirty = false;
+        }
+        const before = cdp ? await this.snapshot(cdp, button.selector) : undefined;
+        const watched = await this.pressWatched(button.selector);
+        if (!watched) {
+          dirty = true;
+          continue;
+        }
+        const first = watched.report;
+        const after = before && cdp ? await this.snapshot(cdp, button.selector, before) : undefined;
+        const changedSelf = !!before && !!after && controlChanged(before, after);
+        // A change with a timer still pending (a "Copied!" look that goes away) is not a toggle.
+        const selfChanged = changedSelf && !(await this.timerPending());
+        let reverted = false;
+        let again: ControlSnapshot | undefined;
+        let pressedTwice = false;
+        const disclosure = toggledContent(first).length > 0;
+        if (disclosure || selfChanged) {
+          // Only to see whether the press undoes itself: no need to wait for late messages.
+          const second = await this.press(button.selector, 'press', false);
+          pressedTwice = true;
+          if (disclosure) reverted = second?.reverted ?? false;
+          if (second && selfChanged && cdp)
+            again = await this.snapshot(cdp, button.selector, 'always');
+        }
+        // Anything that changed visibility and wasn't undone leaves the page in another state.
+        dirty = first.shown.length + first.hidden.length > 0 && !reverted;
+        if (first.changedText.length || first.insertedWithContent.length) dirty = true;
+        if (watched.messages.length) dirty = true;
+        if (changedSelf && (!again || controlChanged(before!, again))) dirty = true;
+        if (pressedTwice && this.navigated) dirty = true;
+        findings.push(...this.judgeButton(button, watched, reverted));
+        if (before && after && again)
+          findings.push(...this.judgeToggle(button, [before, after, again], first));
       }
-      const first = await this.press(button.selector);
-      if (!first) {
-        dirty = true;
-        continue;
-      }
-      let reverted = false;
-      if (toggledContent(first).length > 0) {
-        const second = await this.press(button.selector);
-        reverted = second?.reverted ?? false;
-      }
-      // Anything that changed visibility and wasn't undone leaves the page in another state.
-      dirty = first.shown.length + first.hidden.length > 0 && !reverted;
-      if (first.changedText.length || first.insertedWithContent.length) dirty = true;
-      findings.push(...this.judgeButton(button, first, reverted));
+    } finally {
+      await cdp?.close();
     }
     return findings;
   }
 
-  private judgeButton(button: ButtonInfo, report: ProbeReport, reverted: boolean): Finding[] {
+  /**
+   * True while a timeout the last action started is still due to fire (within 10 s): what the
+   * action changed may still change back on its own.
+   */
+  async timerPending(): Promise<boolean> {
+    return this.page
+      .evaluate(() => window.__clearA11yTransient?.due(10_000) ?? false)
+      .catch(() => true);
+  }
+
+  /** Reads a control as it looks and is exposed now (see `snapshotControl`). */
+  snapshot(
+    cdp: Cdp,
+    selector: string,
+    confirm?: ControlSnapshot | 'always',
+  ): Promise<ControlSnapshot | undefined> {
+    return snapshotControl(this.page, cdp, selector, confirm);
+  }
+
+  /** at/toggle-state-not-updated (aria-pressed), at/toggle-state-missing and at/name-not-updated. */
+  private judgeToggle(
+    button: ButtonInfo,
+    steps: [ControlSnapshot, ControlSnapshot, ControlSnapshot],
+    first: ProbeReport,
+  ): Finding[] {
+    const [s0] = steps;
+    const name = s0.name || button.name;
+    const label = name ? quote(name) : button.selector;
+    if (s0.state['aria-pressed'] !== null) {
+      const stale = judgeToggleState(this.ctx, button.selector, 'button', 'aria-pressed', steps);
+      if (stale) return [stale];
+    }
+    // A press that shows or hides a section is a disclosure: at/expanded-state-missing's concern.
+    const revealsContent = toggledContent(first).length > 0;
+    if (revealsContent) return [];
+    const stale = judgeStaleName(this.ctx, button.selector, 'button', steps);
+    if (stale) return [stale];
+    if (
+      detectToggleStateMissing({
+        declaresState: button.declaresState || s0.stateText !== '',
+        revealsContent,
+        steps: steps.map((s) => ({
+          look: s.look,
+          stable: s.stable,
+          name: s.name,
+          text: s.text,
+          state: s.stateText,
+          page: s.page,
+        })),
+      })
+    ) {
+      return [
+        atFinding(this.ctx, toggleStateMissingRule, {
+          selector: button.selector,
+          role: 'button',
+          ...(name ? { name } : {}),
+          confidence: 0.75,
+          message: `Pressing the ${label} button switches its look on, and pressing it again switches it off, but it has no aria-pressed and its name stays the same, so screen reader users can't tell whether it is on or off.`,
+          evidence: {
+            axTree: `button ${quote(name)} — no pressed state (look changed on press, and back on the second press)`,
+            data: { presses: 2, name, text: s0.text },
+          },
+        }),
+      ];
+    }
+    return [];
+  }
+
+  private judgeButton(
+    button: ButtonInfo,
+    watched: StatusObservation,
+    reverted: boolean,
+  ): Finding[] {
     const out: Finding[] = [];
+    const report = watched.report;
     const label = button.name ? quote(button.name) : button.selector;
 
     if (
@@ -279,40 +477,19 @@ export class Prober implements ProbeDriver {
       );
     }
 
-    const silent = detectStatusMessageNotAnnounced({
-      report,
-      revealsSection: reverted || button.declaresState || button.controls,
-    });
-    for (const msg of silent.slice(0, MAX_MESSAGES)) {
-      out.push(
-        atFinding(this.ctx, statusMessageNotAnnouncedRule, {
-          selector: msg.selector,
-          confidence: 0.8,
-          message: `Pressing ${label} shows ${quote(msg.text)}, but it is not in a live region and focus does not move to it, so screen reader users are not told.`,
-          evidence: {
-            announcement: formatAnnouncements(report.announcements),
-            data: { trigger: button.selector, text: msg.text, focusAfter: report.focus.after },
-          },
-        }),
-      );
-    }
-
-    for (const region of detectLiveRegionInsertedWithContent(report.insertedWithContent).slice(
-      0,
-      MAX_MESSAGES,
-    )) {
-      out.push(
-        atFinding(this.ctx, liveRegionInsertedWithContentRule, {
-          selector: region.selector,
-          confidence: 0.75,
-          message: `Pressing ${label} inserts a ${region.politeness} live region that already contains ${quote(region.text)}. Screen readers usually ignore live regions that arrive with their message, so it is probably never spoken.`,
-          evidence: {
-            announcement: formatAnnouncements(report.announcements),
-            data: { trigger: button.selector, text: region.text },
-          },
-        }),
-      );
-    }
+    out.push(
+      ...judgeStatusMessages(
+        this.ctx,
+        watched,
+        {
+          selector: button.selector,
+          kind: 'press',
+          phrase: `Pressing ${label}`,
+          ...(button.name ? { name: button.name } : {}),
+        },
+        { revealsSection: reverted || button.declaresState || button.controls },
+      ),
+    );
     return out;
   }
 
@@ -414,7 +591,27 @@ export class Prober implements ProbeDriver {
             exposed: exposed(field),
           });
         }
-        return { fields, associations };
+        // Text alternatives of images and icons, anywhere on the page: a status icon may sit
+        // outside the form.
+        const textAlternatives: string[] = [];
+        for (const el of Array.from(
+          document.querySelectorAll(
+            'img[alt], area[alt], [role=img], svg[aria-label], svg[aria-labelledby], svg > title',
+          ),
+        ).slice(0, 500)) {
+          const owner = el.tagName.toLowerCase() === 'title' ? el.parentElement : el;
+          if (!owner || owner.closest('[aria-hidden=true]') || !h.isVisible(owner)) continue;
+          const name = (
+            owner.getAttribute('aria-label') ||
+            textOf(owner.getAttribute('aria-labelledby')) ||
+            owner.getAttribute('alt') ||
+            (el !== owner ? (el.textContent ?? '') : '')
+          )
+            .replace(/\s+/g, ' ')
+            .trim();
+          if (name && textAlternatives.length < 200) textAlternatives.push(name.slice(0, 200));
+        }
+        return { fields, associations, textAlternatives };
       },
       [scope, errors] as const,
     );
@@ -448,7 +645,10 @@ export class Prober implements ProbeDriver {
     if (!replay) return [];
     await this.fresh(false);
     const before = await this.fields('body');
-    await this.page.evaluate(() => window.__clearA11yAt!.mark(null));
+    await this.page.evaluate(() => {
+      window.__clearA11yAt!.mark(null);
+      window.__clearA11yTransient?.mark(null);
+    });
     await replay(this.page);
     if (this.navigated) return [];
     const report = await this.settle();
@@ -480,29 +680,24 @@ export class Prober implements ProbeDriver {
       messages.map((m) => m.selector),
     );
 
-    // at/error-not-announced
-    if (
-      detectErrorNotAnnounced({
-        errors: silent,
-        announcements: report.announcements,
-        focus: report.focus,
-        knownTrigger,
-      })
-    ) {
-      const first = silent[0]!;
+    // at/error-not-announced: one finding per error message, so each message is its own
+    // finding (and its own entry in a report), as status messages are.
+    const unannounced = detectErrorNotAnnounced({
+      errors: silent,
+      announcements: report.announcements,
+      focus: report.focus,
+      knownTrigger,
+    });
+    for (const msg of unannounced) {
       out.push(
         atFinding(this.ctx, errorNotAnnouncedRule, {
-          selector: first.selector,
+          selector: msg.selector,
           confidence: 0.8,
-          message: `After submitting, ${silent.length} error message${silent.length > 1 ? 's' : ''} appeared (${silent
-            .slice(0, 3)
-            .map((m) => quote(m.text, 40))
-            .join(
-              ', ',
-            )}) without a live region or a focus move, so screen reader users are not told the form was rejected.`,
+          message: errorMessageText(msg.text, silent.length),
           evidence: {
             announcement: formatAnnouncements(report.announcements),
             data: {
+              text: msg.text,
               errors: silent.map((m) => ({ selector: m.selector, text: m.text })),
               focusAfter: report.focus.after,
             },
@@ -541,12 +736,18 @@ export class Prober implements ProbeDriver {
           invalidBefore: b.invalid,
           invalidAfter: f.invalid,
           styleChanged: !f.focused && !b.focused && f.style !== b.style,
+          turnedGreen: turnedGreenOnly(b.style, f.style),
         },
       ];
     });
+    // A new image or icon with a text alternative ("Saved" on a tick) is new text too.
+    const altText = newTextAlternatives(before.textAlternatives, after.textAlternatives);
     const flagged = detectErrorNotIdentified({
       fields: changes,
-      newText: messages.length > 0 || reduceAnnouncements(report.announcements).length > 0,
+      newText:
+        messages.length > 0 ||
+        altText.length > 0 ||
+        reduceAnnouncements(report.announcements).length > 0,
       describedChange: after.fields.some(
         (f) => beforeBy.has(f.selector) && beforeBy.get(f.selector)!.exposed !== f.exposed,
       ),
@@ -564,6 +765,16 @@ export class Prober implements ProbeDriver {
         }),
       );
     }
+
+    // at/status-message-politeness: a routine "Thanks, sent" in role="alert", or a time warning
+    // in a polite region.
+    out.push(
+      ...judgePoliteness(this.ctx, report.announcements, {
+        selector: scope,
+        kind: 'submit',
+        phrase: 'Submitting the form',
+      }),
+    );
     return out;
   }
 }

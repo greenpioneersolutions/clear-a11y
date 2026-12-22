@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Product page: popover that waits for the pointer</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      #size-guide { min-height: 32px; font: inherit; }
+      .popover { position: absolute; inset: 0 auto auto 0; z-index: 10; width: 240px; max-width: calc(100vw - 48px); color: #1a1a1a; background: #ffffff; border: 1px solid #595959; border-radius: 6px; }
+      .popover[hidden] { display: none; }
+      .popover-header { margin: 0; padding: 6px 10px; font-size: 1rem; border-bottom: 1px solid #595959; }
+      .popover-body { margin: 0; padding: 6px 10px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Ridge 3 trail shoes</h1>
+      <p><button id="size-guide" type="button" aria-describedby="size-pop">Size guide</button></p>
+      <div class="popover" id="size-pop" role="tooltip" data-popper-placement="right" hidden>
+        <p class="popover-header">Sizing</p>
+        <p class="popover-body">These run half a size small. If you are between sizes, choose the larger one.</p>
+      </div>
+      <p>Grippy outsole, rock plate and a roomy toe box for long days on technical trails.</p>
+      <p>Free returns within 30 days.</p>
+    </main>
+    <script>
+      // Correct pattern (1.4.13): an interactive popover, like Popper-based libraries offer. Leaving
+      // the button starts a short hide delay, and entering the popover cancels it, so the pointer
+      // can cross the 8px gap. Escape closes it; nothing hides it while the pointer stays.
+      const btn = document.getElementById('size-guide');
+      const pop = document.getElementById('size-pop');
+      const place = () => {
+        const r = btn.getBoundingClientRect();
+        // What Popper writes: a transform from the top left of the page, 8px past the button,
+        // or 8px below it when the right side has no room (a narrow or zoomed window).
+        const room = r.right + 8 + pop.offsetWidth <= document.documentElement.clientWidth - 8;
+        const x = room ? r.right + 8 : r.left;
+        const y = room ? r.top : r.bottom + 8;
+        pop.dataset.popperPlacement = room ? 'right' : 'bottom';
+        pop.style.transform = `translate(${x + window.scrollX}px, ${y + window.scrollY}px)`;
+      };
+      // Like Popper, it moves the popover again when the window changes size.
+      window.addEventListener('resize', () => {
+        if (!pop.hidden) place();
+      });
+      const show = () => {
+        pop.hidden = false;
+        place();
+      };
+      const hide = () => {
+        pop.hidden = true;
+      };
+      btn.addEventListener('mouseenter', show);
+      btn.addEventListener('focus', show);
+      btn.addEventListener('blur', hide);
+      let hideTimer;
+      const leave = () => {
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(hide, 200);
+      };
+      const stay = () => clearTimeout(hideTimer);
+      btn.addEventListener('mouseleave', leave);
+      pop.addEventListener('mouseenter', stay);
+      pop.addEventListener('mouseleave', leave);
+      btn.addEventListener('mouseenter', stay);
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') hide();
+      });
+    </script>
+  </body>
+</html>

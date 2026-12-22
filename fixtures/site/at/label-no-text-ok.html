@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Newsletter and survey: labels that say what to enter</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .field { display: flex; flex-direction: column; max-width: 420px; margin-bottom: 12px; }
+      fieldset { max-width: 420px; margin: 0 0 12px; border: 1px solid #767676; }
+      input { font: inherit; border: 2px solid #767676; padding: 4px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Stay in touch</h1>
+      <!-- Correct pattern: the label holds the words and the required marker. Rating options
+           labelled "1" to "5" are fine: the fieldset legend asks the question they answer. -->
+      <p>Fields marked * are required.</p>
+      <form id="newsletter" action="#">
+        <div class="field">
+          <label for="email-field">Email address *</label>
+          <input id="email-field" name="email" type="email" autocomplete="email" required />
+        </div>
+        <fieldset>
+          <legend>How likely are you to recommend us, from 1 (not likely) to 5 (very likely)?</legend>
+          <input type="radio" id="rate-1" name="rate" value="1" /> <label for="rate-1">1</label>
+          <input type="radio" id="rate-2" name="rate" value="2" /> <label for="rate-2">2</label>
+          <input type="radio" id="rate-3" name="rate" value="3" /> <label for="rate-3">3</label>
+          <input type="radio" id="rate-4" name="rate" value="4" /> <label for="rate-4">4</label>
+          <input type="radio" id="rate-5" name="rate" value="5" /> <label for="rate-5">5</label>
+        </fieldset>
+        <div class="field">
+          <label for="next-product">What should we sell next?</label>
+          <input id="next-product" name="next-product" />
+        </div>
+        <button type="submit">Sign up</button>
+      </form>
+    </main>
+  </body>
+</html>

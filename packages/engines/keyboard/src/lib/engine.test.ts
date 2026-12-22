@@ -192,7 +192,7 @@ describe('reportWalkGap', () => {
 
 describe('parseKeyboardOptions', () => {
   it('fills defaults and validates', () => {
-    expect(parseKeyboardOptions({})).toMatchObject({ maxStops: 150, focusVisibleMaxStops: 40 });
+    expect(parseKeyboardOptions({})).toMatchObject({ maxStops: 150, focusVisibleMaxStops: 100 });
     expect(parseKeyboardOptions(undefined).maxFindingsPerRule).toBe(10);
     expect(() => parseKeyboardOptions({ maxStops: -1 })).toThrow();
   });

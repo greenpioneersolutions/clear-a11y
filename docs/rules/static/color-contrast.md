@@ -17,7 +17,25 @@ Text whose color is too close to the color behind it. For each piece of visible 
 
 Light gray body text (`#999` on white is 2.85:1), white text on a bright orange or green button, and placeholder-style hints used as real text are the usual findings.
 
-When axe can't tell what is behind the text, for example a background image, a gradient, or another element overlapping it, it can't compute a ratio. Clear A11Y reports those as `needs-review` with a yes/no question. When the visual layer runs, it measures the real pixels behind the letters ([`visual/contrast-over-background`](../visual/contrast-over-background.md)), and when it can verify that the text passes, the question is dropped.
+When axe can't tell what is behind the text, for example a background image, a gradient, or another element overlapping it, it can't compute a ratio. Clear A11Y reports those as `needs-review` with a yes/no question. When the visual layer runs, it measures the real pixels behind the letters ([`visual/contrast-over-background`](../visual/contrast-over-background.md)), and when it can verify that the text passes, the question is dropped. That includes gradient text (`background-clip: text`, axe's "background gradient"). On text-heavy pages the visual layer measures one text element of each color pair first and goes past its 40-candidate default while time allows, so fewer of these questions are left open (#188).
+
+axe doesn't check placeholder text or text added with CSS `::before`/`::after` at all. The visual layer measures both: [`visual/placeholder-contrast`](../visual/placeholder-contrast.md) and [`visual/generated-text-contrast`](../visual/generated-text-contrast.md).
+
+axe also asks when an element shows only symbols, such as an arrow link (`→`) or a check mark (`✓`): "only non-text characters". WCAG counts characters used as symbols as non-text content, so the bar is the 3:1 of SC 1.4.11, not 4.5:1. The visual layer measures those symbols on any background ([`visual/symbol-contrast`](../visual/symbol-contrast.md)): at 3:1 or more the question is dropped, and below 3:1 it becomes a measured finding.
+
+axe also asks when another element is drawn over the text ("overlapped by another element"). In a state the state explorer opened on purpose, such as an open listbox or menu, the popup is meant to cover the page under it. When the only thing drawn over the text is that state's open popup (what an expanded control names in `aria-controls`, laid over the page with absolute or fixed positioning, or an open `<dialog>` or popover), the question is dropped: the text is measured in the default state, where it is visible. Questions about text covered by anything else, and every question in the default state, stay. A shown `role="tooltip"` laid over the page, or the tooltip the state's trigger names in `aria-describedby`, counts as an open popup too.
+
+The popup's own text gets a different question: "partially overlaps other elements", because the popup lies across the page and axe can't tell which background is behind its text. The engine answers it from computed styles when the popup is on top at the start, middle and end of every line of the text, the first background behind the text is the popup's own fully opaque colour (no background image, and nothing from the text up to the root is translucent, filtered or blended), and the text has a contrast ratio of at least 4.5:1 on it (3:1 for large text). Otherwise the question stays. For example, a tooltip of `#fff` on `#1a1a1a` (17.4:1) is settled; `#777` on `#888` (about 1.3:1) keeps its question.
+
+axe can't measure text inside an SVG (chart axis labels, legends, diagram labels): it treats the `<svg>` as an image behind the text, or asks because a label is a single character, so it asks about every one. The engine measures that text itself from computed styles when the answer is certain:
+
+- the text has a plain fill colour (no gradient or pattern, no stroke);
+- a solid colour is drawn behind its whole box: the last unrotated `<rect>` behind it that covers the box (inside its rounded corners and stroke), or, with no shape behind it, the first background colour from the `<svg>` up (white when there is none and the page doesn't ask for a dark colour scheme);
+- no other shape, image or text lies across the box, nothing is drawn over it, and nothing from the text up to the root, or from the rect up to the SVG, is translucent, filtered, blended or masked.
+
+Text with a contrast ratio of at least 4.5:1 (3:1 for large text, at the size it is drawn after the SVG's scaling) is dropped. Text under that keeps its question, with the measurement in `evidence.data.svgText` (`ratio`, `required`, `fill`, `background`). When the background can't be known, the question stays as axe asked it.
+
+axe also can't see behind a `<select multiple>` or a `<select size="4">`: the browser draws it as a list box whose options lie over the select, so axe asks "overlapped by another element" about every one, on any page. The engine measures each enabled option with text from computed styles instead: its text colour against its own background (the selection highlight on a chosen option), or else the first background colour from the select up. When every option has a contrast ratio of at least 4.5:1 (3:1 for large text), the question is dropped. When one is under that, the question stays, with the weakest option's measurement in `evidence.data.listboxSelect` (`ratio`, `required`, `color`, `background`). The question also stays, as axe asked it, when something else is drawn over the select, anything on the way up is translucent or filtered, or an option's background is an image, a gradient or translucent.
 
 Text in a disabled control, text that is purely decorative and text in a logo are exempt from 1.4.3, and axe skips disabled controls.
 
@@ -108,6 +126,7 @@ A finding counts as fixed when `static/color-contrast` no longer fires on that e
 
 - Barrier: [`fixtures/site/static/low-contrast.html`](../../../fixtures/site/static/low-contrast.html) (fine print in `#b0b0b0` on white, about 2.2:1)
 - Correct pattern: [`fixtures/site/static/color-contrast-ok.html`](../../../fixtures/site/static/color-contrast-ok.html) (the code above)
+- SVG text: [`fixtures/site/static/svg-text-low-contrast.html`](../../../fixtures/site/static/svg-text-low-contrast.html) (`#aaa` on white and `#777` on `#555`, which keep their questions) and [`fixtures/site/static/svg-text-contrast-ok.html`](../../../fixtures/site/static/svg-text-contrast-ok.html) (measured and settled)
 
 ## Further reading
 

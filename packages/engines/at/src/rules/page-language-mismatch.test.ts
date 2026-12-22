@@ -1,5 +1,10 @@
 import { stubDetector } from '../../test/stub-detector.js';
-import { detectPageLanguageMismatch, pageLanguageMismatchRule } from './page-language-mismatch.js';
+import {
+  detectPageLanguage,
+  detectPageLanguageMismatch,
+  pageLanguageGap,
+  pageLanguageMismatchRule,
+} from './page-language-mismatch.js';
 
 describe('at/page-language-mismatch', () => {
   it('has rule metadata', () => {
@@ -32,5 +37,132 @@ describe('at/page-language-mismatch', () => {
       detectPageLanguageMismatch({ lang: null, texts: ['Some text here'] }, stubDetector()),
     ).toBeNull();
     expect(detectPageLanguageMismatch({ lang: 'fr', texts: [] }, stubDetector())).toBeNull();
+  });
+});
+
+describe('detectPageLanguage', () => {
+  const RU = 'Наша пекарня у реки открыта каждый день, кроме понедельника.';
+  const fr = (source: 'content-language' | 'hreflang' | 'og:locale' | 'url-path', value = 'fr') =>
+    ({ source, value, lang: 'fr' }) as const;
+
+  it('reports text in another script on the script check, naming the detector’s language', () => {
+    const r = detectPageLanguage(
+      { lang: 'en', texts: [RU] },
+      stubDetector({ language: 'ru', scores: { ru: 0.9 } }),
+    );
+    expect(r).toMatchObject({
+      basis: 'script',
+      detected: 'ru',
+      verdict: { declared: 'en', foundScript: 'Cyrl', tier: 'likely' },
+    });
+  });
+
+  it('leaves out a detector reading in another script', () => {
+    const r = detectPageLanguage({ lang: 'en', texts: [RU] }, stubDetector({ reliable: false }));
+    expect(r).toMatchObject({ basis: 'script' });
+    expect(r && 'detected' in r ? r.detected : undefined).toBeUndefined();
+  });
+
+  it('falls back to the detector for languages of the same script, with agreeing claims', () => {
+    const r = detectPageLanguage(
+      {
+        lang: 'fr',
+        texts: ['The library is open every weekday from nine until six in the evening.'],
+        claims: [fr('content-language', 'fr'), { source: 'og:locale', value: 'en_US', lang: 'en' }],
+      },
+      stubDetector(),
+    );
+    expect(r).toMatchObject({
+      basis: 'detector',
+      verdict: { declared: 'fr', detected: 'en' },
+      agreeing: [{ source: 'og:locale', value: 'en_US', lang: 'en' }],
+    });
+  });
+
+  it('asks on the claims when the text is too short to judge', () => {
+    const r = detectPageLanguage(
+      { lang: 'en', texts: ['Bienvenue'], claims: [fr('content-language'), fr('hreflang')] },
+      stubDetector(),
+    );
+    expect(r).toMatchObject({
+      basis: 'claims',
+      verdict: { declared: 'en', claimed: 'fr', tier: 'needs-review' },
+    });
+  });
+
+  it('does not ask when the text confirms lang, whatever the metadata says', () => {
+    expect(
+      detectPageLanguage(
+        {
+          lang: 'en',
+          texts: ['The library is open every weekday from nine until six in the evening.'],
+          claims: [fr('content-language'), fr('hreflang'), fr('og:locale', 'fr_FR')],
+        },
+        stubDetector(),
+      ),
+    ).toBeNull();
+  });
+
+  it('returns null for the correct pattern', () => {
+    expect(
+      detectPageLanguage(
+        { lang: 'fr', texts: ['Bienvenue'], claims: [fr('content-language'), fr('hreflang')] },
+        stubDetector(),
+      ),
+    ).toBeNull();
+    expect(detectPageLanguage({ lang: 'ru', texts: [RU] }, stubDetector())).toBeNull();
+  });
+});
+
+describe('pageLanguageGap', () => {
+  const EN = 'The library is open every weekday from nine until six in the evening.';
+  const CY = 'Mae’r llyfrgell ar agor bob dydd o’r wythnos o naw tan chwech gyda’r nos.';
+
+  it('records a page in a language the detector does not know', () => {
+    // The stub knows en, fr, nl, de, da, no, cs and sk; Welsh is written in Latin, so the script
+    // check passes, but the language itself is never confirmed.
+    expect(pageLanguageGap({ lang: 'cy', texts: [CY] }, stubDetector())).toBe(
+      'unsupported-language',
+    );
+  });
+
+  it('records a page with too little text to judge', () => {
+    expect(pageLanguageGap({ lang: 'en', texts: ['Sign in'] }, stubDetector())).toBe(
+      'too-little-text',
+    );
+    expect(pageLanguageGap({ lang: 'en-GB', texts: ['2026'] }, stubDetector())).toBe(
+      'too-little-text',
+    );
+  });
+
+  it('records nothing when the detector reads the text, without running it twice', () => {
+    const d = stubDetector({ reliable: false });
+    expect(pageLanguageGap({ lang: 'en', texts: [EN] }, d)).toBeNull();
+    expect(d.seen).toEqual([]);
+  });
+
+  it('records nothing when another signal settles the page', () => {
+    // A short Thai greeting: the script check reports it.
+    expect(pageLanguageGap({ lang: 'en', texts: ['ยินดีต้อนรับ'] }, stubDetector())).toBeNull();
+    // Too short for the detector, but the claims ask.
+    const fr = (source: 'content-language' | 'hreflang') => ({ source, value: 'fr', lang: 'fr' });
+    expect(
+      pageLanguageGap(
+        { lang: 'en', texts: ['Bienvenue'], claims: [fr('content-language'), fr('hreflang')] },
+        stubDetector(),
+      ),
+    ).toBeNull();
+    // Welsh lang on Cyrillic text: the script check reports it.
+    expect(
+      pageLanguageGap(
+        { lang: 'cy', texts: ['Наша пекарня у реки открыта каждый день.'] },
+        stubDetector(),
+      ),
+    ).toBeNull();
+  });
+
+  it('records nothing for a page with no usable lang', () => {
+    expect(pageLanguageGap({ lang: null, texts: ['Hi'] }, stubDetector())).toBeNull();
+    expect(pageLanguageGap({ lang: '', texts: ['Hi'] }, stubDetector())).toBeNull();
   });
 });

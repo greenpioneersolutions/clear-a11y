@@ -1,5 +1,13 @@
 import type { Tier } from '@clear-a11y/core';
+import { IMAGE_OF_TEXT_QUESTION } from '@clear-a11y/engine-at/images-of-text';
+import { routeTitleFix, routeTitleParts } from './page-title/message.js';
+import { defaultTitleParts } from './page-title/template.js';
 import type { ElementInfo } from './element.js';
+import { contextChangeParts } from './context-change/plugin.js';
+import { imageOfTextParts } from './images-of-text/plugin.js';
+import { expectedToken } from './input-purpose/plugin.js';
+import { suggestedLang, writtenLang } from './page-language/html-lang.js';
+import { hardCodedFramework, hardCodedParts } from './page-language/message.js';
 
 /** Lint plugins we run. The key is the plugin prefix used in lint rule ids. */
 export const LINT_PLUGINS = [
@@ -7,6 +15,10 @@ export const LINT_PLUGINS = [
   'vuejs-accessibility',
   'angular-template',
   'react-native',
+  'input-purpose',
+  'page-language',
+  'context-change',
+  'images-of-text',
 ] as const;
 export type LintPlugin = (typeof LINT_PLUGINS)[number];
 
@@ -38,6 +50,10 @@ export interface RepoRuleEntry {
   violationWhen?: (ctx: TierContext) => boolean;
   /** Yes/no question for `needs-review` findings. */
   question?: string;
+  /** A fix written for this hit (for example with the exact attribute to add), else `fix`. */
+  fixFor?: (ctx: TierContext) => string | undefined;
+  /** Extra `evidence.data` for this hit (for example the expected autocomplete token). */
+  dataFor?: (ctx: TierContext) => Record<string, string>;
 }
 
 /** A literal DOM element (not a component) with no spread props. */
@@ -165,6 +181,115 @@ const htmlHasLang: RepoRuleEntry = {
   fix: 'Add lang to the <html> element, for example <html lang="en">.',
   tier: 'likely',
   violationWhen: (ctx) => plainDomElement(ctx) && ctx.element?.tag === 'html',
+  // jsx-a11y reports lang="" as missing too: name the attribute that is there.
+  fixFor: (ctx) =>
+    ctx.element?.attributes['lang'] === '' || ctx.element?.attributes['lang'] === true
+      ? 'Replace lang="" on <html> with the code of the language the page is written in, for example lang="en".'
+      : undefined,
+};
+
+/** A literal `<html>` element with every attribute visible (no spread, no template code). */
+const plainHtmlElement = (ctx: TierContext): boolean =>
+  plainDomElement(ctx) && ctx.element?.tag === 'html';
+
+/**
+ * Where `lang` is written, for a fix: "on <html>" or "on <Html>", as the source writes the element,
+ * or "in htmlAttrs" for a head config (`nuxt.config`, `useHead`).
+ */
+const langPlace = (ctx: TierContext) =>
+  ctx.lintMessage.startsWith('htmlAttrs ') ? 'in htmlAttrs' : `on <${ctx.element?.tag ?? 'html'}>`;
+
+const htmlLangMissing: RepoRuleEntry = {
+  wcag: ['3.1.1'],
+  title: 'Page template has no language',
+  message:
+    "The page's root element has no lang attribute, so screen readers may read the page with the wrong language and pronunciation, and translation and spell checking go wrong too.",
+  fix: 'Add lang to the <html> start tag with the code of the language the page is written in, for example <html lang="en">.',
+  tier: 'likely',
+  fixFor: (ctx) =>
+    ctx.element?.tag === 'Html'
+      ? 'Add lang to <Html> in pages/_document, for example <Html lang="en">, or set i18n in next.config.js so Next.js sets lang from the active locale.'
+      : ctx.lintMessage.startsWith('The page has no <html> start tag')
+        ? 'Add an <html> start tag with lang after the doctype, for example <html lang="en">, with the code of the language the page is written in.'
+        : ctx.lintMessage.includes('app.head.htmlAttrs')
+          ? "Add app: { head: { htmlAttrs: { lang: 'en' } } } to nuxt.config with the code of the language the app is written in, or call useHead({ htmlAttrs: { lang: 'en' } }) in app.vue. For a translated app, use useLocaleHead() from @nuxtjs/i18n to set lang from the active locale."
+          : undefined,
+};
+
+/**
+ * A multi-locale app whose `<html lang>` is written in as one language (./page-language/sources.ts,
+ * a repo-wide pass: the i18n config and the document shell are in different files).
+ */
+const htmlLangHardCoded: RepoRuleEntry = {
+  wcag: ['3.1.1'],
+  title: 'Translated app has a fixed page language',
+  message:
+    'The app is set up for several languages, but the page language is written in as one of them. Pages shown in the other languages may keep it, so screen readers read them with the wrong voice and pronunciation, and translation tools and spell checkers guess wrong.',
+  fix: 'Set lang from the active locale wherever the app switches language, for example <html lang={locale}>, and keep it in step when the user changes language.',
+  tier: 'needs-review',
+  question:
+    'The app is set up for several languages, but this file writes one fixed lang for the page, and the scan found no code that changes it. When you switch the app to another of its languages, does the lang attribute on <html> change to match?',
+  fixFor: (ctx) => {
+    const { where, lang } = hardCodedParts(ctx.lintMessage);
+    const framework = hardCodedFramework(ctx.lintMessage);
+    if (framework === 'sveltekit')
+      return `Write lang="%lang%" in src/app.html instead of lang="${lang ?? 'en'}", and fill it in from the request's locale in src/hooks.server.ts: resolve(event, { transformPageChunk: ({ html }) => html.replace('%lang%', locale) }).`;
+    if (framework === 'astro')
+      return `Replace lang="${lang ?? 'en'}" with the page's locale, for example <html lang={Astro.currentLocale}> with Astro's i18n routing, or pass the locale to the layout as a prop.`;
+    if (where === '<Html>')
+      return `Remove lang="${lang ?? 'en'}" from <Html> in pages/_document: with i18n in next.config, Next.js sets lang from the active locale, but a lang you pass yourself wins.`;
+    if (where === 'htmlAttrs')
+      return 'Set htmlAttrs.lang from the active locale: with @nuxtjs/i18n, call useLocaleHead() in app.vue or a layout and pass its htmlAttrs to useHead, or use computed(() => locale.value) for lang.';
+    if (ctx.element?.syntax === 'jsx')
+      return `Replace lang="${lang ?? 'en'}" with the active locale, for example <html lang={locale}> in app/[locale]/layout, where the locale comes from the route.`;
+    return `Keep lang="${lang ?? 'en'}" as the default, and set document.documentElement.lang to the new locale whenever the app changes language (for example in your i18n library's language-changed handler), so each page names the language it shows.`;
+  },
+  dataFor: (ctx): Record<string, string> => {
+    const { lang, locales, source } = hardCodedParts(ctx.lintMessage);
+    return {
+      ...(lang !== undefined ? { lang } : {}),
+      ...(locales !== undefined ? { locales } : {}),
+      ...(source !== undefined ? { localeSource: source } : {}),
+    };
+  },
+};
+
+const htmlLangEmpty: RepoRuleEntry = {
+  wcag: ['3.1.1'],
+  title: 'Page language is empty',
+  message:
+    'The page\'s root element has lang="", which says its language is unknown, so screen readers fall back to the user\'s default voice and may read the page with the wrong pronunciation.',
+  fix: 'Replace lang="" on <html> with the code of the language the page is written in, for example lang="en".',
+  tier: 'likely',
+  violationWhen: plainHtmlElement,
+  fixFor: (ctx) =>
+    `Replace lang="" ${langPlace(ctx)} with the code of the language the page is written in, for example lang="en".`,
+};
+
+const htmlLangInvalid: RepoRuleEntry = {
+  wcag: ['3.1.1'],
+  title: 'Page language is not a valid language tag',
+  message:
+    "The page's root element has a lang value that isn't a valid language tag, so screen readers and browsers can't tell which language the page is in.",
+  fix: 'Set lang on <html> to a valid language tag (BCP 47) for the page\'s language, for example lang="en" or lang="pt-BR".',
+  tier: 'likely',
+  violationWhen: plainHtmlElement,
+  fixFor: (ctx) => {
+    const written = writtenLang(ctx.lintMessage);
+    const suggested = suggestedLang(ctx.lintMessage);
+    if (written === undefined) return undefined;
+    return suggested
+      ? `Replace lang="${written}" ${langPlace(ctx)} with lang="${suggested}".`
+      : `Replace lang="${written}" ${langPlace(ctx)} with a valid language tag (BCP 47) for the page's language, for example lang="en" or lang="pt-BR".`;
+  },
+  dataFor: (ctx): Record<string, string> => {
+    const written = writtenLang(ctx.lintMessage);
+    const suggested = suggestedLang(ctx.lintMessage);
+    return {
+      ...(written !== undefined ? { lang: written } : {}),
+      ...(suggested ? { suggested } : {}),
+    };
+  },
 };
 
 const iframeHasTitle: RepoRuleEntry = {
@@ -363,6 +488,173 @@ const rnImageLabel: RepoRuleEntry = {
   question: 'Does this image convey information (if so, it needs a label)?',
 };
 
+/** The attribute with the token the lint message expects, written the way the source writes it. */
+const tokenFix = (ctx: TierContext): string | undefined => {
+  const token = expectedToken(ctx.lintMessage);
+  if (!token) return undefined;
+  const attr = ctx.element?.syntax === 'jsx' ? 'autoComplete' : 'autocomplete';
+  return `Add ${attr}="${token}" to this field.`;
+};
+const tokenData = (ctx: TierContext): Record<string, string> => {
+  const token = expectedToken(ctx.lintMessage);
+  return token ? { expected: token } : {};
+};
+
+const inputPurposeMissing: RepoRuleEntry = {
+  wcag: ['1.3.5'],
+  title: 'Personal data field without an autocomplete token',
+  message:
+    "This field asks for the user's own name, email, phone, address, birthday, password or card details but has no autocomplete token, so browsers and assistive tools cannot fill it in or identify its purpose. People with memory, motor or cognitive disabilities must type everything by hand.",
+  fix: 'Add the matching HTML autofill token, for example autocomplete="email", "given-name", "tel" or "postal-code".',
+  tier: 'likely',
+  fixFor: tokenFix,
+  dataFor: tokenData,
+};
+
+const inputPurposeOff: RepoRuleEntry = {
+  wcag: ['1.3.5'],
+  title: 'Personal data field with autocomplete="off"',
+  message:
+    'This field seems to ask for the user\'s own personal data but turns autofill off with autocomplete="off", so its purpose is not identified in code. Some fields turn autofill off for a good reason, so a person decides.',
+  fix: 'If the field collects the user\'s own data, replace "off" with the matching autofill token.',
+  tier: 'needs-review',
+  question:
+    "Does this field collect the user's own data, with no good reason to turn autofill off (as there is for one-time codes or fields about someone else)?",
+  fixFor: (ctx) => {
+    const token = expectedToken(ctx.lintMessage);
+    const attr = ctx.element?.syntax === 'jsx' ? 'autoComplete' : 'autocomplete';
+    return token
+      ? `If the field collects the user's own data, use ${attr}="${token}" instead of "off".`
+      : undefined;
+  },
+  dataFor: tokenData,
+};
+
+const inputPurposeWrong: RepoRuleEntry = {
+  wcag: ['1.3.5'],
+  title: 'Autocomplete token names the wrong purpose',
+  message:
+    "This field has a valid autocomplete token, but it names a different purpose from the one the field's label asks for (failure F107), so browsers fill in the wrong data and people who rely on autofill must notice and correct it.",
+  fix: 'Change the token to the one that matches what the field asks for, keeping any "shipping", "billing", "home" or "work" prefix that applies.',
+  tier: 'likely',
+  fixFor: (ctx) => {
+    const token = expectedToken(ctx.lintMessage);
+    const attr = ctx.element?.syntax === 'jsx' ? 'autoComplete' : 'autocomplete';
+    return token
+      ? `Use ${attr}="${token}" (keep any section, "shipping", "billing", "home" or "work" token that applies).`
+      : undefined;
+  },
+  dataFor: tokenData,
+};
+
+/** Route files that never set a page title (./page-title/, a repo-wide pass, not a lint plugin). */
+const routeTitleMissing: RepoRuleEntry = {
+  wcag: ['2.4.2'],
+  title: 'Route sets no page title',
+  message:
+    "Nothing in source gives this route its own page title, so the browser tab, history and the page name screen readers announce may show another page's title, or none.",
+  fix: 'Give the route a title that names the page, for example "Orders | Shop", set by the route, its component or a shared layout.',
+  tier: 'needs-review',
+  question:
+    'Source sets no title for this route: not in the route, its component, its layouts or a title hook this scan could follow. When you open the route in a browser, does the tab show a title that names this page?',
+  fixFor: (ctx) => routeTitleFix(ctx.lintMessage),
+  dataFor: (ctx): Record<string, string> => {
+    const { route, framework, reason } = routeTitleParts(ctx.lintMessage);
+    return {
+      ...(route !== undefined ? { route } : {}),
+      ...(framework ? { framework } : {}),
+      ...(reason ? { reason } : {}),
+    };
+  },
+};
+
+/** An HTML template that keeps a default <title> (./page-title/template.ts), in an app that sets none. */
+const defaultTitle: RepoRuleEntry = {
+  wcag: ['2.4.2'],
+  title: "Page keeps a template's default title",
+  message:
+    "The page's title is still the default its template or editor wrote, and no code in the app replaces it, so every page shows a title that doesn't name the app or the page. People who use screen readers hear it first, and people with many tabs open can't tell which tab is which.",
+  fix: 'Replace the default <title> with one that names the page and the app, for example <title>Orders | Shop</title>, and give each route its own title as it changes.',
+  tier: 'likely',
+  fixFor: (ctx) => {
+    const { title } = defaultTitleParts(ctx.lintMessage);
+    return title
+      ? `Replace <title>${title}</title> with a title that names the page and the app, for example <title>Orders | Shop</title>, and give each route its own title as it changes.`
+      : undefined;
+  },
+  dataFor: (ctx): Record<string, string> => {
+    const { title, source } = defaultTitleParts(ctx.lintMessage);
+    return { ...(title !== undefined ? { title } : {}), ...(source ? { template: source } : {}) };
+  },
+};
+
+const changeData = (ctx: TierContext): Record<string, string> => {
+  const { kind, code } = contextChangeParts(ctx.lintMessage);
+  return { ...(kind ? { change: kind } : {}), ...(code ? { code } : {}) };
+};
+
+/** A select, checkbox or radio button whose change handler changes the context (./context-change/). */
+const contextChangeOnInput: RepoRuleEntry = {
+  wcag: ['3.2.2'],
+  title: 'Changing a control loads a page, opens a window or submits a form',
+  message:
+    "This control's change handler loads another page, opens a window or submits the form as soon as the value changes. Keyboard and screen reader users explore a select or a group of options by moving through the values, so they are taken away before they have chosen, and lose their place.",
+  fix: 'Let people choose first and act on a button: keep the change handler to updating state, and load the page, open the window or submit the form from a "Go" or submit button next to the control. If the change must act at once, say so in text before the control (for example in its label).',
+  tier: 'needs-review',
+  question:
+    'Changing this control runs code that loads another page, opens a window or submits the form. Does text before the control (or its label) tell people that changing it does this?',
+  fixFor: (ctx) => {
+    const { kind, code } = contextChangeParts(ctx.lintMessage);
+    if (!kind || !code) return undefined;
+    const what =
+      kind === 'navigation'
+        ? 'loading the page'
+        : kind === 'new-window'
+          ? 'opening the window'
+          : 'submitting the form';
+    return `Move ${code} out of the change handler: keep the handler to updating state, and start ${what} from a "Go" or submit button next to the control. If it must happen on change, say so in text before the control.`;
+  },
+  dataFor: changeData,
+};
+
+/** An element whose focus handler changes the context (./context-change/). */
+const contextChangeOnFocus: RepoRuleEntry = {
+  wcag: ['3.2.1'],
+  title: 'Focusing an element loads a page, opens a window or submits a form',
+  message:
+    "This element's focus handler loads another page, opens a window or submits a form when the element receives focus. Keyboard and screen reader users move focus to explore the page, so they are taken somewhere they didn't ask to go and often can't get past the element.",
+  fix: 'Never change the context on focus. Start the action from a click or Enter on a link or button instead, and keep focus handlers to showing help or highlighting.',
+  tier: 'likely',
+  fixFor: (ctx) => {
+    const { code } = contextChangeParts(ctx.lintMessage);
+    return code
+      ? `Move ${code} out of the focus handler into a click handler on a link or button, so it runs only when people activate the element.`
+      : undefined;
+  },
+  dataFor: changeData,
+};
+
+/** An image whose source suggests it shows words (./images-of-text/). */
+const imageOfTextInSource: RepoRuleEntry = {
+  wcag: ['1.4.5'],
+  title: 'Image that may show text',
+  message:
+    "The source suggests this image shows words: its SVG file draws text, it is all a link, button or heading shows, its alt text is a printed sentence, or its file name says it is text. Text in a picture can't be resized without blurring, recoloured, respaced or reflowed, so people with low vision who change how text looks get none of it. Logos and text whose look is essential are allowed.",
+  fix: 'Use real text styled with CSS (web fonts, colours, backgrounds, shadows) instead of a picture of the words. For a link, button or heading, put the words in the element and style them. Keep an image only for a logo or brand name, or when the particular look of the text is essential.',
+  tier: 'needs-review',
+  question: `The source suggests this image shows words. ${IMAGE_OF_TEXT_QUESTION}`,
+  fixFor: (ctx) => {
+    const { container, words } = imageOfTextParts(ctx.lintMessage);
+    if (!container) return undefined;
+    const text = words ? `"${words}"` : 'the words';
+    return `Put ${text} in the ${container} as text and style it with CSS, instead of an image of the words. Keep an image only if it is a logo or the look of the text is essential.`;
+  },
+  dataFor: (ctx): Record<string, string> => {
+    const { signal, words } = imageOfTextParts(ctx.lintMessage);
+    return { ...(signal ? { signal } : {}), ...(words ? { words } : {}) };
+  },
+};
+
 /**
  * The maintained lint-rule -> WCAG map. Keys are lint rule ids exactly as the plugin reports them
  * (`<plugin>/<rule>`). Only rules listed here are enabled: a recommended rule without a defensible
@@ -434,10 +726,35 @@ export const RULE_MAP: Readonly<Record<string, RepoRuleEntry>> = {
   'angular-template/role-has-required-aria': roleHasRequiredAriaProps,
   'angular-template/no-positive-tabindex': tabindexNoPositive,
 
+  // Our route-title check (./page-title/check.ts): route files that never set a page title
+  'page-title/route-title-missing': routeTitleMissing,
+  // HTML templates that keep a default <title> (./page-title/template.ts, same pass)
+  'page-title/default-title': defaultTitle,
+
   // Our React Native plugin (./react-native/plugin.ts), run when a repo depends on react-native
   'react-native/pressable-role': rnPressableRole,
   'react-native/pressable-label': rnPressableLabel,
   'react-native/image-label': rnImageLabel,
+
+  // Our input-purpose plugin (./input-purpose/plugin.ts): engine-at's 1.3.5 decisions on source
+  'input-purpose/autocomplete-missing': inputPurposeMissing,
+  'input-purpose/autocomplete-off': inputPurposeOff,
+  'input-purpose/autocomplete-wrong-purpose': inputPurposeWrong,
+
+  // Our page-language rules (./page-language/): JSX <html> and Next.js <Html>, plus HTML templates
+  // read as text (templates.ts), which report under the same ids
+  'page-language/html-lang-missing': htmlLangMissing,
+  'page-language/html-lang-empty': htmlLangEmpty,
+  'page-language/html-lang-invalid': htmlLangInvalid,
+  // A multi-locale app with one lang written in (./page-language/sources.ts, a repo-wide pass)
+  'page-language/html-lang-hard-coded': htmlLangHardCoded,
+
+  // Our context-change plugin (./context-change/plugin.ts): handlers that change the context
+  'context-change/on-input': contextChangeOnInput,
+  'context-change/on-focus': contextChangeOnFocus,
+
+  // Our images-of-text plugin (./images-of-text/plugin.ts): engine-at's 1.4.5 markup signals
+  'images-of-text/image-of-text': imageOfTextInSource,
 };
 
 /**

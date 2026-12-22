@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Concert hall: layout without data table markup</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      table { border-collapse: collapse; margin-bottom: 1.5rem; }
+      .data td, .data th { border: 1px solid #767676; padding: 4px 8px; text-align: left; }
+      .layout td { padding: 4px 8px 4px 0; vertical-align: top; }
+      .signup { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; align-items: center; margin-bottom: 1.5rem; }
+      input, button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Concert hall</h1>
+      <!-- Correct pattern: the sign-up form is laid out with CSS grid under a real heading; a
+           layout table that must stay has role="presentation" and no <th>, <caption> or summary;
+           data tables keep their headers, including a one-column table. -->
+      <h2 id="signup-title">Get our newsletter</h2>
+      <form class="signup" action="#" aria-labelledby="signup-title">
+        <label for="signup-email">Email address</label>
+        <input type="email" id="signup-email" autocomplete="email" />
+        <span></span>
+        <button type="submit">Sign up</button>
+      </form>
+      <h2>Plan your visit</h2>
+      <table class="layout" role="presentation">
+        <tr>
+          <td>Doors open an hour before each concert.</td>
+          <td>The bar stays open until midnight.</td>
+        </tr>
+      </table>
+      <table class="data">
+        <caption>Spring concerts</caption>
+        <tr><th scope="col">Date</th><th scope="col">Concert</th></tr>
+        <tr><td>12 March</td><td>Riverside Strings</td></tr>
+        <tr><td>2 April</td><td>The Hill Choir</td></tr>
+      </table>
+      <table class="data">
+        <caption>Door times</caption>
+        <tr><th scope="col">Doors open</th></tr>
+        <tr><td>18:30</td></tr>
+        <tr><td>19:00</td></tr>
+      </table>
+    </main>
+  </body>
+</html>

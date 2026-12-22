@@ -1,12 +1,12 @@
 ---
 id: states/error-not-associated
-title: Error message not associated with its field
+title: Error shown after submitting the form is not linked to its field
 engine: engine-states
 wcag: [3.3.1, 1.3.1]
 tier: violation
 ---
 
-# Error message not associated with its field
+# Error shown after submitting the form is not linked to its field
 
 **Rule:** `states/error-not-associated` · **WCAG:** 3.3.1, 1.3.1 · **Tier:** `violation` (or `likely`, see below) · **Engine:** `engine-states`
 

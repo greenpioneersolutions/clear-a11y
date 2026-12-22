@@ -36,16 +36,40 @@ import {
   type ScanResult,
   type Viewport,
 } from '@clear-a11y/core';
-import { browserLinkSource, browserTextSource, crawl } from '@clear-a11y/crawler';
+import { browserLinkSource, browserTextSource, crawl, readPageLinks } from '@clear-a11y/crawler';
 import { dropStateDuplicates, finalizeFindings, mergeOverlappingRules } from './dedupe.js';
+import { settleScrollRegions } from './scroll-regions.js';
 import { assertLandedOnTarget } from './egress.js';
 import { createEngines } from './engines.js';
+import { ENGINE_NAME as AT_ENGINE } from '@clear-a11y/engine-at';
 import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
-import { exploreStates, noStates, type DiscoveredState, type StateDiscoverer } from './states.js';
+import {
+  createStateExplorer,
+  noStates,
+  type DiscoveredState,
+  type StateDiscoverer,
+} from './states.js';
+import {
+  createHoverLinkCheck,
+  hoverLinkCheckEnabled,
+  stepsWorthRunning,
+  type CrossEngineStep,
+} from './hover-links.js';
 import { expandStatesIncomplete } from './states-incomplete.js';
 import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
 import { runEngine, takeDocuments } from './run-engine.js';
+import { siteTitlePass, type PageTitleView } from './page-titles.js';
+import { incomingLinkTitlePass, type PageLinksView } from './incoming-link-titles.js';
+import { createRouteTitleCheck, readTitleView, routeTitleCheckEnabled } from './route-titles.js';
+import {
+  readControlNamesView,
+  repeatedBlockCheckEnabled,
+  repeatedBlockPass,
+  type PageControlNames,
+} from './repeated-blocks.js';
 import { withTimeout } from './timeout.js';
+import { createZoomWalkCheck, foldTabWalkLosses, zoomWalkCheckEnabled } from './tab-walk-zoom.js';
+import { zoomWalkPageDeps } from './tab-walk-zoom-page.js';
 
 export const VERSION: string = (
   createRequire(import.meta.url)('../package.json') as { version: string }
@@ -101,6 +125,23 @@ export interface PageScanResult {
    * core's `incompletePagesField` / `orderIncompletePages`.
    */
   incompletePages?: IncompletePage[];
+  /**
+   * The page's title, main heading and a content hash, read once in the default state of the first
+   * viewport when engine-at runs. `collectScan` compares them across pages (`siteTitlePass`).
+   */
+  titleViews?: PageTitleView[];
+  /**
+   * The page's links with their text, read once with `titleViews`. `collectScan` gives each page
+   * the text of links on other scanned pages that point at it, as evidence for its title
+   * (`incomingLinkTitlePass`, #203).
+   */
+  pageLinks?: PageLinksView[];
+  /**
+   * The names of the page's links and controls, read once in the default state of the first
+   * viewport when engine-keyboard runs. `collectScan` compares repeated blocks across pages
+   * (`repeatedBlockPass`).
+   */
+  controlNames?: PageControlNames[];
 }
 
 export interface Scanner {
@@ -128,7 +169,11 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
   const statesEnabled =
     options.states !== false &&
     (options.only?.length ? options.only.includes('states') : config.engines.states !== false);
-  const discover = !statesEnabled ? noStates : (options.discoverStates ?? exploreStates);
+  // Language switchers in menus and selects become a state only when engine-at runs to judge it.
+  const discover = !statesEnabled
+    ? noStates
+    : (options.discoverStates ??
+      createStateExplorer({ languageSwitches: engines.some((e) => e.name === AT_ENGINE) }));
   const ownSession = !options.session;
   const session =
     options.session ??
@@ -138,6 +183,21 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     }));
   const readOnly = engines.filter((e) => e.mutatesPage === false);
   const mutating = engines.filter((e) => e.mutatesPage !== false);
+  // Steps that join two engines (engines never import each other), run like mutating engines in
+  // the default state: hover-revealed links checked from the keyboard (states + keyboard, #131).
+  // Each is asked first, on the loaded page, whether the page needs it, so most pages skip the
+  // extra page load.
+  // Runner steps of the same kind: stale titles after a client-side route change (#203).
+  const titleChecks = routeTitleCheckEnabled(engines);
+  // Blocks of links compared across pages after the scan (repeatedBlockPass, #206).
+  const blockChecks = repeatedBlockCheckEnabled(engines);
+  const crossEngine: CrossEngineStep[] = [
+    ...(hoverLinkCheckEnabled(engines, statesEnabled) ? [createHoverLinkCheck()] : []),
+    ...(titleChecks ? [createRouteTitleCheck()] : []),
+    // The Tab walk again at 320 CSS px and at 200% text, compared with the walk at the scan
+    // viewport: controls the keyboard loses there (keyboard + visual, #197 lead 2, #198).
+    ...(zoomWalkCheckEnabled(engines) ? [createZoomWalkCheck(zoomWalkPageDeps)] : []),
+  ];
 
   async function open(url: string, viewport: Viewport, state?: DiscoveredState) {
     const opened = await session.newPage(viewport);
@@ -193,6 +253,17 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
 
     let states: DiscoveredState[] = [DEFAULT_STATE];
     page.title = await base.page.title().catch(() => '');
+    // Titles are compared across pages after the scan (siteTitlePass): read once per page.
+    if (titleChecks && viewport === config.viewports[0]) {
+      const view = await readTitleView(base.page, viewport.name).catch(() => undefined);
+      if (view) (out.titleViews ??= []).push({ ...view, url });
+      const links = await readPageLinks(base.page).catch(() => undefined);
+      if (links) (out.pageLinks ??= []).push({ url, links });
+    }
+    if (blockChecks && viewport === config.viewports[0]) {
+      const names = await readControlNamesView(base.page).catch(() => undefined);
+      if (names) (out.controlNames ??= []).push({ ...names, url });
+    }
     if (discover !== noStates) {
       // Discovery clicks, hovers and submits: give it its own page so the default state stays
       // pristine (no leftover hover, focus, route guard or submitted values).
@@ -263,7 +334,11 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       for (const engine of readOnly.filter(applies).filter((e) => !e.readsObservations)) {
         await runEngine(engine, ctxFor(shared.page, state), out, { config, log });
       }
-      for (const engine of mutating.filter(applies)) {
+      const steps =
+        isDefault && crossEngine.length
+          ? await stepsWorthRunning(crossEngine, ctxFor(shared.page, state)())
+          : [];
+      for (const engine of [...mutating.filter(applies), ...steps]) {
         const fresh = await open(url, viewport, isDefault ? undefined : state).catch(
           () => undefined,
         );
@@ -292,10 +367,13 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       for (const viewport of config.viewports) await scanViewport(url, viewport, out);
       out.pages.push(...takeDocuments(engines));
       const passes = out.passes ?? [];
-      const { findings, resolved } = resolveWithPasses(
-        mergeOverlappingRules(dropStateDuplicates(out.findings)),
+      // A control the 320 px Tab walk lost that engine-visual already reports as gone (F102)
+      // becomes evidence on visual's finding instead of a second finding.
+      const scroll = settleScrollRegions(
+        mergeOverlappingRules(dropStateDuplicates(foldTabWalkLosses(out.findings))),
         passes,
       );
+      const { findings, resolved } = resolveWithPasses(scroll.findings, scroll.passes);
       return { ...out, passes, resolved, findings: finalizeFindings(findings) };
     },
     async close() {
@@ -373,6 +451,9 @@ export async function collectScan(
 ): Promise<CollectedScan> {
   const all: CollectedScan = { findings: [], pages: [], errors: [], resolved: [], checked: [] };
   const incompletePages: IncompletePage[] = [];
+  const titleViews: PageTitleView[] = [];
+  const pageLinks: PageLinksView[] = [];
+  const controlNames: PageControlNames[] = [];
   const progress = (p: ScanProgress) => {
     try {
       options.onProgress?.(p);
@@ -389,6 +470,9 @@ export async function collectScan(
     all.pages.push(...r.pages);
     all.errors.push(...r.errors);
     all.resolved.push(...(r.resolved ?? []));
+    titleViews.push(...(r.titleViews ?? []));
+    pageLinks.push(...(r.pageLinks ?? []));
+    controlNames.push(...(r.controlNames ?? []));
     all.checked?.push(...checkedRecords(r.passes ?? []));
     incompletePages.push(...(r.incompletePages ?? []));
   }
@@ -398,9 +482,20 @@ export async function collectScan(
     errors: all.errors,
     incompletePages,
   });
+  // Titles compared across pages: shared titles, and one question per shared title (#203), then
+  // what links on other scanned pages call each page, as evidence for its title (#203 lead 2).
+  const titled = routeTitleCheckEnabled(scanner.engines)
+    ? incomingLinkTitlePass(siteTitlePass(all.findings, titleViews), titleViews, pageLinks)
+    : all.findings;
+  // Blocks of links repeated across pages: raise or settle the bypass questions (#206).
+  const bypass = repeatedBlockCheckEnabled(scanner.engines)
+    ? repeatedBlockPass(titled, controlNames)
+    : { findings: titled, resolved: [] };
+  const findings = bypass.findings;
+  all.resolved.push(...bypass.resolved);
   return {
     ...all,
-    findings: finalizeFindings(all.findings),
+    findings: finalizeFindings(findings),
     ...(incompleteFamilies.length ? { incompleteFamilies } : {}),
     ...incompletePagesField(incompletePages),
   };

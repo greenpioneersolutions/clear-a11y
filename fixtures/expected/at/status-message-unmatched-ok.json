@@ -1,0 +1,6 @@
+{
+  "page": "at/status-message-unmatched-ok.html",
+  "title": "Correct pattern: visible messages with matching announcements",
+  "correctPattern": true,
+  "issues": []
+}

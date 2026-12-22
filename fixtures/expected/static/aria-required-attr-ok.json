@@ -1,0 +1,6 @@
+{
+  "page": "static/aria-required-attr-ok.html",
+  "title": "Correct pattern: custom checkbox with its checked state",
+  "correctPattern": true,
+  "issues": []
+}

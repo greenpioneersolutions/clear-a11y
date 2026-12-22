@@ -2,7 +2,9 @@ import {
   contextChangeOnInputRule,
   describeInputChange,
   detectContextChangeOnInput,
+  findWarning,
   mayAnnounceChange,
+  sentenceAround,
   type InputChangeObservation,
 } from './context-change-on-input.js';
 
@@ -54,6 +56,49 @@ describe('states/context-change-on-input', () => {
     ).toMatchObject({ kind: 'navigation', tier: 'needs-review' });
   });
 
+  it('asks for review when Enter on a suggestion in an editable combobox loads a page or submits', () => {
+    expect(
+      detectContextChangeOnInput(obs({ navigations: ['http://x/?q=a'], acceptedSuggestion: true })),
+    ).toMatchObject({ kind: 'navigation', tier: 'needs-review' });
+    expect(
+      detectContextChangeOnInput(obs({ submitted: ['#search'], acceptedSuggestion: true })),
+    ).toMatchObject({ kind: 'form-submit', tier: 'needs-review' });
+    // Other changes after a suggestion stay likely: Enter doesn't explain a window or moved focus.
+    expect(
+      detectContextChangeOnInput(obs({ focusMovedTo: '#next', acceptedSuggestion: true })),
+    ).toMatchObject({ kind: 'focus-moved', tier: 'likely' });
+    // ...unless the combobox closed with it: Enter opened a result (a search or command palette),
+    // like a link, and no setting persists in a control that is gone.
+    expect(
+      detectContextChangeOnInput(
+        obs({ focusMovedTo: '#result-h', acceptedSuggestion: true, controlHidden: true }),
+      ),
+    ).toBeNull();
+    expect(
+      detectContextChangeOnInput(
+        obs({
+          visibleBefore: 50,
+          visibleRemoved: 40,
+          acceptedSuggestion: true,
+          controlHidden: true,
+        }),
+      ),
+    ).toBeNull();
+    // A closed control doesn't excuse moved focus without Enter on a suggestion, or a page load.
+    expect(
+      detectContextChangeOnInput(obs({ focusMovedTo: '#next', controlHidden: true })),
+    ).toMatchObject({ kind: 'focus-moved', tier: 'likely' });
+    expect(
+      detectContextChangeOnInput(
+        obs({ navigations: ['http://x/?q=a'], acceptedSuggestion: true, controlHidden: true }),
+      ),
+    ).toMatchObject({ kind: 'navigation', tier: 'needs-review' });
+    // A select-only combobox (no suggestion) that loads a page is likely, as a native select is.
+    expect(detectContextChangeOnInput(obs({ navigations: ['http://x/?lang=nl'] }))).toMatchObject({
+      tier: 'likely',
+    });
+  });
+
   it('asks for review when most of the page is replaced', () => {
     expect(detectContextChangeOnInput(obs({ visibleBefore: 50, visibleRemoved: 40 }))).toEqual({
       kind: 'content-replaced',
@@ -83,5 +128,109 @@ describe('states/context-change-on-input', () => {
     expect(describeInputChange({ kind: 'content-replaced', tier: 'needs-review' })).toBe(
       'replaces most of the page',
     );
+  });
+
+  describe('findWarning (G13: advance notice)', () => {
+    it('counts text before the control in reading order, and quotes the sentence', () => {
+      expect(
+        findWarning([
+          { source: 'label', text: 'Sort by' },
+          {
+            source: 'before',
+            text: 'Find a store. The page reloads when you choose a country. Country',
+          },
+          { source: 'after', text: 'Stores in Belgium' },
+        ]),
+      ).toEqual({
+        warned: true,
+        text: 'The page reloads when you choose a country.',
+        source: 'before',
+        after: null,
+      });
+    });
+
+    it('counts the label, description and legend wherever they sit', () => {
+      expect(
+        findWarning([
+          { source: 'label', text: 'Language (opens the page in that language right away)' },
+        ]),
+      ).toMatchObject({ warned: true, source: 'label' });
+      expect(
+        findWarning([{ source: 'description', text: 'Results update automatically.' }]),
+      ).toMatchObject({
+        warned: true,
+        source: 'description',
+        text: 'Results update automatically.',
+      });
+      expect(
+        findWarning([{ source: 'legend', text: 'Delivery (choosing one opens a new window)' }]),
+      ).toMatchObject({ warned: true, source: 'legend' });
+    });
+
+    it('prefers the label over text before the control', () => {
+      expect(
+        findWarning([
+          { source: 'before', text: 'Prices update automatically.' },
+          { source: 'label', text: 'Currency: changes reload the page' },
+        ]),
+      ).toMatchObject({ source: 'label' });
+    });
+
+    it('does not count text after the control as advance notice', () => {
+      expect(
+        findWarning([
+          { source: 'label', text: 'Sort order' },
+          { source: 'after', text: 'Sort order. The page reloads when you choose an order.' },
+        ]),
+      ).toEqual({
+        warned: false,
+        text: null,
+        source: null,
+        after: 'The page reloads when you choose an order.',
+      });
+    });
+
+    it('finds no warning in ordinary text', () => {
+      expect(
+        findWarning([
+          { source: 'label', text: 'Country' },
+          { source: 'before', text: 'Choose a country, then press Go to see its stores.' },
+        ]),
+      ).toEqual({ warned: false, text: null, source: null, after: null });
+      expect(findWarning([])).toEqual({ warned: false, text: null, source: null, after: null });
+    });
+
+    it('stays fast and bounded on long adversarial text', () => {
+      const long = `${'a '.repeat(50_000)}${'when you '.repeat(5_000)}`;
+      const started = Date.now();
+      const result = findWarning([{ source: 'before', text: long }]);
+      expect(Date.now() - started).toBeLessThan(500);
+      expect(result.warned).toBe(false);
+      const hit = findWarning([
+        {
+          source: 'before',
+          text: `${'x'.repeat(1_000)} opens in a new window ${'y'.repeat(1_000)}`,
+        },
+      ]);
+      expect(hit.warned).toBe(true);
+      expect((hit.text ?? '').length).toBeLessThanOrEqual(230);
+    });
+  });
+
+  describe('sentenceAround', () => {
+    it('cuts at sentence ends and keeps the full stop', () => {
+      const text = 'One. Two loads a page. Three.';
+      const at = text.indexOf('loads');
+      expect(sentenceAround(text, at, at + 5)).toBe('Two loads a page.');
+    });
+
+    it('cuts at a part separator and at most 100 characters each side', () => {
+      expect(sentenceAround('Label | refreshes the list | more', 8, 17)).toBe('refreshes the list');
+      const long = `${'b'.repeat(300)} reloads ${'c'.repeat(300)}`;
+      const at = long.indexOf('reloads');
+      const out = sentenceAround(long, at, at + 7);
+      expect(out.length).toBeLessThanOrEqual(208);
+      expect(out).toContain('reloads');
+    });
   });
 });

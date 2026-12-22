@@ -1,0 +1,15 @@
+{
+  "page": "voice/ambiguous-name-roles.html",
+  "title": "Your basket: a link and a button both answer to \"Checkout\"",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "voice/ambiguous-name-roles#1",
+      "wcag": ["2.4.6"],
+      "selector": "#checkout",
+      "layer": "voice",
+      "description": "A header link and a button are both named \"Checkout\"; a voice control user who says \"click Checkout\" may have to pick a number, unless their software lets them add the control type (\"click Checkout button\").",
+      "ruleId": "voice/ambiguous-name"
+    }
+  ]
+}

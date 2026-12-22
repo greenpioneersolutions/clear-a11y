@@ -6,6 +6,7 @@ import { createPdfEngine, createVeraPdfValidator, type PdfValidator } from '@cle
 import { z } from 'zod';
 import { createScanner } from '../scan.js';
 import { pagePathOf } from './match.js';
+import { tallyCriteria, type CriterionTally } from './criteria.js';
 import { round } from './score.js';
 import type { Ratio } from './types.js';
 
@@ -69,6 +70,7 @@ export interface PdfBenchmarkResult {
     precision: number | null;
   };
   findings: { total: number; byTier: Record<Tier, number> };
+  /** Per criterion, counting every criterion an issue lists (rule in `criteria.ts`). */
   bySc: Record<string, Ratio>;
   byDocument: Record<string, Ratio>;
   missed: Array<{
@@ -115,7 +117,7 @@ function emptyResult(): PdfBenchmarkResult {
 /** Scores the PDF findings against the expected-pdf files. Pure. */
 export function scorePdfBenchmark(entries: readonly PdfBenchmarkEntry[]): PdfBenchmarkResult {
   const r = emptyResult();
-  const bySc: Record<string, { e: number; m: number }> = {};
+  const bySc: CriterionTally = {};
   const byDocument: Record<string, { e: number; m: number }> = {};
   r.documents = entries.length;
   for (const { expected, findings } of entries) {
@@ -143,14 +145,12 @@ export function scorePdfBenchmark(entries: readonly PdfBenchmarkEntry[]): PdfBen
         });
     }
     for (const issue of expected.issues) {
-      const sc = issue.wcag[0] as string;
-      bySc[sc] ??= { e: 0, m: 0 };
+      const hits = findings.filter((f) => pdfFindingMatchesIssue(f, issue));
+      tallyCriteria(bySc, issue.wcag, hits);
       r.expectedIssues++;
-      bySc[sc].e++;
       byDocument[document].e++;
-      if (findings.some((f) => pdfFindingMatchesIssue(f, issue))) {
+      if (hits.length) {
         r.matchedIssues++;
-        bySc[sc].m++;
         byDocument[document].m++;
       } else
         r.missed.push({

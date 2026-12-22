@@ -7,8 +7,26 @@ export const KeyboardOptionsSchema = z.object({
    * so the page view becomes partial and loses its page hash. Raising it trades that back.
    */
   maxStops: z.number().int().positive().default(150),
-  /** Stops whose focus indicator is checked with screenshots (two crops each). */
-  focusVisibleMaxStops: z.number().int().nonnegative().default(40),
+  /**
+   * Stops whose focus indicator is checked with screenshots (two crops each), in Tab order. A
+   * sampling cap: reaching it is not reported. 100 covers the whole Tab order of most pages
+   * (footers included) while keeping the screenshot work per page state bounded.
+   */
+  focusVisibleMaxStops: z.number().int().nonnegative().default(100),
+  /**
+   * Most composite widgets per page state (tabs, menus, listboxes, trees, grids, toolbars, radio
+   * groups, comboboxes) whose arrow-key focus is checked: two arrow presses forward and two back,
+   * with two screenshots, on a stop whose own focus indicator is visible. A sampling cap: reaching
+   * it is not reported. `0` turns the check off.
+   */
+  focusVisibleMaxWidgets: z.number().int().nonnegative().default(4),
+  /**
+   * Most focus styles per page state measured again with forced colors emulated
+   * (keyboard/focus-not-visible-forced-colors): one stop per style, only styles whose indicator
+   * showed, draws no outline and uses a box shadow or a background color. A read cap: a page state
+   * with more such styles is reported (reason `cap`, for that rule only). `0` turns the check off.
+   */
+  focusVisibleForcedColorsMaxStops: z.number().int().nonnegative().default(8),
   /** Most findings per rule per page state, so one broken pattern doesn't flood the report. */
   maxFindingsPerRule: z.number().int().positive().default(10),
   /** Padding in CSS px around the element for focus-indicator crops (outlines sit outside the box). */
@@ -26,6 +44,20 @@ export const KeyboardOptionsSchema = z.object({
    * sampling cap: reaching it is not reported. `0` turns the probe off.
    */
   maxOverlayProbes: z.number().int().nonnegative().default(6),
+  /**
+   * Most elements clicked or double-clicked per page to see what they do (#193), each on a fresh
+   * load, default state only: elements a delegated click handler reacts to and pointer-cursor
+   * elements (keyboard/click-not-focusable), then elements with a double-click handler
+   * (keyboard/double-click-only, with up to three key presses each). A sampling cap: reaching it
+   * is not reported. `0` turns the probe off.
+   */
+  maxPointerProbes: z.number().int().nonnegative().default(6),
+  /**
+   * Most elements the pointer rests on per page to find content shown only on hover
+   * (keyboard/hover-only-content), default state only. A sampling cap: reaching it is not
+   * reported. `0` turns the check off.
+   */
+  maxHoverContentProbes: z.number().int().nonnegative().default(8),
 });
 export type KeyboardOptions = z.infer<typeof KeyboardOptionsSchema>;
 

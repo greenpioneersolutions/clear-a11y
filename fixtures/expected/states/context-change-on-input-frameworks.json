@@ -1,0 +1,31 @@
+{
+  "page": "states/context-change-on-input-frameworks.html",
+  "title": "Bike shop: filters wired the way app frameworks often wire them",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/context-change-on-input-frameworks#1",
+      "wcag": ["3.2.2"],
+      "selector": "#sort",
+      "layer": "states",
+      "description": "Choosing another sort order calls the router to show a new URL (history.pushState, as React Router or the Next.js router does), with no Apply button and no warning. One Down Arrow on the closed list is enough.",
+      "ruleId": "states/context-change-on-input"
+    },
+    {
+      "id": "states/context-change-on-input-frameworks#2",
+      "wcag": ["3.2.2"],
+      "selector": "#in-stock",
+      "layer": "states",
+      "description": "Ticking \"Only bikes in stock\" submits the filter form at once (a Vue-style @change handler calling requestSubmit), with no warning.",
+      "ruleId": "states/context-change-on-input"
+    },
+    {
+      "id": "states/context-change-on-input-frameworks#3",
+      "wcag": ["3.2.2"],
+      "selector": "#per-page",
+      "layer": "states",
+      "description": "Choosing another number of bikes per page reloads the page with a new query string straight away, with no Apply button and no warning.",
+      "ruleId": "states/context-change-on-input"
+    }
+  ]
+}

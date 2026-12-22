@@ -1,0 +1,15 @@
+{
+  "page": "visual/reflow-two-dimensional-small-table.html",
+  "title": "Pricing: plan cards with a small table scroll sideways",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/reflow-two-dimensional-small-table#1",
+      "wcag": ["1.4.10"],
+      "selector": "#plan-row",
+      "layer": "visual",
+      "description": "At 320 CSS px the plan cards stay in one row and the region scrolls sideways. The small table inside one card fits it, so it doesn't make the row two-dimensional.",
+      "ruleId": "visual/reflow-two-dimensional"
+    }
+  ]
+}

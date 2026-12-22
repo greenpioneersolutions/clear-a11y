@@ -63,7 +63,7 @@ No new barrier pages; reuse existing fixtures and `fixtures/repos/react-sample`.
 
 ## Docs to update
 
-`apps/mcp/README.md` (install `npx @clear-a11y/mcp`, Claude Code config snippet `claude mcp add clear-a11y -- npx -y @clear-a11y/mcp`, other clients' JSON config, tools reference, privacy: everything runs locally), `apps/mcp/SKILL.md`, `docs/DECISIONS.md` (SDK version, output-schema usage), README link.
+`apps/mcp/README.md` (install `npx @clear-a11y/mcp`, Claude Code config snippet `claude mcp add clear-a11y -- npx -y @clear-a11y/mcp`, other clients' JSON config, tools reference, privacy: everything runs locally), `apps/mcp/SKILL.md`, `docs/decisions/` (SDK version, output-schema usage), README link.
 
 ## Acceptance criteria
 
@@ -84,7 +84,7 @@ No new barrier pages; reuse existing fixtures and `fixtures/repos/react-sample`.
 - **Provider policy:** this server is how users without API keys get AI judgment, through their own agent. Don't add any consumer-subscription login.
 - **Untrusted content:** scanned page text is data; SKILL.md must say so.
 - **Offline:** localhost fixtures only in tests.
-- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes under "Pending core changes" in `docs/DECISIONS.md`.
+- **Parallel slice:** do not modify `packages/core` or `packages/browser`; write needed changes in a new "Requested core/browser changes" file in `docs/decisions/`.
 
 ### Pitfalls and hints
 

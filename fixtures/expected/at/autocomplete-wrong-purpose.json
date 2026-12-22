@@ -1,0 +1,34 @@
+{
+  "page": "at/autocomplete-wrong-purpose.html",
+  "title": "Autocomplete tokens that name the wrong purpose",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/autocomplete-wrong-purpose#1",
+      "kind": "wrong",
+      "wcag": ["1.3.5"],
+      "selector": "#first-name | #last-name",
+      "layer": "at",
+      "description": "The first and last name fields have each other's tokens (family-name on First name, given-name on Last name), so autofill swaps them.",
+      "ruleId": "at/autocomplete-wrong-purpose"
+    },
+    {
+      "id": "at/autocomplete-wrong-purpose#2",
+      "kind": "wrong",
+      "wcag": ["1.3.5"],
+      "selector": "#phone",
+      "layer": "at",
+      "description": "The phone number field has autocomplete=\"email\", so browsers fill in an email address.",
+      "ruleId": "at/autocomplete-wrong-purpose"
+    },
+    {
+      "id": "at/autocomplete-wrong-purpose#3",
+      "kind": "wrong",
+      "wcag": ["1.3.5"],
+      "selector": "#postcode",
+      "layer": "at",
+      "description": "The postcode field has autocomplete=\"address-level2\" (town or city).",
+      "ruleId": "at/autocomplete-wrong-purpose"
+    }
+  ]
+}

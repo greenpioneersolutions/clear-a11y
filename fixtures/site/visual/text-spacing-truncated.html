@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Orders: item name shortened further under text spacing</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      /* Seeded barrier (1.4.12): a one-line item name with an ellipsis. It fits in its box as
+         written, but WCAG letter and word spacing make it wider, and the end is hidden behind the
+         ellipsis. Clean truncation like this loses content only if the full name isn't available
+         another way, which a person has to decide (needs-review, as for 1.4.4). Monospace and a
+         width in ch keep the room the same on every platform's fonts: 19 characters in 20ch. */
+      #item-name {
+        font-family: ui-monospace, monospace;
+        width: 20ch;
+        margin: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your orders</h1>
+      <p id="item-name">Hiking jacket, blue</p>
+      <p>Ordered on 3 March. Delivered.</p>
+    </main>
+  </body>
+</html>

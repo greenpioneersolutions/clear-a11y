@@ -28,10 +28,41 @@ export interface FakeHeadingInput extends TextStyle {
   lines: number;
   /** The block contains a link, button or form field. */
   interactive: boolean;
+  /**
+   * The block labels a form control or a group of them through `aria-labelledby` (the label of a
+   * custom combobox, the legend of a radio group): a form label, not a section title.
+   */
+  labelsControl?: boolean;
+  /** The block is a table cell itself (`<td>`, `<th>`, a cell role): cells have their own rules. */
+  inCell?: boolean;
+  /**
+   * The tables the block sits in, innermost first; empty or left out outside tables. Text in a
+   * data table is a cell's content; text in a table used only for layout (old sites lay out the
+   * whole page in tables) is page content like any other.
+   */
+  tables?: TableFacts[];
   /** Font size of most of the page's text (by characters), in CSS pixels. */
   bodySize: number;
   /** The next visible block of text after it, or null when nothing follows. */
   next: TextStyle | null;
+}
+
+/** What a table's markup says about it. */
+export interface TableFacts {
+  /** `role="presentation"` or `role="none"`. */
+  presentation: boolean;
+  /** An explicit `table`, `grid` or `treegrid` role. */
+  dataRole: boolean;
+  /** Header cells (`<th>` or `scope`), a `<thead>`, a caption or a summary. */
+  headers: boolean;
+}
+
+/**
+ * A table used for layout: it says so (`role="presentation"`), or it has none of a data table's
+ * markup (no table role, header cells, `<thead>`, caption or summary).
+ */
+export function isLayoutTable(t: TableFacts): boolean {
+  return t.presentation || (!t.dataRole && !t.headers);
 }
 
 /** Bold starts here (CSS `font-weight: 600` is semibold). */
@@ -50,7 +81,10 @@ const CURRENCY =
  * body text, followed by plainer text that is longer than it. Text ending like a sentence or a
  * label (`.` `,` `;` `:` `!`), text that is mostly digits, an amount with a currency, text broken
  * over lines with `<br>` and text holding a link or a control is left out: those are sentences,
- * form labels, contact details, prices and buttons, not section titles.
+ * form labels, contact details, prices and buttons, not section titles. Text that labels a form
+ * control or a group of them (`aria-labelledby`) is a form label too, like `<label>` and `<legend>`.
+ * Table cells and text in data tables are left to the table rules; a paragraph or `<div>` inside
+ * a layout table (W3C BAD's `p.headline`) is checked like any other.
  */
 export function detectFakeHeading(input: FakeHeadingInput): boolean {
   const text = input.text.trim();
@@ -62,7 +96,9 @@ export function detectFakeHeading(input: FakeHeadingInput): boolean {
   if ((chars.match(/\d/g)?.length ?? 0) > chars.length * 0.25) return false;
   // An amount with a currency is a price shown large ("12 euros a month"), not a section title.
   if (/\d/.test(text) && CURRENCY.test(text)) return false;
-  if (input.lines > 1 || input.interactive || !input.next) return false;
+  if (input.lines > 1 || input.interactive || input.labelsControl || !input.next) return false;
+  // A cell, or text in a data table, is table content; text in a layout table is page content.
+  if (input.inCell || (input.tables ?? []).some((t) => !isLayoutTable(t))) return false;
   const next = input.next;
   if (next.length <= text.length) return false;
   const bold = input.weight >= BOLD && next.weight < BOLD && input.size >= next.size;

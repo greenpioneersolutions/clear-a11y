@@ -1,0 +1,15 @@
+{
+  "page": "static/frame-title-duplicate.html",
+  "title": "Find us: two maps whose frames have the same title",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/frame-title-duplicate#1",
+      "wcag": ["4.1.2"],
+      "selector": "#shop-frame | #pickup-frame",
+      "layer": "static",
+      "description": "Two iframes show different maps but are both titled Map, so screen reader users can't tell which frame shows the shop and which the pickup point.",
+      "ruleId": "static/frame-same-name-different-content"
+    }
+  ]
+}

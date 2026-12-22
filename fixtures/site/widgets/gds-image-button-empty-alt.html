@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Site search: an image button with empty alt text</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 24px; }
+      form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      input[type='search'] { max-width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Search the trail shop</h1>
+      <!-- Seeded copy of the GDS accessibility tool audit row "Buttons: Empty alt attribute on
+           image button" (https://alphagov.github.io/accessibility-tool-audit/test-cases.html#buttons-empty-alt-attribute-on-image-button).
+           alt="" marks an image as decoration, but an image button is a control: it is left with
+           no accessible name, so screen readers announce only "button" (WCAG 1.1.1, 4.1.2).
+           Also a barrier (2.4.6): it shows only a magnifier and has no name, so a voice control
+           user has no word to say for it. -->
+      <form action="ok.html" role="search">
+        <label for="q">Search for</label>
+        <input id="q" name="q" type="search" />
+        <input id="search-go" type="image" src="../_assets/search-icon.svg" alt="" width="32" height="32" />
+      </form>
+    </main>
+  </body>
+</html>

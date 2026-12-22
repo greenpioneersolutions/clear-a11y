@@ -9,6 +9,7 @@ import type {
   Viewport,
 } from '@clear-a11y/core';
 import type { Page } from 'playwright';
+import type { LabelPiece } from './label-text.js';
 
 export interface Logger {
   debug(message: string, data?: Record<string, unknown>): void;
@@ -24,10 +25,21 @@ export interface ArtifactSink {
 
 /** How the current state was reached, so engines can re-open it (focus return, announcements). */
 export interface StateMeta {
-  /** "default", "dialog", "menu", "disclosure", "tabs", "tooltip", "form-empty", "form-invalid", ... */
+  /** "default", "dialog", "menu", "disclosure", "tabs", "tooltip", "form-empty", "form-invalid", "language", ... */
   kind: string;
   /** Selector of the control that opens the state, when there is one. */
   triggerSelector?: string;
+  /**
+   * Selectors of the content the state reveals (the state explorer's revealed roots), when known.
+   * engine-keyboard uses them to check that Tab from the trigger goes into the content (F85, #196).
+   */
+  contentSelectors?: string[];
+  /**
+   * For a state reached by choosing another language (kind "language", #209): the language the
+   * control switches to (a primary subtag such as "fr"), the control's name, and whether it sat in
+   * a menu or was an option of a `<select>`. The control is `triggerSelector`.
+   */
+  language?: { target: string; name: string; control: 'menu' | 'select' };
   /** Re-creates the state on a freshly loaded page. */
   replay?: (page: Page) => Promise<void>;
 }
@@ -60,8 +72,28 @@ export interface Observation {
   text: string;
   /** Selector of the live region that spoke. */
   region: string;
-  /** What triggered it: the control pressed or the form submitted, when known. */
-  trigger?: { selector: string; action: 'press' | 'submit' | 'replay' };
+  /**
+   * What triggered it, when known: the control pressed, the form submitted, the field typed into
+   * (`input`) or the select, checkbox or radio changed (`change`).
+   */
+  trigger?: { selector: string; action: 'press' | 'submit' | 'replay' | 'input' | 'change' };
+}
+
+/**
+ * What the server said about the page's document: the main frame's last navigation response,
+ * after redirects. Only facts engines use are kept. Untrusted, like page content.
+ */
+export interface DocumentResponse {
+  /** The response's URL (after redirects). */
+  url: string;
+  /** HTTP status. */
+  status: number;
+  /**
+   * The `Content-Language` response header as sent (trimmed, at most 200 characters), when there
+   * was one. It may list several languages (`"de, en"`): the header describes the audience, and
+   * `<html lang>` wins over it (W3C, "HTTP headers, meta elements and language information").
+   */
+  contentLanguage?: string;
 }
 
 /** Everything an engine needs to analyze one page in one state at one viewport. */
@@ -74,6 +106,13 @@ export interface PageContext {
   stateMeta?: StateMeta;
   viewport: Viewport;
   config: ClearA11yConfig;
+  /**
+   * The main document's HTTP response, when the page was loaded by a navigation the browser layer
+   * saw (`gotoAndSettle`, or a later navigation of the same page). Optional: absent for pages
+   * scanned in place (the extension's live mode) and in unit tests. It describes the document as
+   * the server sent it, not what script changed afterwards.
+   */
+  documentResponse?: DocumentResponse;
   artifacts: ArtifactSink;
   log: Logger;
   /**
@@ -166,6 +205,19 @@ export interface PageHelpers {
   isFocusable(el: Element): boolean;
   rect(el: Element): Rect;
   snippet(el: Element, max?: number): string;
+  /**
+   * The element's text as it is drawn, piece by piece: text nodes and CSS `::before`/`::after`
+   * strings with their rendered box, font and clipping ancestors, and a break between blocks.
+   * Skips `display: none` and `visibility: hidden` text and the contents of menus and text areas.
+   * Turn it into the label a sighted user reads with `renderedLabelText` (label-text.ts).
+   *
+   * Pass `whenShown: true` when `el` is the control itself: hiding applied to the control as a
+   * whole (moved off the page, or clipped by its own `clip`/`clip-path`/overflow, as a skip link
+   * is until it takes focus) is then left out, so the pieces are the label it shows once on
+   * screen. Leave it off for a <label> or other text that labels a control: a label hidden as a
+   * whole is not a visible label.
+   */
+  labelPieces(el: Element, options?: { whenShown?: boolean }): LabelPiece[];
 }
 
 declare global {

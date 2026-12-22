@@ -95,7 +95,7 @@ Under `fixtures/site/states/` (barrier → correct pattern):
 
 ## Docs to update
 
-`docs/rules/states/expanded-state-mismatch.md`, `packages/engines/states/README.md` (descriptor contract, safety model), `packages/runner/README.md` (state pipeline), `docs/DECISIONS.md` (safety rules, limits, default viewports for states).
+`docs/rules/states/expanded-state-mismatch.md`, `packages/engines/states/README.md` (descriptor contract, safety model), `packages/runner/README.md` (state pipeline), `docs/decisions/` (safety rules, limits, default viewports for states).
 
 ## Acceptance criteria
 
@@ -116,7 +116,7 @@ Under `fixtures/site/states/` (barrier → correct pattern):
 - **Tiers:** `violation` deterministic; `likely`; `needs-review` with a yes/no `question`.
 - **Generators:** `nx g @clear-a11y/workspace-plugin:engine states`, `:rule expanded-state-mismatch --engine=states --wcag=4.1.2`, `:fixture states/<page>`. Run `pnpm nx sync`.
 - **Offline:** localhost fixtures only.
-- **Parallel slice:** do not modify `packages/core` or `packages/browser`; note needed changes under "Pending core changes" in `docs/DECISIONS.md`. Expect trivial merge conflicts in `runner/src/engines.ts` with S02/S04/S05 (one line each); keep your edits elsewhere in that file minimal.
+- **Parallel slice:** do not modify `packages/core` or `packages/browser`; note needed changes in a new "Requested core/browser changes" file in `docs/decisions/`. Expect trivial merge conflicts in `runner/src/engines.ts` with S02/S04/S05 (one line each); keep your edits elsewhere in that file minimal.
 
 ### Pitfalls and hints
 

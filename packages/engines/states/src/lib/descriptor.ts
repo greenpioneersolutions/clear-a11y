@@ -10,14 +10,23 @@ export const STATE_KINDS = [
   'popover',
   'form-empty',
   'form-invalid',
+  'language',
 ] as const;
 export type StateKind = (typeof STATE_KINDS)[number];
 
-/** How a state is reached from a freshly loaded page. */
-export type StateAction =
+/** One step on one control. */
+export type StepAction =
   | { type: 'click'; selector: string }
   | { type: 'hover'; selector: string }
   | { type: 'focus'; selector: string }
+  /** Chooses the option at `index` of a `<select>`. */
+  | { type: 'select'; selector: string; index: number };
+
+/** How a state is reached from a freshly loaded page. */
+export type StateAction =
+  | StepAction
+  /** Steps in order, e.g. open a menu, then choose an item in it. */
+  | { type: 'sequence'; steps: StepAction[] }
   | {
       type: 'submit';
       form: string;
@@ -38,6 +47,11 @@ export interface StateDescriptor {
   action: StateAction;
   /** Selectors of the content the state reveals (used by `verify`). */
   content: string[];
+  /**
+   * For kind `language` (#209): the language the control switches to (a primary subtag such as
+   * "fr"), the control's name, and whether it sat in a menu or was an option of a `<select>`.
+   */
+  language?: { target: string; name: string; control: 'menu' | 'select' };
   /** Re-creates the state on a freshly loaded page of the same URL. */
   open(page: Page): Promise<void>;
   /** True when the state really is open on `page`. */

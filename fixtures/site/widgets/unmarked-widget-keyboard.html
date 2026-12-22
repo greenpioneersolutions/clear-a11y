@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail shoe: tabs, FAQ and account menu built without ARIA</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 24px; }
+      header { display: flex; justify-content: flex-end; }
+      .account-menu, .tab-list { list-style: none; margin: 0; padding: 0; }
+      .account-menu a, .tab-list a { display: inline-block; padding: 8px 12px; color: #1a4f8b; }
+      .tab-list li { display: inline-block; }
+      .tab-list a.current { font-weight: 700; color: #1a1a1a; }
+      .faq dt { font-weight: 700; padding: 8px 0; cursor: pointer; }
+      .faq dd { margin: 0 0 8px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Seeded barrier 1 (2.1.1, likely): an account menu built from a link and a list, with no
+           aria-expanded. Its script listens for mousedown, so a click opens the list, but Enter on
+           the focused link fires only "click" and nothing opens. -->
+      <nav aria-label="Account">
+        <a id="account-toggle" class="menu-toggle" href="#">My account</a>
+        <ul id="account-menu" class="account-menu" hidden>
+          <li><a href="/account/orders/">Orders</a></li>
+          <li><a href="/account/addresses/">Addresses</a></li>
+          <li><a href="/account/sign-in/">Sign-in settings</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Trail running shoe</h1>
+      <!-- Seeded barrier 2 (2.1.1, likely): size tabs built from links to panels, with no tablist,
+           tab or tabpanel roles. The script switches panels on pointerdown, so a click works but
+           Enter and Space on the focused link do nothing. -->
+      <h2>Size guide</h2>
+      <div class="tabs">
+        <ul id="size-tabs" class="tab-list">
+          <li><a class="tab current" href="#sizes-eu">EU sizes</a></li>
+          <li><a class="tab" href="#sizes-uk">UK sizes</a></li>
+          <li><a class="tab" href="#sizes-us">US sizes</a></li>
+        </ul>
+        <div id="sizes-eu" class="panel"><p>EU 40 to 46, in whole sizes.</p></div>
+        <div id="sizes-uk" class="panel" hidden><p>UK 6.5 to 11.5, in whole sizes.</p></div>
+        <div id="sizes-us" class="panel" hidden><p>US 7 to 12, in whole sizes.</p></div>
+      </div>
+      <!-- Seeded barrier 3 (2.1.1, needs review), the GDS "Concertina items don't get keyboard
+           focus" pattern: questions are <dt> elements that open their answer on a click. They
+           can't take focus, so Tab never reaches them.
+           Also a barrier (4.1.2): they are exposed as terms, not buttons, with no expanded state. -->
+      <h2>Questions</h2>
+      <dl id="faq" class="faq">
+        <dt>Are they waterproof?</dt>
+        <dd hidden>Yes, the upper has a waterproof membrane.</dd>
+        <dt>How do they fit?</dt>
+        <dd hidden>True to size, with a roomy toe box.</dd>
+        <dt>Can I return worn shoes?</dt>
+        <dd hidden>Yes, within 30 days if they were only worn indoors.</dd>
+      </dl>
+    </main>
+    <script>
+      const toggle = document.getElementById('account-toggle');
+      const menu = document.getElementById('account-menu');
+      toggle.addEventListener('mousedown', () => {
+        menu.hidden = !menu.hidden;
+      });
+      toggle.addEventListener('click', (event) => event.preventDefault());
+
+      const tabs = [...document.querySelectorAll('#size-tabs a')];
+      for (const tab of tabs) {
+        tab.addEventListener('pointerdown', () => {
+          for (const t of tabs) {
+            t.classList.toggle('current', t === tab);
+            document.querySelector(t.getAttribute('href')).hidden = t !== tab;
+          }
+        });
+        tab.addEventListener('click', (event) => event.preventDefault());
+      }
+
+      for (const question of document.querySelectorAll('#faq dt')) {
+        question.addEventListener('click', () => {
+          const answer = question.nextElementSibling;
+          answer.hidden = !answer.hidden;
+        });
+      }
+    </script>
+  </body>
+</html>

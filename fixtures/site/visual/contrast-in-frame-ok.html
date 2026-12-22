@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spring sale: embedded banner frame with white text on a dark gradient</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      iframe { display: block; width: 100%; height: 160px; border: 0; margin: 16px 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Running gear</h1>
+      <!-- Correct pattern for visual/contrast-in-frame.html: the same text-only frame (out of the
+           Tab order), with white text on a dark gradient (over 10:1). It is measured inside the
+           frame and recorded as a pass. -->
+      <iframe
+        id="promo-frame"
+        title="Spring sale banner"
+        tabindex="-1"
+        srcdoc="<!doctype html><html lang='en'><head><title>Spring sale banner</title><style>body{margin:0;font:16px/1.5 system-ui,sans-serif}.hero{padding:40px 24px;background-color:#1c3d5a;background-image:linear-gradient(120deg,#1c3d5a 0%,#26496b 100%)}#frame-title{color:#ffffff;margin:0}</style></head><body><div class='hero'><h2 id='frame-title'>Spring sale</h2></div></body></html>"
+      ></iframe>
+      <p>Up to 30 percent off shoes and jackets until Sunday.</p>
+    </main>
+  </body>
+</html>

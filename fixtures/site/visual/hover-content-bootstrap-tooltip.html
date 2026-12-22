@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Checkout: Bootstrap-style tooltip that closes as the pointer reaches it</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      .btn { min-height: 32px; padding: 4px 12px; font: inherit; color: #0b4f9c; background: #ffffff; border: 1px solid #0b4f9c; border-radius: 6px; }
+      .tooltip { position: absolute; z-index: 1080; display: block; max-width: 220px; padding: 6px 0 0; font-size: 0.875rem; line-height: 1.5; }
+      .tooltip-arrow { position: absolute; top: 0; left: 12px; width: 0; height: 0; border: 6px solid transparent; border-top: 0; border-bottom-color: #000000; }
+      .tooltip-inner { padding: 4px 8px; color: #ffffff; background: #000000; border-radius: 6px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Checkout</h1>
+      <p>
+        <button type="button" class="btn" id="promo-help" data-bs-toggle="tooltip" data-bs-placement="bottom" data-bs-title="One code per order. Codes can't be combined with sale prices.">Promo codes</button>
+      </p>
+      <p>Enter your code on the next step. The discount is shown before you pay.</p>
+      <p>Gift cards are entered separately, after the delivery address.</p>
+    </main>
+    <script>
+      // Seeded barrier (1.4.13, F95): the default Bootstrap-style behavior. The tooltip is added to
+      // the body on mouseenter and focus, right below the button with no gap, and removed on the
+      // button's mouseleave, so it is gone the moment the pointer moves onto it. Escape closes it;
+      // no timer.
+      const btn = document.getElementById('promo-help');
+      let tip = null;
+      const show = () => {
+        if (tip) return;
+        tip = document.createElement('div');
+        tip.className = 'tooltip bs-tooltip-bottom';
+        tip.id = 'tooltip-promo';
+        tip.setAttribute('role', 'tooltip');
+        const arrow = document.createElement('div');
+        arrow.className = 'tooltip-arrow';
+        const inner = document.createElement('div');
+        inner.className = 'tooltip-inner';
+        inner.textContent = btn.dataset.bsTitle;
+        tip.append(arrow, inner);
+        const r = btn.getBoundingClientRect();
+        tip.style.left = `${r.left + window.scrollX}px`;
+        tip.style.top = `${r.bottom + window.scrollY}px`;
+        document.body.append(tip);
+        btn.setAttribute('aria-describedby', tip.id);
+      };
+      const hide = () => {
+        if (!tip) return;
+        tip.remove();
+        tip = null;
+        btn.removeAttribute('aria-describedby');
+      };
+      btn.addEventListener('mouseenter', show);
+      btn.addEventListener('mouseleave', hide);
+      btn.addEventListener('focusin', show);
+      btn.addEventListener('focusout', hide);
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') hide();
+      });
+    </script>
+  </body>
+</html>

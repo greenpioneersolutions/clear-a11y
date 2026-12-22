@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Your parking permit: titles that repeat what is on screen</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      main { max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .badge { display: inline-block; padding: 2px 8px; border: 2px solid #1a1a1a; border-radius: 4px; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your parking permit</h1>
+      <!-- Correct pattern: the title repeats the text the element shows. -->
+      <p>Permit fee: <span title="£30 a year">£30 a year</span></p>
+      <!-- Correct pattern: the title's words are on screen as text too. -->
+      <p>Your zone: <span class="badge" title="Zone C covers the streets between the station and the river.">Zone C</span></p>
+      <p>Zone C covers the streets between the station and the river.</p>
+      <!-- Correct pattern: an abbreviation expanded with abbr title (technique H28). -->
+      <p>Your permit is checked against <abbr title="Driver and Vehicle Licensing Agency">DVLA</abbr> records.</p>
+    </main>
+  </body>
+</html>

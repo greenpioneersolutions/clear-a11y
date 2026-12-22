@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop: hidden words inside a button's visible label</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      button { font: inherit; padding: 6px 8px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Ridge two-person tent</h1>
+      <p>2.1 kg, packs to 45 cm. 249 euros.</p>
+      <!-- Seeded barrier: the button shows "Buy now", but visually hidden words inside it make its
+           name "Buy this tent now". Saying "click Buy now" does not reach it (2.5.3).
+           Expected findings live in fixtures/expected/at/label-in-name-hidden-words.json -->
+      <button id="buy" type="button">Buy <span class="visually-hidden">this tent</span> now</button>
+    </main>
+  </body>
+</html>

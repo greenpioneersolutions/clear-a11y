@@ -58,6 +58,34 @@ describe.each(Object.keys(stores))('%s calibration store', (kind) => {
     );
     await reopened.close();
   });
+
+  it('keeps the group marker and drops exactly the answer a live review withdrew', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-cal-'));
+    const open = stores[kind] as (dir: string) => Promise<CalibrationStore>;
+    const store = await open(dir);
+    const applied = answer({
+      answer: 'no',
+      verdict: 'confirmed',
+      appliedFromGroup: 'static/button-name|button.icon-btn',
+    });
+    await store.save(applied);
+    expect(await store.get('f1')).toEqual(applied);
+    // Another scan's answer, or a newer answer for the same finding, is never dropped.
+    expect(
+      await store.withdraw({ ...applied, scanId: '11111111-1111-4111-8111-111111111111' }),
+    ).toBe(false);
+    expect(await store.withdraw({ ...applied, answeredAt: '2026-10-31T09:00:00.000Z' })).toBe(
+      false,
+    );
+    expect(await store.get('f1')).toEqual(applied);
+    expect(await store.withdraw(applied)).toBe(true);
+    expect(await store.get('f1')).toBeUndefined();
+    expect(await store.withdraw(applied)).toBe(false);
+    await store.close();
+    const reopened = await open(dir);
+    expect(await reopened.list()).toEqual([]);
+    await reopened.close();
+  });
 });
 
 describe('calibration_answers table', () => {
@@ -85,10 +113,11 @@ describe('calibration_answers table', () => {
       'note',
       'answered_at',
       'app_version',
+      'applied_from_group',
     ]);
   });
 
-  it('adds the verdict column to a database made before live review, keeping its rows', async () => {
+  it('adds the verdict and group columns to a database made before live review, keeping its rows', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-cal-'));
     const path = join(dir, 'clear-a11y.db');
     const old = new DatabaseSync(path);
@@ -117,10 +146,12 @@ describe('calibration_answers table', () => {
     expect(await store.list()).toEqual([answer()]);
     await store.save(answer({ findingId: 'f2', answer: 'no', verdict: 'confirmed' }));
     expect((await store.get('f2'))?.verdict).toBe('confirmed');
+    await store.save(answer({ findingId: 'f3', answer: 'no', appliedFromGroup: 'k1' }));
+    expect((await store.get('f3'))?.appliedFromGroup).toBe('k1');
     await store.close();
     // Opening again doesn't try to add the column twice.
     const again = await createSqliteCalibrationStore(path);
-    expect(await again.list()).toHaveLength(2);
+    expect(await again.list()).toHaveLength(3);
     await again.close();
   });
 });

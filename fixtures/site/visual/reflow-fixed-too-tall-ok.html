@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>News: cookie notice that scrolls on short screens</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      button { font: inherit; min-height: 44px; padding: 8px 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Correct pattern: the notice is never taller than the screen. On a short screen it stops
+         at the top edge and scrolls inside itself, so every line and both buttons can be
+         reached. */
+      #cookie-notice {
+        position: fixed; left: 0; right: 0; bottom: 0; box-sizing: border-box; margin: 0;
+        max-height: 100%; overflow-y: auto;
+        padding: 8px 16px; background: #ffffff; border-top: 2px solid #1a1a1a;
+      }
+      #cookie-notice h2 { margin: 0 0 4px; font-size: 1.125rem; }
+      #cookie-notice p { margin: 0 0 4px; }
+      #cookie-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Local news</h1>
+      <p>The council approved new cycle lanes on three main roads on Tuesday.</p>
+    </main>
+    <section id="cookie-notice" aria-labelledby="cookie-title">
+      <h2 id="cookie-title">Your privacy</h2>
+      <p>We use cookies to remember your settings, to keep you signed in and to count visits, so we can see which stories people read.</p>
+      <p>Two partners help us count visits. They don't see your name or your email address.</p>
+      <div id="cookie-actions">
+        <button type="button">Accept all cookies</button>
+        <button type="button">Only necessary cookies</button>
+      </div>
+    </section>
+    <script>
+      for (const b of document.querySelectorAll('#cookie-actions button'))
+        b.addEventListener('click', () => document.getElementById('cookie-notice').remove());
+    </script>
+  </body>
+</html>

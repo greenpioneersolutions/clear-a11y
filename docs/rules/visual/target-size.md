@@ -28,7 +28,7 @@ For each target smaller than 24px in either direction:
 2. **Spacing test.** A 24px-diameter circle centered on the target's bounding box must not intersect another target's box, nor the circle of another undersized target. Circles that only touch (exactly 24px apart) pass. Targets that contain each other are not compared.
 3. **Equivalent control.** The engine can't know whether the same function is available elsewhere. List such targets in `visual.targetSizeEquivalent` (CSS selectors) and their findings become `needs-review` with a yes/no question.
 
-axe-core also has a `target-size` rule; both findings use the shared selector helper, so the runner and benchmark line them up.
+axe-core's `target-size` (reported as [`static/target-size`](../static/target-size.md)) checks the same thing, and both findings use the shared selector helper. When both rules flag the same target in the same page state and viewport, the runner keeps **one** finding: the more severe one, and this rule's when both are `violation`, because its evidence carries the measured width and height. The other finding's evidence is merged in and `evidence.data.alsoReportedBy` names the rule that was folded in. When axe leaves the target as an open question (`needs-review`), this rule's `violation` is kept. When the target is listed in `visual.targetSizeEquivalent` this rule reports `needs-review`, and an axe `violation` on the same target is kept instead: a merge never lowers a tier. See [ADR 0005](../../adr/0005-overlapping-rules.md).
 
 **Limits.** Clickable areas enlarged with pseudo-elements or invisible padding on a parent aren't recognized; measure the element that receives the click.
 
