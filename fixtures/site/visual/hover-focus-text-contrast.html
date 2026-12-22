@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Garden club membership: text that fades on hover or focus</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      a { color: #0b57d0; text-decoration: underline; }
+      /* Seeded barrier (#188 item 3): the link is #0b57d0 at rest (about 6.4:1 on white), and
+         its hover style turns it pale blue, #a8c1ec: about 1.8:1 (1.4.3). */
+      #plans-link:hover { color: #a8c1ec; }
+      .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+      .button {
+        font: inherit;
+        font-weight: 600;
+        padding: 10px 16px;
+        border: 2px solid #1a1a1a;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #1a1a1a;
+        cursor: pointer;
+      }
+      /* Seeded barrier (#188 item 3): with keyboard focus the button turns slate gray behind
+         its dark text, #1a1a1a on #3d4f63: about 2.1:1 (1.4.3). */
+      #join-button:focus-visible { background: #3d4f63; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Join the garden club</h1>
+      <p>
+        Members get seeds each spring, a monthly talk and a plot in the shared garden.
+        <a id="plans-link" href="#plans">See the membership plans</a> before you join.
+      </p>
+      <div class="actions">
+        <button id="join-button" class="button" type="button">Join the club</button>
+      </div>
+      <h2 id="plans">Membership plans</h2>
+      <p>Single members pay 20 pounds a year. Families pay 30 pounds a year.</p>
+    </main>
+  </body>
+</html>

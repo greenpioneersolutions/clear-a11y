@@ -123,7 +123,7 @@ async function heldInPlace(page: Page, fn: () => Promise<void>): Promise<void> {
  * still running to end, at most `maxMs`. A page with nothing animating moves on after the frames,
  * so most triggers cost no fixed wait. Animation frames are not on the held clock.
  */
-async function settle(page: Page, maxMs: number): Promise<void> {
+export async function settle(page: Page, maxMs: number): Promise<void> {
   const frames = page
     .evaluate(
       (max) =>

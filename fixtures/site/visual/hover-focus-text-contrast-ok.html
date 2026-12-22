@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Garden club membership: readable hover and focus styles</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      a { color: #0b57d0; text-decoration: underline; }
+      /* Correct pattern for visual/hover-focus-text-contrast.html. Every hover and focus style
+         keeps a contrast ratio of at least 4.5:1:
+         - the link turns darker on hover and focus (#083a8c, about 10:1), after a transition;
+         - the navigation links fill dark blue with white text on hover and focus (about 11:1);
+         - the button turns dark navy with white text on focus (about 12:1) and only changes its
+           border on hover;
+         - the plant swap link only gains a thicker underline on hover;
+         - the disabled button's pale hover text is exempt (inactive component). */
+      #plans-link { transition: color 0.3s ease-in; }
+      #plans-link:hover, #plans-link:focus { color: #083a8c; }
+      .site-nav ul { list-style: none; margin: 0; padding: 8px 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+      .site-nav a { display: inline-block; padding: 10px 12px; border-radius: 4px; color: #0b57d0; }
+      .site-nav a:hover, .site-nav a:focus-visible { background: #0b3d75; color: #ffffff; }
+      .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+      .button {
+        font: inherit;
+        font-weight: 600;
+        padding: 10px 16px;
+        border: 2px solid #1a1a1a;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #1a1a1a;
+        cursor: pointer;
+      }
+      .button:hover { border-color: #0b57d0; }
+      .button:focus-visible { background: #0b3d75; color: #ffffff; }
+      .button:disabled { color: #595959; border-style: dashed; cursor: not-allowed; }
+      .button:disabled:hover { color: #c4c4c4; }
+      #swap-link:hover { text-decoration-thickness: 0.15em; }
+    </style>
+  </head>
+  <body>
+    <nav class="site-nav" aria-label="Main">
+      <ul>
+        <li><a href="#about">About</a></li>
+        <li><a href="#events">Events</a></li>
+        <li><a href="#plans">Plans</a></li>
+      </ul>
+    </nav>
+    <main>
+      <h1>Join the garden club</h1>
+      <p>
+        Members get seeds each spring, a monthly talk and a plot in the shared garden.
+        <a id="plans-link" href="#plans">See the membership plans</a> before you join.
+      </p>
+      <div class="actions">
+        <button id="join-button" class="button" type="button">Join the club</button>
+        <button id="renew-button" class="button" type="button" disabled>Renew membership</button>
+      </div>
+      <h2 id="about">About the club</h2>
+      <p>The club has met every Saturday since 1982.</p>
+      <h2 id="events">Events</h2>
+      <p>
+        The <a id="swap-link" href="#events">spring plant swap</a> is on the first Saturday in
+        April.
+      </p>
+      <h2 id="plans">Membership plans</h2>
+      <p>Single members pay 20 pounds a year. Families pay 30 pounds a year.</p>
+    </main>
+  </body>
+</html>

@@ -125,7 +125,7 @@ export function viewportClip(box: Box, pad: number, bounds: Box): Box | undefine
 }
 
 /** A region of the viewport as it is on screen, in viewport coordinates. */
-async function viewportShot(page: Page, clip: Box): Promise<RgbaImage> {
+export async function viewportShot(page: Page, clip: Box): Promise<RgbaImage> {
   return decodePng(await page.screenshot({ clip, animations: 'disabled', caret: 'hide' }));
 }
 
@@ -135,7 +135,7 @@ async function viewportShot(page: Page, clip: Box): Promise<RgbaImage> {
  * control is scrolled into view to be captured where people see it. Later checks then start
  * from the page as it was.
  */
-async function withScrollRestored(page: Page, measure: () => Promise<void>): Promise<void> {
+export async function withScrollRestored(page: Page, measure: () => Promise<void>): Promise<void> {
   await page.evaluate(() => window.__ca11yVisual.saveScroll());
   try {
     await measure();
@@ -241,7 +241,7 @@ export interface Measured {
 }
 
 /** Takes a shot of `clip` with part of the candidate hidden (`part`), and shows it again. */
-async function hiddenShot(
+export async function hiddenShot(
   page: Page,
   id: number,
   part: HidePart | undefined,
