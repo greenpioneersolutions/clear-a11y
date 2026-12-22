@@ -263,7 +263,9 @@ describe('clear-a11y coverage', () => {
       ],
     );
     const html = await readFile(join(t.out, 'coverage.html'), 'utf-8');
-    expect(html).toContain('<td><strong>Repre&shy;sented, not scanned</strong><br>By the sampled page');
+    expect(html).toContain(
+      '<td><strong>Repre&shy;sented, not scanned</strong><br>By the sampled page',
+    );
   });
 
   it('--sample with --urls takes the pages from the list and only representatives from the sample', async () => {

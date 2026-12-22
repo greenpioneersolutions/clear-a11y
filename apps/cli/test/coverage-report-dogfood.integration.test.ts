@@ -165,7 +165,9 @@ describe('coverage map dogfood (integration)', () => {
     const full = await readFile(join(out, 'full', 'coverage.html'), 'utf-8');
     for (const status of ['Covered', 'Partial', 'Stale', 'Not scanned'])
       expect(full).toContain(`<td><strong>${status}</strong></td>`);
-    expect(full).toContain('<td><strong>Repre&shy;sented, not scanned</strong><br>By the sampled page');
+    expect(full).toContain(
+      '<td><strong>Repre&shy;sented, not scanned</strong><br>By the sampled page',
+    );
     expect(full).toContain('<code>menu-open</code> state');
     expect(full).not.toContain('ignored-repo-entry');
     const empty = await readFile(join(out, 'empty', 'coverage.html'), 'utf-8');
