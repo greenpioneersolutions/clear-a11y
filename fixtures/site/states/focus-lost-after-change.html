@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Team tasks: focus lost after an in-page change</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      button { font: inherit; min-height: 44px; padding: 8px 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .notice { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; border: 2px solid #1a5fb4; padding: 0.75rem; margin: 1rem 0; }
+      .notice p { margin: 0; flex: 1 1 12rem; }
+      .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+      .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Team tasks</h1>
+      <!-- WCAG 2.4.3 Focus Order. Expected findings live in fixtures/expected/states/focus-lost-after-change.json -->
+      <p role="status" class="sr-only" id="status"></p>
+
+      <!-- Seeded barrier 1: "Dismiss notice" removes the notice and itself; focus falls to the body. -->
+      <div class="notice" id="notice">
+        <p>The office is closed on Friday afternoon for the move.</p>
+        <button type="button" id="dismiss-notice">Dismiss notice</button>
+      </div>
+
+      <section aria-labelledby="tasks-heading" id="tasks">
+        <h2 id="tasks-heading">This week</h2>
+        <!-- Seeded barrier 2: "Open tasks only" rebuilds the whole section, toolbar included, so the
+             pressed button is replaced by a new copy and focus falls to the body. -->
+        <!-- Seeded barrier 3: "Load more tasks" adds the next tasks and removes itself without moving focus. -->
+        <!-- Seeded barrier 4: "Archived tasks" switches to a client-side view (the address changes)
+             and replaces the view without moving focus: needs-review. -->
+        <div id="task-view"></div>
+      </section>
+    </main>
+    <script>
+      const status = document.getElementById('status');
+      const say = (text) => {
+        status.textContent = '';
+        setTimeout(() => {
+          status.textContent = text;
+        }, 50);
+      };
+
+      document.getElementById('dismiss-notice').addEventListener('click', () => {
+        document.getElementById('notice').remove();
+        say('Notice dismissed.');
+      });
+
+      const tasks = [
+        { title: 'Book the meeting room', open: true },
+        { title: 'Send the moving checklist', open: false },
+        { title: 'Order new desk lamps', open: true },
+      ];
+      const more = [
+        { title: 'Label the storage boxes', open: true },
+        { title: 'Update the floor plan', open: true },
+      ];
+      let onlyOpen = false;
+      let loaded = false;
+
+      const button = (id, text, onClick) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.id = id;
+        b.textContent = text;
+        b.addEventListener('click', onClick);
+        return b;
+      };
+
+      function render() {
+        const view = document.getElementById('task-view');
+        const toolbar = document.createElement('div');
+        toolbar.className = 'toolbar';
+        const filter = button('filter-open', onlyOpen ? 'All tasks' : 'Open tasks only', () => {
+          onlyOpen = !onlyOpen;
+          render();
+          say(onlyOpen ? 'Showing open tasks only.' : 'Showing all tasks.');
+        });
+        toolbar.append(filter, button('show-archive', 'Archived tasks', showArchive));
+        const list = document.createElement('ul');
+        const shown = (loaded ? tasks.concat(more) : tasks).filter((t) => !onlyOpen || t.open);
+        for (const t of shown) {
+          const li = document.createElement('li');
+          li.textContent = t.title;
+          list.append(li);
+        }
+        view.replaceChildren(toolbar, list);
+        if (!loaded) {
+          view.append(
+            button('load-more', 'Load more tasks', () => {
+              loaded = true;
+              render();
+              say('More tasks loaded.');
+            }),
+          );
+        }
+      }
+
+      function showArchive() {
+        history.pushState(null, '', '#archive');
+        const view = document.getElementById('task-view');
+        const heading = document.createElement('h3');
+        heading.textContent = 'Archived tasks';
+        const list = document.createElement('ul');
+        for (const title of ['Pack the kitchen', 'Return the old keys']) {
+          const li = document.createElement('li');
+          li.textContent = title;
+          list.append(li);
+        }
+        view.replaceChildren(heading, list);
+        say('Showing archived tasks.');
+      }
+
+      render();
+    </script>
+  </body>
+</html>

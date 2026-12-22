@@ -375,6 +375,23 @@ describe('engine-states (integration)', () => {
     });
   });
 
+  it('finds focus lost after an in-page change, and asks about a route change (2.4.3)', async () => {
+    const ruleId = 'states/focus-lost-after-change';
+    const findings = await run('states/focus-lost-after-change.html');
+    for (const selector of ['#dismiss-notice', '#filter-open', '#load-more']) {
+      const f = expectFinding(findings, { ruleId, selector });
+      expect(f.tier).toBe('likely');
+      expect(f.wcag).toEqual(['2.4.3']);
+      expect(f.evidence.data?.['lost']).toBe('body');
+      expect(f.evidence.data?.['controlRemoved']).toBe(true);
+    }
+    const route = expectFinding(findings, { ruleId, selector: '#show-archive' });
+    expect(route.tier).toBe('needs-review');
+    expect(route.question).toMatch(/\?$/);
+    expect(String(route.evidence.data?.['urlAfter'])).toMatch(/#archive$/);
+    expectNoFinding(await run('states/focus-lost-after-change-ok.html'), { ruleId });
+  });
+
   it('presses gallery controls only, not app-shell buttons that open a dialog (F20)', async () => {
     // The HTML report's "Search the report" button sits a level above the whole app, which holds
     // a screenshot crop. Pressing it opened a modal that stayed open for the later checks.
