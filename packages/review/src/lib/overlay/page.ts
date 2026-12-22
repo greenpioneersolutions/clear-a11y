@@ -1,4 +1,5 @@
 import type { GroupMode } from '../schema.js';
+import type { LiveReading } from '../screen-reader.js';
 import type {
   OverlayApi,
   OverlayConfig,
@@ -66,6 +67,12 @@ export function reviewOverlay(config: OverlayConfig): void {
   let timer = 0;
   /** The tester's choice: draw the reading-order numbers over the page (#199 item 6). */
   let orderShown = true;
+  /**
+   * The element of the virtual screen reader reading the tester asked for (#398), while Node reads
+   * it, and how the panel names it. Null when no reading is pending.
+   */
+  let readEl: Element | null = null;
+  let readLabel = '';
   const q = <T extends Element = HTMLElement>(sel: string) => root?.querySelector(sel) as T | null;
 
   const STYLE = `
@@ -133,6 +140,7 @@ ol.ctx-list{list-style:decimal;padding-left:26px}
 ol.ctx-list li{border-left:0;padding:0 0 0 2px}
 .speech-h{font-weight:600;margin:8px 0 0}
 pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#eef0f3;color:#1b1b1b;border-radius:3px;white-space:pre-wrap;overflow-wrap:anywhere}
+.read-lines li{overflow-wrap:anywhere}
 .speech-confirmed{background:#e8f3ec;border-left:4px solid #1e6b3a;padding:4px 8px;margin:6px 0 0}
 .error{color:#8a1c14;font-weight:600}
 .status{margin:0;padding:0 10px 8px;min-height:0}
@@ -239,6 +247,7 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
         <button type="button" data-act="finish">Finish</button>
       </div>
       <details><summary>Keyboard shortcuts</summary><ul>
+        <li>Read the focused element with the virtual screen reader: Alt+Shift+R</li>
         <li>Agree: Alt+Shift+A (or A in this panel)</li>
         <li>Disagree: Alt+Shift+D (or D in this panel)</li>
         <li>Skip: Alt+Shift+S (or S in this panel)</li>
@@ -299,6 +308,20 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
         <button type="button" data-act="cancel-manual">Cancel</button>
       </div>
     </section>
+    <details class="ctx read">
+      <summary>Virtual screen reader</summary>
+      <p class="ctx-note">Reads the element you last moved focus to on the page (in a new issue, the element you chose) with Clear A11Y's virtual screen reader: an offline model, not a real screen reader. It reads the page from the top, so it can take a few seconds. Shortcut: Alt+Shift+R.</p>
+      <div class="more">
+        <button type="button" data-act="read" aria-keyshortcuts="Alt+Shift+R">Read element</button>
+      </div>
+      <p class="read-msg" hidden></p>
+      <div class="read-out" hidden>
+        <p class="ctx-note read-note"></p>
+        <p class="speech-h" id="cr-read-for"></p>
+        <ol class="ctx-list read-lines" aria-labelledby="cr-read-for"></ol>
+        <p class="ctx-note read-lines-more" hidden></p>
+      </div>
+    </details>
   </div>
   <p class="status" role="status"></p>
 </aside>`;
@@ -502,8 +525,8 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
     }
   };
 
-  const describeEl = (el: Element | null): string => {
-    if (!el) return 'No element chosen yet.';
+  /** `<a> "Trail Shop"`: an element's tag and a short label, for the panel (set as text). */
+  const elLabel = (el: Element): string => {
     const tag = el.tagName.toLowerCase();
     const label = (
       el.getAttribute('aria-label') ||
@@ -515,8 +538,10 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 60);
-    return `Element: <${tag}>${label ? ` "${label}"` : ''}`;
+    return `<${tag}>${label ? ` "${label}"` : ''}`;
   };
+  const describeEl = (el: Element | null): string =>
+    el ? `Element: ${elLabel(el)}` : 'No element chosen yet.';
 
   const placeBox = (box: HTMLElement, el: Element | null) => {
     if (!el || !el.isConnected) {
@@ -768,6 +793,55 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
       });
   };
 
+  /**
+   * The virtual screen reader reading (#398). The button stays focusable while a reading runs
+   * (aria-disabled, not disabled), so focus is never lost.
+   */
+  const setReading = (el: Element | null) => {
+    readEl = el;
+    const btn = q('[data-act=read]');
+    if (el) btn?.setAttribute('aria-disabled', 'true');
+    else btn?.removeAttribute('aria-disabled');
+  };
+  /** Clears the last reading: a new item or page is on screen. */
+  const resetReading = () => {
+    setReading(null);
+    readLabel = '';
+    showPart('.read-msg', false);
+    text('.read-msg', '');
+    showPart('.read-out', false);
+    fillList('.read-lines', undefined, '');
+  };
+  const readMessage = (value: string) => {
+    text('.read-msg', value);
+    showPart('.read-msg', !!value);
+  };
+  /** Asks Node to read the focused or chosen element; the answer comes in `showReading`. */
+  const startReading = () => {
+    const details = q<HTMLDetailsElement>('.read');
+    if (details) details.open = true;
+    if (readEl) {
+      announce('Still reading. This can take a few seconds.');
+      return;
+    }
+    const focused = lastPageFocus?.isConnected ? lastPageFocus : null;
+    const el = view === 'manual' ? picked : (focused ?? target);
+    if (!el?.isConnected) {
+      const none =
+        'No element to read. Move focus to an element on the page with Tab, or choose one for a new issue, then read again.';
+      showPart('.read-out', false);
+      readMessage(none);
+      announce(none);
+      return;
+    }
+    readLabel = elLabel(el);
+    setReading(el);
+    showPart('.read-out', false);
+    readMessage(`Reading ${readLabel}. This can take a few seconds.`);
+    announce(`Reading ${readLabel} with the virtual screen reader.`);
+    send({ type: 'read' });
+  };
+
   const showView = (next: 'item' | 'manual' | 'page', focus: boolean) => {
     view = next;
     const itemView = q('.item-view');
@@ -928,6 +1002,9 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
       case 'pick':
         startPicking();
         return;
+      case 'read':
+        startReading();
+        return;
       case 'use-focused':
         picked = lastPageFocus;
         text('.picked-text', describeEl(picked));
@@ -994,6 +1071,7 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
           KeyM: 'manual',
           KeyO: 'move',
           KeyH: 'collapse',
+          KeyR: 'read',
         } as Record<string, string>
       )[e.code];
     } else if (
@@ -1087,6 +1165,7 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
       base = 'item';
       picked = null;
       if (picking) stopPicking(null);
+      resetReading();
       target = find(next.selector);
       if (target && typeof (target as HTMLElement).scrollIntoView === 'function') {
         target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
@@ -1198,6 +1277,7 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
       base = 'page';
       picked = null;
       if (picking) stopPicking(null);
+      resetReading();
       target = null;
       text('#cr-title', `Item ${next.position} of ${next.total}`);
       text('#cr-page-h', `Sampled page ${next.n} of ${next.of}`);
@@ -1256,6 +1336,18 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
       announce(value);
     },
     picked: () => picked,
+    readTarget: () => readEl,
+    showReading(reading: LiveReading) {
+      if (!readEl) return;
+      const label = readLabel;
+      setReading(null);
+      const has = fillList('.read-lines', reading.speech, 'lines, not shown');
+      showPart('.read-out', has);
+      text('.read-note', has ? (reading.note ?? '') : '');
+      text('#cr-read-for', has ? `What it says around ${label}:` : '');
+      readMessage(reading.message);
+      announce(reading.message);
+    },
     focusTrail(el) {
       const i = el ? trail.lastIndexOf(el) : -1;
       return { elements: trail.slice(0, i + 1), via: trailVia.slice(0, i + 1) };
