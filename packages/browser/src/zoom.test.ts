@@ -121,9 +121,9 @@ describe('withZoom', () => {
 
   it('returns undefined without running fn or resizing when there is no CDP', async () => {
     const { page, resized } = fakes();
-    vi.mocked(getCdpSession).mockImplementation(async () => {
-      throw new Error('CDP session is only available in Chromium');
-    });
+    vi.mocked(getCdpSession).mockRejectedValueOnce(
+      new Error('CDP session is only available in Chromium'),
+    );
     const fn = vi.fn(async () => 'ran');
     expect(await withZoom(page, 2, fn)).toBeUndefined();
     expect(fn).not.toHaveBeenCalled();
