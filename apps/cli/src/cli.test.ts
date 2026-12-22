@@ -528,6 +528,9 @@ describe('program', () => {
           { index: 1, selector: '#site-header a', role: 'link', name: 'More' },
         ],
         axTree: '- link "More":\n  - /url: "/more"',
+        // What the virtual screen reader said around the element when it was logged (#182).
+        announcement:
+          'Before: link, Shoes\nThis element: link, More\nAfter: heading, Sale, level 1',
       },
       now: new Date('2026-01-02T09:00:00.000Z'),
     });
@@ -562,6 +565,8 @@ describe('program', () => {
     expect(rows).toContain('Logged by a tester in guided review (session');
     expect(rows).toContain('#site-nav a');
     expect(rows).toContain('link ""More""');
+    expect(rows).toContain('Virtual screen reader:');
+    expect(rows).toContain('This element: link, More');
     // Tickets name the review session, not the tester who logged the issue.
     expect(rows).toContain('rev-2');
     expect(rows).not.toContain('Robin Quist');

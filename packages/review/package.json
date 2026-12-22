@@ -18,6 +18,7 @@
     "@clear-a11y/browser": "workspace:*",
     "@clear-a11y/core": "workspace:*",
     "@clear-a11y/crawler": "workspace:*",
+    "@clear-a11y/engine-at": "workspace:*",
     "@clear-a11y/engine-states": "workspace:*",
     "@clear-a11y/runner": "workspace:*",
     "tslib": "catalog:",

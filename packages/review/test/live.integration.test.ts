@@ -254,6 +254,11 @@ describe('live review (integration)', () => {
     expect(logged?.focusPath?.map((stop) => stop.name)).toEqual(['Shoes', 'Trail Shop']);
     expect(logged?.focusPath?.at(-1)?.selector).toBe(s.manual[0]?.target.selector);
     expect(logged?.axTree).toContain('link "Trail Shop"');
+    // What the virtual screen reader says for the link and the items around it, one stop a line.
+    expect(logged?.announcement).toContain('This element: link, Trail Shop');
+    expect(
+      logged?.announcement?.split('\n').every((l) => /^(Before|This element|After): /.test(l)),
+    ).toBe(true);
     // It lands in audit.json and audit.html, in the session folder.
     const outDir = await mkdtemp(join(tmpdir(), 'clear-a11y-review-evidence-'));
     const written = await writeSessionOutputs(outDir, s, { name: 'clear-a11y', version: 'test' });
@@ -265,6 +270,7 @@ describe('live review (integration)', () => {
     expect(auditHtml).toContain('<img class="shot" src="data:image/png;base64,');
     expect(auditHtml).toContain('<dt>Keyboard path</dt>');
     expect(auditHtml).toContain('<pre class="ax">');
+    expect(auditHtml).toContain('<li>This element: link, Trail Shop</li>');
     // Fixture drafts never carry the screenshots.
     expect(JSON.stringify(buildMissedExport(s))).not.toContain('data:image/');
 

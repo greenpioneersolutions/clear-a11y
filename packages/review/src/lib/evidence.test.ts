@@ -6,6 +6,8 @@ import {
   imageDataUri,
   isEvidenceImage,
   keyboardPathStart,
+  MAX_ANNOUNCEMENT_CHARS,
+  MAX_ANNOUNCEMENT_LINES,
   MAX_EVIDENCE_IMAGE_BYTES,
   MAX_LOGGED_FOCUS_STOPS,
   toFocusStops,
@@ -143,6 +145,8 @@ describe('logged-issue evidence: stored with the issue', () => {
       { index: 1, selector: '#site-header a', name: 'Trail <b>Shop</b>', role: 'link' },
     ],
     axTree: '- link "Trail <b>Shop</b>":\n  - /url: "#home"',
+    announcement:
+      'Before: navigation, Main\nThis element: link, Trail <b>Shop</b>\nAfter: heading, Shoes, level 1',
   };
 
   it('puts each part in the standard evidence fields', () => {
@@ -154,6 +158,7 @@ describe('logged-issue evidence: stored with the issue', () => {
         { index: 1, selector: '#site-header a', name: 'Trail <b>Shop</b>', role: 'link' },
       ],
       axTree: evidence.axTree,
+      announcement: evidence.announcement,
       html: '<a href="#home">',
       data: { tester: 'Sam Tester', loggedAt: NOW.toISOString(), viewportScreenshot: JPEG },
     });
@@ -166,6 +171,7 @@ describe('logged-issue evidence: stored with the issue', () => {
         screenshot: 'file:///etc/passwd',
         viewportScreenshot: 'data:text/html,x',
         axTree: '',
+        announcement: ' \n ',
       },
     });
     expect(f.evidence).toEqual({ data: { tester: 'Sam Tester', loggedAt: NOW.toISOString() } });
@@ -193,6 +199,22 @@ describe('logged-issue evidence: stored with the issue', () => {
     expect(html).toContain('<code>#site-header a</code> link "Trail &lt;b&gt;Shop&lt;/b&gt;"');
     expect(html).toContain('<pre class="ax">- link &quot;Trail &lt;b&gt;Shop&lt;/b&gt;&quot;:');
     expect(html).not.toContain('<b>Shop</b>');
+    // What the virtual screen reader said for the element and its neighbours, one stop a line.
+    expect(html).toContain('<dt>Screen reader</dt>');
+    expect(html).toContain('when the issue was logged');
+    expect(html).toContain('<li>This element: link, Trail &lt;b&gt;Shop&lt;/b&gt;</li>');
+    expect(html).toContain('<li>After: heading, Shoes, level 1</li>');
+  });
+
+  it("clips the virtual screen reader's reading around the element", () => {
+    const long = Array.from({ length: 50 }, (_, i) => `After: item ${i}`).join('\n');
+    const cut = assembleEvidence({ announcement: long }).announcement!;
+    expect(cut.split('\n')).toHaveLength(MAX_ANNOUNCEMENT_LINES + 1);
+    expect(cut.endsWith('more lines)')).toBe(true);
+    const wide = assembleEvidence({
+      announcement: 'x'.repeat(MAX_ANNOUNCEMENT_CHARS * 3),
+    }).announcement!;
+    expect(wide.length).toBeLessThanOrEqual(MAX_ANNOUNCEMENT_CHARS + 20);
   });
 
   it('never shows an image that is not a valid data URI, even from an edited session', () => {

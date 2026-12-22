@@ -115,6 +115,43 @@ describe('ticket body', () => {
     expect(md).not.toContain('Sam');
   });
 
+  it("says a logged issue's announcement is the virtual screen reader's reading around the element", () => {
+    // What guided review stores when a tester logs an issue (#182): one stop per line.
+    const reading =
+      'Before: navigation, Main\nThis element: link, Trail Shop\nAfter: heading, Shoes, level 1';
+    const logged = finding({
+      ruleId: 'human/manual',
+      engine: 'human',
+      wcag: ['2.4.4'],
+      confidence: 1,
+      target: { selector: '#site-header a', name: 'Trail Shop' },
+      message: 'The site name link does not say it goes to the home page.',
+      evidence: { announcement: reading, data: { loggedAt: '2026-12-05T10:00:00.000Z' } },
+    });
+    const [ticket] = buildTickets(inputOf([logged]), {
+      config: config(),
+      reportPath: 'report.json',
+      attachScreenshots: false,
+    });
+    const plain = toPlainText(ticket!.doc);
+    expect(plain).toContain('Virtual screen reader:');
+    expect(plain).toContain('Not a specific screen reader.');
+    expect(plain).not.toContain('Announcement:');
+    expect(toMarkdown(ticket!.doc, keyMarker(ticket!.key))).toContain(`\`\`\`\n${reading}\n\`\`\``);
+    for (const body of [toAdf(ticket!.doc), toHtml(ticket!.doc)])
+      expect(JSON.stringify(body)).toContain('This element: link, Trail Shop');
+
+    // A scan finding's announcement keeps its own label.
+    const scanned = finding({ evidence: { announcement: 'polite: "Saved"' } });
+    const [other] = buildTickets(inputOf([scanned]), {
+      config: config(),
+      reportPath: 'report.json',
+      attachScreenshots: false,
+    });
+    expect(toPlainText(other!.doc)).toContain('Announcement:');
+    expect(toPlainText(other!.doc)).not.toContain('Virtual screen reader:');
+  });
+
   it("never names the tester in any tracker's body: GitHub, Jira, Azure DevOps or CSV", () => {
     // A logged issue as guided review stores it (`createManualFinding`, #182), alone and grouped.
     const tester = 'Robin Quist-Tester';

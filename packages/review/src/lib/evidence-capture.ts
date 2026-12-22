@@ -5,6 +5,7 @@ import {
   type ElementHandle,
   type Page,
 } from '@clear-a11y/browser';
+import { formatSpokenAround, readSpokenAround } from '@clear-a11y/engine-at';
 import {
   CROP_MARGIN,
   imageDataUri,
@@ -163,9 +164,37 @@ async function axTree(page: Page, selector: string, timeout: number): Promise<st
     .catch(() => undefined);
 }
 
+/** Longest wait for the virtual screen reader, which reads the page from the top to the element. */
+export const ANNOUNCEMENT_TIMEOUT_MS = 15_000;
+
+/** The promise's value, or undefined when it fails or takes longer than `ms`. */
+async function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), ms);
+  });
+  try {
+    return await Promise.race([work.catch(() => undefined), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * What engine-at's virtual screen reader says for the element and the items just before and after
+ * it, one stop per line. The overlay lives in a shadow root, which the virtual screen reader does
+ * not read, so it stays out of the reading. Undefined when the reader never reaches the element
+ * (hidden from screen readers) or can't run on the page.
+ */
+async function announcement(el: ElementHandle<Element>, ms: number): Promise<string | undefined> {
+  const around = await within(readSpokenAround(el), ms);
+  return around ? formatSpokenAround(around) : undefined;
+}
+
 /**
  * Captures the evidence of an issue logged on `el` (whose selector is `selector`): screenshots
- * (unless turned off), the keyboard path to it and its accessibility-tree snippet. The result is
+ * (unless turned off), the keyboard path to it, its accessibility-tree snippet and what the
+ * virtual screen reader says for it and its neighbours. The result is
  * raw: `createManualFinding` checks and clips it (`assembleEvidence`) before it is stored.
  */
 export async function captureLoggedEvidence(
@@ -177,10 +206,12 @@ export async function captureLoggedEvidence(
   const timeout = options.timeoutMs ?? 5_000;
   const path = await focusPath(page, el).catch(() => [] as RawFocusStop[]);
   const tree = await axTree(page, selector, timeout);
+  const said = await announcement(el, Math.max(timeout, ANNOUNCEMENT_TIMEOUT_MS));
   const shots = options.screenshots ? await screenshots(page, el, timeout) : {};
   return {
     ...shots,
     ...(path.length ? { focusPath: path.map((s, index) => ({ index, ...s })) } : {}),
     ...(tree ? { axTree: tree } : {}),
+    ...(said ? { announcement: said } : {}),
   };
 }

@@ -41,4 +41,15 @@ export {
   type StatusCheckResult,
   type StatusTrigger,
 } from './lib/status-check.js';
+export {
+  spokenAround,
+  formatSpokenAround,
+  AROUND_BEFORE,
+  AROUND_AT,
+  AROUND_AFTER,
+  type AroundStop,
+  type SpokenAround,
+  type SpokenAroundOptions,
+} from './lib/spoken-around.js';
+export { readSpokenAround, AROUND_MAX_STOPS, type ReadAroundOptions } from './lib/read-around.js';
 export { rules } from './rules/index.js';

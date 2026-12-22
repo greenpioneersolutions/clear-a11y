@@ -599,6 +599,7 @@ describe('review overlay dogfood (integration)', () => {
       await opened.close();
     }
     expect(evidence?.screenshot).toBeDefined();
+    expect(evidence?.announcement).toContain('This element: link');
     session = addManualFinding(
       session,
       createManualFinding({
@@ -625,6 +626,7 @@ describe('review overlay dogfood (integration)', () => {
     expect(auditHtml).toContain('<img class="thumb"');
     expect(auditHtml).toContain('<pre class="ax">');
     expect(auditHtml).toContain('<dt>Screen reader</dt>');
+    expect(auditHtml).toContain('when the issue was logged');
     // The page-title table (#203): every scanned page's title next to its main heading.
     expect(auditHtml).toContain('<h2 id="titles-h">Page titles</h2>');
     // The sample and its coverage (#183 item 4).
