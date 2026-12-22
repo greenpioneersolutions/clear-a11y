@@ -102,6 +102,11 @@ export interface AutocompleteInput {
   autocomplete: string | null;
   /** The question of the field's group: its fieldset legend or `role="group"` name. */
   group?: string;
+  /**
+   * The field's hint: the text of the elements its `aria-describedby` points to ("For
+   * international numbers include the country code"). Only `detectWrongPurpose` reads it.
+   */
+  description?: string;
   /** The field's effective language (`lang` of the nearest ancestor), e.g. "de-DE". */
   lang?: string;
   /** Option texts, for a select. */

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Autocomplete tokens that name the whole of what the field asks for</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      h2 { font-size: 1.25rem; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 12px; }
+      .hint { color: #4a4a4a; }
+      input, textarea { font: inherit; border: 2px solid #767676; padding: 4px; max-width: 100%; box-sizing: border-box; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Contact details</h1>
+      <!-- Correct pattern: a full name field with name, a whole-address text area with street-address, and a phone field whose hint asks for the country code with tel. The delivery form splits them: first and last name fields with given-name and family-name, a one-line "Address line 1" field with address-line1, and a UK phone field whose hint says to leave out the country code with tel-national. -->
+      <h2>About you</h2>
+      <form id="you" action="#">
+        <div class="field">
+          <label for="full-name">Full name</label>
+          <input id="full-name" name="full-name" autocomplete="name" />
+        </div>
+        <div class="field">
+          <label for="home-address">Home address</label>
+          <textarea id="home-address" name="home-address" rows="4" autocomplete="street-address"></textarea>
+        </div>
+        <div class="field">
+          <label for="phone">Phone number</label>
+          <span id="phone-hint" class="hint">For international numbers include the country code</span>
+          <input id="phone" name="phone" type="tel" aria-describedby="phone-hint" autocomplete="tel" />
+        </div>
+        <button type="submit">Save your details</button>
+      </form>
+      <h2>Delivery details</h2>
+      <form id="delivery" action="#">
+        <div class="field">
+          <label for="first-name">First name</label>
+          <input id="first-name" name="first-name" autocomplete="shipping given-name" />
+        </div>
+        <div class="field">
+          <label for="last-name">Last name</label>
+          <input id="last-name" name="last-name" autocomplete="shipping family-name" />
+        </div>
+        <div class="field">
+          <label for="address-line-1">Address line 1</label>
+          <input id="address-line-1" name="address-line-1" autocomplete="shipping address-line1" />
+        </div>
+        <div class="field">
+          <label for="uk-phone">UK phone number</label>
+          <span id="uk-phone-hint" class="hint">Do not include the country code</span>
+          <input id="uk-phone" name="uk-phone" type="tel" aria-describedby="uk-phone-hint" autocomplete="shipping tel-national" />
+        </div>
+        <button type="submit">Save delivery details</button>
+      </form>
+    </main>
+  </body>
+</html>

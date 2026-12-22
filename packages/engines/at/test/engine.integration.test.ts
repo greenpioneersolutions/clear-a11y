@@ -977,6 +977,24 @@ describe('engine-at (integration)', () => {
       expect(await scan('at/autocomplete-wrong-purpose-ok.html')).toEqual([]);
     });
 
+    it('reports tokens that name only part of what the field asks for (F107, #208)', async () => {
+      const findings = await scan('at/autocomplete-whole-or-part.html');
+      expect(findings.map((f) => f.target.selector).sort()).toEqual([
+        '#full-name',
+        '#home-address',
+        '#phone',
+      ]);
+      expect(findings.every((f) => f.ruleId === 'at/autocomplete-wrong-purpose')).toBe(true);
+      expect(findings.every((f) => f.tier === 'likely')).toBe(true);
+      const phone = findings.find((f) => f.target.selector === '#phone')!;
+      expect(phone.evidence.data).toMatchObject({
+        expected: 'tel',
+        found: 'tel-national',
+        hint: 'For international numbers include the country code',
+      });
+      expect(await scan('at/autocomplete-whole-or-part-ok.html')).toEqual([]);
+    });
+
     it("doesn't ask for tokens on a lone store-finder country or a passport expiry (1.3.5)", async () => {
       expect(await scan('at/input-purpose-context-ok.html')).toEqual([]);
       expectNoFinding(await scan('states/context-change-on-input.html'), {
