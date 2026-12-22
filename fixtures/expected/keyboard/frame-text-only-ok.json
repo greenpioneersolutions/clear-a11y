@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/frame-text-only-ok.html",
+  "title": "Opening hours: a frame with text and nothing to focus",
+  "correctPattern": true,
+  "issues": []
+}

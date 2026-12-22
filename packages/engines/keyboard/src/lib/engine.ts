@@ -56,6 +56,7 @@ import {
   type IndicatorCss,
 } from '../rules/focus-not-visible-forced-colors.js';
 import {
+  askAboutFrameFocus,
   COMPOSITE_FOCUS_QUESTION,
   compositeFocusTier,
   focusNotVisibleRule,
@@ -75,7 +76,9 @@ import {
   detectFocusOrderBackward,
   focusOrderBackwardRule,
   isFieldColumnRevisit,
+  isFloatedLinkSwap,
   pickOrderCause,
+  type OrderCauseHit,
 } from '../rules/focus-order-backward.js';
 import {
   detectFocusOrderOpenedContent,
@@ -185,6 +188,7 @@ import {
   linkInfo,
   listTabbable,
   nextFrames,
+  openModalOf,
   orderCauseFacts,
   pageStructure,
   locationState,
@@ -315,6 +319,26 @@ export interface WalkGapFacts {
   } | null;
   /** The state is a dialog (isDialogKind) and an overlay selector was found. */
   dialogOverlay: boolean;
+  /**
+   * For each member of the walk's cycle, the open modal dialog that holds it (`openModalOf`: a
+   * `<dialog>` opened with `showModal()`, or a visible `role=dialog`/`alertdialog` with
+   * `aria-modal="true"`), or null when it is in none. Null or absent when not read.
+   */
+  modalOf?: ReadonlyMap<string, number | null> | null;
+}
+
+/**
+ * True when every member of a Tab cycle sits in one and the same open modal dialog
+ * (`WalkGapFacts.modalOf`). Pure; exported for tests.
+ */
+export function cycleInOneModal(
+  members: readonly string[],
+  modalOf: ReadonlyMap<string, number | null>,
+): boolean {
+  if (!members.length) return false;
+  const first = modalOf.get(members[0] as string);
+  if (first === null || first === undefined) return false;
+  return members.every((m) => modalOf.get(m) === first);
 }
 
 /**
@@ -324,7 +348,9 @@ export interface WalkGapFacts {
  *   the walk: `cap`.
  * - `cycle`: no gap when every light-DOM tabbable element (one radio per named group) is among the walk's stops and no open
  *   shadow root holds a tabbable element (the walk saw the whole Tab order), or when a dialog
- *   keeps focus inside on purpose and every stop of the cycle is in the dialog. Otherwise
+ *   keeps focus inside on purpose and every stop of the cycle is in the dialog: the dialog of a
+ *   dialog state, or one open modal dialog (`aria-modal="true"`, `showModal()`) in any state,
+ *   such as a dialog open when the page loads (#196). Otherwise
  *   `incomplete`, including when the tabbable list could not be read (claim less). Sets, not
  *   counts: extra stops the list doesn't hold (opacity-0 inputs, scrollers) can't make up for
  *   unvisited ones.
@@ -348,14 +374,15 @@ export function walkGap(
         );
         if (radiosSeen && facts.tabbable.selectors.every((s) => visited.has(s))) return null;
       }
-      if (facts.dialogOverlay) {
-        const cycle = detectCycle(walk.sequence);
-        if (cycle && cycle.members.length > 0) {
+      const cycle = detectCycle(walk.sequence);
+      if (cycle && cycle.members.length > 0) {
+        if (facts.dialogOverlay) {
           const inside = cycle.members.every((m) =>
             walk.stops.some((s) => s.selector === m && s.inOverlay),
           );
           if (inside) return null;
         }
+        if (facts.modalOf && cycleInOneModal(cycle.members, facts.modalOf)) return null;
       }
       return 'incomplete';
     }
@@ -541,13 +568,17 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
     walk.end === 'cycle' ? await page.evaluate(countTabbable).catch(() => null) : null;
   const tabbable =
     walk.end === 'cycle' ? await page.evaluate(listTabbable).catch(() => null) : null;
-  reportWalkGap(
-    ctx,
-    walkGap(walk, {
-      tabbable,
-      dialogOverlay: isDialogKind(meta?.kind) && overlaySelector !== null,
-    }),
-  );
+  const dialogOverlay = isDialogKind(meta?.kind) && overlaySelector !== null;
+  // A modal dialog open when the page loads keeps Tab inside it on purpose (#196): which open
+  // modal dialog, if any, holds each member of the cycle.
+  const cycle = walk.end === 'cycle' && !dialogOverlay ? detectCycle(walk.sequence) : null;
+  const modalOf = cycle?.members.length
+    ? await page
+        .evaluate(openModalOf, cycle.members)
+        .then((keys) => new Map(cycle.members.map((m, i) => [m, keys[i] ?? null] as const)))
+        .catch(() => null)
+    : null;
+  reportWalkGap(ctx, walkGap(walk, { tabbable, dialogOverlay, modalOf }));
   // Route changes, popups, and navigations or new windows made outside a focus event (#231):
   // confirmed one element at a time, then the address the walk started on is put back.
   if (watch) {
@@ -573,7 +604,13 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   );
   await reportFocusRemoved(walk, overlaySelector, out);
   await reportFocusOrder(ctx, walk, out);
-  await reportFocusVisible(walk, measures, styles, out);
+  await reportFocusVisible(
+    walk,
+    measures,
+    styles,
+    out,
+    await framesWithNothingToFocus(ctx, walk, measures),
+  );
   await reportFocusIndicatorContrast(walk, measures, styles, out);
   await reportForcedColors(walk, forced, styles, out);
   await reportCompositeFocus(walk, composites, out);
@@ -1086,8 +1123,7 @@ async function reportFocusOrder(ctx: PageContext, walk: WalkResult, out: Finding
   const backward = detectFocusOrderBackward(walk.stops, options);
   await reportColumnRevisits(ctx, walk, options, out);
   if (!backward.length) return;
-  const marks = new Set(backward);
-  const path = walk.stops.map((s) => toFocusStop(s, marks.has(s.index)));
+  const jumps: { i: number; prev: WalkStop; next: WalkStop; cause: OrderCauseHit | null }[] = [];
   for (const i of backward) {
     const prev = walk.stops[i - 1] as WalkStop;
     const next = walk.stops[i] as WalkStop;
@@ -1095,7 +1131,14 @@ async function reportFocusOrder(ctx: PageContext, walk: WalkResult, out: Finding
     const hits = await ctx.page
       .evaluate(orderCauseFacts, [prev.selector, next.selector] as const)
       .catch(() => []);
-    const cause = pickOrderCause(hits);
+    // Two independent links that only `float` swapped read the same in either order (#196).
+    if (isFloatedLinkSwap(prev, next, hits)) continue;
+    jumps.push({ i, prev, next, cause: pickOrderCause(hits) });
+  }
+  if (!jumps.length) return;
+  const marks = new Set(jumps.map((j) => j.i));
+  const path = walk.stops.map((s) => toFocusStop(s, marks.has(s.index)));
+  for (const { prev, next, cause } of jumps) {
     const move = !sameRow(prev.rect, next.rect)
       ? `back up to ${label(next)}, against the visual reading order`
       : next.rtl
@@ -1288,8 +1331,10 @@ async function reportFocusVisible(
   measures: Map<number, FocusMeasure>,
   styles: FocusStyles,
   out: Findings,
+  quietFrames: ReadonlySet<number> = new Set(),
 ): Promise<void> {
   const ranked = [...measures]
+    .filter(([index]) => !quietFrames.has(index))
     .map(([index, m]) => {
       const stop = walk.stops[index] as WalkStop;
       return { index, m, stop, tier: focusNotVisibleTier(m.indicator, stop.frame) };
@@ -1403,6 +1448,31 @@ async function reportFocusVisible(
       shot.png,
     );
   }
+}
+
+/**
+ * Frame stops where nothing changed on the frame's box and the frame's document, read through
+ * Playwright, has nothing in its own Tab order (`askAboutFrameFocus`): Tab put focus on the
+ * frame's document itself, so keyboard/focus-not-visible doesn't ask about them (#196).
+ */
+async function framesWithNothingToFocus(
+  ctx: PageContext,
+  walk: WalkResult,
+  measures: ReadonlyMap<number, FocusMeasure>,
+): Promise<Set<number>> {
+  const quiet = new Set<number>();
+  const read = new Map<string, boolean>();
+  for (const [index, m] of measures) {
+    const stop = walk.stops[index];
+    if (!stop?.frame || m.indicator !== 'none') continue;
+    let ask = read.get(stop.selector);
+    if (ask === undefined) {
+      ask = askAboutFrameFocus(await readFrameTabbable(ctx, stop.selector, { loadedOnly: true }));
+      read.set(stop.selector, ask);
+    }
+    if (!ask) quiet.add(index);
+  }
+  return quiet;
 }
 
 /**
@@ -1756,16 +1826,21 @@ export async function checkFramesOutOfTabOrder(
   }
 }
 
-/** Reads the Tab order of the frame `selector` names, or null when its document can't be read. */
+/**
+ * Reads the Tab order of the frame `selector` names, or null when its document can't be read.
+ * With `loadedOnly`, also null when the frame shows the browser's error page (it didn't load).
+ */
 async function readFrameTabbable(
   ctx: PageContext,
   selector: string,
+  { loadedOnly = false }: { loadedOnly?: boolean } = {},
 ): Promise<{ count: number; examples: string[] } | null> {
   const handle = await ctx.page.$(selector).catch(() => null);
   if (!handle) return null;
   try {
     const frame = await handle.contentFrame();
     if (!frame) return null;
+    if (loadedOnly && frame.url().startsWith('chrome-error:')) return null;
     return await frame.evaluate(frameTabbable);
   } catch (err) {
     ctx.log.debug('frame document read failed', { selector, error: String(err) });

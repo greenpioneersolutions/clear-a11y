@@ -1,5 +1,6 @@
 import type { FocusChange } from '../lib/pixels.js';
 import {
+  askAboutFrameFocus,
   classifyFocusIndicator,
   COMPOSITE_FOCUS_QUESTION,
   compositeFocusTier,
@@ -66,5 +67,19 @@ describe('keyboard/focus-not-visible', () => {
       expect(compositeFocusTier('visible')).toBeNull();
       expect(COMPOSITE_FOCUS_QUESTION.endsWith('?')).toBe(true);
     });
+  });
+});
+
+describe('askAboutFrameFocus (#196, GDS iframe pages)', () => {
+  it('does not ask when the frame document has nothing in its own Tab order', () => {
+    expect(askAboutFrameFocus({ count: 0 })).toBe(false);
+  });
+
+  it('asks when the frame holds controls', () => {
+    expect(askAboutFrameFocus({ count: 2 })).toBe(true);
+  });
+
+  it('asks when the frame could not be read', () => {
+    expect(askAboutFrameFocus(null)).toBe(true);
   });
 });

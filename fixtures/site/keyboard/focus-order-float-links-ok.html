@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Artists: two links swapped by float</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      .artists { overflow: hidden; }
+      .artists a { margin: 0 8px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Featured artists</h1>
+      <!-- Correct pattern for keyboard/focus-order-backward (#196): the first link has
+           `float: right` and the second `float: left`, so Tab moves from the right of the row to
+           the left. The two links lead to two separate artist pages and don't depend on each
+           other, so either order keeps the meaning and lets people use the page (Understanding
+           2.4.3). Like the GDS "Content identified by location" page. -->
+      <p>This month we feature two artists from the city.</p>
+      <div class="artists">
+        <a href="#folk" style="float: right">Folk singer Ana Lopes</a>
+        <a href="#jazz" style="float: left">Jazz pianist Sam Okafor</a>
+      </div>
+    </main>
+  </body>
+</html>

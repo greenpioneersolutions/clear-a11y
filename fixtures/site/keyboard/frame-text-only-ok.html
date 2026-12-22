@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Opening hours: a frame with text and nothing to focus</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; }
+      a { color: #1a4f8b; }
+      iframe { display: block; box-sizing: border-box; width: 100%; max-width: 100%; height: 160px; border: 1px solid #595959; margin: 16px 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Visit the library</h1>
+      <!-- Correct pattern for keyboard/focus-not-visible (#196): the frame stays in the Tab
+           order, but its page holds only a heading and a paragraph, nothing to focus. Tab puts
+           focus on the frame's own document, like the GDS iframe pages; there is no control in it
+           whose focus indicator could be missing, so the engine doesn't ask about it. -->
+      <iframe
+        id="hours-frame"
+        title="Library opening hours"
+        srcdoc="<!doctype html><html lang='en'><head><title>Library opening hours</title><style>body{margin:0;padding:12px 16px;font:16px/1.5 system-ui,sans-serif;color:#1a1a1a;background:#fff}h2{font-size:1.25rem;margin:0 0 8px}p{margin:0}</style></head><body><h2>Opening hours</h2><p>Open every weekday from nine in the morning until six in the evening.</p></body></html>"
+      ></iframe>
+      <p><a href="#contact">Contact the library</a></p>
+    </main>
+  </body>
+</html>

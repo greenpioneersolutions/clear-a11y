@@ -25,13 +25,33 @@ export interface FocusMovedInput {
    * them as `needs-review`.
    */
   detected?: boolean;
+  /**
+   * For an overlay recognized by behaviour: it sits right after its trigger in the page (the
+   * trigger's next element, or inside the same container below `<body>`), and the next Tab from
+   * the trigger lands inside it (`nextTabIntoOverlay`).
+   */
+  nextTabInside?: boolean;
+}
+
+/**
+ * Pure: content placed right after its trigger whose first Tab stop is the next one after the
+ * trigger is in a meaningful order without moving focus (technique SCR26, "Inserting dynamic
+ * content into the Document Object Model immediately following its trigger element"; failure
+ * F85 is content placed away from its trigger). Like the GDS "focus is not retained" lightbox
+ * (#196). Pure.
+ */
+export function nextTabIntoOverlay(f: { besideTrigger: boolean; nextTabInside: boolean }): boolean {
+  return f.besideTrigger && f.nextTabInside;
 }
 
 /**
  * Pure analysis for keyboard/overlay-focus-not-moved. Only dialogs, declared or recognized by
- * behaviour, are expected to take focus.
+ * behaviour, are expected to take focus. An overlay recognized by behaviour (no dialog role)
+ * placed right after its trigger, where the next Tab goes into it, is not reported (SCR26):
+ * declared dialogs still are, since the dialog pattern moves focus in.
  */
 export function detectOverlayFocusNotMoved(input: FocusMovedInput): boolean {
+  if (input.detected === true && input.nextTabInside === true) return false;
   return (
     (isDialogKind(input.kind) || input.detected === true) &&
     input.overlayVisible &&

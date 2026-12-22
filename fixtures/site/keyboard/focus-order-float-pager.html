@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Blog: pager links swapped by float</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      .pager { overflow: hidden; }
+      .pager a { margin: 0 8px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Garden notes</h1>
+      <p>Notes on what grows well in a small city garden, a few posts at a time.</p>
+      <!-- Seeded barrier (2.4.3): "Next page" comes first in the HTML with `float: right`, and
+           "Previous page" comes second with `float: left`. The pager reads Previous, then Next,
+           but Tab goes Next, then back left to Previous, against the order of the pages. Unlike
+           two independent links (focus-order-float-links-ok.html), these two are steps in one
+           sequence, so their order matters. -->
+      <nav class="pager" aria-label="Pages of posts">
+        <a id="next-page" href="#page-3" style="float: right">Next page</a>
+        <a id="previous-page" href="#page-1" style="float: left">Previous page</a>
+      </nav>
+    </main>
+  </body>
+</html>

@@ -1,4 +1,8 @@
-import { detectOverlayFocusNotMoved, overlayFocusNotMovedRule } from './overlay-focus-not-moved.js';
+import {
+  detectOverlayFocusNotMoved,
+  nextTabIntoOverlay,
+  overlayFocusNotMovedRule,
+} from './overlay-focus-not-moved.js';
 
 describe('keyboard/overlay-focus-not-moved', () => {
   it('has rule metadata', () => {
@@ -44,5 +48,33 @@ describe('keyboard/overlay-focus-not-moved', () => {
         detected: true,
       }),
     ).toBe(false);
+  });
+});
+
+describe('overlays placed right after their trigger (#196, SCR26)', () => {
+  const detected = { kind: 'default', overlayVisible: true, focusInside: false, detected: true };
+
+  it('does not report an overlay the next Tab goes into', () => {
+    // GDS "focus is not retained within the lightbox": the lightbox follows its link in <main>.
+    expect(detectOverlayFocusNotMoved({ ...detected, nextTabInside: true })).toBe(false);
+    expect(detectOverlayFocusNotMoved({ ...detected, nextTabInside: false })).toBe(true);
+  });
+
+  it('still reports a declared dialog the next Tab would reach', () => {
+    expect(
+      detectOverlayFocusNotMoved({
+        kind: 'modal',
+        overlayVisible: true,
+        focusInside: false,
+        nextTabInside: true,
+      }),
+    ).toBe(true);
+  });
+
+  it('needs both: placed beside the trigger, and the next Tab inside', () => {
+    expect(nextTabIntoOverlay({ besideTrigger: true, nextTabInside: true })).toBe(true);
+    // GDS "focus is not moved immediately": appended to <body>, even when Tab reaches it next.
+    expect(nextTabIntoOverlay({ besideTrigger: false, nextTabInside: true })).toBe(false);
+    expect(nextTabIntoOverlay({ besideTrigger: true, nextTabInside: false })).toBe(false);
   });
 });

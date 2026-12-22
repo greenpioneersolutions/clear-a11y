@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/focus-order-float-links-ok.html",
+  "title": "Artists: two links swapped by float",
+  "correctPattern": true,
+  "issues": []
+}

@@ -4,6 +4,7 @@ import { focusOrderBackwardRule } from '../rules/focus-order-backward.js';
 import { keyboardTrapRule } from '../rules/keyboard-trap.js';
 import {
   createKeyboardEngine,
+  cycleInOneModal,
   ENGINE_NAME,
   Findings,
   reportWalkGap,
@@ -154,6 +155,73 @@ describe('walkGap', () => {
       const w = { end: 'cycle' as const, stops: stopsOf(['a']), sequence: ['a', 'b'] };
       expect(walkGap(w, { tabbable: othersUnvisited, dialogOverlay: true })).toBe('incomplete');
     });
+
+    // A modal dialog open when the page loads (modal-contained-ok.html, #196): the default state
+    // has no overlay selector, but Tab stays in the open aria-modal dialog on purpose.
+    const modalOf = (entries: [string, number | null][]) => new Map(entries);
+
+    it('gives no gap when every cycle member is in one open modal dialog', () => {
+      const facts = {
+        tabbable: othersUnvisited,
+        dialogOverlay: false,
+        modalOf: modalOf([
+          ['a', 0],
+          ['b', 0],
+          ['c', 0],
+        ]),
+      };
+      expect(walkGap(walk, facts)).toBeNull();
+    });
+
+    it('gives incomplete when a cycle member is outside every open modal dialog', () => {
+      const facts = {
+        tabbable: othersUnvisited,
+        dialogOverlay: false,
+        modalOf: modalOf([
+          ['a', 0],
+          ['b', 0],
+          ['c', null],
+        ]),
+      };
+      expect(walkGap(walk, facts)).toBe('incomplete');
+    });
+
+    it('gives incomplete when the cycle spans two open modal dialogs', () => {
+      const facts = {
+        tabbable: othersUnvisited,
+        dialogOverlay: false,
+        modalOf: modalOf([
+          ['a', 0],
+          ['b', 1],
+          ['c', 1],
+        ]),
+      };
+      expect(walkGap(walk, facts)).toBe('incomplete');
+    });
+
+    it('gives incomplete when the modal dialogs were not read', () => {
+      expect(
+        walkGap(walk, { tabbable: othersUnvisited, dialogOverlay: false, modalOf: null }),
+      ).toBe('incomplete');
+    });
+  });
+});
+
+describe('cycleInOneModal', () => {
+  it('is false for an empty cycle and for members the map does not hold', () => {
+    expect(cycleInOneModal([], new Map())).toBe(false);
+    expect(cycleInOneModal(['a'], new Map())).toBe(false);
+  });
+
+  it('is true only when every member has the same modal', () => {
+    const map = new Map<string, number | null>([
+      ['a', 2],
+      ['b', 2],
+      ['c', null],
+    ]);
+    expect(cycleInOneModal(['a', 'b'], map)).toBe(true);
+    expect(cycleInOneModal(['a', 'b', 'c'], map)).toBe(false);
+    expect(cycleInOneModal(['c'], map)).toBe(false);
   });
 });
 
