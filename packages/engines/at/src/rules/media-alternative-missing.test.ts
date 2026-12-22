@@ -4,7 +4,9 @@ import {
   mediaAlternativeMissingRule,
   readTextAroundMedia,
   refersToMedia,
+  textGapQuestion,
 } from './media-alternative-missing.js';
+import type { TextGap } from '../lib/media-text-coverage.js';
 import type { MediaInfo } from './media-captions-missing.js';
 
 const media = (over: Partial<MediaInfo> = {}): MediaInfo => ({
@@ -147,5 +149,63 @@ describe('media alternative for text and text in place', () => {
     isAlternativeForTextLabel(long);
     refersToMedia(long, 'after');
     expect(Date.now() - start).toBeLessThan(1_000);
+  });
+});
+
+describe('text next to the media that leaves part of it out (#400)', () => {
+  const gap = (over: Partial<TextGap> = {}): TextGap => ({
+    source: 'captions',
+    url: 'https://example.test/composting.en.vtt',
+    coverage: 0.7,
+    referenceWords: 43,
+    missingWords: ['never', 'meat', 'fish', 'dairy', 'cooked'],
+    missingSentence: 'Never add meat, fish, dairy or cooked food, because they attract rats',
+    strong: false,
+    ...over,
+  });
+
+  it('asks about a video whose labelled text leaves out what its captions say', () => {
+    // media-form-checks clears alternativeForText when there is a gap.
+    const r = detectMediaAlternativeMissing(media({ textGap: gap() }));
+    expect(r?.wcag).toEqual(['1.2.3', '1.2.5', '1.2.1']);
+    expect(r?.tier).toBeUndefined();
+    expect(r?.question).toContain('70%');
+    expect(r?.question).toContain('"Never add meat, fish, dairy or cooked food');
+    expect(r?.question).toMatch(/\?$/);
+  });
+
+  it('asks about audio whose transcript in place leaves out what its captions say', () => {
+    const r = detectMediaAlternativeMissing(
+      media({ kind: 'audio', tracks: ['captions'], textGap: gap() }),
+    );
+    expect(r?.wcag).toEqual(['1.2.1']);
+    expect(r?.question).toMatch(/speech and meaningful sounds\?$/);
+  });
+
+  it('reports a strong gap as likely', () => {
+    expect(
+      detectMediaAlternativeMissing(media({ textGap: gap({ coverage: 0.3, strong: true }) }))?.tier,
+    ).toBe('likely');
+  });
+
+  it('stays quiet when the media has its alternative anyway', () => {
+    // A linked transcript (kept by media-form-checks) still meets 1.2.1 for audio.
+    expect(
+      detectMediaAlternativeMissing(media({ kind: 'audio', transcript: true, textGap: gap() })),
+    ).toBeUndefined();
+    expect(
+      detectMediaAlternativeMissing(
+        media({ tracks: ['captions', 'descriptions'], textGap: gap() }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it('names the source and quotes a bounded sentence', () => {
+    const q = textGapQuestion(
+      'video',
+      gap({ source: 'transcript', missingSentence: 'word '.repeat(500) }),
+    );
+    expect(q).toContain('linked transcript');
+    expect(q.length).toBeLessThan(500);
   });
 });
