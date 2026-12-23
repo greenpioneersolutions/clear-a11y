@@ -1,16 +1,16 @@
 # Clear A11Y external benchmark
 
-Generated 2026-12-22T22:41:52.727Z. Test material we did not write: 4 source(s), 710 scored pages (344 passing examples), 445 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
+Generated 2026-12-23T02:59:25.413Z. Test material we did not write: 4 source(s), 710 scored pages (344 passing examples), 445 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
 
 | Source | Pages (passing) | Recall (any tier) | Precision of `violation` | Noise on passing pages | Findings outside the source's scope | Excluded list items |
 |---|---|---|---|---|---|---|
-| [W3C ACT Rules test cases](https://www.w3.org/WAI/standards-guidelines/act/rules/) | 605 (333) | 89.0% (242/272) | 100.0% (193/193) | 11 of 333 pages (12 findings) | 516 | 33 |
+| [W3C ACT Rules test cases](https://www.w3.org/WAI/standards-guidelines/act/rules/) | 605 (333) | 90.1% (245/272) | 100.0% (193/193) | 11 of 333 pages (12 findings) | 515 | 33 |
 | [GDS accessibility tool audit test pages](https://github.com/alphagov/accessibility-tool-audit) | 78 (0) | 92.6% (75/81) | 100.0% (34/34) | n/a (no passing pages) | 25 | 61 |
 | [GOV.UK Design System patterns (input purpose)](https://design-system.service.gov.uk/) | 19 (7) | 100.0% (19/19) | n/a (0/0) | 1 of 7 pages (1 findings) | 6 | 0 |
 | [W3C WAI Before and After Demonstration (BAD)](https://www.w3.org/WAI/demos/bad/) | 8 (4) | 86.3% (63/73) | 100.0% (194/194) | 0 of 4 pages (0 findings) | 56 | 37 |
-| **All external sources** | 710 (344) | 89.7% (399/445) | 100.0% (421/421) | 12 of 344 pages (13 findings) | 603 | 131 |
+| **All external sources** | 710 (344) | 90.3% (402/445) | 100.0% (421/421) | 12 of 344 pages (13 findings) | 602 | 131 |
 
-Findings: 673 counted (violation 421, likely 87, needs-review 165).
+Findings: 677 counted (violation 421, likely 88, needs-review 168).
 
 ## Recall by expected layer
 
@@ -19,7 +19,7 @@ Findings: 673 counted (violation 421, likely 87, needs-review 165).
 | ai | 73.9% | 51/69 |
 | at | 95.1% | 156/164 |
 | keyboard | 100.0% | 39/39 |
-| states | 63.6% | 7/11 |
+| states | 90.9% | 10/11 |
 | static | 82.2% | 74/90 |
 | visual | 100.0% | 56/56 |
 | voice | 100.0% | 16/16 |
@@ -28,10 +28,10 @@ Findings: 673 counted (violation 421, likely 87, needs-review 165).
 
 | Layer | Issues |
 |---|---|
-| at | 120 |
+| at | 121 |
 | keyboard | 35 |
 | runner | 4 |
-| states | 9 |
+| states | 12 |
 | static | 227 |
 | visual | 23 |
 | voice | 1 |
@@ -80,7 +80,7 @@ An issue counts under every success criterion it lists, and as matched under a c
 | 3.2.1 | On Focus | 100.0% (4/4) | – | – | – | 4/4 |
 | 3.2.2 | On Input | 100.0% (5/5) | – | 1/1 | – | 4/4 |
 | 3.2.4 | Consistent Identification | 100.0% (4/4) | – | – | – | 4/4 |
-| 3.3.1 | Error Identification | 42.9% (3/7) | 1/5 | 2/2 | – | – |
+| 3.3.1 | Error Identification | 85.7% (6/7) | 4/5 | 2/2 | – | – |
 | 3.3.2 | Labels or Instructions | 50.0% (5/10) | – | 1/6 | – | 4/4 |
 | 3.3.3 | Error Suggestion | 0.0% (0/1) | – | 0/1 | – | – |
 | 4.1.2 | Name, Role, Value | 100.0% (71/71) | 52/52 | 15/15 | – | 4/4 |
@@ -91,15 +91,15 @@ Each group of pages scored on its own, exactly like the whole run. W3C ACT examp
 
 | Group | Pages (passing) | Recall (any tier) | Precision of `violation` | Precision of `likely` | Precision of `needs-review` | Noise on passing pages |
 |---|---|---|---|---|---|---|
-| Objective: a tool can decide the outcome | 411 (219) | 100.0% (192/192) | 100.0% (192/192) | 100.0% (9/9) | 70.8% (17/24) | 7 of 219 pages (7 findings) |
-| Subjective: the outcome needs human judgment | 194 (114) | 62.5% (50/80) | 100.0% (1/1) | 100.0% (12/12) | 90.2% (46/51) | 4 of 114 pages (5 findings) |
+| Objective: a tool can decide the outcome | 411 (219) | 100.0% (192/192) | 100.0% (192/192) | 100.0% (9/9) | 72.0% (18/25) | 7 of 219 pages (7 findings) |
+| Subjective: the outcome needs human judgment | 194 (114) | 66.3% (53/80) | 100.0% (1/1) | 100.0% (13/13) | 90.6% (48/53) | 4 of 114 pages (5 findings) |
 
 Matches by tier: each matched issue counts once, under the most certain tier among the findings that matched it. A `needs-review` question on the right element counts as a match (on subjective rules it is the answer we expect from a tool); the last column leaves those matches out.
 
 | Group | Matched by `violation` | Matched by `likely` | Matched only by `needs-review` | Recall (any tier) | Recall without `needs-review` |
 |---|---|---|---|---|---|
 | Objective: a tool can decide the outcome | 175 | 8 | 9 | 100.0% (192/192) | 95.3% (183/192) |
-| Subjective: the outcome needs human judgment | 1 | 11 | 38 | 62.5% (50/80) | 15.0% (12/80) |
+| Subjective: the outcome needs human judgment | 1 | 12 | 40 | 66.3% (53/80) | 16.3% (13/80) |
 
 | SC | Title | objective recall | subjective recall |
 |---|---|---|---|
@@ -131,28 +131,30 @@ Matches by tier: each matched issue counts once, under the most certain tier amo
 | 2.5.4 | Motion Actuation | 100.0% (2/2) | – |
 | 3.1.1 | Language of Page | 100.0% (8/8) | 60.0% (3/5) |
 | 3.1.2 | Language of Parts | 100.0% (9/9) | 100.0% (4/4) |
-| 3.3.1 | Error Identification | – | 20.0% (1/5) |
+| 3.3.1 | Error Identification | – | 80.0% (4/5) |
 | 4.1.2 | Name, Role, Value | 100.0% (48/48) | 100.0% (4/4) |
 
 ## Recall by kind
 
-Recall of a criterion split by the `kind` its expected entries are tagged with in `fixtures/expected/`: for 4.1.3 the action that shows the status message, for 1.3.5 what is wrong with the autocomplete token. An issue counts under its primary criterion only, as matched when a matching finding cites that criterion. Entries of the criterion with no kind count as "other". Reported, not gated.
+Recall of a criterion split by the `kind` its expected entries are tagged with in `fixtures/expected/`: for 4.1.3 the action that shows the status message, for 1.3.5 what is wrong with the autocomplete token, for 4.1.2 whether the name, role, state or value is wrong. An issue counts under its primary criterion only, as matched when a matching finding cites that criterion. Entries of the criterion with no kind count as "other". Reported, not gated.
 
 | SC | Title | Kind | Recall | Matched / expected |
 |---|---|---|---|---|
 | 1.3.5 | Identify Input Purpose | Missing token (`missing`) | 100.0% | 12/12 |
 | 1.3.5 | Identify Input Purpose | Valid token, wrong purpose (`wrong`) | 100.0% | 7/7 |
 | 1.3.5 | Identify Input Purpose | Invalid token (`invalid`) | 100.0% | 10/10 |
+| 4.1.2 | Name, Role, Value | Name or description missing or wrong (`name`) | 100.0% | 50/50 |
+| 4.1.2 | Name, Role, Value | Role missing, wrong or hidden (`role`) | 100.0% | 11/11 |
 
 ## Reporting-only metrics (all sources)
 
 | Metric | Value |
 |---|---|
-| Precision of `likely` (reporting only) | 94.3% (82/87) |
-| Precision of `needs-review` (reporting only) | 92.1% (152/165) |
-| Review questions per page | mean 0.57, max 16 (`w3c-bad/WAI/demos/bad/before/home.html`); 404 on 238 of 710 pages |
+| Precision of `likely` (reporting only) | 94.3% (83/88) |
+| Precision of `needs-review` (reporting only) | 92.3% (155/168) |
+| Review questions per page | mean 0.57, max 16 (`w3c-bad/WAI/demos/bad/before/home.html`); 407 on 241 of 710 pages |
 | Instance recall | 100.0% (19/19); 426 page-level issues left out |
-| Recall by issue type | 89.5% (392/438) |
+| Recall by issue type | 90.2% (395/438) |
 
 ## Precision by tier
 
@@ -161,8 +163,8 @@ Precision of a tier = findings of that tier that match an expected issue ÷ all 
 | Tier | Precision | Matched / findings | Unmatched on barrier pages | On correct-pattern pages |
 |---|---|---|---|---|
 | violation | 100.0% | 421/421 | 0 | 0 |
-| likely | 94.3% | 82/87 | 4 | 1 |
-| needs-review | 92.1% | 152/165 | 1 | 12 |
+| likely | 94.3% | 83/88 | 4 | 1 |
+| needs-review | 92.3% | 155/168 | 1 | 12 |
 
 ### Precision by WCAG success criterion
 
@@ -180,7 +182,7 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 | 1.3.2 | Meaningful Sequence | – | – | 100.0% (5/5) |
 | 1.3.3 | Sensory Characteristics | – | – | 100.0% (1/1) |
 | 1.3.4 | Orientation | – | 100.0% (4/4) | – |
-| 1.3.5 | Identify Input Purpose | 100.0% (10/10) | 79.2% (19/24) | – |
+| 1.3.5 | Identify Input Purpose | 100.0% (10/10) | 79.2% (19/24) | 100.0% (1/1) |
 | 1.4.1 | Use of Color | – | 100.0% (2/2) | 100.0% (9/9) |
 | 1.4.2 | Audio Control | – | 100.0% (2/2) | 100.0% (2/2) |
 | 1.4.3 | Contrast (Minimum) | 100.0% (25/25) | – | 87.5% (7/8) |
@@ -210,7 +212,7 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 | 3.2.1 | On Focus | 100.0% (22/22) | – | – |
 | 3.2.2 | On Input | – | 100.0% (5/5) | – |
 | 3.2.4 | Consistent Identification | – | – | 100.0% (4/4) |
-| 3.3.1 | Error Identification | – | 100.0% (2/2) | 100.0% (2/2) |
+| 3.3.1 | Error Identification | – | 100.0% (3/3) | 100.0% (4/4) |
 | 3.3.2 | Labels or Instructions | – | 100.0% (8/8) | – |
 | 4.1.2 | Name, Role, Value | 100.0% (100/100) | 100.0% (11/11) | 100.0% (5/5) |
 
@@ -235,13 +237,13 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 | 4 | 1.3.3 | Sensory Characteristics | 5/5 | act-rules 4, alphagov 1 | act-rules: Content has alternative for visual reference: Failed Example 3<br>act-rules: Content has alternative for visual reference: Failed Example 2<br>act-rules: Content has alternative for visual reference: Failed Example 4 |
 | 5 | 2.4.2 | Page Titled | 5/16 | act-rules 1, w3c-bad 4 | act-rules: HTML page title is descriptive: Failed Example 1<br>w3c-bad: 2.4.2 Page Titled: fail<br>w3c-bad: 2.4.2 Page Titled: fail |
 | 6 | 3.3.2 | Labels or Instructions | 5/10 | alphagov 5 | alphagov: Forms: Empty label found<br>alphagov: Forms: Field hint not associated with input<br>alphagov: Forms: Form element has no label |
-| 7 | 3.3.1 | Error Identification | 4/7 | act-rules 4 | act-rules: Error message describes invalid form field value: Failed Example 2<br>act-rules: Error message describes invalid form field value: Failed Example 5<br>act-rules: Error message describes invalid form field value: Failed Example 4 |
-| 8 | 1.2.1 | Audio-only and Video-only (Prerecorded) | 3/8 | act-rules 3 | act-rules: Video element visual-only content has accessible alternative: Failed Example 1<br>act-rules: Video element visual-only content has accessible alternative: Failed Example 4<br>act-rules: Audio element content has text alternative: Failed Example 1 |
-| 9 | 1.2.3 | Audio Description or Media Alternative (Prerecorded) | 3/5 | act-rules 3 | act-rules: Video element visual content has accessible alternative: Failed Example 2<br>act-rules: Video element visual content has accessible alternative: Failed Example 3<br>act-rules: Video element visual content has accessible alternative: Failed Example 4 |
-| 10 | 2.4.4 | Link Purpose (In Context) | 3/34 | act-rules 3 | act-rules: Link in context is descriptive: Failed Example 5<br>act-rules: Link in context is descriptive: Failed Example 6<br>act-rules: Link in context is descriptive: Failed Example 4 |
-| 11 | 1.4.1 | Use of Color | 2/8 | w3c-bad 2 | w3c-bad: 1.4.1 Use of Color: fail<br>w3c-bad: 1.4.1 Use of Color: Failure F73 - Failure of Success Criterion 1.4.1 due to creating links that are not visually evident without... |
-| 12 | 3.1.1 | Language of Page | 2/21 | act-rules 2 | act-rules: HTML page language subtag matches default language: Failed Example 5<br>act-rules: HTML page language subtag matches default language: Failed Example 4 |
-| 13 | 1.2.5 | Audio Description (Prerecorded) | 1/4 | act-rules 1 | act-rules: Video element visual content has strict accessible alternative: Failed Example 3 |
+| 7 | 1.2.1 | Audio-only and Video-only (Prerecorded) | 3/8 | act-rules 3 | act-rules: Video element visual-only content has accessible alternative: Failed Example 1<br>act-rules: Video element visual-only content has accessible alternative: Failed Example 4<br>act-rules: Audio element content has text alternative: Failed Example 1 |
+| 8 | 1.2.3 | Audio Description or Media Alternative (Prerecorded) | 3/5 | act-rules 3 | act-rules: Video element visual content has accessible alternative: Failed Example 2<br>act-rules: Video element visual content has accessible alternative: Failed Example 3<br>act-rules: Video element visual content has accessible alternative: Failed Example 4 |
+| 9 | 2.4.4 | Link Purpose (In Context) | 3/34 | act-rules 3 | act-rules: Link in context is descriptive: Failed Example 5<br>act-rules: Link in context is descriptive: Failed Example 6<br>act-rules: Link in context is descriptive: Failed Example 4 |
+| 10 | 1.4.1 | Use of Color | 2/8 | w3c-bad 2 | w3c-bad: 1.4.1 Use of Color: fail<br>w3c-bad: 1.4.1 Use of Color: Failure F73 - Failure of Success Criterion 1.4.1 due to creating links that are not visually evident without... |
+| 11 | 3.1.1 | Language of Page | 2/21 | act-rules 2 | act-rules: HTML page language subtag matches default language: Failed Example 5<br>act-rules: HTML page language subtag matches default language: Failed Example 4 |
+| 12 | 1.2.5 | Audio Description (Prerecorded) | 1/4 | act-rules 1 | act-rules: Video element visual content has strict accessible alternative: Failed Example 3 |
+| 13 | 3.3.1 | Error Identification | 1/7 | act-rules 1 | act-rules: Error message describes invalid form field value: Failed Example 3 |
 | 14 | 3.3.3 | Error Suggestion | 1/1 | alphagov 1 | alphagov: Forms: Error messages - no suggestion for corrections given, e.g. required format |
 
 ## Results by page
@@ -300,9 +302,9 @@ Pages with expected issues. "Not cited" lists criteria of a found issue that no 
 | `act-rules/WAI/content-assets/wcag-act-rules/testcases/307n5z/ad7e2441b992318debdeec5a07f92b0241f80a14.html` | 1/1 | static/nested-interactive | – | – |
 | `act-rules/WAI/content-assets/wcag-act-rules/testcases/307n5z/b9f6f775efc8d7cdc38782087ccc6abaa88babb6.html` | 1/1 | static/nested-interactive | – | – |
 | `act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/3bb6b76d2dd823e02cace7c6be2a7ebe535d1d97.html` | 1/1 | states/error-names-no-field | – | – |
-| `act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/a51e05dc7b64d927ff25bc493bb0aa069c963d29.html` | 0/1 | – | 3.3.1 | – |
-| `act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/d7863608ff2aab99c43663cb3701c65c28b75c23.html` | 0/1 | – | 3.3.1 | – |
-| `act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/ddcd6a3065a711139251df4ab4777ae096856c58.html` | 0/1 | – | 3.3.1 | – |
+| `act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/a51e05dc7b64d927ff25bc493bb0aa069c963d29.html` | 1/1 | states/error-names-no-field | – | – |
+| `act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/d7863608ff2aab99c43663cb3701c65c28b75c23.html` | 1/1 | states/error-names-no-field | – | – |
+| `act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/ddcd6a3065a711139251df4ab4777ae096856c58.html` | 1/1 | states/error-message-hidden | – | – |
 | `act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/e76345ab4164567a24c0dc9dece56cee1794dc0c.html` | 0/1 | – | 3.3.1 | – |
 | `act-rules/WAI/content-assets/wcag-act-rules/testcases/4b1c6c/486f868f7a1f41507a2bc214eb94087a8e906b4c.html` | 1/1 | static/frame-same-name-different-content, static/frame-title | – | – |
 | `act-rules/WAI/content-assets/wcag-act-rules/testcases/4b1c6c/4d33680e81b31e47fc46d3b6543cc050e369525b.html` | 1/1 | static/frame-same-name-different-content | – | – |
@@ -333,7 +335,7 @@ Pages with expected issues. "Not cited" lists criteria of a found issue that no 
 | `act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/2ed049a75aaa549c0ba477c5048f7f2bb34cb160.html` | 1/1 | static/autocomplete-valid | – | – |
 | `act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/3d79434f382323a20bc7dda8cd01e8d084a3c3bf.html` | 1/1 | static/autocomplete-valid | – | – |
 | `act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/512d17179ce05f1d10bccf46b7e294864bfa308d.html` | 1/1 | static/autocomplete-valid | – | – |
-| `act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/55ce632e85a0243abf196c59242b2af699e5c0d4.html` | 1/1 | static/autocomplete-valid | – | – |
+| `act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/55ce632e85a0243abf196c59242b2af699e5c0d4.html` | 1/1 | at/autocomplete-wrong-purpose, static/autocomplete-valid | – | – |
 | `act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/7f282d49777b1261a3907ca35c6549b2210b18df.html` | 1/1 | static/autocomplete-valid | – | – |
 | `act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/81de203102fe8bf98e7f95aa9959374c1f6a3d3b.html` | 1/1 | static/autocomplete-valid | – | – |
 | `act-rules/WAI/content-assets/wcag-act-rules/testcases/73f2c2/92214e0008b9b2e7bd98d991d27c09bb33d4c92c.html` | 1/1 | static/autocomplete-valid | – | – |
@@ -619,16 +621,15 @@ Pages with expected issues. "Not cited" lists criteria of a found issue that no 
 
 ## Gaps (ADR 0026)
 
-16 of 717 page views (2.2%) had a gap; 16 page views in 16 of 710 scans would make a run partial.
+5 of 717 page views (0.7%) had a gap; 5 page views in 5 of 710 scans would make a run partial.
 
-Page views that would make a run partial, by reason: cap 8, incomplete 8; by engine: engine-keyboard 9, engine-visual 8. A page view with gaps of two reasons or engines counts under each.
+Page views that would make a run partial, by reason: cap 5; by engine: engine-visual 4, engine-keyboard 1. A page view with gaps of two reasons or engines counts under each.
 
-8 of the 16 left only named rules unchecked (every other check finished); 8 left a whole engine's checks unchecked.
+5 of the 5 left only named rules unchecked (every other check finished); 0 left a whole engine's checks unchecked.
 
 Too little text: 106 page views had too little text for a rule to judge (by rule: at/page-language-mismatch 106). Not counted as gaps: they don't make a run partial.
 
 | Engine | Reason | Rule | Page views | Examples |
 |---|---|---|---|---|
-| engine-keyboard | incomplete | (engine-wide) | 8 | `act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/0ec0e93e7f8ffca39e1eb58a4a8503f1bd4cb145.html`, `act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/62fd24e73ea55f55ad45de392128a816a6f03526.html`, `act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/7dcc4ae00712889d448ecbcba200e032dca59bf0.html` +5 more |
-| engine-visual | cap | visual/hover-focus-text-contrast | 8 | `w3c-bad/WAI/demos/bad/after/home.html`, `w3c-bad/WAI/demos/bad/after/news.html`, `w3c-bad/WAI/demos/bad/after/survey.html` +5 more |
+| engine-visual | cap | visual/hover-focus-text-contrast | 4 | `w3c-bad/WAI/demos/bad/after/home.html`, `w3c-bad/WAI/demos/bad/after/news.html`, `w3c-bad/WAI/demos/bad/after/survey.html` +1 more |
 | engine-keyboard | cap | keyboard/focus-removed | 1 | `w3c-bad/WAI/demos/bad/before/home.html` |
