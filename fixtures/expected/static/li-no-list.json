@@ -1,0 +1,15 @@
+{
+  "page": "static/li-no-list.html",
+  "title": "Returns: list items with no list around them",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/li-no-list#1",
+      "wcag": ["1.3.1"],
+      "selector": "#step-pack | #step-label | #step-post",
+      "layer": "static",
+      "description": "The returns steps are li elements in a plain div with no ol or ul around them, so screen readers don't announce them as a list or count them.",
+      "ruleId": "static/listitem"
+    }
+  ]
+}

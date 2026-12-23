@@ -1,0 +1,15 @@
+{
+  "page": "static/role-img-no-name.html",
+  "title": "Weather: a role=img icon without a name",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/role-img-no-name#1",
+      "wcag": ["1.1.1"],
+      "selector": "#forecast-icon",
+      "layer": "static",
+      "description": "The forecast's weather icon is a span with role=img drawn with CSS and has no aria-label, aria-labelledby or title, so screen readers announce an image with no name.",
+      "ruleId": "static/role-img-alt"
+    }
+  ]
+}

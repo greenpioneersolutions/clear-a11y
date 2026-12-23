@@ -1,0 +1,6 @@
+{
+  "page": "static/role-img-alt-ok.html",
+  "title": "Correct pattern: a role=img icon with a name",
+  "correctPattern": true,
+  "issues": []
+}

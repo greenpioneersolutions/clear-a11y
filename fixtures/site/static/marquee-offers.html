@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Outdoor shop: offers scrolling in a marquee element</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .offers-box { box-sizing: border-box; padding: 8px 16px; border: 1px solid #595959; }
+      .offers-box h2 { margin: 0; font-size: 1.125rem; }
+      marquee { display: block; max-width: 100%; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Outdoor gear</h1>
+      <!-- Seeded barrier (WCAG 2.2.2): the week's offers scroll across the page in a <marquee>
+           element. It starts on page load, never stops, sits next to the rest of the page and has no
+           pause, stop or hide control. axe-core's marquee rule reports the element. -->
+      <!-- WCAG: 2.2.2. Expected findings live in fixtures/expected/static/marquee-offers.json -->
+      <section class="offers-box" id="offers-box" aria-labelledby="offers-heading">
+        <h2 id="offers-heading">This week's offers</h2>
+        <marquee id="offers">Free delivery on orders over 50 euros. New trail shoes are in stock. Bike repairs while you wait.</marquee>
+      </section>
+      <h2>Popular categories</h2>
+      <ul>
+        <li>Jackets</li>
+        <li>Shoes</li>
+        <li>Backpacks</li>
+      </ul>
+    </main>
+  </body>
+</html>

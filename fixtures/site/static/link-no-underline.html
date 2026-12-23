@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Library: a link in text told apart by color alone</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* The theme removes the underline from every link in the article. */
+      .article a { color: #1f5f9e; text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Library membership</h1>
+      <!-- Seeded barrier (WCAG 1.4.1, F73): the link in the paragraph has no underline or other cue,
+           and its blue is only 2.6:1 against the body text, so only its color sets it apart.
+           axe-core's link-in-text-block and visual/link-color-only both report it; the runner merges
+           the two findings into one (ADR 0005). -->
+      <!-- WCAG: 1.4.1. Expected findings live in fixtures/expected/static/link-no-underline.json -->
+      <p class="article">
+        The reading room is closed on public holidays. Members can still
+        <a id="renew-link" href="#renew">renew books online</a> at any time of day.
+      </p>
+      <h2 id="renew">Renewals</h2>
+      <p>Books can be renewed up to three times.</p>
+    </main>
+  </body>
+</html>

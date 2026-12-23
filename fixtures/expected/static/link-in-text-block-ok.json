@@ -1,0 +1,6 @@
+{
+  "page": "static/link-in-text-block-ok.html",
+  "title": "Correct pattern: underlined links in text",
+  "correctPattern": true,
+  "issues": []
+}

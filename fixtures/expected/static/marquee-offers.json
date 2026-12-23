@@ -1,0 +1,15 @@
+{
+  "page": "static/marquee-offers.html",
+  "title": "Outdoor shop: offers scrolling in a marquee element",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/marquee-offers#1",
+      "wcag": ["2.2.2"],
+      "selector": "#offers | #offers-box",
+      "layer": "static",
+      "description": "The week's offers scroll in a marquee element that starts on page load, never stops, sits next to the rest of the page and has no pause, stop or hide control.",
+      "ruleId": "static/marquee"
+    }
+  ]
+}

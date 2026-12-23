@@ -16,7 +16,7 @@ The usual causes are a wrapper `<div>` around each item (from a layout grid, an 
 
 Children hidden from screen readers (`display: none`, the `hidden` attribute or `aria-hidden="true"`) are ignored. A direct child with `role="listitem"` is accepted, an `<li>` whose `role` was changed to something else is reported, and a `<ul>` or `<ol>` with a `role` attribute of its own isn't checked by this rule.
 
-The opposite mistake, an `<li>` with no `<ul>` or `<ol>` around it, is axe's `listitem` rule. axe can't see lists that aren't marked up as lists at all, such as lines that start with "•" or "1." in a paragraph; a person needs to spot those.
+The opposite mistake, an `<li>` with no `<ul>` or `<ol>` around it, is axe's [`listitem`](listitem.md) rule. axe can't see lists that aren't marked up as lists at all, such as lines that start with "•" or "1." in a paragraph; a person needs to spot those.
 
 ## Who it affects
 

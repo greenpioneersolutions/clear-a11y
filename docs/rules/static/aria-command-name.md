@@ -19,7 +19,7 @@ An element given `role="button"`, `role="link"` or `role="menuitem"` that has no
 
 The usual cause is an icon-only control: a heart, a share icon or a close cross drawn with an SVG marked `aria-hidden="true"`, an icon font, or a CSS background image, with no label added.
 
-Native elements are left to their own rules: a `<button>` (even with `role="button"`) to [`button-name`](button-name.md), an `<a href>` to [`link-name`](link-name.md), and an `<input type="button">` to `input-button-name`. Elements hidden from screen readers aren't checked.
+Native elements are left to their own rules: a `<button>` (even with `role="button"`) to [`button-name`](button-name.md), an `<a href>` to [`link-name`](link-name.md), and an `<input type="button">` to [`input-button-name`](input-button-name.md). Elements hidden from screen readers aren't checked.
 
 axe only checks that a name is there. Whether the name says what the control does is for a person to judge. Clear A11Y's [`widgets/custom-control-keyboard`](../widgets/custom-control-keyboard.md) checks that the same controls work with Enter and Space.
 
