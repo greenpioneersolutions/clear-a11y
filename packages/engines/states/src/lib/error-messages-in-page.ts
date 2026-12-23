@@ -219,6 +219,7 @@ export function readErrorFields(args: {
  * elements with text that carry `role="alert"`, `aria-live`, or an id or class with "error",
  * "invalid", "validation" or "problem"; boxes that hold a field, or sit in one field's own area,
  * are skipped (those are the field's own message). Only the outermost of nested boxes is kept.
+ * Forms with a single field count too.
  */
 export function collectRenderedErrorForms(args: {
   maxForms: number;
@@ -260,7 +261,9 @@ export function collectRenderedErrorForms(args: {
         !(e as HTMLInputElement).disabled &&
         visible(e),
     );
-    if (controls.length < 2) continue;
+    // One field is enough: a message such as "Invalid value for age." can name it and still not
+    // say what is wrong. The "names no field" check itself needs two questions.
+    if (controls.length === 0) continue;
     const ownArea = (b: Element) =>
       controls.some((c) => {
         let a: Element = c;

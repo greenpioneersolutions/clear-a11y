@@ -156,6 +156,36 @@ describe('engine-states (integration)', () => {
     }
   });
 
+  it('asks about a message with no cause and a name two fields share, and finds a hidden message (ACT 36b590)', async () => {
+    const findings = await run('states/error-message-unclear.html');
+    const noCause = expectFinding(findings, {
+      ruleId: 'states/error-names-no-field',
+      selector: '#join-error',
+    });
+    expect(noCause.tier).toBe('needs-review');
+    expect(noCause.evidence.data?.['kind']).toBe('no-cause');
+    expect(noCause.question?.endsWith('?')).toBe(true);
+    const shared = expectFinding(findings, {
+      ruleId: 'states/error-names-no-field',
+      selector: '#delivery-errors',
+    });
+    expect(shared.evidence.data?.['kind']).toBe('ambiguous');
+    expect(shared.evidence.data?.['about']).toEqual(['#ship-name', '#bill-name']);
+    const hidden = expectFinding(findings, {
+      ruleId: 'states/error-message-hidden',
+      selector: '#member-error',
+    });
+    expect(hidden.tier).toBe('likely');
+    expect(hidden.page.state).toBe('default');
+    expect(hidden.evidence.data?.['errorText']).toContain('Membership number is invalid');
+  });
+
+  it('leaves specific messages, named fieldsets and messages in the tree alone (ACT 36b590)', async () => {
+    const findings = await run('states/error-message-unclear-ok.html');
+    expectNoFinding(findings, { ruleId: 'states/error-names-no-field' });
+    expectNoFinding(findings, { ruleId: 'states/error-message-hidden' });
+  });
+
   it('finds errors marked only in orange (#200)', async () => {
     const findings = await run('states/error-color-only-amber.html');
     for (const selector of ['#swim-name', '#swim-phone']) {
