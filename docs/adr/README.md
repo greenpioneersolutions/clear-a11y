@@ -57,3 +57,5 @@ Small decisions made along the way go in [`docs/decisions/`](../decisions/), one
 | [0032](0032-page-facts.md)                      | Page facts in the scan result                                           | Proposed |
 | [0033](0033-website-demo-target.md)             | The website's marketing pages are a demo target with known issues       | Accepted |
 | [0034](0034-settling-rules.md)                  | A rule that measures a criterion's exceptions settles its overlap group | Accepted |
+| [0035](0035-recorded-flow-format.md)            | Recorded flows: our own versioned JSON format                           | Proposed |
+| [0036](0036-flow-credentials.md)                | Credentials in recorded flows                                           | Proposed |
