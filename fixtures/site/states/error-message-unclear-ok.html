@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sports club forms: error messages that say which field is wrong and what to do</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0; padding: 16px; }
+      main { max-width: 36rem; }
+      form { margin-bottom: 32px; }
+      fieldset { border: 2px solid #5e5c64; padding: 8px 12px; margin: 0 0 16px; max-width: 100%; min-width: 0; }
+      legend { font-weight: 700; padding: 0 4px; }
+      .field { display: flex; flex-direction: column; max-width: 100%; margin-bottom: 12px; }
+      input { border: 2px solid #5e5c64; padding: 4px; font: inherit; max-width: 100%; width: 16rem; }
+      .summary { border: 2px solid #1a1a1a; padding: 8px 12px; margin-bottom: 16px; max-width: 100%; }
+      .summary h3 { margin: 0 0 4px; font-size: 1.1rem; }
+      .summary p, .summary ul { margin: 0; }
+      .summary a { color: #1a5fb4; }
+      .error-message { font-weight: 700; margin: 4px 0; }
+      button { font: inherit; padding: 6px 12px; border: 2px solid #1a1a1a; background: #ffffff; color: #1a1a1a; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Join the sports club</h1>
+      <p>The club's server sent each form back with an error message.</p>
+
+      <h2>Your age</h2>
+      <!-- Correct pattern 1: the message names the field and says what the form accepts. It is
+           linked to the field, which is marked aria-invalid. ACT rule 36b590, Passed Example 1. -->
+      <form id="join" action="#" novalidate>
+        <div class="summary" id="join-error" role="alert">
+          <p>Enter an age of 1 or more.</p>
+        </div>
+        <div class="field">
+          <label for="join-age">Age (years)</label>
+          <input
+            id="join-age"
+            type="number"
+            value="0"
+            aria-invalid="true"
+            aria-describedby="join-error"
+          />
+        </div>
+        <button type="submit">Join the club</button>
+      </form>
+
+      <h2>Kit delivery</h2>
+      <!-- Correct pattern 2: two fields are labelled Name, each in a named fieldset. The summary
+           says which one is wrong ("the shipping name") and links to it, and the field has its own
+           linked message and aria-invalid. -->
+      <div class="summary" role="alert">
+        <h3>There is a problem</h3>
+        <ul>
+          <li><a href="#ship-name">Enter the name to ship the kit to</a></li>
+        </ul>
+      </div>
+      <form id="delivery" action="#" novalidate>
+        <fieldset>
+          <legend>Shipping</legend>
+          <div class="field">
+            <label for="ship-name">Name</label>
+            <p class="error-message" id="ship-name-msg">Enter the name to ship the kit to</p>
+            <input
+              id="ship-name"
+              type="text"
+              autocomplete="shipping name"
+              aria-invalid="true"
+              aria-describedby="ship-name-msg"
+            />
+          </div>
+          <div class="field">
+            <label for="ship-postcode">Postcode</label>
+            <input id="ship-postcode" type="text" autocomplete="shipping postal-code" value="AB1 2CD" />
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Billing</legend>
+          <div class="field">
+            <label for="bill-name">Name</label>
+            <input id="bill-name" type="text" autocomplete="billing name" value="Sam Lee" />
+          </div>
+          <div class="field">
+            <label for="bill-postcode">Postcode</label>
+            <input id="bill-postcode" type="text" autocomplete="billing postal-code" value="AB1 2CD" />
+          </div>
+        </fieldset>
+        <button type="submit">Save delivery details</button>
+      </form>
+    </main>
+    <script>
+      // The answers are checked on the server: submitting here keeps the page as it is.
+      for (const form of document.forms) {
+        form.addEventListener('submit', (event) => event.preventDefault());
+      }
+    </script>
+  </body>
+</html>

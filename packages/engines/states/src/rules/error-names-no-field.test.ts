@@ -1,12 +1,18 @@
 import {
+  ambiguousFields,
   describeErrorNamesNoField,
+  describeUnclearErrorMessage,
   detectErrorNamesNoField,
+  detectUnclearErrorMessage,
   errorNamesNoFieldRule,
   fieldList,
   isErrorBox,
+  labelCore,
+  mentionedFields,
   namedFields,
   nearbyErrorText,
   readsAsError,
+  statesCause,
   type FieldMarks,
 } from './error-names-no-field.js';
 
@@ -249,6 +255,226 @@ describe('states/error-names-no-field', () => {
       expect(describeErrorNamesNoField('Fix the errors', actFields, 'submitted').message).toMatch(
         /^After the form is submitted/,
       );
+    });
+  });
+
+  // ACT 36b590 Failed Example 5: Name and Address under "Shipping", and again under "Billing".
+  const shipBill = [
+    field('#shippingName', ['Name', 'Shipping']),
+    field('#shippingAddress', ['Address', 'Shipping']),
+    field('#billingName', ['Name', 'Billing']),
+    field('#billingAddress', ['Address', 'Billing']),
+  ];
+  const fe5 = 'All required fields must be filled. Please fill Name. Please fill Address';
+
+  describe('labelCore', () => {
+    it.each([
+      ['Age (years)', 'age'],
+      ['Email address *', 'email address'],
+      ['Postcode:', 'postcode'],
+      ['Name [required]', 'name'],
+      ['  Full   name ', 'full name'],
+    ])('%j has the core %j', (label, core) => {
+      expect(labelCore(label)).toBe(core);
+    });
+  });
+
+  describe('statesCause', () => {
+    it.each([
+      'Age must be at least 1.',
+      'Enter your postcode',
+      'Name and color cannot be empty.',
+      'Use 8 characters or more',
+      'Enter a date like 27 3 2007',
+      'The end date is before the start date',
+    ])('%j says what is wrong', (t) => {
+      expect(statesCause(t, [age])).toBe(true);
+    });
+
+    it.each(['Invalid value for age.', 'Email address is invalid', 'Wrong postcode'])(
+      '%j says nothing about what is wrong',
+      (t) => {
+        expect(
+          statesCause(t, [age, field('#e', ['Email address']), field('#p', ['Postcode'])]),
+        ).toBe(false);
+      },
+    );
+
+    it("does not count a word of the form's own labels", () => {
+      expect(statesCause('Invalid start date', [field('#s', ['Start date'])])).toBe(false);
+      expect(statesCause('Invalid start date', [field('#s', ['Date'])])).toBe(true);
+    });
+
+    it('handles a long adversarial string', () => {
+      const long = `${"'".repeat(50_000)}${' a'.repeat(50_000)}`;
+      expect(statesCause(long, [age])).toBe(false);
+      // The core is read from the first 300 characters only: all apostrophes here.
+      expect(labelCore(long)).toBe('');
+    });
+  });
+
+  describe('mentionedFields', () => {
+    it('finds a short label by its whole core (ACT 36b590 Failed Example 2)', () => {
+      expect(mentionedFields('Invalid value for age.', [age])).toEqual([age]);
+      expect(namedFields('Invalid value for age.', [age])).toEqual([]);
+    });
+
+    it('matches the core as whole words only', () => {
+      expect(mentionedFields('Invalid page number', [age])).toEqual([]);
+    });
+
+    it('leaves out radio buttons and checkboxes matched only by their answer', () => {
+      const yes = field('#yes', ['Yes'], { group: 'radio:agree' });
+      expect(mentionedFields('Answer yes or no is invalid', [yes])).toEqual([]);
+    });
+  });
+
+  describe('ambiguousFields', () => {
+    it('reports a label two fieldsets share (ACT 36b590 Failed Example 5)', () => {
+      expect(ambiguousFields(fe5, shipBill).map((f) => f.selector)).toEqual([
+        '#shippingName',
+        '#billingName',
+      ]);
+    });
+
+    it('stays quiet when a legend word picks one out', () => {
+      expect(ambiguousFields('Please fill the billing name', shipBill)).toEqual([]);
+    });
+
+    it('stays quiet when one of them is marked or linked', () => {
+      const marked = shipBill.map((f) =>
+        f.selector === '#billingName' ? { ...f, ariaInvalid: true } : f,
+      );
+      expect(ambiguousFields('Please fill Name', marked)).toEqual([]);
+      const linked = shipBill.map((f) =>
+        f.selector === '#billingName' ? { ...f, linkedFromMessage: true } : f,
+      );
+      expect(ambiguousFields('Please fill Name', linked)).toEqual([]);
+    });
+
+    it('stays quiet when the label is not shared', () => {
+      expect(ambiguousFields('Please fill Name', actFields)).toEqual([]);
+    });
+
+    it('leaves out radio buttons that share an answer label', () => {
+      expect(
+        ambiguousFields('Please answer Yes or No', [
+          field('#a-yes', ['Yes', 'Do you drive?'], { group: 'radio:a' }),
+          field('#b-yes', ['Yes', 'Do you cycle?'], { group: 'radio:b' }),
+        ]),
+      ).toEqual([]);
+    });
+  });
+
+  describe('detectUnclearErrorMessage', () => {
+    it('reports a message with no field first, as before (ACT 36b590 Failed Example 1)', () => {
+      expect(
+        detectUnclearErrorMessage({
+          messages: ['Please fill the field correctly.'],
+          fields: actFields,
+        }),
+      ).toMatchObject({ index: 0, kind: 'no-field' });
+    });
+
+    it('reports a field named without a cause (ACT 36b590 Failed Example 2)', () => {
+      expect(
+        detectUnclearErrorMessage({ messages: ['Invalid value for age.'], fields: [age] }),
+      ).toEqual({ index: 0, kind: 'no-cause', fields: [age] });
+    });
+
+    it('reports a label shared by two fieldsets (ACT 36b590 Failed Example 5)', () => {
+      expect(detectUnclearErrorMessage({ messages: [fe5], fields: shipBill })).toMatchObject({
+        index: 0,
+        kind: 'ambiguous',
+      });
+    });
+
+    it('stays quiet on ACT 36b590 Passed Example 1 (a cause is given)', () => {
+      expect(
+        detectUnclearErrorMessage({
+          messages: ['Invalid value for age. Age must be at least 1.'],
+          fields: [age],
+        }),
+      ).toBeUndefined();
+    });
+
+    it('stays quiet on ACT 36b590 Passed Example 2', () => {
+      expect(
+        detectUnclearErrorMessage({
+          messages: ['Name and color cannot be empty. Please complete all required fields.'],
+          fields: [
+            field('#name', ['Name (required)', 'Shipping']),
+            field('#address', ['Address', 'Shipping']),
+            field('#blue', ['Blue', 'Pick a color (required)'], { group: 'radio:color' }),
+            field('#yellow', ['Yellow', 'Pick a color (required)'], { group: 'radio:color' }),
+          ],
+        }),
+      ).toBeUndefined();
+    });
+
+    it('stays quiet on an error summary that names each field and says what to do', () => {
+      expect(
+        detectUnclearErrorMessage({
+          messages: [
+            'There is a problem Enter a vehicle registration like AB12 CDE Enter a postcode',
+          ],
+          fields: [
+            field('#reg', ['Vehicle registration'], { ariaInvalid: true }),
+            field('#email', ['Email address']),
+            field('#postcode', ['Postcode'], { ariaInvalid: true }),
+          ],
+        }),
+      ).toBeUndefined();
+    });
+
+    it('lets another message about the same field give the cause', () => {
+      expect(
+        detectUnclearErrorMessage({
+          messages: ['Invalid value for age.', 'Age must be at least 1.'],
+          fields: [age],
+        }),
+      ).toBeUndefined();
+    });
+
+    it('stays quiet on a message that points at no field', () => {
+      expect(
+        detectUnclearErrorMessage({ messages: ['Something went wrong.'], fields: [age] }),
+      ).toBeUndefined();
+    });
+
+    it('checks only the no-field case when nameAndCause is off (after a submit)', () => {
+      expect(
+        detectUnclearErrorMessage(
+          { messages: ['Invalid value for age.'], fields: [age] },
+          { nameAndCause: false },
+        ),
+      ).toBeUndefined();
+      expect(
+        detectUnclearErrorMessage({ messages: [fe5], fields: shipBill }, { nameAndCause: false }),
+      ).toBeUndefined();
+    });
+  });
+
+  describe('describeUnclearErrorMessage', () => {
+    it('names the shared label and the legends, and ends with a question', () => {
+      const d = describeUnclearErrorMessage(
+        fe5,
+        { kind: 'ambiguous', fields: [shipBill[0]!, shipBill[2]!] },
+        'rendered',
+      );
+      expect(d.message).toContain('2 fields have that label, under "Shipping" and "Billing"');
+      expect(d.question.endsWith('?')).toBe(true);
+    });
+
+    it('names the field and asks for the cause', () => {
+      const d = describeUnclearErrorMessage(
+        'Invalid value for age.',
+        { kind: 'no-cause', fields: [age] },
+        'rendered',
+      );
+      expect(d.message).toContain('"Age (years)"');
+      expect(d.question).toContain('"Invalid value for age."');
+      expect(d.question.endsWith('?')).toBe(true);
     });
   });
 });
