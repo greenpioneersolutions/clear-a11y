@@ -143,7 +143,16 @@
     "Image that conveys information has an empty alt attribute": { "wcag": ["1.1.1"] },
     "Image that conveys information has inappropriate alt text": { "wcag": ["1.1.1"] },
     "Image alt attribute contains image file name": { "wcag": ["1.1.1"] },
-    "Image with partial text alternative": { "wcag": ["1.1.1"] }
+    "Image with partial text alternative": {
+      "wcag": ["1.1.1"],
+      "unlisted": [
+        {
+          "wcag": ["1.4.10"],
+          "selector": "body > main > img",
+          "checked": "By hand (#400): sale.jpg is 436 x 132 px and tests.css gives img no width rule, so at 320 CSS px wide the image runs past the viewport and the page scrolls sideways. It is a sale banner of text (25% off, four departments, one line of small print), not a map or diagram. Understanding 1.4.10 lists 'images required for understanding (such as maps and diagrams)' as needing two-dimensional layout, and says graphics can 'stay within the bounds of the viewport even as other content zooms to 400%' (C37, max-width). Scaled to fit 320 CSS px at 400% zoom, every word, the small print included, shows larger than at 100%, so the banner loses nothing by fitting. A real 1.4.10 failure the page wasn't built to show."
+        }
+      ]
+    }
   },
   "Multimedia": {
     "Embedded video file is missing text alternative": {
