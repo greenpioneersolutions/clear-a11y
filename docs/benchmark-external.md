@@ -278,7 +278,7 @@ Results are written to `bench-results/external/latest.{json,md}`, and the 2.4.1 
 The `External benchmark` workflow (`.github/workflows/bench-external.yml`) runs `bench:run -- --suite=external` on GitHub Actions. It needs no network beyond installing dependencies and Chromium, uses no secrets, and runs:
 
 - on every push to `main` that changes something the results depend on (the engines, `core`, `browser`, `ai`, `crawler`, `runner`, `test-utils`, `fixtures/external`, `fixtures/expected/external`, `tools/bench`, or the lockfile);
-- on demand: `gh workflow run bench-external.yml` (add `-f ref=<branch, tag or commit>` to benchmark something other than `main`).
+- on demand: `gh workflow run bench-external.yml` (add `-f ref=<branch, tag or commit>` to benchmark something other than `main`, and `-f engines=<engines> -f label=<name>` to measure only some engines under a label).
 
 Each run writes `latest.md` to its job summary and uploads `bench-results/external/` as the artifact `bench-results-external`. The seeded benchmark runs in `ci.yml` and uploads `bench-results/` as the artifact `bench-results`.
 
@@ -296,4 +296,13 @@ cp "$tmp"/seeded/latest.json "$tmp"/seeded/latest.md bench-results/
 cp "$tmp"/external/latest.json "$tmp"/external/latest.md bench-results/external/
 ```
 
-Download into an empty folder and copy only `latest.*`: `gh run download` can refuse to overwrite files that already exist, and the `bench-results` artifact also carries copies of the other committed files from its checkout. Then update the numbers in the README benchmark block and on this page from the new `latest.md` files. The workflow doesn't write the axe-core-only comparison (`axe-only.*`). If that row needs refreshing, run it locally into a separate folder, so it doesn't replace `latest.*`, and copy `external/axe-only.*` from there: `pnpm nx run bench:run -- --suite=external --engines=static --label=axe-only --out="$tmp/axe-only"`.
+Download into an empty folder and copy only `latest.*`: `gh run download` can refuse to overwrite files that already exist, and the `bench-results` artifact also carries copies of the other committed files from its checkout. Then update the numbers in the README benchmark block and on this page from the new `latest.md` files. A full run doesn't write the axe-core-only comparison (`axe-only.*`). If that row needs refreshing, start a labelled run that uses only the axe-core layer:
+
+```sh
+gh workflow run bench-external.yml -f engines=static -f label=axe-only
+gh run list --workflow=bench-external.yml --status=success --limit=5   # its title ends in ", axe-only"
+gh run download <axe-only-run-id> -n bench-results-external-axe-only -D "$tmp/axe-only"
+cp "$tmp"/axe-only/axe-only.json "$tmp"/axe-only/axe-only.md bench-results/external/
+```
+
+A labelled run uploads its results as the artifact `bench-results-external-<label>` (here `bench-results-external-axe-only`), on the run's summary page under Artifacts, and its job summary names the label and engines. Copy only `axe-only.*` from it: the artifact also holds a `latest.*` with the same axe-only numbers, which must not replace the full run's `latest.*`. A labelled run has its own concurrency group, so it doesn't cancel a full run of the same ref, and `engines` needs a `label`, so a one-layer run never uploads under the full run's artifact name.
