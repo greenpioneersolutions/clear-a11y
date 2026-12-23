@@ -556,6 +556,77 @@ export function listTabbable(): TabbableList {
   return { selectors, radioGroups: [...groups.values()], inShadow: shadowHasTabbable(document) };
 }
 
+/**
+ * The elements `listTabbable` lists, in document order, with one radio per named group (the
+ * checked one, else the first) where the group's first radio is: the order Tab follows when no
+ * positive `tabindex` changes it. Light DOM only. For going on past a Tab loop (`nextAfterLoop`).
+ * Keep the filter identical to `listTabbable`'s.
+ */
+export function tabbableOrder(): string[] {
+  const h = window.__clearA11y;
+  if (!h) throw new Error('helpers not installed');
+  const TABBABLE =
+    'a[href], area[href], button, input, select, textarea, iframe, summary, [contenteditable=""], [contenteditable="true"], [tabindex]';
+  const out: string[] = [];
+  const groups = new Map<string, { at: number; checked: boolean }>();
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>(TABBABLE))) {
+    if (el.tabIndex < 0 || (el as HTMLButtonElement).disabled) continue;
+    if (el instanceof HTMLInputElement && el.type === 'hidden') continue;
+    if (el.closest('[inert]')) continue;
+    if (!h.isVisible(el)) continue;
+    if (el instanceof HTMLInputElement && el.type === 'radio' && el.name) {
+      const key = JSON.stringify([el.form ? h.selector(el.form) : '', el.name]);
+      const group = groups.get(key);
+      if (!group) {
+        groups.set(key, { at: out.length, checked: el.checked });
+        out.push(h.selector(el));
+      } else if (el.checked && !group.checked) {
+        out[group.at] = h.selector(el);
+        group.checked = true;
+      }
+      continue;
+    }
+    out.push(h.selector(el));
+  }
+  return out;
+}
+
+/**
+ * Moves the place Tab continues from to just before `selector`, so the next Tab press reaches it
+ * as a person's would (`:focus-visible` included): focuses a temporary element placed right
+ * before it, then removes it, as `resetFocusToTop` does at the top. Meanwhile the page's `blur`
+ * and `focusout` handlers aren't called, and its `focus` and `focusin` handlers never see the
+ * temporary element, so a Tab loop whose blur handlers put focus back can't pull focus in again.
+ * Used only to go on past a Tab loop nobody can leave. Returns false when the element is gone or
+ * the temporary element couldn't take focus.
+ */
+export function startBefore(selector: string): boolean {
+  const h = window.__clearA11y;
+  const el = h?.query(selector) ?? null;
+  if (!h || !el || !el.parentNode) return false;
+  const s = document.createElement('span');
+  s.tabIndex = -1;
+  s.setAttribute('data-clear-a11y-sentinel', '');
+  s.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;';
+  const quiet = (e: Event) => {
+    if (e.type === 'blur' || e.type === 'focusout' || e.composedPath()[0] === s) {
+      e.stopImmediatePropagation();
+    }
+  };
+  const types = ['blur', 'focusout', 'focus', 'focusin'];
+  for (const t of types) window.addEventListener(t, quiet, true);
+  let ok = false;
+  try {
+    el.before(s);
+    s.focus({ preventScroll: true });
+    ok = h.deepActive() === s;
+    s.remove();
+  } finally {
+    for (const t of types) window.removeEventListener(t, quiet, true);
+  }
+  return ok;
+}
+
 /** A frame in the top document with a negative tabindex (`framesOutOfTabOrder`). */
 export interface FrameCandidate {
   selector: string;

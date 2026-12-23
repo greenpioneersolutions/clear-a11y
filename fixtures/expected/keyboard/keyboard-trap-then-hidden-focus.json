@@ -1,0 +1,23 @@
+{
+  "page": "keyboard/keyboard-trap-then-hidden-focus.html",
+  "title": "Gift card: the code field takes focus back, and the link after it hides focus",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/keyboard-trap-then-hidden-focus#1",
+      "wcag": ["2.1.2"],
+      "selector": "#gift-code",
+      "layer": "keyboard",
+      "description": "The gift card code field's blur handler puts focus back on it a moment later, so Tab and Shift+Tab can't leave it.",
+      "ruleId": "keyboard/keyboard-trap"
+    },
+    {
+      "id": "keyboard/keyboard-trap-then-hidden-focus#2",
+      "wcag": ["2.4.7"],
+      "selector": "#balance",
+      "layer": "keyboard",
+      "description": "The balance link after the trap has outline: none and no replacement, so keyboard focus is invisible there. It is found only because the walk goes on past the trap.",
+      "ruleId": "keyboard/focus-not-visible"
+    }
+  ]
+}

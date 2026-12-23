@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/keyboard-trap-modal-ok.html",
+  "title": "Seat booking: a modal dialog that keeps focus inside while open",
+  "correctPattern": true,
+  "issues": []
+}

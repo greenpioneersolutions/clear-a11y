@@ -92,6 +92,8 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/keyboard-trap-advised-exit-ok.html',
       'keyboard/modal-contained-ok.html',
       'keyboard/modal-focus-listener-trap-ok.html',
+      // A modal dialog opened by a button that keeps focus inside while open (#196).
+      'keyboard/keyboard-trap-modal-ok.html',
       'keyboard/click-not-focusable-ok.html',
       'keyboard/escape-does-not-close-ok.html',
       'keyboard/escape-does-not-close-disclosure-ok.html',
@@ -142,6 +144,8 @@ describe('engine-keyboard (integration)', () => {
       ['keyboard/focus-not-returned-ok.html', '#open-share'],
       ['keyboard/overlay-focus-not-moved-ok.html', '#open-help'],
       ['keyboard/overlay-focus-not-contained-dialog-ok.html', '#open-address'],
+      // Tab stays in the open dialog on purpose: no trap, and the walk doesn't go on behind it.
+      ['keyboard/keyboard-trap-modal-ok.html', '#open-seats'],
     ])('%s in its dialog state', async (path, trigger) => {
       expect(summary(await scan(path, dialogState(trigger)))).toEqual([]);
     });
@@ -869,6 +873,26 @@ describe('engine-keyboard (integration)', () => {
       expect(summary(findings)).toEqual(['keyboard/keyboard-trap [violation] #answer-a']);
     });
 
+    it('goes on past the trap and checks the rest of the page (#196)', async () => {
+      const findings = await scan('keyboard/keyboard-trap-then-hidden-focus.html');
+      expect(summary(findings)).toEqual([
+        'keyboard/keyboard-trap [violation] #gift-code',
+        'keyboard/focus-not-visible [violation] #balance',
+      ]);
+    });
+
+    it('walks past the trap to the first element after it, by script, then with Tab', async () => {
+      const { page } = (await harness.open('keyboard/keyboard-trap-refocus.html')).ctx;
+      await ensureHelpers(page);
+      const walk = await walkFocus(page, {
+        maxStops: 20,
+        afterCycle: async () => '#help',
+      });
+      expect(walk.resumed).toMatchObject({ target: '#help' });
+      expect(walk.end).toBe('wrapped');
+      expect(walk.stops.map((s) => s.selector).slice(walk.resumed?.at)).toEqual(['#help']);
+    });
+
     it('reports no trap when Shift+Tab can still leave (a forward-only loop)', async () => {
       // Tab from the first or second button always lands back on the first, so the rest can't
       // be reached going forward, but Shift+Tab from the first leaves the page and comes back in
@@ -933,8 +957,22 @@ describe('engine-keyboard (integration)', () => {
       return seen;
     };
 
-    it('reports one engine-wide gap when a trap ends the walk in a cycle', async () => {
-      expect(await reports('keyboard/keyboard-trap.html')).toEqual([{ reason: 'incomplete' }]);
+    it('reports nothing once the walk goes on past a trap and reaches the rest of the page (#196)', async () => {
+      expect(await reports('keyboard/keyboard-trap.html')).toEqual([]);
+      expect(await reports('keyboard/keyboard-trap-refocus.html')).toEqual([]);
+    });
+
+    it('reports nothing in the dialog state of a modal that keeps focus inside on purpose', async () => {
+      const fx = await harness.open(
+        'keyboard/keyboard-trap-modal-ok.html',
+        dialogState('#open-seats'),
+      );
+      const seen: { reason: string; ruleId?: string }[] = [];
+      await createKeyboardEngine().run({
+        ...fx.ctx,
+        reportIncomplete: (reason, options) => seen.push({ reason, ...options }),
+      });
+      expect(seen).toEqual([]);
     });
 
     it('reports nothing when the walk wraps out of the page', async () => {

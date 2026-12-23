@@ -205,6 +205,7 @@ import {
   safeToPress,
   skipButtonTarget,
   skipTargetExists,
+  tabbableOrder,
   visibleText,
 } from './page-scripts.js';
 import { encodePng } from './png.js';
@@ -218,10 +219,13 @@ import {
 } from './screenshot.js';
 import { detectCycle, isStrictSubset } from './trap.js';
 import {
+  beforeResume,
   escapesSet,
   invisibleFocusStop,
+  nextAfterLoop,
   toFocusStop,
   walkFocus,
+  walkSegments,
   type HiddenReason,
   type WalkResult,
   type WalkStop,
@@ -351,24 +355,47 @@ export function cycleInOneModal(
 }
 
 /**
+ * True when every light-DOM tabbable element (one radio per named group) is among the walk's
+ * stops and no open shadow root holds a tabbable element: the walk saw the whole Tab order. Sets,
+ * not counts: extra stops the list doesn't hold (opacity-0 inputs, scrollers) can't make up for
+ * unvisited ones. False when the list could not be read (claim less).
+ */
+function visitedEveryTabbable(
+  stops: readonly Pick<WalkStop, 'selector'>[],
+  tabbable: WalkGapFacts['tabbable'],
+): boolean {
+  if (!tabbable || tabbable.inShadow) return false;
+  const visited = new Set(stops.map((s) => s.selector));
+  const radiosSeen = (tabbable.radioGroups ?? []).every((group) =>
+    group.some((s) => visited.has(s)),
+  );
+  return radiosSeen && tabbable.selectors.every((s) => visited.has(s));
+}
+
+/**
  * Did the walk leave part of the Tab order unvisited? (ADR 0026, decision 52.)
  * - `wrapped`: focus left the document, so the whole Tab order was seen: no gap.
  * - `max` and `frame`: a read limit (`keyboard.maxStops`, or 50 presses inside one iframe) cut
  *   the walk: `cap`.
- * - `cycle`: no gap when every light-DOM tabbable element (one radio per named group) is among the walk's stops and no open
- *   shadow root holds a tabbable element (the walk saw the whole Tab order), or when a dialog
- *   keeps focus inside on purpose and every stop of the cycle is in the dialog: the dialog of a
- *   dialog state, or one open modal dialog (`aria-modal="true"`, `showModal()`) in any state,
- *   such as a dialog open when the page loads (#196). Otherwise
- *   `incomplete`, including when the tabbable list could not be read (claim less). Sets, not
- *   counts: extra stops the list doesn't hold (opacity-0 inputs, scrollers) can't make up for
- *   unvisited ones.
+ * - `cycle`: no gap when the walk visited every tabbable element (`visitedEveryTabbable`), or
+ *   when a dialog keeps focus inside on purpose and every stop of the cycle is in the dialog: the
+ *   dialog of a dialog state, or one open modal dialog (`aria-modal="true"`, `showModal()`) in
+ *   any state, such as a dialog open when the page loads (#196). Otherwise `incomplete`,
+ *   including when the tabbable list could not be read (claim less).
+ * - The walk went on past a Tab loop (`resumed`, #196): a read limit in the second part is `cap`;
+ *   otherwise no gap only when the two parts together visited every tabbable element (the walk
+ *   wrapped out of the page after the loop, and nothing was left between the loop's members),
+ *   else `incomplete`.
  * Pure; exported for tests.
  */
 export function walkGap(
-  walk: Pick<WalkResult, 'end' | 'stops' | 'sequence'>,
+  walk: Pick<WalkResult, 'end' | 'stops' | 'sequence' | 'resumed'>,
   facts: WalkGapFacts,
 ): 'cap' | 'incomplete' | null {
+  if (walk.resumed) {
+    if (walk.end === 'max' || walk.end === 'frame') return 'cap';
+    return visitedEveryTabbable(walk.stops, facts.tabbable) ? null : 'incomplete';
+  }
   switch (walk.end) {
     case 'wrapped':
       return null;
@@ -376,13 +403,7 @@ export function walkGap(
     case 'frame':
       return 'cap';
     case 'cycle': {
-      if (facts.tabbable && !facts.tabbable.inShadow) {
-        const visited = new Set(walk.stops.map((s) => s.selector));
-        const radiosSeen = (facts.tabbable.radioGroups ?? []).every((group) =>
-          group.some((s) => visited.has(s)),
-        );
-        if (radiosSeen && facts.tabbable.selectors.every((s) => visited.has(s))) return null;
-      }
+      if (visitedEveryTabbable(walk.stops, facts.tabbable)) return null;
       const cycle = detectCycle(walk.sequence);
       if (cycle && cycle.members.length > 0) {
         if (facts.dialogOverlay) {
@@ -498,9 +519,33 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
     ctx.log.debug('context watch failed', { error: String(err) });
     return null;
   });
+  // SC 2.1.2 (#196): the trap check runs when Tab first cycles, on the page as the loop left it.
+  // When nobody can leave the loop, the walk then goes on past it so the rest of the page is
+  // still checked.
+  const trap = { found: false };
+  const dialogOverlay = isDialogKind(meta?.kind) && overlaySelector !== null;
+  // A modal dialog open when the page loads keeps Tab inside it on purpose (#196): which open
+  // modal dialog, if any, holds each member of the first loop. Read before the trap check, whose
+  // Escape press may close the dialog.
+  const loop: { modalOf: ReadonlyMap<string, number | null> | null } = { modalOf: null };
   const walk = await walkFocus(page, {
     maxStops: options.maxStops,
     overlaySelector,
+    afterCycle: async (sofar) => {
+      const members = detectCycle(sofar.sequence)?.members ?? [];
+      loop.modalOf = members.length && !dialogOverlay ? await readModalOf(ctx.page, members) : null;
+      trap.found = await checkTrap(ctx, sofar, null, out).catch((err: unknown) => {
+        ctx.log.debug('trap check failed', { error: String(err) });
+        ctx.reportIncomplete?.('incomplete', { ruleId: keyboardTrapRule.id });
+        return false;
+      });
+      // The trap check's own presses are never blamed on a stop (3.2.1).
+      await watch?.discard();
+      return pastLoop(ctx, sofar, overlaySelector, loop.modalOf);
+    },
+    onResumed: async () => {
+      await watch?.discard();
+    },
     onPress: async () => {
       const press = await watch?.take();
       const change = press ? detectContextChangeOnFocus(press) : null;
@@ -571,22 +616,14 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   if (forcedBudget && forcedBudget.capped > 0 && !forcedUnsupported)
     ctx.reportIncomplete?.('cap', { ruleId: focusNotVisibleForcedColorsRule.id });
   ctx.log.debug('focus walk', { stops: walk.stops.length, end: walk.end, fromTop: walk.fromTop });
-  // Before any check presses keys: both reads see the page as the walk left it. `checkTrap` keeps
-  // its own count; `walkGap` compares the tabbable set with the visited stops.
-  const tabbableCount =
-    walk.end === 'cycle' ? await page.evaluate(countTabbable).catch(() => null) : null;
+  // Before any check presses keys: the read sees the page as the walk left it. `walkGap` compares
+  // the tabbable set with the visited stops.
   const tabbable =
-    walk.end === 'cycle' ? await page.evaluate(listTabbable).catch(() => null) : null;
-  const dialogOverlay = isDialogKind(meta?.kind) && overlaySelector !== null;
-  // A modal dialog open when the page loads keeps Tab inside it on purpose (#196): which open
-  // modal dialog, if any, holds each member of the cycle.
-  const cycle = walk.end === 'cycle' && !dialogOverlay ? detectCycle(walk.sequence) : null;
-  const modalOf = cycle?.members.length
-    ? await page
-        .evaluate(openModalOf, cycle.members)
-        .then((keys) => new Map(cycle.members.map((m, i) => [m, keys[i] ?? null] as const)))
-        .catch(() => null)
-    : null;
+    walk.end === 'cycle' || walk.resumed
+      ? await page.evaluate(listTabbable).catch(() => null)
+      : null;
+  // The modal read taken when the walk first looped (`afterCycle`), for a walk that ended there.
+  const modalOf = walk.end === 'cycle' && !walk.resumed ? loop.modalOf : null;
   reportWalkGap(ctx, walkGap(walk, { tabbable, dialogOverlay, modalOf }));
   // Route changes, popups, and navigations or new windows made outside a focus event (#231):
   // confirmed one element at a time, then the address the walk started on is put back.
@@ -600,11 +637,11 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
     await watch.restoreUrl();
   }
 
-  // The trap check runs first so that 3.2.1 can leave it a focus move it reported as a trap.
-  const trapped = await checkTrap(ctx, walk, tabbableCount, out);
+  // The trap check ran during the walk (`afterCycle`), so 3.2.1 can leave it a focus move it
+  // reported as a trap.
   // Focus that a script put back on an earlier stop a moment after Tab moved on, reported as a
   // trap, is not also a focus handler on the stop Tab reached (3.2.1).
-  const late = trapped ? walk.lateReturn : undefined;
+  const late = trap.found ? walk.lateReturn : undefined;
   await reportContextChanges(
     walk,
     late
@@ -644,7 +681,9 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   await checkScrollRegions(ctx, walk).catch((err: unknown) =>
     ctx.log.debug('scroll region check failed', { error: String(err) }),
   );
-  const toggle = !meta || meta.kind === 'default' ? await checkSkipLinks(ctx, walk, out) : null;
+  // Skip links are about what Tab reaches from the top: only the part of the walk before a loop.
+  const toggle =
+    !meta || meta.kind === 'default' ? await checkSkipLinks(ctx, beforeResume(walk), out) : null;
   // Last: the 2.4.11 exception check presses Escape, which may close the state.
   await reportObscured(ctx, walk, overlaySelector, out);
   // A control that may hide the leading block (2.4.1, SCR28) is pressed after every check that
@@ -1167,7 +1206,10 @@ async function checkDialogContained(
 async function reportFocusOrder(ctx: PageContext, walk: WalkResult, out: Findings): Promise<void> {
   // Each stop reads in its own direction (`rtl`); the first stop's is the default (#196).
   const options = { rtl: walk.stops[0]?.rtl ?? false };
-  const backward = detectFocusOrderBackward(walk.stops, options);
+  // Each run of real Tab presses alone: the move past a Tab loop is not a press (#196).
+  const backward = walkSegments(walk.stops, walk.resumed).flatMap((run) =>
+    detectFocusOrderBackward(run, options).map((i) => (run[i] as WalkStop).index),
+  );
   await reportColumnRevisits(ctx, walk, options, out);
   if (!backward.length) return;
   const jumps: { i: number; prev: WalkStop; next: WalkStop; cause: OrderCauseHit | null }[] = [];
@@ -1231,7 +1273,12 @@ async function reportColumnRevisits(
   options: { rtl: boolean },
   out: Findings,
 ): Promise<void> {
-  const revisits = detectColumnRevisits(walk.stops, options);
+  const revisits = walkSegments(walk.stops, walk.resumed).flatMap((run) =>
+    detectColumnRevisits(run, options).map((r) => ({
+      index: (run[r.index] as WalkStop).index,
+      rowStop: (run[r.rowStop] as WalkStop).index,
+    })),
+  );
   if (!revisits.length) return;
   for (const { index, rowStop } of revisits) {
     const start = walk.stops[rowStop] as WalkStop;
@@ -1286,12 +1333,19 @@ async function reportInvisibleRuns(
   measures: ReadonlyMap<number, FocusMeasure>,
   out: Findings,
 ): Promise<void> {
-  const hidden = walk.stops.map((s) => measures.get(s.index)?.indicator === 'hidden');
-  for (const [first, last] of detectFocusInvisibleRun(hidden)) {
-    const run = walk.stops.slice(first, last + 1);
+  // Each run of real Tab presses alone: the move past a Tab loop is not a press (#196).
+  const runs = walkSegments(walk.stops, walk.resumed).flatMap((part) =>
+    detectFocusInvisibleRun(part.map((s) => measures.get(s.index)?.indicator === 'hidden')).map(
+      ([a, b]) => ({ part, a, b }),
+    ),
+  );
+  for (const { part, a, b } of runs) {
+    const run = part.slice(a, b + 1);
     const start = run[0] as WalkStop;
-    const before = first > 0 ? (walk.stops[first - 1] as WalkStop) : undefined;
-    const after = walk.stops[last + 1];
+    const first = start.index;
+    const last = (run.at(-1) as WalkStop).index;
+    const before = part[a - 1];
+    const after = part[b + 1];
     await out.add(
       {
         rule: focusInvisibleRunRule,
@@ -1897,7 +1951,44 @@ async function readFrameTabbable(
   }
 }
 
-/** SC 2.1.2: a Tab loop that Shift+Tab, Escape and advised exit keys can't leave. True when reported. */
+/** Which open modal dialog, if any, holds each of `members` (`openModalOf`); null when the read failed. */
+async function readModalOf(
+  page: PageContext['page'],
+  members: readonly string[],
+): Promise<Map<string, number | null> | null> {
+  return page
+    .evaluate(openModalOf, members)
+    .then((keys) => new Map(members.map((m, i) => [m, keys[i] ?? null] as const)))
+    .catch(() => null);
+}
+
+/**
+ * Where the walk goes on after a Tab loop (#196): the first tabbable element after the loop in
+ * document order that the walk hasn't reached (`nextAfterLoop`). Null, so the walk ends there as
+ * before, in an overlay state (stops behind the overlay aren't checked) and when every member of
+ * the loop is in one open modal dialog, which keeps focus inside on purpose.
+ */
+async function pastLoop(
+  ctx: PageContext,
+  sofar: WalkResult,
+  overlaySelector: string | null,
+  modalOf: ReadonlyMap<string, number | null> | null,
+): Promise<string | null> {
+  if (overlaySelector) return null;
+  const cycle = detectCycle(sofar.sequence);
+  if (!cycle?.members.length) return null;
+  // The modal read failed: claim less and end the walk at the loop.
+  if (!modalOf || cycleInOneModal(cycle.members, modalOf)) return null;
+  const { page } = ctx;
+  const order = await page.evaluate(tabbableOrder).catch(() => null);
+  if (!order) return null;
+  return nextAfterLoop(order, cycle.members, new Set(sofar.stops.map((s) => s.selector)));
+}
+
+/**
+ * SC 2.1.2: a Tab loop that Shift+Tab, Escape and advised exit keys can't leave. True when
+ * reported. Runs during the walk, when Tab first cycles (`WalkOptions.afterCycle`).
+ */
 async function checkTrap(
   ctx: PageContext,
   walk: WalkResult,

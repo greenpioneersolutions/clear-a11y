@@ -1,6 +1,6 @@
 export { createKeyboardEngine, ENGINE_NAME } from './lib/engine.js';
 export { walkFocus, toFocusStop } from './lib/walker.js';
-export type { WalkStop, WalkResult, WalkEnd, WalkOptions } from './lib/walker.js';
+export type { WalkStop, WalkResult, WalkEnd, WalkOptions, WalkResume } from './lib/walker.js';
 export { isBackwardJump, readingOrder, rowOf, sameRow } from './lib/geometry.js';
 export type { StopGeometry, BackwardJumpOptions } from './lib/geometry.js';
 export {

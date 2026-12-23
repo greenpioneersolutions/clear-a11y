@@ -6,6 +6,7 @@ import {
   focusedSelector,
   installFocusLog,
   resetFocusToTop,
+  startBefore,
   type ActiveInfo,
   type DescribeOptions,
 } from './page-scripts.js';
@@ -44,6 +45,23 @@ export interface WalkResult {
    * ended there as a `cycle`.
    */
   lateReturn?: { from: string; to: string };
+  /**
+   * Tab got stuck in a loop and the walk went on past it (`WalkOptions.afterCycle`): the place Tab
+   * continues from was moved by script to just before the first tabbable element after the loop,
+   * and the walk pressed Tab from there. `end` tells how that second part ended. The loop itself
+   * is the first repeat in `sequence` (`detectCycle`).
+   */
+  resumed?: WalkResume;
+}
+
+/** Where the walk went on past a Tab loop (`WalkResult.resumed`). */
+export interface WalkResume {
+  /** Index in `stops` of the first stop Tab reached after the move. */
+  at: number;
+  /** Length of `sequence` before the move: the loop and its repeat are all before it. */
+  sequenceAt: number;
+  /** The element the place Tab continues from was put in front of. */
+  target: string;
 }
 
 export interface WalkOptions {
@@ -68,6 +86,16 @@ export interface WalkOptions {
    * callbacks didn't already use is waited.
    */
   pressGapMs?: number;
+  /**
+   * Called once, the first time Tab cycles, with the walk so far (`end: 'cycle'`), while the page
+   * is as the loop left it (the trap check runs here). Returns the element to go on from (the
+   * first tabbable element after the loop, `nextAfterLoop`), or null to end the walk there. The
+   * walk then moves the place Tab continues from to just before that element (`startBefore`) and
+   * goes on pressing Tab, so the rest of the page is still checked. Only one loop is walked past.
+   */
+  afterCycle?: (sofar: WalkResult) => Promise<string | null>;
+  /** Called right after the walk moved past a loop, before the next press. */
+  onResumed?: () => Promise<void>;
 }
 
 /** Most Tab presses spent inside one iframe before giving up on it. */
@@ -176,6 +204,9 @@ export function invisibleFocusStop(
  * visited (a blur handler that refocuses its element a moment later), that stop is added to
  * `sequence` and the walk ends as a `cycle`, because Tab can't get past it. Focus changes while
  * `onStop` runs are not read this way: the engine's own blur and refocus cause them.
+ *
+ * With `afterCycle`, the first loop doesn't end the walk: once the callback has looked at it, the
+ * walk moves past it by script and goes on pressing Tab (`WalkResult.resumed`).
  */
 export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkResult> {
   const key = options.key ?? 'Tab';
@@ -203,6 +234,26 @@ export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkR
     return page.evaluate(describeActive, read);
   };
   let late: WalkResult['lateReturn'];
+  let resumed: WalkResume | undefined;
+  // Tab is circling: ask whether to go on past the loop, and move there. True when the walk goes on.
+  const goOn = async (): Promise<boolean> => {
+    if (resumed || !options.afterCycle) return false;
+    const sofar: WalkResult = {
+      stops: stops.slice(),
+      sequence: sequence.slice(),
+      end: 'cycle',
+      fromTop,
+      ...(late ? { lateReturn: late } : {}),
+    };
+    const target = await options.afterCycle(sofar);
+    if (!target) return false;
+    // Let focus code the loop left pending (a blur handler's timer) run before the move.
+    await sleep(LATE_FOCUS_MS);
+    if (!(await page.evaluate(startBefore, target).catch(() => false))) return false;
+    resumed = { at: stops.length, sequenceAt: sequence.length, target };
+    if (options.onResumed) await options.onResumed();
+    return true;
+  };
 
   for (let presses = 0; presses < options.maxStops; presses++) {
     let info = await pressAndRead();
@@ -243,6 +294,7 @@ export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkR
     }
     sequence.push(info.selector);
     if (seen.has(info.selector)) {
+      if (await goOn()) continue;
       end = 'cycle';
       break;
     }
@@ -256,13 +308,72 @@ export async function walkFocus(page: Page, options: WalkOptions): Promise<WalkR
     const back = lateReturn(info, now, seen);
     if (back) {
       sequence.push(back);
-      late = { from: info.selector, to: back };
+      late ??= { from: info.selector, to: back };
+      // The stop lost focus before it could be looked at: no `onStop`.
+      if (await goOn()) continue;
       end = 'cycle';
       break;
     }
     if (options.onStop && !stop.dropped) await options.onStop(stop);
   }
-  return { stops, sequence, end, fromTop, ...(late ? { lateReturn: late } : {}) };
+  return {
+    stops,
+    sequence,
+    end,
+    fromTop,
+    ...(late ? { lateReturn: late } : {}),
+    ...(resumed ? { resumed } : {}),
+  };
+}
+
+/**
+ * The element to go on from after a Tab loop: the first element of `order` (the tabbable elements
+ * in document order, `tabbableOrder`) after the last loop member, that the walk hasn't `seen`.
+ * Null when no member is in `order` (a frame's or a shadow root's element) or nothing is left
+ * after the loop. Pure; exported for tests.
+ */
+export function nextAfterLoop(
+  order: readonly string[],
+  members: readonly string[],
+  seen: ReadonlySet<string>,
+): string | null {
+  const inLoop = new Set(members);
+  let last = -1;
+  order.forEach((s, i) => {
+    if (inLoop.has(s)) last = i;
+  });
+  if (last < 0) return null;
+  return order.slice(last + 1).find((s) => !seen.has(s)) ?? null;
+}
+
+/**
+ * The walk's stops as runs of real Tab presses: one run, or two when the walk went on past a loop
+ * (`WalkResult.resumed`). Checks that compare a stop with the one before it (focus order,
+ * invisible runs) read each run alone, so the scripted move is never taken for a Tab press.
+ * Pure; exported for tests.
+ */
+export function walkSegments<T>(
+  stops: readonly T[],
+  resumed?: Pick<WalkResume, 'at'> | null,
+): T[][] {
+  if (!resumed) return [stops.slice()];
+  return [stops.slice(0, resumed.at), stops.slice(resumed.at)];
+}
+
+/**
+ * The walk as Tab alone made it from the top: up to the loop when it went on past one, ending
+ * `cycle`. For checks about what Tab reaches from the top of the page (skip links). Pure;
+ * exported for tests.
+ */
+export function beforeResume(walk: WalkResult): WalkResult {
+  if (!walk.resumed) return walk;
+  const { resumed, ...rest } = walk;
+  return {
+    ...rest,
+    stops: walk.stops.slice(0, resumed.at),
+    sequence: walk.sequence.slice(0, resumed.sequenceAt),
+    end: 'cycle',
+  };
 }
 
 /**

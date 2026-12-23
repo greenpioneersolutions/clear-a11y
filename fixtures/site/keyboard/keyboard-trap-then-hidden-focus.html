@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gift card: the code field takes focus back, and the link after it hides focus</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0; padding: 16px; }
+      main { max-width: 40rem; }
+      label { display: block; font-weight: 600; }
+      input { font: inherit; padding: 6px 8px; border: 1px solid #595959; max-width: 100%; }
+      button { font: inherit; padding: 8px 16px; min-height: 44px; }
+      a { color: #1a5fb4; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Seeded barrier (2.4.7): the balance link drops the focus indicator and nothing replaces it. */
+      #balance:focus,
+      #balance:focus-visible { outline: none; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Redeem a gift card</h1>
+      <p><a id="basket" href="#basket-summary">Back to your basket</a></p>
+      <!-- Seeded barrier (2.1.2): the gift card code field checks itself when it loses focus and,
+           while it is empty or not 16 digits, puts focus back on itself a moment later. Tab and
+           Shift+Tab both leave it, but focus comes straight back, so keyboard users can't reach
+           anything else on the page. -->
+      <label for="gift-code">Gift card code</label>
+      <input id="gift-code" name="gift-code" />
+      <p><button id="apply" type="button">Apply card</button></p>
+      <!-- The rest of the page is still checked once the walk goes on past the trap: this link
+           shows no focus indicator. -->
+      <p><a id="balance" href="#balance-help">Check a card balance</a></p>
+    </main>
+    <script>
+      const card = document.getElementById('gift-code');
+      card.addEventListener('blur', () => {
+        if (!/^\d{16}$/.test(card.value.replace(/ /g, ''))) {
+          setTimeout(() => card.focus(), 10);
+        }
+      });
+    </script>
+  </body>
+</html>
