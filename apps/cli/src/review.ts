@@ -243,7 +243,7 @@ async function runReview(targets: string[], flags: ReviewFlags, io: Io): Promise
   const openPages = sampleCoverage(session)?.open ?? 0;
   if (flags.browser && (before.pending > 0 || openPages > 0)) {
     io.out(
-      `Opening a browser window to review ${before.pending} finding(s)${openPages ? ` on ${openPages} sampled page(s)` : ''}. In the window: Alt+Shift+A agree, Alt+Shift+D disagree, Alt+Shift+S skip, Alt+Shift+M new issue. Close the window to stop; the session is saved after every action.\n`,
+      `Opening a browser window to review ${before.pending} finding(s)${openPages ? ` on ${openPages} sampled page(s)` : ''}. In the window: Alt+Shift+A agree, Alt+Shift+D disagree, Alt+Shift+S skip, Alt+Shift+M new issue, Alt+Shift+R read the focused element with the virtual screen reader. Close the window to stop; the session is saved after every action.\n`,
     );
     const storageState = flags.storageState ?? config.auth.storageState;
     const out = await runLiveReview({
