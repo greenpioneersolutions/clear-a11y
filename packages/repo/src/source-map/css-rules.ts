@@ -1,4 +1,4 @@
-import { readFile, stat } from 'node:fs/promises';
+import { open, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Finding } from '@clear-a11y/core';
@@ -516,12 +516,17 @@ export function createCssSourceResolver(
     if (cached) return cached;
     const p = (async () => {
       const path = join(repoRoot, file);
+      // One open handle for the size check and the read, so the file can't change in between.
+      let handle: FileHandle | undefined;
       try {
-        const s = await stat(path);
+        handle = await open(path, 'r');
+        const s = await handle.stat();
         if (!s.isFile() || s.size > MAX_REPO_FILE_BYTES) return undefined;
-        return await readFile(path, 'utf-8');
+        return await handle.readFile('utf-8');
       } catch {
         return undefined;
+      } finally {
+        await handle?.close().catch(() => undefined);
       }
     })();
     files.set(file, p);
