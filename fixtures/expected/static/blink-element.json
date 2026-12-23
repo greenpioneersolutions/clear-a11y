@@ -1,0 +1,15 @@
+{
+  "page": "static/blink-element.html",
+  "title": "Coat shop: a sale notice in a blink element",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/blink-element#1",
+      "wcag": ["2.2.2"],
+      "selector": "#sale-notice",
+      "layer": "static",
+      "description": "The sale notice is in a blink element that the theme's CSS makes flash forever, next to the rest of the page, with no way to pause, stop or hide it. Found by static/blink; visual/motion-without-pause may report the same element from its animation.",
+      "ruleId": "static/blink"
+    }
+  ]
+}

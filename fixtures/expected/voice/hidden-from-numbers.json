@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "voice/hidden-from-numbers#1",
+      "kind": "role",
       "wcag": ["4.1.2"],
       "selector": "#favourite",
       "layer": "voice",

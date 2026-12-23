@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "persona/rsvp-voice-control-blocked#1",
+      "kind": "role",
       "wcag": ["4.1.2", "2.5.3"],
       "selector": "#going",
       "layer": "persona",

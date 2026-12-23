@@ -38,9 +38,17 @@ describe('applySharedSelectors', () => {
     expect(out?.id).not.toBe(f.id);
   });
 
-  it('never rewrites selectors containing >>>', () => {
+  it('rewrites a target inside a frame when the page mapped it', () => {
+    const [out] = applySharedSelectors([make('iframe >>> img')], {
+      'iframe >>> img': '#gallery-frame >>> #side-view',
+    });
+    expect(out?.target.selector).toBe('#gallery-frame >>> #side-view');
+    expect(out?.evidence.data?.axeSelector).toBe('iframe >>> img');
+  });
+
+  it('keeps a shadow-root target the page did not map', () => {
     const f = make('my-el >>> img');
-    expect(applySharedSelectors([f], { 'my-el >>> img': '#hero' })[0]).toBe(f);
+    expect(applySharedSelectors([f], { 'iframe >>> img': '#x >>> #y' })[0]).toBe(f);
   });
 
   it('returns an empty array for empty input', () => {

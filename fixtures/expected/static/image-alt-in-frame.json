@@ -1,0 +1,15 @@
+{
+  "page": "static/image-alt-in-frame.html",
+  "title": "Product page: a photo frame whose image has no alt text",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/image-alt-in-frame#1",
+      "wcag": ["1.1.1"],
+      "selector": "#gallery-frame >>> #side-view",
+      "layer": "static",
+      "description": "The product photo inside a same-origin frame has no alt attribute, so screen reader users get nothing for it. axe-core finds it only when it runs inside the frame.",
+      "ruleId": "static/image-alt"
+    }
+  ]
+}

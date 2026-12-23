@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "widgets/tree-state#1",
+      "kind": "state",
       "wcag": ["4.1.2"],
       "selector": "#folder-src",
       "layer": "widgets",
@@ -13,6 +14,7 @@
     },
     {
       "id": "widgets/tree-state#2",
+      "kind": "name",
       "wcag": ["4.1.2"],
       "selector": "#item-starred",
       "layer": "widgets",
@@ -21,6 +23,7 @@
     },
     {
       "id": "widgets/tree-state#3",
+      "kind": "state",
       "wcag": ["4.1.2"],
       "selector": "#item-license | #item-readme",
       "layer": "widgets",

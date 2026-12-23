@@ -13,4 +13,8 @@ describe('axeRuleCatalog', () => {
     expect(rules.map((r) => r.id)).toEqual([...rules.map((r) => r.id)].sort());
     expect(AXE_VERSION).toMatch(/^\d+\.\d+\.\d+/);
   });
+
+  it('leaves out the axe rules the static layer turns off', () => {
+    expect(axeRuleCatalog().map((r) => r.id)).not.toContain('frame-focusable-content');
+  });
 });

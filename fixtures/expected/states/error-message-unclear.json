@@ -1,0 +1,31 @@
+{
+  "page": "states/error-message-unclear.html",
+  "title": "Sports club forms: error messages that don't say what is wrong or can't be heard",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/error-message-unclear#1",
+      "wcag": ["3.3.1"],
+      "selector": "#join-error",
+      "layer": "states",
+      "description": "The age form comes back with the message \"Invalid value for age.\": it names the field but doesn't say what is wrong or what the form accepts.",
+      "ruleId": "states/error-names-no-field"
+    },
+    {
+      "id": "states/error-message-unclear#2",
+      "wcag": ["3.3.1"],
+      "selector": "#delivery-errors",
+      "layer": "states",
+      "description": "The delivery form's message says \"Please fill in Name\", but there is a Name field under Shipping and another under Billing, and nothing says which one is meant.",
+      "ruleId": "states/error-names-no-field"
+    },
+    {
+      "id": "states/error-message-unclear#3",
+      "wcag": ["3.3.1"],
+      "selector": "#member-error",
+      "layer": "states",
+      "description": "The membership number's error message is shown on screen but has aria-hidden=\"true\", the field doesn't point at it, and screen reader users never hear it.",
+      "ruleId": "states/error-message-hidden"
+    }
+  ]
+}

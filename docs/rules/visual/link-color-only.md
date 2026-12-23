@@ -41,7 +41,7 @@ Up to 60 links per page are compared. Set `visual.linkColor: false` to turn the 
 
 ### Overlap with axe-core
 
-axe-core's `link-in-text-block` (reported as `static/link-in-text-block`) catches the first case too. When both rules flag the same link in the same page state, the runner keeps **one** finding: the more severe one, and axe's when both are `violation`, with the other's evidence (the two colors and their contrast) merged in and `evidence.data.alsoReportedBy` naming the rule that was folded in. When axe leaves the link as an open question (`needs-review`) and this rule measures a `violation`, this rule's finding is kept. See [ADR 0005](../../adr/0005-overlapping-rules.md).
+axe-core's [`link-in-text-block`](../static/link-in-text-block.md) (reported as `static/link-in-text-block`) catches the first case too. When both rules flag the same link in the same page state, the runner keeps **one** finding: the more severe one, and axe's when both are `violation`, with the other's evidence (the two colors and their contrast) merged in and `evidence.data.alsoReportedBy` naming the rule that was folded in. When axe leaves the link as an open question (`needs-review`) and this rule measures a `violation`, this rule's finding is kept. See [ADR 0005](../../adr/0005-overlapping-rules.md).
 
 This rule also covers cases axe passes or skips: axe treats a link the same color as the text as passing, doesn't check links on a line of their own, and passes any link at 3:1 or more without looking at hover and focus.
 

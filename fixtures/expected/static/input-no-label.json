@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "static/input-no-label#1",
+      "kind": "name",
       "wcag": ["4.1.2"],
       "selector": "#quantity",
       "layer": "static",

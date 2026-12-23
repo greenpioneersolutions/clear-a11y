@@ -1,0 +1,16 @@
+{
+  "page": "static/input-button-no-value.html",
+  "title": "Shop search: an icon-only input button without a name",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/input-button-no-value#1",
+      "wcag": ["4.1.2"],
+      "selector": "#clear-search",
+      "layer": "static",
+      "description": "The search field's clear button is an input type=button with no value; its cross icon is drawn with CSS around it, so the button has no accessible name.",
+      "ruleId": "static/input-button-name",
+      "kind": "name"
+    }
+  ]
+}

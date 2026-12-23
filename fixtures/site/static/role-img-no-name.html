@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Weather: a role=img icon without a name</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .forecast { font-size: 1.25rem; }
+      /* The sun is drawn with CSS: a filled circle. */
+      .weather-icon { display: inline-block; width: 32px; height: 32px; margin-right: 8px; border-radius: 50%; background-color: #b35900; vertical-align: middle; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Weather for the coast</h1>
+      <!-- Seeded barrier (WCAG 1.1.1): the forecast's weather icon is a span with role="img" drawn
+           with CSS. It has no aria-label, aria-labelledby or title, so screen readers announce an
+           image with no name, and only sighted users learn that tomorrow will be sunny.
+           axe-core's role-img-alt reports it. -->
+      <!-- WCAG: 1.1.1. Expected findings live in fixtures/expected/static/role-img-no-name.json -->
+      <p class="forecast">
+        <span id="forecast-icon" class="weather-icon" role="img"></span>
+        Tomorrow: 18°C
+      </p>
+      <p>Wind from the west, light in the morning and stronger after noon.</p>
+    </main>
+  </body>
+</html>

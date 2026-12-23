@@ -1,0 +1,25 @@
+{
+  "page": "at/autocomplete-vague-label.html",
+  "title": "Autocomplete tokens for part of a field a vague label may ask for whole",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/autocomplete-vague-label#1",
+      "kind": "wrong",
+      "wcag": ["1.3.5"],
+      "selector": "#name",
+      "layer": "at",
+      "description": "The \"Name\" field has autocomplete=\"given-name\" and no other field in its form asks for the rest of the name, so browsers may fill in only the first name of someone giving their whole name (asked as a question).",
+      "ruleId": "at/autocomplete-wrong-purpose"
+    },
+    {
+      "id": "at/autocomplete-vague-label#2",
+      "kind": "wrong",
+      "wcag": ["1.3.5"],
+      "selector": "#address",
+      "layer": "at",
+      "description": "The one-line \"Address\" field has autocomplete=\"shipping address-line1\" and no other address line in its form, so browsers may fill in only the first line of the address (asked as a question).",
+      "ruleId": "at/autocomplete-wrong-purpose"
+    }
+  ]
+}

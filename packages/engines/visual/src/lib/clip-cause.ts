@@ -26,6 +26,11 @@ export interface DeclaredValue {
   selector: string;
   /** Where the rule is: a style sheet file and line, or the page's own `<style>`. */
   source?: string;
+  /**
+   * The style sheet's full URL (the page's URL for its own `<style>`) and the 1-based line of the
+   * declaration in what that URL serves, so a repo scan can map it to a file in the repo (#192).
+   */
+  sheet?: { url: string; line: number };
 }
 
 export type Declarations = Partial<Record<ClipProperty, DeclaredValue>>;

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: input buttons with names</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      label { display: block; margin-bottom: 4px; }
+      input { box-sizing: border-box; max-width: 100%; margin: 0 8px 8px 0; padding: 6px 10px; font: inherit; color: #1a1a1a; background: #fff; border: 2px solid #595959; border-radius: 4px; }
+      input[type="button"] { cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: input buttons with names</h1>
+      <!-- Correct pattern for docs/rules/static/input-button-name.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <label for="search">Search the shop</label>
+      <input id="search" type="search" name="q" />
+      <input id="clear-search" type="button" value="Clear search" />
+      <script>
+        document.getElementById('clear-search').addEventListener('click', () => {
+          const field = document.getElementById('search');
+          field.value = '';
+          field.focus();
+        });
+      </script>
+    </main>
+  </body>
+</html>

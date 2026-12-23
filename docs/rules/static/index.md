@@ -11,6 +11,8 @@ The static layer runs [axe-core](https://github.com/dequelabs/axe-core) on every
 | violation                   | `violation`                            | 0.95       |
 | incomplete ("needs review") | `needs-review`, with a yes/no question | 0.5        |
 
+axe-core also runs inside every same-origin frame, nested frames included, so an image without alt text in an embedded page is found like one in the page itself. A finding inside a frame names the frame first, then the element: `#gallery-frame >>> #side-view`. Frames from another origin (a video player, a map or an advert served from another site) and sandboxed frames are not scanned. Two axe results are left out for frames: `bypass` on a frame's own document, because a way past repeated blocks belongs to the page, and axe's `frame-focusable-content` rule, because it also reports frames nobody can see or reach; [`keyboard/iframe-excluded-from-tab-order`](../keyboard/iframe-excluded-from-tab-order.md) checks that failure.
+
 Rule ids are `static/<axe rule id>`, for example `static/image-alt` or `static/color-contrast`. Each finding links to the Deque University page for the rule in its `fix` text.
 
 ## Questions the engine settles
@@ -39,6 +41,7 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 - [`aria-valid-attr-value`](aria-valid-attr-value.md): ARIA attribute with an invalid value.
 - [`autocomplete-valid`](autocomplete-valid.md): autocomplete value that browsers don't recognize.
 - [`avoid-inline-spacing`](avoid-inline-spacing.md): text spacing locked in a style attribute.
+- [`blink`](blink.md): text in a blink element.
 - [`button-name`](button-name.md): button without a name.
 - [`bypass`](bypass.md): no way to skip the repeated header and menu.
 - [`color-contrast`](color-contrast.md): text with too little contrast against its background.
@@ -50,16 +53,21 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 - [`html-lang-valid`](html-lang-valid.md): page language is not a valid language code.
 - [`html-xml-lang-mismatch`](html-xml-lang-mismatch.md): page `lang` and `xml:lang` name different languages.
 - [`image-alt`](image-alt.md): image without a text alternative.
+- [`input-button-name`](input-button-name.md): input button without a name.
 - [`input-image-alt`](input-image-alt.md): image button without alt text.
 - [`label`](label.md): form field without a label.
 - [`label-content-name-mismatch`](label-content-name-mismatch.md): control whose name leaves out its visible text.
+- [`link-in-text-block`](link-in-text-block.md): link in text told apart by color alone.
 - [`link-name`](link-name.md): link without a name.
 - [`list`](list.md): list with children that aren't list items.
+- [`listitem`](listitem.md): list item outside a list.
+- [`marquee`](marquee.md): scrolling text in a marquee element.
 - [`meta-refresh`](meta-refresh.md): page that reloads or redirects on a timer.
 - [`meta-viewport`](meta-viewport.md): viewport tag that turns off or limits zoom.
 - [`nested-interactive`](nested-interactive.md): control inside another control.
 - [`no-autoplay-audio`](no-autoplay-audio.md): sound that plays on its own.
 - [`object-alt`](object-alt.md): embedded object without a text alternative.
+- [`role-img-alt`](role-img-alt.md): element with `role="img"` without a text alternative.
 - [`scrollable-region-focusable`](scrollable-region-focusable.md): scrolling area that the keyboard can't reach.
 - [`select-name`](select-name.md): dropdown without a label.
 - [`summary-name`](summary-name.md): details summary without a name.

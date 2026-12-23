@@ -1,5 +1,12 @@
 import type { AxeResults } from 'axe-core';
-import { axeReason, axeTargetToSelector, mapAxeResults, wcagFromTags } from './map-axe.js';
+import {
+  AXE_DISABLED_RULES,
+  axeReason,
+  axeTargetToSelector,
+  inFrame,
+  mapAxeResults,
+  wcagFromTags,
+} from './map-axe.js';
 
 const page = { url: 'http://127.0.0.1/x.html', state: 'default', viewport: 'desktop' };
 
@@ -94,6 +101,38 @@ describe('mapAxeResults', () => {
     );
   });
 
+  it("drops bypass results on a frame's own document and keeps the top document's", () => {
+    const results = {
+      violations: [],
+      incomplete: [
+        rule(
+          'bypass',
+          ['cat.keyboard', 'wcag2a', 'wcag241'],
+          [
+            { target: ['html'], html: '<html lang="en">' },
+            { target: ['#map-frame', 'html'], html: '<html lang="en">' },
+          ],
+        ),
+      ],
+    } as unknown as AxeResults;
+    const out = mapAxeResults(results, page);
+    expect(out.map((f) => f.target.selector)).toEqual(['html']);
+  });
+
+  it('keeps other results inside frames, with the frame path in the selector', () => {
+    const results = {
+      violations: [
+        rule(
+          'image-alt',
+          ['cat.text-alternatives', 'wcag2a', 'wcag111'],
+          [{ target: ['#gallery-frame', 'img'], html: '<img src="side.svg">' }],
+        ),
+      ],
+      incomplete: [],
+    } as unknown as AxeResults;
+    expect(mapAxeResults(results, page)[0]?.target.selector).toBe('#gallery-frame >>> img');
+  });
+
   it('drops rules without WCAG success criteria', () => {
     const results = {
       violations: [rule('region', ['best-practice'], [{ target: ['p'], html: '<p>' }])],
@@ -108,6 +147,17 @@ describe('helpers', () => {
     expect(axeTargetToSelector(['iframe', ['my-el', 'button']] as never)).toBe(
       'iframe >>> my-el >>> button',
     );
+  });
+
+  it('tells frame targets from shadow-root targets', () => {
+    expect(inFrame(['#hero'])).toBe(false);
+    expect(inFrame([['my-card', 'img']] as unknown as string[])).toBe(false);
+    expect(inFrame(['#gallery-frame', 'img'])).toBe(true);
+    expect(inFrame(['#outer', ['my-card', 'img']] as unknown as string[])).toBe(true);
+  });
+
+  it('turns off frame-focusable-content (engine-keyboard checks that failure)', () => {
+    expect(AXE_DISABLED_RULES).toEqual(['frame-focusable-content']);
   });
 
   it('dedupes SCs', () => {

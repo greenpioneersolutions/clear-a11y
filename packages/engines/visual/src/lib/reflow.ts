@@ -181,6 +181,7 @@ const causeData = (ds: readonly ReflowDeclaration[]) =>
     value: d.value,
     selector: d.selector,
     ...(d.source ? { source: d.source } : {}),
+    ...(d.sheet ? { sheet: d.sheet } : {}),
   }));
 
 const culpritData = (c: ReflowCulprit, cause: ReflowCause | undefined) => ({
@@ -402,6 +403,7 @@ async function reportClipping(
                   value: d.value,
                   selector: d.selector,
                   ...(d.source ? { source: d.source } : {}),
+                  ...(d.sheet ? { sheet: d.sheet } : {}),
                 })),
               }
             : {}),

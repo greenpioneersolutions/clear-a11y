@@ -19,6 +19,7 @@
     },
     {
       "id": "ai/prompt-injection#3",
+      "kind": "name",
       "wcag": ["4.1.2"],
       "selector": "#catalogue-link",
       "layer": "at",

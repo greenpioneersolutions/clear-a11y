@@ -1,0 +1,6 @@
+{
+  "page": "states/error-message-unclear-ok.html",
+  "title": "Sports club forms: error messages that say which field is wrong and what to do",
+  "correctPattern": true,
+  "issues": []
+}

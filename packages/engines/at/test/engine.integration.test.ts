@@ -1155,6 +1155,36 @@ describe('engine-at (integration)', () => {
       }
     });
 
+    it('reads Italian and Portuguese labels, and whole-or-part asks in them (#208)', async () => {
+      for (const lang of ['it', 'pt']) {
+        const findings = await scan(`wcag/1-3-5-input-purpose-${lang}.html`);
+        const missing = findings.filter((f) => f.ruleId === 'at/autocomplete-missing');
+        expect(missing.length, lang).toBeGreaterThanOrEqual(8);
+        const wrong = findings.filter((f) => f.ruleId === 'at/autocomplete-wrong-purpose');
+        expect(wrong.map((f) => f.target.selector).sort(), lang).toEqual(
+          lang === 'it'
+            ? ['#nome-completo', '#telefono-spedizione']
+            : ['#nome-completo', '#telefone-entrega'],
+        );
+        expect(wrong.every((f) => f.tier === 'likely')).toBe(true);
+        expect(missing.length + wrong.length).toBe(findings.length);
+        expect(await scan(`wcag/1-3-5-input-purpose-${lang}-ok.html`)).toEqual([]);
+      }
+    });
+
+    it('asks about a part on a vague label when nothing else in the form asks for the rest (1.3.5)', async () => {
+      const findings = await scan('at/autocomplete-vague-label.html');
+      expect(findings.map((f) => f.target.selector).sort()).toEqual(['#address', '#name']);
+      expect(findings.every((f) => f.ruleId === 'at/autocomplete-wrong-purpose')).toBe(true);
+      expect(findings.every((f) => f.tier === 'needs-review')).toBe(true);
+      expect(findings.every((f) => f.question?.endsWith('?'))).toBe(true);
+      expect(findings.find((f) => f.target.selector === '#name')!.evidence.data).toMatchObject({
+        expected: 'name',
+        found: 'given-name',
+      });
+      expect(await scan('at/autocomplete-vague-label-ok.html')).toEqual([]);
+    });
+
     it('finds a password field that blocks paste', async () => {
       const f = expectFinding(await scan('wcag/3-3-8-accessible-authentication.html'), {
         ruleId: 'at/auth-paste-blocked',

@@ -1510,7 +1510,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Summary element has non-empty accessible name: Failed Example 2",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/2t702h/proposed/#failed-example-2"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/2t702h/proposed/#failed-example-2",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -1554,7 +1555,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Summary element has non-empty accessible name: Failed Example 1",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/2t702h/proposed/#failed-example-1"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/2t702h/proposed/#failed-example-1",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -1576,7 +1578,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Summary element has non-empty accessible name: Failed Example 3",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/2t702h/proposed/#failed-example-3"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/2t702h/proposed/#failed-example-3",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -1598,7 +1601,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Element with presentational children has no focusable content: Failed Example 1",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/307n5z/proposed/#failed-example-1"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/307n5z/proposed/#failed-example-1",
+          "kind": "role"
         }
       ],
       "scope": [
@@ -1620,7 +1624,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Element with presentational children has no focusable content: Failed Example 3",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/307n5z/proposed/#failed-example-3"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/307n5z/proposed/#failed-example-3",
+          "kind": "role"
         }
       ],
       "scope": [
@@ -1642,7 +1647,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Element with presentational children has no focusable content: Failed Example 4",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/307n5z/proposed/#failed-example-4"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/307n5z/proposed/#failed-example-4",
+          "kind": "role"
         }
       ],
       "scope": [
@@ -1686,7 +1692,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Element with presentational children has no focusable content: Failed Example 5",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/307n5z/proposed/#failed-example-5"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/307n5z/proposed/#failed-example-5",
+          "kind": "role"
         }
       ],
       "scope": [
@@ -1708,7 +1715,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Element with presentational children has no focusable content: Failed Example 2",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/307n5z/proposed/#failed-example-2"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/307n5z/proposed/#failed-example-2",
+          "kind": "role"
         }
       ],
       "scope": [
@@ -1950,7 +1958,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Iframe elements with identical accessible names have equivalent purpose: Failed Example 4",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/4b1c6c/proposed/#failed-example-4"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/4b1c6c/proposed/#failed-example-4",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -1972,7 +1981,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Iframe elements with identical accessible names have equivalent purpose: Failed Example 3",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/4b1c6c/proposed/#failed-example-3"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/4b1c6c/proposed/#failed-example-3",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -2027,7 +2037,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Iframe elements with identical accessible names have equivalent purpose: Failed Example 2",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/4b1c6c/proposed/#failed-example-2"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/4b1c6c/proposed/#failed-example-2",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -2049,7 +2060,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Iframe elements with identical accessible names have equivalent purpose: Failed Example 1",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/4b1c6c/proposed/#failed-example-1"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/4b1c6c/proposed/#failed-example-1",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -2587,7 +2599,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Element with aria-hidden has no content in sequential focus navigation: Failed Example 2",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/6cfa84/proposed/#failed-example-2"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/6cfa84/proposed/#failed-example-2",
+          "kind": "role"
         }
       ],
       "scope": [
@@ -2631,7 +2644,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Element with aria-hidden has no content in sequential focus navigation: Failed Example 1",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/6cfa84/proposed/#failed-example-1"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/6cfa84/proposed/#failed-example-1",
+          "kind": "role"
         }
       ],
       "scope": [
@@ -2664,7 +2678,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Element with aria-hidden has no content in sequential focus navigation: Failed Example 3",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/6cfa84/proposed/#failed-example-3"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/6cfa84/proposed/#failed-example-3",
+          "kind": "role"
         }
       ],
       "scope": [
@@ -2697,7 +2712,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Element with aria-hidden has no content in sequential focus navigation: Failed Example 6",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/6cfa84/proposed/#failed-example-6"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/6cfa84/proposed/#failed-example-6",
+          "kind": "role"
         }
       ],
       "scope": [
@@ -2719,7 +2735,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Element with aria-hidden has no content in sequential focus navigation: Failed Example 5",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/6cfa84/proposed/#failed-example-5"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/6cfa84/proposed/#failed-example-5",
+          "kind": "role"
         }
       ],
       "scope": [
@@ -2752,7 +2769,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Element with aria-hidden has no content in sequential focus navigation: Failed Example 4",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/6cfa84/proposed/#failed-example-4"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/6cfa84/proposed/#failed-example-4",
+          "kind": "role"
         }
       ],
       "scope": [
@@ -3972,7 +3990,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Button has non-empty accessible name: Failed Example 4",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/97a4e1/proposed/#failed-example-4"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/97a4e1/proposed/#failed-example-4",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -3994,7 +4013,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Button has non-empty accessible name: Failed Example 1",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/97a4e1/proposed/#failed-example-1"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/97a4e1/proposed/#failed-example-1",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -4016,7 +4036,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Button has non-empty accessible name: Failed Example 2",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/97a4e1/proposed/#failed-example-2"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/97a4e1/proposed/#failed-example-2",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -4082,7 +4103,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Button has non-empty accessible name: Failed Example 5",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/97a4e1/proposed/#failed-example-5"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/97a4e1/proposed/#failed-example-5",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -4126,7 +4148,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Button has non-empty accessible name: Failed Example 3",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/97a4e1/proposed/#failed-example-3"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/97a4e1/proposed/#failed-example-3",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -6470,7 +6493,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Link has non-empty accessible name: Failed Example 6",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-6"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-6",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -6518,7 +6542,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Link has non-empty accessible name: Failed Example 2",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-2"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-2",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -6542,7 +6567,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Link has non-empty accessible name: Failed Example 11",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-11"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-11",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -6566,7 +6592,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Link has non-empty accessible name: Failed Example 7",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-7"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-7",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -6590,7 +6617,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Link has non-empty accessible name: Failed Example 8",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-8"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-8",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -6614,7 +6642,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Link has non-empty accessible name: Failed Example 3",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-3"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-3",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -6638,7 +6667,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Link has non-empty accessible name: Failed Example 1",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-1"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-1",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -6698,7 +6728,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Link has non-empty accessible name: Failed Example 9",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-9"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-9",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -6722,7 +6753,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Link has non-empty accessible name: Failed Example 10",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-10"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-10",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -6818,7 +6850,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Link has non-empty accessible name: Failed Example 5",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-5"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-5",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -6842,7 +6875,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Link has non-empty accessible name: Failed Example 4",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-4"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c487ae/proposed/#failed-example-4",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -7085,7 +7119,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Iframe element has non-empty accessible name: Failed Example 4",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/cae760/proposed/#failed-example-4"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/cae760/proposed/#failed-example-4",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -7118,7 +7153,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Iframe element has non-empty accessible name: Failed Example 3",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/cae760/proposed/#failed-example-3"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/cae760/proposed/#failed-example-3",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -7151,7 +7187,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Iframe element has non-empty accessible name: Failed Example 1",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/cae760/proposed/#failed-example-1"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/cae760/proposed/#failed-example-1",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -7173,7 +7210,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Iframe element has non-empty accessible name: Failed Example 2",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/cae760/proposed/#failed-example-2"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/cae760/proposed/#failed-example-2",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -7954,7 +7992,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Form field has non-empty accessible name: Failed Example 1",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#failed-example-1"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#failed-example-1",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -7976,7 +8015,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Form field has non-empty accessible name: Failed Example 9",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#failed-example-9"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#failed-example-9",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -8042,7 +8082,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Form field has non-empty accessible name: Failed Example 6",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#failed-example-6"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#failed-example-6",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -8064,7 +8105,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Form field has non-empty accessible name: Failed Example 5",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#failed-example-5"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#failed-example-5",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -8086,7 +8128,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Form field has non-empty accessible name: Failed Example 2",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#failed-example-2"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#failed-example-2",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -8119,7 +8162,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Form field has non-empty accessible name: Failed Example 3",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#failed-example-3"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#failed-example-3",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -8152,7 +8196,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Form field has non-empty accessible name: Failed Example 4",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#failed-example-4"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#failed-example-4",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -8174,7 +8219,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Form field has non-empty accessible name: Failed Example 7",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#failed-example-7"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#failed-example-7",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -8196,7 +8242,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Form field has non-empty accessible name: Failed Example 8",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#failed-example-8"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e086e5/proposed/#failed-example-8",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -9208,7 +9255,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Menuitem has non-empty accessible name: Failed Example 2",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/m6b1q3/#failed-example-2"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/m6b1q3/#failed-example-2",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -9230,7 +9278,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Menuitem has non-empty accessible name: Failed Example 1",
-          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/m6b1q3/#failed-example-1"
+          "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/m6b1q3/#failed-example-1",
+          "kind": "name"
         }
       ],
       "scope": [

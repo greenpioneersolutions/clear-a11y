@@ -260,6 +260,7 @@ export async function checkTextSpacing(run: VisualRun, base: LayoutSnapshot): Pr
                     value: d.value,
                     selector: d.selector,
                     ...(d.source ? { source: d.source } : {}),
+                    ...(d.sheet ? { sheet: d.sheet } : {}),
                   })),
                 }
               : {}),

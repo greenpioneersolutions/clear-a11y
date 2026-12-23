@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Formulário de contato sem autocomplete</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 12px; }
+      .hint { margin: 0 0 4px; color: #4a4a4a; }
+      input { font: inherit; border: 2px solid #767676; padding: 4px; max-width: 100%; box-sizing: border-box; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Seus dados</h1>
+      <!-- Seeded barrier: a Portuguese form (lang="pt"). The contact fields have no autocomplete tokens (read from Portuguese labels), the "Nome completo" field names only the surname, and the phone field's hint asks for the country code but the token leaves it out. WCAG 1.3.5. -->
+      <h2>Contato</h2>
+      <form id="dados" action="#">
+        <div class="field">
+          <label for="primeiro-nome">Primeiro nome</label>
+          <input id="primeiro-nome" name="primeiro-nome" />
+        </div>
+        <div class="field">
+          <label for="sobrenome">Sobrenome</label>
+          <input id="sobrenome" name="sobrenome" />
+        </div>
+        <div class="field">
+          <label for="email">E-mail</label>
+          <input id="email" name="email" type="email" />
+        </div>
+        <div class="field">
+          <label for="celular">Celular</label>
+          <input id="celular" name="celular" type="tel" />
+        </div>
+        <div class="field">
+          <label for="endereco">Endereço</label>
+          <input id="endereco" name="endereco" />
+        </div>
+        <div class="field">
+          <label for="complemento">Complemento</label>
+          <input id="complemento" name="complemento" />
+        </div>
+        <div class="field">
+          <label for="cep">CEP</label>
+          <input id="cep" name="cep" />
+        </div>
+        <div class="field">
+          <label for="cidade">Cidade</label>
+          <input id="cidade" name="cidade" />
+        </div>
+        <div class="field">
+          <label for="estado">Estado</label>
+          <input id="estado" name="estado" />
+        </div>
+        <button type="submit">Salvar</button>
+      </form>
+      <h2>Entrega</h2>
+      <form id="entrega" action="#">
+        <div class="field">
+          <label for="nome-completo">Nome completo</label>
+          <input id="nome-completo" name="nome-completo" autocomplete="shipping family-name" />
+        </div>
+        <div class="field">
+          <label for="telefone-entrega">Telefone</label>
+          <p id="telefone-entrega-hint" class="hint">Inclua o código do país, por exemplo +55</p>
+          <input id="telefone-entrega" name="telefone-entrega" type="tel" aria-describedby="telefone-entrega-hint" autocomplete="shipping tel-national" />
+        </div>
+        <button type="submit">Continuar</button>
+      </form>
+    </main>
+  </body>
+</html>

@@ -275,7 +275,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Buttons: Empty button",
-          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#buttons-empty-button"
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#buttons-empty-button",
+          "kind": "name"
         }
       ],
       "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#buttons-empty-button"
@@ -643,7 +644,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Forms: Empty label found",
-          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-empty-label-found"
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-empty-label-found",
+          "kind": "name"
         }
       ],
       "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-empty-label-found"
@@ -939,7 +941,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Forms: Form element has no label",
-          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-form-element-has-no-label"
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-form-element-has-no-label",
+          "kind": "name"
         }
       ],
       "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-form-element-has-no-label"
@@ -995,7 +998,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Forms: Label element with for= attribute but not matching id= attribute of form control",
-          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-label-element-with-for-attribute-but-not-matching-id=-attribute-of-form-control"
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-label-element-with-for-attribute-but-not-matching-id=-attribute-of-form-control",
+          "kind": "name"
         }
       ],
       "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-label-element-with-for-attribute-but-not-matching-id=-attribute-of-form-control"
@@ -1015,7 +1019,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Forms: Labels missing when they would look clumsy for some form controls",
-          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-labels-missing-when-they-would-look-clumsy-for-some-form-controls"
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-labels-missing-when-they-would-look-clumsy-for-some-form-controls",
+          "kind": "name"
         }
       ],
       "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-labels-missing-when-they-would-look-clumsy-for-some-form-controls"
@@ -1035,7 +1040,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Forms: Missing labels in checkboxes",
-          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-missing-labels-in-checkboxes"
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-missing-labels-in-checkboxes",
+          "kind": "name"
         }
       ],
       "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#forms-missing-labels-in-checkboxes"
@@ -1127,7 +1133,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Frames: iframe is missing a title attribute",
-          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#frames-iframe-is-missing-a-title-attribute"
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#frames-iframe-is-missing-a-title-attribute",
+          "kind": "name"
         }
       ],
       "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#frames-iframe-is-missing-a-title-attribute"
@@ -1145,7 +1152,8 @@
           "selector": "*",
           "layer": "at",
           "description": "Frames: iframe title attribute does not describe the content or purpose of the iframe",
-          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe"
+          "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe",
+          "kind": "name"
         }
       ],
       "source": "https://alphagov.github.io/accessibility-tool-audit/test-cases.html#frames-iframe-title-attribute-does-not-describe-the-content-or-purpose-of-the-iframe"

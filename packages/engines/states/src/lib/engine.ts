@@ -55,12 +55,20 @@ import { visibleSetDiff } from './visible-set-diff.js';
 import { detectErrorNotAssociated, errorNotAssociatedRule } from '../rules/error-not-associated.js';
 import {
   describeErrorNamesNoField,
-  detectErrorNamesNoField,
+  describeUnclearErrorMessage,
+  detectUnclearErrorMessage,
   errorNamesNoFieldRule,
   isErrorBox,
   nearbyErrorText,
   type FieldMarks,
 } from '../rules/error-names-no-field.js';
+import {
+  describeErrorMessageHidden,
+  detectErrorMessageHidden,
+  errorMessageHiddenRule,
+  exposedIn,
+} from '../rules/error-message-hidden.js';
+import { collectHiddenErrorBoxes } from './hidden-errors-in-page.js';
 import {
   collectRenderedErrorForms,
   readErrorFields,
@@ -670,8 +678,10 @@ function linkedFrom(messages: readonly MessageRaw[], raw: FieldRaw): boolean {
 }
 
 /**
- * Reports a form whose error message names none of its fields while nothing marks a field
- * (states/error-names-no-field), when `detectErrorNamesNoField` finds one.
+ * Reports a form whose error message doesn't say which field is wrong or what is wrong with it
+ * (states/error-names-no-field), when `detectUnclearErrorMessage` finds one: a message that names
+ * no field while nothing marks one, or (on a page that loads with the message) one that names a
+ * label two fields share, or names a field but gives no cause.
  */
 async function reportNamesNoField(
   ex: Explorer,
@@ -684,13 +694,19 @@ async function reportNamesNoField(
     data?: Record<string, unknown>;
   },
 ): Promise<void> {
-  const i = detectErrorNamesNoField({
-    messages: input.messages.map((m) => m.text),
-    fields: input.fields,
-  });
-  const shown = i === undefined ? undefined : input.messages[i];
-  if (!shown) return;
-  const text = describeErrorNamesNoField(shown.text, input.fields, input.mode);
+  // The name and cause checks read messages a page loads with. After a submit, the message text
+  // is gathered outside every field's own area and answers values the engine typed; those checks
+  // wait for a benchmark run there.
+  const hit = detectUnclearErrorMessage(
+    { messages: input.messages.map((m) => m.text), fields: input.fields },
+    { nameAndCause: input.mode === 'rendered' },
+  );
+  const shown = hit === undefined ? undefined : input.messages[hit.index];
+  if (!hit || !shown) return;
+  const text =
+    hit.kind === 'no-field'
+      ? describeErrorNamesNoField(shown.text, input.fields, input.mode)
+      : describeUnclearErrorMessage(shown.text, hit, input.mode);
   const f = finding(ex, errorNamesNoFieldRule, {
     tier: 'needs-review',
     state: input.state,
@@ -700,9 +716,11 @@ async function reportNamesNoField(
     html: shown.html,
     data: {
       mode: input.mode,
+      kind: hit.kind,
       form: input.form,
       errorText: shown.text,
       fields: input.fields.map((x) => ({ selector: x.selector, names: x.names })),
+      ...(hit.kind === 'no-field' ? {} : { about: hit.fields.map((x) => x.selector) }),
       ...input.data,
     },
   });
@@ -715,9 +733,9 @@ async function reportNamesNoField(
 
 /**
  * On the default page: forms that load with an error message (an alert or error box in the form
- * or just before it) that names none of their fields while no field is marked
- * (states/error-names-no-field). `red` holds the fields shown in an error colour, which
- * states/error-color-only judges.
+ * or just before it) that names none of their fields while no field is marked, names a label two
+ * fields share, or names a field without saying what is wrong (states/error-names-no-field).
+ * `red` holds the fields shown in an error colour, which states/error-color-only judges.
  */
 async function checkRenderedMessages(ex: Explorer, red: ReadonlySet<string>): Promise<void> {
   if (ex.opts.maxForms === 0 || outOfTime(ex)) return;
@@ -757,6 +775,39 @@ async function checkRenderedMessages(ex: Explorer, red: ReadonlySet<string>): Pr
     ex.ctx.log.debug('states: could not check error messages shown on load', {
       error: String(err),
     });
+  }
+}
+
+/**
+ * On the default page: error messages shown on screen inside `aria-hidden="true"`, in a form or
+ * just before one, that no field points at and whose text isn't exposed anywhere else
+ * (states/error-message-hidden).
+ */
+async function checkHiddenErrors(ex: Explorer): Promise<void> {
+  if (ex.opts.maxForms === 0 || outOfTime(ex)) return;
+  try {
+    const { boxes, exposed } = await ex.page.evaluate(collectHiddenErrorBoxes, { max: 20 });
+    for (const box of boxes) {
+      const hit = detectErrorMessageHidden({
+        ...box,
+        exposedElsewhere: exposedIn(box.text, exposed),
+      });
+      if (!hit) continue;
+      const f = finding(ex, errorMessageHiddenRule, {
+        tier: 'likely',
+        state: 'default',
+        selector: box.selector,
+        message: describeErrorMessageHidden(box.text),
+        html: box.html,
+        data: { form: box.form, errorText: box.text, ariaHidden: true },
+      });
+      const shot = await captureElement(ex.ctx, box.selector, 'states-error-message-hidden').catch(
+        () => undefined,
+      );
+      keep(ex, shot ? { ...f, evidence: { ...f.evidence, screenshot: shot } } : f);
+    }
+  } catch (err) {
+    ex.ctx.log.debug('states: could not check hidden error messages', { error: String(err) });
   }
 }
 
@@ -1885,6 +1936,7 @@ export function createStatesEngine(): Engine {
       await checkCharts(ex);
       const red = await checkRenderedErrors(ex);
       await checkRenderedMessages(ex, red);
+      await checkHiddenErrors(ex);
       await checkExpanded(ex, candidates);
       await checkImageSwaps(ex, candidates);
       await checkFocusLoss(ex, candidates);

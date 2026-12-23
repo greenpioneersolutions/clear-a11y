@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: a notice that stays still</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .notice { margin: 16px 0; padding: 8px 12px; border-left: 4px solid #1a1a1a; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: a notice that stays still</h1>
+      <!-- Correct pattern for docs/rules/static/blink.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <p class="notice">
+        <strong>Sale ends Friday.</strong> Winter coats are 30% off until the shop closes on Friday.
+      </p>
+    </main>
+  </body>
+</html>

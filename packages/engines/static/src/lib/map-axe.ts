@@ -6,6 +6,30 @@ export const ENGINE_NAME = 'engine-static';
 /** WCAG 2.0, 2.1 and 2.2 at levels A and AA. Best-practice rules (no WCAG SC) are not run. */
 export const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
 
+/**
+ * axe rules the static layer turns off although they carry a WCAG tag. `frame-focusable-content`
+ * (2.1.1, ACT akn7bn) can only run once axe is inside the frame, and it reports frames nobody can
+ * see or reach (hidden, faded out, inert). `keyboard/iframe-excluded-from-tab-order` checks the
+ * same failure on visible, non-inert frames, read through Playwright so cross-origin frames count.
+ */
+export const AXE_DISABLED_RULES: readonly string[] = ['frame-focusable-content'];
+
+/**
+ * Page-level axe rules whose results inside a frame are dropped: axe runs `bypass` (2.4.1) on
+ * each frame's own document too, but a way past repeated blocks belongs to the page. The top
+ * document's own `bypass` result stays.
+ */
+const PAGE_LEVEL_RULES = new Set(['bypass']);
+
+/**
+ * Pure: true when an axe target names an element inside a frame. Each entry of an axe target is
+ * one document, from the top down (`['#map-frame', 'img']`); a path through shadow roots is a
+ * nested array inside one entry, so it doesn't count.
+ */
+export function inFrame(target: NodeResult['target']): boolean {
+  return target.length > 1;
+}
+
 /** Yes/no questions for axe "incomplete" results, so a human can settle them quickly. */
 const QUESTIONS: Record<string, string> = {
   'color-contrast':
@@ -85,7 +109,10 @@ function toFinding(
   });
 }
 
-/** Pure mapping from axe results to Clear A11Y findings. */
+/**
+ * Pure mapping from axe results to Clear A11Y findings. Results for page-level rules on a frame's
+ * own document (`PAGE_LEVEL_RULES`) are left out.
+ */
 export function mapAxeResults(
   results: Pick<AxeResults, 'violations' | 'incomplete'>,
   page: PageRef,
@@ -97,6 +124,7 @@ export function mapAxeResults(
   ] as const) {
     for (const rule of list) {
       for (const node of rule.nodes) {
+        if (PAGE_LEVEL_RULES.has(rule.id) && inFrame(node.target)) continue;
         const f = toFinding(rule, node, kind, page);
         if (f) out.push(f);
       }

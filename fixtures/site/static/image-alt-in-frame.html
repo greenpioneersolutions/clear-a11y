@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Product page: a photo frame whose image has no alt text</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; }
+      a { color: #1a4f8b; }
+      iframe { display: block; box-sizing: border-box; width: 100%; max-width: 100%; height: 240px; border: 1px solid #595959; margin: 16px 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Trail running shoe</h1>
+      <!-- Seeded barrier (1.1.1): the product photo sits in a same-origin frame (srcdoc), and the
+           image in it has no alt attribute. The frame itself has a title; the image inside it is
+           what screen reader users can't tell anything about. axe-core only sees it when it runs
+           inside the frame too. -->
+      <iframe
+        id="gallery-frame"
+        title="Product photos"
+        srcdoc="<!doctype html><html lang='en'><head><title>Product photos</title><style>body{margin:0;padding:12px 16px;font:16px/1.5 system-ui,sans-serif;color:#1a1a1a;background:#fff}h2{font-size:1.25rem;margin:0 0 8px}img{display:block;max-width:100%;height:auto}</style></head><body><h2>Product photos</h2><img id='side-view' src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22240%22 height=%22120%22%3E%3Crect width=%22240%22 height=%22120%22 fill=%22%23345%22/%3E%3C/svg%3E' width='240' height='120'></body></html>"
+      ></iframe>
+      <p>Lightweight shoe with a grippy sole. <a href="#sizes">See the size guide</a></p>
+    </main>
+  </body>
+</html>
