@@ -22,6 +22,30 @@ describe('engine-static (integration)', () => {
     expect(f.evidence.screenshot).toMatch(/^memory:/);
   });
 
+  it('runs axe-core inside same-origin frames and names targets through the frame', async () => {
+    const f = expectFinding(await scan('static/image-alt-in-frame.html'), {
+      ruleId: 'static/image-alt',
+      selector: '#gallery-frame >>> #side-view',
+    });
+    expect(f.tier).toBe('violation');
+    expect(f.wcag).toEqual(['1.1.1']);
+    expect(await scan('static/image-alt-in-frame-ok.html')).toEqual([]);
+  });
+
+  it("leaves out frames' own bypass questions and axe's frame-focusable-content", async () => {
+    // engine-keyboard reports frames taken out of the Tab order; axe's rule would also flag the
+    // hidden and faded frames on the correct-pattern page.
+    expectNoFinding(await scan('keyboard/iframe-excluded-from-tab-order-ok.html'), {
+      tier: 'violation',
+    });
+    const seeded = await scan('keyboard/iframe-excluded-from-tab-order.html');
+    expectNoFinding(seeded, { ruleId: 'static/frame-focusable-content' });
+    expectNoFinding(seeded, { ruleId: 'static/target-size' });
+    expect(
+      seeded.filter((f) => f.ruleId === 'static/bypass' && f.target.selector.includes('>>>')),
+    ).toEqual([]);
+  });
+
   it('accepts a placeholder as a name (a known axe gap other layers must cover)', async () => {
     expectNoFinding(await scan('static/form-missing-label.html'), { selector: '#email' });
   });
