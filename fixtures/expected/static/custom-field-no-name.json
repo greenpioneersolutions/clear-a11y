@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "static/custom-field-no-name#1",
+      "kind": "name",
       "wcag": ["4.1.2"],
       "selector": "#gift-message",
       "layer": "static",

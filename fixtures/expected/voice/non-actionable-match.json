@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "voice/non-actionable-match#1",
+      "kind": "role",
       "wcag": ["4.1.2"],
       "selector": "#subscribe",
       "layer": "voice",

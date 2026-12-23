@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "static/select-no-label#1",
+      "kind": "name",
       "wcag": ["4.1.2"],
       "selector": "#sort",
       "layer": "static",

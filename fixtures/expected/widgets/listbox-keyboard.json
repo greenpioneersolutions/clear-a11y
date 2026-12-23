@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "widgets/listbox-keyboard#1",
+      "kind": "state",
       "wcag": ["4.1.2"],
       "selector": "#size-list",
       "layer": "widgets",

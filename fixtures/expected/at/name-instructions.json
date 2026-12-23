@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "at/name-instructions#1",
+      "kind": "name",
       "wcag": ["4.1.2"],
       "selector": "#buy-button",
       "layer": "at",
@@ -13,6 +14,7 @@
     },
     {
       "id": "at/name-instructions#2",
+      "kind": "name",
       "wcag": ["4.1.2"],
       "selector": "#size-button",
       "layer": "at",
@@ -21,6 +23,7 @@
     },
     {
       "id": "at/name-instructions#3",
+      "kind": "name",
       "wcag": ["4.1.2"],
       "selector": "#email-field",
       "layer": "at",
@@ -29,6 +32,7 @@
     },
     {
       "id": "at/name-instructions#4",
+      "kind": "name",
       "wcag": ["4.1.2"],
       "selector": "#subscribe-button",
       "layer": "at",
@@ -37,6 +41,7 @@
     },
     {
       "id": "at/name-instructions#5",
+      "kind": "name",
       "wcag": ["4.1.2", "2.5.3"],
       "selector": "#track-link",
       "layer": "at",
@@ -45,6 +50,7 @@
     },
     {
       "id": "at/name-instructions#6",
+      "kind": "name",
       "wcag": ["4.1.2"],
       "selector": "#help-link",
       "layer": "at",
@@ -53,6 +59,7 @@
     },
     {
       "id": "at/name-instructions#7",
+      "kind": "name",
       "wcag": ["4.1.2"],
       "selector": "#returns-link",
       "layer": "at",

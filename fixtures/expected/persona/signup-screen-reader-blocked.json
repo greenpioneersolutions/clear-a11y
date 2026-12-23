@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "persona/signup-screen-reader-blocked#1",
+      "kind": "name",
       "wcag": ["4.1.2"],
       "selector": "#signup",
       "layer": "persona",
