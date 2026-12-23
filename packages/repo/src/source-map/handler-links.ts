@@ -58,8 +58,9 @@ function spotsOf(f: Finding): Spot[] {
   const spots: Spot[] = [];
   if (f.source) {
     const match = isRecord(data['sourceMatch']) ? data['sourceMatch'] : {};
-    // The story file is where a story is written, not the element: no line to match.
-    if (match['strategy'] !== 'story-file') {
+    // The story file is where a story is written, and a CSS rule's line is in a stylesheet:
+    // neither is the element, so there's no line to match.
+    if (match['strategy'] !== 'story-file' && match['strategy'] !== 'css-rule') {
       const c = typeof match['confidence'] === 'number' ? match['confidence'] : 1;
       spots.push({ file: f.source.file, line: f.source.line, confidence: c });
     }

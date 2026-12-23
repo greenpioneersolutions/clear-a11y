@@ -259,6 +259,7 @@ async function reportClipping(
                   value: d.value,
                   selector: d.selector,
                   ...(d.source ? { source: d.source } : {}),
+                  ...(d.sheet ? { sheet: d.sheet } : {}),
                 })),
               }
             : {}),

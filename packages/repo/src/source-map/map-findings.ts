@@ -4,6 +4,14 @@ import type { Finding, SourceLocation } from '@clear-a11y/core';
 import { detectRepo } from '../detect/detect-repo.js';
 import { listSourceFiles } from '../detect/files.js';
 import { attributesFromHtml, sourceRefFromAttributes, type SourceRef } from './attributes.js';
+import {
+  CSS_SOURCE_CONFIDENCE,
+  createCssSourceResolver,
+  cssRuleRefOf,
+  type CssSource,
+  type CssSourceOptions,
+} from './css-rules.js';
+import { normalizeRepoPath, toPosix } from './paths.js';
 import { fileFromReactSource, type ReactDebugSource } from './react-fiber.js';
 import { cluesFromFinding, scoreCandidates, searchClues, type SourceCandidate } from './search.js';
 
@@ -27,39 +35,20 @@ export interface MapFindingsOptions {
   minConfidence?: number;
   /** Repo-relative source files to search (default: detected source folders). */
   files?: readonly string[];
+  /**
+   * Maps the CSS rule a focus or color finding names to a repo stylesheet by reading the style
+   * sheet and its source map from the page's own local server (see css-rules.ts). On by default
+   * (the global `fetch`); `false` turns it off.
+   */
+  css?: CssSourceOptions | false;
 }
 
-export type MappingStrategy = 'attribute' | 'react-debug-source' | SourceCandidate['strategy'];
+export type MappingStrategy =
+  'attribute' | 'react-debug-source' | 'css-rule' | SourceCandidate['strategy'];
 
 const SEARCH_EXTENSIONS = ['js', 'jsx', 'mjs', 'ts', 'tsx', 'vue', 'svelte', 'html'];
-const toPosix = (p: string) => p.replace(/\\/g, '/');
 
-/** Removes trailing slashes in linear time (a `/\/+$/` regex backtracks on long runs of `/`). */
-function trimTrailingSlashes(value: string): string {
-  let end = value.length;
-  while (end > 0 && value[end - 1] === '/') end--;
-  return value.slice(0, end);
-}
-
-/**
- * Repo-relative POSIX path for a file reference, or undefined when it points outside the repo.
- * Accepts absolute paths (POSIX or Windows), "./src/App.tsx" and dev-server style "/src/App.tsx".
- */
-export function normalizeRepoPath(file: string, repoRoot: string): string | undefined {
-  const f = toPosix(file.trim());
-  const root = trimTrailingSlashes(toPosix(repoRoot));
-  const sameRoot = (a: string, b: string) =>
-    /^[a-zA-Z]:/.test(b)
-      ? a.toLowerCase().startsWith(`${b.toLowerCase()}/`)
-      : a.startsWith(`${b}/`);
-  let rel: string;
-  if (sameRoot(f, root)) rel = f.slice(root.length + 1);
-  else if (/^[a-zA-Z]:\//.test(f)) return undefined;
-  else rel = f.replace(/^\.?\/+/, '');
-  rel = rel.replace(/^\.\//, '');
-  if (!rel || rel.split('/').includes('..')) return undefined;
-  return rel;
-}
+export { normalizeRepoPath };
 
 interface Resolved {
   location: SourceLocation;
@@ -165,12 +154,31 @@ async function resolve(
   };
 }
 
+/** The finding with `evidence.data.cssSource` set. */
+function withCssSource(f: Finding, css: CssSource | undefined): Finding {
+  if (!css) return f;
+  return {
+    ...f,
+    evidence: {
+      ...f.evidence,
+      data: { ...f.evidence.data, cssSource: { file: css.file, line: css.line, via: css.via } },
+    },
+  };
+}
+
 /**
  * Best-effort runtime -> source mapping. For each finding without `source`, tries the attribute
  * convention, React debug info (via `hints`), then a literal search for the element's id, test id,
  * class and text. `source` is only set when the confidence reaches `minConfidence` (default 0.8);
  * otherwise the top candidates are kept in `evidence.data.sourceCandidates` for a human. Never
  * guesses a location. Returns new finding objects; inputs are not modified.
+ *
+ * A finding whose evidence names the CSS rule responsible (engine-keyboard's focus style rules,
+ * engine-visual's color rule and layout causes) also gets `evidence.data.cssSource` (`file`,
+ * `line`, `via`) when that rule is found in a repo stylesheet (css-rules.ts), whether it has a
+ * `source` or not. When the element itself can't be located, that stylesheet line becomes the
+ * finding's `source` (strategy `css-rule`): it is where the fix goes. An existing or element
+ * `source` is never replaced.
  */
 export async function mapFindingsToSource(
   findings: readonly Finding[],
@@ -179,13 +187,19 @@ export async function mapFindingsToSource(
 ): Promise<Finding[]> {
   const min = options.minConfidence ?? 0.8;
   const index = new SourceIndex(repoPath, options.files);
+  const cssResolver =
+    options.css === false ? undefined : createCssSourceResolver(repoPath, options.css ?? {});
   const out: Finding[] = [];
-  for (const f of findings) {
+  for (const original of findings) {
+    const ref = cssResolver ? cssRuleRefOf(original) : undefined;
+    const css = ref && cssResolver ? await cssResolver(ref, original.page.url) : undefined;
+    const f = withCssSource(original, css);
     if (f.source) {
       out.push(f);
       continue;
     }
     const { best, candidates } = await resolve(f, await options.hints?.(f), repoPath, index);
+    const cssConfidence = css ? CSS_SOURCE_CONFIDENCE[css.via] : 0;
     if (best && best.confidence >= min) {
       out.push({
         ...f,
@@ -195,6 +209,19 @@ export async function mapFindingsToSource(
           data: {
             ...f.evidence.data,
             sourceMatch: { strategy: best.strategy, confidence: best.confidence },
+          },
+        },
+      });
+    } else if (css && cssConfidence >= min) {
+      out.push({
+        ...f,
+        source: { file: css.file, line: css.line },
+        evidence: {
+          ...f.evidence,
+          data: {
+            ...f.evidence.data,
+            sourceMatch: { strategy: 'css-rule', via: css.via, confidence: cssConfidence },
+            ...(candidates.length ? { sourceCandidates: candidates.slice(0, 3) } : {}),
           },
         },
       });
