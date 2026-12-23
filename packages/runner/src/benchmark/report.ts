@@ -165,10 +165,10 @@ export function tierMetricsToMarkdown(r: BenchmarkResult): string[] {
 
 /** One-paragraph statement of what recall by kind means, for reports. */
 export const RECALL_BY_KIND_NOTE =
-  'Recall of a criterion split by the `kind` its expected entries are tagged with in `fixtures/expected/`: for 4.1.3 the action that shows the status message, for 1.3.5 what is wrong with the autocomplete token. An issue counts under its primary criterion only, as matched when a matching finding cites that criterion. Entries of the criterion with no kind count as "other". Reported, not gated.';
+  'Recall of a criterion split by the `kind` its expected entries are tagged with in `fixtures/expected/`: for 4.1.3 the action that shows the status message, for 1.3.5 what is wrong with the autocomplete token, for 4.1.2 whether the name, role, state or value is wrong. An issue counts under its primary criterion only, as matched when a matching finding cites that criterion. Entries of the criterion with no kind count as "other". Reported, not gated.';
 
 /**
- * "Recall by kind" section (#204, #208): recall of each tagged criterion by the kind of its
+ * "Recall by kind" section (#204, #208, #189): recall of each tagged criterion by the kind of its
  * expected issues. Empty when no issue has a kind, and for results recorded before it existed.
  */
 export function recallByKindToMarkdown(r: BenchmarkResult): string[] {

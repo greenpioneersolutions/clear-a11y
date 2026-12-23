@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "widgets/combobox-keyboard#1",
+      "kind": "state",
       "wcag": ["4.1.2"],
       "selector": "#country-combobox",
       "layer": "widgets",

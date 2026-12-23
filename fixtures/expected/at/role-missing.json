@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "at/role-missing#1",
+      "kind": "role",
       "wcag": ["4.1.2"],
       "selector": "#in-stock-filter",
       "layer": "at",

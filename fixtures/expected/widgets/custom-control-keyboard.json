@@ -21,6 +21,7 @@
     },
     {
       "id": "widgets/custom-control-keyboard#3",
+      "kind": "role",
       "wcag": ["4.1.2"],
       "selector": "#copy-link",
       "layer": "at",

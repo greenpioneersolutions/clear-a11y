@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "at/toggle-state-not-updated#1",
+      "kind": "state",
       "wcag": ["4.1.2"],
       "selector": "#orders-switch",
       "layer": "at",
@@ -13,6 +14,7 @@
     },
     {
       "id": "at/toggle-state-not-updated#2",
+      "kind": "state",
       "wcag": ["4.1.2"],
       "selector": "#topics-box",
       "layer": "at",
@@ -21,6 +23,7 @@
     },
     {
       "id": "at/toggle-state-not-updated#3",
+      "kind": "state",
       "wcag": ["4.1.2"],
       "selector": "#digest-button",
       "layer": "at",
