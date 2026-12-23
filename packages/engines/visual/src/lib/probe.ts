@@ -160,9 +160,15 @@ export interface StateTextCandidate {
   /**
    * The resting look: the control's tag, classes and role, and each text's colors and the
    * backgrounds behind it. Controls with the same key are styled alike; one of each is measured
-   * first (`planStateTriggers`).
+   * first (`planStateGroups`).
    */
   styleKey: string;
+  /**
+   * The control, one of its text elements or an ancestor has a hover or focus listener of its own
+   * (`markHoverListeners`): script may change its look, which forcing `:hover` and `:focus` in
+   * CSS can't show, so it is always measured for real.
+   */
+  listened: boolean;
 }
 
 /** A control's text as it looks now, for comparing rest with hover and focus. */
@@ -415,6 +421,14 @@ export interface VisualProbe {
   stateTextCandidates(max: number): { candidates: StateTextCandidate[]; truncated: boolean };
   /** How the control's text elements look now, and whether it is hovered or focused. */
   stateTextStyle(id: number, texts: number[]): StateTextStyle | undefined;
+  /**
+   * The elements the forced-state pre-pass (#188) sets `:hover` and `:focus` on, as three arrays
+   * the DevTools protocol resolves: the control; the elements above it (all of them match
+   * `:hover` while it is hovered, and `:focus-within` while it has focus); and the elements inside
+   * it that hold its words, with those between (the pointer may rest on one of them). Undefined
+   * when the control is gone.
+   */
+  stateChain(id: number, texts: number[]): [Element[], Element[], Element[]] | undefined;
   /**
    * The box around the element's own text in viewport coordinates, without scrolling (a scroll
    * would move a hovered control out from under the pointer). Undefined when it has none.
@@ -2450,6 +2464,32 @@ export function installVisualProbe(): void {
     }
     return parts.join('|');
   };
+  /** The control, one of its text elements or an ancestor has its own hover or focus listener. */
+  const listenedFor = (control: Element, texts: Element[]): boolean => {
+    const marked = window.__ca11yHoverListened;
+    if (!marked?.size) return false;
+    if (texts.some((t) => marked.has(t))) return true;
+    for (let n: Element | null = control; n && n !== document.body; n = n.parentElement)
+      if (marked.has(n)) return true;
+    return false;
+  };
+  const stateChain = (
+    id: number,
+    textIds: number[],
+  ): [Element[], Element[], Element[]] | undefined => {
+    const control = byId.get(id);
+    if (!control || !control.isConnected) return undefined;
+    const above: Element[] = [];
+    for (let n = control.parentElement; n; n = n.parentElement) above.push(n);
+    const inside = new Set<Element>();
+    for (const t of textIds) {
+      const tel = byId.get(t);
+      if (!tel || tel === control || !control.contains(tel)) continue;
+      // The text element and the elements between it and the control are hovered with it.
+      for (let n: Element | null = tel; n && n !== control; n = n.parentElement) inside.add(n);
+    }
+    return [[control], above, [...inside]];
+  };
   const stateTextCandidates = (
     max: number,
   ): { candidates: StateTextCandidate[]; truncated: boolean } => {
@@ -2468,6 +2508,7 @@ export function installVisualProbe(): void {
       const selector = C.selector(el);
       if (!selector) continue;
       if (candidates.length >= max) return { candidates, truncated: true };
+      const listened = listenedFor(el, texts);
       const kind = el.matches(STATE_LINKS)
         ? 'link'
         : el.matches('button, [role="button"]')
@@ -2480,6 +2521,7 @@ export function installVisualProbe(): void {
         kind,
         texts: texts.map(idOf),
         styleKey: `${classKey(el)}[${el.getAttribute('role') ?? ''}]|${texts.map(stateLook).join('||')}`,
+        listened,
       });
     }
     return { candidates, truncated: false };
@@ -3787,6 +3829,7 @@ export function installVisualProbe(): void {
     contrastCandidates,
     stateTextCandidates,
     stateTextStyle,
+    stateChain,
     ownTextBoxNow,
     setTransitionsOff,
     nonTextCandidates,

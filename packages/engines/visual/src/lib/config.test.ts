@@ -6,7 +6,7 @@ describe('parseVisualConfig', () => {
     expect(c.reflow).toBe(true);
     expect(c.maxHoverTriggers).toBe(6);
     // #188: links and buttons measured in their hover and focus states.
-    expect(c.maxHoverFocusContrast).toBe(10);
+    expect(c.maxHoverFocusContrast).toBe(40);
     // Moved forward on the page's controlled clock, not waited for (#211).
     expect(c.hoverPersistMs).toBe(10_000);
     expect(c.targetSizeEquivalent).toEqual([]);
