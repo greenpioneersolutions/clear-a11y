@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Seed library: fourteen link styles, one that fades on hover</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .seeds { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+      .seeds a { display: inline-block; padding: 6px 4px; text-decoration: underline; }
+      /* Fourteen resting styles, each its own class (#188, follow-up to #424). Every resting
+         color has a contrast ratio of at least 6:1 on white. Ten hover styles change only the
+         underline, a border, a shadow or an outline, which leaves the text's look as at rest;
+         three change the text color or its background to another readable one. */
+      .s1 { color: #0b57d0; }
+      .s1:hover { text-decoration-thickness: 0.15em; }
+      .s2 { color: #6b2fa3; }
+      .s2:hover { color: #083a8c; }
+      .s3 { color: #0f6b3a; }
+      .s3:hover { text-decoration-style: dotted; }
+      .s4 { color: #8a1f11; }
+      .s4:hover { background: #0b3d75; color: #ffffff; }
+      .s5 { color: #00556b; }
+      .s5:hover { outline: 2px solid #00556b; }
+      .s6 { color: #4a4a4a; border-bottom: 2px solid transparent; }
+      .s6:hover { border-bottom-color: #4a4a4a; }
+      .s7 { color: #7a3e00; }
+      .s7:hover { color: #1a1a1a; }
+      .s8 { color: #24426b; }
+      .s8:hover { text-decoration-color: #1a1a1a; }
+      .s9 { color: #5c2d91; }
+      .s9:hover { box-shadow: 0 2px 0 #5c2d91; }
+      .s10 { color: #005a9c; }
+      .s10:hover { text-underline-offset: 4px; }
+      .s11 { color: #3c5a14; }
+      .s11:hover { text-decoration: none; }
+      /* Seeded barrier: the twelfth style is #0b57d0 at rest (about 6.4:1 on white), and its
+         hover style turns it pale blue, #a8c1ec: about 1.8:1 (1.4.3). With one control measured
+         per style in page order and a cap of ten, it was never reached. */
+      .s12 { color: #0b57d0; font-weight: 600; }
+      .s12:hover { color: #a8c1ec; }
+      .s13 { color: #6b1d4a; }
+      .s13:hover { text-decoration-thickness: 3px; }
+      .s14 { color: #2b4c7e; }
+      .s14:hover { background: #eef3fb; }
+      dt { font-weight: 700; margin-top: 8px; }
+      dd { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Seed library</h1>
+      <p>Borrow a packet of seeds in spring and bring back seeds from your harvest in autumn.</p>
+      <h2>Herb seeds</h2>
+      <ul class="seeds">
+        <li><a class="s1" href="#basil">Basil</a></li>
+        <li><a class="s2" href="#borage">Borage</a></li>
+        <li><a class="s3" href="#calendula">Calendula</a></li>
+        <li><a class="s4" href="#chamomile">Chamomile</a></li>
+        <li><a class="s5" href="#coriander">Coriander</a></li>
+        <li><a class="s6" href="#dill">Dill</a></li>
+        <li><a class="s7" href="#fennel">Fennel</a></li>
+        <li><a class="s8" href="#hyssop">Hyssop</a></li>
+        <li><a class="s9" href="#lemon-balm">Lemon balm</a></li>
+        <li><a class="s10" href="#lovage">Lovage</a></li>
+        <li><a class="s11" href="#marjoram">Marjoram</a></li>
+        <li><a id="oregano-link" class="s12" href="#oregano">Oregano</a></li>
+        <li><a class="s13" href="#parsley">Parsley</a></li>
+        <li><a class="s14" href="#sage">Sage</a></li>
+      </ul>
+      <h2>Growing notes</h2>
+      <dl>
+        <dt id="basil">Basil</dt>
+        <dd>Sow indoors after the last frost.</dd>
+        <dt id="borage">Borage</dt>
+        <dd>Sow where it will grow; it doesn't like being moved.</dd>
+        <dt id="calendula">Calendula</dt>
+        <dd>Flowers all summer if you pick it often.</dd>
+        <dt id="chamomile">Chamomile</dt>
+        <dd>Press the seeds onto the soil; they need light to sprout.</dd>
+        <dt id="coriander">Coriander</dt>
+        <dd>Sow a short row every three weeks.</dd>
+        <dt id="dill">Dill</dt>
+        <dd>Keep it away from fennel.</dd>
+        <dt id="fennel">Fennel</dt>
+        <dd>Needs a warm, sunny spot.</dd>
+        <dt id="hyssop">Hyssop</dt>
+        <dd>Bees visit it from July.</dd>
+        <dt id="lemon-balm">Lemon balm</dt>
+        <dd>Spreads quickly; grow it in a pot.</dd>
+        <dt id="lovage">Lovage</dt>
+        <dd>One plant is enough for a family.</dd>
+        <dt id="marjoram">Marjoram</dt>
+        <dd>Likes dry soil.</dd>
+        <dt id="oregano">Oregano</dt>
+        <dd>Cut it back after flowering.</dd>
+        <dt id="parsley">Parsley</dt>
+        <dd>Soak the seeds overnight before sowing.</dd>
+        <dt id="sage">Sage</dt>
+        <dd>Replace the plant every few years.</dd>
+      </dl>
+    </main>
+  </body>
+</html>

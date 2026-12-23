@@ -18,7 +18,9 @@ import {
 } from './contrast.js';
 import { contrastFix } from './contrast-fix.js';
 import type { Box } from './geometry.js';
+import { openStateForcer, type StateForcer } from './forced-state.js';
 import { settle } from './hover.js';
+import { markHoverListeners } from './hover-listeners.js';
 import { diffMask, glyphBackgrounds, glyphContrast, type GlyphContrast } from './pixels.js';
 import type { StateTextCandidate, StateTextStyle } from './probe.js';
 
@@ -32,31 +34,84 @@ const SETTLE_MS = 300;
 /** Where the pointer waits while the resting and focused looks are read. */
 const POINTER_PARK = { x: 1, y: 1 };
 
-/** The controls to measure, in order, and how many style groups the cap left out. */
-export interface StatePlan {
-  order: StateTextCandidate[];
-  /** Style groups (distinct `styleKey`s) with no control measured: a gap (ADR 0026 `cap`). */
-  groupsLeft: number;
+/**
+ * Controls styled alike at rest: the same `styleKey` (tag, classes, role, text colors and
+ * backgrounds). Controls with a hover or focus listener of their own form groups apart from the
+ * others: script may change their look where CSS alone does not.
+ */
+export interface StateGroup {
+  key: string;
+  /** The first control of the group in page order: the one checked and measured. */
+  first: StateTextCandidate;
+  /** How many controls share the look. */
+  size: number;
+}
+
+/** Pure: the style groups, in the page order of their first control. */
+export function planStateGroups(candidates: readonly StateTextCandidate[]): StateGroup[] {
+  const groups = new Map<string, StateGroup>();
+  for (const c of candidates) {
+    const key = c.listened ? `${c.styleKey}|listener` : c.styleKey;
+    const g = groups.get(key);
+    if (g) g.size++;
+    else groups.set(key, { key, first: c, size: 1 });
+  }
+  return [...groups.values()];
 }
 
 /**
- * Pure: the measuring order. One control of each resting style (`styleKey`: the same tag, classes,
- * role, text colors and backgrounds) first, in page order, so a navigation of thirty links in one
- * style still leaves room for the buttons; the repeats follow. At most `max`.
+ * What the forced-state pre-pass found for a group: its text looks as at rest with `:hover` and
+ * with `:focus` / `:focus-visible` forced (`same`), it looks different in one of them (`changed`),
+ * or the pre-pass couldn't tell (`unknown`: no DevTools protocol, the control was gone, or the
+ * pointer was already on it). Groups not reached before the time ran out have no entry.
  */
-export function planStateTriggers(
-  candidates: readonly StateTextCandidate[],
-  max: number,
-): StatePlan {
-  const seen = new Set<string>();
-  const first: StateTextCandidate[] = [];
-  const repeats: StateTextCandidate[] = [];
-  for (const c of candidates) {
-    (seen.has(c.styleKey) ? repeats : first).push(c);
-    seen.add(c.styleKey);
+export type PrepassVerdict = 'same' | 'changed' | 'unknown';
+
+/**
+ * Pure: the groups to measure for real, in page order. A group whose look the forced states left
+ * unchanged is covered: its text shows with its resting contrast, which the default-state rules
+ * judge. Groups with a listener are always measured: script may change what forcing CSS states
+ * doesn't show. `unchecked`: groups the pre-pass didn't reach, whose look is unknown.
+ */
+export function groupsToMeasure(
+  groups: readonly StateGroup[],
+  verdicts: ReadonlyMap<string, PrepassVerdict>,
+): { measure: StateGroup[]; unchecked: number } {
+  const measure: StateGroup[] = [];
+  let unchecked = 0;
+  for (const g of groups) {
+    if (g.first.listened) {
+      measure.push(g);
+      continue;
+    }
+    const v = verdicts.get(g.key);
+    if (v === undefined) unchecked++;
+    else if (v !== 'same') measure.push(g);
   }
-  const n = Math.max(0, max);
-  return { order: [...first, ...repeats].slice(0, n), groupsLeft: Math.max(0, first.length - n) };
+  return { measure, unchecked };
+}
+
+/**
+ * Pure: whether the group at `index` (0-based, among the groups to measure) may be measured: at
+ * most `max` (`visual.maxHoverFocusContrast`) groups, and only inside the check's share of the
+ * time (`now < until`).
+ */
+export function mayMeasureGroup(index: number, max: number, now: number, until: number): boolean {
+  return index < max && now < until;
+}
+
+/**
+ * Pure: whether the page view is incomplete for the rule (ADR 0026 `cap`): more controls than the
+ * probe looks at, groups the pre-pass didn't reach, or groups whose look changes (or may change)
+ * left unmeasured by the cap or the time. Groups that look as at rest are covered, not a gap.
+ */
+export function stateCapGap(r: {
+  truncated: boolean;
+  unchecked: number;
+  toMeasure: number;
+  measured: number;
+}): boolean {
+  return r.truncated || r.unchecked > 0 || r.measured < r.toMeasure;
 }
 
 /**
@@ -337,38 +392,114 @@ async function report(
 }
 
 /**
+ * The cheap pre-pass for one control (#188): with `:hover`, then `:focus` and `:focus-visible`
+ * forced in CSS (DevTools `CSS.forcePseudoState`), reads its text's look. No pointer move, no
+ * wait, no screenshot. Transitions are off, so each read is the state's end value.
+ */
+async function prepass(
+  page: Page,
+  forcer: StateForcer,
+  c: StateTextCandidate,
+): Promise<PrepassVerdict> {
+  const rest = await styleOf(page, c);
+  // Already hovered or focused at rest: the real measurement decides (it skips such a control).
+  if (!rest || rest.hovered || rest.focusVisible) return 'unknown';
+  const chain = await forcer.resolve(c.id, c.texts);
+  if (!chain) return 'unknown';
+  try {
+    for (const state of ['hover', 'focus'] as const) {
+      await forcer.force(chain, state);
+      const now = await styleOf(page, c);
+      if (!now) return 'unknown';
+      if (changedTexts(rest, now).length) return 'changed';
+    }
+    return 'same';
+  } catch {
+    return 'unknown';
+  } finally {
+    await forcer.clear();
+  }
+}
+
+/**
+ * Runs the pre-pass on the first control of each group without a listener, while the check's
+ * time allows. Without the DevTools protocol every group is `unknown` (measured for real).
+ */
+async function prepassGroups(
+  run: VisualRun,
+  groups: readonly StateGroup[],
+  until: number,
+): Promise<Map<string, PrepassVerdict>> {
+  const verdicts = new Map<string, PrepassVerdict>();
+  const todo = groups.filter((g) => !g.first.listened);
+  if (!todo.length) return verdicts;
+  const { page } = run.ctx;
+  const forcer = await openStateForcer(page);
+  if (!forcer) {
+    for (const g of todo) verdicts.set(g.key, 'unknown');
+    return verdicts;
+  }
+  try {
+    for (const g of todo) {
+      if (Date.now() >= until || run.outOfTime(3_000)) break;
+      verdicts.set(g.key, await prepass(page, forcer, g.first));
+    }
+  } finally {
+    await forcer.close();
+  }
+  return verdicts;
+}
+
+/**
  * SC 1.4.3 for the text of links, buttons and other controls in their hover and focus states
  * (#188 item 3). Rules scanners read the resting colors only; a `:hover` or `:focus` style that
  * changes the text color or its background is measured here, with real pixels, while the state is
  * shown. Runs once per page (its own state): moving the pointer would close what another state
  * opened by hover. CSS transitions are switched off meanwhile, so each style is read at its end
  * value; the pointer, focus and scroll positions are put back afterwards.
+ *
+ * A pre-pass forces each style group's states in CSS first and reads the look only; just the
+ * groups whose look changes, and controls with their own hover or focus listeners, are measured
+ * for real, up to `visual.maxHoverFocusContrast` groups within a share of the time left.
  */
 export async function checkHoverFocusTextContrast(run: VisualRun): Promise<void> {
   const max = run.config.maxHoverFocusContrast;
   if (max <= 0 || run.ctx.state !== 'default') return;
   const { page } = run.ctx;
+  // Script-only hover and focus styles: their controls are measured for real (best effort).
+  const listeners = await markHoverListeners(page, SCAN_LIMIT).catch(() => ({
+    marked: 0,
+    failed: true,
+  }));
+  if (listeners.failed) run.ctx.log.debug('engine-visual: hover listener read failed');
   const found = await page.evaluate((n) => window.__ca11yVisual.stateTextCandidates(n), SCAN_LIMIT);
   if (!found.candidates.length) return;
-  const plan = planStateTriggers(found.candidates, max);
+  const groups = planStateGroups(found.candidates);
   const until = stateBudgetUntil(Date.now(), run.timeLeft());
+  let toMeasure = 0;
+  let unchecked = groups.length;
   let measured = 0;
   await page.evaluate(() => window.__ca11yVisual.setTransitionsOff(true));
   try {
+    await toRest(page);
+    await settle(page, SETTLE_MS);
+    const verdicts = await prepassGroups(run, groups, until);
+    const plan = groupsToMeasure(groups, verdicts);
+    toMeasure = plan.measure.length;
+    unchecked = plan.unchecked;
     await withScrollRestored(page, async () => {
-      for (const c of plan.order) {
-        if (Date.now() >= until || run.outOfTime(3_000)) break;
+      for (const g of plan.measure) {
+        if (!mayMeasureGroup(measured, max, Date.now(), until) || run.outOfTime(3_000)) break;
         measured++;
-        await measureControl(run, c);
+        await measureControl(run, g.first);
       }
     });
   } finally {
     await toRest(page).catch(() => undefined);
     await page.evaluate(() => window.__ca11yVisual.setTransitionsOff(false)).catch(() => undefined);
-    // Style groups left unmeasured (the cap, or the check's time ran out) are a gap, not a pass.
-    const distinct = new Set(plan.order.slice(0, measured).map((c) => c.styleKey)).size;
-    const groups = new Set(found.candidates.map((c) => c.styleKey)).size;
-    if (found.truncated || distinct < groups)
+    // Groups whose look changes left unmeasured (the cap, or the check's time ran out) are a gap,
+    // not a pass. Groups that look as at rest are covered.
+    if (stateCapGap({ truncated: found.truncated, unchecked, toMeasure, measured }))
       run.ctx.reportIncomplete?.('cap', { ruleId: hoverFocusTextContrastRule.id });
   }
 }

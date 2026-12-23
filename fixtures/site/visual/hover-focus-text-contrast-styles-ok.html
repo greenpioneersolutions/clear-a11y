@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tool library: twenty readable link styles</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .tools { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+      .tools a { display: inline-block; padding: 6px 4px; text-decoration: underline; }
+      /* Correct pattern for visual/hover-focus-text-contrast-styles.html: twenty resting styles,
+         each its own class, more than the ten controls the check used to measure (#188). Every
+         resting color has a contrast ratio of at least 6:1 on white. Fifteen hover or focus
+         styles change only the underline, a border, a shadow or an outline, which leaves the
+         text's look as at rest. Five change the text color or its background, and keep a
+         contrast ratio of at least 4.5:1:
+         - t2 turns darker blue on hover (#083a8c, about 10:1);
+         - t5 fills dark blue with white text on hover and keyboard focus (about 11:1);
+         - t9 turns near-black on hover (#1a1a1a, about 17:1);
+         - t13 gains a pale blue background on hover, its text stays #2b4c7e (about 7.7:1);
+         - t17 turns dark green on keyboard focus (#0a4a28, about 10:1). */
+      .t1 { color: #0b57d0; }
+      .t1:hover { text-decoration-thickness: 0.15em; }
+      .t2 { color: #6b2fa3; }
+      .t2:hover { color: #083a8c; }
+      .t3 { color: #0f6b3a; }
+      .t3:hover { text-decoration-style: dotted; }
+      .t4 { color: #8a1f11; }
+      .t4:hover { text-decoration-color: #1a1a1a; }
+      .t5 { color: #00556b; }
+      .t5:hover, .t5:focus-visible { background: #0b3d75; color: #ffffff; }
+      .t6 { color: #4a4a4a; border-bottom: 2px solid transparent; }
+      .t6:hover { border-bottom-color: #4a4a4a; }
+      .t7 { color: #7a3e00; }
+      .t7:hover { outline: 2px solid #7a3e00; }
+      .t8 { color: #24426b; }
+      .t8:hover { box-shadow: 0 2px 0 #24426b; }
+      .t9 { color: #5c2d91; }
+      .t9:hover { color: #1a1a1a; }
+      .t10 { color: #005a9c; }
+      .t10:hover { text-underline-offset: 4px; }
+      .t11 { color: #3c5a14; }
+      .t11:hover { text-decoration: none; }
+      .t12 { color: #0b57d0; font-weight: 600; }
+      .t12:hover { text-decoration-thickness: 3px; }
+      .t13 { color: #2b4c7e; }
+      .t13:hover { background: #eef3fb; }
+      .t14 { color: #6b1d4a; }
+      .t14:hover { text-decoration-style: wavy; }
+      .t15 { color: #1a1a1a; }
+      .t15:hover { text-decoration-color: #0b57d0; }
+      .t16 { color: #0b4f6c; border-bottom: 2px solid transparent; }
+      .t16:hover { border-bottom-color: #0b4f6c; }
+      .t17 { color: #0f6b3a; font-weight: 600; }
+      .t17:focus-visible { color: #0a4a28; }
+      .t18 { color: #5a3a00; }
+      .t18:hover { text-underline-offset: 2px; }
+      .t19 { color: #3d3d8f; }
+      .t19:hover { box-shadow: 0 0 0 2px #3d3d8f; }
+      .t20 { color: #722f37; }
+      .t20:hover { text-decoration-thickness: 2px; }
+      dt { font-weight: 700; margin-top: 8px; }
+      dd { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Tool library</h1>
+      <p>Members borrow tools for a week and bring them back clean.</p>
+      <h2>Tools to borrow</h2>
+      <ul class="tools">
+        <li><a class="t1" href="#spade">Spade</a></li>
+        <li><a class="t2" href="#fork">Garden fork</a></li>
+        <li><a class="t3" href="#rake">Rake</a></li>
+        <li><a class="t4" href="#hoe">Hoe</a></li>
+        <li><a class="t5" href="#trowel">Trowel</a></li>
+        <li><a class="t6" href="#shears">Shears</a></li>
+        <li><a class="t7" href="#loppers">Loppers</a></li>
+        <li><a class="t8" href="#secateurs">Secateurs</a></li>
+        <li><a class="t9" href="#wheelbarrow">Wheelbarrow</a></li>
+        <li><a class="t10" href="#watering-can">Watering can</a></li>
+        <li><a class="t11" href="#hose">Hose</a></li>
+        <li><a class="t12" href="#ladder">Ladder</a></li>
+        <li><a class="t13" href="#saw">Pruning saw</a></li>
+        <li><a class="t14" href="#dibber">Dibber</a></li>
+        <li><a class="t15" href="#sieve">Soil sieve</a></li>
+        <li><a class="t16" href="#edger">Lawn edger</a></li>
+        <li><a class="t17" href="#mower">Push mower</a></li>
+        <li><a class="t18" href="#bulb-planter">Bulb planter</a></li>
+        <li><a class="t19" href="#kneeler">Kneeler</a></li>
+        <li><a class="t20" href="#sprayer">Sprayer</a></li>
+      </ul>
+      <h2>Tool notes</h2>
+      <dl>
+        <dt id="spade">Spade</dt>
+        <dd>For digging new beds.</dd>
+        <dt id="fork">Garden fork</dt>
+        <dd>For turning compost.</dd>
+        <dt id="rake">Rake</dt>
+        <dd>For leaves in autumn.</dd>
+        <dt id="hoe">Hoe</dt>
+        <dd>For weeds between rows.</dd>
+        <dt id="trowel">Trowel</dt>
+        <dd>For planting seedlings.</dd>
+        <dt id="shears">Shears</dt>
+        <dd>For hedges.</dd>
+        <dt id="loppers">Loppers</dt>
+        <dd>For thick branches.</dd>
+        <dt id="secateurs">Secateurs</dt>
+        <dd>For roses and small stems.</dd>
+        <dt id="wheelbarrow">Wheelbarrow</dt>
+        <dd>For moving soil.</dd>
+        <dt id="watering-can">Watering can</dt>
+        <dd>Holds ten litres.</dd>
+        <dt id="hose">Hose</dt>
+        <dd>Twenty metres long.</dd>
+        <dt id="ladder">Ladder</dt>
+        <dd>For fruit trees.</dd>
+        <dt id="saw">Pruning saw</dt>
+        <dd>Folds away after use.</dd>
+        <dt id="dibber">Dibber</dt>
+        <dd>For making holes for seeds.</dd>
+        <dt id="sieve">Soil sieve</dt>
+        <dd>For fine seed compost.</dd>
+        <dt id="edger">Lawn edger</dt>
+        <dd>For neat lawn edges.</dd>
+        <dt id="mower">Push mower</dt>
+        <dd>No fuel needed.</dd>
+        <dt id="bulb-planter">Bulb planter</dt>
+        <dd>For tulips and daffodils.</dd>
+        <dt id="kneeler">Kneeler</dt>
+        <dd>Turns over into a seat.</dd>
+        <dt id="sprayer">Sprayer</dt>
+        <dd>Water only, please.</dd>
+      </dl>
+    </main>
+  </body>
+</html>

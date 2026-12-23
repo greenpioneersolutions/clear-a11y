@@ -1,0 +1,15 @@
+{
+  "page": "visual/hover-focus-text-contrast-styles.html",
+  "title": "Seed library: fourteen link styles, one that fades on hover",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/hover-focus-text-contrast-styles#1",
+      "wcag": ["1.4.3"],
+      "selector": "#oregano-link",
+      "layer": "visual",
+      "description": "The twelfth of fourteen link styles turns pale blue on hover: #a8c1ec on white, about 1.8:1 against the real pixels behind the letters (needs 4.5:1).",
+      "ruleId": "visual/hover-focus-text-contrast"
+    }
+  ]
+}

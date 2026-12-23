@@ -89,6 +89,9 @@ const OK_PAGES = [
   // #188 item 3: hover and focus styles that stay readable (darker, or inverted to white on
   // dark), one that only changes a border or an underline, and a disabled button's pale hover.
   'visual/hover-focus-text-contrast-ok.html',
+  // #188 follow-up: twenty link styles, more than the old cap of ten; five change their colors
+  // on hover or focus, all readable.
+  'visual/hover-focus-text-contrast-styles-ok.html',
   'visual/non-text-contrast-ok.html',
   // Found by dogfooding the report's search dialog: a field in an open modal dialog on a scrolled
   // page was measured on a capture of the whole page, where the dialog is not.
@@ -802,6 +805,45 @@ describe('engine-visual (integration)', () => {
         expect(
           findings.filter((f) => f.ruleId === 'visual/hover-focus-text-contrast'),
         ).toHaveLength(2);
+      });
+
+      /** Scans a page and keeps the rule's `cap` gaps (ADR 0026). */
+      const scanWithGaps = async (path: string) => {
+        const gaps: string[] = [];
+        const fx = await harness.open(path);
+        const findings = await createVisualEngine().run({
+          ...fx.ctx,
+          reportIncomplete: (reason, options) => {
+            if (options?.ruleId === 'visual/hover-focus-text-contrast') gaps.push(reason);
+          },
+        });
+        await fx.close();
+        return { findings, gaps };
+      };
+
+      it('reaches the twelfth of fourteen link styles: the pre-pass skips styles that look as at rest', async () => {
+        const { findings, gaps } = await scanWithGaps(
+          'visual/hover-focus-text-contrast-styles.html',
+        );
+        const link = expectFinding(findings, {
+          ruleId: 'visual/hover-focus-text-contrast',
+          selector: '#oregano-link',
+        });
+        expect(link.tier).toBe('violation');
+        expect(link.evidence.data).toMatchObject({ state: 'hover', control: 'link' });
+        expect(link.evidence.data?.['median']).toBeLessThan(2.5);
+        expect(
+          findings.filter((f) => f.ruleId === 'visual/hover-focus-text-contrast'),
+        ).toHaveLength(1);
+        expect(gaps).toEqual([]);
+      });
+
+      it('covers twenty readable link styles without a cap gap', async () => {
+        const { findings, gaps } = await scanWithGaps(
+          'visual/hover-focus-text-contrast-styles-ok.html',
+        );
+        expectNoFinding(findings, { ruleId: 'visual/hover-focus-text-contrast' });
+        expect(gaps).toEqual([]);
       });
 
       it('leaves the hover and focus check off with maxHoverFocusContrast 0', async () => {
