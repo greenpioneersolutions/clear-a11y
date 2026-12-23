@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "widgets/radio-group-state#1",
+      "kind": "state",
       "wcag": ["4.1.2"],
       "selector": "#delivery | #delivery-standard | #delivery-express | #delivery-collect",
       "layer": "widgets",

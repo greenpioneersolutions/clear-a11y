@@ -19,7 +19,7 @@ export const ExpectedIssueSchema = z.object({
   source: z.string().optional(),
   /**
    * What kind of barrier this is within its primary criterion, for split recall in the benchmark
-   * report (#204, #208): one of `RECALL_KINDS[<primary criterion>]`. Omitted = "other".
+   * report (#204, #208, #189): one of `RECALL_KINDS[<primary criterion>]`. Omitted = "other".
    */
   kind: z.string().optional(),
 });
@@ -27,7 +27,7 @@ export type ExpectedIssue = z.infer<typeof ExpectedIssueSchema>;
 
 /**
  * The kinds that split a criterion's recall in the benchmark report, with their labels, in report
- * order (#204, #208). An expected issue whose primary criterion is listed here should have a
+ * order (#204, #208, #189). An expected issue whose primary criterion is listed here should have a
  * `kind`; issues without one count as "other".
  */
 export const RECALL_KINDS = {
@@ -47,6 +47,24 @@ export const RECALL_KINDS = {
     wrong: 'Valid token, wrong purpose',
     conflicting: 'Tokens that contradict each other',
     invalid: 'Invalid token',
+  },
+  /**
+   * 4.1.2: which of name, role, state or value assistive technology gets wrong (#189 item 4).
+   * - `name`: the accessible name or description is missing, wrong or not updated (no label, an
+   *   icon-only button, a frame title that doesn't say what it holds, a name that stays "Play"
+   *   after the control shows Pause, a name that carries instructions to an AI).
+   * - `role`: the control isn't exposed as what it is: no role, the wrong role, hidden from the
+   *   accessibility tree while focusable, its role lost inside another control, or a widget part
+   *   (`aria-controls`, `aria-haspopup`) pointing at the wrong role.
+   * - `state`: a state is missing, invalid or not updated after use (`aria-expanded`,
+   *   `aria-selected`, `aria-checked`, `aria-pressed`, the active option).
+   * - `value`: a value is missing or not updated after use (`aria-valuenow`, `aria-valuetext`).
+   */
+  '4.1.2': {
+    name: 'Name or description missing or wrong',
+    role: 'Role missing, wrong or hidden',
+    state: 'State missing, invalid or not updated',
+    value: 'Value missing or not updated',
   },
 } as const satisfies Record<string, Record<string, string>>;
 

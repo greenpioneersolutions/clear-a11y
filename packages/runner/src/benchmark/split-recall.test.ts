@@ -164,6 +164,71 @@ describe('recall by kind (#204, #208)', () => {
   });
 });
 
+// Name, role, value by which part is wrong (#189 item 4).
+const nameRoleValue: ExpectedPage[] = [
+  {
+    page: 'widgets/state.html',
+    title: 'state',
+    correctPattern: false,
+    issues: [
+      issue('n#1', ['4.1.2'], '#close', 'name'),
+      issue('n#2', ['4.1.2', '1.3.1'], '#email', 'name'),
+      issue('n#3', ['4.1.2'], '#filter', 'role'),
+      issue('n#4', ['4.1.2'], '#accordion', 'state'),
+      issue('n#5', ['4.1.2'], '#tab', 'state'),
+      issue('n#6', ['4.1.2'], '#volume', 'value'),
+    ],
+  },
+];
+
+const nameRoleValueFindings = new Map<string, Finding[]>([
+  [
+    'widgets/state.html',
+    [
+      finding('widgets/state.html', '#close', ['4.1.2'], 'violation'),
+      // Cites only the second criterion: matched for recall, but not under 4.1.2's kinds.
+      finding('widgets/state.html', '#email', ['1.3.1'], 'violation'),
+      finding('widgets/state.html', '#filter', ['4.1.2']),
+      finding('widgets/state.html', '#tab', ['4.1.2'], 'violation'),
+    ],
+  ],
+]);
+
+describe('4.1.2 recall by name, role, state and value (#189)', () => {
+  it('lists the four kinds in report order', () => {
+    expect(Object.keys(RECALL_KINDS['4.1.2'])).toEqual(['name', 'role', 'state', 'value']);
+  });
+
+  it('splits 4.1.2 recall by the part assistive technology gets wrong', () => {
+    const r = scoreBenchmark(nameRoleValue, nameRoleValueFindings);
+    expect(r.recallByKind?.['4.1.2']).toEqual({
+      name: { expected: 2, matched: 1, recall: 0.5 },
+      role: { expected: 1, matched: 1, recall: 1 },
+      state: { expected: 2, matched: 1, recall: 0.5 },
+      value: { expected: 1, matched: 0, recall: 0 },
+    });
+    expect(r.matchedIssues).toBe(4);
+  });
+
+  it('renders the 4.1.2 rows in latest.md with their labels', () => {
+    const md = benchmarkToMarkdown(
+      scoreBenchmark(nameRoleValue, nameRoleValueFindings, { now: new Date(0) }),
+    );
+    expect(md).toContain(
+      '| 4.1.2 | Name, Role, Value | Name or description missing or wrong (`name`) | 50.0% | 1/2 |',
+    );
+    expect(md).toContain(
+      '| 4.1.2 | Name, Role, Value | Role missing, wrong or hidden (`role`) | 100.0% | 1/1 |',
+    );
+    expect(md).toContain(
+      '| 4.1.2 | Name, Role, Value | State missing, invalid or not updated (`state`) | 50.0% | 1/2 |',
+    );
+    expect(md).toContain(
+      '| 4.1.2 | Name, Role, Value | Value missing or not updated (`value`) | 0.0% | 0/1 |',
+    );
+  });
+});
+
 // W3C ACT examples grouped by whether their rule needs human judgment (#187).
 const act: ExpectedPage[] = [
   {

@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "static/aria-hidden-focusable#1",
+      "kind": "role",
       "wcag": ["4.1.2"],
       "selector": "#jacket-image-link",
       "layer": "static",

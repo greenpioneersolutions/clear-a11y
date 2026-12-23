@@ -12,6 +12,7 @@
     },
     {
       "id": "retest/after#2",
+      "kind": "role",
       "wcag": ["4.1.2"],
       "selector": "#share",
       "layer": "at",

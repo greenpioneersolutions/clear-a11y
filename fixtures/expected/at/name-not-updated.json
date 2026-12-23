@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "at/name-not-updated#1",
+      "kind": "name",
       "wcag": ["4.1.2"],
       "selector": "#play-button",
       "layer": "at",
