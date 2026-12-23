@@ -207,6 +207,67 @@ describe('walkGap', () => {
   });
 });
 
+describe('walkGap after the walk went on past a Tab loop (#196)', () => {
+  const stop = (selector: string, index: number): WalkStop => ({ selector, index }) as WalkStop;
+  // #b and #c loop; the walk moved past them to #d and wrapped out of the page.
+  const walk = {
+    end: 'wrapped' as const,
+    stops: ['a', 'b', 'c', 'd'].map(stop),
+    sequence: ['a', 'b', 'c', 'b', 'd', null],
+    resumed: { at: 3, sequenceAt: 4, target: 'd' },
+  };
+  const listed = (selectors: string[], inShadow = false) => ({ selectors, inShadow });
+
+  it('gives no gap when the two parts together visited every tabbable element', () => {
+    expect(walkGap(walk, { tabbable: listed(['a', 'b', 'c', 'd']), dialogOverlay: false })).toBe(
+      null,
+    );
+  });
+
+  it('gives incomplete when a tabbable element was left between the loop and the rest', () => {
+    // `x` sits among the loop's members in the page, and Tab never reached it.
+    expect(
+      walkGap(walk, { tabbable: listed(['a', 'b', 'x', 'c', 'd']), dialogOverlay: false }),
+    ).toBe('incomplete');
+  });
+
+  it('gives incomplete when the tabbable list is unknown or a shadow root holds more', () => {
+    expect(walkGap(walk, { tabbable: null, dialogOverlay: false })).toBe('incomplete');
+    expect(
+      walkGap(walk, { tabbable: listed(['a', 'b', 'c', 'd'], true), dialogOverlay: false }),
+    ).toBe('incomplete');
+  });
+
+  it.each(['max', 'frame'] as const)('gives cap when the second part ended %s', (end) => {
+    expect(
+      walkGap({ ...walk, end }, { tabbable: listed(['a', 'b', 'c', 'd']), dialogOverlay: false }),
+    ).toBe('cap');
+  });
+
+  it('gives incomplete when a second loop ends the walk with elements unvisited', () => {
+    const second = {
+      ...walk,
+      end: 'cycle' as const,
+      sequence: [...walk.sequence.slice(0, 5), 'd'],
+    };
+    const tabbable = listed(['a', 'b', 'c', 'd', 'e']);
+    expect(walkGap(second, { tabbable, dialogOverlay: false })).toBe('incomplete');
+    expect(walkGap(second, { tabbable: listed(['a', 'b', 'c', 'd']), dialogOverlay: false })).toBe(
+      null,
+    );
+  });
+
+  it('never clears the gap from the loop being in a modal: the walk only goes on outside one', () => {
+    const modalOf = new Map([
+      ['b', 0],
+      ['c', 0],
+    ]);
+    expect(
+      walkGap(walk, { tabbable: listed(['a', 'b', 'c', 'd', 'e']), dialogOverlay: false, modalOf }),
+    ).toBe('incomplete');
+  });
+});
+
 describe('cycleInOneModal', () => {
   it('is false for an empty cycle and for members the map does not hold', () => {
     expect(cycleInOneModal([], new Map())).toBe(false);
