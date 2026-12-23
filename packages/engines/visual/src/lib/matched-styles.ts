@@ -49,6 +49,24 @@ export interface SheetInfo {
 
 const PROPS = new Set<string>(CLIP_PROPERTIES);
 
+/** Longest style sheet URL kept in evidence: a `data:` sheet is its whole text. */
+const MAX_SHEET_URL = 2048;
+
+/**
+ * The style sheet's URL and the 1-based line of a declaration in what that URL serves (the page's
+ * document for its own `<style>`), for evidence a repo scan maps to source (#192). Undefined for
+ * constructed sheets, sheets without a URL, very long (`data:`) URLs and unknown lines. Pure.
+ */
+export function sheetLocation(
+  sheet: SheetInfo | undefined,
+  ruleLine?: number,
+): { url: string; line: number } | undefined {
+  if (!sheet?.sourceURL || ruleLine === undefined) return undefined;
+  if (sheet.sourceURL.length > MAX_SHEET_URL || sheet.sourceURL.startsWith('data:'))
+    return undefined;
+  return { url: sheet.sourceURL, line: sheet.startLine + ruleLine + 1 };
+}
+
 /** `shop.css line 14`, or `the page's <style> (line 9)`; undefined for constructed sheets. */
 export function sheetSource(sheet: SheetInfo | undefined, ruleLine?: number): string | undefined {
   if (!sheet) return undefined;
@@ -80,7 +98,12 @@ function winningAmong(
   props: ReadonlySet<string>,
 ): Record<string, DeclaredValue> {
   const out: Record<string, DeclaredValue> = {};
-  const consider = (p: CssPropertyLike, selector: string, source: string | undefined) => {
+  const consider = (
+    p: CssPropertyLike,
+    selector: string,
+    source: string | undefined,
+    sheet?: { url: string; line: number },
+  ) => {
     if (!props.has(p.name) || p.disabled || p.parsedOk === false) return;
     const current = out[p.name];
     if (current?.important && !p.important) return;
@@ -89,6 +112,7 @@ function winningAmong(
       selector,
       ...(p.important ? { important: true } : {}),
       ...(source ? { source } : {}),
+      ...(sheet ? { sheet } : {}),
     };
   };
   // CDP lists each declaration as written (with a source range) and again as the parsed longhand
@@ -102,7 +126,7 @@ function winningAmong(
     const sheet = m.rule.styleSheetId ? sheets.get(m.rule.styleSheetId) : undefined;
     for (const p of asWritten(m.rule.style.cssProperties)) {
       const line = p.range?.startLine ?? m.rule.style.range?.startLine;
-      consider(p, m.rule.selectorList.text, sheetSource(sheet, line));
+      consider(p, m.rule.selectorList.text, sheetSource(sheet, line), sheetLocation(sheet, line));
     }
   }
   for (const p of asWritten(inline?.cssProperties ?? [])) consider(p, 'style attribute', undefined);

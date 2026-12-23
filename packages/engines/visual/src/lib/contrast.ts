@@ -569,6 +569,7 @@ async function reportContrast(run: VisualRun, pending: PendingReport[]): Promise
                   property: usable.property,
                   value: usable.value,
                   ...(usable.source ? { source: usable.source } : {}),
+                  ...(usable.sheet ? { sheet: usable.sheet } : {}),
                   ...(usable.inherited ? { inherited: true } : {}),
                 },
               }

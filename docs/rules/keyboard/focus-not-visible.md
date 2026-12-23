@@ -80,7 +80,7 @@ Inside a widget, style the item arrow keys move to, not only the selected one. F
 }
 ```
 
-When the finding names the CSS rule that removes the outline (`evidence.data.focusStyleRules`), start there.
+When the finding names the CSS rule that removes the outline (`evidence.data.focusStyleRules`), start there. In a repo scan that runs the app, `evidence.data.cssSource` gives the file and line of that rule in your repo when it can be found (see [Repo scanning](../../repo-scanning.md#css-rules-the-stylesheet-line)).
 
 ## How it's detected
 

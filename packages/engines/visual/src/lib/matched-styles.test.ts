@@ -1,5 +1,6 @@
 import {
   colorSource,
+  sheetLocation,
   sheetSource,
   winningDeclarations,
   type RuleMatchLike,
@@ -39,7 +40,12 @@ describe('winningDeclarations', () => {
       },
       sheets,
     );
-    expect(d.height).toEqual({ value: '1.2em', selector: '#note', source: 'shop.css line 11' });
+    expect(d.height).toEqual({
+      value: '1.2em',
+      selector: '#note',
+      source: 'shop.css line 11',
+      sheet: { url: 'https://shop.test/css/shop.css?v=3', line: 11 },
+    });
   });
 
   it('keeps an !important declaration over later normal ones, and the style attribute last', () => {
@@ -92,6 +98,31 @@ describe('sheetSource', () => {
   });
 });
 
+describe('sheetLocation (#192)', () => {
+  it("gives the sheet's URL and the line in what it serves, the document line for a <style>", () => {
+    expect(sheetLocation(sheets.get('s1'), 4)).toEqual({
+      url: 'https://shop.test/css/shop.css?v=3',
+      line: 5,
+    });
+    expect(sheetLocation(sheets.get('s2'), 4)).toEqual({ url: 'https://shop.test/', line: 11 });
+  });
+
+  it('gives nothing for constructed sheets, data: sheets, very long URLs or unknown lines', () => {
+    expect(sheetLocation({ sourceURL: '', isInline: false, startLine: 0 }, 1)).toBeUndefined();
+    expect(
+      sheetLocation({ sourceURL: 'data:text/css,a{}', isInline: false, startLine: 0 }, 1),
+    ).toBeUndefined();
+    expect(
+      sheetLocation(
+        { sourceURL: `http://localhost/${'a'.repeat(3000)}.css`, isInline: false, startLine: 0 },
+        1,
+      ),
+    ).toBeUndefined();
+    expect(sheetLocation(sheets.get('s1'))).toBeUndefined();
+    expect(sheetLocation(undefined, 1)).toBeUndefined();
+  });
+});
+
 describe('winningDeclarations with a property list', () => {
   it('reads the properties it is given instead of the clip properties', () => {
     const matched = {
@@ -104,7 +135,12 @@ describe('winningDeclarations with a property list', () => {
     };
     const d = winningDeclarations(matched, sheets, ['display', 'flex-wrap'] as const);
     expect(d).toEqual({
-      display: { value: 'flex', selector: '.row', source: 'shop.css line 11' },
+      display: {
+        value: 'flex',
+        selector: '.row',
+        source: 'shop.css line 11',
+        sheet: { url: 'https://shop.test/css/shop.css?v=3', line: 11 },
+      },
     });
   });
 });
@@ -121,6 +157,7 @@ describe('colorSource (#188)', () => {
       property: 'color',
       value: '#aaa',
       source: 'shop.css line 11',
+      sheet: { url: 'https://shop.test/css/shop.css?v=3', line: 11 },
     });
   });
 

@@ -87,6 +87,23 @@ export {
   type SourceCandidate,
 } from './source-map/search.js';
 export {
+  CSS_SOURCE_CONFIDENCE,
+  createCssSourceResolver,
+  cssRuleRefOf,
+  decodeVlqSegment,
+  originalLine,
+  parseSourceMap,
+  repoPathFromMapSource,
+  servedPathCandidates,
+  sourceMappingUrlOf,
+  type CssRuleRef,
+  type CssSource,
+  type CssSourceOptions,
+  type CssSourceVia,
+  type SourceMapV3,
+  type TextFetch,
+} from './source-map/css-rules.js';
+export {
   HANDLER_RULE_PAIRS,
   TAG_SPAN_LINES,
   handlerSource,
