@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop search: an icon-only input button without a name</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      label { display: block; margin-bottom: 4px; }
+      .search-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      #search { box-sizing: border-box; max-width: 100%; padding: 6px 10px; font: inherit; color: #1a1a1a; background: #fff; border: 2px solid #595959; border-radius: 4px; }
+      /* The cross is drawn with CSS on the wrapper, behind the transparent input, so the input
+         itself has no text. */
+      .icon-wrap { position: relative; display: inline-block; width: 44px; height: 44px; background: #fff; }
+      .icon-wrap::before, .icon-wrap::after { content: ""; position: absolute; top: 20px; left: 8px; width: 28px; height: 4px; background: #1a1a1a; }
+      .icon-wrap::before { transform: rotate(45deg); }
+      .icon-wrap::after { transform: rotate(-45deg); }
+      .icon-button { position: relative; box-sizing: border-box; width: 44px; height: 44px; margin: 0; padding: 0; color: #1a1a1a; background: transparent; border: 2px solid #1a1a1a; border-radius: 4px; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Shop</h1>
+      <!-- Seeded barrier (WCAG 4.1.2): the search field's clear button is an <input type="button">
+           with no value. Its cross icon is drawn with CSS on the element around it, so the button
+           has no text, aria-label, aria-labelledby, label or title, and no
+           name. It works with a click, Enter and Space, so the name is the only problem.
+           axe-core's input-button-name reports it. -->
+      <!-- WCAG: 4.1.2. Expected findings live in fixtures/expected/static/input-button-no-value.json -->
+      <label for="search">Search the shop</label>
+      <div class="search-row">
+        <input id="search" type="search" name="q" />
+        <span class="icon-wrap">
+          <input id="clear-search" type="button" class="icon-button" />
+        </span>
+      </div>
+      <script>
+        document.getElementById('clear-search').addEventListener('click', () => {
+          const field = document.getElementById('search');
+          field.value = '';
+          field.focus();
+        });
+      </script>
+    </main>
+  </body>
+</html>

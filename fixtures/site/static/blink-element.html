@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Coat shop: a sale notice in a blink element</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* An old theme brings the blink effect back, because browsers no longer flash <blink>. The two
+         colors are both dark enough to read on white, so only the flashing is the barrier. */
+      blink { font-weight: 700; animation: blink-revival 1s linear infinite; }
+      @keyframes blink-revival {
+        0%, 49% { color: #1a1a1a; }
+        50%, 100% { color: #b00020; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Winter coats</h1>
+      <!-- Seeded barrier (WCAG 2.2.2): an old template puts the sale notice in a <blink> element, and
+           the theme's CSS makes it flash forever, with nothing on the page to stop it. axe-core's
+           blink rule reports the element; visual/motion-without-pause may report the same element
+           from the running animation. -->
+      <!-- WCAG: 2.2.2. Expected findings live in fixtures/expected/static/blink-element.json -->
+      <p><blink id="sale-notice">Sale ends Friday!</blink> Winter coats are 30% off.</p>
+      <h2>Wool coats</h2>
+      <p>Warm, long coats in grey, navy and green, made from recycled wool.</p>
+      <h2>Rain coats</h2>
+      <p>Light coats with taped seams and a hood that folds into the collar.</p>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "page": "static/blink-ok.html",
+  "title": "Correct pattern: a notice that stays still",
+  "correctPattern": true,
+  "issues": []
+}

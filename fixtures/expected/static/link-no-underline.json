@@ -1,0 +1,15 @@
+{
+  "page": "static/link-no-underline.html",
+  "title": "Library: a link in text told apart by color alone",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/link-no-underline#1",
+      "wcag": ["1.4.1"],
+      "selector": "#renew-link",
+      "layer": "static",
+      "description": "A link in a paragraph has no underline or other cue, and its color is only 2.6:1 against the body text, so only color sets it apart (F73). Found by static/link-in-text-block and visual/link-color-only, merged into one finding.",
+      "ruleId": "static/link-in-text-block"
+    }
+  ]
+}
