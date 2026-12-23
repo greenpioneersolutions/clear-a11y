@@ -272,6 +272,82 @@ describe('at/autocomplete-missing', () => {
     expect(nl('Dag', { group: 'Geboortedatum' })).toBe('bday-day');
   });
 
+  // Part of #208.
+  it('reads Italian labels', () => {
+    const it_ = (label: string, over: Partial<AutocompleteInput> = {}) =>
+      inferPurpose(field({ lang: 'it-IT', label, ...over }));
+    expect(it_('Nome')).toBe('given-name');
+    expect(it_('Cognome')).toBe('family-name');
+    expect(it_('Nome e cognome')).toBe('name');
+    expect(it_('Indirizzo e-mail')).toBe('email');
+    expect(it_('Posta elettronica')).toBe('email');
+    expect(it_('Telefono')).toBe('tel');
+    expect(it_('Numero di cellulare')).toBe('tel');
+    expect(it_('Indirizzo')).toBe('street-address');
+    expect(it_('CAP')).toBe('postal-code');
+    expect(it_('Città')).toBe('address-level2');
+    expect(it_('Provincia')).toBe('address-level1');
+    expect(it_('Paese')).toBe('country');
+    expect(it_('Data di nascita')).toBe('bday');
+    expect(it_('Azienda')).toBe('organization');
+    expect(it_('Nome utente')).toBe('username');
+    expect(it_('Password', { type: 'password' })).toBe('current-password');
+    expect(it_('Nuova password', { type: 'password' })).toBe('new-password');
+    expect(it_('Numero della carta')).toBe('cc-number');
+    expect(it_('Data di scadenza della carta')).toBe('cc-exp');
+    expect(it_('Nome del destinatario')).toBeUndefined();
+    expect(it_('Cerca')).toBeUndefined();
+    expect(it_('Giorno', { group: 'Data di nascita' })).toBe('bday-day');
+    expect(it_('Prefisso internazionale', { group: 'Numero di telefono' })).toBe(
+      'tel-country-code',
+    );
+    // "(facoltativo)" is not part of the label.
+    expect(it_('Telefono (facoltativo)')).toBe('tel');
+  });
+
+  // Part of #208.
+  it('reads Portuguese labels, from Brazil and Portugal', () => {
+    const pt = (label: string, over: Partial<AutocompleteInput> = {}) =>
+      inferPurpose(field({ lang: 'pt-BR', label, ...over }));
+    expect(pt('Nome')).toBe('name');
+    expect(pt('Nome completo')).toBe('name');
+    expect(pt('Primeiro nome')).toBe('given-name');
+    expect(pt('Sobrenome')).toBe('family-name');
+    expect(pt('E-mail')).toBe('email');
+    expect(pt('Endereço de e-mail')).toBe('email');
+    expect(pt('Telefone')).toBe('tel');
+    expect(pt('Celular')).toBe('tel');
+    expect(pt('Telemóvel', { lang: 'pt-PT' })).toBe('tel');
+    expect(pt('Endereço')).toBe('street-address');
+    expect(pt('Morada', { lang: 'pt-PT' })).toBe('street-address');
+    expect(pt('Complemento')).toBe('address-line2');
+    expect(pt('CEP')).toBe('postal-code');
+    expect(pt('Código postal', { lang: 'pt-PT' })).toBe('postal-code');
+    expect(pt('Cidade')).toBe('address-level2');
+    expect(pt('Estado')).toBe('address-level1');
+    expect(pt('País')).toBe('country');
+    expect(pt('Data de nascimento')).toBe('bday');
+    expect(pt('Empresa')).toBe('organization');
+    expect(pt('Senha', { type: 'password' })).toBe('current-password');
+    expect(pt('Palavra-passe', { type: 'password', lang: 'pt-PT' })).toBe('current-password');
+    expect(pt('Confirme a senha', { type: 'password' })).toBe('new-password');
+    expect(pt('Número do cartão')).toBe('cc-number');
+    expect(pt('Nome do destinatário')).toBeUndefined();
+    expect(pt('Pesquisar')).toBeUndefined();
+    // "Apelido" is a surname in Portugal and a nickname in Brazil: no guess either way.
+    expect(pt('Apelido')).toBeUndefined();
+    expect(pt('Dia', { group: 'Data de nascimento' })).toBe('bday-day');
+    expect(pt('DDD', { group: 'Telefone' })).toBe('tel-area-code');
+    expect(pt('Telefone (opcional)')).toBe('tel');
+  });
+
+  it('reads Italian and Portuguese labels only on Italian and Portuguese fields', () => {
+    expect(purposeLanguages('it')).toEqual(['it', 'en']);
+    expect(purposeLanguages('pt-BR')).toEqual(['pt', 'en']);
+    // "Cognome" on an English page is not an English word.
+    expect(inferPurpose(field({ lang: 'en', label: 'Cognome' }))).toBeUndefined();
+  });
+
   it('reads Arabic labels, with or without the article and hamza', () => {
     const ar = (label: string, over: Partial<AutocompleteInput> = {}) =>
       inferPurpose(field({ lang: 'ar', label, ...over }));

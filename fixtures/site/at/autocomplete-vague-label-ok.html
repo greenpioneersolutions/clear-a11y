@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Autocomplete tokens that fit a vague label</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 12px; }
+      .hint { margin: 0 0 4px; color: #4a4a4a; }
+      input { font: inherit; border: 2px solid #767676; padding: 4px; max-width: 100%; box-sizing: border-box; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your details</h1>
+      <!-- Correct pattern: a vague "Your name" with the whole-name token; a "Name" with given-name next to a "Surname" field, so the name is split; and an "Address" with address-line1 next to an "Address line 2" field. -->
+      <h2>Newsletter</h2>
+      <form id="newsletter" action="#">
+        <div class="field">
+          <label for="your-name">Your name</label>
+          <input id="your-name" name="your-name" autocomplete="name" />
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="email" />
+        </div>
+        <button type="submit">Sign up</button>
+      </form>
+      <h2>Account</h2>
+      <form id="account" action="#">
+        <div class="field">
+          <label for="name">Name</label>
+          <input id="name" name="name" autocomplete="given-name" />
+        </div>
+        <div class="field">
+          <label for="surname">Surname</label>
+          <input id="surname" name="surname" autocomplete="family-name" />
+        </div>
+        <button type="submit">Save</button>
+      </form>
+      <h2>Delivery</h2>
+      <form id="delivery" action="#">
+        <div class="field">
+          <label for="address">Address</label>
+          <input id="address" name="address" autocomplete="shipping address-line1" />
+        </div>
+        <div class="field">
+          <label for="address-2">Address line 2 (optional)</label>
+          <input id="address-2" name="address-2" autocomplete="shipping address-line2" />
+        </div>
+        <div class="field">
+          <label for="town">Town or city</label>
+          <input id="town" name="town" autocomplete="shipping address-level2" />
+        </div>
+        <div class="field">
+          <label for="postcode">Postcode</label>
+          <input id="postcode" name="postcode" autocomplete="shipping postal-code" />
+        </div>
+        <button type="submit">Continue</button>
+      </form>
+    </main>
+  </body>
+</html>

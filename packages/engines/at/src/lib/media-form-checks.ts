@@ -631,7 +631,7 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
           fix: `Use autocomplete="${wrong.expected}" (keep any "shipping", "billing", "home" or "work" prefix that applies).`,
           ...(wrong.tier === 'needs-review'
             ? {
-                question: `Does this field ask for the user's ${wrong.expected}, not their ${wrong.found}? If so, its autocomplete token names the wrong purpose.`,
+                question: `Its autocomplete token names ${wrong.found}. Does this field ask for the user's ${wrong.expected}, not their ${wrong.found}?`,
               }
             : {}),
           evidence: {

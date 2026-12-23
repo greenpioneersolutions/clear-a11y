@@ -65,8 +65,14 @@ describe('at/autocomplete-conflict', () => {
       ]);
     });
 
-    it('reads the group question in German, French and Spanish', () => {
-      for (const groupName of ['Lieferadresse', 'Adresse de livraison', 'Dirección de envío']) {
+    it('reads the group question in German, French, Spanish, Italian and Portuguese', () => {
+      for (const groupName of [
+        'Lieferadresse',
+        'Adresse de livraison',
+        'Dirección de envío',
+        'Indirizzo di spedizione',
+        'Endereço de entrega',
+      ]) {
         const conflicts = detectTokenConflicts([
           field('#a', 'billing street-address', { group: 'g', groupName }),
           field('#b', 'billing address-level2', { group: 'g', groupName }),
@@ -209,6 +215,8 @@ describe('at/autocomplete-conflict', () => {
           field('#s1', 'section-old postal-code'),
           field('#s2', 'section-new postal-code'),
           field('#de', 'email', { label: 'E-Mail-Adresse wiederholen' }),
+          field('#it', 'email', { label: 'Conferma email' }),
+          field('#pt', 'email', { label: 'Confirme o e-mail' }),
         ]),
       ).toEqual([]);
     });
