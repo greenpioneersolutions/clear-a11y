@@ -497,7 +497,7 @@ const IT: PurposeWord[] = [
   p('bday', words('data di nascita', 'compleanno')),
   p('sex', whole('(sesso|genere)')),
   p('language', words('lingua preferita')),
-  p('given-name', whole('nomi?'), { accepts: ['name'] }),
+  p('given-name', whole('nom[ei]'), { accepts: ['name'] }),
 ];
 
 /**
