@@ -1,0 +1,6 @@
+{
+  "page": "at/autocomplete-vague-label-ok.html",
+  "title": "Autocomplete tokens that fit a vague label",
+  "correctPattern": true,
+  "issues": []
+}

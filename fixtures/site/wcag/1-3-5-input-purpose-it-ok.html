@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Modulo di contatto con autocomplete</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 12px; }
+      .hint { margin: 0 0 4px; color: #4a4a4a; }
+      input { font: inherit; border: 2px solid #767676; padding: 4px; max-width: 100%; box-sizing: border-box; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>I tuoi dati</h1>
+      <!-- Correct pattern: the Italian labels have their autofill tokens, the "Nome e cognome" field has the whole-name token and the international phone number has the full-number token. -->
+      <h2>Contatti</h2>
+      <form id="dati" action="#">
+        <div class="field">
+          <label for="nome">Nome</label>
+          <input id="nome" name="nome" autocomplete="given-name" />
+        </div>
+        <div class="field">
+          <label for="cognome">Cognome</label>
+          <input id="cognome" name="cognome" autocomplete="family-name" />
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="telefono">Telefono</label>
+          <input id="telefono" name="telefono" type="tel" autocomplete="tel" />
+        </div>
+        <div class="field">
+          <label for="indirizzo">Indirizzo</label>
+          <input id="indirizzo" name="indirizzo" autocomplete="street-address" />
+        </div>
+        <div class="field">
+          <label for="cap">CAP</label>
+          <input id="cap" name="cap" autocomplete="postal-code" />
+        </div>
+        <div class="field">
+          <label for="citta">Città</label>
+          <input id="citta" name="citta" autocomplete="address-level2" />
+        </div>
+        <div class="field">
+          <label for="provincia">Provincia</label>
+          <input id="provincia" name="provincia" autocomplete="address-level1" />
+        </div>
+        <button type="submit">Salva</button>
+      </form>
+      <h2>Spedizione</h2>
+      <form id="spedizione" action="#">
+        <div class="field">
+          <label for="nome-completo">Nome e cognome</label>
+          <input id="nome-completo" name="nome-completo" autocomplete="shipping name" />
+        </div>
+        <div class="field">
+          <label for="telefono-spedizione">Telefono</label>
+          <p id="telefono-spedizione-hint" class="hint">Includi il prefisso internazionale, per esempio +39</p>
+          <input id="telefono-spedizione" name="telefono-spedizione" type="tel" aria-describedby="telefono-spedizione-hint" autocomplete="shipping tel" />
+        </div>
+        <button type="submit">Continua</button>
+      </form>
+    </main>
+  </body>
+</html>

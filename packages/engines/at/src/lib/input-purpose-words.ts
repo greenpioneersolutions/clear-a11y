@@ -41,7 +41,7 @@ const wordsN = (...alts: string[]) => words(...alts.map(unmarked));
 const wholeN = (...alts: string[]) => whole(...alts.map(unmarked));
 
 const OPTIONAL_WORDS =
-  /\b(?:optional|required|mandatory|obligatoire|facultatif|pflichtfeld|freiwillig|obligatorio|opcional|verplicht|optioneel)\b/g;
+  /\b(?:optional|required|mandatory|obligatoire|facultatif|pflichtfeld|freiwillig|obligatorio|opcional|verplicht|optioneel|facoltativo|opzionale|obbligatorio|obrigatorio)\b/g;
 
 /** "Optional" and "required" in scripts `\b` doesn't see (Arabic, Hebrew). */
 const OPTIONAL_WORDS_UNICODE = new RegExp(
@@ -206,7 +206,16 @@ const DE: PurposeWord[] = [
   ),
   p('honorific-prefix', words('anrede')),
   p('nickname', words('spitzname', 'rufname')),
-  p('name', words('vor- und nachname', 'vollstandiger name', 'ihr name')),
+  p(
+    'name',
+    words(
+      'vor- und (nach|zu)name',
+      'vorname und (nach|zu)name',
+      '(nach|zu)name und vorname',
+      'vollstandiger name',
+      'ihr name',
+    ),
+  ),
   p('additional-name', words('zweiter vorname', 'weitere vornamen')),
   p('given-name', words('vornamen?')),
   p('family-name', words('nachname', 'familienname', 'zuname')),
@@ -266,7 +275,7 @@ const FR: PurposeWord[] = [
   p('tel', words('(numero de )?(telephone|portable|mobile)', 'tel')),
   p('honorific-prefix', words('civilite')),
   p('nickname', words('surnom', 'pseudo(nyme)?')),
-  p('name', words('nom complet', 'nom (et|&) prenom', 'prenom (et|&) nom', 'votre nom')),
+  p('name', words('nom complet', 'nom (et|&) prenoms?', 'prenoms? (et|&) nom', 'votre nom')),
   p('username', words("nom d'utilisateur", 'identifiant')),
   p('organization', words("nom de (la societe|l'entreprise|l'organisation)")),
   p('additional-name', words('deuxieme prenom', 'autres prenoms')),
@@ -316,7 +325,7 @@ const ES: PurposeWord[] = [
   p('tel', words('(numero de )?(telefono|movil|celular)')),
   p('honorific-prefix', words('tratamiento')),
   p('nickname', words('apodo', 'sobrenombre')),
-  p('name', words('nombre completo', 'nombre y apellidos?')),
+  p('name', words('nombre completo', 'nombres? y apellidos?')),
   p('username', words('nombre de usuario', 'usuario')),
   p('organization', words('nombre de la (empresa|compania|organizacion)')),
   p('additional-name', words('segundo nombre')),
@@ -376,7 +385,10 @@ const NL: PurposeWord[] = [
   ),
   p('honorific-prefix', words('aanhef')),
   p('nickname', words('bijnaam', 'roepnaam')),
-  p('name', words('volledige naam', 'voor- en achternaam', '(uw|je|jouw) naam')),
+  p(
+    'name',
+    words('volledige naam', 'voor- en achternaam', 'voornaam en achternaam', '(uw|je|jouw) naam'),
+  ),
   p('additional-name', words('tweede voornaam')),
   p('given-name', words('voornaam', 'voornamen')),
   p('family-name', words('achternaam', 'familienaam')),
@@ -409,6 +421,168 @@ const NL: PurposeWord[] = [
   p('sex', whole('(uw |je )?(geslacht|gender)')),
   p('language', words('voorkeurstaal')),
   p('name', whole('naam'), { accepts: NAME_PARTS }),
+];
+
+/** Italian. "Nome" alone is the given name: Italian forms pair it with "Cognome". */
+const IT: PurposeWord[] = [
+  p(
+    'cc-csc',
+    words('codice di sicurezza( della carta)?', 'codice di verifica della carta', 'codice cvv'),
+  ),
+  p(
+    'one-time-code',
+    words(
+      'codice di (verifica|conferma)',
+      '(codice|password) monouso',
+      'codice (ricevuto )?(via|per) sms',
+      'codice otp',
+    ),
+  ),
+  p(
+    'cc-name',
+    words('(titolare|intestatario) della carta', 'nome (del titolare|sulla carta|sulla tessera)'),
+  ),
+  p('cc-number', words('numero (della |di )?carta( di credito| di debito)?', 'carta di credito')),
+  p('cc-exp-month', words('mese di scadenza')),
+  p('cc-exp-year', words('anno di scadenza')),
+  p('cc-exp', words('data di scadenza', 'scadenza', 'valida fino al?')),
+  p('email', words('indirizzo (e-?mail|di posta elettronica)', 'posta elettronica', 'e-?mail')),
+  p('tel-country-code', words('prefisso (internazionale|del paese)')),
+  p('tel-area-code', words('prefisso')),
+  p(
+    'tel',
+    words('(numero di )?(telefono|cellulare)', 'recapito telefonico', 'numero di cellulare', 'tel'),
+  ),
+  p('honorific-prefix', words('appellativo')),
+  p('nickname', words('soprannome')),
+  p(
+    'name',
+    words('nome (e|&) cognome', 'cognome (e|&) nome', 'nome completo', 'il tuo nome', 'nominativo'),
+  ),
+  p('username', words('nome utente')),
+  p('organization', words("nome (dell'azienda|della societa|dell'organizzazione)")),
+  p('additional-name', words('secondo nome')),
+  p('family-name', words('cognome')),
+  p(
+    'new-password',
+    words(
+      'nuova password',
+      'conferma (la )?(nuova )?password',
+      'ripeti (la )?password',
+      '(crea|scegli|imposta) (una )?password',
+    ),
+  ),
+  p('current-password', words('password (attuale|corrente)', 'vecchia password')),
+  p('organization-title', words('qualifica', 'mansione')),
+  p('organization', words('azienda', 'societa', 'organizzazione', 'ditta', 'ragione sociale')),
+  p('url', words('sito (web|internet)', 'pagina web')),
+  p('address-line2', words('interno', 'indirizzo (riga|linea) 2')),
+  p('address-line1', words('indirizzo (riga|linea) 1')),
+  p('address-level1', words('provincia', 'regione')),
+  p('address-level2', words('citta', 'comune', 'localita')),
+  p('postal-code', words('cap', 'codice postale', 'codice di avviamento postale')),
+  p(
+    'street-address',
+    words(
+      'indirizzo( di residenza| postale| di spedizione| di fatturazione)?',
+      'via (e|,) (numero|n)( civico)?',
+      'via e civico',
+    ),
+  ),
+  p('street-address', whole('via')),
+  p('country', words('paese', 'nazione')),
+  p('bday-day', words('giorno di nascita')),
+  p('bday-month', words('mese di nascita')),
+  p('bday-year', words('anno di nascita')),
+  p('bday', words('data di nascita', 'compleanno')),
+  p('sex', whole('(sesso|genere)')),
+  p('language', words('lingua preferita')),
+  p('given-name', whole('nomi?'), { accepts: ['name'] }),
+];
+
+/**
+ * Portuguese, for Brazil and Portugal. "Apelido" is left out on purpose: it is a surname in
+ * Portugal and a nickname in Brazil, so on its own it names no purpose we can be sure of.
+ */
+const PT: PurposeWord[] = [
+  p('cc-csc', words('codigo de seguranca( do cartao)?')),
+  p(
+    'one-time-code',
+    words(
+      'codigo de (verificacao|confirmacao|validacao)',
+      'codigo (recebido )?(por )?sms',
+      '(senha|codigo) de uso unico',
+      'senha temporaria',
+    ),
+  ),
+  p('cc-name', words('titular do cartao', 'nome (do titular|no cartao|impresso no cartao)')),
+  p('cc-number', words('numero do cartao( de credito| de debito)?', 'cartao de (credito|debito)')),
+  p('cc-exp-month', words('mes de (validade|vencimento|expiracao)')),
+  p('cc-exp-year', words('ano de (validade|vencimento|expiracao)')),
+  p(
+    'cc-exp',
+    words('data de (validade|vencimento|expiracao)', 'validade', 'valido ate', 'expira em'),
+  ),
+  p('email', words('endereco de e-?mail', 'correio ele(c)?tronico', 'e-?mail')),
+  // "Indicativo" alone is the country calling code in Portugal (+351); Brazil's area code is "DDD".
+  p(
+    'tel-country-code',
+    words('codigo (do|de) pais', 'indicativo( do pais| internacional)?', 'ddi'),
+  ),
+  p('tel-area-code', words('ddd', 'codigo de area')),
+  p('tel', words('(numero de )?(telefone|celular|telemovel)', 'fone')),
+  p('honorific-prefix', words('forma de tratamento', 'tratamento')),
+  p('nickname', words('alcunha')),
+  p(
+    'name',
+    words('nome completo', 'nome e sobrenome', 'nome e apelidos?', '(o )?seu nome', 'teu nome'),
+  ),
+  p('username', words('nome de (usuario|utilizador)', 'usuario', 'utilizador')),
+  p('organization', words('nome da (empresa|organizacao)')),
+  p('additional-name', words('nome do meio')),
+  p('given-name', words('primeiro nome', 'nome proprio')),
+  p('family-name', words('sobrenome', 'ultimo nome', 'nome de familia')),
+  p(
+    'new-password',
+    words(
+      'nova (senha|palavra-passe)',
+      'confirm(e|ar|acao da) (a |sua )?(nova )?(senha|palavra-passe)',
+      'repita (a )?(senha|palavra-passe)',
+      '(crie|criar|escolha) (uma )?(senha|palavra-passe)',
+    ),
+  ),
+  p('current-password', words('(senha|palavra-passe) (atual|actual|antiga)')),
+  p('current-password', words('senha', 'palavra-passe'), {
+    accepts: PASSWORDS,
+    types: ['password'],
+  }),
+  p('organization-title', whole('(cargo|funcao)( na empresa)?')),
+  p('organization', words('empresa', 'organizacao', 'companhia')),
+  p('url', words('site pessoal', 'pagina (web|pessoal)', 'sitio (web|na internet)')),
+  p('url', whole('(seu )?site')),
+  p('address-line2', words('complemento', 'apartamento', 'endereco linha 2')),
+  p('address-line1', words('endereco linha 1')),
+  p('address-level1', words('distrito', 'uf')),
+  p('address-level1', whole('estado')),
+  p('address-level2', words('cidade', 'municipio', 'localidade', 'concelho')),
+  p('postal-code', words('cep', 'codigo postal')),
+  p(
+    'street-address',
+    words(
+      'endereco( de entrega| de cobranca| residencial| postal)?',
+      'morada',
+      'rua',
+      'logradouro',
+    ),
+  ),
+  p('country', words('pais')),
+  p('bday-day', words('dia d[eo] nascimento')),
+  p('bday-month', words('mes d[eo] nascimento')),
+  p('bday-year', words('ano d[eo] nascimento')),
+  p('bday', words('data d[eo] nascimento', 'aniversario')),
+  p('sex', whole('(sexo|genero)')),
+  p('language', words('idioma preferido', 'lingua preferida')),
+  p('name', whole('nome'), { accepts: NAME_PARTS }),
 ];
 
 /**
@@ -540,6 +714,8 @@ export const LABEL_WORDS: Readonly<Record<string, readonly PurposeWord[]>> = {
   fr: FR,
   es: ES,
   nl: NL,
+  it: IT,
+  pt: PT,
   ar: AR,
   he: HE,
 };
@@ -554,6 +730,8 @@ export const DATE_PARTS: Readonly<Record<string, { day: RegExp; month: RegExp; y
   fr: { day: words('jour', 'jj'), month: words('mois', 'mm'), year: words('annee', 'aa(aa)?') },
   es: { day: words('dia', 'dd'), month: words('mes', 'mm'), year: words('ano', 'aa(aa)?') },
   nl: { day: words('dag', 'dd'), month: words('maand', 'mm'), year: words('jaar', 'jj(jj)?') },
+  it: { day: words('giorno', 'gg'), month: words('mese', 'mm'), year: words('anno', 'aa(aa)?') },
+  pt: { day: words('dia', 'dd'), month: words('mes', 'mm'), year: words('ano', 'aa(aa)?') },
   ar: { day: wordsN('(ال)?يوم'), month: wordsN('(ال)?شهر'), year: wordsN('(ال)?سنة', '(ال)?عام') },
   he: { day: wordsN('יום'), month: wordsN('חודש'), year: wordsN('שנה') },
 };
@@ -591,6 +769,18 @@ export const PHONE_PARTS: Readonly<
     area: words('netnummer'),
     extension: words('toestel(nummer)?'),
     number: words('(telefoon)?nummer'),
+  },
+  it: {
+    country: words('prefisso (internazionale|del paese)', 'paese'),
+    area: words('prefisso'),
+    extension: words('interno'),
+    number: words('numero'),
+  },
+  pt: {
+    country: words('codigo (do|de) pais', 'indicativo( do pais| internacional)?', 'ddi', 'pais'),
+    area: words('ddd', 'codigo de area'),
+    extension: words('ramal', 'extensao'),
+    number: words('numero'),
   },
   ar: {
     country: wordsN('رمز (ال)?دولة', '(ال)?دولة'),
@@ -632,6 +822,16 @@ export const GROUPS: Readonly<Record<string, { bday: RegExp; exp: RegExp; tel: R
     bday: words('geboortedatum'),
     exp: words('vervaldatum', 'geldig tot'),
     tel: words('telefoon(nummer)?', 'mobiel(e)?( nummer|nummer)?'),
+  },
+  it: {
+    bday: words('data di nascita'),
+    exp: words('data di scadenza', 'scadenza'),
+    tel: words('(numero di )?(telefono|cellulare)'),
+  },
+  pt: {
+    bday: words('data d[eo] nascimento'),
+    exp: words('data de (validade|vencimento|expiracao)', 'validade'),
+    tel: words('(numero de )?(telefone|celular|telemovel)'),
   },
   ar: {
     bday: wordsN('تاريخ (ال)?ميلاد'),
@@ -717,6 +917,31 @@ export const SOMEONE_ELSE: Readonly<Record<string, RegExp>> = {
     'patient',
     'noodcontact',
   ),
+  it: words(
+    'destinatari(o|a)',
+    'amic(o|a|i|he)',
+    'regalo',
+    'colleg(a|hi|he)',
+    'dipendente',
+    'figli(o|a)',
+    'coniuge',
+    'partner',
+    'paziente',
+    'beneficiari(o|a)',
+    'contatto di emergenza',
+  ),
+  pt: words(
+    'destinatari(o|a)',
+    'amig(o|a)',
+    'colega',
+    'funcionari(o|a)',
+    'filh(o|a)',
+    'conjuge',
+    'parceir(o|a)',
+    'paciente',
+    'beneficiari(o|a)',
+    'conta(c)?to de emergencia',
+  ),
   ar: wordsN(
     '(ال)?مستلم',
     '(ال)?صديق(ة)?',
@@ -769,6 +994,14 @@ export const NOT_PERSONAL = words(
   'recherche',
   'buscar',
   'busqueda',
+  'cerca',
+  'ricerca',
+  'pesquisa(r)?',
+  'procurar',
+  'codice (sconto|promozionale)',
+  'buono sconto',
+  'cupom',
+  'codigo promocional',
 );
 
 /**
@@ -790,6 +1023,9 @@ export const CARD_WORDS = words(
   'pago',
   '(bank|credit|betaal)?kaart',
   'betaling',
+  'carta( di credito| di debito)?',
+  'pagamento',
+  'cartao( de credito| de debito)?',
   ...['(ال)?بطاقة', '(ال)?دفع', '(ה)?כרטיס', '(ה)?אשראי', '(ה)?תשלום'].map(unmarked),
 );
 
@@ -833,6 +1069,15 @@ export const DOCUMENT_WORDS = words(
   'rijbewijs',
   'identiteitskaart',
   'verblijfs(vergunning|document)',
+  'passaporto',
+  'patente',
+  "carta d'identita",
+  'permesso di soggiorno',
+  'tessera sanitaria',
+  'passaporte',
+  'carteira de (motorista|identidade)',
+  'carta de conducao',
+  'cartao de cidadao',
 );
 
 /** Option texts that mark a select as a title / salutation picker (honorific-prefix). */
@@ -855,4 +1100,11 @@ export const HONORIFICS = new Set([
   'srta',
   'senor',
   'senora',
+  'sig',
+  'sig.ra',
+  'dott',
+  'dott.ssa',
+  'signor',
+  'signora',
+  'dra',
 ]);

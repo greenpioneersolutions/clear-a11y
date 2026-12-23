@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Autocomplete tokens for part of a field a vague label may ask for whole</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      button { font: inherit; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 12px; }
+      .hint { margin: 0 0 4px; color: #4a4a4a; }
+      input { font: inherit; border: 2px solid #767676; padding: 4px; max-width: 100%; box-sizing: border-box; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your details</h1>
+      <!-- Seeded barrier (needs-review): a "Name" field with given-name in a form that asks for no other part of the name, and a one-line "Address" field with address-line1 in a form with no other address line. The labels don't say whether they ask for the whole or a part, so the browser may fill in only part of what people mean to give. WCAG 1.3.5. -->
+      <h2>Newsletter</h2>
+      <form id="newsletter" action="#">
+        <div class="field">
+          <label for="name">Name</label>
+          <input id="name" name="name" autocomplete="given-name" />
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="email" />
+        </div>
+        <button type="submit">Sign up</button>
+      </form>
+      <h2>Delivery</h2>
+      <form id="delivery" action="#">
+        <div class="field">
+          <label for="address">Address</label>
+          <input id="address" name="address" autocomplete="shipping address-line1" />
+        </div>
+        <div class="field">
+          <label for="town">Town or city</label>
+          <input id="town" name="town" autocomplete="shipping address-level2" />
+        </div>
+        <div class="field">
+          <label for="postcode">Postcode</label>
+          <input id="postcode" name="postcode" autocomplete="shipping postal-code" />
+        </div>
+        <button type="submit">Continue</button>
+      </form>
+    </main>
+  </body>
+</html>

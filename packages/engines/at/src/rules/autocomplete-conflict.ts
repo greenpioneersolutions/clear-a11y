@@ -83,7 +83,10 @@ export interface TokenConflict {
   whole?: true;
 }
 
-/** Group questions in English, German, French and Spanish (normalized: no accents, lower case). */
+/**
+ * Group questions in English, German, French, Spanish, Italian and Portuguese (normalized: no
+ * accents, lower case).
+ */
 const SHIPPING_WORDS = words(
   'shipping',
   'delivery',
@@ -91,6 +94,9 @@ const SHIPPING_WORDS = words(
   'liefer\\p{L}*',
   'livraison',
   'envio',
+  'spedizione',
+  'consegna',
+  'entrega',
 );
 const BILLING_WORDS = words(
   'billing',
@@ -99,6 +105,10 @@ const BILLING_WORDS = words(
   'rechnung\\p{L}*',
   'facturation',
   'facturacion',
+  'fatturazione',
+  'pagamento',
+  'cobranca',
+  'faturacao',
 );
 
 /** Labels of fields that repeat another field on purpose ("Confirm email", "Repeat password"). */
@@ -118,6 +128,10 @@ const CONFIRM_WORDS = words(
   'repeter',
   'confirmar',
   'repetir',
+  'conferma',
+  'ripeti',
+  'confirme',
+  'repita',
 );
 
 /** Field names a form may legitimately carry twice (a new password and its confirmation). */
