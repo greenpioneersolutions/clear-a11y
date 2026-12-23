@@ -523,10 +523,17 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   // When nobody can leave the loop, the walk then goes on past it so the rest of the page is
   // still checked.
   const trap = { found: false };
+  const dialogOverlay = isDialogKind(meta?.kind) && overlaySelector !== null;
+  // A modal dialog open when the page loads keeps Tab inside it on purpose (#196): which open
+  // modal dialog, if any, holds each member of the first loop. Read before the trap check, whose
+  // Escape press may close the dialog.
+  const loop: { modalOf: ReadonlyMap<string, number | null> | null } = { modalOf: null };
   const walk = await walkFocus(page, {
     maxStops: options.maxStops,
     overlaySelector,
     afterCycle: async (sofar) => {
+      const members = detectCycle(sofar.sequence)?.members ?? [];
+      loop.modalOf = members.length && !dialogOverlay ? await readModalOf(ctx.page, members) : null;
       trap.found = await checkTrap(ctx, sofar, null, out).catch((err: unknown) => {
         ctx.log.debug('trap check failed', { error: String(err) });
         ctx.reportIncomplete?.('incomplete', { ruleId: keyboardTrapRule.id });
@@ -534,7 +541,7 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
       });
       // The trap check's own presses are never blamed on a stop (3.2.1).
       await watch?.discard();
-      return pastLoop(ctx, sofar, overlaySelector);
+      return pastLoop(ctx, sofar, overlaySelector, loop.modalOf);
     },
     onResumed: async () => {
       await watch?.discard();
@@ -615,17 +622,8 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
     walk.end === 'cycle' || walk.resumed
       ? await page.evaluate(listTabbable).catch(() => null)
       : null;
-  const dialogOverlay = isDialogKind(meta?.kind) && overlaySelector !== null;
-  // A modal dialog open when the page loads keeps Tab inside it on purpose (#196): which open
-  // modal dialog, if any, holds each member of the cycle.
-  const cycle =
-    walk.end === 'cycle' && !walk.resumed && !dialogOverlay ? detectCycle(walk.sequence) : null;
-  const modalOf = cycle?.members.length
-    ? await page
-        .evaluate(openModalOf, cycle.members)
-        .then((keys) => new Map(cycle.members.map((m, i) => [m, keys[i] ?? null] as const)))
-        .catch(() => null)
-    : null;
+  // The modal read taken when the walk first looped (`afterCycle`), for a walk that ended there.
+  const modalOf = walk.end === 'cycle' && !walk.resumed ? loop.modalOf : null;
   reportWalkGap(ctx, walkGap(walk, { tabbable, dialogOverlay, modalOf }));
   // Route changes, popups, and navigations or new windows made outside a focus event (#231):
   // confirmed one element at a time, then the address the walk started on is put back.
@@ -1953,6 +1951,17 @@ async function readFrameTabbable(
   }
 }
 
+/** Which open modal dialog, if any, holds each of `members` (`openModalOf`); null when the read failed. */
+async function readModalOf(
+  page: PageContext['page'],
+  members: readonly string[],
+): Promise<Map<string, number | null> | null> {
+  return page
+    .evaluate(openModalOf, members)
+    .then((keys) => new Map(members.map((m, i) => [m, keys[i] ?? null] as const)))
+    .catch(() => null);
+}
+
 /**
  * Where the walk goes on after a Tab loop (#196): the first tabbable element after the loop in
  * document order that the walk hasn't reached (`nextAfterLoop`). Null, so the walk ends there as
@@ -1963,15 +1972,14 @@ async function pastLoop(
   ctx: PageContext,
   sofar: WalkResult,
   overlaySelector: string | null,
+  modalOf: ReadonlyMap<string, number | null> | null,
 ): Promise<string | null> {
   if (overlaySelector) return null;
   const cycle = detectCycle(sofar.sequence);
   if (!cycle?.members.length) return null;
+  // The modal read failed: claim less and end the walk at the loop.
+  if (!modalOf || cycleInOneModal(cycle.members, modalOf)) return null;
   const { page } = ctx;
-  const modal = await page.evaluate(openModalOf, cycle.members).catch(() => null);
-  if (!modal) return null;
-  const modalOf = new Map(cycle.members.map((m, i) => [m, modal[i] ?? null] as const));
-  if (cycleInOneModal(cycle.members, modalOf)) return null;
   const order = await page.evaluate(tabbableOrder).catch(() => null);
   if (!order) return null;
   return nextAfterLoop(order, cycle.members, new Set(sofar.stops.map((s) => s.selector)));

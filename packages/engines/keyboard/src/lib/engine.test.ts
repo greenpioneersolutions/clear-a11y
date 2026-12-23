@@ -199,6 +199,27 @@ describe('walkGap', () => {
       expect(walkGap(walk, facts)).toBe('incomplete');
     });
 
+    it('gives no gap for a modal open on load that the trap check closed with Escape (#196)', () => {
+      // modal-contained-ok.html: Tab loops in the open aria-modal dialog. The modal read is taken
+      // when the walk first loops, before the trap check's Escape closes the dialog; the
+      // tabbable list, read after the walk, holds only the page behind it, never visited.
+      const loopInModal = {
+        end: 'cycle' as const,
+        stops: stopsOf(['#email', '#subscribe', '#close']),
+        sequence: ['#email', '#subscribe', '#close', '#email'],
+      };
+      const facts = {
+        tabbable: listed(['#article', '#archive']),
+        dialogOverlay: false,
+        modalOf: modalOf([
+          ['#email', 0],
+          ['#subscribe', 0],
+          ['#close', 0],
+        ]),
+      };
+      expect(walkGap(loopInModal, facts)).toBeNull();
+    });
+
     it('gives incomplete when the modal dialogs were not read', () => {
       expect(
         walkGap(walk, { tabbable: othersUnvisited, dialogOverlay: false, modalOf: null }),
