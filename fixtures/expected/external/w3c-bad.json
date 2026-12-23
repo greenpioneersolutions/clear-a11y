@@ -195,7 +195,8 @@
           "selector": "*",
           "layer": "at",
           "description": "4.1.2 Name, Role, Value: Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable; Failure F79 - Failure of Success Criterion 4.1.2 due to the focus state of a user interface component not being programmatically determinable or no notification of change of focus state available; Failure F89 - Failure of 2.4.4, 2.4.9 and 4.1.2 due to using null alt on an image where the image is the only content in a link",
-          "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html"
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/home.html",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -422,7 +423,8 @@
           "selector": "*",
           "layer": "at",
           "description": "4.1.2 Name, Role, Value: Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable; Failure F79 - Failure of Success Criterion 4.1.2 due to the focus state of a user interface component not being programmatically determinable or no notification of change of focus state available; Failure F89 - Failure of 2.4.4, 2.4.9 and 4.1.2 due to using null alt on an image where the image is the only content in a link",
-          "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html"
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/news.html",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -649,7 +651,8 @@
           "selector": "*",
           "layer": "at",
           "description": "4.1.2 Name, Role, Value: Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable; Failure F79 - Failure of Success Criterion 4.1.2 due to the focus state of a user interface component not being programmatically determinable or no notification of change of focus state available; Failure F89 - Failure of 2.4.4, 2.4.9 and 4.1.2 due to using null alt on an image where the image is the only content in a link",
-          "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html"
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/tickets.html",
+          "kind": "name"
         }
       ],
       "scope": [
@@ -886,7 +889,8 @@
           "selector": "*",
           "layer": "at",
           "description": "4.1.2 Name, Role, Value: Failure F68 - Failure of Success Criterion 1.3.1 and 4.1.2 due to the association of label and user interface controls not being programmatically determinable; Failure F79 - Failure of Success Criterion 4.1.2 due to the focus state of a user interface component not being programmatically determinable or no notification of change of focus state available; Failure F89 - Failure of 2.4.4, 2.4.9 and 4.1.2 due to using null alt on an image where the image is the only content in a link",
-          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html"
+          "source": "https://www.w3.org/WAI/demos/bad/before/reports/survey.html",
+          "kind": "name"
         }
       ],
       "scope": [

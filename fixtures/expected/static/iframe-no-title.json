@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "static/iframe-no-title#1",
+      "kind": "name",
       "wcag": ["4.1.2"],
       "selector": "#shop-map",
       "layer": "static",

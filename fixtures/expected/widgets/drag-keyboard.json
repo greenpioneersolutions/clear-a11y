@@ -37,6 +37,7 @@
     },
     {
       "id": "widgets/drag-keyboard#5",
+      "kind": "role",
       "wcag": ["4.1.2"],
       "selector": "#volume-thumb",
       "layer": "voice",

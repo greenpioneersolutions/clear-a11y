@@ -42,7 +42,8 @@ For each finding the overlay:
 - offers **Agree**, **Disagree** and **Skip**, an optional note, **Previous**, **New issue**, **Move panel** and **Finish**,
 - for a problem repeated on other pages or in other components, says how often it appears and lets you apply your verdict to all of them (see [the next section](#the-same-problem-on-many-pages)),
 - for page title, heading and label questions, shows what you need to answer them in one place (see [titles, headings and labels](#titles-headings-and-labels)),
-- when the finding's evidence has it, shows what a screen reader would say there (see [screen reader](#screen-reader)).
+- when the finding's evidence has it, shows what a screen reader would say there (see [screen reader](#screen-reader)),
+- at the bottom, a **Virtual screen reader** block that reads any element you point at, on request (**Read element**, or Alt+Shift+R; see [read an element with the virtual screen reader](#read-an-element-with-the-virtual-screen-reader)).
 
 The panel sits in the corner farthest from the element. When you move keyboard focus on the page to something the panel covers, the panel moves to another corner so it never hides focus. Use **Move panel** (Alt+Shift+O) or **Hide** (Alt+Shift+H) if it covers something else you need to see.
 
@@ -78,6 +79,8 @@ To check what a screen reader says for an element the finding doesn't cover, ope
 - in the **New issue** form, the element you chose for the issue,
 - before you have focused anything on the page, the finding's element.
 
+The block is there for every finding, on [page stops](#walk-a-page-sample-wcag-em) and in the **New issue** form. On a page stop there is no finding's element, so Tab to an element first; with nothing to read, the panel says so.
+
 The panel shows the lines as text, one stop per line, the same way a logged issue stores them:
 
 ```text
@@ -88,7 +91,8 @@ After: heading, Trail shoes, level 1
 ```
 
 - It reads on request only, never on each focus change: the virtual screen reader reads the page from the top with "next item" until just past the element (at most 1,500 stops), which can take a few seconds. The panel says "Reading …" while it works, and the result is announced in its status region.
-- It gives up after 15 seconds and says so. When the element is hidden from screen readers (for example `aria-hidden="true"`), the reading never reaches it, and the panel says that instead of showing lines.
+- It gives up after 15 seconds and says so. When the element is hidden from screen readers (for example `aria-hidden="true"`), or is too far down a very long page, the reading never reaches it, and the panel says that instead of showing lines.
+- One reading runs on a page at a time. Pressing Read element again while it runs says it is still reading. A reading that timed out can still be running in the page: a new request then says to try again in a few seconds, and saving a new issue waits for it to finish.
 - It keeps the same limits as a logged issue's reading: up to 3 stops before the element, up to 10 inside it (the rest are counted) and up to 3 after it, clipped to 20 lines and 3,000 characters.
 - It is labelled as Clear A11Y's **virtual screen reader**: an offline model ([ADR 0013](adr/0013-virtual-screen-reader.md)), not VoiceOver, NVDA or JAWS. Real screen readers word things differently, so check anything that matters with one.
 - It is read-only and display only: nothing on the page is focused or clicked, the reading is not saved, and it never creates, changes or clears a finding. Log an issue to keep a reading. The panel itself is in a shadow root and is not read. Page text is shown as plain text, never as markup.

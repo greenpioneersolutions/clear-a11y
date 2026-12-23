@@ -240,6 +240,16 @@ Scanners check that an `autocomplete` token is valid; WCAG 1.3.5 Identify Input 
 
 GOV.UK's address example gives the county field no token, so a 1.3.5 finding there counts against us. Where the tokens come from and exactly what was changed is in [`fixtures/external/govuk-patterns/SOURCE.md`](../fixtures/external/govuk-patterns/SOURCE.md).
 
+## 4.1.2 by name, role, state and value
+
+The "Recall by kind" table also splits 4.1.2 Name, Role, Value into which part assistive technology gets wrong (#189): `name`, `role`, `state` and `value` (`RECALL_KINDS` in `packages/core/src/expected.ts`). The external sources mostly test names, so the split shows how little of the rest they reach:
+
+- **W3C ACT:** the failed examples of the seven "has non-empty accessible name" rules (button, link, form field, iframe, menuitem, summary) and of 4b1c6c (iframes that share a name but not a purpose) are `name`. Those of 307n5z (focusable content inside an element whose children are presentational) and 6cfa84 (focusable content inside `aria-hidden`) are `role`: the control isn't exposed as a control. The generator reads these from `ACT_KINDS`.
+- **GDS:** the eight 4.1.2 items (empty button, missing or broken labels, iframe titles) are `name`, from `kind` in `fixtures/external/alphagov/wcag-map.json`.
+- **W3C BAD:** the report's 4.1.2 entry on each "before" page lists F68 and F89 (missing names) and F79 (focus state). It is one page-level issue, so it takes the kind two of its three failures share, `name` (`BAD_KINDS` in the generator).
+
+States and values (stale `aria-expanded`, `aria-checked`, `aria-pressed`, `aria-valuenow`) come only from the seeded fixtures. No external source here tests them.
+
 ## Gaps
 
 The report ends with a "Gaps (ADR 0026)" section: how many page views had an engine report an unfinished check (a cap, a time budget, a failed read), and how many scans would make a run `partial`, with those page views broken down by reason, by engine, and by whether only named rules or a whole engine's checks went unchecked. Page views that were too short for a rule to judge (reason `too-little-text`, such as the many W3C ACT examples with a few words of text that language detection can't read) are not counted as gaps or as partial: a separate "Too little text" line counts them by rule (ADR 0026 Amendment 1). It is counting only and never changes recall or precision. The JSON has the same numbers in `gaps`, overall and for each source. Each row also has an Examples column that names up to 3 of its page views as `source/page` (plus `+N more`), so you can see which pages had the gap; the JSON lists them all in `views`.
@@ -278,7 +288,7 @@ Results are written to `bench-results/external/latest.{json,md}`, and the 2.4.1 
 The `External benchmark` workflow (`.github/workflows/bench-external.yml`) runs `bench:run -- --suite=external` on GitHub Actions. It needs no network beyond installing dependencies and Chromium, uses no secrets, and runs:
 
 - on every push to `main` that changes something the results depend on (the engines, `core`, `browser`, `ai`, `crawler`, `runner`, `test-utils`, `fixtures/external`, `fixtures/expected/external`, `tools/bench`, or the lockfile);
-- on demand: `gh workflow run bench-external.yml` (add `-f ref=<branch, tag or commit>` to benchmark something other than `main`).
+- on demand: `gh workflow run bench-external.yml` (add `-f ref=<branch, tag or commit>` to benchmark something other than `main`, and `-f engines=<engines> -f label=<name>` to measure only some engines under a label).
 
 Each run writes `latest.md` to its job summary and uploads `bench-results/external/` as the artifact `bench-results-external`. The seeded benchmark runs in `ci.yml` and uploads `bench-results/` as the artifact `bench-results`.
 
@@ -296,4 +306,13 @@ cp "$tmp"/seeded/latest.json "$tmp"/seeded/latest.md bench-results/
 cp "$tmp"/external/latest.json "$tmp"/external/latest.md bench-results/external/
 ```
 
-Download into an empty folder and copy only `latest.*`: `gh run download` can refuse to overwrite files that already exist, and the `bench-results` artifact also carries copies of the other committed files from its checkout. Then update the numbers in the README benchmark block and on this page from the new `latest.md` files. The workflow doesn't write the axe-core-only comparison (`axe-only.*`). If that row needs refreshing, run it locally into a separate folder, so it doesn't replace `latest.*`, and copy `external/axe-only.*` from there: `pnpm nx run bench:run -- --suite=external --engines=static --label=axe-only --out="$tmp/axe-only"`.
+Download into an empty folder and copy only `latest.*`: `gh run download` can refuse to overwrite files that already exist, and the `bench-results` artifact also carries copies of the other committed files from its checkout. Then update the numbers in the README benchmark block and on this page from the new `latest.md` files. A full run doesn't write the axe-core-only comparison (`axe-only.*`). If that row needs refreshing, start a labelled run that uses only the axe-core layer:
+
+```sh
+gh workflow run bench-external.yml -f engines=static -f label=axe-only
+gh run list --workflow=bench-external.yml --status=success --limit=5   # its title ends in ", axe-only"
+gh run download <axe-only-run-id> -n bench-results-external-axe-only -D "$tmp/axe-only"
+cp "$tmp"/axe-only/axe-only.json "$tmp"/axe-only/axe-only.md bench-results/external/
+```
+
+A labelled run uploads its results as the artifact `bench-results-external-<label>` (here `bench-results-external-axe-only`), on the run's summary page under Artifacts, and its job summary names the label and engines. Copy only `axe-only.*` from it: the artifact also holds a `latest.*` with the same axe-only numbers, which must not replace the full run's `latest.*`. A labelled run has its own concurrency group, so it doesn't cancel a full run of the same ref, and `engines` needs a `label`, so a one-layer run never uploads under the full run's artifact name.

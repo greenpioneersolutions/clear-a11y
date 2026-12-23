@@ -194,6 +194,7 @@ export function buildAlphagov(dir = join(EXTERNAL_DIR, 'alphagov')) {
         layer: layerOf(wcag[0]),
         description: `${item}${entry.note ? ` (${entry.note})` : ''}`,
         source,
+        ...(entry.kind ? { kind: entry.kind } : {}),
       });
       pages.set(page, p);
     }
@@ -245,6 +246,16 @@ export function parseBadReport(html) {
   return out;
 }
 
+/**
+ * The kind (split recall, RECALL_KINDS in packages/core/src/expected.ts) of a BAD report's failed
+ * criterion, when the benchmark splits that criterion by kind. The report's 4.1.2 entry is the
+ * same on all four "before" pages: F68 (a field with no programmatic label) and F89 (an image link
+ * with null alt, so the link has no name) are missing names; F79 (focus state not exposed) is a
+ * state. It is one page-level issue that any 4.1.2 finding on the page matches, so it takes the
+ * kind two of its three failures share: `name`.
+ */
+export const BAD_KINDS = { '4.1.2': 'name' };
+
 export function buildBad(dir = join(EXTERNAL_DIR, 'w3c-bad')) {
   const site = join(dir, 'site');
   const base = 'WAI/demos/bad';
@@ -278,6 +289,7 @@ export function buildBad(dir = join(EXTERNAL_DIR, 'w3c-bad')) {
           layer: layerOf(r.sc),
           description: `${r.sc} ${r.name}: ${r.failures.join('; ') || 'fail'}`,
           source: reportUrl,
+          ...(BAD_KINDS[r.sc] ? { kind: BAD_KINDS[r.sc] } : {}),
         });
       }
       pages.push({
@@ -352,7 +364,23 @@ export function actGroup(ruleId, groups) {
  * `work` or `shipping` term in the wrong place or order, a comma, no field name, two field names,
  * an extra token), so they are `invalid`, like the seeded `static/autocomplete-invalid` page.
  */
-export const ACT_KINDS = { '73f2c2': 'invalid' };
+export const ACT_KINDS = {
+  '73f2c2': 'invalid',
+  // 4.1.2 Name, Role, Value, by which part assistive technology gets wrong (#189 item 4).
+  // Every failed example of a "has non-empty accessible name" rule is a missing name, and the
+  // 4b1c6c ones are iframes that share a name but not a purpose: a name that doesn't identify them.
+  '2t702h': 'name', // Summary element has non-empty accessible name
+  '4b1c6c': 'name', // Iframe elements with identical accessible names have equivalent purpose
+  '97a4e1': 'name', // Button has non-empty accessible name
+  c487ae: 'name', // Link has non-empty accessible name
+  cae760: 'name', // Iframe element has non-empty accessible name
+  e086e5: 'name', // Form field has non-empty accessible name
+  m6b1q3: 'name', // Menuitem has non-empty accessible name
+  // Focusable content that assistive technology doesn't get as a control: inside an element whose
+  // children are presentational (its role is dropped), or inside aria-hidden (not exposed at all).
+  '307n5z': 'role', // Element with presentational children has no focusable content
+  '6cfa84': 'role', // Element with aria-hidden has no content in sequential focus navigation
+};
 
 export function buildAct(dir = join(EXTERNAL_DIR, 'act-rules')) {
   const site = join(dir, 'site');

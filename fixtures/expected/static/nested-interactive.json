@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "static/nested-interactive#1",
+      "kind": "role",
       "wcag": ["4.1.2"],
       "selector": "#message-42",
       "layer": "static",

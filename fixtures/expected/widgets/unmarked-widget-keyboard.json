@@ -29,6 +29,7 @@
     },
     {
       "id": "widgets/unmarked-widget-keyboard#4",
+      "kind": "role",
       "wcag": ["4.1.2"],
       "selector": "#faq > dt",
       "layer": "voice",

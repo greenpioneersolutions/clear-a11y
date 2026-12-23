@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "at/expanded-state-missing#1",
+      "kind": "state",
       "wcag": ["4.1.2"],
       "selector": "#delivery-toggle",
       "layer": "at",

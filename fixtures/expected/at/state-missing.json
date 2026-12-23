@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "at/state-missing#1",
+      "kind": "state",
       "wcag": ["4.1.2"],
       "selector": "#plan-tabs | #tab-monthly | #tab-yearly",
       "layer": "at",

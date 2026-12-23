@@ -21,6 +21,7 @@
     },
     {
       "id": "at/layout-table-reading-order-split#3",
+      "kind": "name",
       "wcag": ["4.1.2"],
       "selector": "#adults",
       "layer": "static",
@@ -29,6 +30,7 @@
     },
     {
       "id": "at/layout-table-reading-order-split#4",
+      "kind": "name",
       "wcag": ["4.1.2"],
       "selector": "#children",
       "layer": "static",
