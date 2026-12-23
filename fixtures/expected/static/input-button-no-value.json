@@ -9,7 +9,8 @@
       "selector": "#clear-search",
       "layer": "static",
       "description": "The search field's clear button is an input type=button with no value; its cross icon is drawn with CSS around it, so the button has no accessible name.",
-      "ruleId": "static/input-button-name"
+      "ruleId": "static/input-button-name",
+      "kind": "name"
     }
   ]
 }
