@@ -1,13 +1,13 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-22T22:41:52.727Z",
+  "generatedAt": "2026-12-23T02:59:25.413Z",
   "overall": {
-    "generatedAt": "2026-12-22T22:41:52.727Z",
+    "generatedAt": "2026-12-23T02:59:25.413Z",
     "pages": 710,
     "correctPatternPages": 344,
     "expectedIssues": 445,
-    "matchedIssues": 399,
-    "recall": 0.897,
+    "matchedIssues": 402,
+    "recall": 0.903,
     "violation": {
       "total": 421,
       "truePositive": 421,
@@ -15,11 +15,11 @@
       "precision": 1
     },
     "findings": {
-      "total": 673,
+      "total": 677,
       "byTier": {
         "violation": 421,
-        "likely": 87,
-        "needs-review": 165
+        "likely": 88,
+        "needs-review": 168
       }
     },
     "precisionByTier": {
@@ -31,18 +31,18 @@
         "precision": 1
       },
       "likely": {
-        "total": 87,
-        "matched": 82,
+        "total": 88,
+        "matched": 83,
         "unmatched": 4,
         "onCorrectPatternPages": 1,
         "precision": 0.943
       },
       "needs-review": {
-        "total": 165,
-        "matched": 152,
+        "total": 168,
+        "matched": 155,
         "unmatched": 1,
         "onCorrectPatternPages": 12,
-        "precision": 0.921
+        "precision": 0.923
       }
     },
     "precisionBySc": {
@@ -156,6 +156,11 @@
           "total": 24,
           "matched": 19,
           "precision": 0.792
+        },
+        "needs-review": {
+          "total": 1,
+          "matched": 1,
+          "precision": 1
         }
       },
       "1.4.1": {
@@ -473,13 +478,13 @@
       },
       "3.3.1": {
         "likely": {
-          "total": 2,
-          "matched": 2,
+          "total": 3,
+          "matched": 3,
           "precision": 1
         },
         "needs-review": {
-          "total": 2,
-          "matched": 2,
+          "total": 4,
+          "matched": 4,
           "precision": 1
         }
       },
@@ -510,9 +515,9 @@
     },
     "questionsPerPage": {
       "pages": 710,
-      "pagesWithQuestions": 238,
-      "questions": 404,
-      "mean": 0.569,
+      "pagesWithQuestions": 241,
+      "questions": 407,
+      "mean": 0.573,
       "max": 16,
       "maxPage": "w3c-bad/WAI/demos/bad/before/home.html"
     },
@@ -524,8 +529,8 @@
     },
     "issueTypeRecall": {
       "expected": 438,
-      "matched": 392,
-      "recall": 0.895
+      "matched": 395,
+      "recall": 0.902
     },
     "recallByKind": {
       "1.3.5": {
@@ -542,6 +547,18 @@
         "invalid": {
           "expected": 10,
           "matched": 10,
+          "recall": 1
+        }
+      },
+      "4.1.2": {
+        "name": {
+          "expected": 50,
+          "matched": 50,
+          "recall": 1
+        },
+        "role": {
+          "expected": 11,
+          "matched": 11,
           "recall": 1
         }
       }
@@ -575,11 +592,11 @@
             "precision": 1
           },
           "needs-review": {
-            "total": 24,
-            "matched": 17,
+            "total": 25,
+            "matched": 18,
             "unmatched": 0,
             "onCorrectPatternPages": 7,
-            "precision": 0.708
+            "precision": 0.72
           }
         },
         "correctPatternNoise": 7,
@@ -697,8 +714,8 @@
         "pages": 194,
         "correctPatternPages": 114,
         "expectedIssues": 80,
-        "matchedIssues": 50,
-        "recall": 0.625,
+        "matchedIssues": 53,
+        "recall": 0.663,
         "violation": {
           "total": 1,
           "truePositive": 1,
@@ -714,28 +731,28 @@
             "precision": 1
           },
           "likely": {
-            "total": 12,
-            "matched": 12,
+            "total": 13,
+            "matched": 13,
             "unmatched": 0,
             "onCorrectPatternPages": 0,
             "precision": 1
           },
           "needs-review": {
-            "total": 51,
-            "matched": 46,
+            "total": 53,
+            "matched": 48,
             "unmatched": 0,
             "onCorrectPatternPages": 5,
-            "precision": 0.902
+            "precision": 0.906
           }
         },
         "correctPatternNoise": 5,
         "correctPatternPagesWithNoise": 4,
         "matchedByTier": {
           "violation": 1,
-          "likely": 11,
-          "needs-review": 38
+          "likely": 12,
+          "needs-review": 40
         },
-        "recallWithoutNeedsReview": 0.15,
+        "recallWithoutNeedsReview": 0.163,
         "bySc": {
           "1.1.1": {
             "expected": 8,
@@ -809,8 +826,8 @@
           },
           "3.3.1": {
             "expected": 5,
-            "matched": 1,
-            "recall": 0.2
+            "matched": 4,
+            "recall": 0.8
           },
           "4.1.2": {
             "expected": 4,
@@ -1008,8 +1025,8 @@
       },
       "3.3.1": {
         "expected": 7,
-        "matched": 3,
-        "recall": 0.429
+        "matched": 6,
+        "recall": 0.857
       },
       "3.3.2": {
         "expected": 10,
@@ -1045,8 +1062,8 @@
       },
       "states": {
         "expected": 11,
-        "matched": 7,
-        "recall": 0.636
+        "matched": 10,
+        "recall": 0.909
       },
       "static": {
         "expected": 90,
@@ -1065,10 +1082,10 @@
       }
     },
     "foundBy": {
-      "at": 120,
+      "at": 121,
       "keyboard": 35,
       "runner": 4,
-      "states": 9,
+      "states": 12,
       "static": 227,
       "visual": 23,
       "voice": 1,
@@ -1666,6 +1683,42 @@
         ]
       },
       {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/a51e05dc7b64d927ff25bc493bb0aa069c963d29.html",
+        "id": "act-rules/36b590/failed-example-2",
+        "wcag": [
+          "3.3.1"
+        ],
+        "layer": "states",
+        "description": "Error message describes invalid form field value: Failed Example 2",
+        "rules": [
+          "states/error-names-no-field"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/d7863608ff2aab99c43663cb3701c65c28b75c23.html",
+        "id": "act-rules/36b590/failed-example-5",
+        "wcag": [
+          "3.3.1"
+        ],
+        "layer": "states",
+        "description": "Error message describes invalid form field value: Failed Example 5",
+        "rules": [
+          "states/error-names-no-field"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/ddcd6a3065a711139251df4ab4777ae096856c58.html",
+        "id": "act-rules/36b590/failed-example-4",
+        "wcag": [
+          "3.3.1"
+        ],
+        "layer": "states",
+        "description": "Error message describes invalid form field value: Failed Example 4",
+        "rules": [
+          "states/error-message-hidden"
+        ]
+      },
+      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/4b1c6c/486f868f7a1f41507a2bc214eb94087a8e906b4c.html",
         "id": "act-rules/4b1c6c/failed-example-4",
         "wcag": [
@@ -1991,6 +2044,7 @@
         "layer": "at",
         "description": "Autocomplete attribute has valid value: Failed Example 7",
         "rules": [
+          "at/autocomplete-wrong-purpose",
           "static/autocomplete-valid"
         ]
       },
@@ -5999,33 +6053,6 @@
         "description": "Video element visual content has strict accessible alternative: Failed Example 3"
       },
       {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/a51e05dc7b64d927ff25bc493bb0aa069c963d29.html",
-        "id": "act-rules/36b590/failed-example-2",
-        "wcag": [
-          "3.3.1"
-        ],
-        "layer": "states",
-        "description": "Error message describes invalid form field value: Failed Example 2"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/d7863608ff2aab99c43663cb3701c65c28b75c23.html",
-        "id": "act-rules/36b590/failed-example-5",
-        "wcag": [
-          "3.3.1"
-        ],
-        "layer": "states",
-        "description": "Error message describes invalid form field value: Failed Example 5"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/ddcd6a3065a711139251df4ab4777ae096856c58.html",
-        "id": "act-rules/36b590/failed-example-4",
-        "wcag": [
-          "3.3.1"
-        ],
-        "layer": "states",
-        "description": "Error message describes invalid form field value: Failed Example 4"
-      },
-      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/e76345ab4164567a24c0dc9dece56cee1794dc0c.html",
         "id": "act-rules/36b590/failed-example-3",
         "wcag": [
@@ -6543,79 +6570,31 @@
       }
     ],
     "correctPatternPagesWithNoise": 12,
-    "outsideScope": 603,
+    "outsideScope": 602,
     "gaps": {
       "scans": 710,
-      "scansPartial": 16,
+      "scansPartial": 5,
       "pageViews": 717,
-      "pageViewsWithGap": 16,
-      "pageViewsPartial": 16,
+      "pageViewsWithGap": 5,
+      "pageViewsPartial": 5,
       "partialByReason": {
-        "cap": 8,
-        "incomplete": 8
+        "cap": 5
       },
       "partialByEngine": {
-        "engine-keyboard": 9,
-        "engine-visual": 8
+        "engine-visual": 4,
+        "engine-keyboard": 1
       },
-      "pageViewsPartialRuleOnly": 8,
+      "pageViewsPartialRuleOnly": 5,
       "pageViewsTooLittleText": 106,
       "tooLittleTextByRule": {
         "at/page-language-mismatch": 106
       },
       "entries": [
         {
-          "engine": "engine-keyboard",
-          "reason": "incomplete",
-          "pageViews": 8,
-          "views": [
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/0ec0e93e7f8ffca39e1eb58a4a8503f1bd4cb145.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/62fd24e73ea55f55ad45de392128a816a6f03526.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/7dcc4ae00712889d448ecbcba200e032dca59bf0.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/8fba3918b361f251dab4c19bec8eddc5624218ee.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/ab24c77ed9daefc8fa1650aedf0d1c6438460243.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/b92b5214d2b2214b89fb9812b389536759701790.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/e3902f01b8589702925be6d97f9542895ef3c76d.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "alphagov/example-pages/keyboardtrap.html",
-              "state": "default",
-              "viewport": "desktop"
-            }
-          ]
-        },
-        {
           "engine": "engine-visual",
           "reason": "cap",
           "ruleId": "visual/hover-focus-text-contrast",
-          "pageViews": 8,
+          "pageViews": 4,
           "views": [
             {
               "page": "w3c-bad/WAI/demos/bad/after/home.html",
@@ -6634,26 +6613,6 @@
             },
             {
               "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "w3c-bad/WAI/demos/bad/before/home.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "w3c-bad/WAI/demos/bad/before/news.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "w3c-bad/WAI/demos/bad/before/survey.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "w3c-bad/WAI/demos/bad/before/tickets.html",
               "state": "default",
               "viewport": "desktop"
             }
@@ -6691,12 +6650,12 @@
       },
       "excluded": 33,
       "result": {
-        "generatedAt": "2026-12-22T22:41:52.727Z",
+        "generatedAt": "2026-12-23T02:59:25.413Z",
         "pages": 605,
         "correctPatternPages": 333,
         "expectedIssues": 272,
-        "matchedIssues": 242,
-        "recall": 0.89,
+        "matchedIssues": 245,
+        "recall": 0.901,
         "violation": {
           "total": 193,
           "truePositive": 193,
@@ -6704,11 +6663,11 @@
           "precision": 1
         },
         "findings": {
-          "total": 289,
+          "total": 293,
           "byTier": {
             "violation": 193,
-            "likely": 21,
-            "needs-review": 75
+            "likely": 22,
+            "needs-review": 78
           }
         },
         "precisionByTier": {
@@ -6720,18 +6679,18 @@
             "precision": 1
           },
           "likely": {
-            "total": 21,
-            "matched": 21,
+            "total": 22,
+            "matched": 22,
             "unmatched": 0,
             "onCorrectPatternPages": 0,
             "precision": 1
           },
           "needs-review": {
-            "total": 75,
-            "matched": 63,
+            "total": 78,
+            "matched": 66,
             "unmatched": 0,
             "onCorrectPatternPages": 12,
-            "precision": 0.84
+            "precision": 0.846
           }
         },
         "precisionBySc": {
@@ -6815,6 +6774,11 @@
             "violation": {
               "total": 10,
               "matched": 10,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 1,
+              "matched": 1,
               "precision": 1
             }
           },
@@ -7026,9 +6990,14 @@
             }
           },
           "3.3.1": {
-            "needs-review": {
+            "likely": {
               "total": 1,
               "matched": 1,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 3,
+              "matched": 3,
               "precision": 1
             }
           },
@@ -7059,9 +7028,9 @@
         },
         "questionsPerPage": {
           "pages": 605,
-          "pagesWithQuestions": 196,
-          "questions": 302,
-          "mean": 0.499,
+          "pagesWithQuestions": 199,
+          "questions": 305,
+          "mean": 0.504,
           "max": 6,
           "maxPage": "act-rules/WAI/content-assets/wcag-act-rules/testcases/ffbc54/bd5c8ee943fe77cf5cd46ce0e810bd949b537050.html"
         },
@@ -7073,14 +7042,26 @@
         },
         "issueTypeRecall": {
           "expected": 272,
-          "matched": 242,
-          "recall": 0.89
+          "matched": 245,
+          "recall": 0.901
         },
         "recallByKind": {
           "1.3.5": {
             "invalid": {
               "expected": 10,
               "matched": 10,
+              "recall": 1
+            }
+          },
+          "4.1.2": {
+            "name": {
+              "expected": 38,
+              "matched": 38,
+              "recall": 1
+            },
+            "role": {
+              "expected": 11,
+              "matched": 11,
               "recall": 1
             }
           }
@@ -7114,11 +7095,11 @@
                 "precision": 1
               },
               "needs-review": {
-                "total": 24,
-                "matched": 17,
+                "total": 25,
+                "matched": 18,
                 "unmatched": 0,
                 "onCorrectPatternPages": 7,
-                "precision": 0.708
+                "precision": 0.72
               }
             },
             "correctPatternNoise": 7,
@@ -7236,8 +7217,8 @@
             "pages": 194,
             "correctPatternPages": 114,
             "expectedIssues": 80,
-            "matchedIssues": 50,
-            "recall": 0.625,
+            "matchedIssues": 53,
+            "recall": 0.663,
             "violation": {
               "total": 1,
               "truePositive": 1,
@@ -7253,28 +7234,28 @@
                 "precision": 1
               },
               "likely": {
-                "total": 12,
-                "matched": 12,
+                "total": 13,
+                "matched": 13,
                 "unmatched": 0,
                 "onCorrectPatternPages": 0,
                 "precision": 1
               },
               "needs-review": {
-                "total": 51,
-                "matched": 46,
+                "total": 53,
+                "matched": 48,
                 "unmatched": 0,
                 "onCorrectPatternPages": 5,
-                "precision": 0.902
+                "precision": 0.906
               }
             },
             "correctPatternNoise": 5,
             "correctPatternPagesWithNoise": 4,
             "matchedByTier": {
               "violation": 1,
-              "likely": 11,
-              "needs-review": 38
+              "likely": 12,
+              "needs-review": 40
             },
-            "recallWithoutNeedsReview": 0.15,
+            "recallWithoutNeedsReview": 0.163,
             "bySc": {
               "1.1.1": {
                 "expected": 8,
@@ -7348,8 +7329,8 @@
               },
               "3.3.1": {
                 "expected": 5,
-                "matched": 1,
-                "recall": 0.2
+                "matched": 4,
+                "recall": 0.8
               },
               "4.1.2": {
                 "expected": 4,
@@ -7502,8 +7483,8 @@
           },
           "3.3.1": {
             "expected": 5,
-            "matched": 1,
-            "recall": 0.2
+            "matched": 4,
+            "recall": 0.8
           },
           "4.1.2": {
             "expected": 52,
@@ -7529,8 +7510,8 @@
           },
           "states": {
             "expected": 5,
-            "matched": 1,
-            "recall": 0.2
+            "matched": 4,
+            "recall": 0.8
           },
           "static": {
             "expected": 52,
@@ -7549,9 +7530,9 @@
           }
         },
         "foundBy": {
-          "at": 51,
+          "at": 52,
           "keyboard": 7,
-          "states": 1,
+          "states": 4,
           "static": 179,
           "visual": 13
         },
@@ -8147,6 +8128,42 @@
             ]
           },
           {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/a51e05dc7b64d927ff25bc493bb0aa069c963d29.html",
+            "id": "act-rules/36b590/failed-example-2",
+            "wcag": [
+              "3.3.1"
+            ],
+            "layer": "states",
+            "description": "Error message describes invalid form field value: Failed Example 2",
+            "rules": [
+              "states/error-names-no-field"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/d7863608ff2aab99c43663cb3701c65c28b75c23.html",
+            "id": "act-rules/36b590/failed-example-5",
+            "wcag": [
+              "3.3.1"
+            ],
+            "layer": "states",
+            "description": "Error message describes invalid form field value: Failed Example 5",
+            "rules": [
+              "states/error-names-no-field"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/ddcd6a3065a711139251df4ab4777ae096856c58.html",
+            "id": "act-rules/36b590/failed-example-4",
+            "wcag": [
+              "3.3.1"
+            ],
+            "layer": "states",
+            "description": "Error message describes invalid form field value: Failed Example 4",
+            "rules": [
+              "states/error-message-hidden"
+            ]
+          },
+          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/4b1c6c/486f868f7a1f41507a2bc214eb94087a8e906b4c.html",
             "id": "act-rules/4b1c6c/failed-example-4",
             "wcag": [
@@ -8472,6 +8489,7 @@
             "layer": "at",
             "description": "Autocomplete attribute has valid value: Failed Example 7",
             "rules": [
+              "at/autocomplete-wrong-purpose",
               "static/autocomplete-valid"
             ]
           },
@@ -10508,33 +10526,6 @@
             "description": "Video element visual content has strict accessible alternative: Failed Example 3"
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/a51e05dc7b64d927ff25bc493bb0aa069c963d29.html",
-            "id": "act-rules/36b590/failed-example-2",
-            "wcag": [
-              "3.3.1"
-            ],
-            "layer": "states",
-            "description": "Error message describes invalid form field value: Failed Example 2"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/d7863608ff2aab99c43663cb3701c65c28b75c23.html",
-            "id": "act-rules/36b590/failed-example-5",
-            "wcag": [
-              "3.3.1"
-            ],
-            "layer": "states",
-            "description": "Error message describes invalid form field value: Failed Example 5"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/ddcd6a3065a711139251df4ab4777ae096856c58.html",
-            "id": "act-rules/36b590/failed-example-4",
-            "wcag": [
-              "3.3.1"
-            ],
-            "layer": "states",
-            "description": "Error message describes invalid form field value: Failed Example 4"
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/36b590/e76345ab4164567a24c0dc9dece56cee1794dc0c.html",
             "id": "act-rules/36b590/failed-example-3",
             "wcag": [
@@ -10846,68 +10837,21 @@
           }
         ],
         "correctPatternPagesWithNoise": 11,
-        "outsideScope": 516,
+        "outsideScope": 515,
         "gaps": {
           "scans": 605,
-          "scansPartial": 7,
+          "scansPartial": 0,
           "pageViews": 612,
-          "pageViewsWithGap": 7,
-          "pageViewsPartial": 7,
-          "partialByReason": {
-            "incomplete": 7
-          },
-          "partialByEngine": {
-            "engine-keyboard": 7
-          },
+          "pageViewsWithGap": 0,
+          "pageViewsPartial": 0,
+          "partialByReason": {},
+          "partialByEngine": {},
           "pageViewsPartialRuleOnly": 0,
           "pageViewsTooLittleText": 103,
           "tooLittleTextByRule": {
             "at/page-language-mismatch": 103
           },
-          "entries": [
-            {
-              "engine": "engine-keyboard",
-              "reason": "incomplete",
-              "pageViews": 7,
-              "views": [
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/80af7b/0ec0e93e7f8ffca39e1eb58a4a8503f1bd4cb145.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/80af7b/62fd24e73ea55f55ad45de392128a816a6f03526.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/80af7b/7dcc4ae00712889d448ecbcba200e032dca59bf0.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/80af7b/8fba3918b361f251dab4c19bec8eddc5624218ee.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/80af7b/ab24c77ed9daefc8fa1650aedf0d1c6438460243.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/80af7b/b92b5214d2b2214b89fb9812b389536759701790.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/content-assets/wcag-act-rules/testcases/80af7b/e3902f01b8589702925be6d97f9542895ef3c76d.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                }
-              ]
-            }
-          ]
+          "entries": []
         }
       }
     },
@@ -10926,7 +10870,7 @@
       },
       "excluded": 61,
       "result": {
-        "generatedAt": "2026-12-22T22:41:52.727Z",
+        "generatedAt": "2026-12-23T02:59:25.413Z",
         "pages": 78,
         "correctPatternPages": 0,
         "expectedIssues": 81,
@@ -11306,6 +11250,15 @@
           "expected": 81,
           "matched": 75,
           "recall": 0.926
+        },
+        "recallByKind": {
+          "4.1.2": {
+            "name": {
+              "expected": 8,
+              "matched": 8,
+              "recall": 1
+            }
+          }
         },
         "bySc": {
           "1.1.1": {
@@ -12559,33 +12512,16 @@
         "outsideScope": 25,
         "gaps": {
           "scans": 78,
-          "scansPartial": 1,
+          "scansPartial": 0,
           "pageViews": 78,
-          "pageViewsWithGap": 1,
-          "pageViewsPartial": 1,
-          "partialByReason": {
-            "incomplete": 1
-          },
-          "partialByEngine": {
-            "engine-keyboard": 1
-          },
+          "pageViewsWithGap": 0,
+          "pageViewsPartial": 0,
+          "partialByReason": {},
+          "partialByEngine": {},
           "pageViewsPartialRuleOnly": 0,
           "pageViewsTooLittleText": 0,
           "tooLittleTextByRule": {},
-          "entries": [
-            {
-              "engine": "engine-keyboard",
-              "reason": "incomplete",
-              "pageViews": 1,
-              "views": [
-                {
-                  "page": "example-pages/keyboardtrap.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                }
-              ]
-            }
-          ]
+          "entries": []
         }
       }
     },
@@ -12604,7 +12540,7 @@
       },
       "excluded": 0,
       "result": {
-        "generatedAt": "2026-12-22T22:41:52.727Z",
+        "generatedAt": "2026-12-23T02:59:25.413Z",
         "pages": 19,
         "correctPatternPages": 7,
         "expectedIssues": 19,
@@ -13004,7 +12940,7 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-22T22:41:52.727Z",
+        "generatedAt": "2026-12-23T02:59:25.413Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,
@@ -13218,6 +13154,15 @@
           "expected": 73,
           "matched": 63,
           "recall": 0.863
+        },
+        "recallByKind": {
+          "4.1.2": {
+            "name": {
+              "expected": 4,
+              "matched": 4,
+              "recall": 1
+            }
+          }
         },
         "bySc": {
           "1.1.1": {
@@ -14241,18 +14186,18 @@
         "outsideScope": 56,
         "gaps": {
           "scans": 8,
-          "scansPartial": 8,
+          "scansPartial": 5,
           "pageViews": 8,
-          "pageViewsWithGap": 8,
-          "pageViewsPartial": 8,
+          "pageViewsWithGap": 5,
+          "pageViewsPartial": 5,
           "partialByReason": {
-            "cap": 8
+            "cap": 5
           },
           "partialByEngine": {
-            "engine-visual": 8,
+            "engine-visual": 4,
             "engine-keyboard": 1
           },
-          "pageViewsPartialRuleOnly": 8,
+          "pageViewsPartialRuleOnly": 5,
           "pageViewsTooLittleText": 0,
           "tooLittleTextByRule": {},
           "entries": [
@@ -14260,7 +14205,7 @@
               "engine": "engine-visual",
               "reason": "cap",
               "ruleId": "visual/hover-focus-text-contrast",
-              "pageViews": 8,
+              "pageViews": 4,
               "views": [
                 {
                   "page": "WAI/demos/bad/after/home.html",
@@ -14279,26 +14224,6 @@
                 },
                 {
                   "page": "WAI/demos/bad/after/tickets.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/demos/bad/before/home.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/demos/bad/before/news.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/demos/bad/before/survey.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/demos/bad/before/tickets.html",
                   "state": "default",
                   "viewport": "desktop"
                 }
