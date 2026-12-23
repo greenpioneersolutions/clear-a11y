@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Buying a house: headings and labels that say what they are about</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      *, *::before, *::after { box-sizing: border-box; }
+      button { font: inherit; padding: 8px 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .field { display: flex; flex-direction: column; max-width: 280px; margin-bottom: 12px; }
+      select { font: inherit; border: 2px solid #767676; padding: 4px; max-width: 100%; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Buying a house</h1>
+      <!-- Correct pattern: headings and labels that start with a template word but say what
+           they are about ("Title deeds", "Label printer settings"), a field that really asks
+           for a title (Mr, Ms), and short headings that name their topic ("Price", "Reviews"). -->
+      <h2>Title deeds</h2>
+      <p>Your solicitor checks the title deeds to confirm who owns the land and what rights come with it.</p>
+      <h2>Price</h2>
+      <p>The asking price is a starting point. Most offers are agreed after a survey.</p>
+      <h2>Reviews</h2>
+      <p>Buyers who used our checklist rated it 4.6 out of 5.</p>
+      <form id="contact" action="#">
+        <div class="field">
+          <label for="title">Title</label>
+          <select id="title" name="title" autocomplete="honorific-prefix">
+            <option>Choose a title</option>
+            <option>Mr</option>
+            <option>Mrs</option>
+            <option>Ms</option>
+            <option>Mx</option>
+            <option>Dr</option>
+          </select>
+        </div>
+      </form>
+      <button type="button">Label printer settings</button>
+    </main>
+  </body>
+</html>

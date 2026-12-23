@@ -375,11 +375,155 @@ export function genericHeading(name: string): GenericWording | undefined {
 /**
  * True for problems that ask the outline question on their own. Vague words and a lone skip (the
  * page's title heading, then a single deeper heading) only join a question another problem asks.
+ * So do template leftovers ("Heading 2", "Lorem ipsum"): `at/template-text-left` reports each of
+ * them on its own (`leftoverText`), so asking about them again would be two findings for one
+ * heading.
  */
 export const asksOutlineQuestion = (p: OutlineProblem): boolean =>
   (p.kind === 'skipped' && !p.lone) ||
   p.kind === 'duplicate' ||
-  (p.kind === 'generic' && p.wording !== 'vague');
+  (p.kind === 'generic' && p.wording === 'numbered');
+
+// ---------------------------------------------------------------------------------------------
+// at/template-text-left
+
+/**
+ * How a label, name or heading is text left over from a template:
+ * - `placeholder`: a template's stand-in words ("Label", "Button", "Heading 2", "Lorem ipsum").
+ * - `token`: a template variable the page never filled in (`{{label}}`, `${title}`, `{name}`).
+ * - `missing-value`: what code prints for a value that isn't there (`undefined`, `null`, `NaN`,
+ *   `[object Object]`).
+ */
+export type LeftoverKind = 'placeholder' | 'token' | 'missing-value';
+
+/** Where the text is read: a heading, a form field's label, or the name of another control. */
+export type LeftoverPlace = 'heading' | 'field' | 'control';
+
+/**
+ * Stand-in words for a field's label. Words that are real labels in some forms are left out:
+ * "Title" (Mr, Ms), "Link" (a share-link field), "Text", "Input" and "Field" (converters and
+ * filter builders).
+ */
+const PLACEHOLDER_LABELS = new Set([
+  'label',
+  'field label',
+  'input label',
+  'form label',
+  'label text',
+  'label here',
+  'your label',
+  'your label here',
+  'label goes here',
+  'enter label',
+  'placeholder',
+  'placeholder text',
+]);
+
+/**
+ * Stand-in words for the name of a button, link or other control. "Label", "Title" and "Heading"
+ * are left out: they name real actions (apply a label, sort by title, a text editor's heading
+ * button). So is "Link": test pages and demos use it for links that are not the point.
+ */
+const PLACEHOLDER_NAMES = new Set([
+  'button',
+  'button text',
+  'button label',
+  'link text',
+  'placeholder',
+  'placeholder text',
+]);
+
+/**
+ * Template-only words that `genericHeading` counts as placeholders but that are real headings in
+ * some pages: "Todo" is the first column of a task board.
+ */
+const REAL_HEADINGS = new Set(['todo', 'to do']);
+
+/** Longest text read. Every listed word is far shorter, so longer text is never a leftover. */
+const MAX_LEFTOVER_CHARS = 200;
+
+/** Text with whitespace collapsed and a trailing ":" or required "*" taken off. No regex. */
+function leftoverKey(text: string): string {
+  const one = clean(text.slice(0, MAX_LEFTOVER_CHARS * 2));
+  let end = one.length;
+  while (end > 0 && ' :*'.includes(one.charAt(end - 1))) end--;
+  return one.slice(0, end);
+}
+
+/** `undefined`, `null`, `NaN` as code prints them, one or more times ("undefined undefined"). */
+const MISSING_VALUES = new Set(['undefined', 'null', 'NaN']);
+
+/** Letters, digits and the separators of a variable path (`user.first_name`, `item-title`). */
+const isPathChar = (c: string) =>
+  (c >= 'a' && c <= 'z') ||
+  (c >= 'A' && c <= 'Z') ||
+  (c >= '0' && c <= '9') ||
+  c === '_' ||
+  c === '.' ||
+  c === '-' ||
+  c === '$';
+
+/** A whole template variable: `{{ … }}`, `{% … %}`, `<% … %>`, `${…}`, `#{…}`, or `{path}`. */
+function isTemplateToken(text: string): boolean {
+  const pairs: Array<[string, string]> = [
+    ['{{', '}}'],
+    ['{%', '%}'],
+    ['<%', '%>'],
+    ['${', '}'],
+    ['#{', '}'],
+  ];
+  for (const [open, close] of pairs) {
+    if (
+      text.length > open.length + close.length &&
+      text.startsWith(open) &&
+      text.endsWith(close) &&
+      text.slice(open.length, -close.length).trim().length > 0
+    )
+      return true;
+  }
+  // `{name}`: one variable path in single braces, as i18n and component templates write it.
+  if (text.length < 3 || text.charAt(0) !== '{' || text.charAt(text.length - 1) !== '}')
+    return false;
+  const inner = text.slice(1, -1);
+  return (
+    [...inner].every(isPathChar) &&
+    [...inner].some((c) => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'))
+  );
+}
+
+/**
+ * Whether a heading, field label or control name is text left over from a template, and how
+ * (see `LeftoverKind`). Matches the whole text only, after collapsing whitespace and taking off a
+ * trailing ":" or "*": "Title deeds" and "Label printer settings" are real words that start with a
+ * template word. Stand-in words are compared without case; `undefined`, `null` and `NaN` only as
+ * code prints them, so "Nan" (a name) and "Null" stay. Headings reuse `genericHeading`'s
+ * placeholders ("Heading", "Heading 2", "Untitled"). Pure, and no regex runs on page text.
+ */
+export function leftoverText(text: string, place: LeftoverPlace): LeftoverKind | undefined {
+  if (text.length > MAX_LEFTOVER_CHARS * 4) return undefined;
+  const key = leftoverKey(text);
+  if (!key || key.length > MAX_LEFTOVER_CHARS) return undefined;
+  if (isTemplateToken(key)) return 'token';
+  const words = key.split(' ');
+  if (words.every((w) => MISSING_VALUES.has(w))) return 'missing-value';
+  if (words.every((w) => w === '[object' || w === 'Object]') && key.includes('[object Object]'))
+    return 'missing-value';
+  const lower = key.toLowerCase();
+  if (lower.startsWith('lorem ipsum')) return 'placeholder';
+  if (place === 'heading') {
+    if (REAL_HEADINGS.has(lower)) return undefined;
+    return genericHeading(key) === 'placeholder' ? 'placeholder' : undefined;
+  }
+  if (place === 'field') {
+    if (PLACEHOLDER_LABELS.has(lower)) return 'placeholder';
+    // "Label 2", "Field 3": a stand-in word and a number.
+    const [first, second] = lower.split(' ');
+    if (words.length === 2 && (first === 'label' || first === 'field') && isOrdinal(second!))
+      return 'placeholder';
+    return undefined;
+  }
+  return PLACEHOLDER_NAMES.has(lower) ? 'placeholder' : undefined;
+}
 
 /**
  * The start of the section under a heading, from the linear reading: the text read after the

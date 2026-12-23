@@ -22,12 +22,31 @@ import {
 } from '../rules/placeholder-only-label.js';
 import { detectRoleMissing, roleMissingRule } from '../rules/role-missing.js';
 import { detectStateMissing, stateMissingRule, type Attributes } from '../rules/state-missing.js';
+import { detectTemplateTextLeft, templateTextLeftRule } from '../rules/template-text-left.js';
 import { axSnippet, mapAxTree, type AxModel, type AxNode } from './ax-tree.js';
 import type { Cdp } from './cdp.js';
 import { atFinding, quote } from './findings.js';
 
 /** Max candidates per check, so huge pages stay fast. */
 const MAX_PER_CHECK = 50;
+/** Max at/template-text-left findings per page: the same template usually repeats. */
+const MAX_TEMPLATE_FINDINGS = 10;
+
+/**
+ * True when all of the element's text sits in one `<code>`, `<kbd>`, `<samp>` or `<var>`: a
+ * reference page's heading or link about the keyword itself (`null`, `{{label}}`), not a value the
+ * page forgot to fill in.
+ */
+function nameIsCode(cdp: Cdp, objectId: string): Promise<boolean | undefined> {
+  return cdp.call(objectId, function (this: Element) {
+    const text = (this.textContent ?? '').replace(/\s+/g, ' ').trim();
+    if (!text) return false;
+    const code = this.matches('code, kbd, samp, var')
+      ? this
+      : this.querySelector('code, kbd, samp, var');
+    return !!code && (code.textContent ?? '').replace(/\s+/g, ' ').trim() === text;
+  });
+}
 
 /**
  * The element's selector, or '' for a part of a native control the browser draws in its own
@@ -209,8 +228,8 @@ async function nodesWithSelector(
 
 /**
  * Checks that read the accessibility tree of the page as it is (any state): placeholder-only
- * labels, fields with no label at all, label-in-name, missing tab state, focusable elements
- * without a role.
+ * labels, fields with no label at all, label-in-name, headings, labels and control names left as
+ * template text, missing tab state, focusable elements without a role.
  */
 export async function runTreeChecks(ctx: PageContext, cdp: Cdp): Promise<Finding[]> {
   await ensureHelpers(ctx.page);
@@ -349,6 +368,47 @@ export async function runTreeChecks(ctx: PageContext, cdp: Cdp): Promise<Finding
             suggestedName: suggested,
             ...(instruction ? { instruction: instruction.instruction } : {}),
           },
+        },
+      }),
+    );
+  }
+
+  // at/template-text-left: headings, field labels and control names left as template text
+  let leftovers = 0;
+  for (const { node, objectId, selector } of await nodesWithSelector(
+    cdp,
+    model,
+    (n) => !!detectTemplateTextLeft(n),
+  )) {
+    if (leftovers >= MAX_TEMPLATE_FINDINGS) break;
+    const result = detectTemplateTextLeft(node);
+    if (!result) continue;
+    if (result.kind !== 'placeholder' && (await nameIsCode(cdp, objectId))) continue;
+    leftovers++;
+    const what =
+      result.kind === 'token'
+        ? 'a template variable the page never filled in'
+        : result.kind === 'missing-value'
+          ? "what the page's code prints for a value that is missing"
+          : 'stand-in text left over from a template';
+    const role = node.role === 'textbox' ? 'text field' : node.role;
+    const message =
+      result.place === 'heading'
+        ? `This heading reads ${quote(node.name)}: ${what}, not words about its section. Screen reader users moving by heading hear ${quote(`heading, ${node.name}`)} and learn nothing about what the section holds.`
+        : result.place === 'field'
+          ? `This ${role}'s label is ${quote(node.name)}: ${what}. Nobody is told what to enter, and screen reader users hear only ${quote(node.name)}.`
+          : `This ${role} is named ${quote(node.name)}: ${what}. Screen reader users hear ${quote(`${node.role}, ${node.name}`)} with nothing about what it does, and voice control users have no meaningful word to say.`;
+    findings.push(
+      atFinding(ctx, templateTextLeftRule, {
+        selector,
+        role: node.role,
+        name: node.name,
+        wcag: result.wcag,
+        confidence: result.kind === 'placeholder' ? 0.7 : 0.8,
+        message,
+        evidence: {
+          axTree: axSnippet(model, node, [`name from ${node.nameSource}`]),
+          data: { kind: result.kind, place: result.place, text: node.name },
         },
       }),
     );

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pottery workshop booking: template text left in headings and labels</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      *, *::before, *::after { box-sizing: border-box; }
+      a { color: #1a5fb4; }
+      button { font: inherit; padding: 8px 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .field { display: flex; flex-direction: column; max-width: 280px; margin-bottom: 12px; }
+      textarea { font: inherit; border: 2px solid #767676; padding: 4px; max-width: 100%; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Pottery workshop booking</h1>
+      <!-- Seeded barrier (WCAG 2.4.6, and 4.1.2 for control names): text left over from the page
+           template. A heading still reads "Heading 2", another shows the unfilled variable
+           "{{ section.title }}", the notes field is labelled "Field label", the booking button
+           is named "Button", and the link to the course page reads "undefined" because the
+           course name was never set. Screen reader users hear these words instead of what the
+           section, field or control is about. -->
+      <h2 id="placeholder-heading">Heading 2</h2>
+      <p>Saturday mornings, 10:00 to 12:30, in the studio on Mill Lane. All clay and glazes are included.</p>
+      <h2 id="token-heading">{{ section.title }}</h2>
+      <p>
+        Beginners start on hand building and move to the wheel in week three. Read more about the
+        <a id="course-link" href="#course">undefined</a> course before you book.
+      </p>
+      <form id="booking" action="#">
+        <div class="field">
+          <label for="notes">Field label</label>
+          <textarea id="notes" name="notes" rows="3"></textarea>
+        </div>
+        <button id="book-button" type="submit">Button</button>
+      </form>
+      <p id="course">Six weekly sessions with a firing at the end.</p>
+    </main>
+  </body>
+</html>

@@ -139,6 +139,21 @@ describe('at/heading-outline', () => {
       expect(genericHeading(name)).toBeUndefined();
   });
 
+  it('asks about numbered headings, but leaves template leftovers to at/template-text-left', () => {
+    const numbered = [
+      { level: 1, name: 'Help' },
+      { level: 2, name: 'Section 1' },
+    ];
+    expect(outlineProblems(numbered).some(asksOutlineQuestion)).toBe(true);
+    const leftover = [
+      { level: 1, name: 'Help' },
+      { level: 2, name: 'Heading 2' },
+    ];
+    const problems = outlineProblems(leftover);
+    expect(problems).toEqual([{ kind: 'generic', heading: leftover[1], wording: 'placeholder' }]);
+    expect(problems.some(asksOutlineQuestion)).toBe(false);
+  });
+
   it('reads generic wording fast on long input', () => {
     const start = performance.now();
     expect(genericHeading(`section ${':'.repeat(50_000)}`)).toBe('vague');

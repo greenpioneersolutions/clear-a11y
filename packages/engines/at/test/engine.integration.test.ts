@@ -180,6 +180,29 @@ describe('engine-at (integration)', () => {
       expect(await scan('at/field-no-label-ok.html')).toEqual([]);
     });
 
+    it('finds headings, labels and control names left as template text (#202)', async () => {
+      const findings = await scan('at/template-text-left.html');
+      const leftovers = findings
+        .filter((f) => f.ruleId === 'at/template-text-left')
+        .map((f) => `${f.target.selector} ${f.tier} ${f.wcag.join(',')}`)
+        .sort();
+      expect(leftovers).toEqual([
+        '#book-button likely 2.4.6,4.1.2',
+        '#course-link likely 2.4.6,4.1.2',
+        '#notes likely 2.4.6,4.1.2',
+        '#placeholder-heading likely 2.4.6',
+        '#token-heading likely 2.4.6',
+      ]);
+      expect(
+        expectFinding(findings, { ruleId: 'at/template-text-left', selector: '#token-heading' })
+          .evidence.data,
+      ).toMatchObject({ kind: 'token', place: 'heading', text: '{{ section.title }}' });
+      // The placeholder heading is reported once, here, not again as an outline question.
+      expectNoFinding(findings, { ruleId: 'at/heading-outline' });
+      // "Title deeds", "Label printer settings" and a field that asks for a title (Mr, Ms).
+      expect(await scan('at/template-text-left-ok.html')).toEqual([]);
+    });
+
     it('finds radio and checkbox groups with no question or group name', async () => {
       const findings = await scan('at/group-not-labelled.html');
       const account = expectFinding(findings, {

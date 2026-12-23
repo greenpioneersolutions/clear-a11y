@@ -1,0 +1,47 @@
+{
+  "page": "at/template-text-left.html",
+  "title": "Pottery workshop booking: template text left in headings and labels",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/template-text-left#1",
+      "wcag": ["2.4.6"],
+      "selector": "#placeholder-heading",
+      "layer": "at",
+      "description": "The heading still reads \"Heading 2\", the template's stand-in text, so it says nothing about the workshop times below it.",
+      "ruleId": "at/template-text-left"
+    },
+    {
+      "id": "at/template-text-left#2",
+      "wcag": ["2.4.6"],
+      "selector": "#token-heading",
+      "layer": "at",
+      "description": "The heading shows the unfilled template variable \"{{ section.title }}\" instead of the section's topic.",
+      "ruleId": "at/template-text-left"
+    },
+    {
+      "id": "at/template-text-left#3",
+      "wcag": ["2.4.6", "4.1.2"],
+      "selector": "#course-link",
+      "layer": "at",
+      "description": "The link to the course reads \"undefined\": the course name was never filled in, so nobody can tell where it goes.",
+      "ruleId": "at/template-text-left"
+    },
+    {
+      "id": "at/template-text-left#4",
+      "wcag": ["2.4.6", "4.1.2"],
+      "selector": "#notes",
+      "layer": "at",
+      "description": "The notes field is labelled \"Field label\", the template's stand-in text, so nothing says what to enter.",
+      "ruleId": "at/template-text-left"
+    },
+    {
+      "id": "at/template-text-left#5",
+      "wcag": ["2.4.6", "4.1.2"],
+      "selector": "#book-button",
+      "layer": "at",
+      "description": "The booking button is named \"Button\", so screen reader users hear \"button, Button\" and nothing about what it does.",
+      "ruleId": "at/template-text-left"
+    }
+  ]
+}

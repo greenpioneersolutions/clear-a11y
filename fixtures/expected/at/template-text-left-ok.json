@@ -1,0 +1,6 @@
+{
+  "page": "at/template-text-left-ok.html",
+  "title": "Label, name or heading is leftover template text: correct pattern",
+  "correctPattern": true,
+  "issues": []
+}
