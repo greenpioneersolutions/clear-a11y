@@ -11,6 +11,8 @@ The static layer runs [axe-core](https://github.com/dequelabs/axe-core) on every
 | violation                   | `violation`                            | 0.95       |
 | incomplete ("needs review") | `needs-review`, with a yes/no question | 0.5        |
 
+axe-core also runs inside every same-origin frame, nested frames included, so an image without alt text in an embedded page is found like one in the page itself. A finding inside a frame names the frame first, then the element: `#gallery-frame >>> #side-view`. Frames from another origin (a video player, a map or an advert served from another site) and sandboxed frames are not scanned. Two axe results are left out for frames: `bypass` on a frame's own document, because a way past repeated blocks belongs to the page, and axe's `frame-focusable-content` rule, because it also reports frames nobody can see or reach; [`keyboard/iframe-excluded-from-tab-order`](../keyboard/iframe-excluded-from-tab-order.md) checks that failure.
+
 Rule ids are `static/<axe rule id>`, for example `static/image-alt` or `static/color-contrast`. Each finding links to the Deque University page for the rule in its `fix` text.
 
 ## Questions the engine settles

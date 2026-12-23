@@ -1,6 +1,7 @@
 import {
   captureElement,
   ensureHelpers,
+  installHelpers,
   type Engine,
   type Page,
   type PageContext,
@@ -8,7 +9,7 @@ import {
 import type { Finding } from '@clear-a11y/core';
 import axe from 'axe-core';
 import type { AxeResults, RunOptions } from 'axe-core';
-import { AXE_TAGS, ENGINE_NAME, mapAxeResults } from './map-axe.js';
+import { AXE_DISABLED_RULES, AXE_TAGS, ENGINE_NAME, mapAxeResults } from './map-axe.js';
 import {
   collectLabelContexts,
   collectLabelPieces,
@@ -23,7 +24,11 @@ import {
 } from './frames.js';
 import { collectMetaViewports, metaViewportFindings } from './meta-viewport.js';
 import { collectColorAttributes, colorWithoutBackgroundFindings } from './color-attributes.js';
-import { applySharedSelectors, collectSharedSelectors } from './shared-selectors.js';
+import {
+  applySharedSelectors,
+  collectFrameSelectors,
+  collectSharedSelectors,
+} from './shared-selectors.js';
 import {
   collectControls,
   collectPopupCovers,
@@ -64,6 +69,20 @@ export { ENGINE_NAME };
 /** Screenshot crops per page are capped to keep scans fast. */
 const MAX_SCREENSHOTS = 10;
 
+/** At most this many frames per page view get axe-core; the rest are left out, as cross-origin ones are. */
+const MAX_FRAMES = 50;
+
+/** A Playwright frame (the engine has no direct Playwright dependency). */
+type Frame = ReturnType<Page['mainFrame']>;
+
+/**
+ * Pure: true when a frame's origin is the top document's, so axe-core may run in it. Opaque
+ * origins (`"null"`: sandboxed frames without `allow-same-origin`, `data:` frames) never match.
+ */
+export function sameOriginFrame(top: string, frame: string): boolean {
+  return top !== 'null' && frame === top;
+}
+
 declare global {
   interface Window {
     axe?: { run(context: Document, options: RunOptions): Promise<AxeResults> };
@@ -74,17 +93,22 @@ declare global {
  * Rewrites axe's selectors (`p:nth-child(3)`) to the shared selector convention
  * (`window.__clearA11y.selector`, `#id` when unique) so static findings line up with other
  * engines for dedupe, benchmark matching and pass records (ADR 0003). Targets inside shadow
- * roots or frames, and selectors that don't resolve to exactly one element, keep axe's form.
- * The original is kept in `evidence.data.axeSelector` when it differs.
+ * roots, and selectors that don't resolve to exactly one element, keep axe's form. Targets inside
+ * same-origin frames get each frame's shared selector, then the element's, joined with ` >>> `
+ * (`#map-frame >>> #pin`), the form engine-visual gives frame content. The original is kept in
+ * `evidence.data.axeSelector` when it differs.
  */
 async function withSharedSelectors(page: Page, findings: Finding[]): Promise<Finding[]> {
-  const plain = [...new Set(findings.map((f) => f.target.selector))].filter(
-    (s) => !s.includes('>>>'),
-  );
-  if (!plain.length) return findings;
+  const all = [...new Set(findings.map((f) => f.target.selector))];
+  const plain = all.filter((s) => !s.includes('>>>'));
+  const deep = all.filter((s) => s.includes('>>>'));
+  if (!plain.length && !deep.length) return findings;
   await ensureHelpers(page);
-  const shared = await page.evaluate(collectSharedSelectors, plain);
-  return applySharedSelectors(findings, shared);
+  const shared = plain.length ? await page.evaluate(collectSharedSelectors, plain) : {};
+  const framed = deep.length
+    ? await page.evaluate(collectFrameSelectors, deep).catch(() => ({}))
+    : {};
+  return applySharedSelectors(findings, { ...shared, ...framed });
 }
 
 /**
@@ -248,7 +272,7 @@ async function withPassingQuestions(page: Page, findings: Finding[]): Promise<Fi
  * behind, ADR 0027) and a page's Content-Security-Policy does not govern it. A script tag is the
  * fallback.
  */
-async function injectAxe(page: PageContext['page']): Promise<void> {
+async function injectAxe(page: Page | Frame): Promise<void> {
   try {
     await page.evaluate(`${axe.source}\n;void 0`);
   } catch {
@@ -256,6 +280,31 @@ async function injectAxe(page: PageContext['page']): Promise<void> {
   }
   if (!(await page.evaluate(() => typeof window.axe !== 'undefined')))
     throw new Error('axe-core could not be added to the page');
+}
+
+/**
+ * Adds axe-core and the shared selector helpers to every same-origin frame, nested ones included,
+ * so `axe.run` (whose `iframes` option is on by default) checks what the frames show and reports
+ * targets through them (`['#map-frame', 'img']`). axe in the top document reaches a frame only when
+ * axe is in that frame too. Cross-origin frames, and sandboxed frames with an opaque origin, get
+ * nothing: axe's ping to them times out and they are left out, as before. A frame that can't be
+ * reached (detached, navigating) is skipped.
+ */
+async function injectAxeInFrames(page: Page): Promise<void> {
+  const main = page.mainFrame();
+  const frames = page.frames().filter((f) => f !== main);
+  if (!frames.length) return;
+  const top = await main.evaluate(() => self.origin).catch(() => undefined);
+  if (!top) return;
+  for (const frame of frames.slice(0, MAX_FRAMES)) {
+    try {
+      if (!sameOriginFrame(top, await frame.evaluate(() => self.origin))) continue;
+      if (!(await frame.evaluate(() => typeof window.axe !== 'undefined'))) await injectAxe(frame);
+      await frame.evaluate(installHelpers);
+    } catch {
+      // Detached or navigating: axe leaves the frame out.
+    }
+  }
 }
 
 /**
@@ -271,8 +320,10 @@ export function createStaticEngine(): Engine {
     async run(ctx: PageContext): Promise<Finding[]> {
       const hasAxe = await ctx.page.evaluate(() => typeof window.axe !== 'undefined');
       if (!hasAxe) await injectAxe(ctx.page);
+      await injectAxeInFrames(ctx.page);
       const options: RunOptions = {
         runOnly: { type: 'tag', values: AXE_TAGS },
+        rules: Object.fromEntries(AXE_DISABLED_RULES.map((id) => [id, { enabled: false }])),
         resultTypes: ['violations', 'incomplete'],
       };
       const results = await ctx.page.evaluate((opts) => window.axe!.run(document, opts), options);

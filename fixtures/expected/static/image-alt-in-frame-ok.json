@@ -1,0 +1,6 @@
+{
+  "page": "static/image-alt-in-frame-ok.html",
+  "title": "Correct pattern: a photo frame with a title and an image with alt text",
+  "correctPattern": true,
+  "issues": []
+}
