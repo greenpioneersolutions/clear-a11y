@@ -5,6 +5,7 @@
   "issues": [
     {
       "id": "widgets/widget-relationships#1",
+      "kind": "role",
       "wcag": ["4.1.2"],
       "selector": "#shop-search",
       "layer": "widgets",
@@ -13,6 +14,7 @@
     },
     {
       "id": "widgets/widget-relationships#2",
+      "kind": "role",
       "wcag": ["4.1.2"],
       "selector": "#open-share",
       "layer": "widgets",
@@ -21,6 +23,7 @@
     },
     {
       "id": "widgets/widget-relationships#3",
+      "kind": "state",
       "wcag": ["4.1.2"],
       "selector": "#porch-list",
       "layer": "widgets",
@@ -29,6 +32,7 @@
     },
     {
       "id": "widgets/widget-relationships#4",
+      "kind": "role",
       "wcag": ["4.1.2"],
       "selector": "#tab-details | #tab-weight",
       "layer": "widgets",
