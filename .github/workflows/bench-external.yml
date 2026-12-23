@@ -7,6 +7,11 @@ name: External benchmark
 # `bench-results-external` artifact, and the seeded results from ci.yml's `bench-results`
 # artifact, so nobody has to run either locally.
 #
+# A run started by hand can measure one layer under a label (`-f engines=static -f label=axe-only`
+# for the axe-core-only comparison row). It writes external/<label>.* next to latest.*, uploads
+# them as `bench-results-external-<label>`, and has its own concurrency group, so it doesn't
+# cancel a full run of the same ref.
+#
 # The suite needs no network: each source is served on 127.0.0.1 and every other host is refused.
 # It runs on push to main (only when something that changes its results changes) and on demand.
 # Fork-safe: no secrets, no Nx Cloud, read-only token.
@@ -15,6 +20,18 @@ on:
     inputs:
       ref:
         description: Branch, tag or commit to benchmark (default the branch the run starts from).
+        required: false
+        default: ''
+      engines:
+        description: >-
+          Only these engines, comma-separated (for example `static` for axe-core only). Needs a
+          label. Default every engine.
+        required: false
+        default: ''
+      label:
+        description: >-
+          Name for the results (letters, digits, . _ -): writes external/<label>.* and uploads the
+          artifact bench-results-external-<label>. Default none (a full run).
         required: false
         default: ''
   push:
@@ -43,13 +60,14 @@ on:
       - '!tools/bench/**/*.md'
       - '!tools/bench/**/*.test.ts'
 
-run-name: External benchmark (${{ inputs.ref || github.sha }})
+run-name: External benchmark (${{ inputs.ref || github.sha }}${{ inputs.label && format(', {0}', inputs.label) || '' }})
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ inputs.ref || github.ref }}
+  # A labelled run (for example axe-only) gets its own group, so it doesn't cancel a full run.
+  group: ${{ github.workflow }}-${{ inputs.ref || github.ref }}-${{ inputs.label || 'full' }}
   cancel-in-progress: true
 
 env:
@@ -63,6 +81,28 @@ jobs:
     # About 700 pages with every engine. It took 36 minutes on main at 3cbefda (December 2026).
     timeout-minutes: 60
     steps:
+      # The inputs reach the shell only through env, never inline in a script.
+      - name: Check the engines and label inputs
+        id: inputs
+        env:
+          ENGINES: ${{ inputs.engines }}
+          LABEL: ${{ inputs.label }}
+        run: |
+          if [[ ! "$ENGINES" =~ ^[a-z,-]*$ ]]; then
+            echo "::error::engines must be engine names separated by commas (a-z, -)"
+            exit 1
+          fi
+          if [[ ! "$LABEL" =~ ^[A-Za-z0-9._-]*$ ]]; then
+            echo "::error::label must be letters, digits, . _ or -"
+            exit 1
+          fi
+          # Without a label, a one-layer run would write latest.* and upload it under the name of
+          # the full run's artifact, which a benchmark refresh PR takes as the full results.
+          if [ -n "$ENGINES" ] && [ -z "$LABEL" ]; then
+            echo "::error::a run with engines needs a label (for example -f label=axe-only)"
+            exit 1
+          fi
+
       - name: Check out
         uses: actions/checkout@v4
         with:
@@ -73,21 +113,34 @@ jobs:
         with:
           playwright: 'true'
 
-      # The committed results (including axe-only.*, which this run doesn't write) are removed so the
-      # artifact holds only what this run produced.
+      # The committed results (including axe-only.*, which only a labelled run writes) are removed so
+      # the artifact holds only what this run produced.
       - name: Remove the committed external results
         run: rm -rf bench-results/external
 
       - name: Run the external benchmark
-        run: pnpm nx run bench:run -- --suite=external
+        env:
+          ENGINES: ${{ inputs.engines }}
+          LABEL: ${{ inputs.label }}
+        run: |
+          args=(--suite=external)
+          if [ -n "$ENGINES" ]; then args+=("--engines=$ENGINES"); fi
+          if [ -n "$LABEL" ]; then args+=("--label=$LABEL"); fi
+          pnpm nx run bench:run -- "${args[@]}"
 
       - name: Add the external benchmark results to the job summary
-        if: always()
+        if: always() && steps.inputs.outcome == 'success'
         env:
           REF: ${{ inputs.ref || github.sha }}
+          ENGINES: ${{ inputs.engines }}
+          LABEL: ${{ inputs.label }}
         run: |
           {
             echo "Benchmarked ref: \`$REF\` (commit \`$(git rev-parse HEAD)\`)"
+            if [ -n "$LABEL" ]; then
+              echo
+              echo "Label: \`$LABEL\` · engines: \`${ENGINES:-all}\` · artifact: \`bench-results-external-$LABEL\`"
+            fi
             echo
             if [ -f bench-results/external/latest.md ]; then
               cat bench-results/external/latest.md
@@ -100,10 +153,11 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # The full run keeps the plain name that benchmark refresh PRs download.
       - name: Upload the external benchmark results
-        if: always()
+        if: always() && steps.inputs.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: bench-results-external
+          name: ${{ inputs.label && format('bench-results-external-{0}', inputs.label) || 'bench-results-external' }}
           path: bench-results/external/
           if-no-files-found: ignore
