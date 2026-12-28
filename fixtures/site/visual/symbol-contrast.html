@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Offers: a faint arrow link</title>
+    <title>Offers: a faint arrow link and a faint close letter</title>
     <style>
       body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
       main { padding: 16px; }
@@ -12,6 +12,14 @@
          gray reaches about 1.7:1 on white. Characters used as symbols are non-text content
          (Understanding 1.4.11, "symbolic or graphical text characters"), so it needs 3:1. */
       #next-offers { color: #c4c4c4; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; box-sizing: border-box; max-width: 100%; padding: 8px 12px; border: 1px solid #595959; }
+      .notice p { margin: 0; flex: 1 1 12rem; }
+      .close { min-width: 44px; min-height: 44px; font: 20px/1 system-ui, sans-serif; background: #fff; border: 2px solid #595959; border-radius: 4px; cursor: pointer; }
+      /* Seeded barrier (SC 1.4.11): the close button shows only the letter "X", and its name is
+         "Close notice", so the "X" is an icon, not words (ACT rule afw4f7 Passed Example 7). Its
+         light gray reaches about 2.2:1 on white, under the 3:1 that SC 1.4.11 asks for. */
+      #close-notice { color: #b0b0b0; }
     </style>
   </head>
   <body>
@@ -19,6 +27,10 @@
       <h1>Offers</h1>
       <p>Tents and sleeping bags are 20 percent off until Sunday.</p>
       <p><a class="next" id="next-offers" href="#more" aria-label="Next: more offers">→</a></p>
+      <div class="notice">
+        <p>Click and collect is free this week.</p>
+        <button class="close" id="close-notice" type="button" aria-label="Close notice">X</button>
+      </div>
       <h2 id="more">More offers</h2>
       <p>Free delivery on orders over 50 euros.</p>
     </main>

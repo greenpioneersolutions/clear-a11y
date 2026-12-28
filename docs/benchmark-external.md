@@ -199,6 +199,8 @@ Two of the eight 1.4.1 rows can't be matched by any engine against the mirrored 
 
 The Home and News rows are F73 on links whose underline is removed (Home's "Read More..." links, the links in News's main column), which `visual/link-color-only` reads; the last run matched both.
 
+Neither missed row is a link that shows its underline only on hover or focus: the Survey page's main column has no link at all, and Tickets' text links keep their underline. That case is covered anyway: a link under 3:1 against the text is reported as F73 whatever its hover and focus styles add, and `fixtures/site/visual/link-color-only.html` seeds one.
+
 ## Noise on passing pages
 
 The 340 passing pages (ACT passed examples and the four BAD "after" pages) drew 119 findings: 99 `needs-review`, 16 `likely` and 4 `violation` (those 4 are in the table above).
