@@ -1,0 +1,6 @@
+{
+  "page": "states/error-suggestion-missing-ok.html",
+  "title": "Clinic forms: error messages that say how to fix the answer",
+  "correctPattern": true,
+  "issues": []
+}

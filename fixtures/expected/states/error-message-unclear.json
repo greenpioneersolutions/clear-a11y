@@ -26,6 +26,14 @@
       "layer": "states",
       "description": "The membership number's error message is shown on screen but has aria-hidden=\"true\", the field doesn't point at it, and screen reader users never hear it.",
       "ruleId": "states/error-message-hidden"
+    },
+    {
+      "id": "states/error-message-unclear#4",
+      "wcag": ["3.3.3"],
+      "selector": "#join-age",
+      "layer": "states",
+      "description": "The age field (type=\"number\") comes back with \"Invalid value for age.\", which doesn't say what to enter: no range or example.",
+      "ruleId": "states/error-suggestion-missing"
     }
   ]
 }
