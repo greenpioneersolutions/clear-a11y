@@ -1049,13 +1049,14 @@ describe('engine-at (integration)', () => {
       );
       expect(expected).toMatchObject({
         '#title': 'honorific-prefix',
-        '#county': 'address-level1',
         '#dob-day': 'bday-day',
         '#dob-year': 'bday-year',
         '#new-password': 'new-password',
         '#card-number': 'cc-number',
         '#exp-month': 'cc-exp-month',
       });
+      // County has no autofill token (address-level1 is a state, a province or a UK post town).
+      expect(expected).not.toHaveProperty('#county');
       expect(await scan('wcag/1-3-5-input-purpose-more-ok.html')).toEqual([]);
     });
 

@@ -242,6 +242,9 @@ const normalizeAttr = (s: string) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 
+/** A county in a name or id: no autofill token fits it. */
+const COUNTY = /\bcounty\b/;
+
 /** Purposes from name/id, used only when the field has no label. Code is written in English. */
 const ATTR_PURPOSES: ReadonlyArray<readonly [token: string, pattern: RegExp]> = [
   ['one-time-code', /\b(otp|one ?time ?(pass)?code|verification ?code|2fa ?code)\b/],
@@ -268,7 +271,7 @@ const ATTR_PURPOSES: ReadonlyArray<readonly [token: string, pattern: RegExp]> = 
   ['url', /\b(website|homepage)\b/],
   ['address-line2', /\baddress ?(line)? ?2\b/],
   ['street-address', /\b(street|address)( ?(line)? ?1)?\b/],
-  ['address-level1', /\b(state|province|county)\b/],
+  ['address-level1', /\b(state|province)\b/],
   ['address-level2', /\b(city|town)\b/],
   ['postal-code', /\b(post ?code|postal|zip)\b/],
   ['country', /\bcountry\b/],
@@ -482,13 +485,15 @@ function readPurpose(input: Omit<AutocompleteInput, 'autocomplete'>): PurposeGue
 /**
  * The purpose a field's `name` and `id` point to ("fname" -> given-name, "dob" -> bday), if any.
  * Code is written in English. Only purposes the field's type can hold count, and names of
- * service settings ("api-key", "server-address") point to none.
+ * service settings ("api-key", "server-address") and of a county ("address-county") point to none.
  */
 export function attrPurpose(
   input: Pick<AutocompleteInput, 'name' | 'id' | 'type'>,
 ): string | undefined {
   const attrs = [input.name, input.id].map(normalizeAttr).filter(Boolean);
   if (attrs.some((a) => NOT_PERSONAL.test(a))) return undefined;
+  // A county has no token (see the label words), and "address county" is not a street address.
+  if (attrs.some((a) => COUNTY.test(a))) return undefined;
   for (const [token, pattern] of ATTR_PURPOSES) {
     if (fitsType(token, input.type) && attrs.some((a) => pattern.test(a))) return token;
   }
