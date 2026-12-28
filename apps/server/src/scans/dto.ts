@@ -38,6 +38,7 @@ export function createScanRequestSchema(policy: Policy) {
     const config = (body.config ?? {}) as Record<string, unknown> & {
       targets?: string[];
       auth?: { storageState?: string };
+      flows?: { files?: unknown; secretsFile?: unknown };
       output?: { dir?: string };
       crawl?: { maxPages?: number; sameOrigin?: boolean };
       timeoutMs?: number;
@@ -113,6 +114,20 @@ export function createScanRequestSchema(policy: Policy) {
       issue(
         ['config', 'auth', 'storageState'],
         'is not accepted over the API (it names a file on the server)',
+      );
+    }
+    // Flows come inline over the API, never as server paths, and there is no secrets file on
+    // the server (ADR 0036, section 7).
+    if (config.flows?.files !== undefined) {
+      issue(
+        ['config', 'flows', 'files'],
+        'is not accepted over the API (it names files on the server)',
+      );
+    }
+    if (config.flows?.secretsFile !== undefined) {
+      issue(
+        ['config', 'flows', 'secretsFile'],
+        'is not accepted over the API (there is no secrets file on the server)',
       );
     }
     if (config.analytics?.endpoint) {

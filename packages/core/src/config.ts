@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AnalyticsConfigSchema } from './analytics.js';
 import { TierSchema } from './finding.js';
 import { FixConfigSchema } from './fix.js';
+import { DEFAULT_FLOW_SECRETS_FILE } from './flow-credentials.js';
 import { TicketsConfigSchema } from './tickets.js';
 
 export const ViewportSchema = z.object({
@@ -10,6 +11,29 @@ export const ViewportSchema = z.object({
   height: z.number().int().positive().describe('Height in CSS pixels.'),
 });
 export type Viewport = z.infer<typeof ViewportSchema>;
+
+/**
+ * Why `value` can't be used in `flows.allowOrigins`, or undefined when it can: an http:// or
+ * https:// origin (scheme, host and optional port; a trailing `/` is allowed), with no path,
+ * query, user name or wildcard.
+ */
+export function flowOriginProblem(value: string): string | undefined {
+  const problem = 'must be an http:// or https:// origin, such as https://login.example.com';
+  if (value.length > 2048 || value.includes('*')) return problem;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return problem;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return problem;
+  if (url.username !== '' || url.password !== '') return problem;
+  if (url.pathname !== '/' || url.search !== '' || url.hash !== '') {
+    return `${problem} (no path, query or #fragment)`;
+  }
+  if (value.includes('?') || value.includes('#')) return `${problem} (no path, query or #fragment)`;
+  return undefined;
+}
 
 export const DEFAULT_VIEWPORTS: Viewport[] = [{ name: 'desktop', width: 1280, height: 800 }];
 
@@ -375,6 +399,37 @@ export const ConfigSchema = z.object({
     })
     .prefault({})
     .describe('Scanning pages behind a login.'),
+  flows: z
+    .object({
+      files: z
+        .array(z.string().min(1))
+        .default([])
+        .describe(
+          'Recorded flow files (`*.flow.json`) to replay, scanning the page at each `scan` step. Only flows you list run; nothing searches a folder for them. Not run yet: replaying flows is still being built.',
+        ),
+      allowOrigins: z
+        .array(
+          z.string().superRefine((value, ctx) => {
+            const problem = flowOriginProblem(value);
+            if (problem) ctx.addIssue({ code: 'custom', message: problem });
+          }),
+        )
+        .default([])
+        .describe(
+          "Extra origins a flow may visit, besides the origins of the run's targets, such as your company's sign-in page (`https://login.example.com`). Only your config can add them; a flow file can't.",
+        ),
+      secretsFile: z
+        .string()
+        .min(1)
+        .default(DEFAULT_FLOW_SECRETS_FILE)
+        .describe(
+          'Local JSON file of names and values for `${secret:name}` placeholders in flows. It must be ignored by git and readable only by you.',
+        ),
+    })
+    .prefault({})
+    .describe(
+      'Recorded flows: journeys such as sign-in or checkout, replayed step by step. A flow never holds a password: it uses placeholders, and `auth.storageState`, when set, is where every flow starts.',
+    ),
   output: z
     .object({
       dir: z.string().default('.clear-a11y').describe('Report folder. Same as `--out`.'),

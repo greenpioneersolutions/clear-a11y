@@ -1,0 +1,376 @@
+import {
+  REDACTED,
+  createRedactionSet,
+  flowEnvNameProblem,
+  flowPlaceholders,
+  flowSecretNameProblem,
+  isSecretField,
+  literalIntoSecretFieldProblem,
+  parseFlowValue,
+  parseSecretsFile,
+  placeholderText,
+  resolveFlowValues,
+  secretsFileModeProblem,
+} from './flow-credentials.js';
+import type { Flow } from './flow.js';
+
+const type = (value: string, label = 'Field') =>
+  ({ do: 'type', target: { label }, value }) as const;
+const flowOf = (...steps: Flow['steps']): Pick<Flow, 'steps'> => ({
+  steps: [...steps, { do: 'scan', state: 'end' }],
+});
+
+describe('parseFlowValue', () => {
+  it('reads literal text, env placeholders and secret placeholders', () => {
+    expect(parseFlowValue('blue books')).toEqual({
+      ok: true,
+      value: { kind: 'literal', text: 'blue books' },
+    });
+    expect(parseFlowValue('')).toEqual({ ok: true, value: { kind: 'literal', text: '' } });
+    expect(parseFlowValue('${env:CLEAR_A11Y_FLOW_SHOP_USER}')).toEqual({
+      ok: true,
+      value: { kind: 'env', name: 'CLEAR_A11Y_FLOW_SHOP_USER' },
+    });
+    expect(parseFlowValue('${secret:shop-password}')).toEqual({
+      ok: true,
+      value: { kind: 'secret', name: 'shop-password' },
+    });
+  });
+
+  it('unescapes $${ to ${ in literal text', () => {
+    expect(parseFlowValue('$${env:X}')).toEqual({
+      ok: true,
+      value: { kind: 'literal', text: '${env:X}' },
+    });
+    expect(parseFlowValue('cost: $${total}')).toEqual({
+      ok: true,
+      value: { kind: 'literal', text: 'cost: ${total}' },
+    });
+    expect(parseFlowValue('$$${x}')).toEqual({
+      ok: true,
+      value: { kind: 'literal', text: '$${x}' },
+    });
+    expect(parseFlowValue('$5 and $$')).toEqual({
+      ok: true,
+      value: { kind: 'literal', text: '$5 and $$' },
+    });
+  });
+
+  it('refuses env names without the CLEAR_A11Y_FLOW_ prefix', () => {
+    for (const name of [
+      'GITHUB_TOKEN',
+      'AWS_SECRET_ACCESS_KEY',
+      'CLEAR_A11Y_TOKEN',
+      'clear_a11y_flow_shop',
+      'CLEAR_A11Y_FLOW',
+      'CLEAR_A11Y_FLOW_',
+      'XCLEAR_A11Y_FLOW_A',
+    ]) {
+      const r = parseFlowValue(`\${env:${name}}`);
+      expect(r.ok, name).toBe(false);
+    }
+    expect(parseFlowValue('${env:GITHUB_TOKEN}')).toEqual({
+      ok: false,
+      error:
+        'placeholder ${env:...}: the name must start with CLEAR_A11Y_FLOW_; a flow can read only those environment variables',
+    });
+    expect(parseFlowValue('${env:CLEAR_A11Y_FLOW_shop}').ok).toBe(false);
+  });
+
+  it('refuses placeholders that are not the whole value, or not one placeholder', () => {
+    for (const value of [
+      'pass${env:CLEAR_A11Y_FLOW_X}',
+      '${env:CLEAR_A11Y_FLOW_X}suffix',
+      '${env:CLEAR_A11Y_FLOW_X}${secret:y}',
+      '${secret:a}}',
+      '${{secret:a}',
+      '${secret}',
+      '${}',
+      '${',
+      '${file:/etc/passwd}',
+      '${process.env.HOME}',
+      '${secret:has space}',
+      '${secret:}',
+      `\${secret:${'a'.repeat(65)}}`,
+      `\${env:CLEAR_A11Y_FLOW_${'A'.repeat(200)}}`,
+    ]) {
+      expect(parseFlowValue(value).ok, value).toBe(false);
+    }
+  });
+
+  it('parses long adversarial values in linear time', () => {
+    expect(parseFlowValue('$'.repeat(200_000)).ok).toBe(true);
+    expect(parseFlowValue(`\${env:${'CLEAR_A11Y_FLOW_'.repeat(20_000)}!}`).ok).toBe(false);
+    expect(parseFlowValue(`\${secret:${'a'.repeat(200_000)}}`).ok).toBe(false);
+    expect(parseFlowValue(`${'$$'.repeat(100_000)}{`).ok).toBe(true);
+  });
+});
+
+describe('name checks', () => {
+  it('accepts well-formed names', () => {
+    expect(flowEnvNameProblem('CLEAR_A11Y_FLOW_SHOP_PASSWORD_2')).toBeUndefined();
+    expect(flowSecretNameProblem('shop_password-2')).toBeUndefined();
+    expect(flowSecretNameProblem('a'.repeat(64))).toBeUndefined();
+  });
+});
+
+describe('flowPlaceholders', () => {
+  it('lists each placeholder once with the steps that use it', () => {
+    const flow = flowOf(
+      type('${env:CLEAR_A11Y_FLOW_USER}'),
+      type('${secret:pw}'),
+      type('literal'),
+      type('${env:CLEAR_A11Y_FLOW_USER}'),
+    );
+    expect(flowPlaceholders(flow)).toEqual([
+      { kind: 'env', name: 'CLEAR_A11Y_FLOW_USER', steps: [0, 3] },
+      { kind: 'secret', name: 'pw', steps: [1] },
+    ]);
+    expect(placeholderText({ kind: 'secret', name: 'pw' })).toBe('${secret:pw}');
+  });
+});
+
+describe('resolveFlowValues', () => {
+  const flow = flowOf(
+    type('${env:CLEAR_A11Y_FLOW_USER}'),
+    type('${secret:pw}'),
+    type('$${literal}'),
+  );
+
+  it('resolves every value before the first step', () => {
+    const r = resolveFlowValues(flow, {
+      env: { CLEAR_A11Y_FLOW_USER: 'tester@example.test' },
+      secrets: { pw: 'correct horse' },
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect([...r.values]).toEqual([
+      [0, 'tester@example.test'],
+      [1, 'correct horse'],
+      [2, '${literal}'],
+    ]);
+    expect(r.resolved).toEqual([
+      { placeholder: '${env:CLEAR_A11Y_FLOW_USER}', value: 'tester@example.test' },
+      { placeholder: '${secret:pw}', value: 'correct horse' },
+    ]);
+  });
+
+  it('reports every missing placeholder by name, never with a value, and resolves nothing', () => {
+    const r = resolveFlowValues(flow, {
+      env: { CLEAR_A11Y_FLOW_USER: '' },
+      secrets: { other: 'hunter22' },
+    });
+    expect(r).toEqual({
+      ok: false,
+      problems: [
+        {
+          kind: 'env',
+          name: 'CLEAR_A11Y_FLOW_USER',
+          reason: 'missing',
+          message:
+            '${env:CLEAR_A11Y_FLOW_USER}: the environment variable CLEAR_A11Y_FLOW_USER is not set',
+        },
+        {
+          kind: 'secret',
+          name: 'pw',
+          reason: 'missing',
+          message: '${secret:pw}: "pw" is not in the secrets file',
+        },
+      ],
+    });
+    expect(JSON.stringify(r)).not.toContain('hunter22');
+  });
+
+  it('treats a missing secrets file as missing secrets', () => {
+    const r = resolveFlowValues(flowOf(type('${secret:pw}')), { env: {} });
+    expect(r.ok).toBe(false);
+  });
+
+  it('does not read inherited properties of the env or secrets objects', () => {
+    const env = Object.create({ CLEAR_A11Y_FLOW_USER: 'inherited' }) as Record<string, string>;
+    const secrets = Object.create({ pw: 'inherited' }) as Record<string, string>;
+    const r = resolveFlowValues(flow, { env, secrets });
+    expect(r.ok).toBe(false);
+    const proto = resolveFlowValues(flowOf(type('${secret:constructor}')), {
+      env: {},
+      secrets: {},
+    });
+    expect(proto.ok).toBe(false);
+  });
+
+  it('refuses env names outside the prefix even if a flow skipped validation', () => {
+    const r = resolveFlowValues(flowOf(type('${env:GITHUB_TOKEN}')), {
+      env: { GITHUB_TOKEN: 'ghp_x' },
+    });
+    // The value doesn't parse, so it is never resolved or typed.
+    expect(r.ok && [...r.values.values()]).not.toContain('ghp_x');
+  });
+
+  it("applies the server operator's env list and refuses secrets when they are off", () => {
+    const r = resolveFlowValues(flow, {
+      env: { CLEAR_A11Y_FLOW_USER: 'u' },
+      secrets: { pw: 'p' },
+      allowedEnv: [],
+      allowSecrets: false,
+    });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.problems.map((p) => [p.name, p.reason])).toEqual([
+      ['CLEAR_A11Y_FLOW_USER', 'not-allowed'],
+      ['pw', 'not-allowed'],
+    ]);
+    expect(
+      resolveFlowValues(flowOf(type('${env:CLEAR_A11Y_FLOW_USER}')), {
+        env: { CLEAR_A11Y_FLOW_USER: 'u' },
+        allowedEnv: ['CLEAR_A11Y_FLOW_USER'],
+      }).ok,
+    ).toBe(true);
+  });
+});
+
+describe('isSecretField and literalIntoSecretFieldProblem', () => {
+  it('recognises password, one-time-code and payment fields', () => {
+    expect(isSecretField({ type: 'password' })).toBe(true);
+    expect(isSecretField({ type: ' PASSWORD ' })).toBe(true);
+    expect(isSecretField({ type: 'text', autocomplete: 'current-password' })).toBe(true);
+    expect(isSecretField({ autocomplete: 'section-a new-password' })).toBe(true);
+    expect(isSecretField({ autocomplete: 'one-time-code' })).toBe(true);
+    expect(isSecretField({ autocomplete: 'billing cc-number' })).toBe(true);
+    expect(isSecretField({ autocomplete: 'CC-CSC' })).toBe(true);
+    expect(isSecretField({ type: 'email', autocomplete: 'username' })).toBe(false);
+    expect(isSecretField({ type: null, autocomplete: null })).toBe(false);
+    expect(isSecretField({})).toBe(false);
+  });
+
+  it('refuses literal text in secret fields, and allows placeholders there', () => {
+    expect(literalIntoSecretFieldProblem('hunter2', { type: 'password' })).toMatch(
+      /use a placeholder/,
+    );
+    expect(literalIntoSecretFieldProblem('${secret:pw}', { type: 'password' })).toBeUndefined();
+    expect(
+      literalIntoSecretFieldProblem('${env:CLEAR_A11Y_FLOW_OTP}', {
+        autocomplete: 'one-time-code',
+      }),
+    ).toBeUndefined();
+    expect(literalIntoSecretFieldProblem('SW1A 1AA', { autocomplete: 'postal-code' })).toBe(
+      undefined,
+    );
+  });
+
+  it('handles a long adversarial autocomplete attribute', () => {
+    expect(isSecretField({ autocomplete: `${' \t'.repeat(100_000)}x` })).toBe(false);
+  });
+});
+
+describe('createRedactionSet', () => {
+  const set = createRedactionSet([
+    { placeholder: '${secret:pw}', value: 'correct horse' },
+    { placeholder: '${env:CLEAR_A11Y_FLOW_USER}', value: 'tester@example.test' },
+    { placeholder: '${env:CLEAR_A11Y_FLOW_PIN}', value: '123' },
+  ]);
+
+  it('replaces every value, and its URL-encoded form, with [redacted]', () => {
+    expect(set.redact('Signed in as tester@example.test with correct horse.')).toBe(
+      `Signed in as ${REDACTED} with ${REDACTED}.`,
+    );
+    expect(set.redact('https://x.test/?u=tester%40example.test&p=correct%20horse')).toBe(
+      `https://x.test/?u=${REDACTED}&p=${REDACTED}`,
+    );
+    expect(set.redact('correct horsecorrect horse')).toBe(`${REDACTED}${REDACTED}`);
+    expect(set.redact('nothing here')).toBe('nothing here');
+  });
+
+  it('masks short values in fields but leaves them in free text, and names them', () => {
+    expect(set.fieldValues).toContain('123');
+    expect(set.redact('Order 123 placed')).toBe('Order 123 placed');
+    expect(set.shortPlaceholders).toEqual(['${env:CLEAR_A11Y_FLOW_PIN}']);
+  });
+
+  it('replaces the longer value first when one value contains another', () => {
+    const nested = createRedactionSet([
+      { placeholder: 'a', value: 'pass' },
+      { placeholder: 'b', value: 'password1' },
+    ]);
+    expect(nested.redact('password1 then pass')).toBe(`${REDACTED} then ${REDACTED}`);
+  });
+
+  it('never rewrites [redacted] itself', () => {
+    const odd = createRedactionSet([
+      { placeholder: 'a', value: 'secret-value' },
+      { placeholder: 'b', value: 'dact' },
+    ]);
+    expect(odd.redact('secret-value')).toBe(REDACTED);
+  });
+
+  it('treats values as text, not patterns', () => {
+    const special = createRedactionSet([{ placeholder: 'a', value: 'a.*b+(c)$' }]);
+    expect(special.redact('xa.*b+(c)$y aXXb')).toBe(`x${REDACTED}y aXXb`);
+  });
+
+  it('redacts every string inside objects and arrays, without changing the original', () => {
+    const finding = {
+      message: 'Field shows correct horse',
+      target: { selector: '#pw', name: 'tester@example.test' },
+      evidence: { list: ['correct horse', 1, null, true] },
+    };
+    const out = set.redactDeep(finding);
+    expect(out).toEqual({
+      message: `Field shows ${REDACTED}`,
+      target: { selector: '#pw', name: REDACTED },
+      evidence: { list: [REDACTED, 1, null, true] },
+    });
+    expect(finding.message).toBe('Field shows correct horse');
+    const loop: Record<string, unknown> = { a: 'correct horse' };
+    loop['self'] = loop;
+    const redacted = set.redactDeep(loop);
+    expect(redacted['a']).toBe(REDACTED);
+    expect(redacted['self']).toBe(redacted);
+  });
+
+  it('redacts a long text in reasonable time', () => {
+    const text = `${'correct hors'.repeat(50_000)}correct horse`;
+    expect(set.redact(text).endsWith(REDACTED)).toBe(true);
+  });
+
+  it('does nothing with no values', () => {
+    expect(createRedactionSet([]).redact('anything')).toBe('anything');
+  });
+});
+
+describe('parseSecretsFile', () => {
+  it('reads names and string values, keeping only the names asked for', () => {
+    expect(parseSecretsFile('{"shop-password":"pw","other":"x"}')).toEqual({
+      ok: true,
+      secrets: { 'shop-password': 'pw', other: 'x' },
+    });
+    expect(parseSecretsFile('{"shop-password":"pw","other":"x"}', ['shop-password'])).toEqual({
+      ok: true,
+      secrets: { 'shop-password': 'pw' },
+    });
+  });
+
+  it('refuses bad files without quoting values', () => {
+    const bad = parseSecretsFile('{"pw": "hunter22",');
+    expect(bad).toEqual({ ok: false, error: 'the secrets file is not valid JSON' });
+    expect(parseSecretsFile('["hunter22"]').ok).toBe(false);
+    expect(parseSecretsFile('{"pw": 1234}')).toEqual({
+      ok: false,
+      error: 'secret "pw" must be a string',
+    });
+    expect(parseSecretsFile('{"bad name": "hunter22"}').ok).toBe(false);
+    expect(JSON.stringify(parseSecretsFile('{"bad name": "hunter22"}'))).not.toContain('hunter22');
+    expect(parseSecretsFile(`{"pw":"${'x'.repeat(1001)}"}`).ok).toBe(false);
+    expect(parseSecretsFile(' '.repeat(256 * 1024 + 1)).ok).toBe(false);
+  });
+});
+
+describe('secretsFileModeProblem', () => {
+  it('accepts owner-only files and refuses ones other users can read', () => {
+    expect(secretsFileModeProblem(0o100600)).toBeUndefined();
+    expect(secretsFileModeProblem(0o400)).toBeUndefined();
+    expect(secretsFileModeProblem(0o100644)).toBe(
+      '.clear-a11y/secrets.json can be read or changed by other users (mode 644); run `chmod 600 .clear-a11y/secrets.json`',
+    );
+    expect(secretsFileModeProblem(0o640, 'my.json')).toMatch(/chmod 600 my\.json/);
+  });
+});

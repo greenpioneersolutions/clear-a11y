@@ -1,0 +1,429 @@
+import type { Flow } from './flow.js';
+
+/**
+ * Credentials in recorded flows (ADR 0036). A `type` step's value is literal text or exactly one
+ * placeholder, resolved when the run starts:
+ *
+ * - `${env:CLEAR_A11Y_FLOW_NAME}` reads an environment variable. Only `CLEAR_A11Y_FLOW_` names.
+ * - `${secret:name}` reads `name` from the local secrets file.
+ *
+ * Everything here is pure: the environment and the secrets are passed in, nothing reads a file or
+ * `process.env`. Errors name placeholders, never values.
+ */
+
+/** Environment variable names a flow may read start with this. */
+export const FLOW_ENV_PREFIX = 'CLEAR_A11Y_FLOW_';
+/** Default path of the local secrets file, relative to the folder the scan runs in. */
+export const DEFAULT_FLOW_SECRETS_FILE = '.clear-a11y/secrets.json';
+/** What a redacted value is replaced with. */
+export const REDACTED = '[redacted]';
+/** Values shorter than this are masked in fields but not replaced in free text. */
+export const MIN_REDACT_LENGTH = 4;
+
+const MAX_ENV_NAME = 128;
+const MAX_SECRET_NAME = 64;
+const MAX_SECRET_VALUE = 1000;
+// Anchored, one character class each: linear matching (no ReDoS). Lengths are checked first.
+const ENV_NAME_RE = /^CLEAR_A11Y_FLOW_[A-Z0-9_]+$/;
+const SECRET_NAME_RE = /^[A-Za-z0-9_-]+$/;
+
+export type FlowPlaceholderKind = 'env' | 'secret';
+
+export interface FlowPlaceholder {
+  kind: FlowPlaceholderKind;
+  name: string;
+}
+
+/** A parsed `type` value: literal text (with `$${` unescaped) or one placeholder. */
+export type FlowValue =
+  | { kind: 'literal'; text: string }
+  | { kind: 'env'; name: string }
+  | { kind: 'secret'; name: string };
+
+export type ParseFlowValueResult = { ok: true; value: FlowValue } | { ok: false; error: string };
+
+/** The placeholder as written in a flow: `${env:NAME}` or `${secret:name}`. */
+export function placeholderText(p: FlowPlaceholder): string {
+  return `\${${p.kind}:${p.name}}`;
+}
+
+/** Why `name` can't be used in `${env:...}`, or undefined when it can. */
+export function flowEnvNameProblem(name: string): string | undefined {
+  if (name.length > MAX_ENV_NAME) return `is longer than ${MAX_ENV_NAME} characters`;
+  if (!name.startsWith(FLOW_ENV_PREFIX)) {
+    return `must start with ${FLOW_ENV_PREFIX}; a flow can read only those environment variables`;
+  }
+  if (!ENV_NAME_RE.test(name)) {
+    return 'may use only upper-case letters, digits and underscores after the prefix';
+  }
+  return undefined;
+}
+
+/** Why `name` can't be used in `${secret:...}`, or undefined when it can. */
+export function flowSecretNameProblem(name: string): string | undefined {
+  if (name.length === 0) return 'must not be empty';
+  if (name.length > MAX_SECRET_NAME) return `is longer than ${MAX_SECRET_NAME} characters`;
+  if (!SECRET_NAME_RE.test(name)) return 'may use only letters, digits, dashes and underscores';
+  return undefined;
+}
+
+/**
+ * Parses a `type` step's value. A value that starts with `${` must be exactly one placeholder.
+ * In literal text every `$${` stands for `${`, and an unescaped `${` anywhere else is refused, so
+ * a typo like `pass${env:X}` can't be typed as it stands. Parsed by hand: no regex over the value.
+ */
+export function parseFlowValue(raw: string): ParseFlowValueResult {
+  if (raw.startsWith('${')) {
+    if (!raw.endsWith('}')) {
+      return { ok: false, error: 'starts with ${ but is not one placeholder; write $${ for text' };
+    }
+    const inner = raw.slice(2, -1);
+    const colon = inner.indexOf(':');
+    if (colon < 0 || inner.includes('}') || inner.includes('{')) {
+      return {
+        ok: false,
+        error:
+          'must be exactly one placeholder (${env:NAME} or ${secret:name}) and nothing else; write $${ for text',
+      };
+    }
+    const kind = inner.slice(0, colon);
+    const name = inner.slice(colon + 1);
+    if (kind === 'env') {
+      const problem = flowEnvNameProblem(name);
+      if (problem) return { ok: false, error: `placeholder \${env:...}: the name ${problem}` };
+      return { ok: true, value: { kind: 'env', name } };
+    }
+    if (kind === 'secret') {
+      const problem = flowSecretNameProblem(name);
+      if (problem) return { ok: false, error: `placeholder \${secret:...}: the name ${problem}` };
+      return { ok: true, value: { kind: 'secret', name } };
+    }
+    return {
+      ok: false,
+      error: `uses an unknown placeholder kind; only \${env:NAME} and \${secret:name} are supported`,
+    };
+  }
+  let text = '';
+  let i = 0;
+  while (i < raw.length) {
+    if (raw.startsWith('$${', i)) {
+      text += '${';
+      i += 3;
+    } else if (raw.startsWith('${', i)) {
+      return {
+        ok: false,
+        error:
+          'contains ${ inside text; a placeholder must be the whole value (write $${ for text)',
+      };
+    } else {
+      text += raw[i];
+      i++;
+    }
+  }
+  return { ok: true, value: { kind: 'literal', text } };
+}
+
+/** A placeholder with the step numbers (from 0) that use it. */
+export interface FlowPlaceholderUse extends FlowPlaceholder {
+  steps: number[];
+}
+
+/** Every placeholder a flow uses, once each, in the order they first appear. */
+export function flowPlaceholders(flow: Pick<Flow, 'steps'>): FlowPlaceholderUse[] {
+  const byKey = new Map<string, FlowPlaceholderUse>();
+  flow.steps.forEach((step, i) => {
+    if (step.do !== 'type') return;
+    const parsed = parseFlowValue(step.value);
+    if (!parsed.ok || parsed.value.kind === 'literal') return;
+    const key = `${parsed.value.kind}:${parsed.value.name}`;
+    const use = byKey.get(key);
+    if (use) use.steps.push(i);
+    else byKey.set(key, { kind: parsed.value.kind, name: parsed.value.name, steps: [i] });
+  });
+  return [...byKey.values()];
+}
+
+/** Where values may come from. Pass `process.env` and the secrets file's contents. */
+export interface FlowValueSources {
+  env: Readonly<Record<string, string | undefined>>;
+  /** Names and values from the local secrets file. Omit when there is no file. */
+  secrets?: Readonly<Record<string, string>>;
+  /**
+   * The server's operator list (`CLEAR_A11Y_FLOW_ENVS`): when given, only these env names
+   * resolve, and they must still start with `CLEAR_A11Y_FLOW_`.
+   */
+  allowedEnv?: readonly string[];
+  /** false on the server and the remote MCP endpoint: `${secret:}` is refused. Default true. */
+  allowSecrets?: boolean;
+}
+
+/** Why one placeholder didn't resolve. Never holds a value. */
+export interface FlowPlaceholderProblem extends FlowPlaceholder {
+  reason: 'missing' | 'not-allowed';
+  message: string;
+}
+
+export type ResolveFlowValuesResult =
+  | {
+      ok: true;
+      /** The text to type at each `type` step, by step number (from 0). */
+      values: ReadonlyMap<number, string>;
+      /** Every value resolved from a placeholder, to build the run's redaction set. */
+      resolved: ReadonlyArray<{ placeholder: string; value: string }>;
+    }
+  | { ok: false; problems: FlowPlaceholderProblem[] };
+
+/**
+ * Resolves every value a flow types, before its first step (ADR 0036, section 1). If any
+ * placeholder is missing or not allowed, nothing resolves: the flow must not start. An empty
+ * value counts as missing.
+ */
+export function resolveFlowValues(
+  flow: Pick<Flow, 'steps'>,
+  sources: FlowValueSources,
+): ResolveFlowValuesResult {
+  const problems: FlowPlaceholderProblem[] = [];
+  const byPlaceholder = new Map<string, string>();
+  const allowSecrets = sources.allowSecrets ?? true;
+  for (const use of flowPlaceholders(flow)) {
+    const shown = placeholderText(use);
+    if (use.kind === 'env') {
+      if (flowEnvNameProblem(use.name) !== undefined) {
+        problems.push({
+          ...pick(use),
+          reason: 'not-allowed',
+          message: `${shown}: a flow can read only ${FLOW_ENV_PREFIX} variables`,
+        });
+        continue;
+      }
+      if (sources.allowedEnv && !sources.allowedEnv.includes(use.name)) {
+        problems.push({
+          ...pick(use),
+          reason: 'not-allowed',
+          message: `${shown}: not in this server's list of flow variables (CLEAR_A11Y_FLOW_ENVS)`,
+        });
+        continue;
+      }
+      const value = Object.hasOwn(sources.env, use.name) ? sources.env[use.name] : undefined;
+      if (typeof value !== 'string' || value === '') {
+        problems.push({
+          ...pick(use),
+          reason: 'missing',
+          message: `${shown}: the environment variable ${use.name} is not set`,
+        });
+        continue;
+      }
+      byPlaceholder.set(shown, value);
+    } else {
+      if (!allowSecrets) {
+        problems.push({
+          ...pick(use),
+          reason: 'not-allowed',
+          message: `${shown}: secrets files are not available here; use an \${env:${FLOW_ENV_PREFIX}...} placeholder`,
+        });
+        continue;
+      }
+      const secrets = sources.secrets;
+      const value =
+        secrets !== undefined && Object.hasOwn(secrets, use.name) ? secrets[use.name] : undefined;
+      if (typeof value !== 'string' || value === '') {
+        problems.push({
+          ...pick(use),
+          reason: 'missing',
+          message: `${shown}: "${use.name}" is not in the secrets file`,
+        });
+        continue;
+      }
+      byPlaceholder.set(shown, value);
+    }
+  }
+  if (problems.length > 0) return { ok: false, problems };
+
+  const values = new Map<number, string>();
+  flow.steps.forEach((step, i) => {
+    if (step.do !== 'type') return;
+    const parsed = parseFlowValue(step.value);
+    if (!parsed.ok) return;
+    const v = parsed.value;
+    values.set(i, v.kind === 'literal' ? v.text : (byPlaceholder.get(placeholderText(v)) ?? ''));
+  });
+  const resolved = [...byPlaceholder].map(([placeholder, value]) => ({ placeholder, value }));
+  return { ok: true, values, resolved };
+}
+
+function pick(p: FlowPlaceholder): FlowPlaceholder {
+  return { kind: p.kind, name: p.name };
+}
+
+/** The attributes of a field that decide whether it is for a secret. */
+export interface FlowFieldInfo {
+  type?: string | null;
+  autocomplete?: string | null;
+}
+
+const SECRET_AUTOCOMPLETE = new Set(['current-password', 'new-password', 'one-time-code']);
+
+/**
+ * True when a field is clearly for a secret (ADR 0036, section 1): `<input type="password">`, or
+ * an `autocomplete` token of `current-password`, `new-password`, `one-time-code` or a `cc-`
+ * payment token.
+ */
+export function isSecretField(field: FlowFieldInfo): boolean {
+  if ((field.type ?? '').trim().toLowerCase() === 'password') return true;
+  const autocomplete = (field.autocomplete ?? '').slice(0, 1000).toLowerCase();
+  for (const token of autocomplete.split(/\s+/)) {
+    if (SECRET_AUTOCOMPLETE.has(token) || token.startsWith('cc-')) return true;
+  }
+  return false;
+}
+
+/**
+ * Why a `type` step may not type its value into this field, or undefined when it may. Literal text
+ * is refused in password, one-time-code and payment fields: they need a placeholder.
+ */
+export function literalIntoSecretFieldProblem(
+  value: string,
+  field: FlowFieldInfo,
+): string | undefined {
+  const parsed = parseFlowValue(value);
+  if (!parsed.ok || parsed.value.kind !== 'literal') return undefined;
+  if (!isSecretField(field)) return undefined;
+  return 'this field is for a password, one-time code or payment detail; use a placeholder (${env:CLEAR_A11Y_FLOW_...} or ${secret:name}) instead of literal text';
+}
+
+/** The run's redaction set (ADR 0036, section 4). */
+export interface RedactionSet {
+  /** Every resolved value, including short ones: mask the fields they were typed into. */
+  readonly fieldValues: readonly string[];
+  /** Placeholders whose values are too short to replace in free text (warn about these). */
+  readonly shortPlaceholders: readonly string[];
+  /** `text` with every value (and its URL-encoded form) replaced by `[redacted]`. */
+  redact(text: string): string;
+  /** A copy of `value` with every string inside it redacted (objects and arrays, deeply). */
+  redactDeep<T>(value: T): T;
+}
+
+/**
+ * Builds the redaction set from the values a run resolved. Values shorter than 4 characters are
+ * still listed for field masking but are not replaced in free text. Replacement is one left-to-right
+ * pass that tries longer values first, so a value inside another is never half-replaced and
+ * `[redacted]` itself is never rewritten. No regex is built from a value.
+ */
+export function createRedactionSet(
+  resolved: ReadonlyArray<{ placeholder: string; value: string }>,
+): RedactionSet {
+  const fieldValues = [...new Set(resolved.map((r) => r.value).filter((v) => v !== ''))];
+  const shortPlaceholders = resolved
+    .filter((r) => r.value !== '' && r.value.length < MIN_REDACT_LENGTH)
+    .map((r) => r.placeholder);
+  const needles = new Set<string>();
+  for (const v of fieldValues) {
+    if (v.length < MIN_REDACT_LENGTH) continue;
+    needles.add(v);
+    try {
+      const encoded = encodeURIComponent(v);
+      if (encoded !== v) needles.add(encoded);
+    } catch {
+      // A lone surrogate can't be URL-encoded; the plain value is still redacted.
+    }
+  }
+  const sorted = [...needles].sort((a, b) => b.length - a.length);
+
+  const redact = (text: string): string => {
+    if (sorted.length === 0 || !sorted.some((n) => text.includes(n))) return text;
+    let out = '';
+    let i = 0;
+    let plainStart = 0;
+    while (i < text.length) {
+      const hit = sorted.find((n) => text.startsWith(n, i));
+      if (hit === undefined) {
+        i++;
+        continue;
+      }
+      out += text.slice(plainStart, i) + REDACTED;
+      i += hit.length;
+      plainStart = i;
+    }
+    return out + text.slice(plainStart);
+  };
+
+  const redactDeep = <T>(value: T): T => walk(value, redact, new WeakMap()) as T;
+
+  return { fieldValues, shortPlaceholders, redact, redactDeep };
+}
+
+function walk(
+  value: unknown,
+  redact: (s: string) => string,
+  seen: WeakMap<object, unknown>,
+): unknown {
+  if (typeof value === 'string') return redact(value);
+  if (typeof value !== 'object' || value === null) return value;
+  const known = seen.get(value);
+  if (known !== undefined) return known;
+  if (Array.isArray(value)) {
+    const out: unknown[] = [];
+    seen.set(value, out);
+    for (const item of value) out.push(walk(item, redact, seen));
+    return out;
+  }
+  const proto: unknown = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return value;
+  const out: Record<string, unknown> = {};
+  seen.set(value, out);
+  for (const [k, v] of Object.entries(value)) out[k] = walk(v, redact, seen);
+  return out;
+}
+
+export type ParseSecretsResult =
+  { ok: true; secrets: Record<string, string> } | { ok: false; error: string };
+
+/**
+ * Parses the secrets file's text: a JSON object of names to string values. When `keep` is given,
+ * only those names are kept, so the rest never stay in memory (ADR 0036, section 2). Errors name
+ * keys, never values. Reading the file, and its git and permission checks, are the caller's job.
+ */
+export function parseSecretsFile(text: string, keep?: readonly string[]): ParseSecretsResult {
+  if (text.length > 256 * 1024)
+    return { ok: false, error: 'the secrets file is larger than 256 KiB' };
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    // The parser's message can quote part of the file, so it isn't passed on.
+    return { ok: false, error: 'the secrets file is not valid JSON' };
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return { ok: false, error: 'the secrets file must be a JSON object of names and values' };
+  }
+  const secrets: Record<string, string> = {};
+  for (const [name, v] of Object.entries(value)) {
+    if (keep && !keep.includes(name)) continue;
+    const problem = flowSecretNameProblem(name);
+    if (problem) {
+      return { ok: false, error: `secret name ${JSON.stringify(name.slice(0, 64))} ${problem}` };
+    }
+    if (typeof v !== 'string') {
+      return { ok: false, error: `secret "${name}" must be a string` };
+    }
+    if (v.length > MAX_SECRET_VALUE) {
+      return { ok: false, error: `secret "${name}" is longer than ${MAX_SECRET_VALUE} characters` };
+    }
+    secrets[name] = v;
+  }
+  return { ok: true, secrets };
+}
+
+/**
+ * Why a secrets file with these permission bits must not be read, or undefined when it may: on
+ * macOS and Linux, a file other users can read or write is refused, like `ssh` does with keys.
+ * Pass `stat.mode`; skip this check on Windows.
+ */
+export function secretsFileModeProblem(
+  mode: number,
+  path = DEFAULT_FLOW_SECRETS_FILE,
+): string | undefined {
+  if ((mode & 0o077) === 0) return undefined;
+  const octal = (mode & 0o777).toString(8).padStart(3, '0');
+  return `${path} can be read or changed by other users (mode ${octal}); run \`chmod 600 ${path}\``;
+}
