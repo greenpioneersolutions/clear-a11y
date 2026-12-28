@@ -281,7 +281,7 @@ describe('compareExternal', () => {
 
 describe('code', () => {
   it('keeps text from ending the span or splitting a table cell', () => {
-    expect(code('a`b|c\nd')).toBe("`a'b\\|c d`");
+    expect(code('a`b|c\nd')).toBe("`a'b¦c d`");
   });
 
   it('shortens long text quickly', () => {

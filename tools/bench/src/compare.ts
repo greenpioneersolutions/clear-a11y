@@ -251,12 +251,13 @@ const MAX_TEXT = 200;
 
 /**
  * Text from a result file as a markdown code span: one line, at most 200 characters, backticks
- * swapped for quotes so the span can't end early, and `|` escaped so it can't split a table cell.
+ * swapped for quotes so the span can't end early, and `|` swapped for a broken bar (`¦`) so it can't
+ * split a table cell. Swapped rather than escaped: a code span shows a backslash as it is.
  */
 export function code(text: string): string {
   const oneLine = text.replace(/[\r\n]+/g, ' ');
   const short = oneLine.length > MAX_TEXT ? `${oneLine.slice(0, MAX_TEXT)}...` : oneLine;
-  return `\`${short.replace(/`/g, "'").replace(/\|/g, '\\|')}\``;
+  return `\`${short.replace(/`/g, "'").replace(/\|/g, '¦')}\``;
 }
 
 const pct = (r: number | null): string => (r === null ? 'n/a' : `${(r * 100).toFixed(1)}%`);
