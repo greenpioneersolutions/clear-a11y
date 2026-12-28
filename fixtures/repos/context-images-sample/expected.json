@@ -6,6 +6,8 @@
     "apps/react-store/src/components/StockFilterOk.tsx",
     "apps/react-store/src/components/HelpLinkOk.tsx",
     "apps/react-store/src/components/PromoNavOk.tsx",
+    "apps/react-store/src/components/RegionJumpOk.tsx",
+    "apps/react-store/src/lib/remember-region.ts",
     "apps/vue-store/src/components/SortJumpOk.vue",
     "apps/vue-store/src/components/SaleHeadingOk.vue",
     "apps/angular-store/src/app/store-jump-ok/store-jump-ok.component.html",
@@ -22,6 +24,17 @@
       ],
       "layer": "repo",
       "description": "Choosing a store in the select calls navigate() through goToStore, so the store page loads as soon as the value changes, with no Go button and no warning."
+    },
+    {
+      "id": "context-images-sample#imported-region-jump-menu",
+      "file": "apps/react-store/src/components/RegionJump.tsx",
+      "line": 8,
+      "rule": "context-change/on-input",
+      "wcag": [
+        "3.2.2"
+      ],
+      "layer": "repo",
+      "description": "Choosing a region runs goToRegion, imported from ../lib/region (a barrel, lib/region/index.ts, that re-exports it from lib/region/go-to-region.ts), which calls window.location.assign() at line 3 of that file, so the region's shop loads as soon as the value changes."
     },
     {
       "id": "context-images-sample#stock-checkbox-submits",

@@ -1,3 +1,6 @@
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { FindingSchema } from '@clear-a11y/core';
 import { Linter } from 'eslint';
 import { jsxConfig, vueConfig } from '../eslint-config.js';
@@ -186,6 +189,65 @@ describe('context-change plugin', () => {
       code: 'window.open()',
       handlerFile: 'src/app/a.component.ts',
       handlerLine: 21,
+    });
+  });
+
+  describe('handlers imported from the repo (#397)', () => {
+    let root: string;
+
+    beforeAll(async () => {
+      root = await mkdtemp(join(tmpdir(), 'clear-a11y-imports-plugin-'));
+      await mkdir(join(root, 'src', 'lib', 'region'), { recursive: true });
+      await writeFile(
+        join(root, 'src', 'lib', 'region', 'index.ts'),
+        "export { goToRegion } from './go-to-region';\n",
+      );
+      await writeFile(
+        join(root, 'src', 'lib', 'region', 'go-to-region.ts'),
+        '// Loads the region.\nexport function goToRegion(event) {\n  window.location.assign(`/regions/${event.target.value}`);\n}\n',
+      );
+      await writeFile(
+        join(root, 'src', 'lib', 'remember-region.ts'),
+        "export default function rememberRegion(event) {\n  localStorage.setItem('region', event.target.value);\n}\n",
+      );
+    });
+
+    afterAll(async () => {
+      await rm(root, { recursive: true, force: true });
+    });
+
+    const lintIn = (code: string) => {
+      const r = lintSource(
+        new Linter({ configType: 'flat', cwd: root }),
+        configs,
+        code,
+        'src/RegionJump.tsx',
+        root,
+      );
+      expect(r.error).toBeUndefined();
+      return r.messages.filter((m) => m.lintRuleId.startsWith('context-change/'));
+    };
+
+    it('follows an imported handler through a barrel and names its file and line', () => {
+      const [m, ...rest] = lintIn(
+        'import { goToRegion } from \'./lib/region\';\nexport const RegionJump = () => (\n  <select aria-label="Region" onChange={goToRegion}><option>EU</option></select>\n);\n',
+      );
+      expect(rest).toEqual([]);
+      expect(m?.line).toBe(3);
+      expect(contextChangeParts(m?.message ?? '')).toEqual({
+        kind: 'navigation',
+        code: 'window.location.assign()',
+        handlerFile: 'src/lib/region/go-to-region.ts',
+        handlerLine: 3,
+      });
+    });
+
+    it('stays quiet when the imported handler only stores the choice', () => {
+      expect(
+        lintIn(
+          'import rememberRegion from \'./lib/remember-region\';\nexport const RegionJumpOk = () => (\n  <select aria-label="Region" onChange={rememberRegion}><option>EU</option></select>\n);\n',
+        ),
+      ).toEqual([]);
     });
   });
 });

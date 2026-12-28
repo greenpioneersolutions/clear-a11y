@@ -22,10 +22,28 @@ export interface ContextChangeAction {
    * false when it is in the handler code bound on the element itself.
    */
   followed?: boolean;
+  /**
+   * Repo-relative POSIX path of the module the action is in, when the handler was followed into a
+   * function imported from a local module (`import { goTo } from './nav'`). Unset for the file's
+   * own code.
+   */
+  file?: string;
 }
 
 /** Functions of one file by name: declarations, `const f = () => …`, object and class methods. */
 export type FunctionIndex = ReadonlyMap<string, readonly AstNode[]>;
+
+/** The functions one imported name stands for, read from a local module (`imports.ts`). */
+export interface ImportedFunctions {
+  functions: readonly AstNode[];
+  /** The imported module's own functions, so its local helpers are followed too. */
+  index: FunctionIndex;
+  /** Repo-relative POSIX path of the module. */
+  file: string;
+}
+
+/** Looks up a name the file imports: undefined when it isn't imported from a readable module. */
+export type ImportResolver = (localName: string) => ImportedFunctions | undefined;
 
 /** Keys that never lead to child nodes (or lead back up). */
 const SKIP_KEYS = new Set(['parent', 'loc', 'range', 'tokens', 'comments', 'sourceSpan']);
@@ -230,6 +248,13 @@ function localTargets(node: AstNode, index: FunctionIndex): readonly AstNode[] {
   return [];
 }
 
+/** Where the code being walked lives: the file's own functions, or an imported module's. */
+interface Scope {
+  index: FunctionIndex;
+  /** Set inside an imported module. */
+  file?: string;
+}
+
 /**
  * The changes of context a handler starts: the calls and assignments in its code, and in the
  * local functions it calls or names, up to three functions deep. `handler` is what the template
@@ -237,41 +262,177 @@ function localTargets(node: AstNode, index: FunctionIndex): readonly AstNode[] {
  * statement list. A handler passed in from outside (`props.onChange`) can't be read and gives
  * nothing. The first action of each kind is kept, in source order, with its line and whether it
  * was found in a followed function.
+ *
+ * With `imports`, a name that isn't one of the file's own functions is looked up among its imports
+ * from local modules (#397): the imported function is followed, with that module's own helpers,
+ * and an action found there carries the module's `file`. Only one module deep: imports of the
+ * imported module are not followed. `importsFrom` is the function depth from which a bare name may
+ * be an import: 0 for JSX and Vue, whose handler code sees the file's imports; 1 for an Angular
+ * template, whose names are the component's members and whose class methods see the imports.
  */
-export function handlerActions(handler: AstNode, index: FunctionIndex): ContextChangeAction[] {
+export function handlerActions(
+  handler: AstNode,
+  index: FunctionIndex,
+  imports?: ImportResolver,
+  importsFrom = 0,
+): ContextChangeAction[] {
   const found = new Map<ContextChangeKind, ContextChangeAction>();
   const followed = new Set<AstNode>();
   let budget = MAX_NODES;
-  const keep = (action: ContextChangeAction | undefined, node: AstNode, depth: number) => {
+  const home: Scope = { index };
+  const keep = (
+    action: ContextChangeAction | undefined,
+    node: AstNode,
+    depth: number,
+    scope: Scope,
+  ) => {
     if (!action || found.has(action.kind)) return;
     const line = (node.loc as { start?: { line?: unknown } } | undefined)?.start?.line;
     found.set(action.kind, {
       ...action,
       ...(typeof line === 'number' && line > 0 ? { line } : {}),
       followed: depth > 0,
+      ...(scope.file ? { file: scope.file } : {}),
     });
   };
-  const walk = (node: AstNode, depth: number) => {
+  const walk = (node: AstNode, depth: number, scope: Scope) => {
     if (--budget < 0) return;
     if (node.type === 'CallExpression') {
       const action = callAction(node);
-      keep(action, node, depth);
-      if (!action) follow(node.callee as AstNode, depth);
+      keep(action, node, depth, scope);
+      if (!action) follow(node.callee as AstNode, depth, scope);
     } else if (node.type === 'AssignmentExpression') {
-      keep(assignAction(node), node, depth);
+      keep(assignAction(node), node, depth, scope);
     }
-    eachChild(node, (c) => walk(c, depth));
+    eachChild(node, (c) => walk(c, depth, scope));
   };
-  const follow = (node: AstNode, depth: number) => {
-    if (depth >= MAX_DEPTH) return;
-    for (const fn of localTargets(node, index)) {
+  const enter = (fns: readonly AstNode[], depth: number, scope: Scope) => {
+    for (const fn of fns) {
       if (followed.has(fn)) continue;
       followed.add(fn);
-      walk(fn, depth + 1);
+      walk(fn, depth + 1, scope);
     }
   };
+  const follow = (node: AstNode, depth: number, scope: Scope) => {
+    if (depth >= MAX_DEPTH) return;
+    const local = localTargets(node, scope.index);
+    if (local.length) {
+      enter(local, depth, scope);
+      return;
+    }
+    // Not one of this file's functions: an import from a local module, one module deep.
+    if (scope.file || !imports || depth < importsFrom || node.type !== 'Identifier') return;
+    const imported = imports(String(node.name));
+    if (imported?.functions.length)
+      enter(imported.functions, depth, { index: imported.index, file: imported.file });
+  };
   // A bare name or `this.name` as the handler: follow it like a call.
-  follow(handler, 0);
-  walk(handler, 0);
+  follow(handler, 0, home);
+  walk(handler, 0, home);
   return [...found.values()];
+}
+
+/** What a file imports under one local name: the module specifier and the name exported there. */
+export interface ImportBinding {
+  /** The module specifier as written: `./nav`, `../lib/region`, `react-router-dom`. */
+  source: string;
+  /** The exported name: `goTo` for `import { goTo }` or `import { goTo as go }`, `default`. */
+  imported: string;
+}
+
+/**
+ * Pure: the value imports of a module's top level by local name. Default and named imports;
+ * namespace imports (`import * as nav`) and type-only imports are left out.
+ */
+export function importBindings(program: AstNode): Map<string, ImportBinding> {
+  const out = new Map<string, ImportBinding>();
+  for (const stmt of (program.body ?? []) as AstNode[]) {
+    if (stmt.type !== 'ImportDeclaration' || stmt.importKind === 'type') continue;
+    const source = (stmt.source as AstNode | undefined)?.value;
+    if (typeof source !== 'string') continue;
+    for (const spec of (stmt.specifiers ?? []) as AstNode[]) {
+      const local = spec.local?.type === 'Identifier' ? String(spec.local.name) : undefined;
+      if (!local) continue;
+      if (spec.type === 'ImportDefaultSpecifier') out.set(local, { source, imported: 'default' });
+      else if (spec.type === 'ImportSpecifier' && spec.importKind !== 'type') {
+        const imported = keyName(spec.imported as AstNode, false);
+        if (imported) out.set(local, { source, imported });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Pure: the functions a module exports by exported name (`default` for its default export):
+ * `export function f`, `export const f = () => …`, `export { f }`, `export { g as f }`,
+ * `export default function …` and `export default f`. Re-exports from another module
+ * (`export { f } from './x'`) are listed by `reExports` instead.
+ */
+export function exportedFunctions(program: AstNode, index: FunctionIndex): FunctionIndex {
+  const out = new Map<string, AstNode[]>();
+  const add = (name: string | undefined, fns: readonly (AstNode | undefined)[]) => {
+    const list = fns.filter((f): f is AstNode => !!f);
+    if (!name || !list.length) return;
+    out.set(name, [...(out.get(name) ?? []), ...list]);
+  };
+  for (const stmt of (program.body ?? []) as AstNode[]) {
+    if (stmt.type === 'ExportNamedDeclaration' && !stmt.source) {
+      const decl = stmt.declaration as AstNode | null | undefined;
+      if (decl?.type === 'FunctionDeclaration' && decl.id?.name) add(String(decl.id.name), [decl]);
+      else if (decl?.type === 'VariableDeclaration') {
+        for (const d of (decl.declarations ?? []) as AstNode[])
+          if (d.id?.type === 'Identifier') add(String(d.id.name), [unwrapHook(d.init)]);
+      }
+      for (const spec of (stmt.specifiers ?? []) as AstNode[]) {
+        if (
+          spec.type !== 'ExportSpecifier' ||
+          stmt.exportKind === 'type' ||
+          spec.exportKind === 'type'
+        )
+          continue;
+        const local = keyName(spec.local as AstNode, false);
+        const exported = keyName(spec.exported as AstNode, false);
+        if (local) add(exported, index.get(local) ?? []);
+      }
+    } else if (stmt.type === 'ExportDefaultDeclaration') {
+      const decl = stmt.declaration as AstNode | undefined;
+      if (isFunction(decl)) add('default', [decl]);
+      else if (decl?.type === 'Identifier') add('default', index.get(String(decl.name)) ?? []);
+      else add('default', [unwrapHook(decl)]);
+    }
+  }
+  return out;
+}
+
+/** What a module passes on from other modules (`export { f } from './x'`, `export * from './y'`). */
+export interface ReExports {
+  /** By exported name: the module it comes from and its name there. */
+  named: Map<string, ImportBinding>;
+  /** Modules whose named exports are all passed on (`export * from './y'`), in source order. */
+  star: string[];
+}
+
+/**
+ * Pure: a module's re-exports, for a barrel file such as `lib/index.ts`. `export { f } from './x'`,
+ * `export { g as f } from './x'`, `export { default as f } from './x'` and `export * from './y'`.
+ * Type-only re-exports and `export * as ns from './y'` (a namespace, not a function) are left out.
+ */
+export function reExports(program: AstNode): ReExports {
+  const out: ReExports = { named: new Map(), star: [] };
+  for (const stmt of (program.body ?? []) as AstNode[]) {
+    const source = (stmt.source as AstNode | null | undefined)?.value;
+    if (typeof source !== 'string' || stmt.exportKind === 'type') continue;
+    if (stmt.type === 'ExportAllDeclaration') {
+      if (!stmt.exported) out.star.push(source);
+    } else if (stmt.type === 'ExportNamedDeclaration') {
+      for (const spec of (stmt.specifiers ?? []) as AstNode[]) {
+        if (spec.type !== 'ExportSpecifier' || spec.exportKind === 'type') continue;
+        const imported = keyName(spec.local as AstNode, false);
+        const exported = keyName(spec.exported as AstNode, false);
+        if (imported && exported) out.named.set(exported, { source, imported });
+      }
+    }
+  }
+  return out;
 }
