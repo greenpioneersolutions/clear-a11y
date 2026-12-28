@@ -64,6 +64,12 @@ const PageLinksSchema = z.object({
   links: z.array(z.object({ href: z.string(), text: z.string() })),
 });
 
+/** The control names one recorded page shows, in an attachment (`ScanPayload.controlNames`). */
+const ControlNamesSchema = z.object({
+  url: z.string(),
+  names: z.array(z.string()),
+});
+
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** Reads one `clear-a11y-scan` attachment. Returns undefined for anything else. */
@@ -79,7 +85,7 @@ export async function readPayload(
   if (!text) return undefined;
   const payload = JSON.parse(text) as ScanPayload;
   if (payload.version !== PAYLOAD_VERSION) return undefined;
-  // The gap fields, title views and page links are optional (older fixtures never wrote them). Each entry is kept when valid, so
+  // The gap fields, title views, page links and control names are optional (older fixtures never wrote them). Each entry is kept when valid, so
   // one malformed entry costs only itself, not the other gaps or the scan.
   const valid = <T>(schema: z.ZodType<T>, items: unknown): T[] =>
     Array.isArray(items)
@@ -98,11 +104,13 @@ export async function readPayload(
     }),
   );
   const pageLinks = valid(PageLinksSchema, payload.pageLinks);
+  const controlNames = valid(ControlNamesSchema, payload.controlNames);
   const {
     incompletePages: _p,
     incompleteFamilies: _f,
     titleViews: _t,
     pageLinks: _l,
+    controlNames: _c,
     ...rest
   } = payload;
   return {
@@ -111,6 +119,7 @@ export async function readPayload(
     ...(families.length ? { incompleteFamilies: families } : {}),
     ...(titleViews.length ? { titleViews } : {}),
     ...(pageLinks.length ? { pageLinks } : {}),
+    ...(controlNames.length ? { controlNames } : {}),
   };
 }
 
