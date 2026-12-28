@@ -1,0 +1,16 @@
+{
+  "page": "static/rating-aria-label-div.html",
+  "title": "Product: a star rating named on a plain div",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/rating-aria-label-div#1",
+      "wcag": ["4.1.2"],
+      "selector": "#rating",
+      "layer": "static",
+      "description": "The product's star rating is a plain div (no role) named only with aria-label=\"Rated 4 out of 5\"; a div can't be named and the CSS stars inside have no text, so many screen readers read nothing for the rating.",
+      "ruleId": "static/aria-prohibited-attr",
+      "kind": "name"
+    }
+  ]
+}

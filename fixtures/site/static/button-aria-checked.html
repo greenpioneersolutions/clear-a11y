@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prices: a toggle button with aria-checked</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* The on state has a wider border, not only a colour change. */
+      .toggle { box-sizing: border-box; min-height: 44px; padding: 6px 12px; font: inherit; color: #1a1a1a; background: #fff; border: 2px solid #1a1a1a; border-radius: 4px; cursor: pointer; }
+      .toggle[aria-checked='true'] { padding: 4px 10px; border-width: 4px; border-color: #1a5fb4; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Walking boots</h1>
+      <p>Prices on this page are shown without VAT unless you switch it on.</p>
+      <!-- Seeded barrier (WCAG 4.1.2): the toggle is a <button> with aria-checked. Buttons don't
+           support aria-checked (their on/off state is aria-pressed), so browsers drop it and screen
+           readers announce a plain button that is never on or off. The script keeps aria-checked in
+           step with the look, so the unsupported attribute is the only problem.
+           axe-core's aria-allowed-attr reports it. -->
+      <!-- WCAG: 4.1.2. Expected findings live in fixtures/expected/static/button-aria-checked.json -->
+      <p>
+        <button type="button" id="vat-toggle" class="toggle" aria-checked="false">
+          Show prices with VAT
+        </button>
+      </p>
+      <script>
+        const vat = document.getElementById('vat-toggle');
+        vat.addEventListener('click', () => {
+          const on = vat.getAttribute('aria-checked') !== 'true';
+          vat.setAttribute('aria-checked', String(on));
+        });
+      </script>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Product: a star rating named on a plain div</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Five stars drawn with clip-path: filled stars are #1a1a1a, the empty one #767676 (4.5:1 on white). */
+      .stars { display: flex; flex-wrap: wrap; gap: 4px; }
+      .star { display: block; width: 24px; height: 24px; background: #1a1a1a; clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+      .star-empty { background: #767676; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Product details</h1>
+      <p>Trail walking boots</p>
+      <!-- Seeded barrier (WCAG 4.1.2): the star rating is a plain <div> (no role) named with
+           aria-label="Rated 4 out of 5". A div can't be named, and the stars inside are empty shapes
+           drawn with CSS, so many screen readers read nothing at all for the rating.
+           axe-core's aria-prohibited-attr reports it. -->
+      <!-- WCAG: 4.1.2. Expected findings live in fixtures/expected/static/rating-aria-label-div.json -->
+      <div id="rating" class="stars" aria-label="Rated 4 out of 5">
+        <span class="star"></span>
+        <span class="star"></span>
+        <span class="star"></span>
+        <span class="star"></span>
+        <span class="star star-empty"></span>
+      </div>
+    </main>
+  </body>
+</html>

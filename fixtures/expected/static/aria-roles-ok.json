@@ -1,0 +1,6 @@
+{
+  "page": "static/aria-roles-ok.html",
+  "title": "Correct pattern: a navigation landmark with a real role",
+  "correctPattern": true,
+  "issues": []
+}

@@ -1,0 +1,16 @@
+{
+  "page": "static/role-misspelled.html",
+  "title": "Shop: a navigation menu with a misspelled role",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/role-misspelled#1",
+      "wcag": ["4.1.2"],
+      "selector": "#site-nav",
+      "layer": "static",
+      "description": "The main menu is a div with role=\"navigaton\" (misspelled), which isn't an ARIA role, so it is a plain div rather than a navigation landmark and people who move by landmarks never reach it.",
+      "ruleId": "static/aria-roles",
+      "kind": "role"
+    }
+  ]
+}

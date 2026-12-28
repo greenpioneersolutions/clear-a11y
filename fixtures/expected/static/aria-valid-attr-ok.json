@@ -1,0 +1,6 @@
+{
+  "page": "static/aria-valid-attr-ok.html",
+  "title": "Correct pattern: ARIA attributes spelled correctly",
+  "correctPattern": true,
+  "issues": []
+}

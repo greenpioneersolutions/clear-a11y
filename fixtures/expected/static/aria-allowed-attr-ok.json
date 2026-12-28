@@ -1,0 +1,6 @@
+{
+  "page": "static/aria-allowed-attr-ok.html",
+  "title": "Correct pattern: a toggle button with aria-pressed",
+  "correctPattern": true,
+  "issues": []
+}

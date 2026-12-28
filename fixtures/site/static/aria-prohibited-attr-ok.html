@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: a star rating named as an image</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Five stars drawn with clip-path: filled stars are #1a1a1a, the empty one #767676 (4.5:1 on white). */
+      .stars { display: flex; flex-wrap: wrap; gap: 4px; }
+      .star { display: block; width: 24px; height: 24px; background: #1a1a1a; clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); }
+      .star-empty { background: #767676; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: a star rating named as an image</h1>
+      <!-- Correct pattern for docs/rules/static/aria-prohibited-attr.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <p>Trail walking boots</p>
+      <div id="rating" class="stars" role="img" aria-label="Rated 4 out of 5">
+        <span class="star"></span>
+        <span class="star"></span>
+        <span class="star"></span>
+        <span class="star"></span>
+        <span class="star star-empty"></span>
+      </div>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "page": "static/aria-conditional-attr-ok.html",
+  "title": "Correct pattern: a native checkbox without aria-checked",
+  "correctPattern": true,
+  "issues": []
+}

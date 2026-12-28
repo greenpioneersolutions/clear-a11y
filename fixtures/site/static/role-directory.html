@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Staff: a directory list with the deprecated directory role</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Contact us</h1>
+      <p>Call the main number and ask for an extension.</p>
+      <h2>Staff directory</h2>
+      <!-- Seeded barrier (WCAG 4.1.2): the staff list is wrapped in a <div role="directory">.
+           WAI-ARIA 1.2 deprecated the directory role in favour of a list, and browsers and screen
+           readers don't handle it the same way. The list inside is a real <ul>, so the deprecated
+           role is the only problem. axe-core's aria-deprecated-role reports it. -->
+      <!-- WCAG: 4.1.2. Expected findings live in fixtures/expected/static/role-directory.json -->
+      <div id="staff-directory" role="directory">
+        <ul>
+          <li>Ana Lopez, Accounts, extension 201</li>
+          <li>Sam Okafor, Customer support, extension 202</li>
+          <li>Mei Chen, Warehouse, extension 203</li>
+        </ul>
+      </div>
+    </main>
+  </body>
+</html>

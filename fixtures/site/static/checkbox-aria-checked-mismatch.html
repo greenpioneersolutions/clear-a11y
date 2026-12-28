@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign in: a checkbox whose aria-checked contradicts it</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      input[type='checkbox'] { width: 24px; height: 24px; margin: 0 8px 0 0; vertical-align: middle; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your session</h1>
+      <p>You are signed in on this device.</p>
+      <!-- Seeded barrier (WCAG 4.1.2): the native checkbox is ticked (checked), but the template also
+           wrote aria-checked="false" and never updates it, so the page tells assistive technology
+           two different states. axe-core's aria-conditional-attr reports it while the two disagree. -->
+      <!-- WCAG: 4.1.2. Expected findings live in fixtures/expected/static/checkbox-aria-checked-mismatch.json -->
+      <p>
+        <input id="remember" type="checkbox" checked aria-checked="false" />
+        <label for="remember">Keep me signed in</label>
+      </p>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "page": "static/checkbox-aria-checked-mismatch.html",
+  "title": "Sign in: a checkbox whose aria-checked contradicts it",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/checkbox-aria-checked-mismatch#1",
+      "wcag": ["4.1.2"],
+      "selector": "#remember",
+      "layer": "static",
+      "description": "The \"Keep me signed in\" checkbox is ticked, but it also has aria-checked=\"false\", which is never updated, so the page reports two different states and a screen reader can announce the ticked box as not checked.",
+      "ruleId": "static/aria-conditional-attr",
+      "kind": "state"
+    }
+  ]
+}
