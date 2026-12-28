@@ -240,7 +240,8 @@ describe('scan (integration)', () => {
     });
     expect(r.pages).toBe(staticPages.length);
     // axe accepts a placeholder as a label; that issue belongs to the at layer. The low-contrast
-    // tooltip only opens on hover, a state this static-only, default-state run never reaches.
+    // tooltip only opens on hover, a state this static-only, default-state run never reaches; so
+    // does the unnamed tooltip, which axe reports only in its `tooltip:open` state.
     // The image button with no visible label is a voice-layer issue and the fake list an at-layer
     // one, so a static-only run misses them too.
     expect(r.missed.map((m) => m.id)).toEqual([
@@ -248,6 +249,7 @@ describe('scan (integration)', () => {
       'static/image-button-no-alt#2',
       'static/popup-text-low-contrast#1',
       'static/scroll-region-not-focusable#2',
+      'static/tooltip-no-name#1',
     ]);
     expect(r.violation.precision).toBe(1);
   });
