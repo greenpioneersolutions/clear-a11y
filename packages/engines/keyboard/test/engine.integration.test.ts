@@ -370,13 +370,14 @@ describe('engine-keyboard (integration)', () => {
   });
 
   describe('focus removed by script (F55, #130)', () => {
-    it('reports each control that loses focus when Tab reaches it, once, and walks on', async () => {
+    it('reports each cause of lost focus once, and walks on', async () => {
       const fx = await harness.open('keyboard/focus-removed.html');
       const findings = await createKeyboardEngine().run(fx.ctx);
-      // One owner: no focus-not-visible or context-change finding on the same elements.
+      // One owner: no focus-not-visible or context-change finding on the same elements. Bread and
+      // Cakes share one onfocus handler, so they are one finding (#196); the Order button's
+      // listener can't be read back from the page, so it stays a finding of its own.
       expect(summary(findings)).toEqual([
         'keyboard/focus-removed [violation] #nav-bread',
-        'keyboard/focus-removed [violation] #nav-cakes',
         'keyboard/focus-removed [violation] #order',
       ]);
       const f = expectFinding(findings, {
@@ -386,6 +387,15 @@ describe('engine-keyboard (integration)', () => {
       expect(f.wcag).toEqual(['2.4.7', '2.1.1', '3.2.1']);
       expect(f.target.name).toBe('Bread');
       expect(f.evidence.focusPath?.map((s) => s.selector)).toContain('#nav-bread');
+      expect(f.evidence.data).toMatchObject({
+        sameCause: { stops: 2, cause: 'onfocus="this.blur()"', selectors: ['#nav-cakes'] },
+      });
+      expect(f.message).toContain('"Cakes"');
+      const order = expectFinding(findings, {
+        ruleId: 'keyboard/focus-removed',
+        selector: '#order',
+      });
+      expect(order.evidence.data).not.toHaveProperty('sameCause');
     });
 
     it('keeps walking past focus that was removed, to the end of the page', async () => {
@@ -977,6 +987,42 @@ describe('engine-keyboard (integration)', () => {
 
     it('reports nothing when the walk wraps out of the page', async () => {
       expect(await reports('keyboard/ok.html')).toEqual([]);
+    });
+
+    // The state explorer opens these panels as disclosures (no dialog role). Tab loops inside the
+    // panel the state opened and Escape closes it, so the walk ends at the loop with no gap: the
+    // page behind is walked in the default state (#196).
+    it.each([
+      [
+        'keyboard/overlay-beside-trigger-ok.html',
+        'disclosure:open#photo-viewer',
+        ['#photo-viewer'],
+      ],
+      // Opening the viewer scrolls the page, so the promo bar shows too, first in the page.
+      [
+        'keyboard/overlay-focus-not-contained-ok.html',
+        'disclosure:open#promo',
+        ['#promo', '#photo-viewer'],
+      ],
+    ])('reports nothing for %s in %s', async (path, state, contentSelectors) => {
+      const fx = await harness.open(path, {
+        state,
+        stateMeta: {
+          kind: 'disclosure',
+          triggerSelector: '#view-photo',
+          contentSelectors,
+          replay: async (p: Page) => {
+            await p.click('#view-photo');
+          },
+        },
+      });
+      const seen: { reason: string; ruleId?: string }[] = [];
+      const findings = await createKeyboardEngine().run({
+        ...fx.ctx,
+        reportIncomplete: (reason, options) => seen.push({ reason, ...options }),
+      });
+      expect(seen).toEqual([]);
+      expect(summary(findings)).toEqual([]);
     });
 
     it('reports nothing when Tab steps through a video player’s own controls', async () => {
