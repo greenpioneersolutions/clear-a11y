@@ -14,6 +14,7 @@ import {
   titleViewsOfSteps,
   viewportOf,
   type LivePageScanResult,
+  type PageControlNames,
   type PageLinksView,
 } from '@clear-a11y/runner';
 import {
@@ -124,6 +125,22 @@ export async function recordPageLinks(
   log.set(key, { url, links });
 }
 
+/**
+ * Keeps the control names an interactive scan read (`LivePageScanResult.controlNames`), once per
+ * page (`pageKey`): the first read of a page wins, as the CLI reads each page once (2.4.1, #206).
+ * The reporter compares each `keyboard/skip-link-missing` block with every test's pages
+ * (`repeatedBlockPass`). Pure apart from `log`.
+ */
+export function recordControlNames(
+  log: Map<string, PageControlNames>,
+  views: readonly PageControlNames[] | undefined,
+): void {
+  for (const view of views ?? []) {
+    const key = pageKey(view.url);
+    if (!log.has(key)) log.set(key, view);
+  }
+}
+
 const scannable = (url: string) => /^(https?|file):/.test(url);
 const withoutHash = (url: string) => url.split('#')[0] ?? url;
 
@@ -146,6 +163,8 @@ export class A11ySession {
   private readonly titles = new Map<Page, TitleRecorder>();
   /** The links of each page the test's title steps went through, by `pageKey`. */
   private readonly links = new Map<string, PageLinksView>();
+  /** The control names of each page an interactive keyboard scan read, by `pageKey`. */
+  private readonly controls = new Map<string, PageControlNames>();
 
   constructor(
     private readonly page: Page,
@@ -264,6 +283,7 @@ export class A11ySession {
     const steps: TitleStep[] = [...this.titles.values()].flatMap((r) => r.steps());
     if (steps.length) this.payload.titleViews = titleViewsOfSteps(steps);
     if (this.links.size) this.payload.pageLinks = [...this.links.values()];
+    if (this.controls.size) this.payload.controlNames = [...this.controls.values()];
     if (this.payload.pages.length) {
       await this.testInfo.attach(ATTACHMENT_NAME, {
         body: JSON.stringify(this.payload),
@@ -311,6 +331,8 @@ export class A11ySession {
     if (!overtaken) this.payload.errors.push(...result.errors);
     this.payload.resolved.push(...(result.resolved ?? []));
     this.payload.checked.push(...checkedRecords(result.passes ?? []));
+    // Read on the interactive scan's own fresh load, so a test that moved on doesn't change them.
+    recordControlNames(this.controls, result.controlNames);
     if (result.incompletePages?.length)
       (this.payload.incompletePages ??= []).push(...result.incompletePages);
     if (result.incompleteFamilies?.length)

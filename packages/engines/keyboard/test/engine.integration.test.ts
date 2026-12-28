@@ -118,6 +118,8 @@ describe('engine-keyboard (integration)', () => {
       // Tabs that redraw their panel on focus, a fly-out menu and hints shown on focus (#397).
       'keyboard/context-change-on-focus-rearranged-ok.html',
       'keyboard/context-change-on-focus-delayed-ok.html',
+      // A hint shown in the page flow when a field gets focus: content, not context (#397).
+      'keyboard/context-change-on-focus-hint-ok.html',
       'keyboard/window-opened-on-load-ok.html',
       'keyboard/focus-removed-ok.html',
       'keyboard/keyboard-trap-refocus-ok.html',
@@ -370,13 +372,14 @@ describe('engine-keyboard (integration)', () => {
   });
 
   describe('focus removed by script (F55, #130)', () => {
-    it('reports each control that loses focus when Tab reaches it, once, and walks on', async () => {
+    it('reports each cause of lost focus once, and walks on', async () => {
       const fx = await harness.open('keyboard/focus-removed.html');
       const findings = await createKeyboardEngine().run(fx.ctx);
-      // One owner: no focus-not-visible or context-change finding on the same elements.
+      // One owner: no focus-not-visible or context-change finding on the same elements. Bread and
+      // Cakes share one onfocus handler, so they are one finding (#196); the Order button's
+      // listener can't be read back from the page, so it stays a finding of its own.
       expect(summary(findings)).toEqual([
         'keyboard/focus-removed [violation] #nav-bread',
-        'keyboard/focus-removed [violation] #nav-cakes',
         'keyboard/focus-removed [violation] #order',
       ]);
       const f = expectFinding(findings, {
@@ -386,6 +389,15 @@ describe('engine-keyboard (integration)', () => {
       expect(f.wcag).toEqual(['2.4.7', '2.1.1', '3.2.1']);
       expect(f.target.name).toBe('Bread');
       expect(f.evidence.focusPath?.map((s) => s.selector)).toContain('#nav-bread');
+      expect(f.evidence.data).toMatchObject({
+        sameCause: { stops: 2, cause: 'onfocus="this.blur()"', selectors: ['#nav-cakes'] },
+      });
+      expect(f.message).toContain('"Cakes"');
+      const order = expectFinding(findings, {
+        ruleId: 'keyboard/focus-removed',
+        selector: '#order',
+      });
+      expect(order.evidence.data).not.toHaveProperty('sameCause');
     });
 
     it('keeps walking past focus that was removed, to the end of the page', async () => {

@@ -3,8 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createFinding, summarize, type ScanResult } from '@clear-a11y/core';
 import type { PageLink } from '@clear-a11y/crawler';
-import type { PageLinksView } from '@clear-a11y/runner';
-import { payloadArtifactSink, readBaseline, recordPageLinks } from './session.js';
+import type { PageControlNames, PageLinksView } from '@clear-a11y/runner';
+import {
+  payloadArtifactSink,
+  readBaseline,
+  recordControlNames,
+  recordPageLinks,
+} from './session.js';
 
 describe('readBaseline', () => {
   it('returns the finding ids of a previous report.json', () => {
@@ -78,6 +83,25 @@ describe('recordPageLinks (2.4.2, #203 lead 2)', () => {
         throw new Error('Execution context was destroyed');
       },
     );
+    expect(log.size).toBe(0);
+  });
+});
+
+describe('recordControlNames (2.4.1, #206)', () => {
+  it('keeps the first names read for each page, whatever its query or fragment', () => {
+    const log = new Map<string, PageControlNames>();
+    const first = { url: 'http://a/help/', names: ['shoes', 'clothing', 'sale'] };
+    recordControlNames(log, [first]);
+    recordControlNames(log, [{ url: 'http://a/help#faq', names: ['other'] }]);
+    recordControlNames(log, [{ url: 'http://a/help?x=1', names: ['other'] }]);
+    recordControlNames(log, [{ url: 'http://a/blog', names: ['blog'] }]);
+    expect([...log.values()]).toEqual([first, { url: 'http://a/blog', names: ['blog'] }]);
+  });
+
+  it('records nothing for a scan that read no names (no interactive keyboard scan)', () => {
+    const log = new Map<string, PageControlNames>();
+    recordControlNames(log, undefined);
+    recordControlNames(log, []);
     expect(log.size).toBe(0);
   });
 });

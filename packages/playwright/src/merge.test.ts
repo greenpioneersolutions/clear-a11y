@@ -1,5 +1,14 @@
 import { createFinding, type Finding, type Tier } from '@clear-a11y/core';
 import {
+  finalizeFindings,
+  incomingLinkTitlePass,
+  linkDestinationPass,
+  repeatedBlockPass,
+  siteTitlePass,
+  type PageControlNames,
+  type PageTitleView,
+} from '@clear-a11y/runner';
+import {
   describeFailures,
   emptyPayload,
   failingFindings,
@@ -256,5 +265,179 @@ describe('mergePayloads incoming link text (2.4.2, #203 lead 2)', () => {
     expect(mergePayloads(noLinks).findings).toEqual([]);
     const noViews = tests.map(({ titleViews: _t, ...p }) => payload(p));
     expect(mergePayloads(noViews).findings).toEqual([]);
+  });
+});
+
+describe('mergePayloads repeated blocks and link destinations (2.4.1, 2.4.4, #206)', () => {
+  const SITE = 'https://shop.test';
+  const url = (path: string) => `${SITE}${path}`;
+  const MENU = ['Shoes', 'Clothing', 'Accessories', 'Sale', 'Stores', 'Blog', 'Help'];
+  const OFFERS = ['Half-price boots', 'Free delivery', 'Gift cards', 'Student discount'];
+
+  const stop = (name: string, index: number) => ({
+    index,
+    selector: `#block a:nth-child(${index + 1})`,
+    name,
+    rect: { x: 0, y: 0, width: 10, height: 10 },
+  });
+  // engine-keyboard's question: the block's stops, then the first stop after it.
+  const skipMissing = (path: string, names: readonly string[]): Finding =>
+    createFinding({
+      ruleId: 'keyboard/skip-link-missing',
+      wcag: ['2.4.1'],
+      tier: 'needs-review',
+      confidence: 0.5,
+      engine: 'engine-keyboard',
+      page: { url: url(path), state: 'default', viewport: 'desktop' },
+      target: { selector: '#site-header' },
+      message: `Keyboard users must press Tab ${names.length} times to get past this block.`,
+      question: 'Can keyboard users skip this block of links some other way?',
+      evidence: {
+        focusPath: [...names, 'First product'].map(stop),
+        data: { leadingNavStops: names.length },
+      },
+    });
+  // engine-at's question about links with one name and context that go to different addresses.
+  const sameName = (selector: string, name: string, destinations: string[]): Finding =>
+    createFinding({
+      ruleId: 'at/link-same-name-different-destination',
+      wcag: ['2.4.4'],
+      tier: 'needs-review',
+      confidence: 0.5,
+      engine: 'engine-at',
+      page: { url: url('/offices'), state: 'default', viewport: 'desktop' },
+      target: { selector, role: 'link', name },
+      message: `2 links are all named "${name}", have the same context, and go to 2 different URLs.`,
+      question: `Do the 2 links named "${name}" lead to pages that serve the same purpose?`,
+      fix: 'Name each link for where it goes.',
+      evidence: { data: { linkText: name, destinations: destinations.map(url) } },
+    });
+  const names = (path: string, list: readonly string[]): PageControlNames => ({
+    url: url(path),
+    names: list.map((n) => n.toLowerCase()),
+  });
+  const view = (path: string, title: string, heading: string, contentKey?: string) => ({
+    url: url(path),
+    viewport: 'desktop',
+    title,
+    heading,
+    ...(contentKey ? { contentKey } : {}),
+  });
+
+  // Three tests. The shoes page's menu is on the clothing and offers pages too (it repeats); the
+  // offers page's block of offers is on no other page of the site (its own content). On the offices
+  // page, two "Contact us" links open one page, and two "Visit" links open two store pages.
+  const tests = [
+    payload({
+      controlNames: [names('/clothing', [...MENU, 'Jeans', 'Shirts'])],
+      titleViews: [
+        view('/clothing', 'Clothing – Shop', 'Clothing'),
+        view('/contact', 'Contact us – Shop', 'Contact us', 'c0ffee'),
+      ],
+    }),
+    payload({
+      findings: [
+        skipMissing('/offers', OFFERS),
+        sameName('#contact-1', 'Contact us', ['/contact', '/help/contact']),
+        sameName('#visit-1', 'Visit', ['/stores/ghent', '/stores/leeds']),
+      ],
+      controlNames: [names('/offers', [...OFFERS, ...MENU])],
+      titleViews: [
+        view('/help/contact', 'Contact us – Shop', 'Contact us', 'c0ffee'),
+        view('/offers', 'Offers – Shop', 'Offers'),
+        view('/offices', 'Offices – Shop', 'Offices'),
+      ],
+    }),
+    payload({
+      findings: [skipMissing('/shoes', MENU)],
+      controlNames: [names('/shoes', [...MENU, 'First product'])],
+      titleViews: [
+        view('/shoes', 'Shoes – Shop', 'Shoes'),
+        view('/stores/ghent', 'Ghent store – Shop', 'Ghent store'),
+        view('/stores/leeds', 'Leeds store – Shop', 'Leeds store'),
+      ],
+    }),
+  ];
+  const byRule = (fs: readonly Finding[], ruleId: string) => fs.filter((f) => f.ruleId === ruleId);
+
+  it('raises a block that repeats on other tests’ pages to likely, with those pages', () => {
+    const merged = mergePayloads(tests);
+    const skip = byRule(merged.findings, 'keyboard/skip-link-missing');
+    expect(skip.map((f) => f.page.url)).toEqual([url('/shoes')]);
+    expect(skip[0]?.tier).toBe('likely');
+    expect(skip[0]?.engine).toBe('engine-keyboard');
+    expect(skip[0]?.question).toBeUndefined();
+    expect(skip[0]?.evidence.data?.['repeatedOn']).toEqual([url('/clothing'), url('/offers')]);
+  });
+
+  it('settles a block on none of the other pages of the site, with a runner pass record', () => {
+    const merged = mergePayloads(tests);
+    const settled = merged.resolved.filter(
+      (r) => r.finding.ruleId === 'keyboard/skip-link-missing',
+    );
+    expect(settled.map((r) => r.finding.page.url)).toEqual([url('/offers')]);
+    expect(settled[0]?.resolvedBy.engine).toBe('runner');
+    expect(settled[0]?.resolvedBy.evidence?.data?.['mechanism']).toBe('not-repeated');
+    expect(merged.controlNames).toBeUndefined();
+  });
+
+  it('settles same-name links that open one page and names the headings of different pages', () => {
+    const merged = mergePayloads(tests);
+    const settled = merged.resolved.filter(
+      (r) => r.finding.ruleId === 'at/link-same-name-different-destination',
+    );
+    expect(settled.map((r) => r.finding.target.selector)).toEqual(['#contact-1']);
+    expect(settled[0]?.resolvedBy.evidence?.data?.['mechanism']).toBe('same-destination-page');
+    const kept = byRule(merged.findings, 'at/link-same-name-different-destination');
+    expect(kept.map((f) => f.target.selector)).toEqual(['#visit-1']);
+    expect(kept[0]?.tier).toBe('needs-review');
+    expect(kept[0]?.question).toMatch(/"Ghent store".*"Leeds store".*\?$/);
+  });
+
+  it('gives the same findings and resolved findings as the runner passes over the same views', () => {
+    const findings = tests.flatMap((t) => t.findings);
+    const titleViews: PageTitleView[] = tests
+      .flatMap((t) => t.titleViews ?? [])
+      .sort((a, b) => a.url.localeCompare(b.url));
+    const controlNames = tests
+      .flatMap((t) => t.controlNames ?? [])
+      .sort((a, b) => a.url.localeCompare(b.url));
+    // The order collectScan runs them in.
+    const titled = incomingLinkTitlePass(siteTitlePass(findings, titleViews), titleViews, []);
+    const bypass = repeatedBlockPass(titled, controlNames);
+    const linked = linkDestinationPass(bypass.findings, titleViews);
+    const resolvedIds = [...bypass.resolved, ...linked.resolved].map((r) => r.finding.id).sort();
+
+    const merged = mergePayloads(tests);
+    expect(merged.findings).toEqual(finalizeFindings(linked.findings));
+    expect(merged.resolved.map((r) => r.finding.id)).toEqual(resolvedIds);
+    expect(merged.resolved).toEqual(
+      expect.arrayContaining([...bypass.resolved, ...linked.resolved]),
+    );
+  });
+
+  it('gives the same result whatever order the tests finished in', () => {
+    const forward = mergePayloads(tests);
+    const reversed = mergePayloads([...tests].reverse());
+    expect(reversed.findings).toEqual(forward.findings);
+    expect(reversed.resolved).toEqual(forward.resolved);
+  });
+
+  it('keeps the bypass question when the tests read no control names (older attachments)', () => {
+    const merged = mergePayloads(tests.map(({ controlNames: _c, ...p }) => payload(p)));
+    const skip = byRule(merged.findings, 'keyboard/skip-link-missing');
+    expect(skip.map((f) => [f.page.url, f.tier])).toEqual([
+      [url('/offers'), 'needs-review'],
+      [url('/shoes'), 'needs-review'],
+    ]);
+    expect(merged.resolved.map((r) => r.finding.ruleId)).toEqual([
+      'at/link-same-name-different-destination',
+    ]);
+  });
+
+  it('keeps the link questions when the tests recorded no title views', () => {
+    const merged = mergePayloads(tests.map(({ titleViews: _t, ...p }) => payload(p)));
+    expect(byRule(merged.findings, 'at/link-same-name-different-destination')).toHaveLength(2);
+    expect(merged.resolved.map((r) => r.finding.ruleId)).toEqual(['keyboard/skip-link-missing']);
   });
 });

@@ -1,4 +1,5 @@
 import {
+  attrPurpose,
   autocompleteMissingRule,
   detectAutocompleteMissing,
   formPurposes,
@@ -52,6 +53,23 @@ describe('at/autocomplete-missing', () => {
     expect(inferPurpose(field({ label: 'Quantity' }))).toBeUndefined();
   });
 
+  it('ignores claimant fields: they ask about the person claiming, not the user (GDS)', () => {
+    expect(inferPurpose(field({ label: "Claimant's surname" }))).toBeUndefined();
+    expect(detectAutocompleteMissing(field({ label: "Claimant's surname" }))).toBeUndefined();
+    expect(
+      inferPurpose(field({ label: 'Day', group: "Claimant's date of birth" })),
+    ).toBeUndefined();
+    expect(
+      inferPurpose(field({ label: 'Year', group: "Claimant's date of birth" })),
+    ).toBeUndefined();
+    expect(inferPurpose(field({ label: 'Claimant name' }))).toBeUndefined();
+    expect(inferPurpose(field({ label: 'Email', group: 'Claimants' }))).toBeUndefined();
+    expect(inferPurpose(field({ label: "Claimants' postcode" }))).toBeUndefined();
+    // Your own surname and date of birth still need their tokens.
+    expect(inferPurpose(field({ label: 'Surname' }))).toBe('family-name');
+    expect(inferPurpose(field({ label: 'Day', group: 'Date of birth' }))).toBe('bday-day');
+  });
+
   it('detects personal data fields without a purpose token', () => {
     expect(detectAutocompleteMissing(field({ label: 'Email', type: 'email' }))).toBe('email');
     expect(detectAutocompleteMissing(field({ label: 'Email', autocomplete: 'off' }))).toBe('email');
@@ -76,7 +94,6 @@ describe('at/autocomplete-missing', () => {
 
   it('infers more purposes: state, title, job title, nickname, website, middle name', () => {
     expect(inferPurpose(field({ label: 'State' }))).toBe('address-level1');
-    expect(inferPurpose(field({ label: 'County' }))).toBe('address-level1');
     expect(inferPurpose(field({ label: 'Job title' }))).toBe('organization-title');
     expect(inferPurpose(field({ label: 'Nickname' }))).toBe('nickname');
     expect(inferPurpose(field({ label: 'Preferred name' }))).toBe('nickname');
@@ -93,6 +110,39 @@ describe('at/autocomplete-missing', () => {
     expect(inferPurpose(field({ label: 'Title' }))).toBeUndefined();
     expect(hasHonorificOptions(['Herr', 'Frau'])).toBe(true);
     expect(hasHonorificOptions(['Small', 'Medium', 'Large'])).toBe(false);
+  });
+
+  it('gives a bare county no purpose: address-level1 is the state, province or UK post town', () => {
+    // GOV.UK's address pattern: "County (optional)" with no autocomplete.
+    expect(inferPurpose(field({ label: 'County (optional)' }))).toBeUndefined();
+    expect(inferPurpose(field({ label: 'County' }))).toBeUndefined();
+    expect(inferPurpose(field({ label: 'Your county' }))).toBeUndefined();
+    expect(
+      detectAutocompleteMissing(
+        field({ label: 'County (optional)', id: 'address-county', name: 'addressCounty' }),
+      ),
+    ).toBeUndefined();
+    // With no label, a county name or id is not a street address either.
+    expect(attrPurpose(field({ id: 'address-county', name: 'addressCounty' }))).toBeUndefined();
+    expect(inferPurpose(field({ id: 'address-county', name: 'addressCounty' }))).toBeUndefined();
+    expect(attrPurpose(field({ name: 'billing_state' }))).toBe('address-level1');
+    // The top-level area keeps its token, also when county is one of two choices.
+    expect(inferPurpose(field({ label: 'State' }))).toBe('address-level1');
+    expect(inferPurpose(field({ label: 'Province' }))).toBe('address-level1');
+    expect(inferPurpose(field({ label: 'Region' }))).toBe('address-level1');
+    expect(inferPurpose(field({ label: 'Prefecture' }))).toBe('address-level1');
+    expect(inferPurpose(field({ label: 'State / County' }))).toBe('address-level1');
+    expect(inferPurpose(field({ label: 'County or state' }))).toBe('address-level1');
+    expect(inferPurpose(field({ label: 'County/Province' }))).toBe('address-level1');
+    // Other languages' top-level words are unchanged (none of the lists has a word for county).
+    expect(inferPurpose(field({ label: 'Bundesland', lang: 'de' }))).toBe('address-level1');
+    expect(inferPurpose(field({ label: 'Provincia', lang: 'es' }))).toBe('address-level1');
+    expect(inferPurpose(field({ label: 'Regione', lang: 'it' }))).toBe('address-level1');
+    expect(inferPurpose(field({ label: 'Distrito', lang: 'pt' }))).toBe('address-level1');
+    // A field that has the token anyway is left alone: no missing or wrong-purpose finding.
+    expect(
+      detectAutocompleteMissing(field({ label: 'County', autocomplete: 'address-level1' })),
+    ).toBeUndefined();
   });
 
   it('reads password, number and month fields', () => {

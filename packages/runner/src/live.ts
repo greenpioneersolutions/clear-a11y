@@ -242,6 +242,10 @@ export async function scanLivePage(
       out.passes?.push(...(fresh.passes ?? []));
       out.pages.push(...fresh.pages);
       out.resolved?.push(...(fresh.resolved ?? []));
+      // The names of the page's links and controls, read on the fresh load (default state) when
+      // engine-keyboard runs: the Playwright reporter compares blocks across tests with them
+      // (`repeatedBlockPass`, 2.4.1, #206).
+      if (fresh.controlNames?.length) out.controlNames = [...fresh.controlNames];
       if (fresh.incompletePages?.length)
         (out.incompletePages ??= []).push(...fresh.incompletePages);
     } finally {
