@@ -1,0 +1,31 @@
+{
+  "page": "states/error-suggestion-missing.html",
+  "title": "Clinic forms: error messages that don't say how to fix the answer",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/error-suggestion-missing#1",
+      "wcag": ["3.3.3"],
+      "selector": "#appt-date",
+      "layer": "states",
+      "description": "The appointment date field only takes DD/MM/YYYY (its pattern attribute), but a wrong value gets the error \"Invalid date\", which doesn't say what format to use.",
+      "ruleId": "states/error-suggestion-missing"
+    },
+    {
+      "id": "states/error-suggestion-missing#2",
+      "wcag": ["3.3.3"],
+      "selector": "#renew-phone",
+      "layer": "states",
+      "description": "The phone form comes back from the server with \"Phone number is not valid\" under a field whose pattern only takes 07 and nine more digits. The message doesn't say what a valid number looks like.",
+      "ruleId": "states/error-suggestion-missing"
+    },
+    {
+      "id": "states/error-suggestion-missing#3",
+      "wcag": ["3.3.2"],
+      "selector": "#appt-date",
+      "layer": "states",
+      "description": "The appointment date field has a pattern (DD/MM/YYYY), but no label, hint or placeholder gives the format before input.",
+      "ruleId": "states/format-cue-missing"
+    }
+  ]
+}

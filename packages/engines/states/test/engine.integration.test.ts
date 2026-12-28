@@ -855,6 +855,45 @@ describe('engine-states (integration)', () => {
     expect(ni.question).toMatch(/\?$/);
   });
 
+  it('asks about errors that say only that a value is wrong, after a submit and on load (3.3.3, #459)', async () => {
+    const ruleId = 'states/error-suggestion-missing';
+    const findings = await run('states/error-suggestion-missing.html');
+    const date = expectFinding(findings, { ruleId, selector: '#appt-date' });
+    expect(date.tier).toBe('needs-review');
+    expect(date.wcag).toEqual(['3.3.3']);
+    expect(date.page.state).toBe('form-invalid#appointment');
+    expect(date.evidence.data?.['mode']).toBe('submitted');
+    expect(date.evidence.data?.['constraint']).toBe('pattern');
+    expect(date.evidence.data?.['errorText']).toBe('Invalid date');
+    expect(date.evidence.data?.['filled']).toBe('!');
+    expect(date.question).toMatch(
+      /^The form rejected "!" for "Appointment date" with "Invalid date".*\?$/,
+    );
+    const phone = expectFinding(findings, { ruleId, selector: '#renew-phone' });
+    expect(phone.page.state).toBe('default');
+    expect(phone.evidence.data?.['mode']).toBe('rendered');
+    expect(phone.evidence.data?.['errorText']).toBe('Phone number is not valid');
+    expect(phone.question).toMatch(/\?$/);
+    const age = expectFinding(await run('states/error-message-unclear.html'), {
+      ruleId,
+      selector: '#join-age',
+    });
+    expect(age.evidence.data?.['constraint']).toBe('type');
+  });
+
+  it('leaves errors that say what to enter, and hints that give the format, alone (3.3.3, #459)', async () => {
+    const ruleId = 'states/error-suggestion-missing';
+    for (const page of [
+      'states/error-suggestion-missing-ok.html',
+      'states/error-not-associated-ok.html',
+      'states/format-cue-missing-ok.html',
+      'states/error-message-unclear-ok.html',
+      'wcag/3-3-3-error-suggestion-ok.html',
+    ]) {
+      expectNoFinding(await run(page), { ruleId });
+    }
+  });
+
   it.each(correctPatternPages)('reports nothing on the correct-pattern page %s', async (page) => {
     expectNoFinding(await run(page));
   });

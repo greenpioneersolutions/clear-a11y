@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Clinic forms: error messages that say how to fix the answer</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 16px; }
+      .hint { color: #4d4d4d; font-size: 14px; margin: 0 0 4px; }
+      input { font: inherit; padding: 4px 8px; border: 2px solid #5e5c64; max-width: 100%; box-sizing: border-box; }
+      input[aria-invalid='true'] { border-color: #c01c28; }
+      .error { color: #a51d2d; font-size: 14px; margin: 4px 0 0; }
+      button { font: inherit; padding: 4px 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Clinic forms</h1>
+
+      <h2>Book an appointment</h2>
+      <!-- Correct pattern (3.3.3): each error says what to enter. The date error gives the format
+           (and the hint gives an example before input, for 3.3.2), the email error is the GOV.UK
+           wording with an example address, and the guests error gives the range. Messages are
+           linked with aria-describedby, the fields are marked aria-invalid, and the first wrong
+           field gets focus. -->
+      <form id="appointment" action="#" novalidate>
+        <div class="field">
+          <label for="appt-date">Appointment date</label>
+          <p class="hint" id="appt-date-hint">For example, 27/03/2027</p>
+          <input
+            id="appt-date"
+            name="appt-date"
+            type="text"
+            inputmode="numeric"
+            pattern="\d{2}/\d{2}/\d{4}"
+            aria-describedby="appt-date-hint appt-date-error"
+          />
+          <p class="error" id="appt-date-error" hidden></p>
+        </div>
+        <div class="field">
+          <label for="appt-email">Email address</label>
+          <input
+            id="appt-email"
+            name="appt-email"
+            type="email"
+            autocomplete="email"
+            spellcheck="false"
+            aria-describedby="appt-email-error"
+          />
+          <p class="error" id="appt-email-error" hidden></p>
+        </div>
+        <div class="field">
+          <label for="appt-guests">Number of people coming</label>
+          <input
+            id="appt-guests"
+            name="appt-guests"
+            type="number"
+            min="1"
+            max="8"
+            aria-describedby="appt-guests-error"
+          />
+          <p class="error" id="appt-guests-error" hidden></p>
+        </div>
+        <button type="submit">Book</button>
+      </form>
+
+      <h2>Update your phone number</h2>
+      <p>The clinic's server sent this form back with an error.</p>
+      <!-- Correct pattern (3.3.3): the message the page loads with says what the number must look
+           like, with an example. -->
+      <form id="renew" action="#" novalidate>
+        <div class="field">
+          <label for="renew-phone">Phone number</label>
+          <input
+            id="renew-phone"
+            name="renew-phone"
+            type="tel"
+            autocomplete="tel"
+            pattern="07[0-9]{9}"
+            value="12345"
+            aria-invalid="true"
+            aria-describedby="renew-phone-error"
+          />
+          <p class="error" id="renew-phone-error">
+            Enter a mobile number that starts with 07, like 07700 900982
+          </p>
+        </div>
+      </form>
+    </main>
+    <script>
+      const rules = {
+        'appt-date': (input) =>
+          !input.value
+            ? 'Enter the appointment date'
+            : input.validity.patternMismatch
+              ? 'Enter the date as DD/MM/YYYY'
+              : '',
+        'appt-email': (input) =>
+          !input.value
+            ? 'Enter your email address'
+            : input.validity.typeMismatch
+              ? 'Enter an email address in the correct format, like name@example.com'
+              : '',
+        'appt-guests': (input) =>
+          !input.value
+            ? 'Enter how many people are coming'
+            : input.validity.rangeUnderflow || input.validity.rangeOverflow || input.validity.badInput
+              ? 'Enter a number of people from 1 to 8'
+              : '',
+      };
+      document.getElementById('appointment').addEventListener('submit', (event) => {
+        event.preventDefault();
+        let first = null;
+        for (const [id, rule] of Object.entries(rules)) {
+          const input = document.getElementById(id);
+          const msg = document.getElementById(`${id}-error`);
+          const text = rule(input);
+          msg.textContent = text;
+          msg.hidden = !text;
+          if (text) {
+            input.setAttribute('aria-invalid', 'true');
+            first = first || input;
+          } else {
+            input.removeAttribute('aria-invalid');
+          }
+        }
+        if (first) first.focus();
+      });
+    </script>
+  </body>
+</html>
