@@ -1,0 +1,31 @@
+{
+  "page": "at/sensory-reference.html",
+  "title": "Delivery slot booking: instructions that rely on position, shape or sound",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/sensory-reference#1",
+      "wcag": ["1.3.3"],
+      "selector": "#arrow-instruction",
+      "layer": "at",
+      "description": "\"Use the green arrow on the right to continue\" points at the Next step button only by where it sits. Screen reader users can't see it, and at 320 px the button wraps below the text.",
+      "ruleId": "at/sensory-reference"
+    },
+    {
+      "id": "at/sensory-reference#2",
+      "wcag": ["1.3.3"],
+      "selector": "#round-instruction",
+      "layer": "at",
+      "description": "\"Press the round button\" names the Download booking button only by its shape.",
+      "ruleId": "at/sensory-reference"
+    },
+    {
+      "id": "at/sensory-reference#3",
+      "wcag": ["1.3.3"],
+      "selector": "#beep-instruction",
+      "layer": "at",
+      "description": "\"When you hear the beep\" relies on a sound people who are deaf, or who have the sound off, don't hear.",
+      "ruleId": "at/sensory-reference"
+    }
+  ]
+}

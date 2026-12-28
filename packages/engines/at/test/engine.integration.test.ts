@@ -203,6 +203,28 @@ describe('engine-at (integration)', () => {
       expect(await scan('at/template-text-left-ok.html')).toEqual([]);
     });
 
+    it('asks about instructions that point at something only by position, shape or sound (#460)', async () => {
+      const findings = await scan('at/sensory-reference.html');
+      const refs = findings
+        .filter((f) => f.ruleId === 'at/sensory-reference')
+        .map((f) => `${f.target.selector} ${f.tier} ${f.evidence.data?.['kind']}`)
+        .sort();
+      expect(refs).toEqual([
+        '#arrow-instruction needs-review location',
+        '#beep-instruction needs-review sound',
+        '#round-instruction needs-review shape',
+      ]);
+      const arrow = expectFinding(findings, {
+        ruleId: 'at/sensory-reference',
+        selector: '#arrow-instruction',
+      });
+      expect(arrow.wcag).toEqual(['1.3.3']);
+      expect(arrow.question).toMatch(/\?$/);
+      expect(arrow.evidence.data).toMatchObject({ phrase: 'on the right', noun: 'arrow' });
+      // The same sentences naming the buttons, and "see the opening times below".
+      expect(await scan('at/sensory-reference-ok.html')).toEqual([]);
+    });
+
     it('finds radio and checkbox groups with no question or group name', async () => {
       const findings = await scan('at/group-not-labelled.html');
       const account = expectFinding(findings, {
