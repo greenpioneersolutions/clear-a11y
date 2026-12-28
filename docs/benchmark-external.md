@@ -294,6 +294,25 @@ The `External benchmark` workflow (`.github/workflows/bench-external.yml`) runs 
 
 Each run writes `latest.md` to its job summary and uploads `bench-results/external/` as the artifact `bench-results-external`. The seeded benchmark runs in `ci.yml` and uploads `bench-results/` as the artifact `bench-results`.
 
+### Comparing a branch with main
+
+Before merging a change that can move the external results, start a full run on the branch: `gh workflow run bench-external.yml --ref <branch> -f ref=<branch>`. When the run is started by hand, has no label and benchmarks a ref other than `main`, its last step downloads the `bench-results-external` artifact of main's latest successful push run and adds a comparison to the job summary, below the branch's own results:
+
+- matched / expected, recall, `violation` findings, false positives and partial page views for main and the branch;
+- matched issues lost and gained (by expected issue id);
+- false positives, correct-pattern noise and unmatched findings, removed and new (by page, rule and selector);
+- the gap rows (engine, reason, rule) with the page views each had on main and on the branch.
+
+It opens with one line saying whether the branch lost a matched issue or added a false positive or noise. Look at those first. The comparison only counts: it never rescores either run. It uses only the run's `GITHUB_TOKEN` (with `actions: read`). When main's artifact isn't there, for example on a fork or after the artifact expired, the step adds a notice and the run still passes. Main's latest push run can be a commit or two behind the branch's base, and the summary names the commit it compared with.
+
+To compare two results yourself, for example two downloaded artifacts:
+
+```sh
+pnpm nx run bench:compare -- --base=<main's folder or latest.json> --head=bench-results/external
+```
+
+It prints the same markdown (`--out=<file>` writes it to a file; `--base-label` and `--head-label` name the two sides).
+
 A refresh PR (`chore(bench): refresh benchmark results`) takes both from CI instead of running them locally. Use a CI run and an external run for the same `main` commit: the external run's title and job summary name the commit it benchmarked.
 
 ```sh

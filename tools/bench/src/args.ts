@@ -33,6 +33,19 @@ export interface MergeArgs {
   label?: string;
 }
 
+/** Arguments of `bench:compare`. */
+export interface CompareArgs {
+  /** The result to compare against (for example main's): a `latest.json` or the folder holding it. */
+  base: string;
+  /** The result being checked (for example a branch's): a `latest.json` or the folder holding it. */
+  head: string;
+  /** Names shown in the markdown. */
+  baseLabel: string;
+  headLabel: string;
+  /** Write the markdown here instead of to standard output. */
+  out?: string;
+}
+
 /** `name=value` or `name value` from argv. */
 const getter =
   (argv: readonly string[]) =>
@@ -125,4 +138,27 @@ export function parseMergeArgs(argv: readonly string[]): MergeArgs {
   const label = get('label');
   checkLabel(label);
   return { from, out: get('out') ?? 'bench-results', ...(label ? { label } : {}) };
+}
+
+/**
+ * Parses `bench:compare` arguments: `--base=<file or dir> --head=<file or dir> [--base-label=x]
+ * [--head-label=y] [--out=<file>]`.
+ */
+export function parseCompareArgs(argv: readonly string[]): CompareArgs {
+  const get = getter(argv);
+  const base = get('base');
+  const head = get('head');
+  if (!base || !head) {
+    throw new Error(
+      'bench:compare needs --base=<latest.json or its folder> and --head=<latest.json or its folder>',
+    );
+  }
+  const out = get('out');
+  return {
+    base,
+    head,
+    baseLabel: get('base-label') || 'base',
+    headLabel: get('head-label') || 'head',
+    ...(out ? { out } : {}),
+  };
 }

@@ -1,4 +1,10 @@
-import { parseArgs, parseMergeArgs, parseShard, runsBypassDiagnostic } from './args.js';
+import {
+  parseArgs,
+  parseCompareArgs,
+  parseMergeArgs,
+  parseShard,
+  runsBypassDiagnostic,
+} from './args.js';
 
 describe('parseArgs', () => {
   it('uses defaults', () => {
@@ -84,5 +90,36 @@ describe('runsBypassDiagnostic', () => {
     expect(runsBypassDiagnostic({ filter: 'act-rules/WAI' })).toBe(true);
     expect(runsBypassDiagnostic({ sources: ['w3c-bad'] })).toBe(false);
     expect(runsBypassDiagnostic({ filter: 'alphagov/tests' })).toBe(false);
+  });
+});
+
+describe('parseCompareArgs', () => {
+  it('needs --base and --head', () => {
+    expect(() => parseCompareArgs([])).toThrow(/--base/);
+    expect(() => parseCompareArgs(['--base=a'])).toThrow(/--head/);
+  });
+
+  it('reads the paths, labels and output file', () => {
+    expect(parseCompareArgs(['--base', 'main', '--head=bench-results/external'])).toEqual({
+      base: 'main',
+      head: 'bench-results/external',
+      baseLabel: 'base',
+      headLabel: 'head',
+    });
+    expect(
+      parseCompareArgs([
+        '--base=a/latest.json',
+        '--head=b',
+        '--base-label=main@9281718',
+        '--head-label=feat/x',
+        '--out=compare.md',
+      ]),
+    ).toEqual({
+      base: 'a/latest.json',
+      head: 'b',
+      baseLabel: 'main@9281718',
+      headLabel: 'feat/x',
+      out: 'compare.md',
+    });
   });
 });
