@@ -22,6 +22,8 @@ export {
   stepFailureReason,
   stepTimeout,
   targetLocator,
+  timeLeft,
+  NAVIGATION_WINDOW_MS,
   webOrigin,
   type FlowDriver,
   type FlowElement,

@@ -56,6 +56,9 @@ export function stepTimeout(step: Pick<FlowStep, 'timeoutMs'>): number {
   return Math.min(step.timeoutMs ?? FLOW_LIMITS.defaultTimeoutMs, FLOW_LIMITS.maxTimeoutMs);
 }
 
+/** How long `settle` waits for a navigation a step may have started, in milliseconds. */
+export const NAVIGATION_WINDOW_MS = 750;
+
 /** A step failure whose message is safe to show: it names the step's target, never a value. */
 export class FlowStepError extends Error {
   override name = 'FlowStepError';
@@ -180,6 +183,15 @@ export function playwrightFlowDriver(page: Page): FlowDriver {
     // The keyboard has no timeout of its own; the step's settle wait follows.
     press: (key) => page.keyboard.press(key),
     async settle(timeout) {
+      // A click or key press can start a navigation a moment later (a script, a delayed
+      // redirect): give it a short window to start before waiting for the page to load, so the
+      // origin check after the step sees where the page went.
+      await page
+        .waitForEvent('framenavigated', {
+          predicate: (frame) => frame === page.mainFrame(),
+          timeout: Math.min(timeout, NAVIGATION_WINDOW_MS),
+        })
+        .catch(() => undefined);
       await page
         .waitForLoadState('load', { timeout: Math.min(timeout, 10_000) })
         .catch(() => undefined);
@@ -204,6 +216,23 @@ export interface ReplayFlowOptions {
   onStep?: (step: FlowStep, index: number) => void;
   /** Stops the replay between steps. */
   signal?: AbortSignal;
+  /**
+   * When the replay must end (epoch milliseconds): checked between steps, and each step's
+   * timeout is cut to the time left. The runner sets it from `timeoutMs` (ADR 0035, section 5).
+   */
+  deadline?: number;
+  /** The clock, for tests. Default `Date.now`. */
+  now?: () => number;
+}
+
+/** The step's timeout, cut to the time left before `deadline`. Pure. */
+export function timeLeft(
+  step: Pick<FlowStep, 'timeoutMs'>,
+  deadline: number | undefined,
+  now: number,
+): number {
+  const own = stepTimeout(step);
+  return deadline === undefined ? own : Math.max(1, Math.min(own, deadline - now));
 }
 
 export type ReplayFlowResult =
@@ -241,6 +270,10 @@ export async function runFlowSteps(
 
   for (const [i, step] of flow.steps.entries()) {
     if (options.signal?.aborted) return { ok: false, step: i, reason: 'the scan was stopped' };
+    const now = (options.now ?? Date.now)();
+    if (options.deadline !== undefined && now >= options.deadline) {
+      return { ok: false, step: i, reason: 'the flow ran out of time (timeoutMs)' };
+    }
     try {
       await runStep(driver, flow, step, i, options);
     } catch (err) {
@@ -260,7 +293,7 @@ async function runStep(
   index: number,
   options: ReplayFlowOptions,
 ): Promise<void> {
-  const timeout = stepTimeout(step);
+  const timeout = timeLeft(step, options.deadline, (options.now ?? Date.now)());
   switch (step.do) {
     case 'go': {
       const url = resolveFlowUrl(step.url, flow.start);
@@ -303,9 +336,13 @@ async function runStep(
       else if (step.text !== undefined) await driver.waitForText(step.text, timeout);
       else await driver.waitForUrl(step.url ?? '', timeout);
       return;
-    case 'scan':
+    case 'scan': {
+      // Never scan a page off the allowed origins, even one a late redirect reached.
+      const off = flowPageOriginProblem(driver.url(), options.allowedOrigins);
+      if (off) throw new FlowStepError(off);
       await options.onScan(step, index);
       return;
+    }
   }
 }
 

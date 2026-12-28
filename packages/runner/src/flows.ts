@@ -96,13 +96,18 @@ export async function loadFlowFiles(
 export type GitAnswer =
   | { kind: 'repo'; tracked: boolean; ignored: boolean }
   | { kind: 'not-a-repo' }
-  | { kind: 'no-git' };
+  | { kind: 'no-git' }
+  /** Git ran but couldn't answer (for example "dubious ownership"): the file is refused. */
+  | { kind: 'error'; message: string };
 
 /**
  * Why the secrets file must not be read because of git (ADR 0036, section 2), or undefined when
  * it may: refused when git tracks it, or wouldn't ignore it. Pure.
  */
 export function secretsFileGitProblem(path: string, git: GitAnswer): string | undefined {
+  if (git.kind === 'error') {
+    return `git could not tell whether ${path} is ignored (${git.message}); fix that, or move the file outside the repository`;
+  }
   if (git.kind !== 'repo') return undefined;
   if (git.tracked) {
     return `${path} is tracked by git; remove it from the repository (\`git rm --cached ${path}\`) and add it to .gitignore`;
@@ -113,18 +118,31 @@ export function secretsFileGitProblem(path: string, git: GitAnswer): string | un
   return undefined;
 }
 
-type GitRun = (args: string[], cwd: string) => Promise<{ code: number | 'missing' }>;
+type GitRun = (
+  args: string[],
+  cwd: string,
+) => Promise<{ code: number | 'missing'; stderr?: string }>;
 
 const runGit: GitRun = (args, cwd) =>
   new Promise((done) => {
     // No shell: the path is one argument, after `--`.
-    execFile('git', args, { cwd, timeout: 10_000, windowsHide: true }, (err) => {
-      if (!err) return done({ code: 0 });
-      const e = err as NodeJS.ErrnoException & { code?: unknown };
-      if (e.code === 'ENOENT') return done({ code: 'missing' });
-      return done({ code: typeof e.code === 'number' ? e.code : 1 });
-    });
+    execFile(
+      'git',
+      args,
+      // English messages, so "not a git repository" can be recognised.
+      { cwd, timeout: 10_000, windowsHide: true, env: { ...process.env, LC_ALL: 'C' } },
+      (err, _out, stderr) => {
+        if (!err) return done({ code: 0 });
+        const e = err as NodeJS.ErrnoException & { code?: unknown };
+        if (e.code === 'ENOENT') return done({ code: 'missing' });
+        return done({ code: typeof e.code === 'number' ? e.code : 1, stderr: String(stderr) });
+      },
+    );
   });
+
+/** The first line of git's error output, at most 200 characters. Pure. */
+const firstLine = (text: string | undefined): string =>
+  (text ?? '').split('\n')[0]?.trim().slice(0, 200) || 'git failed';
 
 /** Asks git directly whether it tracks or ignores `path` (no parsing of ignore files). */
 export async function askGit(path: string, git: GitRun = runGit): Promise<GitAnswer> {
@@ -132,10 +150,20 @@ export async function askGit(path: string, git: GitRun = runGit): Promise<GitAns
   const name = basename(path);
   const inside = await git(['rev-parse', '--is-inside-work-tree'], cwd);
   if (inside.code === 'missing') return { kind: 'no-git' };
-  if (inside.code !== 0) return { kind: 'not-a-repo' };
+  if (inside.code !== 0) {
+    // Only a clear "not a git repository" means no repository; anything else (such as git
+    // refusing a repository with "dubious ownership") is a failure, not a pass.
+    return /not a git repository/i.test(firstLine(inside.stderr))
+      ? { kind: 'not-a-repo' }
+      : { kind: 'error', message: firstLine(inside.stderr) };
+  }
   const tracked = await git(['ls-files', '--error-unmatch', '--', name], cwd);
   const ignored = await git(['check-ignore', '-q', '--', name], cwd);
   if (tracked.code === 'missing' || ignored.code === 'missing') return { kind: 'no-git' };
+  // check-ignore exits 0 (ignored), 1 (not ignored) or 128 (failed).
+  if (typeof ignored.code === 'number' && ignored.code > 1) {
+    return { kind: 'error', message: firstLine(ignored.stderr) };
+  }
   return { kind: 'repo', tracked: tracked.code === 0, ignored: ignored.code === 0 };
 }
 

@@ -148,6 +148,40 @@ export function resolveFlowUrl(url: string, start: string): string {
   return new URL(url, start).href;
 }
 
+/** Pseudo-classes only Playwright's CSS engine understands (they match text, run regexes or measure layout). */
+export const PLAYWRIGHT_PSEUDO_CLASSES: readonly string[] = [
+  'text',
+  'text-is',
+  'text-matches',
+  'has-text',
+  'visible',
+  'nth-match',
+  'light',
+  'left-of',
+  'right-of',
+  'above',
+  'below',
+  'near',
+];
+
+/**
+ * The first Playwright-only pseudo-class in `css` (`:has-text(`, `:text-matches(`...), or
+ * undefined. Read by hand: after each `:` the name is read up to the first character that can't
+ * be part of it. A backslash inside a pseudo-class name (an escaped name) counts as one, since it
+ * could spell any of them.
+ */
+export function playwrightPseudoClass(css: string): string | undefined {
+  for (let i = css.indexOf(':'); i >= 0; i = css.indexOf(':', i + 1)) {
+    let j = i + 1;
+    if (css.charAt(j) === ':') continue; // a pseudo-element such as ::before
+    while (j < css.length && /[A-Za-z0-9-]/.test(css.charAt(j))) j++;
+    if (css.charAt(j) === '\\') return 'an escaped pseudo-class';
+    const name = css.slice(i + 1, j).toLowerCase();
+    if (PLAYWRIGHT_PSEUDO_CLASSES.includes(name)) return `:${name}`;
+  }
+  return undefined;
+}
+
 /**
  * Why `css` can't be used as a flow's CSS selector, or undefined when it can. The runner always
  * uses it as CSS; this also refuses the strings that would reach Playwright's other selector
@@ -168,6 +202,10 @@ export function flowCssProblem(css: string): string | undefined {
     head.startsWith("'")
   ) {
     return 'must be a CSS selector, not a Playwright selector (xpath=, text=, internal:...)';
+  }
+  const pseudo = playwrightPseudoClass(css);
+  if (pseudo) {
+    return `must be plain CSS; ${pseudo} is a Playwright pseudo-class (text and layout matching are not allowed)`;
   }
   return undefined;
 }

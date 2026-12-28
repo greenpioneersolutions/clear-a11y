@@ -1,6 +1,6 @@
 # Recorded flows
 
-> **Runnable, with one gap.** `clear-a11y scan <url> --flow <file>` replays a flow and scans the page at each of its `scan` steps. At a flow step, only the engines that read the page without changing it run for now (axe-core and the voice engine, plus AI judges when a provider is set). The engines that change the page (keyboard, visual, accessibility tree, widgets, state explorer) need a fresh copy of the page, which a flow step can't get from its address; replaying the flow to rebuild it comes in a later part of [#119](https://github.com/greenpioneersolutions/clear-a11y/issues/119). The report lists them as not run at that step, so it never reads as if they checked it. The design is in [ADR 0035](adr/0035-recorded-flow-format.md) (the format) and [ADR 0036](adr/0036-flow-credentials.md) (credentials).
+> **Runnable, with one gap.** `clear-a11y scan <url> --flow <file>` replays a flow and scans the page at each of its `scan` steps. At a flow step, only the engines that read the page without changing it run for now (axe-core and the voice engine). AI judges and personas don't run at flow steps either, even with a provider set: a flow page can show what the flow typed, and redacting it before a request is sent isn't built yet. The engines that change the page (keyboard, visual, accessibility tree, widgets, state explorer) need a fresh copy of the page, which a flow step can't get from its address; replaying the flow to rebuild it comes in a later part of [#119](https://github.com/greenpioneersolutions/clear-a11y/issues/119). The report lists them as not run at that step, so it never reads as if they checked it. The design is in [ADR 0035](adr/0035-recorded-flow-format.md) (the format) and [ADR 0036](adr/0036-flow-credentials.md) (credentials).
 
 A recorded flow describes a journey through a site, such as "sign in, add a book to the basket, check out", so a scan can reach pages that need a form filled in or a button pressed. A flow is a small JSON file, conventionally named `*.flow.json`. It is data, not code: it lists steps, and Clear A11Y decides how to carry each one out.
 
@@ -34,7 +34,8 @@ clear-a11y scan https://shop.example.test/ --flow flows/checkout.flow.json
 
 - `--flow` can be repeated, and adds to `flows.files` in the config. Only the flows you name run.
 - The URLs you list are scanned first, as always. Then each flow runs from its `start`, in a fresh browser context, once per viewport (or per viewport in its own `viewports` list). Flows don't start a crawl.
-- The flow may only visit the origins of the URLs you list and the origins in `flows.allowOrigins`. If a step lands anywhere else, the flow stops there and nothing on that page is scanned or typed into.
+- The flow may only visit the origins of the URLs you list and the origins in `flows.allowOrigins`. If a step lands anywhere else, the flow stops there and nothing on that page is scanned or typed into. The origin is checked after every step, again just before each `type` step fills a field, and on both sides of a `scan` step: if the page moves to another address while it is being scanned (a delayed redirect, for example), that step's findings are dropped and the flow stops. After a click or a key press the flow waits briefly (up to 750 ms) for a navigation that started, then for the page to load.
+- Flow time counts against the run's time limit: each flow, at each viewport, gets `timeoutMs` once for its steps plus once per `scan` step. When that runs out the flow stops between steps with the reason "the flow ran out of time (timeoutMs)", and each step's own timeout is cut to what is left.
 - Findings at a `scan` step get the page state `<flow id>/<state>`, for example `checkout/basket`, so their ids stay the same from run to run while the flow keeps its id and labels.
 - Every placeholder is resolved before the first step. If one is missing, that flow doesn't start: the report has a scan error naming the placeholder, and the flow's scan steps are listed as not scanned, so a fork's CI run without secrets shows a gap instead of a pass.
 
@@ -68,7 +69,7 @@ The JSON report has a `flows` list. For each flow and viewport it holds the step
 }
 ```
 
-- `enginesNotRun`: engines that need a fresh load of the page and didn't run at this step. Each is also in `incompletePages`, so a diff or a retest doesn't count their earlier findings as fixed.
+- `enginesNotRun`: engines that didn't run at this step: those that need a fresh load of the page, and AI judges and personas (which would send the page to a model). Each is also in `incompletePages`, so a diff or a retest doesn't count their earlier findings as fixed.
 - `skippedControls`: controls the state explorer will never press on this page, because their accessible name looks like a commitment or a destructive action. The words are matched as whole words, ignoring case: pay, buy, purchase, checkout, check out, place order, order now, confirm order, complete order, submit order, confirm purchase, complete purchase, confirm payment, make payment, send payment, send money, transfer, donate, subscribe, unsubscribe, book now, delete, remove, erase, destroy, deactivate, close account, cancel subscription, cancel membership, cancel order, cancel account, log out and sign out. A flow's own steps can still press such a control: the person who wrote the flow chose that step.
 - A step that fails (a target not found or matching more than one element, a timeout, another origin) stops the flow. Scan steps already done keep their findings, the run records a scan error with the flow id, the step number and the reason, and the remaining scan steps are listed as not scanned. A failed step is never a finding: the tool can't tell a barrier from a flow that is out of date.
 
@@ -110,7 +111,7 @@ A target names one element. Prefer the first two: a flow that finds its controls
 - `{ "role": "button", "name": "Sign in" }`: ARIA role and accessible name.
 - `{ "label": "Email" }`: a form field by its label.
 - `{ "text": "Your account" }`: an element by its visible text.
-- `{ "css": "#email" }`: a CSS selector, for elements with no usable name. It is always used as CSS: Playwright selector chains (`>>`) and engines such as `xpath=`, `text=` or `internal:` are refused.
+- `{ "css": "#email" }`: a CSS selector, for elements with no usable name. It is always used as CSS: Playwright selector chains (`>>`) and engines such as `xpath=`, `text=` or `internal:` are refused, and so are Playwright's own pseudo-classes (`:has-text()`, `:text()`, `:text-is()`, `:text-matches()`, `:visible`, `:nth-match()`, `:light()` and the layout ones such as `:right-of()`), which aren't CSS.
 
 ## Passwords never go in the file
 
@@ -123,7 +124,7 @@ A placeholder is the whole value. Write `$${` for literal text that contains `${
 
 **The secrets file** is read only when a flow uses `${secret:}`, and only the names the flows use are kept. It is refused when git tracks it or wouldn't ignore it (the runner asks `git ls-files` and `git check-ignore`), and on macOS and Linux when other users can read it. Add `.clear-a11y/` to your `.gitignore` and run `chmod 600 .clear-a11y/secrets.json`. Without git installed, only the permissions are checked, with a warning.
 
-**Values never reach a report.** Every value resolved from a placeholder is replaced with `[redacted]` in findings (before the finding id is computed, so ids don't change when a password does), errors, the flow record, run events and the log, including its URL-encoded form. Values shorter than 4 characters are not replaced in text (they would mangle ordinary words), and the run warns about them by placeholder. A flow that types a value from a placeholder stores no screenshots at its scan steps, since a screenshot could show the value. A value the site itself shows inside an image or a canvas can't be found; use test accounts with test data.
+**Values never reach a report.** Every value resolved from a placeholder is replaced with `[redacted]` in findings (before the finding id is computed, so ids don't change when a password does), errors, the flow record, run events and the log. Matching ignores case and also covers the value's URL-encoded form (with `%20` or `+` for spaces), its HTML-escaped form, and the value with its runs of spaces collapsed to one. A text cut short with `…` or `...` whose end is the start of a value (4 characters or more) has that end replaced too. Values shorter than 4 characters are not replaced in text (they would mangle ordinary words), and the run warns about them by placeholder. A flow that types a value from a placeholder stores no screenshots at its scan steps, since a screenshot could show the value. A value the site itself shows inside an image or a canvas can't be found; use test accounts with test data.
 
 ## Limits
 
@@ -180,6 +181,7 @@ console.log(result.flows);
 
 - Rebuilding a flow step for the engines that change the page (`restore`, ADR 0035 section 4): they skip flow steps for now, as described above.
 - Masking the typed fields in screenshots instead of storing none.
+- AI judges and personas at flow steps: they need the page redacted before a request is sent.
 - The HTML report's view of a flow as a list of steps (the JSON report has it), and flows in the MCP server, the server API and the desktop app.
 - `clear-a11y flow import` for Chrome DevTools Recorder exports.
 - Checks across the steps of a flow (3.3.7 Redundant Entry, 3.3.4 Error Prevention).

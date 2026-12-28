@@ -7,6 +7,7 @@ import {
   runFlowSteps,
   stepFailureReason,
   stepTimeout,
+  timeLeft,
   webOrigin,
   type FlowDriver,
   type FlowElement,
@@ -269,6 +270,49 @@ describe('runFlowSteps', () => {
       onScan: async () => undefined,
     });
     expect(result).toEqual({ ok: false, step: 3, reason: 'no visible element' });
+  });
+
+  it('never calls back for a scan step on a page that went off the allowed origins', async () => {
+    const { driver, setUrl } = fakeDriver();
+    const scans: string[] = [];
+    const flow = flowOf([
+      { do: 'scan', state: 'a' },
+      { do: 'waitFor', text: 'Ready' },
+      { do: 'scan', state: 'b' },
+    ]);
+    // A late redirect lands while the wait step "runs"; the check after it and before the scan
+    // step both see it.
+    driver.waitForText = async () => {
+      setUrl('https://evil.test/');
+    };
+    const result = await runFlowSteps(driver, flow, {
+      values: new Map(),
+      allowedOrigins: allowed,
+      onScan: async (step) => {
+        scans.push(step.state);
+      },
+    });
+    expect(result).toMatchObject({ ok: false, step: 1 });
+    expect(scans).toEqual(['a']);
+  });
+
+  it('stops when the flow runs out of time, and cuts step timeouts to the time left', async () => {
+    const { driver } = fakeDriver();
+    let clock = 0;
+    const result = await runFlowSteps(driver, flowOf(steps), {
+      values,
+      allowedOrigins: allowed,
+      onScan: async () => {
+        clock += 5_000;
+      },
+      deadline: 4_000,
+      now: () => clock,
+    });
+    expect(result).toEqual({ ok: false, step: 1, reason: 'the flow ran out of time (timeoutMs)' });
+    expect(timeLeft({}, undefined, 0)).toBe(10_000);
+    expect(timeLeft({}, 3_000, 1_000)).toBe(2_000);
+    expect(timeLeft({ timeoutMs: 500 }, 3_000, 1_000)).toBe(500);
+    expect(timeLeft({}, 3_000, 9_000)).toBe(1);
   });
 
   it('stops between steps when the scan is aborted', async () => {

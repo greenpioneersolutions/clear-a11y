@@ -1,5 +1,5 @@
 export * from './benchmark/index.js';
-export { scan, scanUrls, createScanner, VERSION } from './scan.js';
+export { scan, scanUrls, createScanner, sendsPageContent, VERSION } from './scan.js';
 export {
   askGit,
   flowStopMessage,
@@ -15,7 +15,13 @@ export {
   type GitAnswer,
   type PreparedFlow,
 } from './flows.js';
-export { runFlows, setupFlows, type FlowSetup } from './flow-run.js';
+export {
+  flowBudgetMs,
+  pageChangedProblem,
+  runFlows,
+  setupFlows,
+  type FlowSetup,
+} from './flow-run.js';
 export type {
   FlowStepScanResult,
   ScanOptions,

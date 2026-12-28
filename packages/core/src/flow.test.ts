@@ -6,6 +6,7 @@ import {
   FLOW_LIMITS,
   FlowSchema,
   flowCssProblem,
+  playwrightPseudoClass,
   flowState,
   flowUrlProblem,
   formatFlowIssues,
@@ -318,6 +319,32 @@ describe('flowCssProblem', () => {
       expect(flowCssProblem(css), css).toBeDefined();
     }
     expect(flowCssProblem('a'.repeat(501))).toMatch(/at most 500/);
+  });
+
+  it('refuses Playwright-only pseudo-classes, so a flow cannot match text or run a regex', () => {
+    for (const css of [
+      'button:has-text("Pay")',
+      'p:text-matches("a+b")',
+      'span:TEXT("x")',
+      'li:text-is("One")',
+      'button:visible',
+      ':nth-match(li, 2)',
+      'div:light(span)',
+      'input:right-of(#name)',
+      'a:t\\65xt("x")',
+    ]) {
+      expect(flowCssProblem(css), css).toMatch(/Playwright pseudo-class|escaped/);
+    }
+    for (const css of [
+      'a:hover',
+      'li:nth-child(2)',
+      'input:not(:disabled)',
+      'p::before',
+      'a:has(img)',
+    ]) {
+      expect(flowCssProblem(css), css).toBeUndefined();
+    }
+    expect(playwrightPseudoClass(`${':a'.repeat(200)}:visible`)).toBe(':visible');
   });
 
   it('runs in linear time on a long adversarial selector', () => {

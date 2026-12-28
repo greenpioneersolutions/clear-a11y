@@ -1,8 +1,14 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Logger } from '@clear-a11y/browser';
 import { ScanResultSchema } from '@clear-a11y/core';
-import { expectFinding, fixtureHarness, fixturesDir } from '@clear-a11y/test-utils';
+import {
+  expectFinding,
+  fixtureHarness,
+  fixturesDir,
+  startStaticServer,
+} from '@clear-a11y/test-utils';
 import { scan } from '../src/index.js';
 
 const harness = fixtureHarness();
@@ -159,4 +165,64 @@ describe('recorded flows (integration)', () => {
     expect(result.flows?.[0]).toMatchObject({ status: 'stopped', stopped: { step: 1 } });
     expect(result.flows?.[0]?.stopped?.reason).toContain('placeholder');
   }, 60_000);
+
+  it('never scans a page a delayed redirect took to an origin outside the scan', async () => {
+    // Two local servers are two origins: the flow may visit only the first.
+    const siteDir = mkdtempSync(join(tmpdir(), 'flow-site-'));
+    const otherDir = mkdtempSync(join(tmpdir(), 'flow-other-'));
+    const other = await startStaticServer({ root: otherDir });
+    const site = await startStaticServer({ root: siteDir });
+    try {
+      writeFileSync(
+        join(otherDir, 'elsewhere.html'),
+        '<!doctype html><html lang="en"><head><title>Elsewhere</title></head><body><main><h1>Elsewhere</h1><span>Note</span><input id="leak" type="text"></main></body></html>',
+      );
+      for (const [name, delay] of [
+        ['fast.html', 300],
+        ['slow.html', 1500],
+      ] as const) {
+        writeFileSync(
+          join(siteDir, name),
+          `<!doctype html><html lang="en"><head><title>Start</title></head><body><main><h1>Start</h1><button type="button" id="go">Continue</button></main><script>document.getElementById('go').addEventListener('click', () => setTimeout(() => location.assign(${JSON.stringify(other.url('/elsewhere.html'))}), ${delay}));</script></body></html>`,
+        );
+      }
+      const flowFor = (id: string, page: string) => ({
+        format: 'clear-a11y-flow',
+        version: 1,
+        id,
+        name: `Redirect (${page})`,
+        start: site.url(`/${page}`),
+        steps: [
+          { do: 'scan', state: 'before' },
+          { do: 'click', target: { role: 'button', name: 'Continue' } },
+          { do: 'scan', state: 'after' },
+          { do: 'waitFor', text: 'Never shown' },
+        ],
+      });
+      const result = await scan({
+        targets: [site.url('/fast.html')],
+        only: ['static'],
+        flows: [flowFor('fast', 'fast.html'), flowFor('slow', 'slow.html')],
+        flowEnv: {},
+        config: { output: { screenshots: false } },
+      });
+      // Nothing from the other origin is reported, under any state.
+      expect(result.findings.filter((f) => f.target.selector.includes('#leak'))).toEqual([]);
+      expect(result.findings.some((f) => f.page.url.startsWith(other.origin))).toBe(false);
+      for (const run of result.flows ?? []) {
+        expect(run.status).toBe('stopped');
+        for (const s of run.scans.filter((x) => x.status === 'scanned'))
+          expect(s.url?.startsWith(site.origin), `${run.id}/${s.state}`).toBe(true);
+      }
+      // The fast redirect is seen right after the click, before the second scan step.
+      const fast = result.flows?.find((r) => r.id === 'fast');
+      expect(fast?.stopped?.reason).toContain(other.origin);
+      expect(fast?.scans.map((x) => x.status)).toEqual(['scanned', 'not-scanned']);
+    } finally {
+      await site.close();
+      await other.close();
+      rmSync(siteDir, { recursive: true, force: true });
+      rmSync(otherDir, { recursive: true, force: true });
+    }
+  }, 90_000);
 });

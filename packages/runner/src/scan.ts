@@ -18,6 +18,7 @@ import {
 } from '@clear-a11y/browser';
 import {
   checkedRecords,
+  familyOfEngine,
   IncompletePageReasonSchema,
   resolveConfig,
   resolveWithPasses,
@@ -216,6 +217,15 @@ export interface Scanner {
     input: { state: string; viewport: Viewport; artifacts?: ArtifactSink },
   ): Promise<FlowStepScanResult>;
   close(): Promise<void>;
+}
+
+/**
+ * True for engines that send page content (DOM text, screenshots) to a model: the opt-in `ai` and
+ * `persona` families. They don't run on flow steps yet (ADR 0036, section 4).
+ */
+export function sendsPageContent(engine: string): boolean {
+  const family = familyOfEngine(engine);
+  return family === 'ai' || family === 'persona';
 }
 
 const DEFAULT_STATE: DiscoveredState = { id: 'default', meta: { kind: 'default' } };
@@ -474,15 +484,19 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
         observations: () => observations,
       });
     observations = [];
-    for (const engine of readOnly.filter((e) => !e.readsObservations)) {
+    // Engines that send page content to a model (AI judges, personas) never see a flow page until
+    // their requests are redacted before they are sent (ADR 0036, section 4).
+    const local = readOnly.filter((e) => !sendsPageContent(e.name));
+    for (const engine of local.filter((e) => !e.readsObservations)) {
       await runEngine(engine, ctxFor, out, { config, log });
     }
-    for (const engine of readOnly.filter((e) => e.readsObservations)) {
+    for (const engine of local.filter((e) => e.readsObservations)) {
       await runEngine(engine, ctxFor, out, { config, log });
     }
     // No fresh load of a flow step yet (replaying it is a later part of #119): record the gap.
     const enginesNotRun = [
       ...new Set([
+        ...readOnly.filter((e) => sendsPageContent(e.name)).map((e) => e.name),
         ...mutating.map((e) => e.name),
         ...(discover !== noStates ? [STATES_ENGINE] : []),
       ]),

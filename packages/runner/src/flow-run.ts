@@ -11,7 +11,7 @@ import {
   type IncompletePage,
   type RedactionSet,
 } from '@clear-a11y/core';
-import { replayFlow } from '@clear-a11y/crawler';
+import { flowPageOriginProblem, FlowStepError, replayFlow } from '@clear-a11y/crawler';
 import {
   flowStopMessage,
   flowViewports,
@@ -154,18 +154,24 @@ export async function runFlows(
           values: prepared.values,
           allowedOrigins: options.allowedOrigins,
           ...(options.signal ? { signal: options.signal } : {}),
+          deadline: Date.now() + flowBudgetMs(flow, config.timeoutMs),
           onStep: (step, index) => {
             steps.push({ step: index + 1, description: describeFlowStep(step) });
             options.log.debug(`flow "${flow.id}" step ${index + 1}: ${describeFlowStep(step)}`);
           },
           onScan: async (step, index) => {
             const state = flowState(flow, step);
+            const before = opened.page.url();
             const r = await scanner.scanFlowStep(opened.page, {
               state,
               viewport,
               // Screenshots of a flow that typed a value could show it: none are stored (ADR 0036).
               ...(prepared.usesPlaceholders ? { artifacts: nullArtifactSink } : {}),
             });
+            // A page that navigated while it was scanned (a late redirect) isn't the step the
+            // findings would be labelled with: they are dropped and the flow stops here.
+            const moved = pageChangedProblem(before, opened.page.url(), options.allowedOrigins);
+            if (moved) throw new FlowStepError(moved);
             collected.findings.push(...r.findings);
             collected.pages.push(...r.pages);
             collected.errors.push(...r.errors);
@@ -209,4 +215,31 @@ export async function runFlows(
 
 function flowError(flow: Flow, viewport: string, message: string) {
   return { url: flow.start, state: flow.id, viewport, engine: 'flow', message };
+}
+
+/**
+ * How long one flow may take at one viewport, in milliseconds: `timeoutMs` (the limit for each
+ * page and state) once for its own steps and once per `scan` step, so flow time counts toward the
+ * same limit as the pages it scans (ADR 0035, section 5). Pure.
+ */
+export function flowBudgetMs(flow: Pick<Flow, 'steps'>, timeoutMs: number): number {
+  return timeoutMs * (1 + flow.steps.filter((s) => s.do === 'scan').length);
+}
+
+/**
+ * Why the findings of a scan step can't be kept: the page went to another address (not only
+ * another `#fragment`) or off the allowed origins while it was scanned. Pure.
+ */
+export function pageChangedProblem(
+  before: string,
+  after: string,
+  allowedOrigins: readonly string[],
+): string | undefined {
+  const off = flowPageOriginProblem(after, allowedOrigins);
+  if (off) return `while it was scanned, ${off}`;
+  const strip = (u: string) => u.split('#')[0] ?? u;
+  if (strip(before) !== strip(after)) {
+    return 'the page went to another address while it was scanned; its findings were not kept';
+  }
+  return undefined;
 }

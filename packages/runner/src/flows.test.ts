@@ -28,6 +28,8 @@ import {
   shortValueWarnings,
   type SecretsFileDeps,
 } from './flows.js';
+import { flowBudgetMs, pageChangedProblem } from './flow-run.js';
+import { sendsPageContent } from './scan.js';
 
 const SECRET = 'correct-horse-battery';
 
@@ -111,7 +113,28 @@ describe('secrets file', () => {
     expect(await askGit('/x/s.json', async () => ({ code: 'missing' }))).toEqual({
       kind: 'no-git',
     });
-    expect(await askGit('/x/s.json', async () => ({ code: 128 }))).toEqual({ kind: 'not-a-repo' });
+    expect(
+      await askGit('/x/s.json', async () => ({
+        code: 128,
+        stderr: 'fatal: not a git repository (or any of the parent directories): .git\n',
+      })),
+    ).toEqual({ kind: 'not-a-repo' });
+  });
+
+  it('refuses the file when git fails for any other reason', async () => {
+    const dubious = await askGit('/x/s.json', async () => ({
+      code: 128,
+      stderr: "fatal: detected dubious ownership in repository at '/x'\n",
+    }));
+    expect(dubious).toEqual({
+      kind: 'error',
+      message: "fatal: detected dubious ownership in repository at '/x'",
+    });
+    expect(secretsFileGitProblem('s.json', dubious)).toContain('dubious ownership');
+    const checkFailed = await askGit('/x/s.json', async (args) =>
+      args[0] === 'check-ignore' ? { code: 128, stderr: 'fatal: bad\n' } : { code: 0 },
+    );
+    expect(checkFailed).toEqual({ kind: 'error', message: 'fatal: bad' });
   });
 
   const deps = (over: Partial<SecretsFileDeps> = {}): SecretsFileDeps & { reads: number } => {
@@ -341,5 +364,33 @@ describe('redaction', () => {
     log.warn('plain');
     expect(lines.join('\n')).not.toContain(SECRET);
     expect(lines[1]).toBe('plain{}');
+  });
+});
+
+describe('flow steps', () => {
+  it('drops a scan step whose page moved or left the allowed origins while it was scanned', () => {
+    const allowed = ['https://shop.test'];
+    expect(pageChangedProblem('https://shop.test/a', 'https://shop.test/a#top', allowed)).toBe(
+      undefined,
+    );
+    expect(pageChangedProblem('https://shop.test/a', 'https://shop.test/b', allowed)).toContain(
+      'another address',
+    );
+    expect(pageChangedProblem('https://shop.test/a', 'https://evil.test/a', allowed)).toContain(
+      'https://evil.test',
+    );
+  });
+
+  it('gives a flow timeoutMs for its own steps and once more per scan step', () => {
+    expect(flowBudgetMs(flowOf(), 30_000)).toBe(60_000);
+  });
+
+  it('keeps engines that send page content to a model off flow steps', () => {
+    expect(sendsPageContent('ai-judges')).toBe(true);
+    expect(sendsPageContent('persona')).toBe(true);
+    expect(sendsPageContent('persona-keyboard-only')).toBe(true);
+    expect(sendsPageContent('engine-static')).toBe(false);
+    expect(sendsPageContent('engine-voice')).toBe(false);
+    expect(sendsPageContent('engine-pdf')).toBe(false);
   });
 });

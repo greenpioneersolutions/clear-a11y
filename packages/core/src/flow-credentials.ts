@@ -297,17 +297,54 @@ export interface RedactionSet {
   readonly fieldValues: readonly string[];
   /** Placeholders whose values are too short to replace in free text (warn about these). */
   readonly shortPlaceholders: readonly string[];
-  /** `text` with every value (and its URL-encoded form) replaced by `[redacted]`. */
+  /** `text` with every value, in every form `redactionForms` lists, replaced by `[redacted]`. */
   redact(text: string): string;
   /** A copy of `value` with every string inside it redacted (objects and arrays, deeply). */
   redactDeep<T>(value: T): T;
 }
 
+/** `value` with the five characters HTML escapes replaced by their entities. */
+function htmlEscaped(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * The forms a value can take in page text, URLs and markup, lower-cased: as typed, URL-encoded,
+ * form-encoded (`+` for spaces), HTML-escaped, and with runs of spaces collapsed (as `innerText`
+ * and our snippets print them). Pure.
+ */
+export function redactionForms(value: string): string[] {
+  const forms = new Set<string>([value]);
+  try {
+    const encoded = encodeURIComponent(value);
+    forms.add(encoded);
+    forms.add(encoded.replace(/%20/g, '+'));
+  } catch {
+    // A lone surrogate can't be URL-encoded; the other forms are still redacted.
+  }
+  forms.add(htmlEscaped(value));
+  forms.add(htmlEscaped(value).replace(/&#39;/g, '&#x27;'));
+  const collapsed = value.trim().replace(/\s+/g, ' ');
+  if (collapsed.length >= MIN_REDACT_LENGTH) forms.add(collapsed);
+  return [...forms].map((f) => f.toLowerCase());
+}
+
+/** Text that ends with an ellipsis: a snippet cut at a length cap. */
+const ELLIPSES = ['…', '...'];
+
 /**
  * Builds the redaction set from the values a run resolved. Values shorter than 4 characters are
- * still listed for field masking but are not replaced in free text. Replacement is one left-to-right
- * pass that tries longer values first, so a value inside another is never half-replaced and
- * `[redacted]` itself is never rewritten. No regex is built from a value.
+ * still listed for field masking but are not replaced in free text. Every form of each value
+ * (`redactionForms`) is matched ignoring case, since CSS `text-transform` changes the case of
+ * `innerText`. Replacement is one left-to-right pass that tries longer forms first, so a value
+ * inside another is never half-replaced and `[redacted]` itself is never rewritten. A text cut at
+ * a length cap (it ends with an ellipsis) whose end is the start of a value, at least 4
+ * characters of it, has that end replaced too. No regex is built from a value.
  */
 export function createRedactionSet(
   resolved: ReadonlyArray<{ placeholder: string; value: string }>,
@@ -319,30 +356,52 @@ export function createRedactionSet(
   const needles = new Set<string>();
   for (const v of fieldValues) {
     if (v.length < MIN_REDACT_LENGTH) continue;
-    needles.add(v);
-    try {
-      const encoded = encodeURIComponent(v);
-      if (encoded !== v) needles.add(encoded);
-    } catch {
-      // A lone surrogate can't be URL-encoded; the plain value is still redacted.
-    }
+    for (const form of redactionForms(v)) if (form.length >= MIN_REDACT_LENGTH) needles.add(form);
   }
   const sorted = [...needles].sort((a, b) => b.length - a.length);
 
+  /** Where a cut-off start of a value begins at the end of `core` (lower-cased), or -1. */
+  const cutValueStart = (core: string): number => {
+    if (core.length < MIN_REDACT_LENGTH) return -1;
+    const last = core.slice(-MIN_REDACT_LENGTH);
+    let best = -1;
+    for (const n of sorted) {
+      for (let j = n.indexOf(last); j >= 0; j = n.indexOf(last, j + 1)) {
+        const k = j + MIN_REDACT_LENGTH;
+        if (k > core.length) break;
+        if (core.endsWith(n.slice(0, k))) {
+          const start = core.length - k;
+          if (best < 0 || start < best) best = start;
+        }
+      }
+    }
+    return best;
+  };
+
   const redact = (text: string): string => {
-    if (sorted.length === 0 || !sorted.some((n) => text.includes(n))) return text;
+    if (sorted.length === 0) return text;
+    const lower = text.toLowerCase();
+    // Lower-casing can change the length of a few characters; then match the text as it is.
+    const hay = lower.length === text.length ? lower : text;
+    const ellipsis = ELLIPSES.find((e) => hay.endsWith(e));
+    const tail = ellipsis ? cutValueStart(hay.slice(0, hay.length - ellipsis.length)) : -1;
+    if (tail < 0 && !sorted.some((n) => hay.includes(n))) return text;
+    const coreEnd = text.length - (ellipsis?.length ?? 0);
     let out = '';
     let i = 0;
     let plainStart = 0;
     while (i < text.length) {
-      const hit = sorted.find((n) => text.startsWith(n, i));
-      if (hit === undefined) {
-        i++;
+      const hit = sorted.find((n) => hay.startsWith(n, i));
+      if (hit !== undefined) {
+        out += text.slice(plainStart, i) + REDACTED;
+        i += hit.length;
+        plainStart = i;
         continue;
       }
-      out += text.slice(plainStart, i) + REDACTED;
-      i += hit.length;
-      plainStart = i;
+      if (ellipsis && tail >= 0 && i >= tail && i < coreEnd) {
+        return out + text.slice(plainStart, i) + REDACTED + ellipsis;
+      }
+      i++;
     }
     return out + text.slice(plainStart);
   };
