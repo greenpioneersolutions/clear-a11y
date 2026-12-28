@@ -1,52 +1,52 @@
 {
-  "generatedAt": "2026-12-23T02:44:00.647Z",
-  "pages": 905,
-  "correctPatternPages": 483,
-  "expectedIssues": 667,
-  "matchedIssues": 655,
+  "generatedAt": "2026-12-28T06:23:49.628Z",
+  "pages": 920,
+  "correctPatternPages": 491,
+  "expectedIssues": 678,
+  "matchedIssues": 666,
   "recall": 0.982,
   "violation": {
-    "total": 211,
-    "truePositive": 211,
+    "total": 218,
+    "truePositive": 218,
     "falsePositive": 0,
     "precision": 1
   },
   "findings": {
-    "total": 833,
+    "total": 842,
     "byTier": {
-      "violation": 211,
-      "likely": 396,
-      "needs-review": 226
+      "violation": 218,
+      "likely": 395,
+      "needs-review": 229
     }
   },
   "precisionByTier": {
     "violation": {
-      "total": 211,
-      "matched": 211,
+      "total": 218,
+      "matched": 218,
       "unmatched": 0,
       "onCorrectPatternPages": 0,
       "precision": 1
     },
     "likely": {
-      "total": 396,
-      "matched": 396,
+      "total": 395,
+      "matched": 395,
       "unmatched": 0,
       "onCorrectPatternPages": 0,
       "precision": 1
     },
     "needs-review": {
-      "total": 226,
-      "matched": 222,
-      "unmatched": 4,
+      "total": 229,
+      "matched": 226,
+      "unmatched": 3,
       "onCorrectPatternPages": 0,
-      "precision": 0.982
+      "precision": 0.987
     }
   },
   "precisionBySc": {
     "1.1.1": {
       "violation": {
-        "total": 8,
-        "matched": 8,
+        "total": 10,
+        "matched": 10,
         "precision": 1
       },
       "likely": {
@@ -55,8 +55,8 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 23,
-        "matched": 23,
+        "total": 27,
+        "matched": 27,
         "precision": 1
       }
     },
@@ -107,9 +107,9 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 19,
+        "total": 18,
         "matched": 18,
-        "precision": 0.947
+        "precision": 1
       }
     },
     "1.3.2": {
@@ -145,8 +145,8 @@
         "precision": 1
       },
       "likely": {
-        "total": 72,
-        "matched": 72,
+        "total": 71,
+        "matched": 71,
         "precision": 1
       },
       "needs-review": {
@@ -186,8 +186,8 @@
     },
     "1.4.3": {
       "violation": {
-        "total": 15,
-        "matched": 15,
+        "total": 17,
+        "matched": 17,
         "precision": 1
       },
       "likely": {
@@ -287,8 +287,8 @@
     },
     "2.1.1": {
       "violation": {
-        "total": 18,
-        "matched": 18,
+        "total": 17,
+        "matched": 17,
         "precision": 1
       },
       "likely": {
@@ -441,8 +441,8 @@
     },
     "2.4.7": {
       "violation": {
-        "total": 9,
-        "matched": 9,
+        "total": 8,
+        "matched": 8,
         "precision": 1
       },
       "likely": {
@@ -561,8 +561,8 @@
     },
     "3.2.1": {
       "violation": {
-        "total": 8,
-        "matched": 8,
+        "total": 7,
+        "matched": 7,
         "precision": 1
       },
       "likely": {
@@ -652,8 +652,8 @@
     },
     "4.1.2": {
       "violation": {
-        "total": 60,
-        "matched": 60,
+        "total": 64,
+        "matched": 64,
         "precision": 1
       },
       "likely": {
@@ -681,22 +681,22 @@
     }
   },
   "questionsPerPage": {
-    "pages": 905,
+    "pages": 920,
     "pagesWithQuestions": 154,
-    "questions": 226,
-    "mean": 0.25,
+    "questions": 229,
+    "mean": 0.249,
     "max": 8,
     "maxPage": "at/image-of-text.html"
   },
   "instanceRecall": {
-    "expected": 667,
-    "matched": 655,
+    "expected": 678,
+    "matched": 666,
     "recall": 0.982,
     "pageLevel": 0
   },
   "issueTypeRecall": {
-    "expected": 470,
-    "matched": 463,
+    "expected": 477,
+    "matched": 470,
     "recall": 0.985
   },
   "recallByKind": {
@@ -729,8 +729,8 @@
     },
     "4.1.2": {
       "name": {
-        "expected": 28,
-        "matched": 28,
+        "expected": 31,
+        "matched": 31,
         "recall": 1
       },
       "role": {
@@ -784,9 +784,9 @@
   },
   "bySc": {
     "1.1.1": {
-      "expected": 42,
-      "matched": 38,
-      "recall": 0.905
+      "expected": 48,
+      "matched": 44,
+      "recall": 0.917
     },
     "1.2.1": {
       "expected": 1,
@@ -849,8 +849,8 @@
       "recall": 1
     },
     "1.4.3": {
-      "expected": 19,
-      "matched": 19,
+      "expected": 21,
+      "matched": 21,
       "recall": 1
     },
     "1.4.4": {
@@ -1054,8 +1054,8 @@
       "recall": 1
     },
     "4.1.2": {
-      "expected": 96,
-      "matched": 95,
+      "expected": 99,
+      "matched": 98,
       "recall": 0.99
     },
     "4.1.3": {
@@ -1071,8 +1071,8 @@
       "recall": 0.526
     },
     "at": {
-      "expected": 251,
-      "matched": 251,
+      "expected": 255,
+      "matched": 255,
       "recall": 1
     },
     "keyboard": {
@@ -1091,13 +1091,13 @@
       "recall": 1
     },
     "static": {
-      "expected": 61,
-      "matched": 61,
+      "expected": 66,
+      "matched": 66,
       "recall": 1
     },
     "visual": {
-      "expected": 98,
-      "matched": 97,
+      "expected": 100,
+      "matched": 99,
       "recall": 0.99
     },
     "voice": {
@@ -1112,13 +1112,13 @@
     }
   },
   "foundBy": {
-    "at": 250,
+    "at": 254,
     "keyboard": 106,
     "persona": 4,
     "runner": 15,
     "states": 76,
-    "static": 92,
-    "visual": 93,
+    "static": 97,
+    "visual": 95,
     "voice": 29,
     "widgets": 49
   },
@@ -2027,6 +2027,54 @@
       ],
       "layer": "at",
       "description": "The parking sign has alt=\"\" while its aria-describedby text gives the parking rules; the image is skipped as decoration.",
+      "rules": [
+        "at/image-hidden-informative"
+      ]
+    },
+    {
+      "page": "at/image-logo-decorative.html",
+      "id": "at/image-logo-decorative#logo-1",
+      "wcag": [
+        "1.1.1"
+      ],
+      "layer": "at",
+      "description": "A partner logo (fernway-logo.svg) has alt=\"\" and no text names the partner, so screen reader users don't learn who supports the trail days.",
+      "rules": [
+        "at/image-hidden-informative"
+      ]
+    },
+    {
+      "page": "at/image-logo-decorative.html",
+      "id": "at/image-logo-decorative#logo-2",
+      "wcag": [
+        "1.1.1"
+      ],
+      "layer": "at",
+      "description": "A partner logo (harbour_logo.svg) has alt=\"\" and no text names the partner.",
+      "rules": [
+        "at/image-hidden-informative"
+      ]
+    },
+    {
+      "page": "at/image-logo-decorative.html",
+      "id": "at/image-logo-decorative#logo-3",
+      "wcag": [
+        "1.1.1"
+      ],
+      "layer": "at",
+      "description": "A partner logo (QuillPressLogo.svg) has alt=\"\" and no text names the partner.",
+      "rules": [
+        "at/image-hidden-informative"
+      ]
+    },
+    {
+      "page": "at/image-logo-decorative.html",
+      "id": "at/image-logo-decorative#logo-4",
+      "wcag": [
+        "1.1.1"
+      ],
+      "layer": "at",
+      "description": "A certification mark whose class says it is a logo (cert-logo) has alt=\"\" and no text near it, so screen reader users don't learn what certifies the trail days.",
       "rules": [
         "at/image-hidden-informative"
       ]
@@ -6524,6 +6572,18 @@
       ]
     },
     {
+      "page": "static/meter-no-name.html",
+      "id": "static/meter-no-name#1",
+      "wcag": [
+        "1.1.1"
+      ],
+      "layer": "static",
+      "description": "The storage meter is a div with role=meter drawn with CSS; the \"Storage used\" text above it isn't linked to it and it has no aria-label, aria-labelledby or title, so screen readers announce a meter with no name.",
+      "rules": [
+        "static/aria-meter-name"
+      ]
+    },
+    {
       "page": "static/missing-lang.html",
       "id": "static/missing-lang#1",
       "wcag": [
@@ -6569,6 +6629,18 @@
       "description": "The password hint shown on hover or focus is #777 on #888 (about 1.3:1), below 4.5:1. The hint lies over the paragraph below it, so axe can't settle its background and asks.",
       "rules": [
         "static/color-contrast"
+      ]
+    },
+    {
+      "page": "static/progressbar-no-name.html",
+      "id": "static/progressbar-no-name#1",
+      "wcag": [
+        "1.1.1"
+      ],
+      "layer": "static",
+      "description": "The upload's progress bar is a div with role=progressbar drawn with CSS; the file name above it isn't linked to it and it has no aria-label, aria-labelledby or title, so screen readers announce a progress bar with no name.",
+      "rules": [
+        "static/aria-progressbar-name"
       ]
     },
     {
@@ -6692,6 +6764,30 @@
       ]
     },
     {
+      "page": "static/switch-no-name.html",
+      "id": "static/switch-no-name#1",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "A custom switch (a div with role=switch) sits next to the text \"Email me about new orders\", but nothing links them and it has no aria-label, aria-labelledby, title or text of its own, so screen readers announce a switch with no name.",
+      "rules": [
+        "static/aria-toggle-field-name"
+      ]
+    },
+    {
+      "page": "static/tab-no-name.html",
+      "id": "static/tab-no-name#1",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "The store finder's list and map tabs are span elements with role=tab that show only an aria-hidden SVG icon, with no text, aria-label, aria-labelledby or title, so screen readers announce tabs with no names.",
+      "rules": [
+        "static/aria-tab-name"
+      ]
+    },
+    {
       "page": "static/td-headers-missing-id.html",
       "id": "static/td-headers-missing-id#1",
       "wcag": [
@@ -6714,6 +6810,18 @@
       "description": "The Notes column header has no cells under it: every row has three cells under four column headers.",
       "rules": [
         "static/th-has-data-cells"
+      ]
+    },
+    {
+      "page": "static/tooltip-no-name.html",
+      "id": "static/tooltip-no-name#1",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "The security code help tooltip (role=tooltip, opened on hover or focus) has its only text inside an aria-hidden span, so it has no name and the button's aria-describedby gives screen reader users nothing.",
+      "rules": [
+        "static/aria-tooltip-name"
       ]
     },
     {
@@ -6998,6 +7106,30 @@
       "description": "The syncing tooltip hides itself 3 seconds after it appears, while the pointer or focus is still on the button.",
       "rules": [
         "visual/hover-content-not-persistent"
+      ]
+    },
+    {
+      "page": "visual/hover-focus-text-contrast-shared.html",
+      "id": "visual/hover-focus-text-contrast-shared#1",
+      "wcag": [
+        "1.4.3"
+      ],
+      "layer": "visual",
+      "description": "With keyboard focus the adult tickets button turns light coral behind its white text: #ffffff on #f08080, about 2.6:1 against the real pixels behind the letters (needs 4.5:1).",
+      "rules": [
+        "visual/hover-focus-text-contrast"
+      ]
+    },
+    {
+      "page": "visual/hover-focus-text-contrast-shared.html",
+      "id": "visual/hover-focus-text-contrast-shared#2",
+      "wcag": [
+        "1.4.3"
+      ],
+      "layer": "visual",
+      "description": "The child tickets button, in another class, has the same failing focus style as the adult tickets button: #ffffff on #f08080, about 2.6:1 (needs 4.5:1).",
+      "rules": [
+        "visual/hover-focus-text-contrast"
       ]
     },
     {
@@ -8194,7 +8326,7 @@
         "1.3.5"
       ],
       "layer": "at",
-      "description": "Title, preferred name, job title, website and county ask for the user's own data with no autocomplete tokens (honorific-prefix, nickname, organization-title, url, address-level1).",
+      "description": "Title, preferred name, job title and website ask for the user's own data with no autocomplete tokens (honorific-prefix, nickname, organization-title, url).",
       "rules": [
         "at/autocomplete-missing"
       ]
@@ -9275,17 +9407,6 @@
       "message": "Pressing Escape inside this dialog does not close it. Keyboard-only and switch users can Tab to its close button (`#close-settings`), which closes it, but many expect Escape to work too."
     },
     {
-      "page": "static/role-img-no-name.html",
-      "ruleId": "at/fake-heading",
-      "selector": "body > main > p:nth-of-type(1)",
-      "tier": "needs-review",
-      "wcag": [
-        "1.3.1"
-      ],
-      "state": "default",
-      "message": "\"Tomorrow: 18°C\" is styled like a heading (20px, larger than the 16px body text) above the text after it, but it isn't marked up as one. Screen reader users moving by heading skip it."
-    },
-    {
       "page": "widgets/dialog-initial-focus.html",
       "ruleId": "keyboard/escape-does-not-close",
       "selector": "#filters-dialog",
@@ -9311,9 +9432,9 @@
   "correctPatternNoise": [],
   "correctPatternPagesWithNoise": 0,
   "gaps": {
-    "scans": 905,
+    "scans": 920,
     "scansPartial": 2,
-    "pageViews": 1232,
+    "pageViews": 1252,
     "pageViewsWithGap": 2,
     "pageViewsPartial": 2,
     "partialByReason": {
@@ -9349,10 +9470,10 @@
   },
   "repo": {
     "repos": 10,
-    "files": 160,
+    "files": 162,
     "stories": 8,
-    "expectedIssues": 97,
-    "matchedIssues": 97,
+    "expectedIssues": 98,
+    "matchedIssues": 98,
     "recall": 1,
     "violation": {
       "total": 16,
@@ -9361,11 +9482,11 @@
       "precision": 1
     },
     "findings": {
-      "total": 107,
+      "total": 108,
       "byTier": {
         "violation": 16,
         "likely": 55,
-        "needs-review": 36
+        "needs-review": 37
       }
     },
     "bySc": {
@@ -9435,8 +9556,8 @@
         "recall": 1
       },
       "3.2.2": {
-        "expected": 4,
-        "matched": 4,
+        "expected": 5,
+        "matched": 5,
         "recall": 1
       },
       "4.1.2": {
@@ -9447,8 +9568,8 @@
     },
     "byRepo": {
       "context-images-sample": {
-        "expected": 11,
-        "matched": 11,
+        "expected": 12,
+        "matched": 12,
         "recall": 1
       },
       "fix-sample": {
@@ -9504,8 +9625,8 @@
         "recall": 1
       },
       "repo": {
-        "expected": 91,
-        "matched": 91,
+        "expected": 92,
+        "matched": 92,
         "recall": 1
       },
       "static": {

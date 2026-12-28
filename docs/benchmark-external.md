@@ -19,18 +19,18 @@ All four are vendored in `fixtures/external/` with their licenses, and scanned o
 
 ### Latest run
 
-Deterministic engines, no AI provider (the default), 2026-12-23, `main` at `5470bbe` (the External benchmark workflow's `bench-results-external` artifact, committed in `bench-results/external/latest.md`):
+Deterministic engines, no AI provider (the default), 2026-12-28, `main` at `9281718` (the External benchmark workflow's `bench-results-external` artifact, committed in `bench-results/external/latest.md`). That is the last commit that changed an engine. The one commit after it, `e3a8f1f`, added seeded fixture pages and rule docs only, which this suite doesn't read, so these rows are also the result for `e3a8f1f`:
 
 | Source              | Pages (passing) | Recall (any tier)   | Precision of `violation`      | Noise on passing pages         |
 | ------------------- | --------------- | ------------------- | ----------------------------- | ------------------------------ |
-| W3C ACT Rules       | 605 (333)       | 90.1% (245/272)     | 100% (193/193)                | 11 of 333 pages (12 findings)  |
+| W3C ACT Rules       | 605 (333)       | 90.4% (246/272)     | 100% (193/193)                | 11 of 333 pages (12 findings)  |
 | GDS tool audit      | 78 (0)          | 92.6% (75/81)       | 100% (34/34)                  | n/a (no passing pages)         |
-| GOV.UK patterns     | 19 (7)          | 100% (19/19)        | n/a (no `violation` findings) | 1 of 7 pages (1 finding)       |
-| W3C BAD             | 8 (4)           | 86.3% (63/73)       | 100% (194/194)                | 0 of 4 pages                   |
-| **All external**    | 710 (344)       | **90.3% (402/445)** | **100% (421/421)**            | 12 of 344 pages (13 findings)  |
+| GOV.UK patterns     | 19 (7)          | 100% (19/19)        | n/a (no `violation` findings) | 0 of 7 pages                   |
+| W3C BAD             | 8 (4)           | 86.3% (63/73)       | 100% (176/176)                | 0 of 4 pages                   |
+| **All external**    | 710 (344)       | **90.6% (403/445)** | **100% (403/403)**            | 11 of 344 pages (12 findings)  |
 | axe-core layer only | 710 (344)       | 51.2% (228/445)     | 100% (409/409)                | 12 of 344 pages (137 findings) |
 
-The axe-core-only row is a labelled run of the same workflow on the same commit and the same four sources (`engines=static`, `label=axe-only`; artifact `bench-results-external-axe-only`, committed in `bench-results/external/axe-only.md`), so every row covers the same pages. By source, the axe-core layer alone finds 65.8% (179/272) of the ACT issues, 35.8% (29/81) of GDS, 27.4% (20/73) of BAD and none of the 19 GOV.UK patterns issues: it checks that an `autocomplete` token is valid, not that it is there or names the right purpose.
+The axe-core-only row is a labelled run of the same workflow on `e3a8f1f` and the same four sources (`engines=static`, `label=axe-only`; artifact `bench-results-external-axe-only`, committed in `bench-results/external/axe-only.md`), so every row covers the same pages. By source, the axe-core layer alone finds 65.8% (179/272) of the ACT issues, 35.8% (29/81) of GDS, 27.4% (20/73) of BAD and none of the 19 GOV.UK patterns issues: it checks that an `autocomplete` token is valid, not that it is there or names the right purpose.
 
 ### Run of 7 December 2026
 
@@ -172,7 +172,7 @@ The unmatched `likely` findings of the refresh of 21 December 2026 (#359) were c
 
 Two other `at/autocomplete-missing` pages were left as they are. On `tests/forms-errors-identified-by-colour-only`, "Date of expiry" is a passport's, not a card's: `cc-exp` is the wrong purpose and no WCAG input purpose fits. On `tests/forms-errors-identified-with-a-poor-colour-contrast`, the fields ask for the claimant's details, and the person filling in the form may not be the claimant, so 1.3.5 may not apply.
 
-After the batch 18 refresh (#440), the last three unmatched GDS findings were checked again (#400). On `tests/images-image-with-partial-text-alternative`, `sale.jpg` is 436 px wide with no width rule, so at 320 CSS px the page scrolls sideways. It is a sale banner of text, not a map or diagram: the 1.4.10 Understanding doc names "images required for understanding (such as maps and diagrams)" as content that needs two-dimensional layout, and says graphics can "stay within the bounds of the viewport even as other content zooms to 400%" (technique C37). Scaled to fit, every word of the banner stays readable at 400% zoom, so the `visual/reflow-two-dimensional` question is recorded as `unlisted` 1.4.10. The two claimant fields stay as above: 1.3.5 is "specifically scoped to inputs collecting information about the user", and nothing on the page says the claimant is the person filling in the form. They are left for an engine fix, not recorded.
+After the batch 18 refresh (#440), the last three unmatched GDS findings were checked again (#400). On `tests/images-image-with-partial-text-alternative`, `sale.jpg` is 436 px wide with no width rule, so at 320 CSS px the page scrolls sideways. It is a sale banner of text, not a map or diagram: the 1.4.10 Understanding doc names "images required for understanding (such as maps and diagrams)" as content that needs two-dimensional layout, and says graphics can "stay within the bounds of the viewport even as other content zooms to 400%" (technique C37). Scaled to fit, every word of the banner stays readable at 400% zoom, so the `visual/reflow-two-dimensional` question is recorded as `unlisted` 1.4.10. The two claimant fields stay as above: 1.3.5 is "specifically scoped to inputs collecting information about the user", and nothing on the page says the claimant is the person filling in the form. They are left for an engine fix, not recorded. That fix is #443: "claimant" is now one of the words for someone other than the user, so the latest run asks nothing on those two fields and GDS has no unmatched findings left.
 
 The ACT examples have the same problem: an example tests one rule, so a passed example can have a real barrier on the same criterion that another rule catches. These are recorded in `fixtures/external/act-rules/scoring.json` (#189, proposed in #277), in the same shape. Every ACT rule we score maps to one or two criteria, so an unlisted barrier usually leaves the example nothing to measure. Then the example is listed under "excluded" with the check note instead of being scored. After the CI run of 20 December 2026, three passed examples are recorded:
 
@@ -240,7 +240,7 @@ Scanners check that an `autocomplete` token is valid; WCAG 1.3.5 Identify Input 
 - **Matching:** each expected issue names its field (`#dob-day`), unlike the other sources, so a finding must be on that field. Pages are scored on 1.3.5 only, because the guidance makes no other claim; findings on other criteria are outside scope.
 - **Split recall:** the report's recall by kind for 1.3.5 shows missing and wrong tokens apart.
 
-GOV.UK's address example gives the county field no token, so a 1.3.5 finding there counts against us. Where the tokens come from and exactly what was changed is in [`fixtures/external/govuk-patterns/SOURCE.md`](../fixtures/external/govuk-patterns/SOURCE.md).
+GOV.UK's address example gives the county field no token, so a 1.3.5 finding there counts against us. Since #443 a bare "County" label points to no purpose (`address-level1` is the top-level area, which in the UK is the post town), so the latest run has no finding there. Where the tokens come from and exactly what was changed is in [`fixtures/external/govuk-patterns/SOURCE.md`](../fixtures/external/govuk-patterns/SOURCE.md).
 
 ## 4.1.2 by name, role, state and value
 
