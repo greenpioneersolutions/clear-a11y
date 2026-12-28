@@ -70,7 +70,7 @@ curl -s -X POST http://127.0.0.1:3000/scans \
 }
 ```
 
-The body is `{ targets: string[], config?: object, label?: string }`. `config` is the same shape as `clear-a11y.config.json` (see the CLI docs) and is validated by core's `ConfigSchema`; unknown keys are refused. The server also refuses settings that would make it touch things beyond the target: `auth.storageState` (a server file), `output.dir`, `crawl.sameOrigin: false`, `ai.baseUrl`, `ai.recordingsDir`, `ai.cli` and `ai.cliCommand` (the `cli` provider, which runs a local AI command-line tool, can't be chosen over the API), and limits the number of targets, `crawl.maxPages`, `timeoutMs` and viewports. App scans use a different body: see [Native app scans](#native-app-scans).
+The body is `{ targets: string[], config?: object, label?: string }`. `config` is the same shape as `clear-a11y.config.json` (see the CLI docs) and is validated by core's `ConfigSchema`; unknown keys are refused. The server also refuses settings that would make it touch things beyond the target: `auth.storageState` (a server file), `flows.files` and `flows.secretsFile` (server files; recorded flows aren't run yet, and when they are, they come inline and never use a secrets file on the server, per [ADR 0036](../../docs/adr/0036-flow-credentials.md)), `output.dir`, `crawl.sameOrigin: false`, `ai.baseUrl`, `ai.recordingsDir`, `ai.cli` and `ai.cliCommand` (the `cli` provider, which runs a local AI command-line tool, can't be chosen over the API), and limits the number of targets, `crawl.maxPages`, `timeoutMs` and viewports. App scans use a different body: see [Native app scans](#native-app-scans).
 
 ### Poll, then fetch
 
@@ -120,7 +120,7 @@ The body is `{ kind: "app", appId: string, platform?: "android" | "ios", screens
 
 The job lists its target as `app://<appId>`, and progress counts screens. Findings and reports come from the same endpoints as for web scans.
 
-On top of the refusals for every scan request (`auth.storageState`, `output.dir`, `analytics.endpoint`, AI keys and URLs), an app scan request refuses:
+On top of the refusals for every scan request (`auth.storageState`, `flows.files`, `flows.secretsFile`, `output.dir`, `analytics.endpoint`, AI keys and URLs), an app scan request refuses:
 
 | Field                                                                    | Why                                                                        |
 | ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |

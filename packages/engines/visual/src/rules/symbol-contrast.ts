@@ -8,7 +8,7 @@ export const symbolContrastRule: RuleMeta = {
   tier: 'likely',
   title: 'Low contrast symbol used as an icon',
   description:
-    'An element shows only symbols, such as an arrow link (→), a check mark (✓) or a close cross (×), and the real pixels of the symbol reach less than 3:1 against what is behind it. WCAG counts characters used as symbols as non-text content, so the 3:1 bar of SC 1.4.11 applies. People with low vision may not see the symbol or what it means.',
+    'An element shows only symbols, such as an arrow link (→), a check mark (✓), a close cross (×) or a close button that shows the letter "X" while its name says "Close", and the real pixels of the symbol reach less than 3:1 against what is behind it. WCAG counts characters used as symbols as non-text content, so the 3:1 bar of SC 1.4.11 applies. People with low vision may not see the symbol or what it means.',
   fix: 'Give the symbol a color with at least 3:1 contrast against its background (4.5:1 if you want it to read like text), or add visible text next to it.',
 };
 
@@ -31,6 +31,27 @@ export function isSymbolOnlyText(text: string): boolean {
   return !/[\p{L}\p{N}\p{Emoji_Presentation}️]/u.test(t);
 }
 
+/** Longest accessible name read for `isIconLetter`: names longer than this are cut. */
+const MAX_NAME_LENGTH = 200;
+
+/**
+ * Pure: true when `text`, all a control shows, is one letter used as an icon: a single character
+ * of a letter category (not a digit), in a control whose author-given name (`aria-label` or
+ * `aria-labelledby`) is not empty and doesn't hold that letter as a word. The close button that
+ * shows "X" and is named "Close" is the common case. Its "X" says nothing in human language, so
+ * the text contrast rule (ACT afw4f7, 1.4.3) doesn't apply and 1.4.11's 3:1 does (afw4f7 Passed
+ * Example 7). axe-core's own name checks also count one non-digit character as not readable text.
+ * A digit ("2" named "Page 2") and a letter the name repeats ("A" named "Option A") stay text. The
+ * same test runs in the page probe (`installVisualProbe`), which can't import it.
+ */
+export function isIconLetter(text: string, authorName: string): boolean {
+  const t = text.trim();
+  if (!t || t.length > 2 || [...t].length !== 1 || !/\p{L}/u.test(t)) return false;
+  const name = authorName.slice(0, MAX_NAME_LENGTH).trim().toLocaleLowerCase();
+  if (!name) return false;
+  return !name.split(/[^\p{L}\p{N}]+/u).includes(t.toLocaleLowerCase());
+}
+
 /**
  * Pure: true when the symbols include a graphic character (an arrow, check mark, cross, star)
  * rather than only punctuation and separators such as `|`, `·` or `…`, which are mostly
@@ -48,6 +69,8 @@ export interface SymbolContrastInput {
    * carries the meaning on its own (an arrow link, a check mark that is a column's only heading).
    */
   alone: boolean;
+  /** The content is one letter used as an icon (`isIconLetter`), such as a close button's "X". */
+  iconLetter?: boolean;
 }
 
 /**
@@ -55,8 +78,9 @@ export interface SymbolContrastInput {
  * against the real pixels behind it. Under 3:1 for most of the symbol, a symbol that carries the
  * meaning on its own is `likely` (SC 1.4.11 exempts symbols that are not needed to understand the
  * content, which pixels can't judge); one beside other visible content, or failing only on part
- * of a busy background, is `needs-review`. Punctuation-only content is not reported. Undefined
- * when the symbol reaches 3:1 or too few glyph pixels were measured.
+ * of a busy background, is `needs-review`. Punctuation-only content is not reported; a letter used
+ * as an icon (`iconLetter`) is reported like a graphic symbol. Undefined when the symbol reaches
+ * 3:1 or too few glyph pixels were measured.
  */
 export function detectSymbolContrast(
   contrast: GlyphContrast | undefined,
@@ -64,7 +88,7 @@ export function detectSymbolContrast(
 ): Tier | undefined {
   if (!contrast || contrast.samples < 20) return undefined;
   if (contrast.p10 >= SYMBOL_THRESHOLD) return undefined;
-  if (!hasGraphicSymbol(input.text)) return undefined;
+  if (!input.iconLetter && !hasGraphicSymbol(input.text)) return undefined;
   return contrast.median < SYMBOL_THRESHOLD && input.alone ? 'likely' : 'needs-review';
 }
 

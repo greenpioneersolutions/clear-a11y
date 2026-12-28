@@ -91,24 +91,25 @@ When a limit is reached, the remaining candidates are logged as not explored.
 
 ## Rules
 
-| Rule                                                                                      | WCAG         | Tier                      |
-| ----------------------------------------------------------------------------------------- | ------------ | ------------------------- |
-| [`states/error-not-associated`](../../../docs/rules/states/error-not-associated.md)       | 3.3.1, 1.3.1 | `violation` / `likely`    |
-| [`states/error-not-in-text`](../../../docs/rules/states/error-not-in-text.md)             | 3.3.1, 1.4.1 | `likely`                  |
-| [`states/error-color-only`](../../../docs/rules/states/error-color-only.md)               | 1.4.1, 3.3.1 | `likely`                  |
-| [`states/error-names-no-field`](../../../docs/rules/states/error-names-no-field.md)       | 3.3.1        | `needs-review`            |
-| [`states/error-message-hidden`](../../../docs/rules/states/error-message-hidden.md)       | 3.3.1        | `likely`                  |
-| [`states/valid-color-only`](../../../docs/rules/states/valid-color-only.md)               | 1.4.1        | `needs-review`            |
-| [`states/selected-color-only`](../../../docs/rules/states/selected-color-only.md)         | 1.4.1        | `likely` / `needs-review` |
-| [`states/required-color-only`](../../../docs/rules/states/required-color-only.md)         | 1.4.1        | `likely`                  |
-| [`states/color-coded-content`](../../../docs/rules/states/color-coded-content.md)         | 1.4.1, 1.3.3 | `needs-review`            |
-| [`states/chart-color-only`](../../../docs/rules/states/chart-color-only.md)               | 1.4.1        | `likely` / `needs-review` |
-| [`states/expanded-state-mismatch`](../../../docs/rules/states/expanded-state-mismatch.md) | 4.1.2        | `violation` / `likely`    |
-| [`states/context-change-on-input`](../../../docs/rules/states/context-change-on-input.md) | 3.2.2        | `likely` / `needs-review` |
-| [`states/vanishing-label`](../../../docs/rules/states/vanishing-label.md)                 | 3.3.2        | `likely`                  |
-| [`states/format-cue-missing`](../../../docs/rules/states/format-cue-missing.md)           | 3.3.2        | `likely` / `needs-review` |
-| [`states/alt-not-updated`](../../../docs/rules/states/alt-not-updated.md)                 | 1.1.1        | `needs-review`            |
-| [`states/focus-lost-after-change`](../../../docs/rules/states/focus-lost-after-change.md) | 2.4.3        | `likely` / `needs-review` |
+| Rule                                                                                        | WCAG         | Tier                      |
+| ------------------------------------------------------------------------------------------- | ------------ | ------------------------- |
+| [`states/error-not-associated`](../../../docs/rules/states/error-not-associated.md)         | 3.3.1, 1.3.1 | `violation` / `likely`    |
+| [`states/error-not-in-text`](../../../docs/rules/states/error-not-in-text.md)               | 3.3.1, 1.4.1 | `likely`                  |
+| [`states/error-color-only`](../../../docs/rules/states/error-color-only.md)                 | 1.4.1, 3.3.1 | `likely`                  |
+| [`states/error-names-no-field`](../../../docs/rules/states/error-names-no-field.md)         | 3.3.1        | `needs-review`            |
+| [`states/error-message-hidden`](../../../docs/rules/states/error-message-hidden.md)         | 3.3.1        | `likely`                  |
+| [`states/error-suggestion-missing`](../../../docs/rules/states/error-suggestion-missing.md) | 3.3.3        | `needs-review`            |
+| [`states/valid-color-only`](../../../docs/rules/states/valid-color-only.md)                 | 1.4.1        | `needs-review`            |
+| [`states/selected-color-only`](../../../docs/rules/states/selected-color-only.md)           | 1.4.1        | `likely` / `needs-review` |
+| [`states/required-color-only`](../../../docs/rules/states/required-color-only.md)           | 1.4.1        | `likely`                  |
+| [`states/color-coded-content`](../../../docs/rules/states/color-coded-content.md)           | 1.4.1, 1.3.3 | `needs-review`            |
+| [`states/chart-color-only`](../../../docs/rules/states/chart-color-only.md)                 | 1.4.1        | `likely` / `needs-review` |
+| [`states/expanded-state-mismatch`](../../../docs/rules/states/expanded-state-mismatch.md)   | 4.1.2        | `violation` / `likely`    |
+| [`states/context-change-on-input`](../../../docs/rules/states/context-change-on-input.md)   | 3.2.2        | `likely` / `needs-review` |
+| [`states/vanishing-label`](../../../docs/rules/states/vanishing-label.md)                   | 3.3.2        | `likely`                  |
+| [`states/format-cue-missing`](../../../docs/rules/states/format-cue-missing.md)             | 3.3.2        | `likely` / `needs-review` |
+| [`states/alt-not-updated`](../../../docs/rules/states/alt-not-updated.md)                   | 1.1.1        | `needs-review`            |
+| [`states/focus-lost-after-change`](../../../docs/rules/states/focus-lost-after-change.md)   | 2.4.3        | `likely` / `needs-review` |
 
 The engine reports these from the default state only; in replayed states it returns nothing (the states were explored from the default page).
 
@@ -120,6 +121,8 @@ Two 3.3.2 checks (#201) work from what the engine does to forms:
 `states/error-names-no-field` (3.3.1) reads the error message of a form with two or more questions, in two places: after the engine submits the form empty or with invalid values (the same form submits as the other error rules, with the same safety skips), and on the page as loaded, for a form the server sent back with an alert or error box in it or just before it. When the message reads as an error, names none of the fields by their label or legend words, links to none of them, and nothing else marks a field (no `aria-invalid`, no message next to a field or linked to it, no icon, no change of look, no error class), a person is asked whether the page says which field is wrong. Fields marked only by colour are left to `states/error-color-only` and `states/error-not-in-text`, and messages next to a field to `states/error-not-associated`, so a form is reported by one of them, not several.
 
 On the page as loaded, the same rule also asks about a message that names a label two or more fields share with no legend word to tell them apart ("Please fill in Name" with a Name field under Shipping and another under Billing), and a message that points at a field but states no cause: no number and no word for a rule, format, limit or action ("Invalid value for age."). Forms with a single field count for these two checks. They don't read after-submit messages yet.
+
+`states/error-suggestion-missing` (3.3.3, #459) reads the error message of fields whose code states what they accept (a `pattern`, `min`/`max`, `minlength`, `step`, an email, URL, number or date type, or a free-text date), after the engine submits the form with a value the field must reject, and on the page as loaded (a message the field's `aria-errormessage` points at, an error-marked message its `aria-describedby` points at, or an error box in its own area). When the message only says something is wrong ("Invalid date", "is not valid") and neither it nor the label or hint names a format, example, range, length or allowed characters, a person is asked whether the message tells people how to fix it. Empty fields, passwords and one-time codes are left alone. The wording is read by pure functions in `rules/error-suggestion-missing.ts`.
 
 `states/error-message-hidden` (3.3.1) reads the page as loaded for a visible error message inside `aria-hidden="true"`, in a form or just before one: marked as an error box, reading as an error, with nothing pointing at it (`aria-describedby`, `aria-errormessage`, `aria-labelledby`, `aria-details`) and its text exposed nowhere else on the page. It is `likely`. A message hidden with `display: none` is not checked, on purpose: forms keep hidden message templates.
 

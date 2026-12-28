@@ -133,6 +133,25 @@ describe('visual/link-color-only', () => {
       });
     });
 
+    it('is a violation under 3:1 even when hover and focus add an underline (F73)', () => {
+      // The cue must show at rest: people have to find the link before they can hover or focus it.
+      expect(
+        detectLinkColorOnly({ inSentence: true, cues: [[]], ratio: 2.6, hover: true, focus: true }),
+      ).toEqual({ pass: false, tier: 'violation', kind: 'low-contrast' });
+    });
+
+    it('asks a person when a 3:1 link is underlined on hover but focus adds no cue (G183)', () => {
+      expect(
+        detectLinkColorOnly({
+          inSentence: true,
+          cues: [[]],
+          ratio: 3.3,
+          hover: true,
+          focus: false,
+        }),
+      ).toEqual({ pass: false, tier: 'needs-review', kind: 'no-state-cue' });
+    });
+
     it('asks a person when the link is on a line of its own', () => {
       expect(detectLinkColorOnly({ inSentence: false, cues: [[]], ratio: 2.6 })).toEqual({
         pass: false,

@@ -8,7 +8,7 @@ export const linkColorOnlyRule: RuleMeta = {
   tier: 'violation',
   title: 'Link differs from the text around it only by color',
   description:
-    'A link inside text has no underline, border, weight, style or icon to set it apart, so only its color shows it is a link. When that color is under 3:1 against the text around it (WCAG failure F73), people who cannot tell the colors apart cannot find the link. A link at 3:1 or more still needs a cue other than color on hover and on focus (technique G183).',
+    'A link inside text has no underline, border, weight, style or icon to set it apart, so only its color shows it is a link. When that color is under 3:1 against the text around it (WCAG failure F73), people who cannot tell the colors apart cannot find the link, even if an underline appears when the link is hovered or focused: they have to find it first. A link at 3:1 or more still needs a cue other than color on hover and on focus (technique G183).',
   fix: 'Keep the underline on links in text (the browser default), or give them another cue that is not color: a bottom border, bold weight or an icon. If you remove the underline, make the link color at least 3:1 against the text and add an underline on hover and on focus.',
 };
 
@@ -189,7 +189,9 @@ export type LinkColorOnlyVerdict =
  *   cue (weight step, font, size, case, shadow, background), or a strong cue against only some
  *   references, is not reported and not recorded as a pass.
  * - No cue and under 3:1 against the text: `violation` when the link sits inside a sentence
- *   (F73, measured), `needs-review` when it is on a line of its own or next to a word or two.
+ *   (F73, measured), `needs-review` when it is on a line of its own or next to a word or two. A
+ *   cue that shows only on hover or focus doesn't change this (G183 accepts state-only cues only
+ *   from 3:1), so the states are not measured for these links.
  * - No cue and the same color as the text: `needs-review` (nothing marks it as a link; whether that
  *   fails 1.4.1 or another criterion is a person's call).
  * - No cue and 3:1 or more: G183 also needs a cue other than color on hover and focus. Both

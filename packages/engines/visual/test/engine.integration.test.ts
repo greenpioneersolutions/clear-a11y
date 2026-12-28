@@ -741,10 +741,26 @@ describe('engine-visual (integration)', () => {
         expect(f.evidence.data?.['median']).toBeLessThan(2);
       });
 
+      it('reports a faint close letter used as an icon (1.4.11, ACT afw4f7)', async () => {
+        const f = expectFinding(await scan('visual/symbol-contrast.html'), {
+          ruleId: 'visual/symbol-contrast',
+          selector: '#close-notice',
+        });
+        expect(f.tier).toBe('likely');
+        expect(f.evidence.data).toMatchObject({ iconLetter: true, alone: true, threshold: 3 });
+        expect(f.evidence.data?.['median']).toBeLessThan(3);
+      });
+
       it('records passes for symbols on a solid background, settling axe questions', async () => {
         const passes = await passesOn('visual/symbol-contrast-ok.html');
         const bySelector = Object.fromEntries(passes.map((p) => [p.selector, p]));
-        for (const selector of ['#next-offers', '#in-stock-mark', '#rating-stars']) {
+        // #close-promo: a close button's "X" named "Close", 3.66:1 (ACT afw4f7 Passed Example 7).
+        for (const selector of [
+          '#next-offers',
+          '#in-stock-mark',
+          '#rating-stars',
+          '#close-promo',
+        ]) {
           expect(bySelector[selector]).toMatchObject({
             ruleId: 'visual/symbol-contrast',
             wcag: ['1.4.3', '1.4.11'],
@@ -1247,6 +1263,8 @@ describe('engine-visual (integration)', () => {
         '#same-style': ['needs-review', 'same-style'],
         '#no-hover-cue': ['needs-review', 'no-state-cue'],
         '#after-label': ['violation', 'low-contrast'],
+        // F73: an underline that shows only on hover and focus doesn't help under 3:1.
+        '#hover-only-underline': ['violation', 'low-contrast'],
       });
       const g183 = findings.find((f) => f.target.selector === '#no-hover-cue');
       expect(g183?.evidence.data).toMatchObject({ hoverCue: false, focusCue: true });

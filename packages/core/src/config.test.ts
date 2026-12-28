@@ -1,4 +1,4 @@
-import { resolveConfig } from './config.js';
+import { flowOriginProblem, resolveConfig } from './config.js';
 import { layerOf } from './rule.js';
 
 describe('config', () => {
@@ -126,5 +126,41 @@ describe('fix section', () => {
     expect(() => resolveConfig({ fix: { github: { repo: 'not a repo' } } })).toThrow();
     expect(() => resolveConfig({ fix: { github: { apiUrl: 'http://api.github.com' } } })).toThrow();
     expect(() => resolveConfig({ fix: { github: { tokenEnv: 'ghp_abc-123' } } })).toThrow();
+  });
+});
+
+describe('flows section', () => {
+  it('lists no flows by default and reads secrets from .clear-a11y/secrets.json', () => {
+    expect(resolveConfig().flows).toEqual({
+      files: [],
+      allowOrigins: [],
+      secretsFile: '.clear-a11y/secrets.json',
+    });
+  });
+
+  it('accepts http and https origins in allowOrigins', () => {
+    const c = resolveConfig({
+      flows: { allowOrigins: ['https://login.example.com', 'http://localhost:8080/'] },
+    });
+    expect(c.flows.allowOrigins).toHaveLength(2);
+  });
+
+  it('refuses anything but a plain http or https origin in allowOrigins', () => {
+    for (const origin of [
+      'https://*.example.com',
+      'https://login.example.com/path',
+      'https://login.example.com/?q=1',
+      'https://login.example.com/#x',
+      'https://user:pw@login.example.com',
+      'javascript:alert(1)',
+      'data:text/html,x',
+      'file:///etc',
+      'login.example.com',
+      '',
+      `https://${'a'.repeat(2050)}.test`,
+    ]) {
+      expect(flowOriginProblem(origin), origin).toBeDefined();
+      expect(() => resolveConfig({ flows: { allowOrigins: [origin] } }), origin).toThrow();
+    }
   });
 });

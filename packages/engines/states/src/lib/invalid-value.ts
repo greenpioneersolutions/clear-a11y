@@ -9,6 +9,8 @@ export interface FieldInfo {
   min?: string;
   max?: string;
   pattern?: string;
+  /** The step attribute, as written (states/error-suggestion-missing). */
+  step?: string;
 }
 
 const TEXT_TYPES = new Set(['text', 'search', 'tel', 'password', 'email', 'url', '']);
