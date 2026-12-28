@@ -10,9 +10,9 @@
       :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
       .step { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 16px 0; }
       .step p { flex: 1 1 200px; margin: 0; }
-      .icon-button { width: 48px; height: 48px; padding: 0; border: 2px solid #1a7f37; background: #fff; border-radius: 4px; }
-      .round { border-radius: 50%; border-color: #1a5fb4; background: #1a5fb4; }
-      .icon-button svg { display: block; margin: auto; }
+      .icon-button { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 16px; font: inherit; color: #1a1a1a; border: 2px solid #1a7f37; background: #fff; border-radius: 4px; }
+      .round { border-radius: 999px; border-color: #1a5fb4; background: #1a5fb4; color: #fff; }
+      .icon-button svg { flex: none; }
     </style>
   </head>
   <body>
@@ -27,18 +27,20 @@
       <p>Your slot: Thursday morning, between 8 and 10.</p>
       <div class="step">
         <p id="arrow-instruction">Use the green arrow on the right to continue.</p>
-        <button type="button" class="icon-button" aria-label="Next step">
+        <button type="button" class="icon-button">
           <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M4 11h12.2l-5.6-5.6L12 4l8 8-8 8-1.4-1.4 5.6-5.6H4z" fill="#1a7f37" />
           </svg>
+          Next step
         </button>
       </div>
       <div class="step">
         <p id="round-instruction">To save a copy, press the round button.</p>
-        <button type="button" class="icon-button round" aria-label="Download booking">
+        <button type="button" class="icon-button round">
           <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M11 4h2v9.2l3.6-3.6L18 11l-6 6-6-6 1.4-1.4 3.6 3.6zM5 18h14v2H5z" fill="#fff" />
           </svg>
+          Download booking
         </button>
       </div>
       <p id="beep-instruction">When you hear the beep, your slot is held for you while you pay.</p>

@@ -597,7 +597,8 @@ export function namedInText(ref: SensoryReference, page: SensoryPage): boolean {
   for (const raw of page.names) {
     const name = normalizeWords(raw.slice(0, 200));
     if (name.length < 3 || name.length > 80) continue;
-    if (name === cue) continue;
+    // A control named "Right" names no place; a frame titled "star" does name the star.
+    if (name === cue && ref.kind === 'location') continue;
     // A generic word counts only as the referenced noun itself ("the menu" with a "Menu" heading).
     if (GENERIC_NAMES.has(name) && name !== ref.noun) continue;
     if (said.includes(` ${name} `)) return true;

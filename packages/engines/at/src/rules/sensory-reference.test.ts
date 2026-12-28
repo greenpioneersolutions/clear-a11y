@@ -276,6 +276,14 @@ describe('at/sensory-reference', () => {
           landmarks: {},
         }),
       ).toBe(true);
+      // ACT 9bd38c passed example 10: the frame is titled "star", and the sentence also names the
+      // "Examples" heading.
+      expect(
+        detectSensoryReferences(
+          'More examples can be found when you look underneath the star or you can search for the "Examples" heading',
+          { names: ['star'], landmarks: {} },
+        ),
+      ).toEqual([]);
     });
 
     it('drops a reference to a landmark there is only one of', () => {
