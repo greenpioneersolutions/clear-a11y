@@ -220,7 +220,7 @@ The "Known limitation, web walks that end early" consequence says a walk that en
 
 ## Amendment 4 (2026-12-28): a Tab loop inside one open modal dialog, and a walk that goes on past a loop, are not walk gaps
 
-- Status: Proposed
+- Status: Accepted (2026-12-28, accepted by the maintainer)
 
 ### Context
 
