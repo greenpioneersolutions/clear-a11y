@@ -225,6 +225,35 @@ describe('walkGap', () => {
         walkGap(walk, { tabbable: othersUnvisited, dialogOverlay: false, modalOf: null }),
       ).toBe('incomplete');
     });
+
+    // overlay-beside-trigger-ok.html in its disclosure state (#196): Tab loops in the photo panel
+    // the state opened, and Escape closed it. The page behind is walked in the default state.
+    it('gives no gap when the loop sat in content the state opened and Escape closed it', () => {
+      const facts = { tabbable: othersUnvisited, dialogOverlay: false, heldByOpenedContent: true };
+      expect(walkGap(walk, facts)).toBeNull();
+    });
+
+    it('gives incomplete when the loop was not held by opened content', () => {
+      const facts = { tabbable: othersUnvisited, dialogOverlay: false, heldByOpenedContent: false };
+      expect(walkGap(walk, facts)).toBe('incomplete');
+    });
+
+    it('still gives incomplete for held content when the sequence has no cycle', () => {
+      const w = { end: 'cycle' as const, stops: stopsOf(['a']), sequence: ['a', 'b'] };
+      const facts = { tabbable: othersUnvisited, dialogOverlay: false, heldByOpenedContent: true };
+      expect(walkGap(w, facts)).toBe('incomplete');
+    });
+  });
+
+  it('ignores held opened content once the walk went on past a loop', () => {
+    const resumed = {
+      end: 'wrapped' as const,
+      stops: stopsOf(['a', 'b', 'c']),
+      sequence: ['a', 'b', 'a', 'c', null],
+      resumed: { at: 2, sequenceAt: 3, target: 'c' },
+    };
+    const facts = { tabbable: listed(['a', 'b', 'c', 'd']), dialogOverlay: false };
+    expect(walkGap(resumed, { ...facts, heldByOpenedContent: true })).toBe('incomplete');
   });
 });
 

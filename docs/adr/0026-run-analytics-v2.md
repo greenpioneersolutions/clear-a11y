@@ -183,3 +183,37 @@ Amendment 1 made `too-little-text` not a gap, so a page view with too little tex
 - Keep the run `full` but leave the short page views out of `coverage.pages`. No schema change, but a `full` run still fixes every missing finding, so it doesn't fix the bug.
 - Make the run `partial` but keep every other page view's hash. No schema change, and runs with page hashes still fix findings on the other pages, but runs without page hashes (the default) fix nothing, and short pages again cost the run its `full` scope.
 - A schema version 3. Cleaner for old servers to detect, but every client would then need a new server even for runs without short pages; an optional key omitted when empty keeps those working, as ADR 0031 did for its sources.
+
+## Amendment 3 (2026-12-27): a Tab loop inside content a state opened, which Escape closes, is not a walk gap
+
+- Status: Proposed
+
+### Context
+
+The "Known limitation, web walks that end early" consequence says a walk that ends in a cycle is `incomplete` unless the cycle was the whole Tab order, or the state is a dialog (`modal`, `dialog`, `alertdialog`) with an overlay and every stop of the cycle is inside it; "Menus and popovers get no such exemption". Since then, engine-keyboard also treats a cycle inside one open modal dialog (`aria-modal="true"` or `showModal()`) as no gap in any state, and walks on past a loop when it can (#438), so most loops no longer leave a gap. The two seeded partial scans left after #438 (benchmark refresh #440) are neither: `keyboard/overlay-beside-trigger-ok.html` in `disclosure:open#photo-viewer` and `keyboard/overlay-focus-not-contained-ok.html` in `disclosure:open#promo`. In both, the state explorer opened a photo panel with no dialog role, as a disclosure. The panel keeps Tab inside itself, as a dialog does, and Escape closes it and returns focus to its button. The trap check presses Escape when Tab first loops, so the panel is closed before the walk could go on past the loop, and the walk ends at the loop with the rest of the page unvisited. Both are correct-pattern pages, and both page views are counted as partial.
+
+### Decision
+
+- In a state whose opened content the state explorer named (`stateMeta.contentSelectors`) and that has no overlay selector (any state kind; in practice disclosures, accordions, and menus or popovers whose content opened in the page flow), a walk that ends in a cycle is not a gap when all of these hold:
+  - every stop of the cycle is inside one of the showing content roots, read when Tab first loops, before the trap check (`allInsideContent`);
+  - the trap check found no trap, and its Escape press let Tab leave the loop (`escapedAfterEscape`);
+  - after the trap check, no stop of the cycle is still showing: Escape closed the content (`anyShowing`).
+    The pure decision is `loopHeldByOpenedContent` in `packages/engines/keyboard/src/lib/opened-content.ts`, and `walkGap` reads it as `WalkGapFacts.heldByOpenedContent`. The walk then ends at the loop instead of trying to go on past it.
+- This amends the sentence "Menus and popovers get no such exemption" for this case only. A loop in a menu or popover state with an overlay, a loop that reaches outside the opened content, a loop Escape doesn't close, and a loop with the content still showing after Escape are all still `incomplete`, as before.
+
+### Consequences
+
+- Why it is safe to claim the walk is complete:
+  - The content keeps focus inside on purpose and lets the user out with Escape, which is the case the dialog exemption already covers. It just has no dialog role, so the state explorer named it a disclosure.
+  - Once Escape has closed the content, the page behind it is the page's default state. The default state is walked on its own page view, so the stops left out of this walk are checked there.
+- Claim less: every condition is read, not assumed. If the content roots can't be read, or a member is missing, the stops count as outside. If the showing check fails, the content counts as still showing. A trap that is found, or an Escape that doesn't let Tab leave, keeps the gap. A loop over part of the content is exempt only when all its stops are inside it.
+- Cost: findings on the page behind the content in this state are not reported from this page view. They are the default state's findings, and the default state reports them. A page whose content changes the page behind it while open (for example, a panel that also rewrites the page around it) would have those changes walked only up to the loop. That is the same limit the dialog exemption has.
+- Expected benchmark effect: the two seeded partial scans above go away (seeded partial scans 2 to 0), with no score change. The external suite has no such states today.
+- No schema or public API change: `WalkGapFacts.heldByOpenedContent` is optional, and `loopHeldByOpenedContent`, `allInsideContent` and `anyShowing` are internal to engine-keyboard.
+
+### Alternatives considered
+
+- Walk on past the loop after Escape: the content is closed by then, so the rest of the walk repeats the default state. It costs more presses and risks a second loop, which can't be walked past and would leave the gap anyway.
+- Replay the state and walk on from just after the content: this doubles the state's load and walk time and adds no coverage the default state doesn't already give.
+- Exempt any loop in any disclosure state: this would hide a real trap in content Escape doesn't close, or a loop that reaches the page behind the content. Rejected as claiming more than was measured.
+- Leave the two page views partial: correct-pattern pages would keep showing as partial scans, and users' runs with the same pattern would stay `partial` and lose their page hashes for a walk that did see everything the state adds.

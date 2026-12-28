@@ -169,7 +169,13 @@ import {
   type DoubleClickTargetInfo,
 } from './listeners.js';
 import { parseKeyboardOptions, type KeyboardOptions } from './options.js';
-import { openedContent, reachSteps } from './opened-content.js';
+import {
+  allInsideContent,
+  anyShowing,
+  loopHeldByOpenedContent,
+  openedContent,
+  reachSteps,
+} from './opened-content.js';
 import { closeOverlay, containSteps, findOverlay, isOpen, type OverlayInfo } from './overlay.js';
 import { probeOverlays, restoreStorage, saveStorage, type SavedStorage } from './overlay-probe.js';
 import { describeChange } from './page-change.js';
@@ -338,6 +344,11 @@ export interface WalkGapFacts {
    * `aria-modal="true"`), or null when it is in none. Null or absent when not read.
    */
   modalOf?: ReadonlyMap<string, number | null> | null;
+  /**
+   * In a state a control opened, the walk's loop sat in the content the state opened, and the
+   * trap check's Escape press closed it (`loopHeldByOpenedContent`, #196).
+   */
+  heldByOpenedContent?: boolean;
 }
 
 /**
@@ -380,8 +391,10 @@ function visitedEveryTabbable(
  * - `cycle`: no gap when the walk visited every tabbable element (`visitedEveryTabbable`), or
  *   when a dialog keeps focus inside on purpose and every stop of the cycle is in the dialog: the
  *   dialog of a dialog state, or one open modal dialog (`aria-modal="true"`, `showModal()`) in
- *   any state, such as a dialog open when the page loads (#196). Otherwise `incomplete`,
- *   including when the tabbable list could not be read (claim less).
+ *   any state, such as a dialog open when the page loads (#196). Also no gap, in a state a
+ *   control opened, when the loop sits in the content the state opened and Escape closed it
+ *   (`heldByOpenedContent`): the page behind it is walked in the default state. Otherwise
+ *   `incomplete`, including when the tabbable list could not be read (claim less).
  * - The walk went on past a Tab loop (`resumed`, #196): a read limit in the second part is `cap`;
  *   otherwise no gap only when the two parts together visited every tabbable element (the walk
  *   wrapped out of the page after the loop, and nothing was left between the loop's members),
@@ -413,6 +426,7 @@ export function walkGap(
           if (inside) return null;
         }
         if (facts.modalOf && cycleInOneModal(cycle.members, facts.modalOf)) return null;
+        if (facts.heldByOpenedContent) return null;
       }
       return 'incomplete';
     }
@@ -527,20 +541,43 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   // A modal dialog open when the page loads keeps Tab inside it on purpose (#196): which open
   // modal dialog, if any, holds each member of the first loop. Read before the trap check, whose
   // Escape press may close the dialog.
-  const loop: { modalOf: ReadonlyMap<string, number | null> | null } = { modalOf: null };
+  const loop: { modalOf: ReadonlyMap<string, number | null> | null; heldByContent: boolean } = {
+    modalOf: null,
+    heldByContent: false,
+  };
+  const stateContent = meta?.contentSelectors ?? [];
   const walk = await walkFocus(page, {
     maxStops: options.maxStops,
     overlaySelector,
     afterCycle: async (sofar) => {
       const members = detectCycle(sofar.sequence)?.members ?? [];
       loop.modalOf = members.length && !dialogOverlay ? await readModalOf(ctx.page, members) : null;
-      trap.found = await checkTrap(ctx, sofar, null, out).catch((err: unknown) => {
+      // In a state a control opened (#196): is the loop inside the content it opened? Read before
+      // the trap check, whose Escape press may close that content.
+      const inContent =
+        members.length > 0 && stateContent.length > 0 && !overlaySelector
+          ? await page
+              .evaluate(allInsideContent, { members, roots: stateContent })
+              .catch(() => false)
+          : false;
+      const seen = { escapedAfterEscape: false };
+      trap.found = await checkTrap(ctx, sofar, null, out, seen).catch((err: unknown) => {
         ctx.log.debug('trap check failed', { error: String(err) });
         ctx.reportIncomplete?.('incomplete', { ruleId: keyboardTrapRule.id });
         return false;
       });
+      loop.heldByContent =
+        !trap.found &&
+        inContent &&
+        loopHeldByOpenedContent({
+          inContent,
+          escapedAfterEscape: seen.escapedAfterEscape,
+          showingAfter: await page.evaluate(anyShowing, members).catch(() => true),
+        });
       // The trap check's own presses are never blamed on a stop (3.2.1).
       await watch?.discard();
+      // The content held focus on purpose and Escape closed it: the walk ends at the loop.
+      if (loop.heldByContent) return null;
       return pastLoop(ctx, sofar, overlaySelector, loop.modalOf);
     },
     onResumed: async () => {
@@ -624,7 +661,8 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
       : null;
   // The modal read taken when the walk first looped (`afterCycle`), for a walk that ended there.
   const modalOf = walk.end === 'cycle' && !walk.resumed ? loop.modalOf : null;
-  reportWalkGap(ctx, walkGap(walk, { tabbable, dialogOverlay, modalOf }));
+  const heldByOpenedContent = walk.end === 'cycle' && !walk.resumed && loop.heldByContent;
+  reportWalkGap(ctx, walkGap(walk, { tabbable, dialogOverlay, modalOf, heldByOpenedContent }));
   // Route changes, popups, and navigations or new windows made outside a focus event (#231):
   // confirmed one element at a time, then the address the walk started on is put back.
   if (watch) {
@@ -1987,13 +2025,15 @@ async function pastLoop(
 
 /**
  * SC 2.1.2: a Tab loop that Shift+Tab, Escape and advised exit keys can't leave. True when
- * reported. Runs during the walk, when Tab first cycles (`WalkOptions.afterCycle`).
+ * reported. Runs during the walk, when Tab first cycles (`WalkOptions.afterCycle`). `seen`, when
+ * given, records whether the Escape press let Tab leave the loop.
  */
 async function checkTrap(
   ctx: PageContext,
   walk: WalkResult,
   knownTabbableCount: number | null,
   out: Findings,
+  seen?: { escapedAfterEscape: boolean },
 ): Promise<boolean> {
   if (walk.end !== 'cycle') return false;
   const cycle = detectCycle(walk.sequence);
@@ -2014,6 +2054,7 @@ async function checkTrap(
     await page.keyboard.press('Escape');
     await page.evaluate(nextFrames);
     escapedAfterEscape = await escapesSet(page, members, 'Tab', presses);
+    if (seen) seen.escapedAfterEscape = escapedAfterEscape;
     if (!escapedAfterEscape)
       modalWithCloseControl = await page.evaluate(inModalWithCloseControl, first);
   }
