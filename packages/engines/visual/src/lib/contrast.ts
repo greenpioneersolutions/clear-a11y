@@ -474,7 +474,8 @@ function settleText(
 }
 
 /**
- * Content that is only symbols (an arrow link, a check mark) on any background. WCAG counts
+ * Content that is only symbols (an arrow link, a check mark) on any background, or one letter used
+ * as an icon (a close button's "X" named "Close", ACT afw4f7 Passed Example 7). WCAG counts
  * characters used as symbols as non-text content (Understanding 1.4.3 and 1.4.11, "symbolic or
  * graphical text characters"), so the bar is 1.4.11's 3:1. A complete measurement at 3:1 or more
  * is recorded as a pass for 1.4.3 and 1.4.11 (ADR 0003), which settles axe's open "only non-text
@@ -489,10 +490,13 @@ function settleSymbol(
   sameAs: string | undefined,
 ): void {
   const alone = c.symbols?.alone ?? false;
+  const iconLetter = c.symbols?.iconLetter ?? false;
+  const what = iconLetter ? 'letter' : 'symbol';
   const data = {
     ...measurement(measured),
     threshold: SYMBOL_THRESHOLD,
     content: 'symbols',
+    ...(iconLetter ? { iconLetter: true } : {}),
     color: c.color,
     background: c.reason,
     ...(sameAs ? { sameColorsAs: sameAs } : {}),
@@ -508,7 +512,7 @@ function settleSymbol(
     }
     return;
   }
-  const tier = detectSymbolContrast(measured, { text: c.text, alone });
+  const tier = detectSymbolContrast(measured, { text: c.text, alone, iconLetter });
   if (!tier) return;
   const suggestion = suggestionFor(c, m, SYMBOL_THRESHOLD);
   pending.push({
@@ -519,11 +523,11 @@ function settleSymbol(
       tier,
       message:
         tier === 'likely'
-          ? `The symbol "${c.text}" is all this element shows, and it reaches only ${round(measured.median)}:1 against the pixels behind it (needs ${SYMBOL_THRESHOLD}:1). People with low vision may not see it or what it means.`
-          : `The symbol "${c.text}" ${measured.median < SYMBOL_THRESHOLD ? `reaches only ${round(measured.median)}:1` : `drops to ${round(measured.p10)}:1 over part of its background`} against the pixels behind it (needs ${SYMBOL_THRESHOLD}:1 when it is needed to understand the content or use the control).`,
+          ? `The ${what} "${c.text}" is all this element shows${iconLetter ? ', used as an icon (the accessible name says something else)' : ''}, and it reaches only ${round(measured.median)}:1 against the pixels behind it (needs ${SYMBOL_THRESHOLD}:1). People with low vision may not see it or what it means.`
+          : `The ${what} "${c.text}" ${measured.median < SYMBOL_THRESHOLD ? `reaches only ${round(measured.median)}:1` : `drops to ${round(measured.p10)}:1 over part of its background`} against the pixels behind it (needs ${SYMBOL_THRESHOLD}:1 when it is needed to understand the content or use the control).`,
       ...(tier === 'needs-review'
         ? {
-            question: `Is the symbol "${c.text}" needed to understand the content or use the control (not only decoration)? If yes, it needs 3:1 contrast against its background.`,
+            question: `Is the ${what} "${c.text}" needed to understand the content or use the control (not only decoration)? If yes, it needs 3:1 contrast against its background.`,
           }
         : {}),
       evidence: {
