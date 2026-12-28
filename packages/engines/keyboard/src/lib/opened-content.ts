@@ -118,3 +118,50 @@ export async function reachSteps(
   }
   return steps;
 }
+
+/**
+ * Runs in the page: every selector in `members` is inside one of the showing `roots` (the content
+ * the state opened). False when either list is empty or a member is missing.
+ */
+export function allInsideContent(args: { members: string[]; roots: string[] }): boolean {
+  const h = window.__clearA11y;
+  if (!h || !args.members.length) return false;
+  const roots = args.roots
+    .map((s) => h.query(s))
+    .filter((r): r is Element => !!r && h.isVisible(r));
+  if (!roots.length) return false;
+  return args.members.every((s) => {
+    const el = h.query(s);
+    return !!el && roots.some((r) => r === el || r.contains(el));
+  });
+}
+
+/** Runs in the page: whether any of the elements is still showing. */
+export function anyShowing(selectors: string[]): boolean {
+  const h = window.__clearA11y;
+  if (!h) return true;
+  return selectors.some((s) => {
+    const el = h.query(s);
+    return !!el && h.isVisible(el);
+  });
+}
+
+/** What the engine read about the first Tab loop of a state's walk (`loopHeldByOpenedContent`). */
+export interface OpenedContentLoop {
+  /** Every loop member was inside the content the state opened, read before the trap check. */
+  inContent: boolean;
+  /** The trap check's Escape press let Tab leave the loop. */
+  escapedAfterEscape: boolean;
+  /** A loop member still showed after the trap check. */
+  showingAfter: boolean;
+}
+
+/**
+ * In a state a control opened, a Tab loop that sits in the content the state opened, and that
+ * Escape closed, is that content keeping focus inside on purpose, like a modal dialog: the page
+ * behind it is walked in its default state, so the walk ends at the loop with no gap (#196).
+ * Pure; exported for tests.
+ */
+export function loopHeldByOpenedContent(loop: OpenedContentLoop): boolean {
+  return loop.inContent && loop.escapedAfterEscape && !loop.showingAfter;
+}
