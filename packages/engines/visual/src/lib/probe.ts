@@ -459,10 +459,19 @@ export interface VisualProbe {
    */
   hoverCandidates(shared: SharedHoverTrigger[], max: number): HoverTrigger[];
   /**
-   * Scrolls the element into view and returns a point on it, in viewport coordinates, where the
-   * element itself (not something on top of it) is hit. Undefined when there is none.
+   * Scrolls the element into view and returns, in viewport coordinates, its bounding box, its
+   * first line box with a size (`getClientRects`: a link that wraps across lines has one box per
+   * line, and the middle of its bounding box can fall between them) and the viewport's size.
+   * Undefined when it is gone. `hoverPointOf` (hover.ts) turns these into points to try.
    */
-  hoverPoint(id: number): { x: number; y: number } | undefined;
+  hoverRects(
+    id: number,
+  ): { box: Box; firstLine?: Box; viewport: { width: number; height: number } } | undefined;
+  /**
+   * The first of `points` (viewport coordinates) where the element itself, not something on top
+   * of it, is hit. Undefined when there is none.
+   */
+  firstHit(id: number, points: { x: number; y: number }[]): { x: number; y: number } | undefined;
   /** The pointer is over the element (it matches `:hover`). */
   isHovered(id: number): boolean;
   /** The element's box in viewport coordinates now, without scrolling. */
@@ -3065,23 +3074,31 @@ export function installVisualProbe(): void {
     }));
   };
 
-  const hoverPoint = (id: number): { x: number; y: number } | undefined => {
+  const hoverRects = (
+    id: number,
+  ): { box: Box; firstLine?: Box; viewport: { width: number; height: number } } | undefined => {
     const el = byId.get(id);
     if (!el || !el.isConnected) return undefined;
     el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
     const r = el.getBoundingClientRect();
-    for (const [fx, fy] of [
-      [0.5, 0.5],
-      [0.25, 0.5],
-      [0.75, 0.5],
-      [0.5, 0.25],
-      [0.5, 0.75],
-    ] as const) {
-      const x = r.x + r.width * fx;
-      const y = r.y + r.height * fy;
-      if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
-      const hit = document.elementFromPoint(x, y);
-      if (hit && (hit === el || el.contains(hit))) return { x, y };
+    const line = Array.from(el.getClientRects()).find((l) => l.width >= 1 && l.height >= 1);
+    return {
+      box: { x: r.x, y: r.y, width: r.width, height: r.height },
+      ...(line
+        ? { firstLine: { x: line.x, y: line.y, width: line.width, height: line.height } }
+        : {}),
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+    };
+  };
+  const firstHit = (
+    id: number,
+    points: { x: number; y: number }[],
+  ): { x: number; y: number } | undefined => {
+    const el = byId.get(id);
+    if (!el || !el.isConnected) return undefined;
+    for (const p of points) {
+      const hit = document.elementFromPoint(p.x, p.y);
+      if (hit && (hit === el || el.contains(hit))) return { x: p.x, y: p.y };
     }
     return undefined;
   };
@@ -3896,7 +3913,8 @@ export function installVisualProbe(): void {
     setTransitionsOff,
     nonTextCandidates,
     hoverCandidates,
-    hoverPoint,
+    hoverRects,
+    firstHit,
     isHovered,
     boxNow,
     keyboardTarget,

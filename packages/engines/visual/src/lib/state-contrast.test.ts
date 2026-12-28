@@ -3,11 +3,15 @@ import type { GlyphContrast } from './pixels.js';
 import {
   changedTexts,
   groupsToMeasure,
+  isNavigationError,
   mayMeasureGroup,
+  orderGroupsToMeasure,
   planStateGroups,
   type PrepassResult,
   type PrepassVerdict,
+  STATE_FLOOR_SHARE,
   STATE_MAX_MS,
+  STATE_MIN_MS,
   STATE_SHARE,
   stateBudgetUntil,
   stateCapGap,
@@ -169,9 +173,110 @@ describe('changedTexts', () => {
 
 describe('stateBudgetUntil', () => {
   it('takes a share of the time left, up to a ceiling', () => {
-    expect(stateBudgetUntil(1_000, 10_000)).toBe(1_000 + 10_000 * STATE_SHARE);
+    expect(stateBudgetUntil(1_000, 60_000)).toBe(1_000 + 60_000 * STATE_SHARE);
     expect(stateBudgetUntil(0, 10_000_000)).toBe(STATE_MAX_MS);
     expect(stateBudgetUntil(500, -1)).toBe(500);
+  });
+
+  it('gives the check a floor when the share is small, as on a slow runner', () => {
+    // 15 s left: a fifth is 3 s, the floor is 5 s.
+    expect(stateBudgetUntil(0, 15_000)).toBe(STATE_MIN_MS);
+  });
+
+  it('never lets the floor take more than its share of the time left', () => {
+    // 8 s left: the floor is cut to 3.2 s, so the checks after it keep the rest.
+    expect(stateBudgetUntil(0, 8_000)).toBe(8_000 * STATE_FLOOR_SHARE);
+    expect(stateBudgetUntil(0, 0)).toBe(0);
+  });
+});
+
+describe('orderGroupsToMeasure', () => {
+  const groups = (n: number): StateGroup[] =>
+    planStateGroups(Array.from({ length: n }, (_, i) => control(i + 1, `style-${i + 1}`)));
+
+  it('measures first the groups whose look the most groups share, then the cheapest', () => {
+    // W3C BAD after/home: most links turn white on the same dark red when focused.
+    const keyOf = new Map<number, StateKeys | undefined>([
+      [1, { hover: 'own|1', focus: 'own|1' }],
+      [2, undefined],
+      [3, { hover: 'own|3', focus: 'solid|red' }],
+      [4, { focus: 'solid|red' }],
+      [5, { hover: 'solid|blue' }],
+      [6, { hover: 'solid|blue', focus: 'solid|red' }],
+    ]);
+    const order = orderGroupsToMeasure(groups(6), (g) => keyOf.get(g.first.id));
+    // 'solid|red' is shared by 3 groups (4 first: one state), 'solid|blue' by 2, then the rest.
+    expect(order.map((g) => g.first.id)).toEqual([4, 3, 6, 5, 1, 2]);
+  });
+
+  it('puts controls with a listener of their own last: their handlers may load another page', () => {
+    const groups3 = planStateGroups([control(1, 'a', true), control(2, 'b'), control(3, 'c')]);
+    const keyOf = new Map<number, StateKeys>([
+      [2, { hover: 'own|b', focus: 'own|b2' }],
+      [3, { focus: 'own|c' }],
+    ]);
+    const order = orderGroupsToMeasure(groups3, (g) => keyOf.get(g.first.id));
+    expect(order.map((g) => g.first.id)).toEqual([3, 2, 1]);
+  });
+
+  it('keeps page order when nothing is shared and every group costs the same', () => {
+    const order = orderGroupsToMeasure(groups(3), () => undefined);
+    expect(order.map((g) => g.first.id)).toEqual([1, 2, 3]);
+  });
+
+  it('measures fewer groups for real when a shared pass comes first', async () => {
+    const keyOf = new Map<number, StateKeys>([
+      [1, { hover: 'own|1' }],
+      [2, { focus: 'solid|red' }],
+      [3, { focus: 'solid|red' }],
+      [4, { focus: 'solid|red' }],
+    ]);
+    const keysOf = (g: StateGroup) => keyOf.get(g.first.id);
+    const progress = { done: 0 };
+    const measuredIds: number[] = [];
+    // Time for one measurement only. In page order it would go to group 1, and groups 2 to 4
+    // would be a gap; measured first, group 2's pass covers groups 3 and 4.
+    await walkStateGroups(orderGroupsToMeasure(groups(4), keysOf), progress, {
+      keysOf,
+      mayStart: (measured) => measured < 1,
+      measure: async (g, states, k, passed) => {
+        measuredIds.push(g.first.id);
+        for (const s of states) if (k?.[s]) passed.add(k[s]);
+      },
+      leftPage: () => false,
+    });
+    expect(measuredIds).toEqual([2]);
+    expect(progress.done).toBe(3);
+  });
+});
+
+describe('isNavigationError', () => {
+  it('knows the errors a page that loads another page causes', () => {
+    expect(
+      isNavigationError(
+        new Error(
+          'page.evaluate: Execution context was destroyed, most likely because of a navigation',
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      isNavigationError(new Error('Protocol error: Cannot find context with specified id')),
+    ).toBe(true);
+    expect(isNavigationError(new Error('frame.evaluate: Frame was detached'))).toBe(true);
+    expect(isNavigationError(new Error('Target page, context or browser has been closed'))).toBe(
+      true,
+    );
+    expect(isNavigationError('Inspected target navigated or closed')).toBe(true);
+  });
+
+  it('treats other errors as a failed measurement on a page still there', () => {
+    expect(isNavigationError(new Error('page.screenshot: Timeout 5000ms exceeded'))).toBe(false);
+    expect(isNavigationError(new TypeError('Cannot read properties of undefined'))).toBe(false);
+    expect(isNavigationError(undefined)).toBe(false);
+  });
+
+  it('reads a long message quickly', () => {
+    expect(isNavigationError(new Error('a'.repeat(100_000)))).toBe(false);
   });
 });
 
@@ -297,11 +402,48 @@ describe('walkStateGroups', () => {
       keysOf: () => undefined,
       mayStart: () => true,
       measure: () => Promise.reject(new Error('Execution context was destroyed')),
+      leftPage: isNavigationError,
     });
     await expect(walk).rejects.toThrow('Execution context was destroyed');
     expect(progress.done).toBe(1);
     expect(stateCapGap({ truncated: false, unchecked: 0, toMeasure: 1, done: progress.done })).toBe(
       false,
+    );
+  });
+
+  it('counts a group as done when the page changed, whatever the error says', async () => {
+    // The new page has no probe, so the next evaluation fails with a TypeError.
+    const progress = { done: 0 };
+    const walk = walkStateGroups(groups(1), progress, {
+      keysOf: () => undefined,
+      mayStart: () => true,
+      measure: () => Promise.reject(new TypeError('Cannot read properties of undefined')),
+      leftPage: async () => true,
+    });
+    await expect(walk).rejects.toThrow(TypeError);
+    expect(progress.done).toBe(1);
+  });
+
+  it('leaves a group unmeasured when its measurement fails on a page still there', async () => {
+    const progress = { done: 0 };
+    const failed: number[] = [];
+    const measuredIds: number[] = [];
+    await walkStateGroups(groups(3), progress, {
+      keysOf: () => undefined,
+      mayStart: () => true,
+      measure: async (g) => {
+        if (g.first.id === 2) throw new Error('page.screenshot: Timeout 5000ms exceeded');
+        measuredIds.push(g.first.id);
+      },
+      leftPage: isNavigationError,
+      onFailed: (g) => failed.push(g.first.id),
+    });
+    // The walk goes on past the failure, and the failed group is reported as a gap.
+    expect(measuredIds).toEqual([1, 3]);
+    expect(failed).toEqual([2]);
+    expect(progress.done).toBe(2);
+    expect(stateCapGap({ truncated: false, unchecked: 0, toMeasure: 3, done: progress.done })).toBe(
+      true,
     );
   });
 
@@ -316,6 +458,7 @@ describe('walkStateGroups', () => {
         measuredIds.push(g.first.id);
         if (k?.focus) passed.add(k.focus);
       },
+      leftPage: () => false,
     });
     expect(measuredIds).toEqual([1]);
     expect(progress.done).toBe(3);
@@ -336,6 +479,7 @@ describe('walkStateGroups', () => {
         measuredIds.push(g.first.id);
         if (k?.hover) passed.add(k.hover);
       },
+      leftPage: () => false,
     });
     expect(measuredIds).toEqual([1]);
     // Group 2 was left unmeasured (a gap); group 3 shares group 1's passing key (covered).

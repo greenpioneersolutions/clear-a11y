@@ -13,6 +13,42 @@ export const center = (b: Box): { x: number; y: number } => ({
   y: b.y + b.height / 2,
 });
 
+/** Where on an element's bounding box a hover point is tried, after its middle, as fractions. */
+const HOVER_FRACTIONS = [
+  [0.25, 0.5],
+  [0.75, 0.5],
+  [0.5, 0.25],
+  [0.5, 0.75],
+] as const;
+
+/**
+ * Pure: the points to try, in order, for moving the pointer onto an element (viewport
+ * coordinates): the middle of its bounding box, then the middle of its first line box, then four
+ * more points across the bounding box. A link that wraps across lines has one line box per line,
+ * and its bounding box spans them all: its middle, and the points around it, can fall between
+ * the lines or on the text before and after the link, so only the first line box hits the link
+ * itself. A first line box with no size is ignored. Points outside the viewport and repeats are
+ * dropped; the caller keeps the first point where the element itself is hit.
+ */
+export function hoverPointCandidates(
+  box: Box,
+  firstLine: Box | undefined,
+  viewport: { width: number; height: number },
+): { x: number; y: number }[] {
+  const points = [center(box)];
+  if (firstLine && firstLine.width >= 1 && firstLine.height >= 1) points.push(center(firstLine));
+  for (const [fx, fy] of HOVER_FRACTIONS) {
+    points.push({ x: box.x + box.width * fx, y: box.y + box.height * fy });
+  }
+  const seen = new Set<string>();
+  return points.filter((p) => {
+    const key = `${p.x},${p.y}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return p.x >= 0 && p.y >= 0 && p.x < viewport.width && p.y < viewport.height;
+  });
+}
+
 /** Width and height of the intersection of two boxes (0 when they don't overlap). */
 export function intersection(a: Box, b: Box): { width: number; height: number } {
   const width = Math.min(right(a), right(b)) - Math.max(a.x, b.x);

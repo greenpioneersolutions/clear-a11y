@@ -20,7 +20,7 @@ import {
 import { contrastFix } from './contrast-fix.js';
 import type { Box } from './geometry.js';
 import { openStateForcer, type StateForcer } from './forced-state.js';
-import { settle } from './hover.js';
+import { hoverPointOf, settle } from './hover.js';
 import { markHoverListeners } from './hover-listeners.js';
 import { diffMask, glyphBackgrounds, glyphContrast, type GlyphContrast } from './pixels.js';
 import type { StateTextCandidate, StateTextStyle } from './probe.js';
@@ -30,6 +30,13 @@ const SCAN_LIMIT = 300;
 /** Share of the time left when the check starts that it may use, and its ceiling in ms. */
 export const STATE_SHARE = 0.2;
 export const STATE_MAX_MS = 15_000;
+/**
+ * The least time the check gets (#188), so a slow runner that spent the engine's time on earlier
+ * checks doesn't leave it too little to finish a page with a dozen hover and focus looks. It never
+ * takes more than `STATE_FLOOR_SHARE` of the time left, so the checks after it keep the rest.
+ */
+export const STATE_MIN_MS = 5_000;
+export const STATE_FLOOR_SHARE = 0.4;
 /** Longest wait for a hover or focus style to paint (transitions are switched off meanwhile). */
 const SETTLE_MS = 300;
 /** Where the pointer waits while the resting and focused looks are read. */
@@ -166,6 +173,64 @@ export function groupsToMeasure(
 }
 
 /**
+ * Pure: the order to measure groups in (#188), so the time share goes furthest: first the groups
+ * with a state whose key (`keysOf`) the most groups share, since a pass on that key covers them
+ * all; then the groups with fewer states to show (one state costs about half of two); then page
+ * order. Groups without keys (a listener of their own, or the pre-pass couldn't tell) share
+ * nothing and show both states, so they come last. Order changes no result when every group is
+ * measured: a key that fails stands for nothing, so each control that shares it is still
+ * measured and keeps its own finding.
+ */
+export function orderGroupsToMeasure(
+  groups: readonly StateGroup[],
+  keysOf: (g: StateGroup) => StateKeys | undefined,
+): StateGroup[] {
+  const keyList = (g: StateGroup): string[] | undefined => {
+    const keys = keysOf(g);
+    if (!keys) return undefined;
+    return [...new Set([keys.hover, keys.focus])].filter((k): k is string => k !== undefined);
+  };
+  const holders = new Map<string, number>();
+  for (const g of groups) {
+    for (const k of keyList(g) ?? []) holders.set(k, (holders.get(k) ?? 0) + 1);
+  }
+  return groups
+    .map((g, index) => {
+      const keys = keyList(g);
+      const states = keysOf(g);
+      return {
+        g,
+        index,
+        shared: keys ? Math.max(0, ...keys.map((k) => holders.get(k) ?? 0)) : 0,
+        cost: states ? (['hover', 'focus'] as const).filter((s) => states[s]).length : 2,
+      };
+    })
+    .sort((a, b) => b.shared - a.shared || a.cost - b.cost || a.index - b.index)
+    .map((r) => r.g);
+}
+
+/** Parts of the error messages Playwright and the DevTools protocol give when the page goes away. */
+const NAVIGATION_MESSAGES = [
+  'execution context was destroyed',
+  'cannot find context with specified id',
+  'frame was detached',
+  'target navigated or closed',
+  'target closed',
+  'has been closed',
+];
+
+/**
+ * Pure: whether an error thrown while measuring a control means the page itself went away: a
+ * focus or hover handler loaded another page (keyboard/context-change-on-focus-navigation.html),
+ * so the page's script context was destroyed, its frame detached, or the page closed. Matched on
+ * plain substrings of the message (no regular expression over page-controlled text).
+ */
+export function isNavigationError(err: unknown): boolean {
+  const message = (err instanceof Error ? err.message : String(err)).toLowerCase();
+  return NAVIGATION_MESSAGES.some((m) => message.includes(m));
+}
+
+/**
  * Pure: whether the group at `index` (0-based, among the groups to measure) may be measured: at
  * most `max` (`visual.maxHoverFocusContrast`) groups, and only inside the check's share of the
  * time (`now < until`).
@@ -206,12 +271,21 @@ export function changedTexts(rest: StateTextStyle, now: StateTextStyle): number[
 }
 
 /**
- * Walks the groups to measure in page order. A group whose states all have a key that passed is
- * covered; otherwise it is measured while `mayStart` allows (given how many groups were measured),
- * and after that only covered groups are counted. `progress.done` counts covered groups and every
- * group whose measurement started, as soon as it starts: a measurement cut short by the page itself
- * (a focus handler that navigates away, so the next page evaluation throws) still counts as done,
- * and the count survives the throw for the gap check in the caller's `finally`.
+ * Walks the groups to measure in the order given (`orderGroupsToMeasure`). A group whose states
+ * all have a key that passed is covered; otherwise it is measured while `mayStart` allows (given
+ * how many groups were measured), and after that only covered groups are counted. `progress.done`
+ * counts covered groups and every group whose measurement started, as soon as it starts, and the
+ * count survives a throw for the gap check in the caller's `finally`.
+ *
+ * A measurement that throws is handled by why it threw (`leftPage`):
+ * - The page went away (a focus handler that loads another page, so the next page evaluation
+ *   throws): the group stays counted and the error ends the walk, as before. The control was
+ *   measured as far as the page let it be, and nothing is left on this page view to measure; a
+ *   `cap` gap here would only say the page navigated, which the keyboard and states engines
+ *   report under 3.2.1 (keyboard/context-change-on-focus-navigation.html stays a full scan).
+ * - Any other reason (a screenshot or a page evaluation that failed on a page still there): the
+ *   group is uncounted, so its look is reported as unmeasured (a `cap` gap, not a pass), and the
+ *   walk goes on to the next group.
  */
 export async function walkStateGroups(
   groups: readonly StateGroup[],
@@ -225,6 +299,10 @@ export async function walkStateGroups(
       keys: StateKeys | undefined,
       passed: Set<string>,
     ) => Promise<void>;
+    /** Whether the error means the page went away (`isNavigationError`, or the page changed). */
+    leftPage: (err: unknown) => boolean | Promise<boolean>;
+    /** Told about a measurement that failed on a page still there (for a debug log). */
+    onFailed?: (g: StateGroup, err: unknown) => void;
   },
 ): Promise<void> {
   // Keys of states measured with a pass: a group whose states all have one is covered.
@@ -246,13 +324,24 @@ export async function walkStateGroups(
     }
     measured++;
     progress.done++;
-    await io.measure(g, states, keys, passed);
+    try {
+      await io.measure(g, states, keys, passed);
+    } catch (err) {
+      if (await io.leftPage(err)) throw err;
+      progress.done--;
+      io.onFailed?.(g, err);
+    }
   }
 }
 
-/** Pure: until when the check may start measuring another control. */
+/**
+ * Pure: until when the check may start measuring another control: `STATE_SHARE` of the time left,
+ * at least `STATE_MIN_MS` but never more than `STATE_FLOOR_SHARE` of the time left for that floor,
+ * and at most `STATE_MAX_MS`.
+ */
 export function stateBudgetUntil(start: number, timeLeftMs: number): number {
-  return start + Math.max(0, Math.min(STATE_MAX_MS, timeLeftMs * STATE_SHARE));
+  const floor = Math.min(STATE_MIN_MS, timeLeftMs * STATE_FLOOR_SHARE);
+  return start + Math.max(0, Math.min(STATE_MAX_MS, Math.max(timeLeftMs * STATE_SHARE, floor)));
 }
 
 /** One text element measured in a state. */
@@ -389,7 +478,7 @@ async function measureControl(
   const { page } = run.ctx;
   await toRest(page);
   // Scrolls the control into view (the shots are taken from the screen).
-  const point = await page.evaluate((id) => window.__ca11yVisual.hoverPoint(id), c.id);
+  const point = await hoverPointOf(page, c.id);
   await settle(page, SETTLE_MS);
   const rest = await styleOf(page, c);
   if (!rest || rest.hovered || rest.focusVisible) return;
@@ -546,7 +635,7 @@ async function report(
 async function prepass(page: Page, forcer: StateForcer, g: StateGroup): Promise<PrepassResult> {
   const c = g.first;
   // On screen, so what is drawn around the text can be read (`solid`).
-  await page.evaluate((id) => window.__ca11yVisual.hoverPoint(id), c.id);
+  await page.evaluate((id) => window.__ca11yVisual.hoverRects(id), c.id);
   const rest = await styleOf(page, c);
   // Already hovered or focused at rest: the real measurement decides (it skips such a control).
   if (!rest || rest.hovered || rest.focusVisible) return { verdict: 'unknown' };
@@ -598,6 +687,20 @@ async function prepassGroups(
   return verdicts;
 }
 
+/** The address without its fragment: moving to an anchor keeps the same page. */
+const withoutHash = (url: string): string => url.split('#', 1)[0] ?? url;
+
+/**
+ * Whether the page is no longer the one the check started on: another address, or the same
+ * address loaded again (the probe is gone). A page that can't be read counts as changed.
+ */
+async function pageChanged(page: Page, url: string): Promise<boolean> {
+  if (withoutHash(page.url()) !== withoutHash(url)) return true;
+  return page
+    .evaluate(() => !Object.prototype.hasOwnProperty.call(window, '__ca11yVisual'))
+    .catch(() => true);
+}
+
 /**
  * SC 1.4.3 for the text of links, buttons and other controls in their hover and focus states
  * (#188 item 3). Rules scanners read the resting colors only; a `:hover` or `:focus` style that
@@ -612,7 +715,9 @@ async function prepassGroups(
  * whose look was already measured with a pass (the same text color and threshold on the same
  * solid background, `stateMeasureKey`) isn't measured again, and a group with nothing left to
  * measure is covered. A look that fails stands for nothing: each control that shares it is
- * measured, so each keeps its own finding.
+ * measured, so each keeps its own finding. The groups whose looks the most groups share, and the
+ * cheapest ones, are measured first (`orderGroupsToMeasure`), and the check gets at least
+ * `STATE_MIN_MS` when the engine has the time (`stateBudgetUntil`).
  */
 export async function checkHoverFocusTextContrast(run: VisualRun): Promise<void> {
   const max = run.config.maxHoverFocusContrast;
@@ -628,6 +733,7 @@ export async function checkHoverFocusTextContrast(run: VisualRun): Promise<void>
   if (!found.candidates.length) return;
   const groups = planStateGroups(found.candidates);
   const until = stateBudgetUntil(Date.now(), run.timeLeft());
+  const url = page.url();
   let toMeasure = 0;
   let unchecked = groups.length;
   const progress = { done: 0 };
@@ -640,11 +746,18 @@ export async function checkHoverFocusTextContrast(run: VisualRun): Promise<void>
       const plan = groupsToMeasure(groups, verdicts);
       toMeasure = plan.measure.length;
       unchecked = plan.unchecked;
-      await walkStateGroups(plan.measure, progress, {
-        keysOf: (g) => (g.first.listened ? undefined : verdicts.get(g.key)?.keys),
+      const keysOf = (g: StateGroup) => (g.first.listened ? undefined : verdicts.get(g.key)?.keys);
+      await walkStateGroups(orderGroupsToMeasure(plan.measure, keysOf), progress, {
+        keysOf,
         mayStart: (measured) =>
           mayMeasureGroup(measured, max, Date.now(), until) && !run.outOfTime(3_000),
         measure: (g, states, keys, passed) => measureControl(run, g, states, keys, passed),
+        leftPage: async (err) => isNavigationError(err) || (await pageChanged(page, url)),
+        onFailed: (g, err) =>
+          run.ctx.log.debug('engine-visual: hover/focus measurement failed', {
+            selector: g.first.selector,
+            error: String(err),
+          }),
       });
     });
   } finally {
