@@ -205,6 +205,51 @@ export function changedTexts(rest: StateTextStyle, now: StateTextStyle): number[
   return out;
 }
 
+/**
+ * Walks the groups to measure in page order. A group whose states all have a key that passed is
+ * covered; otherwise it is measured while `mayStart` allows (given how many groups were measured),
+ * and after that only covered groups are counted. `progress.done` counts covered groups and every
+ * group whose measurement started, as soon as it starts: a measurement cut short by the page itself
+ * (a focus handler that navigates away, so the next page evaluation throws) still counts as done,
+ * and the count survives the throw for the gap check in the caller's `finally`.
+ */
+export async function walkStateGroups(
+  groups: readonly StateGroup[],
+  progress: { done: number },
+  io: {
+    keysOf: (g: StateGroup) => StateKeys | undefined;
+    mayStart: (measured: number) => boolean;
+    measure: (
+      g: StateGroup,
+      states: InteractionState[],
+      keys: StateKeys | undefined,
+      passed: Set<string>,
+    ) => Promise<void>;
+  },
+): Promise<void> {
+  // Keys of states measured with a pass: a group whose states all have one is covered.
+  const passed = new Set<string>();
+  let measured = 0;
+  let stopped = false;
+  for (const g of groups) {
+    const keys = io.keysOf(g);
+    const states = statesToMeasure(keys, passed);
+    if (!states.length) {
+      progress.done++;
+      continue;
+    }
+    if (stopped) continue;
+    if (!io.mayStart(measured)) {
+      // Later groups may still be covered by a key that passed.
+      stopped = true;
+      continue;
+    }
+    measured++;
+    progress.done++;
+    await io.measure(g, states, keys, passed);
+  }
+}
+
 /** Pure: until when the check may start measuring another control. */
 export function stateBudgetUntil(start: number, timeLeftMs: number): number {
   return start + Math.max(0, Math.min(STATE_MAX_MS, timeLeftMs * STATE_SHARE));
@@ -585,7 +630,7 @@ export async function checkHoverFocusTextContrast(run: VisualRun): Promise<void>
   const until = stateBudgetUntil(Date.now(), run.timeLeft());
   let toMeasure = 0;
   let unchecked = groups.length;
-  let done = 0;
+  const progress = { done: 0 };
   await page.evaluate(() => window.__ca11yVisual.setTransitionsOff(true));
   try {
     await toRest(page);
@@ -595,34 +640,19 @@ export async function checkHoverFocusTextContrast(run: VisualRun): Promise<void>
       const plan = groupsToMeasure(groups, verdicts);
       toMeasure = plan.measure.length;
       unchecked = plan.unchecked;
-      // Keys of states measured with a pass: a group whose states all have one is covered.
-      const passed = new Set<string>();
-      let measured = 0;
-      let stopped = false;
-      for (const g of plan.measure) {
-        const keys = g.first.listened ? undefined : verdicts.get(g.key)?.keys;
-        const states = statesToMeasure(keys, passed);
-        if (!states.length) {
-          done++;
-          continue;
-        }
-        if (stopped) continue;
-        if (!mayMeasureGroup(measured, max, Date.now(), until) || run.outOfTime(3_000)) {
-          // Later groups may still be covered by a key that passed.
-          stopped = true;
-          continue;
-        }
-        measured++;
-        await measureControl(run, g, states, keys, passed);
-        done++;
-      }
+      await walkStateGroups(plan.measure, progress, {
+        keysOf: (g) => (g.first.listened ? undefined : verdicts.get(g.key)?.keys),
+        mayStart: (measured) =>
+          mayMeasureGroup(measured, max, Date.now(), until) && !run.outOfTime(3_000),
+        measure: (g, states, keys, passed) => measureControl(run, g, states, keys, passed),
+      });
     });
   } finally {
     await toRest(page).catch(() => undefined);
     await page.evaluate(() => window.__ca11yVisual.setTransitionsOff(false)).catch(() => undefined);
     // Groups whose look changes left unmeasured (the cap, or the check's time ran out) are a gap,
     // not a pass. Groups that look as at rest are covered.
-    if (stateCapGap({ truncated: found.truncated, unchecked, toMeasure, done }))
+    if (stateCapGap({ truncated: found.truncated, unchecked, toMeasure, done: progress.done }))
       run.ctx.reportIncomplete?.('cap', { ruleId: hoverFocusTextContrastRule.id });
   }
 }

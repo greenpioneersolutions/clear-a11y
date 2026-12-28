@@ -14,6 +14,9 @@ import {
   stateMeasureKey,
   statePassed,
   statesToMeasure,
+  type StateGroup,
+  type StateKeys,
+  walkStateGroups,
 } from './state-contrast.js';
 
 const control = (id: number, styleKey: string, listened = false): StateTextCandidate => ({
@@ -279,5 +282,63 @@ describe('statePassed', () => {
     // Part of the text off screen, or too few glyph pixels: not a verified pass.
     expect(statePassed(1, [r(glyphs(6.2), 4.5, false)])).toBe(false);
     expect(statePassed(0, [])).toBe(false);
+  });
+});
+
+describe('walkStateGroups', () => {
+  const groups = (n: number): StateGroup[] =>
+    planStateGroups(Array.from({ length: n }, (_, i) => control(i + 1, `style-${i + 1}`)));
+
+  it('counts a group as done when its measurement starts, even when the page navigates away', async () => {
+    // keyboard/context-change-on-focus-navigation.html: focusing the link loads another page, so
+    // the next page evaluation throws. That is not a cap gap.
+    const progress = { done: 0 };
+    const walk = walkStateGroups(groups(1), progress, {
+      keysOf: () => undefined,
+      mayStart: () => true,
+      measure: () => Promise.reject(new Error('Execution context was destroyed')),
+    });
+    await expect(walk).rejects.toThrow('Execution context was destroyed');
+    expect(progress.done).toBe(1);
+    expect(stateCapGap({ truncated: false, unchecked: 0, toMeasure: 1, done: progress.done })).toBe(
+      false,
+    );
+  });
+
+  it('covers groups whose keys passed, and skips them without measuring', async () => {
+    const progress = { done: 0 };
+    const measuredIds: number[] = [];
+    const keys: StateKeys = { focus: 'solid|white|4.5|red' };
+    await walkStateGroups(groups(3), progress, {
+      keysOf: () => keys,
+      mayStart: () => true,
+      measure: async (g, _states, k, passed) => {
+        measuredIds.push(g.first.id);
+        if (k?.focus) passed.add(k.focus);
+      },
+    });
+    expect(measuredIds).toEqual([1]);
+    expect(progress.done).toBe(3);
+  });
+
+  it('stops measuring at the cap, but still counts later groups a passed key covers', async () => {
+    const progress = { done: 0 };
+    const keyOf = new Map<number, StateKeys>([
+      [1, { hover: 'a' }],
+      [2, { hover: 'b' }],
+      [3, { hover: 'a' }],
+    ]);
+    const measuredIds: number[] = [];
+    await walkStateGroups(groups(3), progress, {
+      keysOf: (g) => keyOf.get(g.first.id),
+      mayStart: (measured) => measured < 1,
+      measure: async (g, _states, k, passed) => {
+        measuredIds.push(g.first.id);
+        if (k?.hover) passed.add(k.hover);
+      },
+    });
+    expect(measuredIds).toEqual([1]);
+    // Group 2 was left unmeasured (a gap); group 3 shares group 1's passing key (covered).
+    expect(progress.done).toBe(2);
   });
 });
