@@ -8,12 +8,16 @@ export const imageHiddenInformativeRule: RuleMeta = {
   tier: 'needs-review',
   title: 'Informative image hidden from screen readers',
   description:
-    'An image is hidden from assistive technology although its markup says it carries meaning: it has alt text but also `aria-hidden="true"` or `role="none"`/`"presentation"`, or it has `alt=""` together with a `title` or `aria-describedby`, or it is a logo (by its file name, `id` or `class`) marked as decoration with `alt=""` and no text beside it names the brand. The markup is valid, so rules scanners pass it, but screen reader users get nothing.',
-  fix: 'If the image carries information, expose it: remove `aria-hidden="true"` and `role="none"`/`"presentation"`, and put the words in the alt attribute (not only in `title` or a description). A logo that tells people who made, sponsors or certifies something gets the name as its alt (`alt="Fernway Trust"`). If it is decoration, use `alt=""` and remove the `title` and `aria-describedby`, so the markup agrees with itself.',
+    'An image is hidden from assistive technology although its markup says it carries meaning: it has alt text but also `aria-hidden="true"` or `role="none"`/`"presentation"`, or it has `alt=""` together with a `title` or `aria-describedby`, or it is a logo (by its file name, `id` or `class`) marked as decoration with `alt=""` and no text beside it names the brand, or it is hidden and is the only content of the main region or of a page with no other text. The markup is valid, so rules scanners pass it, but screen reader users get nothing.',
+  fix: 'If the image carries information, expose it: remove `aria-hidden="true"` and `role="none"`/`"presentation"`, and put the words in the alt attribute (not only in `title` or a description). A logo that tells people who made, sponsors or certifies something gets the name as its alt (`alt="Fernway Trust"`). An image that is the only content of the main region carries the page, so it gets alt text that says what it shows. If it is decoration, use `alt=""` and remove the `title` and `aria-describedby`, so the markup agrees with itself.',
 };
 
 export type HiddenImageReason =
-  'hidden-with-alt' | 'empty-alt-with-title' | 'empty-alt-with-description' | 'empty-alt-logo';
+  | 'hidden-with-alt'
+  | 'empty-alt-with-title'
+  | 'empty-alt-with-description'
+  | 'empty-alt-logo'
+  | 'hidden-lone-image';
 
 export interface HiddenImageInput {
   /** The text alternative: aria-labelledby text, aria-label or the alt attribute; null when none. */
@@ -37,6 +41,18 @@ export interface HiddenImageInput {
   src: string;
   /** The image's own `id` and `class`, space-separated; empty when it has neither. */
   hints: string;
+  /** Rendered size in CSS pixels. */
+  width: number;
+  height: number;
+  /** Where the image sits: in the main region (`<main>` or `role="main"`), or else the page. */
+  scope: 'main' | 'page';
+  /** Visible text of that main region or page body (the image's alt is not part of it). */
+  scopeText: string;
+  /**
+   * Other visible images, SVGs, canvases, media, frames and controls in that main region or page,
+   * not counting the image itself or the `<picture>` around it.
+   */
+  scopeOthers: number;
 }
 
 export interface HiddenImage {
@@ -47,6 +63,8 @@ export interface HiddenImage {
   hiddenBy: 'aria-hidden' | 'role' | 'empty-alt';
   /** For `empty-alt-logo`: what says it is a logo, its file name or its `id`/`class`. */
   logoBy?: 'file-name' | 'class';
+  /** For `hidden-lone-image`: the image is all there is in the main region, or on the page. */
+  alone?: 'main' | 'page';
 }
 
 const isPresentational = (role: string) =>
@@ -193,6 +211,69 @@ export function brandNamedNearby(fileName: string, nearby: string): boolean {
   return [...brand, brand.join('')].some((w) => around.includes(` ${w} `));
 }
 
+/** File-name words that say an image is decoration, spacing or a loading indicator. */
+const DECORATIVE_FILE_WORDS = new Set([
+  'spacer',
+  'blank',
+  'pixel',
+  'shim',
+  'transparent',
+  'background',
+  'backdrop',
+  'bg',
+  'divider',
+  'separator',
+  'border',
+  'pattern',
+  'texture',
+  'gradient',
+  'shadow',
+  'decoration',
+  'decorative',
+  'ornament',
+  'flourish',
+  'wallpaper',
+  'spinner',
+  'loader',
+  'loading',
+]);
+
+/**
+ * True when an image's file name says it is decoration (`spacer.gif`, `hero-background.jpg`,
+ * `page_divider.png`, `bg.png`) or a loading indicator (`spinner.svg`). Words are whole:
+ * `bgcolor-chart.png` and `lined-paper.png` don't count. The host and query are not read.
+ */
+export function decorativeFileName(src: string): boolean {
+  const file = urlPath(src).split('/').filter(Boolean).at(-1);
+  if (!file) return false;
+  const stem = file.slice(-200).replace(/\.[A-Za-z0-9]{1,5}$/, '');
+  return partWords(stem).some((w) => DECORATIVE_FILE_WORDS.has(w));
+}
+
+/** Smallest shorter side of a lone image worth asking about, in CSS pixels. */
+const LONE_MIN_SIDE = 24;
+/** Smallest longer side of a lone image worth asking about, in CSS pixels. */
+const LONE_MIN_LONG_SIDE = 48;
+
+/**
+ * Where a hidden image is the only content, or null. An image carries the whole page when it is
+ * the only thing in the main region (`<main>` or `role="main"`), or, outside a main region, the
+ * only thing on a page with no other text: no words around it, and no other image, media, frame
+ * or control. Such an image can't be decoration: with it hidden, screen reader users find the
+ * region empty. It must be big enough to show something (at least 24 px on its shorter side and
+ * 48 px on its longer side; a 1 × 100 spacer or a 16 px icon doesn't count), have a source, and
+ * not be named as decoration (`spacer.gif`, `background.png`).
+ */
+export function loneImage(
+  input: Pick<HiddenImageInput, 'width' | 'height' | 'src' | 'scope' | 'scopeText' | 'scopeOthers'>,
+): 'main' | 'page' | null {
+  if (Math.min(input.width, input.height) < LONE_MIN_SIDE) return null;
+  if (Math.max(input.width, input.height) < LONE_MIN_LONG_SIDE) return null;
+  if (!input.src.trim() || decorativeFileName(input.src)) return null;
+  if (input.scopeOthers > 0 || hasWords(input.scopeText)) return null;
+  return input.scope;
+}
+
 /**
  * Pure analysis for at/image-hidden-informative. An image whose own markup says it means something
  * while hiding it from screen readers:
@@ -206,7 +287,11 @@ export function brandNamedNearby(fileName: string, nearby: string): boolean {
  *   is beside it (with no brand in a file name to look for, any text nearby may be the name). Not
  *   when `aria-hidden="true"` or a presentational role also says it is decoration: the author said
  *   it twice. Images in links and controls never get here (the collector leaves them to the link
- *   and button name rules).
+ *   and button name rules);
+ * - an image hidden with `alt=""`, `aria-hidden="true"` or an honoured presentational role that is
+ *   the only content of the main region, or of a page with no other text (`loneImage`): an image
+ *   that carries the whole page can't be decoration (the GDS "image that conveys information has
+ *   an empty alt attribute" case). Checked last, so the more specific reasons above win.
  *
  * Left alone: text that says it is decoration ("Decorative line", "ignore me"), and text already
  * said next to the image (a logo hidden beside the company name, an icon beside its word).
@@ -223,7 +308,10 @@ export function detectHiddenInformativeImage(input: HiddenImageInput): HiddenIma
       hiddenBy: input.ariaHidden ? 'aria-hidden' : 'role',
     };
   }
-  if (alt === null && !presentational) return null;
+  if (alt === null && !presentational) {
+    // No alt, but aria-hidden: hidden all the same.
+    return input.ariaHidden ? loneHit(input, 'aria-hidden') : null;
+  }
   const hiddenBy = input.ariaHidden ? 'aria-hidden' : alt === '' ? 'empty-alt' : 'role';
   const title = input.title.trim();
   if (meaningful(title, input.nearbyText)) {
@@ -245,5 +333,12 @@ export function detectHiddenInformativeImage(input: HiddenImageInput): HiddenIma
       return { reason: 'empty-alt-logo', text: hint, hiddenBy: 'empty-alt', logoBy: 'class' };
     }
   }
-  return null;
+  return loneHit(input, hiddenBy);
+}
+
+function loneHit(input: HiddenImageInput, hiddenBy: HiddenImage['hiddenBy']): HiddenImage | null {
+  const alone = loneImage(input);
+  if (!alone) return null;
+  const file = urlPath(input.src).split('/').filter(Boolean).at(-1) ?? '';
+  return { reason: 'hidden-lone-image', text: file.slice(0, 120), hiddenBy, alone };
 }

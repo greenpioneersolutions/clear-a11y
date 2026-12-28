@@ -112,6 +112,36 @@ async function readAlternatives(max: number): Promise<RawAlternatives> {
   };
   const located = (el: Element) => ({ selector: h.selector(el), html: h.snippet(el) });
   const inControl = (el: Element) => !!el.parentElement?.closest(CONTROL);
+  // What else is in the image's main region (or, outside one, the page): its text and up to a few
+  // other visible images, media, frames and controls. Read once per region.
+  const OTHER_CONTENT =
+    'img, svg, canvas, video, audio, iframe, object, embed, input, select, textarea, button, a[href], [role=img]';
+  const regions = new Map<Element, { text: string; others: Element[] }>();
+  const regionOf = (box: Element) => {
+    let region = regions.get(box);
+    if (!region) {
+      const others: Element[] = [];
+      for (const o of Array.from(box.querySelectorAll(OTHER_CONTENT))) {
+        if (others.length >= 5) break;
+        if (o.parentElement?.closest('svg') || o.closest('[hidden]') || !h.isVisible(o)) continue;
+        if (o instanceof HTMLInputElement && o.type === 'hidden') continue;
+        others.push(o);
+      }
+      region = { text: textOf(box).slice(0, 200), others };
+      regions.set(box, region);
+    }
+    return region;
+  };
+  const aloneIn = (el: Element) => {
+    const main = el.closest('main, [role=main]');
+    const region = regionOf(main ?? document.body);
+    return {
+      scope: main ? ('main' as const) : ('page' as const),
+      scopeText: region.text,
+      scopeOthers: region.others.filter((o) => o !== el && !o.contains(el) && !el.contains(o))
+        .length,
+    };
+  };
 
   // at/image-hidden-informative
   const images: RawHiddenImage[] = Array.from(
@@ -150,6 +180,8 @@ async function readAlternatives(max: number): Promise<RawAlternatives> {
         .trim()
         .slice(0, 2000),
       hints: clean(`${el.id} ${el.getAttribute('class') ?? ''}`).slice(0, 300),
+      ...size(el),
+      ...aloneIn(el),
     }));
 
   // at/svg-no-name
@@ -384,6 +416,13 @@ const HIDDEN_BY = {
   'empty-alt': 'alt="" marks it as decoration, so screen readers skip it',
 } as const;
 
+/** The markup that hides an image, as a reviewer would see it. */
+const HIDDEN_ATTR = {
+  'aria-hidden': 'aria-hidden="true"',
+  role: 'role="none" (or "presentation")',
+  'empty-alt': 'alt=""',
+} as const;
+
 /**
  * at/image-hidden-informative, at/svg-no-name, at/background-image-content and
  * at/icon-font-no-name, read in the page as it is; and the visible canvases, whose drawn text
@@ -403,6 +442,31 @@ export async function runHiddenAlternativeChecks(
     const hit = detectHiddenInformativeImage(img);
     if (!hit) continue;
     count++;
+    if (hit.reason === 'hidden-lone-image') {
+      const where = hit.alone === 'main' ? 'the main region' : 'the page';
+      const size = `${img.width} × ${img.height} px`;
+      findings.push(
+        atFinding(ctx, imageHiddenInformativeRule, {
+          selector: img.selector,
+          role: 'img',
+          confidence: 0.5,
+          message: `This ${size} image is the only content of ${where}, but ${HIDDEN_BY[hit.hiddenBy]}. Screen reader users find ${where} empty, so whatever the image shows, they miss it. An image that carries the whole page is rarely decoration.`,
+          question: `This ${size} image is the only content of ${where}, and ${HIDDEN_ATTR[hit.hiddenBy]} hides it from screen readers. Does the image show information people need, such as text, a chart or what the page is about?`,
+          evidence: {
+            html: img.html,
+            data: {
+              reason: hit.reason,
+              hiddenBy: hit.hiddenBy,
+              alone: hit.alone,
+              width: img.width,
+              height: img.height,
+              ...(hit.text ? { file: hit.text } : {}),
+            },
+          },
+        }),
+      );
+      continue;
+    }
     if (hit.reason === 'empty-alt-logo') {
       const what = hit.logoBy === 'class' ? 'class or id' : 'file name';
       findings.push(

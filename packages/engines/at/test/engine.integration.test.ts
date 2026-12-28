@@ -499,6 +499,23 @@ describe('engine-at (integration)', () => {
       expect(await scan('at/image-hidden-informative-ok.html')).toEqual([]);
     });
 
+    it('asks about a hidden image that is the only content of the main region', async () => {
+      const f = expectFinding(await scan('at/image-lone-decorative.html'), {
+        ruleId: 'at/image-hidden-informative',
+        selector: '#visitors-chart',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.question).toMatch(/^This 240 × 160 px image is the only content of the main/);
+      expect(f.question).toMatch(/\?$/);
+      expect(f.evidence.data).toMatchObject({
+        reason: 'hidden-lone-image',
+        hiddenBy: 'empty-alt',
+        alone: 'main',
+        file: 'visitors-chart.svg',
+      });
+      expect(await scan('at/image-lone-decorative-ok.html')).toEqual([]);
+    });
+
     it('asks about inline SVG pictures with no text alternative', async () => {
       const findings = await scan('at/svg-no-name.html');
       for (const selector of ['#certification-logo', '#rating-stars']) {
