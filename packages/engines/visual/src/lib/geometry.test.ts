@@ -1,6 +1,7 @@
 import {
   distanceToBox,
   failsSpacing,
+  hoverPointCandidates,
   intersection,
   isUndersized,
   newOverlaps,
@@ -123,6 +124,44 @@ describe('geometry', () => {
       ];
       const found = newOverlaps(before, after).map(({ a, b }) => [a.id, b.id]);
       expect(found).toEqual([[1, 2]]);
+    });
+  });
+
+  describe('hoverPointCandidates', () => {
+    const viewport = { width: 1280, height: 720 };
+
+    it('tries the first line box of a link that wraps, right after the middle of its box', () => {
+      // A link that starts at the end of one line and ends at the start of the next: its
+      // bounding box spans both lines, and its middle is on the text around the link.
+      const bounding = box(0, 100, 270, 64);
+      const firstLine = box(220, 100, 40, 22);
+      const points = hoverPointCandidates(bounding, firstLine, viewport);
+      expect(points[0]).toEqual({ x: 135, y: 132 });
+      expect(points[1]).toEqual({ x: 240, y: 111 });
+      expect(points).toHaveLength(6);
+    });
+
+    it('tries each point once for a link on one line', () => {
+      const one = box(10, 10, 100, 20);
+      const points = hoverPointCandidates(one, one, viewport);
+      expect(points).toEqual([
+        { x: 60, y: 20 },
+        { x: 35, y: 20 },
+        { x: 85, y: 20 },
+        { x: 60, y: 15 },
+        { x: 60, y: 25 },
+      ]);
+    });
+
+    it('ignores a first line box with no size', () => {
+      const points = hoverPointCandidates(box(0, 0, 100, 40), box(100, 0, 0, 20), viewport);
+      expect(points).toHaveLength(5);
+      expect(points).not.toContainEqual({ x: 100, y: 10 });
+    });
+
+    it('drops points outside the viewport', () => {
+      const points = hoverPointCandidates(box(-100, 700, 200, 40), undefined, viewport);
+      expect(points).toEqual([{ x: 0, y: 710 }]);
     });
   });
 });

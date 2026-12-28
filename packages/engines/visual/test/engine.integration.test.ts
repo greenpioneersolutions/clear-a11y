@@ -880,6 +880,22 @@ describe('engine-visual (integration)', () => {
         expect(gaps).toEqual([]);
       });
 
+      it('hovers a link that wraps across lines on its first line box', async () => {
+        // The middle of the link's bounding box, and the points around it, are on the plain text
+        // or between the lines: only its first line box gives the pointer a place on the link.
+        const { findings, gaps } = await scanWithGaps(
+          'visual/hover-focus-text-contrast-wrapped.html',
+        );
+        const link = expectFinding(findings, {
+          ruleId: 'visual/hover-focus-text-contrast',
+          selector: '#help-link',
+        });
+        expect(link.tier).toBe('violation');
+        expect(link.evidence.data).toMatchObject({ state: 'hover', control: 'link' });
+        expect(link.evidence.data?.['median']).toBeLessThan(3);
+        expect(gaps).toEqual([]);
+      });
+
       it('leaves the hover and focus check off with maxHoverFocusContrast 0', async () => {
         expectNoFinding(
           await scan('visual/hover-focus-text-contrast.html', { maxHoverFocusContrast: 0 }),

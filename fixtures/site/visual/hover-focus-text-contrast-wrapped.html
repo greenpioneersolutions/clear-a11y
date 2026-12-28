@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Library help: a link that wraps across two lines and fades on hover</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* A monospace box 28 characters wide, with tall lines: "Before you start, read help" fills
+         the first line and "pages" starts the second, at every viewport width from 320 px. The
+         link's bounding box spans both lines, and its middle (and the points around it) falls on
+         the plain text or between the lines; only its first line box is on the link itself. */
+      .note { width: 28ch; font: 16px/2 monospace; margin: 0 0 16px; }
+      .note a { color: #0b57d0; text-decoration: underline; }
+      /* Seeded barrier (#188): on hover the link's text turns #aaaaaa on white, about 2.3:1 (1.4.3).
+         The resting color, #0b57d0, has a contrast ratio of about 6.4:1, and keyboard focus only
+         adds the outline. */
+      .note a:hover { color: #aaaaaa; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Library help</h1>
+      <p>New to the library? Our staff are at the front desk from 9 to 5.</p>
+      <p class="note">Before you start, read <a id="help-link" href="#borrowing">help pages</a> for tips.</p>
+      <h2 id="borrowing">Borrowing</h2>
+      <p>You can borrow up to ten books for three weeks.</p>
+    </main>
+  </body>
+</html>
