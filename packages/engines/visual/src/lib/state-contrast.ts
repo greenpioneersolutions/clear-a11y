@@ -12,6 +12,7 @@ import { round, type VisualRun } from './context.js';
 import {
   clampClip,
   hiddenShot,
+  isVerifiedPass,
   suggestionFor,
   viewportShot,
   withScrollRestored,
@@ -68,6 +69,79 @@ export function planStateGroups(candidates: readonly StateTextCandidate[]): Stat
 export type PrepassVerdict = 'same' | 'changed' | 'unknown';
 
 /**
+ * Pure: what measuring a control's text in a state stands for, read from the look at rest and in
+ * the state. Undefined when no text's look changed (nothing to measure in that state). When every
+ * changed text sits on a background CSS alone decides (`solid`), at full opacity, the key is
+ * those texts' colors, thresholds and backgrounds: real pixels give every glyph pixel the same
+ * ratio there, so any control, in either state, with the same key measures the same, whatever its
+ * class or position. Otherwise the key is the group's own (`own|<group>|<looks>`): it only lets
+ * the focus state of the control stand on a hover state that looked exactly the same.
+ */
+export function stateMeasureKey(
+  groupKey: string,
+  rest: StateTextStyle,
+  now: StateTextStyle,
+): string | undefined {
+  const changed = changedTexts(rest, now);
+  if (!changed.length) return undefined;
+  const parts: string[] = [];
+  for (const i of changed) {
+    const t = now.texts[i];
+    if (!t?.solid || t.opacity !== 1) {
+      return `own|${groupKey}|${changed.map((j) => now.texts[j]?.look ?? '').join('||')}`;
+    }
+    parts.push(`${t.color}|${textContrastThreshold(t.fontSize, t.fontWeight)}|${t.solid}`);
+  }
+  return `solid|${[...new Set(parts)].sort().join('||')}`;
+}
+
+/** The states a group's look changes in, with what measuring each stands for (`stateMeasureKey`). */
+export type StateKeys = Partial<Record<InteractionState, string>>;
+
+/** What the forced-state pre-pass found for a group: its verdict and, when it could tell, its keys. */
+export interface PrepassResult {
+  verdict: PrepassVerdict;
+  keys?: StateKeys;
+}
+
+/**
+ * Pure: the states of a group to measure for real, given the keys already measured with a pass
+ * (`passed`). A state whose key passed is covered: the same look was measured elsewhere on the
+ * page and passed. Without keys (a listener of its own, or the pre-pass couldn't tell) both states
+ * are measured. Hover comes first.
+ */
+export function statesToMeasure(
+  keys: StateKeys | undefined,
+  passed: ReadonlySet<string>,
+): InteractionState[] {
+  if (!keys) return ['hover', 'focus'];
+  return (['hover', 'focus'] as const).filter((s) => {
+    const k = keys[s];
+    return k !== undefined && !passed.has(k);
+  });
+}
+
+/**
+ * Pure: whether a state's measurement counts as a pass that other controls with its key can
+ * stand on: every changed text (`changed`) was measured whole, with enough glyph pixels
+ * (`verified`, as `isVerifiedPass`), and none is under its threshold, even in its worst 10% of
+ * glyph pixels. A failing or incomplete state stands for nothing: controls that share its key are
+ * measured on their own, so each keeps its own finding.
+ */
+export function statePassed(
+  changed: number,
+  results: readonly { glyphs: GlyphContrast | undefined; threshold: number; verified: boolean }[],
+): boolean {
+  return (
+    changed > 0 &&
+    results.length === changed &&
+    results.every(
+      (r) => r.verified && !!r.glyphs && !detectContrastOverBackground(r.glyphs, r.threshold),
+    )
+  );
+}
+
+/**
  * Pure: the groups to measure for real, in page order. A group whose look the forced states left
  * unchanged is covered: its text shows with its resting contrast, which the default-state rules
  * judge. Groups with a listener are always measured: script may change what forcing CSS states
@@ -75,7 +149,7 @@ export type PrepassVerdict = 'same' | 'changed' | 'unknown';
  */
 export function groupsToMeasure(
   groups: readonly StateGroup[],
-  verdicts: ReadonlyMap<string, PrepassVerdict>,
+  verdicts: ReadonlyMap<string, PrepassResult>,
 ): { measure: StateGroup[]; unchecked: number } {
   const measure: StateGroup[] = [];
   let unchecked = 0;
@@ -84,7 +158,7 @@ export function groupsToMeasure(
       measure.push(g);
       continue;
     }
-    const v = verdicts.get(g.key);
+    const v = verdicts.get(g.key)?.verdict;
     if (v === undefined) unchecked++;
     else if (v !== 'same') measure.push(g);
   }
@@ -103,15 +177,17 @@ export function mayMeasureGroup(index: number, max: number, now: number, until: 
 /**
  * Pure: whether the page view is incomplete for the rule (ADR 0026 `cap`): more controls than the
  * probe looks at, groups the pre-pass didn't reach, or groups whose look changes (or may change)
- * left unmeasured by the cap or the time. Groups that look as at rest are covered, not a gap.
+ * left unmeasured by the cap or the time. Groups that look as at rest are covered, not a gap, and
+ * so are groups whose states all share a key that passed elsewhere: `done` counts the groups
+ * measured and the groups covered that way.
  */
 export function stateCapGap(r: {
   truncated: boolean;
   unchecked: number;
   toMeasure: number;
-  measured: number;
+  done: number;
 }): boolean {
-  return r.truncated || r.unchecked > 0 || r.measured < r.toMeasure;
+  return r.truncated || r.unchecked > 0 || r.done < r.toMeasure;
 }
 
 /**
@@ -129,6 +205,51 @@ export function changedTexts(rest: StateTextStyle, now: StateTextStyle): number[
   return out;
 }
 
+/**
+ * Walks the groups to measure in page order. A group whose states all have a key that passed is
+ * covered; otherwise it is measured while `mayStart` allows (given how many groups were measured),
+ * and after that only covered groups are counted. `progress.done` counts covered groups and every
+ * group whose measurement started, as soon as it starts: a measurement cut short by the page itself
+ * (a focus handler that navigates away, so the next page evaluation throws) still counts as done,
+ * and the count survives the throw for the gap check in the caller's `finally`.
+ */
+export async function walkStateGroups(
+  groups: readonly StateGroup[],
+  progress: { done: number },
+  io: {
+    keysOf: (g: StateGroup) => StateKeys | undefined;
+    mayStart: (measured: number) => boolean;
+    measure: (
+      g: StateGroup,
+      states: InteractionState[],
+      keys: StateKeys | undefined,
+      passed: Set<string>,
+    ) => Promise<void>;
+  },
+): Promise<void> {
+  // Keys of states measured with a pass: a group whose states all have one is covered.
+  const passed = new Set<string>();
+  let measured = 0;
+  let stopped = false;
+  for (const g of groups) {
+    const keys = io.keysOf(g);
+    const states = statesToMeasure(keys, passed);
+    if (!states.length) {
+      progress.done++;
+      continue;
+    }
+    if (stopped) continue;
+    if (!io.mayStart(measured)) {
+      // Later groups may still be covered by a key that passed.
+      stopped = true;
+      continue;
+    }
+    measured++;
+    progress.done++;
+    await io.measure(g, states, keys, passed);
+  }
+}
+
 /** Pure: until when the check may start measuring another control. */
 export function stateBudgetUntil(start: number, timeLeftMs: number): number {
   return start + Math.max(0, Math.min(STATE_MAX_MS, timeLeftMs * STATE_SHARE));
@@ -144,6 +265,8 @@ interface StateResult {
   color: string;
   opacity: number;
   threshold: number;
+  /** The whole text was captured, with enough glyph pixels for a pass to count (`isVerifiedPass`). */
+  verified: boolean;
   /** A crop taken while the state was shown, when the text failed in it. */
   png?: Uint8Array;
 }
@@ -155,10 +278,15 @@ interface RestResult {
   threshold: number;
 }
 
-const styleOf = (page: Page, c: StateTextCandidate): Promise<StateTextStyle | undefined> =>
-  page.evaluate(({ id, texts }) => window.__ca11yVisual.stateTextStyle(id, texts), {
+const styleOf = (
+  page: Page,
+  c: StateTextCandidate,
+  solid = false,
+): Promise<StateTextStyle | undefined> =>
+  page.evaluate(({ id, texts, solid }) => window.__ca11yVisual.stateTextStyle(id, texts, solid), {
     id: c.id,
     texts: c.texts,
+    solid,
   });
 
 const inState = (state: InteractionState, s: StateTextStyle | undefined): boolean =>
@@ -228,6 +356,7 @@ async function measureState(
       color: t.color,
       opacity: t.opacity,
       threshold,
+      verified: !!box && !!m.clip && isVerifiedPass(m.glyphs, m.clip, box),
       ...(crop ? { png: crop.png } : {}),
     });
   }
@@ -243,11 +372,20 @@ async function toRest(page: Page): Promise<void> {
 /**
  * Hover: the pointer moves onto a point where the control itself is hit. Focus: Escape first, so
  * the browser treats the focus given by script as keyboard focus (`:focus-visible` rules apply),
- * then focus. Each state is measured only when the control really is in it, and only for text
- * whose look the state changed. Text that fails in a state is measured at rest too, with the
- * pointer away and no focus.
+ * then focus. Only the `states` asked for are shown, and a state whose key (`keys`) passed by the
+ * time it comes up (the hover state just before looked the same) is skipped. Each state is
+ * measured only when the control really is in it, and only for text whose look the state changed;
+ * a state that passes adds the key of its real look to `passed`. Text that fails in a state is
+ * measured at rest too, with the pointer away and no focus.
  */
-async function measureControl(run: VisualRun, c: StateTextCandidate): Promise<void> {
+async function measureControl(
+  run: VisualRun,
+  g: StateGroup,
+  states: readonly InteractionState[],
+  keys: StateKeys | undefined,
+  passed: Set<string>,
+): Promise<void> {
+  const c = g.first;
   const { page } = run.ctx;
   await toRest(page);
   // Scrolls the control into view (the shots are taken from the screen).
@@ -256,20 +394,29 @@ async function measureControl(run: VisualRun, c: StateTextCandidate): Promise<vo
   const rest = await styleOf(page, c);
   if (!rest || rest.hovered || rest.focusVisible) return;
   const results: StateResult[] = [];
-  if (point) {
+  const skip = (state: InteractionState) => {
+    const k = keys?.[state];
+    return !states.includes(state) || (k !== undefined && passed.has(k));
+  };
+  const measureNow = async (state: InteractionState, now: StateTextStyle | undefined) => {
+    if (!now || !inState(state, now)) return;
+    const measured = await measureState(run, c, state, rest, now);
+    results.push(...measured);
+    const key = stateMeasureKey(g.key, rest, now);
+    if (key && statePassed(changedTexts(rest, now).length, measured)) passed.add(key);
+  };
+  if (point && !skip('hover')) {
     await page.mouse.move(point.x, point.y);
     await settle(page, SETTLE_MS);
-    const now = await styleOf(page, c);
-    if (now && inState('hover', now))
-      results.push(...(await measureState(run, c, 'hover', rest, now)));
+    await measureNow('hover', await styleOf(page, c, true));
     await page.mouse.move(POINTER_PARK.x, POINTER_PARK.y);
   }
-  await page.keyboard.press('Escape');
-  await page.evaluate((id) => window.__ca11yVisual.focus(id), c.id);
-  await settle(page, SETTLE_MS);
-  const focused = await styleOf(page, c);
-  if (focused && inState('focus', focused))
-    results.push(...(await measureState(run, c, 'focus', rest, focused)));
+  if (!skip('focus')) {
+    await page.keyboard.press('Escape');
+    await page.evaluate((id) => window.__ca11yVisual.focus(id), c.id);
+    await settle(page, SETTLE_MS);
+    await measureNow('focus', await styleOf(page, c, true));
+  }
   await toRest(page);
   const failing = results.filter((r) => detectContrastOverBackground(r.glyphs, r.threshold));
   if (!failing.length) return;
@@ -396,26 +543,27 @@ async function report(
  * forced in CSS (DevTools `CSS.forcePseudoState`), reads its text's look. No pointer move, no
  * wait, no screenshot. Transitions are off, so each read is the state's end value.
  */
-async function prepass(
-  page: Page,
-  forcer: StateForcer,
-  c: StateTextCandidate,
-): Promise<PrepassVerdict> {
+async function prepass(page: Page, forcer: StateForcer, g: StateGroup): Promise<PrepassResult> {
+  const c = g.first;
+  // On screen, so what is drawn around the text can be read (`solid`).
+  await page.evaluate((id) => window.__ca11yVisual.hoverPoint(id), c.id);
   const rest = await styleOf(page, c);
   // Already hovered or focused at rest: the real measurement decides (it skips such a control).
-  if (!rest || rest.hovered || rest.focusVisible) return 'unknown';
+  if (!rest || rest.hovered || rest.focusVisible) return { verdict: 'unknown' };
   const chain = await forcer.resolve(c.id, c.texts);
-  if (!chain) return 'unknown';
+  if (!chain) return { verdict: 'unknown' };
   try {
+    const keys: StateKeys = {};
     for (const state of ['hover', 'focus'] as const) {
       await forcer.force(chain, state);
-      const now = await styleOf(page, c);
-      if (!now) return 'unknown';
-      if (changedTexts(rest, now).length) return 'changed';
+      const now = await styleOf(page, c, true);
+      if (!now) return { verdict: 'unknown' };
+      const key = stateMeasureKey(g.key, rest, now);
+      if (key) keys[state] = key;
     }
-    return 'same';
+    return keys.hover || keys.focus ? { verdict: 'changed', keys } : { verdict: 'same' };
   } catch {
-    return 'unknown';
+    return { verdict: 'unknown' };
   } finally {
     await forcer.clear();
   }
@@ -429,20 +577,20 @@ async function prepassGroups(
   run: VisualRun,
   groups: readonly StateGroup[],
   until: number,
-): Promise<Map<string, PrepassVerdict>> {
-  const verdicts = new Map<string, PrepassVerdict>();
+): Promise<Map<string, PrepassResult>> {
+  const verdicts = new Map<string, PrepassResult>();
   const todo = groups.filter((g) => !g.first.listened);
   if (!todo.length) return verdicts;
   const { page } = run.ctx;
   const forcer = await openStateForcer(page);
   if (!forcer) {
-    for (const g of todo) verdicts.set(g.key, 'unknown');
+    for (const g of todo) verdicts.set(g.key, { verdict: 'unknown' });
     return verdicts;
   }
   try {
     for (const g of todo) {
       if (Date.now() >= until || run.outOfTime(3_000)) break;
-      verdicts.set(g.key, await prepass(page, forcer, g.first));
+      verdicts.set(g.key, await prepass(page, forcer, g));
     }
   } finally {
     await forcer.close();
@@ -460,7 +608,11 @@ async function prepassGroups(
  *
  * A pre-pass forces each style group's states in CSS first and reads the look only; just the
  * groups whose look changes, and controls with their own hover or focus listeners, are measured
- * for real, up to `visual.maxHoverFocusContrast` groups within a share of the time left.
+ * for real, up to `visual.maxHoverFocusContrast` groups within a share of the time left. A state
+ * whose look was already measured with a pass (the same text color and threshold on the same
+ * solid background, `stateMeasureKey`) isn't measured again, and a group with nothing left to
+ * measure is covered. A look that fails stands for nothing: each control that shares it is
+ * measured, so each keeps its own finding.
  */
 export async function checkHoverFocusTextContrast(run: VisualRun): Promise<void> {
   const max = run.config.maxHoverFocusContrast;
@@ -478,28 +630,29 @@ export async function checkHoverFocusTextContrast(run: VisualRun): Promise<void>
   const until = stateBudgetUntil(Date.now(), run.timeLeft());
   let toMeasure = 0;
   let unchecked = groups.length;
-  let measured = 0;
+  const progress = { done: 0 };
   await page.evaluate(() => window.__ca11yVisual.setTransitionsOff(true));
   try {
     await toRest(page);
     await settle(page, SETTLE_MS);
-    const verdicts = await prepassGroups(run, groups, until);
-    const plan = groupsToMeasure(groups, verdicts);
-    toMeasure = plan.measure.length;
-    unchecked = plan.unchecked;
     await withScrollRestored(page, async () => {
-      for (const g of plan.measure) {
-        if (!mayMeasureGroup(measured, max, Date.now(), until) || run.outOfTime(3_000)) break;
-        measured++;
-        await measureControl(run, g.first);
-      }
+      const verdicts = await prepassGroups(run, groups, until);
+      const plan = groupsToMeasure(groups, verdicts);
+      toMeasure = plan.measure.length;
+      unchecked = plan.unchecked;
+      await walkStateGroups(plan.measure, progress, {
+        keysOf: (g) => (g.first.listened ? undefined : verdicts.get(g.key)?.keys),
+        mayStart: (measured) =>
+          mayMeasureGroup(measured, max, Date.now(), until) && !run.outOfTime(3_000),
+        measure: (g, states, keys, passed) => measureControl(run, g, states, keys, passed),
+      });
     });
   } finally {
     await toRest(page).catch(() => undefined);
     await page.evaluate(() => window.__ca11yVisual.setTransitionsOff(false)).catch(() => undefined);
     // Groups whose look changes left unmeasured (the cap, or the check's time ran out) are a gap,
     // not a pass. Groups that look as at rest are covered.
-    if (stateCapGap({ truncated: found.truncated, unchecked, toMeasure, measured }))
+    if (stateCapGap({ truncated: found.truncated, unchecked, toMeasure, done: progress.done }))
       run.ctx.reportIncomplete?.('cap', { ruleId: hoverFocusTextContrastRule.id });
   }
 }

@@ -1,0 +1,6 @@
+{
+  "page": "visual/hover-focus-text-contrast-shared-ok.html",
+  "title": "Community orchestra: sixteen link styles that share one hover and one focus style, and ticket buttons that stay readable on focus",
+  "correctPattern": true,
+  "issues": []
+}

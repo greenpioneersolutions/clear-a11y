@@ -1,0 +1,23 @@
+{
+  "page": "visual/hover-focus-text-contrast-shared.html",
+  "title": "Community orchestra: sixteen link styles that share one hover and one focus style, and two ticket buttons that fade on focus",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/hover-focus-text-contrast-shared#1",
+      "wcag": ["1.4.3"],
+      "selector": "#adult-tickets",
+      "layer": "visual",
+      "description": "With keyboard focus the adult tickets button turns light coral behind its white text: #ffffff on #f08080, about 2.6:1 against the real pixels behind the letters (needs 4.5:1).",
+      "ruleId": "visual/hover-focus-text-contrast"
+    },
+    {
+      "id": "visual/hover-focus-text-contrast-shared#2",
+      "wcag": ["1.4.3"],
+      "selector": "#child-tickets",
+      "layer": "visual",
+      "description": "The child tickets button, in another class, has the same failing focus style as the adult tickets button: #ffffff on #f08080, about 2.6:1 (needs 4.5:1).",
+      "ruleId": "visual/hover-focus-text-contrast"
+    }
+  ]
+}
