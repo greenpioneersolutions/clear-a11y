@@ -56,6 +56,23 @@ for (const g of groupByInstance(report.findings)) {
 }
 ```
 
+**Recorded flows** ([ADR 0035](../../docs/adr/0035-recorded-flow-format.md), [ADR 0036](../../docs/adr/0036-flow-credentials.md); not replayed yet, see [the flow format](../../docs/flows.md)). `FlowSchema` is the strict Zod schema of a `*.flow.json` file (`format: "clear-a11y-flow"`, `version: 1`), and `parseFlow(textOrValue)` checks one before anything runs: it returns `{ ok: true, flow }` or `{ ok: false, issues }`, each issue with a path such as `steps[3].target.css`, and `formatFlowIssues` prints them one per line. It refuses files over 256 KiB (`FLOW_LIMITS`), unknown fields and step kinds, URLs that aren't `http:` or `https:` (`flowUrlProblem`, `resolveFlowUrl`), CSS targets that would reach Playwright's other selector engines (`flowCssProblem`), and newer format versions. `flowState(flow, step)` is the page state a `scan` step gives its findings (`checkout/basket`). The config's `flows` section holds `files`, `allowOrigins` (checked by `flowOriginProblem`) and `secretsFile`.
+
+Credentials are pure functions that take the environment and the secrets as arguments: `parseFlowValue` reads a `type` value as literal text or one placeholder (`${env:CLEAR_A11Y_FLOW_…}` only, or `${secret:name}`), `flowPlaceholders` lists the ones a flow uses, `resolveFlowValues(flow, { env, secrets })` resolves them all before the first step or names every missing one (never a value), `literalIntoSecretFieldProblem` refuses literal text in password, one-time-code and payment fields, and `createRedactionSet(resolved)` replaces each value with `[redacted]` in text or in any object (`redactDeep`). `parseSecretsFile` and `secretsFileModeProblem` check the secrets file's contents and permission bits; reading it, and asking git whether it is ignored, is the caller's job.
+
+```ts
+import { createRedactionSet, parseFlow, resolveFlowValues } from '@clear-a11y/core';
+
+const parsed = parseFlow(flowText);
+if (parsed.ok) {
+  const values = resolveFlowValues(parsed.flow, { env: process.env, secrets });
+  if (values.ok) {
+    const redaction = createRedactionSet(values.resolved);
+    redaction.redact('Signed in as tester@example.test'); // "Signed in as [redacted]"
+  }
+}
+```
+
 The Finding schema is a public API. Changes to it go through an architecture decision record and are called out in the changelog.
 
 ## Documentation
