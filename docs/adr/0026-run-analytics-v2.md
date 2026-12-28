@@ -186,7 +186,7 @@ Amendment 1 made `too-little-text` not a gap, so a page view with too little tex
 
 ## Amendment 3 (2026-12-27): a Tab loop inside content a state opened, which Escape closes, is not a walk gap
 
-- Status: Proposed
+- Status: Accepted (2026-12-28, accepted by the maintainer)
 
 ### Context
 
