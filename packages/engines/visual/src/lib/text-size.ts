@@ -44,22 +44,48 @@ export function median(values: readonly number[]): number | undefined {
 }
 
 /**
+ * Median of values that each count `weight` times (pure): the value at which half the total
+ * weight is reached, or the mean of the two values either side of an exact half. With equal
+ * weights it is `median`. Items with no weight are left out; undefined when none are left.
+ */
+export function weightedMedian(
+  items: readonly { value: number; weight: number }[],
+): number | undefined {
+  const sorted = items.filter((i) => i.weight > 0).sort((a, b) => a.value - b.value);
+  const half = sorted.reduce((sum, i) => sum + i.weight, 0) / 2;
+  let reached = 0;
+  for (const [n, item] of sorted.entries()) {
+    reached += item.weight;
+    if (reached > half) return item.value;
+    if (reached === half) return (item.value + (sorted[n + 1]?.value ?? item.value)) / 2;
+  }
+  return undefined;
+}
+
+/**
  * Median growth of the page's own text (not form controls) between two measures of the same
  * elements in the same layout, such as before and after the browser's default text size is
  * doubled (pure). Undefined when no element was measured both times.
+ *
+ * With `chars` (characters of each element's own text, by id), each element counts once per
+ * character, so the growth is that of most of the page's text, not of most of its elements: a few
+ * short headings or menu items in rem can't outvote paragraphs in px. Elements missing from
+ * `chars` count as one character.
  */
 export function pageTextGrowth(
   before: readonly FontMeasure[],
   after: readonly FontMeasure[],
+  chars?: ReadonlyMap<number, number>,
 ): number | undefined {
   const now = new Map(after.map((f) => [f.id, f]));
-  const growth: number[] = [];
+  const growth: { value: number; weight: number }[] = [];
   for (const b of before) {
     const a = now.get(b.id);
     if (!a || b.control || !(b.fontSize > 0)) continue;
-    growth.push(effectiveGrowth(b.fontSize, a.fontSize, 1));
+    const weight = chars ? Math.max(1, chars.get(b.id) ?? 1) : 1;
+    growth.push({ value: effectiveGrowth(b.fontSize, a.fontSize, 1), weight });
   }
-  return median(growth);
+  return chars ? weightedMedian(growth) : median(growth.map((g) => g.value));
 }
 
 /**

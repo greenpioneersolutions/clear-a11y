@@ -55,6 +55,9 @@ const OK_PAGES = [
   // #198: small print in rem on a page that doesn't read devicePixelRatio, zoomed for real.
   'visual/text-shrinks-on-zoom-ok.html',
   'visual/control-text-not-resized-ok.html',
+  // A heading in rem on a page in px, with a button that inherits the body's px size: the button
+  // follows the text around it, and one heading doesn't make the page's text grow.
+  'static/aria-tooltip-name-ok.html',
   // #198: a shortened summary with a link to the full text, a menu behind a button at 200% zoom,
   // and a map that zooms itself only under the pointer.
   'visual/text-resize-truncated-answered-ok.html',
