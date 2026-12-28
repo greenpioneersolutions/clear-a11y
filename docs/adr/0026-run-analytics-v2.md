@@ -217,3 +217,62 @@ The "Known limitation, web walks that end early" consequence says a walk that en
 - Replay the state and walk on from just after the content: this doubles the state's load and walk time and adds no coverage the default state doesn't already give.
 - Exempt any loop in any disclosure state: this would hide a real trap in content Escape doesn't close, or a loop that reaches the page behind the content. Rejected as claiming more than was measured.
 - Leave the two page views partial: correct-pattern pages would keep showing as partial scans, and users' runs with the same pattern would stay `partial` and lose their page hashes for a walk that did see everything the state adds.
+
+## Amendment 4 (2026-12-28): a Tab loop inside one open modal dialog, and a walk that goes on past a loop, are not walk gaps
+
+- Status: Proposed
+
+### Context
+
+The "Known limitation, web walks that end early" consequence (decision 52) says a walk that ends in a cycle is `incomplete`, including a cycle `keyboard/keyboard-trap` reports as a trap, unless the cycle was the whole Tab order or the state is a dialog (`modal`, `dialog`, `alertdialog`) with an overlay and every stop of the cycle is inside it. When it was written, a cycle always ended the walk. Two merged changes (part of #196) changed when engine-keyboard lists a page view as a walk gap. They were recorded in decision files and in the engine README, but not in this ADR. Amendment 3's Context mentions both in passing. This amendment records what the code does today. It changes no code.
+
+- #393 (merged 2026-12-22; decision `2026-12-22-keyboard-gds-false-alarms.md`, item 1). `walkGap` exempted a dialog's Tab cycle only in dialog states with an overlay. In the default state, a page with a modal dialog open when it loads was listed as `incomplete`, although the dialog keeps focus inside on purpose. Three correct-pattern pages were partial for this reason: `static/aria-hidden-focus-sentinel-ok.html`, `keyboard/modal-contained-ok.html` and `keyboard/modal-focus-listener-trap-ok.html`.
+- #438 (merged 2026-12-23; decision `2026-12-22-keyboard-walk-past-trap.md`). All eight W3C ACT 80af7b pages and the GDS keyboard trap page ended the walk in a cycle. Each was listed as `incomplete`, and the rest of the page after the trap was never checked. An auditor who finds a trap reloads the page or clicks past it and keeps going.
+
+### Decision
+
+1. **A loop inside one open modal dialog.** In any state, a walk that ends in a cycle is not a gap when every member of the cycle sits in one and the same open modal dialog. An open modal dialog is a `<dialog>` opened with `showModal()` (`dialog:modal`), or a visible `role="dialog"` or `role="alertdialog"` element with `aria-modal="true"`. A newsletter dialog open when the page loads is the typical case.
+   - `openModalOf` (page script, `packages/engines/keyboard/src/lib/page-scripts.ts`) names the innermost open modal dialog that holds each cycle member, or none. `cycleInOneModal` (pure, `engine.ts`) requires every member to be in the same one. `walkGap` reads the result as `WalkGapFacts.modalOf`.
+   - The read happens in `afterCycle`, when Tab first loops and before the trap check, because the trap check's Escape press can close a dialog that was open on load.
+   - It is not read in a dialog state with an overlay selector: there, the existing dialog-overlay exemption decides.
+   - If the read fails, `modalOf` is null: the gap stays `incomplete` and the walk ends at the loop (claim less).
+   - The walk does not go on past such a loop (item 2). The trap check still runs on the loop, so this exempts only the gap, not a `keyboard/keyboard-trap` finding.
+2. **Walking on past a loop.** When engine-keyboard's own walk (`WalkOptions.afterCycle`) first finds a Tab loop, the engine runs the `keyboard/keyboard-trap` check on the page as the loop left it. Then it goes on past the loop:
+   - It picks the first tabbable element after the last loop member, in document order, that the walk hasn't reached (`nextAfterLoop` over `tabbableOrder`).
+   - It moves the place Tab continues from to just before that element by script. The page's `blur` and `focusout` handlers are held back during the move (`startBefore`). Then it goes on pressing Tab. `WalkResult.resumed` records where.
+   - It goes on past one loop only.
+   - It doesn't go on, and the walk ends at the loop under the cycle rules, in these cases: an overlay state; a loop whose members are all inside one open modal dialog; a failed modal read; a loop in content a state opened that Escape closed (Amendment 3); a failed read of the tabbable order; no unreached element after the loop, or loop members that aren't in the light-DOM order (inside a frame or a shadow root); or a failed move.
+   - The runner's own walks don't pass `afterCycle`, so a loop ends them as before.
+
+   When the walk went on (`walk.resumed`), `walkGap` decides like this:
+   - `cap` when the second part ended `max` or `frame`.
+   - Otherwise, whether the second part wrapped out of the page or ended in a second loop, no gap only when every light-DOM tabbable element is among the two parts' stops together (`visitedEveryTabbable`). This is the same set comparison as the "whole Tab order" exemption: one radio stands for its named group, and a page with a tabbable element in an open shadow root is never exempt. A `wrapped` second part is checked too, because elements before the place the walk went on from can still be unvisited.
+   - Otherwise `incomplete`, including when `listTabbable` failed (claim less).
+   - The modal exemption (item 1) and the opened-content exemption (Amendment 3) apply only to a walk that ended at its first loop, never to a walk that went on.
+
+   So a trap followed by a walk that reaches every other tabbable element leaves the page view complete. The trap is reported as `keyboard/keyboard-trap`, with its tier unchanged.
+
+3. This amends the "Known limitation" consequence in two places. A cycle `keyboard/keyboard-trap` reports is no longer always `incomplete`: when the walk went on past it and reached every other tabbable element, there is no gap. And a cycle inside one open modal dialog is not a gap in any state, not only in dialog states with an overlay.
+
+### Consequences
+
+- Why it is safe to claim these walks are complete:
+  - A modal dialog keeps focus inside on purpose while it is open: `showModal()` makes the page behind it inert, and `aria-modal="true"` says the author made it so. Its cycle is the whole Tab order a user can reach while it is open. That is the reasoning decision 52 already applied to dialog states.
+  - A walk that went on past a loop is complete only when the two parts together reached every tabbable element. The trap is a barrier, and it is reported as one. It is not a reason to leave the rest of the page unchecked.
+- How the scripted move stays out of the results: the element after the move gets focus from a real Tab press, so `:focus-visible` and focus handlers behave as they do for a person. Checks that compare a stop with the one before it (focus order, column revisits, invisible runs) read each part alone (`walkSegments`). Skip-link checks read only the part before the loop (`beforeResume`). The trap check's own key presses are never blamed on a stop for 3.2.1.
+- Claim less: a failed modal read, a failed tabbable-order read or a failed `listTabbable` all keep the gap. A loop that is only partly inside a modal dialog, or spread across two dialogs, is still `incomplete`.
+- Run analytics: a page with a real trap no longer makes the run `partial` and keeps its page hash when the rest of its Tab order was reached. The trap shows up as a finding, not as a gap.
+- Cost:
+  - When a modal dialog is open on load, this page view doesn't walk the page behind the dialog. That content is checked only in a state where the dialog is closed, if the state explorer produced one. The dialog-state exemption has the same limit.
+  - A second loop is not walked past and leaves the gap. So does a page with tabbable elements in shadow DOM, and a loop with elements after it that are inside a shadow root or frame.
+  - The presses after the move count toward `keyboard.maxStops`, and running out of them is `cap`, as before.
+- Measured effect: #393 cleared the three partial page views named above. After #438, the benchmark refresh (#440) listed two seeded partial scans left, both covered by Amendment 3. This amendment adds no new behaviour, so it has no benchmark effect.
+- Public API additions, already shipped in #438: the optional `WalkResult.resumed`, the optional `WalkOptions.afterCycle` and `WalkOptions.onResumed`, and the type `WalkResume` in `@clear-a11y/engine-keyboard`. `WalkGapFacts.modalOf`, `cycleInOneModal`, `nextAfterLoop`, `walkSegments` and `beforeResume` are not in the package index. The Finding schema and the run event schema do not change.
+
+### Alternatives considered
+
+- Keep a modal dialog's loop as a gap outside dialog states. Rejected: correct-pattern pages with a dialog open on load would stay partial, and users' runs with the same pattern would be `partial` and lose their page hashes, for a walk that saw every element a user can reach.
+- Walk on past a loop inside a modal dialog. Rejected: the page behind an open modal dialog is meant to be out of reach until the dialog closes, so the walk would check elements a user can't Tab to yet.
+- Keep ending the walk at a trap and only stop reporting the gap. Rejected: that hides the gap but still leaves the rest of the page unchecked.
+- Focus the element after the loop with `focus()` instead of moving the start point and pressing Tab. Rejected: `:focus-visible` may not match after a scripted focus, so the indicator check could report focus as invisible on correct pages.
+- Walk on past every loop. Rejected: a page full of loops could use up the walk's time limit, and one loop covers every case in the benchmark.
