@@ -22,12 +22,13 @@ People with low vision who use a larger default text size instead of zoom. They 
 
 The engine reads the computed `font-size` of each text input, `select`, `textarea` and button, and of the page's other text. Then it doubles the browser's default text size through Chromium's own font size setting (CDP `Page.setFontSizes`, the setting people change in the browser) and reads them again.
 
-A control is reported when the page's other text grew (median growth at least 180%) and the control's text grew less than 120%. It is `likely`, not `violation`: browser zoom still enlarges the control, and 1.4.4 can be met by zoom.
+A control is reported when the page's other text grew (median growth at least 180%) and the control's text grew less than 120%. The median counts each text element once per character of its own text, so it is the growth of most of the page's words, not of most of its elements: one large heading in `rem` on a page in `px` doesn't count as the page's text growing. It is `likely`, not `violation`: browser zoom still enlarges the control, and 1.4.4 can be met by zoom.
 
 Not reported:
 
-- Pages whose own text doesn't follow the setting either (all `px`). They rely on zoom, which enlarges controls too.
+- Pages whose own text doesn't follow the setting either (all or mostly `px`). They rely on zoom, which enlarges controls too.
 - Controls still at the browser's own control font size (13.33px in Chromium). The browser keeps that size whatever the setting, so every unstyled form would be flagged; the author didn't fix it, and zoom enlarges it.
+- Controls whose text is the same size as their parent's, both before and after the change (`font: inherit`, `1em`, `100%`). Their text is as big as the text around them, which is what the fix below asks for. If that surrounding text is fixed in `px`, the container sets the size, not the control, and zoom enlarges both. This rule doesn't report it.
 
 At most 5 findings per page. The screenshot is taken with the larger text size on.
 

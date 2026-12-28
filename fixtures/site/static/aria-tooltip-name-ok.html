@@ -8,8 +8,10 @@
       body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
       main { padding: 16px; max-width: 40rem; }
       :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
-      /* A compact heading keeps the opened tooltip inside a 320 by 256 viewport. */
-      h1 { margin: 0 0 8px; font-size: 24px; }
+      /* A compact heading keeps the opened tooltip inside a 320 by 256 viewport. It is in rem, on a
+         page whose other text is in px: the button inherits the body's 16px, so its text is as
+         big as the text around it (regression for visual/control-text-not-resized). */
+      h1 { margin: 0 0 8px; font-size: 1.5rem; }
       .help { position: relative; display: inline-block; }
       #help-trigger { min-height: 44px; padding: 6px 12px; font: inherit; color: #1a1a1a; background: #fff; border: 2px solid #1a1a1a; border-radius: 4px; cursor: pointer; }
       #help-tip { position: absolute; top: 100%; left: 0; z-index: 1; box-sizing: border-box; width: 280px; max-width: calc(100vw - 32px); padding: 8px; color: #fff; background: #1a1a1a; }
