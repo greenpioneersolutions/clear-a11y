@@ -252,7 +252,8 @@ describe('scan (integration)', () => {
       'static/tooltip-no-name#1',
     ]);
     expect(r.violation.precision).toBe(1);
-  });
+    // Scans every static/ fixture page, and each axe rule page batch adds more: allow 3 minutes.
+  }, 180_000);
 
   it('runs persona tasks through the registry; findings are never violations', async () => {
     const personas = JSON.parse(readFileSync(fixturesPersonasFile(), 'utf-8')) as Record<
