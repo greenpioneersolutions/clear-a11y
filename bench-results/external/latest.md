@@ -1,16 +1,16 @@
 # Clear A11Y external benchmark
 
-Generated 2026-12-28T06:12:32.500Z. Test material we did not write: 4 source(s), 710 scored pages (344 passing examples), 445 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
+Generated 2026-12-28T08:32:53.147Z. Test material we did not write: 4 source(s), 710 scored pages (344 passing examples), 445 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
 
 | Source | Pages (passing) | Recall (any tier) | Precision of `violation` | Noise on passing pages | Findings outside the source's scope | Excluded list items |
 |---|---|---|---|---|---|---|
 | [W3C ACT Rules test cases](https://www.w3.org/WAI/standards-guidelines/act/rules/) | 605 (333) | 90.4% (246/272) | 100.0% (193/193) | 11 of 333 pages (12 findings) | 514 | 33 |
-| [GDS accessibility tool audit test pages](https://github.com/alphagov/accessibility-tool-audit) | 78 (0) | 92.6% (75/81) | 100.0% (34/34) | n/a (no passing pages) | 26 | 61 |
+| [GDS accessibility tool audit test pages](https://github.com/alphagov/accessibility-tool-audit) | 78 (0) | 93.8% (76/81) | 100.0% (34/34) | n/a (no passing pages) | 26 | 61 |
 | [GOV.UK Design System patterns (input purpose)](https://design-system.service.gov.uk/) | 19 (7) | 100.0% (19/19) | n/a (0/0) | 0 of 7 pages (0 findings) | 6 | 0 |
 | [W3C WAI Before and After Demonstration (BAD)](https://www.w3.org/WAI/demos/bad/) | 8 (4) | 86.3% (63/73) | 100.0% (176/176) | 0 of 4 pages (0 findings) | 56 | 37 |
-| **All external sources** | 710 (344) | 90.6% (403/445) | 100.0% (403/403) | 11 of 344 pages (12 findings) | 602 | 131 |
+| **All external sources** | 710 (344) | 90.8% (404/445) | 100.0% (403/403) | 11 of 344 pages (12 findings) | 602 | 131 |
 
-Findings: 655 counted (violation 403, likely 83, needs-review 169).
+Findings: 656 counted (violation 403, likely 83, needs-review 170).
 
 ## Recall by expected layer
 
@@ -20,7 +20,7 @@ Findings: 655 counted (violation 403, likely 83, needs-review 169).
 | at | 95.1% | 156/164 |
 | keyboard | 100.0% | 39/39 |
 | states | 90.9% | 10/11 |
-| static | 83.3% | 75/90 |
+| static | 84.4% | 76/90 |
 | visual | 100.0% | 56/56 |
 | voice | 100.0% | 16/16 |
 
@@ -28,7 +28,7 @@ Findings: 655 counted (violation 403, likely 83, needs-review 169).
 
 | Layer | Issues |
 |---|---|
-| at | 123 |
+| at | 124 |
 | keyboard | 35 |
 | runner | 4 |
 | states | 12 |
@@ -43,7 +43,7 @@ An issue counts under every success criterion it lists, and as matched under a c
 
 | SC | Title | All sources | act-rules | alphagov | govuk-patterns | w3c-bad |
 |---|---|---|---|---|---|---|
-| 1.1.1 | Non-text Content | 82.9% (34/41) | 23/26 | 7/11 | – | 4/4 |
+| 1.1.1 | Non-text Content | 85.4% (35/41) | 23/26 | 8/11 | – | 4/4 |
 | 1.2.1 | Audio-only and Video-only (Prerecorded) | 62.5% (5/8) | 3/6 | 2/2 | – | – |
 | 1.2.2 | Captions (Prerecorded) | 100.0% (3/3) | 2/2 | 1/1 | – | – |
 | 1.2.3 | Audio Description or Media Alternative (Prerecorded) | 40.0% (2/5) | 1/4 | 1/1 | – | – |
@@ -151,10 +151,10 @@ Recall of a criterion split by the `kind` its expected entries are tagged with i
 | Metric | Value |
 |---|---|
 | Precision of `likely` (reporting only) | 100.0% (83/83) |
-| Precision of `needs-review` (reporting only) | 92.9% (157/169) |
-| Review questions per page | mean 0.58, max 16 (`w3c-bad/WAI/demos/bad/before/home.html`); 409 on 243 of 710 pages |
+| Precision of `needs-review` (reporting only) | 92.9% (158/170) |
+| Review questions per page | mean 0.58, max 16 (`w3c-bad/WAI/demos/bad/before/home.html`); 410 on 244 of 710 pages |
 | Instance recall | 100.0% (19/19); 426 page-level issues left out |
-| Recall by issue type | 90.4% (396/438) |
+| Recall by issue type | 90.6% (397/438) |
 
 ## Precision by tier
 
@@ -164,7 +164,7 @@ Precision of a tier = findings of that tier that match an expected issue ÷ all 
 |---|---|---|---|---|
 | violation | 100.0% | 403/403 | 0 | 0 |
 | likely | 100.0% | 83/83 | 0 | 0 |
-| needs-review | 92.9% | 157/169 | 0 | 12 |
+| needs-review | 92.9% | 158/170 | 0 | 12 |
 
 ### Precision by WCAG success criterion
 
@@ -172,7 +172,7 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 
 | SC | Title | violation | likely | needs-review |
 |---|---|---|---|---|
-| 1.1.1 | Non-text Content | 100.0% (143/143) | 100.0% (2/2) | 100.0% (9/9) |
+| 1.1.1 | Non-text Content | 100.0% (143/143) | 100.0% (2/2) | 100.0% (10/10) |
 | 1.2.1 | Audio-only and Video-only (Prerecorded) | – | – | 66.7% (8/12) |
 | 1.2.2 | Captions (Prerecorded) | – | 100.0% (1/1) | 80.0% (4/5) |
 | 1.2.3 | Audio Description or Media Alternative (Prerecorded) | – | – | 62.5% (5/8) |
@@ -231,7 +231,7 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 | Rank | SC | Title | Missed / expected | By source | Examples |
 |---|---|---|---|---|---|
 | 1 | 2.4.6 | Headings and Labels | 9/16 | act-rules 5, w3c-bad 4 | act-rules: Heading is descriptive: Failed Example 3<br>act-rules: Heading is descriptive: Failed Example 1<br>act-rules: Heading is descriptive: Failed Example 2 |
-| 2 | 1.1.1 | Non-text Content | 7/41 | act-rules 3, alphagov 4 | act-rules: Image accessible name is descriptive: Failed Example 2<br>act-rules: Image accessible name is descriptive: Failed Example 1<br>act-rules: Image accessible name is descriptive: Failed Example 3 |
+| 2 | 1.1.1 | Non-text Content | 6/41 | act-rules 3, alphagov 3 | act-rules: Image accessible name is descriptive: Failed Example 2<br>act-rules: Image accessible name is descriptive: Failed Example 1<br>act-rules: Image accessible name is descriptive: Failed Example 3 |
 | 3 | 1.3.1 | Info and Relationships | 6/43 | alphagov 6 | alphagov: Tables: Table has an empty table header<br>alphagov: Forms: Empty label found<br>alphagov: Forms: Form element has no label |
 | 4 | 1.3.3 | Sensory Characteristics | 5/5 | act-rules 4, alphagov 1 | act-rules: Content has alternative for visual reference: Failed Example 3<br>act-rules: Content has alternative for visual reference: Failed Example 2<br>act-rules: Content has alternative for visual reference: Failed Example 4 |
 | 5 | 2.4.2 | Page Titled | 5/16 | act-rules 1, w3c-bad 4 | act-rules: HTML page title is descriptive: Failed Example 1<br>w3c-bad: 2.4.2 Page Titled: fail<br>w3c-bad: 2.4.2 Page Titled: fail |
@@ -565,7 +565,7 @@ Pages with expected issues. "Not cited" lists criteria of a found issue that no 
 | `alphagov/tests/images-background-image-that-conveys-information-does-not-have-a-text-alternative.html` | 1/1 | at/background-image-content | – | – |
 | `alphagov/tests/images-image-alt-attribute-contains-image-file-name.html` | 1/1 | at/alt-text-suspicious | – | – |
 | `alphagov/tests/images-image-has-empty-alt-and-non-empty-title.html` | 1/1 | at/image-hidden-informative | – | – |
-| `alphagov/tests/images-image-that-conveys-information-has-an-empty-alt-attribute.html` | 0/1 | – | 1.1.1 | – |
+| `alphagov/tests/images-image-that-conveys-information-has-an-empty-alt-attribute.html` | 1/1 | at/image-hidden-informative | – | – |
 | `alphagov/tests/images-image-that-conveys-information-has-inappropriate-alt-text.html` | 0/1 | – | 1.1.1 | – |
 | `alphagov/tests/images-image-with-no-alt-attribute.html` | 1/1 | static/image-alt | – | – |
 | `alphagov/tests/images-image-with-partial-text-alternative.html` | 0/1 | – | 1.1.1 | – |
@@ -620,14 +620,6 @@ Pages with expected issues. "Not cited" lists criteria of a found issue that no 
 
 ## Gaps (ADR 0026)
 
-1 of 717 page views (0.1%) had a gap; 1 page views in 1 of 710 scans would make a run partial.
-
-Page views that would make a run partial, by reason: cap 1; by engine: engine-visual 1. A page view with gaps of two reasons or engines counts under each.
-
-1 of the 1 left only named rules unchecked (every other check finished); 0 left a whole engine's checks unchecked.
+0 of 717 page views (0.0%) had a gap; 0 page views in 0 of 710 scans would make a run partial.
 
 Too little text: 106 page views had too little text for a rule to judge (by rule: at/page-language-mismatch 106). Not counted as gaps: they don't make a run partial.
-
-| Engine | Reason | Rule | Page views | Examples |
-|---|---|---|---|---|
-| engine-visual | cap | visual/hover-focus-text-contrast | 1 | `w3c-bad/WAI/demos/bad/after/home.html` |
