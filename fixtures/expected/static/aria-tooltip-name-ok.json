@@ -1,0 +1,6 @@
+{
+  "page": "static/aria-tooltip-name-ok.html",
+  "title": "Correct pattern: a tooltip with its own text",
+  "correctPattern": true,
+  "issues": []
+}
