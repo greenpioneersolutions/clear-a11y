@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/context-change-on-focus-hint-ok.html",
+  "title": "Order receipt: a hint shown when the email field gets focus",
+  "correctPattern": true,
+  "issues": []
+}

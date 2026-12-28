@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Order receipt: a hint shown when the email field gets focus</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; box-sizing: border-box; }
+      label { display: block; font-weight: 600; }
+      input { font: inherit; padding: 8px; border: 1px solid #595959; width: 100%; max-width: 100%; box-sizing: border-box; }
+      .hint { margin: 4px 0 0; color: #3d3d3d; }
+      .hint[hidden] { display: none; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Get your receipt</h1>
+      <p>Thanks for your order. We can send a copy of the receipt to you by email.</p>
+      <!-- Correct pattern (SC 3.2.1): when the email field gets focus, a hint appears under it, in
+           the page flow. It pushes the text below down a line and covers nothing. Understanding
+           3.2.1 calls this a change of content, not a change of context: focus stays in the field,
+           no window opens and the page is not rearranged. The hint is plain advice (no figures),
+           tied to the field with aria-describedby, and it hides again when the field loses
+           focus. -->
+      <form id="receipt" action="#">
+        <label for="email">Email address</label>
+        <input id="email" type="email" autocomplete="email" aria-describedby="email-hint" />
+        <p class="hint" id="email-hint" hidden>We use it only to send this receipt.</p>
+      </form>
+      <p>You can also print the receipt from your account page at any time.</p>
+    </main>
+    <script>
+      const email = document.getElementById('email');
+      const hint = document.getElementById('email-hint');
+      email.addEventListener('focus', () => {
+        hint.hidden = false;
+      });
+      email.addEventListener('blur', () => {
+        hint.hidden = true;
+      });
+      document.getElementById('receipt').addEventListener('submit', (e) => e.preventDefault());
+    </script>
+  </body>
+</html>
