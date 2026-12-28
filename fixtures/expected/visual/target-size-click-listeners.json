@@ -1,0 +1,31 @@
+{
+  "page": "visual/target-size-click-listeners.html",
+  "title": "Photo viewer: tiny clickable icons and a web component's tiny zoom buttons",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/target-size-click-listeners#icons",
+      "wcag": ["2.5.8"],
+      "selector": "#photo-like | #photo-share | #photo-delete",
+      "layer": "visual",
+      "description": "The photo's like, share and delete actions are 14px divs with click listeners, 2px apart: smaller than 24 by 24 CSS px with no spacing. Only their listeners show they are targets, so a person confirms it.",
+      "ruleId": "visual/target-size"
+    },
+    {
+      "id": "visual/target-size-click-listeners#zoom",
+      "wcag": ["2.5.8"],
+      "selector": "#photo-tools >>> #zoom-in | #photo-tools >>> #zoom-out",
+      "layer": "visual",
+      "description": "The zoom buttons inside the photo-tools web component's open shadow root are 16 by 16 CSS px and 2px apart.",
+      "ruleId": "visual/target-size"
+    },
+    {
+      "id": "visual/target-size-click-listeners#keyboard",
+      "wcag": ["2.1.1", "4.1.2"],
+      "selector": "#photo-like | #photo-share | #photo-delete",
+      "layer": "keyboard",
+      "description": "The photo's icon actions are divs with click listeners and no role: they can't be reached or activated with a keyboard, and voice software gives them no number.",
+      "ruleId": "keyboard/click-not-focusable"
+    }
+  ]
+}

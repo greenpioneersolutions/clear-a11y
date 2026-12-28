@@ -6,11 +6,13 @@ import {
   hitBox,
   TARGET_SIZE_DEFAULT_SIZE_QUESTION,
   TARGET_SIZE_EQUIVALENT_QUESTION,
+  TARGET_SIZE_LISTENER_QUESTION,
   targetSizeRule,
   type TargetSizeFailure,
   type TargetSizeInput,
   type TargetSizeResult,
 } from '../rules/target-size.js';
+import { markClickListeners } from './click-listeners.js';
 import { round, type VisualRun } from './context.js';
 import { isUndersized, TARGET_MIN, type Box } from './geometry.js';
 import { settle } from './layout.js';
@@ -34,9 +36,12 @@ interface Measurement {
 /**
  * Measures every target at the current viewport: boxes and exceptions in the page, then the area
  * that takes the click for the small targets that fail on their box alone, then the analysis.
+ * Elements with a click listener of their own are marked first, so the probe can add the small
+ * ones that aren't links, buttons or controls (#207); a failed listener read leaves them out.
  */
 async function measure(run: VisualRun): Promise<Measurement> {
   const { page } = run.ctx;
+  await markClickListeners(page).catch(() => undefined);
   const infos: TargetInfo[] = await page.evaluate(
     (eq) => window.__ca11yVisual.targets(eq),
     run.config.targetSizeEquivalent,
@@ -75,7 +80,13 @@ const size = (b: Box): string => `${round(b.width, 1)} x ${round(b.height, 1)} C
 
 function message(t: Measured, f: TargetSizeFailure, eq: Measured | undefined, at?: string): string {
   const where = at ? `${at}, this` : 'This';
-  const what = t.control ? 'custom checkbox or radio (drawn by its label)' : 'target';
+  const what = t.control
+    ? 'custom checkbox or radio (drawn by its label)'
+    : t.listenerOnly
+      ? 'element with a click listener (not a link, button or form control)'
+      : t.inShadow
+        ? 'target inside a web component'
+        : 'target';
   const clicks = t.hitBox ? ` (the area that takes the click is ${size(t.hitBox)})` : '';
   let text = `${where} ${what} is ${size(t.box)}${clicks}, smaller than 24 x 24, and a 24px circle centered on it touches another target. People with limited dexterity may activate the wrong one.`;
   if (f.reason === 'default-size')
@@ -87,6 +98,7 @@ function message(t: Measured, f: TargetSizeFailure, eq: Measured | undefined, at
 }
 
 function question(f: TargetSizeFailure): string | undefined {
+  if (f.reason === 'listener-only') return TARGET_SIZE_LISTENER_QUESTION;
   if (f.reason === 'default-size') return TARGET_SIZE_DEFAULT_SIZE_QUESTION;
   if (f.reason === 'equivalent-config' || f.reason === 'equivalent-name')
     return TARGET_SIZE_EQUIVALENT_QUESTION;
@@ -128,6 +140,8 @@ async function report(run: VisualRun, m: Measurement, narrow?: Box): Promise<Set
             ...(neighbor ? { neighbor: neighbor.selector } : {}),
             ...(eq ? { equivalent: eq.selector } : {}),
             ...(t.control ? { control: t.control } : {}),
+            ...(t.listenerOnly ? { listenerOnly: true } : {}),
+            ...(t.inShadow ? { inShadow: true } : {}),
             ...(narrow ? { viewportWidth: narrow.width, viewportHeight: narrow.height } : {}),
             reason: f.reason,
           },
@@ -182,7 +196,8 @@ export async function checkTargetSize(run: VisualRun): Promise<void> {
   const byId = new Map(wide.targets.map((t) => [t.id, t]));
   for (const p of wide.result.passes) {
     const t = byId.get(p.id);
-    if (!t || reported.has(t.selector) || !isUndersized(t.box)) continue;
+    // A listener-only element isn't known to be a target, so its size settles nothing.
+    if (!t || t.listenerOnly || reported.has(t.selector) || !isUndersized(t.box)) continue;
     const eq = p.equivalentTo === undefined ? undefined : byId.get(p.equivalentTo);
     run.ctx.recordPass?.({
       ruleId: targetSizeRule.id,

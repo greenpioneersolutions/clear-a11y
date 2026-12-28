@@ -37,6 +37,12 @@ export interface TargetSizeInput {
   /** Role (explicit or implied) and accessible name, for finding an equivalent control. */
   role?: string;
   name?: string;
+  /**
+   * Found only by a click listener of its own: not a link, button, form control or element with
+   * a control role. A delegated or decorative listener doesn't prove the spot is clickable, so it
+   * is `needs-review`, and it never makes a known target fail as its neighbor.
+   */
+  listenerOnly?: boolean;
 }
 
 /**
@@ -45,9 +51,10 @@ export interface TargetSizeInput {
  * - `default-size`: a plain link or button at the browser's default size for its text.
  * - `equivalent-config`: listed in `visual.targetSizeEquivalent`.
  * - `equivalent-name`: another target that passes has the same role and accessible name.
+ * - `listener-only`: found only by its click listener (no link, button or control role).
  */
 export type TargetSizeReason =
-  'measured' | 'default-size' | 'equivalent-config' | 'equivalent-name';
+  'measured' | 'default-size' | 'equivalent-config' | 'equivalent-name' | 'listener-only';
 
 export interface TargetSizeFailure {
   id: number;
@@ -130,8 +137,11 @@ export function findEquivalent(
  * Author CSS, a custom control and a label drawn as the control are `violation`. A plain link or
  * button the browser drew at its default size for its text is `needs-review`: the user-agent
  * exception ("determined by the user agent and not modified by the author") is debatable there.
+ * An element found only by its click listener is `needs-review`: the listener may be delegation
+ * or do nothing a person would call activating it.
  */
 export function targetSizeTier(t: TargetSizeInput): { tier: Tier; reason: TargetSizeReason } {
+  if (t.listenerOnly) return { tier: 'needs-review', reason: 'listener-only' };
   if (t.equivalent) return { tier: 'needs-review', reason: 'equivalent-config' };
   if (t.authorSized === false) return { tier: 'needs-review', reason: 'default-size' };
   return { tier: 'violation', reason: 'measured' };
@@ -143,6 +153,8 @@ export function targetSizeTier(t: TargetSizeInput): { tier: Tier; reason: Target
  * by the area that takes the click (`hitBox`) when known. Exempt targets still count as neighbors.
  * A target that fails but has an equivalent control (same `href`) is cleared; one with the same
  * role and name as a passing control becomes `needs-review` and names that control.
+ * A listener-only target is measured against every target, but is never the neighbor that makes
+ * a known target fail, and never the passing control that clears or names another.
  */
 export function analyzeTargetSize(targets: readonly TargetSizeInput[]): TargetSizeResult {
   const failing: { t: TargetSizeInput; neighbor: number }[] = [];
@@ -157,7 +169,11 @@ export function analyzeTargetSize(targets: readonly TargetSizeInput[]): TargetSi
       continue;
     }
     const others = targets.filter(
-      (o) => o.id !== t.id && !t.ancestors.includes(o.id) && !o.ancestors.includes(t.id),
+      (o) =>
+        o.id !== t.id &&
+        !t.ancestors.includes(o.id) &&
+        !o.ancestors.includes(t.id) &&
+        (t.listenerOnly || !o.listenerOnly),
     );
     const hit = spacingConflict(
       clickBox(t),
@@ -170,10 +186,10 @@ export function analyzeTargetSize(targets: readonly TargetSizeInput[]): TargetSi
     failing.push({ t, neighbor: others[hit]?.id ?? -1 });
   }
   const failed = new Set(failing.map((f) => f.t.id));
-  const passing = targets.filter((o) => !failed.has(o.id) && !o.exempt);
+  const passing = targets.filter((o) => !failed.has(o.id) && !o.exempt && !o.listenerOnly);
   const failures: TargetSizeFailure[] = [];
   for (const { t, neighbor } of failing) {
-    const eq = t.equivalent ? undefined : findEquivalent(t, passing);
+    const eq = t.equivalent || t.listenerOnly ? undefined : findEquivalent(t, passing);
     if (eq?.by === 'href') {
       passes.push({ id: t.id, reason: 'equivalent-href', equivalentTo: eq.id });
       continue;
@@ -255,3 +271,6 @@ export const TARGET_SIZE_EQUIVALENT_QUESTION =
 
 export const TARGET_SIZE_DEFAULT_SIZE_QUESTION =
   "This plain link or button is drawn at the browser's default size for its text, and the page's CSS doesn't change that size. Did the page make it this small or this crowded some other way (its font, or packing targets together outside a sentence), so the user-agent exception of 2.5.8 doesn't apply?";
+
+export const TARGET_SIZE_LISTENER_QUESTION =
+  'This element has a click listener of its own but is not a link, button or form control, so nothing in the markup says it is a target. Does clicking or tapping it do something, so it needs to be at least 24 by 24 CSS px or spaced from the targets around it?';

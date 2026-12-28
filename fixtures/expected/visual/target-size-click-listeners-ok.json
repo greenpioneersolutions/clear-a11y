@@ -1,0 +1,6 @@
+{
+  "page": "visual/target-size-click-listeners-ok.html",
+  "title": "Correct pattern: photo actions as real buttons and a web component's zoom buttons",
+  "correctPattern": true,
+  "issues": []
+}
