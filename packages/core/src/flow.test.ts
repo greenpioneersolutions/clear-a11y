@@ -347,6 +347,12 @@ describe('flowCssProblem', () => {
     expect(playwrightPseudoClass(`${':a'.repeat(200)}:visible`)).toBe(':visible');
   });
 
+  it('refuses CSS comments, which could hide a pseudo-class from the check', () => {
+    expect(flowCssProblem(':/**/text-matches("a")')).toMatch(/comments/);
+    expect(flowCssProblem('button:/* x */has-text("Pay")')).toMatch(/comments/);
+    expect(flowCssProblem('a /* note */')).toMatch(/comments/);
+  });
+
   it('runs in linear time on a long adversarial selector', () => {
     expect(flowCssProblem(`${'a'.repeat(400)}${' '.repeat(90)}=`)).toMatch(/not a Playwright/);
     expect(flowCssProblem(`${'a'.repeat(400)}${' '.repeat(90)}>`)).toBeUndefined();

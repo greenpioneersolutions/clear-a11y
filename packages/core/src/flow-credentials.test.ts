@@ -1,6 +1,8 @@
 import {
   REDACTED,
   createRedactionSet,
+  decodeEntities,
+  foldCase,
   redactionForms,
   flowEnvNameProblem,
   flowPlaceholders,
@@ -338,6 +340,41 @@ describe('createRedactionSet', () => {
   });
 
   describe('other forms of a value', () => {
+    it('matches a mixed-case value in text whose lower case changes length', () => {
+      const mixed = createRedactionSet([{ placeholder: 'p', value: 'Hunter22' }]);
+      expect(mixed.redact('İstanbul: Hunter22')).toBe(`İstanbul: ${REDACTED}`);
+      expect(mixed.redact('İstanbul HUNTER22 İ')).toBe(`İstanbul ${REDACTED} İ`);
+      const dotted = createRedactionSet([{ placeholder: 'p', value: 'İzmir-Pass' }]);
+      expect(dotted.redact('city İzmir-pass and İZMİR-PASS')).toBe(
+        `city ${REDACTED} and ${REDACTED}`,
+      );
+    });
+
+    it('keeps the length of the text when folding case', () => {
+      for (const s of ['İstanbul', 'ẞtraße', 'Hunter22', '\u{1F600}Ab']) {
+        expect(foldCase(s)).toHaveLength(s.length);
+      }
+      expect(foldCase('HuNtEr')).toBe('hunter');
+    });
+
+    it('matches markup that escapes some characters and leaves others raw', () => {
+      const amp = createRedactionSet([{ placeholder: 'p', value: "it's&me" }]);
+      expect(amp.redact(`<input value="it's&amp;me">`)).toBe(`<input value="${REDACTED}">`);
+      expect(amp.redact('<p>it&#39;s&me</p>')).toBe(`<p>${REDACTED}</p>`);
+      expect(amp.redact('<p>IT&#x27;S&#38;ME</p>')).toBe(`<p>${REDACTED}</p>`);
+      // A value that is itself entity-like text is still found as typed.
+      const literal = createRedactionSet([{ placeholder: 'p', value: 'a&amp;b-pass' }]);
+      expect(literal.redact('x a&amp;b-pass y')).toBe(`x ${REDACTED} y`);
+    });
+
+    it('decodes entities and maps each character back to its span', () => {
+      const { decoded, starts, ends } = decodeEntities('a&amp;b&#x1F600;&nbsp;');
+      expect(decoded).toBe('a&b\u{1F600}&nbsp;');
+      expect(starts.slice(0, 5)).toEqual([0, 1, 6, 7, 7]);
+      expect(ends.slice(0, 5)).toEqual([1, 6, 7, 16, 16]);
+      expect(decodeEntities('&#0;&#xD800;&#99999999;').decoded).toBe('&#0;&#xD800;&#99999999;');
+    });
+
     const tricky = createRedactionSet([{ placeholder: 'p', value: `Tom & "Jerry's"  <pw>` }]);
 
     it('matches the HTML-escaped form', () => {

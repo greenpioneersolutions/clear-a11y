@@ -203,6 +203,8 @@ export function flowCssProblem(css: string): string | undefined {
   ) {
     return 'must be a CSS selector, not a Playwright selector (xpath=, text=, internal:...)';
   }
+  // A comment between `:` and a name would hide a Playwright pseudo-class from the check below.
+  if (css.includes('/*')) return 'must not contain CSS comments (`/*`)';
   const pseudo = playwrightPseudoClass(css);
   if (pseudo) {
     return `must be plain CSS; ${pseudo} is a Playwright pseudo-class (text and layout matching are not allowed)`;
