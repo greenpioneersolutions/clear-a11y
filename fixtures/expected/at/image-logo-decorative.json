@@ -4,7 +4,7 @@
   "correctPattern": false,
   "issues": [
     {
-      "id": "at/image-hidden-informative#logo-1",
+      "id": "at/image-logo-decorative#logo-1",
       "wcag": ["1.1.1"],
       "selector": "#partner-fernway",
       "layer": "at",
@@ -12,7 +12,7 @@
       "ruleId": "at/image-hidden-informative"
     },
     {
-      "id": "at/image-hidden-informative#logo-2",
+      "id": "at/image-logo-decorative#logo-2",
       "wcag": ["1.1.1"],
       "selector": "#partner-harbour",
       "layer": "at",
@@ -20,7 +20,7 @@
       "ruleId": "at/image-hidden-informative"
     },
     {
-      "id": "at/image-hidden-informative#logo-3",
+      "id": "at/image-logo-decorative#logo-3",
       "wcag": ["1.1.1"],
       "selector": "#partner-quill",
       "layer": "at",
@@ -28,7 +28,7 @@
       "ruleId": "at/image-hidden-informative"
     },
     {
-      "id": "at/image-hidden-informative#logo-4",
+      "id": "at/image-logo-decorative#logo-4",
       "wcag": ["1.1.1"],
       "selector": "#cert-mark",
       "layer": "at",
