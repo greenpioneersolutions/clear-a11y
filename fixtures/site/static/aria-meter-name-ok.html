@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: a meter with a name</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .storage p { margin: 8px 0; }
+      .meter { box-sizing: border-box; width: 100%; max-width: 280px; height: 16px; border: 2px solid #1a1a1a; border-radius: 8px; background: #fff; overflow: hidden; }
+      .meter-fill { width: 62%; height: 100%; background: #1a5fb4; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: a meter with a name</h1>
+      <!-- Correct pattern for docs/rules/static/aria-meter-name.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <div class="storage">
+        <p id="storage-label">Storage used</p>
+        <div
+          id="storage-meter"
+          class="meter"
+          role="meter"
+          aria-labelledby="storage-label"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="62"
+          aria-valuetext="62 GB of 100 GB"
+        >
+          <div class="meter-fill"></div>
+        </div>
+        <p>62 GB of 100 GB</p>
+      </div>
+    </main>
+  </body>
+</html>

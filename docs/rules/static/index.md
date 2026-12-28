@@ -35,9 +35,14 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 - [`aria-command-name`](aria-command-name.md): custom button, link or menu item without a name.
 - [`aria-hidden-focus`](aria-hidden-focus.md): hidden content that keyboard focus can still reach.
 - [`aria-input-field-name`](aria-input-field-name.md): custom input without a name.
+- [`aria-meter-name`](aria-meter-name.md): meter without a name.
+- [`aria-progressbar-name`](aria-progressbar-name.md): progress bar without a name.
 - [`aria-required-attr`](aria-required-attr.md): role without the state it needs.
 - [`aria-required-children`](aria-required-children.md): role without the child roles it needs.
 - [`aria-required-parent`](aria-required-parent.md): role outside the parent role it needs.
+- [`aria-tab-name`](aria-tab-name.md): tab without a name.
+- [`aria-toggle-field-name`](aria-toggle-field-name.md): custom checkbox, radio or switch without a name.
+- [`aria-tooltip-name`](aria-tooltip-name.md): tooltip without text.
 - [`aria-valid-attr-value`](aria-valid-attr-value.md): ARIA attribute with an invalid value.
 - [`autocomplete-valid`](autocomplete-valid.md): autocomplete value that browsers don't recognize.
 - [`avoid-inline-spacing`](avoid-inline-spacing.md): text spacing locked in a style attribute.

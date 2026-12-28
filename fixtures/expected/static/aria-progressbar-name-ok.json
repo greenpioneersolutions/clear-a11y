@@ -1,0 +1,6 @@
+{
+  "page": "static/aria-progressbar-name-ok.html",
+  "title": "Correct pattern: a progress bar with a name",
+  "correctPattern": true,
+  "issues": []
+}

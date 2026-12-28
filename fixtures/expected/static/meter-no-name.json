@@ -1,0 +1,15 @@
+{
+  "page": "static/meter-no-name.html",
+  "title": "Account: a storage meter without a name",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/meter-no-name#1",
+      "wcag": ["1.1.1"],
+      "selector": "#storage-meter",
+      "layer": "static",
+      "description": "The storage meter is a div with role=meter drawn with CSS; the \"Storage used\" text above it isn't linked to it and it has no aria-label, aria-labelledby or title, so screen readers announce a meter with no name.",
+      "ruleId": "static/aria-meter-name"
+    }
+  ]
+}

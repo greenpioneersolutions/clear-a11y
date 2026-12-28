@@ -1,0 +1,16 @@
+{
+  "page": "static/tooltip-no-name.html",
+  "title": "Checkout: a tooltip whose text is hidden from screen readers",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/tooltip-no-name#1",
+      "wcag": ["4.1.2"],
+      "selector": "#help-tip",
+      "layer": "static",
+      "description": "The security code help tooltip (role=tooltip, opened on hover or focus) has its only text inside an aria-hidden span, so it has no name and the button's aria-describedby gives screen reader users nothing.",
+      "ruleId": "static/aria-tooltip-name",
+      "kind": "name"
+    }
+  ]
+}

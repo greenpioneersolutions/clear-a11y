@@ -1,0 +1,16 @@
+{
+  "page": "static/tab-no-name.html",
+  "title": "Store finder: icon-only tabs without names",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/tab-no-name#1",
+      "wcag": ["4.1.2"],
+      "selector": "#tab-list | #tab-map",
+      "layer": "static",
+      "description": "The store finder's list and map tabs are span elements with role=tab that show only an aria-hidden SVG icon, with no text, aria-label, aria-labelledby or title, so screen readers announce tabs with no names.",
+      "ruleId": "static/aria-tab-name",
+      "kind": "name"
+    }
+  ]
+}
