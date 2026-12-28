@@ -124,6 +124,8 @@ const OK_PAGES = [
   'visual/target-size-label-ok.html',
   'visual/target-size-equivalent-ok.html',
   'visual/target-size-user-agent-ok.html',
+  // #207 lead 1: a delegated listener on a row of real buttons, and buttons in a web component.
+  'visual/target-size-click-listeners-ok.html',
   'visual/hover-content-not-dismissible-ok.html',
   'visual/hover-content-not-hoverable-ok.html',
   'visual/hover-content-not-persistent-ok.html',
@@ -1402,6 +1404,23 @@ describe('engine-visual (integration)', () => {
         });
         expect(f.evidence.data).toMatchObject({ viewportWidth: 375 });
         expect(f.message).toContain('375 CSS px wide');
+      }
+    });
+
+    it('asks about 14px clickable divs and fails tiny buttons in a web component (#207 lead 1)', async () => {
+      const findings = await scan('visual/target-size-click-listeners.html');
+      for (const id of ['#photo-like', '#photo-share', '#photo-delete']) {
+        const f = expectFinding(findings, { ruleId: 'visual/target-size', selector: id });
+        expect(f.tier).toBe('needs-review');
+        expect(f.evidence.data).toMatchObject({ reason: 'listener-only', listenerOnly: true });
+        expect(f.question).toMatch(/click listener/);
+        expect(f.message).toContain('click listener');
+      }
+      for (const id of ['#photo-tools >>> #zoom-in', '#photo-tools >>> #zoom-out']) {
+        const f = expectFinding(findings, { ruleId: 'visual/target-size', selector: id });
+        expect(f.tier).toBe('violation');
+        expect(f.evidence.data).toMatchObject({ width: 16, height: 16, inShadow: true });
+        expect(f.message).toContain('web component');
       }
     });
 

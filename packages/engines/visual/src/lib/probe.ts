@@ -1,6 +1,7 @@
 import { ensureHelpers, installHelpers, type Page } from '@clear-a11y/browser';
 import type { ClipMeasure } from './clipping.js';
 import { installComposedTree } from './composed.js';
+import { installShadowWalk } from './shadow-walk.js';
 import type { Box, TextBox } from './geometry.js';
 import type { FontMeasure } from './text-size.js';
 import type { TruncationFacts } from './truncation-answer.js';
@@ -88,6 +89,13 @@ export interface TargetInfo {
    * control drawn by its label): the hidden input's selector.
    */
   control?: string;
+  /**
+   * Found only by a click listener of its own (`markClickListeners`): not a link, button, form
+   * control or element with a control role. A listener doesn't prove the spot is clickable.
+   */
+  listenerOnly?: true;
+  /** Inside an open shadow root (a web component). */
+  inShadow?: true;
   html: string;
 }
 
@@ -395,6 +403,11 @@ export interface VisualProbe {
   tallFixedElements(max: number): TallFixedMeasure[];
   /** Outermost fixed and sticky elements in the viewport, in viewport coordinates. */
   pinnedBars(): PinnedBar[];
+  /**
+   * SC 2.5.8 targets (#207): links, buttons and controls in the top document and in open shadow
+   * roots (`__ca11yShadowWalk`), the labels that draw hidden checkboxes and radios, and the
+   * small elements `markClickListeners` marked that are none of those (`listenerOnly`).
+   */
   targets(equivalentSelectors: string[]): TargetInfo[];
   /**
    * Scrolls the target into view and tests points `step` px apart, up to `reach` px around its
@@ -599,12 +612,14 @@ declare global {
  * Runs inside the page. Must be self-contained: no imports, no closures over module scope.
  * Requires `window.__clearA11y` (ensureHelpers) for selectors and visibility, and
  * `window.__ca11yComposed` (installComposedTree) to reach shadow roots and frames.
+ * `window.__ca11yShadowWalk` (installShadowWalk) walks the top document's open shadow roots only.
  */
 export function installVisualProbe(): void {
   if (Object.prototype.hasOwnProperty.call(window, '__ca11yVisual')) return;
   // ensureProbe() installs the shared helpers and the composed tree first.
   const H = window.__clearA11y as NonNullable<Window['__clearA11y']>;
   const C = window.__ca11yComposed;
+  const S = window.__ca11yShadowWalk;
   const ids = new WeakMap<Element, number>();
   const byId = new Map<number, Element>();
   let next = 1;
@@ -1654,7 +1669,8 @@ export function installVisualProbe(): void {
   };
   const usableTarget = (el: Element): boolean => {
     if (!H.isVisible(el) || !isRendered(el)) return false;
-    if (el.closest('[aria-hidden="true"], [inert]')) return false;
+    // Composed: a web component's content is hidden with its host.
+    if (C.closest(el, '[aria-hidden="true"], [inert]')) return false;
     if ((el as HTMLButtonElement).disabled) return false;
     if (el.getAttribute('aria-disabled') === 'true') return false;
     const r = el.getBoundingClientRect();
@@ -1674,16 +1690,45 @@ export function installVisualProbe(): void {
     return out;
   };
 
+  /** Has a link, button, control or keyboard-focusable element inside, open shadow roots too. */
+  const holdsControl = (el: Element): boolean =>
+    S.elements(el, `${INTERACTIVE}, label, [tabindex]:not([tabindex^="-"])`).length > 0;
+  /**
+   * Elements `markClickListeners` marked that are none of the targets found by role or tag
+   * (#207): not inside a link, button, control or label (that target is measured instead), not
+   * holding one (a listener on a wrapper is often delegation to what it holds), drawn, and
+   * undersized. A large listener-only element passes on its own and would only make others fail
+   * on an unproven neighbor, so it is left out.
+   */
+  const listenerTargets = (known: Set<Element>): Element[] => {
+    const marked = window.__ca11yClickListened;
+    if (!marked) return [];
+    const out: Element[] = [];
+    for (const el of marked) {
+      if (known.has(el) || !el.isConnected || el.ownerDocument !== document) continue;
+      if (el.localName === 'label' || C.closest(el, `${INTERACTIVE}, label`)) continue;
+      if (holdsControl(el) || !usableTarget(el)) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width >= 24 && r.height >= 24) continue;
+      out.push(el);
+    }
+    return out;
+  };
+
   const targets = (equivalentSelectors: string[]): TargetInfo[] => {
     renderCache.clear();
     const labelFor = hiddenControlLabels();
-    const els = [
-      ...Array.from(document.body.querySelectorAll(INTERACTIVE)).filter(usableTarget),
+    // Open shadow roots too (#207): a web component's buttons are targets like any other.
+    const known = [
+      ...S.elements(document.body, INTERACTIVE).filter(usableTarget),
       ...labelFor.keys(),
     ];
+    const listened = listenerTargets(new Set(known));
+    const listenerOnly = new Set(listened);
+    const els = [...known, ...listened];
     const set = new Set(els);
     const blockOf = (el: Element): Element => {
-      for (let n = el.parentElement; n; n = n.parentElement) {
+      for (let n = S.parent(el); n; n = S.parent(n)) {
         if (!getComputedStyle(n).display.startsWith('inline')) return n;
       }
       return document.body;
@@ -1718,15 +1763,15 @@ export function installVisualProbe(): void {
           exempt = 'user-agent';
       }
       const ancestors: number[] = [];
-      for (let n = el.parentElement; n; n = n.parentElement)
-        if (set.has(n)) ancestors.push(idOf(n));
+      for (let n = S.parent(el); n; n = S.parent(n)) if (set.has(n)) ancestors.push(idOf(n));
       const id = idOf(el);
       const href = hrefOf(el);
       const role = input ? roleOf(input) : roleOf(el);
       const name = (input ? nameOf(input) : nameOf(el)).slice(0, 200);
       return {
         id,
-        selector: H.selector(el),
+        // `host >>> path` inside a shadow root; the plain selector in the top document.
+        selector: H.deepSelector(el),
         box: pageBox(r),
         ancestors,
         ...(exempt ? { exempt } : {}),
@@ -1744,6 +1789,8 @@ export function installVisualProbe(): void {
         ...(role ? { role } : {}),
         ...(name ? { name } : {}),
         ...(input ? { control: H.selector(input) } : {}),
+        ...(listenerOnly.has(el) ? { listenerOnly: true as const } : {}),
+        ...(S.inShadow(el) ? { inShadow: true as const } : {}),
         html: H.snippet(el, 160),
       };
     });
@@ -1766,12 +1813,14 @@ export function installVisualProbe(): void {
     const r = el.getBoundingClientRect();
     const vw = document.documentElement.clientWidth;
     const vh = document.documentElement.clientHeight;
+    const hitRoot = el.getRootNode() as Document | ShadowRoot;
     const out: [number, number, number][] = [];
     for (let y = r.top - reach + step / 2; y < r.bottom + reach; y += step) {
       if (y < 0 || y >= vh) continue;
       for (let x = r.left - reach + step / 2; x < r.right + reach; x += step) {
         if (x < 0 || x >= vw) continue;
-        const hit = document.elementFromPoint(x, y);
+        // The element's own root: a shadow root's hit test returns its content, not the host.
+        const hit = hitRoot.elementFromPoint(x, y);
         const on = !!hit && parts.some((p) => p === hit || p.contains(hit));
         out.push([x - r.left, y - r.top, on ? 1 : 0]);
       }
@@ -4000,5 +4049,6 @@ export async function ensureProbe(page: Page): Promise<void> {
       .map((f) => f.evaluate(installHelpers).catch(() => undefined)),
   );
   await page.evaluate(installComposedTree);
+  await installShadowWalk(page);
   await page.evaluate(installVisualProbe);
 }

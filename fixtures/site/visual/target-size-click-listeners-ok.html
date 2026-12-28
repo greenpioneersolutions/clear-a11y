@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: photo actions as real buttons and a web component's zoom buttons</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .photo { max-width: 100%; box-sizing: border-box; border: 1px solid #1a1a1a; padding: 12px; }
+      .photo-art { display: block; width: 240px; max-width: 100%; height: 120px; background: #d8e2ee; }
+      /* Correct pattern for visual/target-size-click-listeners.html: the actions are 28 x 28 CSS px
+         buttons. One click listener on the row handles them all (delegation): the row holds the
+         buttons, so it is not measured as a target itself. */
+      .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+      .actions button {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 28px; height: 28px; padding: 0; border: 1px solid #1a1a1a; border-radius: 4px;
+        background: #fff; color: #1a1a1a; cursor: pointer;
+      }
+      .actions svg { display: block; }
+      photo-tools { display: block; margin-top: 16px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sunset over the harbour</h1>
+      <div class="photo">
+        <div class="photo-art" role="img" aria-label="Orange sky over boats in a harbour"></div>
+        <div id="photo-actions" class="actions">
+          <button id="photo-like" type="button" aria-label="Like" data-action="Liked">
+            <svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 14 14"><path d="M7 12S1 8.5 1 4.8A2.8 2.8 0 0 1 7 3.4a2.8 2.8 0 0 1 6 1.4C13 8.5 7 12 7 12z" fill="currentColor" /></svg>
+          </button>
+          <button id="photo-share" type="button" aria-label="Copy link" data-action="Link copied">
+            <svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 14 14"><circle cx="3" cy="7" r="2" fill="currentColor" /><circle cx="11" cy="3" r="2" fill="currentColor" /><circle cx="11" cy="11" r="2" fill="currentColor" /><path d="M3 7 11 3M3 7l8 4" stroke="currentColor" stroke-width="1.5" /></svg>
+          </button>
+          <button id="photo-delete" type="button" aria-label="Delete" data-action="Moved to the bin">
+            <svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 14 14"><path d="M2 3h10M5 3V1h4v2M3 3l1 10h6l1-10" stroke="currentColor" stroke-width="1.5" fill="none" /></svg>
+          </button>
+        </div>
+      </div>
+      <!-- Correct pattern: the web component's zoom buttons, in its open shadow root, are 28 x 28
+           CSS px and 8px apart. They are measured like any other button. -->
+      <photo-tools id="photo-tools">
+        <template shadowrootmode="open">
+          <style>
+            .zoom { display: flex; flex-wrap: wrap; gap: 8px; }
+            button {
+              display: inline-flex; align-items: center; justify-content: center;
+              width: 28px; height: 28px; padding: 0; border: 1px solid #1a1a1a; border-radius: 4px;
+              background: #fff; color: #1a1a1a; cursor: pointer;
+            }
+            button svg { display: block; }
+            button:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+          </style>
+          <div class="zoom">
+            <button id="zoom-in" type="button" aria-label="Zoom in"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" /></svg></button>
+            <button id="zoom-out" type="button" aria-label="Zoom out"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M2 8h12" stroke="currentColor" stroke-width="2" /></svg></button>
+          </div>
+        </template>
+      </photo-tools>
+      <p id="status" role="status"></p>
+    </main>
+    <script>
+      const status = document.getElementById('status');
+      document.getElementById('photo-actions').addEventListener('click', (e) => {
+        const button = e.target instanceof Element ? e.target.closest('button') : null;
+        if (button) status.textContent = button.dataset.action + '.';
+      });
+      const tools = document.getElementById('photo-tools').shadowRoot;
+      if (tools) {
+        tools.getElementById('zoom-in').addEventListener('click', () => {
+          status.textContent = 'Zoomed in.';
+        });
+        tools.getElementById('zoom-out').addEventListener('click', () => {
+          status.textContent = 'Zoomed out.';
+        });
+      }
+    </script>
+  </body>
+</html>

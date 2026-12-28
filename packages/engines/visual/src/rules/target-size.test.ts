@@ -4,6 +4,7 @@ import {
   detectTargetSize,
   findEquivalent,
   hitBox,
+  TARGET_SIZE_LISTENER_QUESTION,
   targetSizeRule,
   targetSizeTier,
   type HitSample,
@@ -224,5 +225,89 @@ describe('visual/target-size', () => {
       expect(comparableHref('https://x.test/a#b')).toBe('https://x.test/a#b');
       expect(comparableHref(`${'#'.repeat(50_000)}x`)).toBeUndefined();
     });
+  });
+});
+
+describe('visual/target-size listener-only targets (#207)', () => {
+  it('asks about small click-listener elements packed together instead of failing them', () => {
+    const out = detectTargetSize([
+      t(1, 0, 14, { listenerOnly: true }),
+      t(2, 16, 14, { listenerOnly: true }),
+      t(3, 32, 14, { listenerOnly: true }),
+    ]);
+    expect(out.map((f) => [f.id, f.tier, f.reason])).toEqual([
+      [1, 'needs-review', 'listener-only'],
+      [2, 'needs-review', 'listener-only'],
+      [3, 'needs-review', 'listener-only'],
+    ]);
+  });
+
+  it('measures a listener-only element against a known target next to it', () => {
+    const out = detectTargetSize([t(1, 0, 14, { listenerOnly: true }), t(2, 16, 30)]);
+    expect(out).toEqual([{ id: 1, tier: 'needs-review', reason: 'listener-only', neighbor: 2 }]);
+  });
+
+  it('never makes a known target fail as its only neighbor', () => {
+    const result = analyzeTargetSize([t(1, 0, 14), t(2, 16, 14, { listenerOnly: true })]);
+    expect(result.failures.map((f) => f.id)).toEqual([2]);
+    expect(result.passes).toEqual([{ id: 1, reason: 'spacing' }]);
+  });
+
+  it('still fails a known target on a known neighbor when a listener-only one is near too', () => {
+    const out = detectTargetSize([t(1, 0, 14), t(2, 16, 14), t(3, 32, 14, { listenerOnly: true })]);
+    expect(out.map((f) => [f.id, f.tier])).toEqual([
+      [1, 'violation'],
+      [2, 'violation'],
+      [3, 'needs-review'],
+    ]);
+  });
+
+  it('does not flag listener-only elements that are large enough or spaced apart', () => {
+    expect(
+      detectTargetSize([
+        t(1, 0, 24, { listenerOnly: true }),
+        t(2, 24, 24, { listenerOnly: true }),
+        t(3, 100, 16, { listenerOnly: true }),
+        t(4, 140, 16, { listenerOnly: true }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('is cleared by a hit area like any other target', () => {
+    const result = analyzeTargetSize([
+      t(1, 0, 14, { listenerOnly: true, hitBox: { x: -5, y: -5, width: 24, height: 24 } }),
+      t(2, 30, 30),
+    ]);
+    expect(result.failures).toEqual([]);
+    expect(result.passes).toEqual([{ id: 1, reason: 'hit-area' }]);
+  });
+
+  it('never borrows or lends a same-name equivalent', () => {
+    const lender = analyzeTargetSize([
+      t(1, 0, 14, { role: 'button', name: 'Close' }),
+      t(2, 16, 14, { role: 'button', name: 'Close' }),
+      t(3, 200, 40, { role: 'button', name: 'Close', listenerOnly: true }),
+    ]);
+    expect(lender.failures.map((f) => f.reason)).toEqual(['measured', 'measured']);
+    const borrower = analyzeTargetSize([
+      t(1, 0, 14, { role: 'button', name: 'Close', listenerOnly: true }),
+      t(2, 16, 30),
+      t(3, 200, 40, { role: 'button', name: 'Close' }),
+    ]);
+    expect(borrower.failures.map((f) => f.reason)).toEqual(['listener-only']);
+  });
+
+  it('gives the listener-only tier before the configured-equivalent one', () => {
+    expect(targetSizeTier(t(1, 0, 14, { listenerOnly: true, equivalent: true }))).toEqual({
+      tier: 'needs-review',
+      reason: 'listener-only',
+    });
+  });
+
+  it('asks its question last, ending with a question mark', () => {
+    expect(TARGET_SIZE_LISTENER_QUESTION.endsWith('?')).toBe(true);
+    expect(TARGET_SIZE_LISTENER_QUESTION.indexOf('?')).toBe(
+      TARGET_SIZE_LISTENER_QUESTION.length - 1,
+    );
   });
 });

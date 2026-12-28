@@ -56,6 +56,24 @@ renderedLabelText(pieces); // "Buy now" for <button id="buy">Buy <span class="vi
 
 `visibleSetDiff(before, after)` compares two snapshots of the same document: each entry is an element's in-page key and its parent's key. It returns the keys that became visible (`added`), the keys that stopped being visible (`removed`), and the top of each revealed subtree (`roots`). `newTexts(before, after)` returns the text that appeared: new elements with text, and elements whose own text changed. Both are pure; each engine takes its snapshots in the page. engine-states uses them for revealed content, form errors and changes on input. They live here so any engine can compare the page before and after an action without importing another engine ([decision](../../docs/decisions/2026-12-21-visible-change-helper-in-browser.md)).
 
+### Event listeners
+
+`markListenedElements(page, { events, mark, args?, max, examineFactor? })` reads the page's event listeners once over the Chrome DevTools Protocol (`DOMDebugger.getEventListeners` on the document, the whole tree, shadow roots pierced) and calls `mark`, a function declaration given as source text, on each node that has a listener of one of `events`, as `this` and with `args`. `mark` records the node in the page (a `window` property of the caller's own) and returns `true` when it counted it. It stops after `max` counted nodes or `max * examineFactor` examined ones (default 4) and returns `{ marked, left, failed }`; it never throws, so a browser without CDP gives `failed: true` and the caller falls back to sources of its own. Listeners on `window` have no node and are never passed to `mark`. `listenerNodeIds(listeners, events)` is the pure filter behind it, and `CLICK_EVENTS` lists the event types that make an element act like a mouse control. engine-visual uses it for hover triggers (1.4.13) and click targets (2.5.8) ([decision](../../docs/decisions/2026-12-28-listener-discovery-in-browser.md)).
+
+```ts
+import { CLICK_EVENTS, markListenedElements } from '@clear-a11y/browser';
+
+const { marked } = await markListenedElements(page, {
+  events: CLICK_EVENTS,
+  mark: `function () {
+    if (!(this instanceof Element)) return false;
+    (window.__myClickTargets ||= new Set()).add(this);
+    return true;
+  }`,
+  max: 100,
+});
+```
+
 ### Bigger default text
 
 `withTextSize(page, factor, fn, { settle?, accept? })` runs `fn` with the browser's default text sizes multiplied by `factor`, the way a person raises the text size in Chromium's settings (CDP `Page.setFontSizes`). Text in rem, em, % or keywords grows; text in px, pt or viewport units doesn't. `fn` receives the sizes from before the change (`standard`, `fixed` and Chromium's form-control size, `control`), and the sizes are always put back afterwards. It returns undefined without running `fn` when there's no CDP session (not Chromium), when the page shows no change, or when `accept()` returns false. `settle` waits after the change (default: two animation frames). `readDefaultFontSizes` is the in-page read, for `page.evaluate`. engine-visual's text resize check (1.4.4) and the runner's Tab walk at 200% text both use it.

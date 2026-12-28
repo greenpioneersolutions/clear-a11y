@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Photo viewer: tiny clickable icons and a web component's tiny zoom buttons</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .photo { max-width: 100%; box-sizing: border-box; border: 1px solid #1a1a1a; padding: 12px; }
+      .photo-art { display: block; width: 240px; max-width: 100%; height: 120px; background: #d8e2ee; }
+      /* Seeded barrier (#207 lead 1): the photo's actions are 14px divs with click listeners added
+         by script, 2px apart (2.5.8). They are not links, buttons or controls, so only their
+         listeners show they are targets. They also can't be reached with a keyboard (2.1.1). */
+      .icons { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 8px; }
+      .icon { width: 14px; height: 14px; cursor: pointer; color: #1a1a1a; }
+      .icon svg { display: block; }
+      photo-tools { display: block; margin-top: 16px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sunset over the harbour</h1>
+      <div class="photo">
+        <div class="photo-art" role="img" aria-label="Orange sky over boats in a harbour"></div>
+        <div class="icons">
+          <div id="photo-like" class="icon" data-action="Liked">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path d="M7 12S1 8.5 1 4.8A2.8 2.8 0 0 1 7 3.4a2.8 2.8 0 0 1 6 1.4C13 8.5 7 12 7 12z" fill="currentColor" /></svg>
+          </div>
+          <div id="photo-share" class="icon" data-action="Link copied">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><circle cx="3" cy="7" r="2" fill="currentColor" /><circle cx="11" cy="3" r="2" fill="currentColor" /><circle cx="11" cy="11" r="2" fill="currentColor" /><path d="M3 7 11 3M3 7l8 4" stroke="currentColor" stroke-width="1.5" /></svg>
+          </div>
+          <div id="photo-delete" class="icon" data-action="Moved to the bin">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14"><path d="M2 3h10M5 3V1h4v2M3 3l1 10h6l1-10" stroke="currentColor" stroke-width="1.5" fill="none" /></svg>
+          </div>
+        </div>
+      </div>
+      <!-- Seeded barrier (#207 lead 1): a web component whose zoom buttons sit in its open shadow
+           root, 16 x 16 CSS px and 2px apart (2.5.8). document.querySelectorAll never returns
+           them. -->
+      <photo-tools id="photo-tools">
+        <template shadowrootmode="open">
+          <style>
+            .zoom { display: flex; flex-wrap: wrap; gap: 2px; }
+            button {
+              width: 16px; height: 16px; padding: 0; border: 0; background: none; color: #1a1a1a;
+              cursor: pointer;
+            }
+            button svg { display: block; }
+            button:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+          </style>
+          <div class="zoom">
+            <button id="zoom-in" type="button" aria-label="Zoom in"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="2" /></svg></button>
+            <button id="zoom-out" type="button" aria-label="Zoom out"><svg aria-hidden="true" focusable="false" width="16" height="16" viewBox="0 0 16 16"><path d="M2 8h12" stroke="currentColor" stroke-width="2" /></svg></button>
+          </div>
+        </template>
+      </photo-tools>
+      <p id="status" role="status"></p>
+    </main>
+    <script>
+      const status = document.getElementById('status');
+      for (const icon of document.querySelectorAll('.icon')) {
+        icon.addEventListener('click', () => {
+          status.textContent = icon.dataset.action + '.';
+        });
+      }
+      const tools = document.getElementById('photo-tools').shadowRoot;
+      if (tools) {
+        tools.getElementById('zoom-in').addEventListener('click', () => {
+          status.textContent = 'Zoomed in.';
+        });
+        tools.getElementById('zoom-out').addEventListener('click', () => {
+          status.textContent = 'Zoomed out.';
+        });
+      }
+    </script>
+  </body>
+</html>
