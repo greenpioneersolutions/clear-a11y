@@ -1,28 +1,28 @@
 {
-  "generatedAt": "2026-12-28T06:23:49.628Z",
-  "pages": 920,
-  "correctPatternPages": 491,
-  "expectedIssues": 678,
-  "matchedIssues": 666,
-  "recall": 0.982,
+  "generatedAt": "2026-12-28T08:20:27.247Z",
+  "pages": 935,
+  "correctPatternPages": 498,
+  "expectedIssues": 686,
+  "matchedIssues": 674,
+  "recall": 0.983,
   "violation": {
-    "total": 218,
-    "truePositive": 218,
+    "total": 226,
+    "truePositive": 226,
     "falsePositive": 0,
     "precision": 1
   },
   "findings": {
-    "total": 842,
+    "total": 851,
     "byTier": {
-      "violation": 218,
+      "violation": 226,
       "likely": 395,
-      "needs-review": 229
+      "needs-review": 230
     }
   },
   "precisionByTier": {
     "violation": {
-      "total": 218,
-      "matched": 218,
+      "total": 226,
+      "matched": 226,
       "unmatched": 0,
       "onCorrectPatternPages": 0,
       "precision": 1
@@ -35,8 +35,8 @@
       "precision": 1
     },
     "needs-review": {
-      "total": 229,
-      "matched": 226,
+      "total": 230,
+      "matched": 227,
       "unmatched": 3,
       "onCorrectPatternPages": 0,
       "precision": 0.987
@@ -55,8 +55,8 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 27,
-        "matched": 27,
+        "total": 28,
+        "matched": 28,
         "precision": 1
       }
     },
@@ -186,8 +186,8 @@
     },
     "1.4.3": {
       "violation": {
-        "total": 17,
-        "matched": 17,
+        "total": 18,
+        "matched": 18,
         "precision": 1
       },
       "likely": {
@@ -652,8 +652,8 @@
     },
     "4.1.2": {
       "violation": {
-        "total": 64,
-        "matched": 64,
+        "total": 71,
+        "matched": 71,
         "precision": 1
       },
       "likely": {
@@ -681,23 +681,23 @@
     }
   },
   "questionsPerPage": {
-    "pages": 920,
-    "pagesWithQuestions": 154,
-    "questions": 229,
-    "mean": 0.249,
+    "pages": 935,
+    "pagesWithQuestions": 155,
+    "questions": 230,
+    "mean": 0.246,
     "max": 8,
     "maxPage": "at/image-of-text.html"
   },
   "instanceRecall": {
-    "expected": 678,
-    "matched": 666,
-    "recall": 0.982,
+    "expected": 686,
+    "matched": 674,
+    "recall": 0.983,
     "pageLevel": 0
   },
   "issueTypeRecall": {
-    "expected": 477,
-    "matched": 470,
-    "recall": 0.985
+    "expected": 485,
+    "matched": 478,
+    "recall": 0.986
   },
   "recallByKind": {
     "1.3.5": {
@@ -729,18 +729,18 @@
     },
     "4.1.2": {
       "name": {
-        "expected": 31,
-        "matched": 31,
+        "expected": 32,
+        "matched": 32,
         "recall": 1
       },
       "role": {
-        "expected": 13,
-        "matched": 13,
+        "expected": 15,
+        "matched": 15,
         "recall": 1
       },
       "state": {
-        "expected": 21,
-        "matched": 21,
+        "expected": 24,
+        "matched": 24,
         "recall": 1
       },
       "value": {
@@ -784,9 +784,9 @@
   },
   "bySc": {
     "1.1.1": {
-      "expected": 48,
-      "matched": 44,
-      "recall": 0.917
+      "expected": 49,
+      "matched": 45,
+      "recall": 0.918
     },
     "1.2.1": {
       "expected": 1,
@@ -849,8 +849,8 @@
       "recall": 1
     },
     "1.4.3": {
-      "expected": 21,
-      "matched": 21,
+      "expected": 22,
+      "matched": 22,
       "recall": 1
     },
     "1.4.4": {
@@ -1054,8 +1054,8 @@
       "recall": 1
     },
     "4.1.2": {
-      "expected": 99,
-      "matched": 98,
+      "expected": 105,
+      "matched": 104,
       "recall": 0.99
     },
     "4.1.3": {
@@ -1071,8 +1071,8 @@
       "recall": 0.526
     },
     "at": {
-      "expected": 255,
-      "matched": 255,
+      "expected": 256,
+      "matched": 256,
       "recall": 1
     },
     "keyboard": {
@@ -1091,13 +1091,13 @@
       "recall": 1
     },
     "static": {
-      "expected": 66,
-      "matched": 66,
+      "expected": 72,
+      "matched": 72,
       "recall": 1
     },
     "visual": {
-      "expected": 100,
-      "matched": 99,
+      "expected": 101,
+      "matched": 100,
       "recall": 0.99
     },
     "voice": {
@@ -1112,13 +1112,13 @@
     }
   },
   "foundBy": {
-    "at": 254,
+    "at": 256,
     "keyboard": 106,
     "persona": 4,
     "runner": 15,
     "states": 76,
-    "static": 97,
-    "visual": 95,
+    "static": 103,
+    "visual": 96,
     "voice": 29,
     "widgets": 49
   },
@@ -2075,6 +2075,18 @@
       ],
       "layer": "at",
       "description": "A certification mark whose class says it is a logo (cert-logo) has alt=\"\" and no text near it, so screen reader users don't learn what certifies the trail days.",
+      "rules": [
+        "at/image-hidden-informative"
+      ]
+    },
+    {
+      "page": "at/image-lone-decorative.html",
+      "id": "at/image-lone-decorative#chart-1",
+      "wcag": [
+        "1.1.1"
+      ],
+      "layer": "at",
+      "description": "A chart of visitor numbers is the only content of the main region but has alt=\"\", so screen reader users find the main region empty and miss what the chart shows.",
       "rules": [
         "at/image-hidden-informative"
       ]
@@ -6133,6 +6145,19 @@
       ]
     },
     {
+      "page": "static/aria-attr-misspelled.html",
+      "id": "static/aria-attr-misspelled#1",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "The Filters button uses \"aria-expaned\" (misspelled), which isn't an ARIA attribute, so screen readers never hear whether the filters panel is open. at/expanded-state-missing can report the same button.",
+      "rules": [
+        "at/expanded-state-missing",
+        "static/aria-valid-attr"
+      ]
+    },
+    {
       "page": "static/aria-hidden-focusable.html",
       "id": "static/aria-hidden-focusable#1",
       "wcag": [
@@ -6206,6 +6231,18 @@
       ]
     },
     {
+      "page": "static/button-aria-checked.html",
+      "id": "static/button-aria-checked#1",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "The \"Show prices with VAT\" toggle is a button with aria-checked, which buttons don't support (their on/off state is aria-pressed), so browsers drop it and screen readers announce a plain button that is never on or off.",
+      "rules": [
+        "static/aria-allowed-attr"
+      ]
+    },
+    {
       "page": "static/button-no-name.html",
       "id": "static/button-no-name#1",
       "wcag": [
@@ -6228,6 +6265,18 @@
       "rules": [
         "keyboard/skip-link-missing",
         "static/bypass"
+      ]
+    },
+    {
+      "page": "static/checkbox-aria-checked-mismatch.html",
+      "id": "static/checkbox-aria-checked-mismatch#1",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "The \"Keep me signed in\" checkbox is ticked, but it also has aria-checked=\"false\", which is never updated, so the page reports two different states and a screen reader can announce the ticked box as not checked.",
+      "rules": [
+        "static/aria-conditional-attr"
       ]
     },
     {
@@ -6644,6 +6693,18 @@
       ]
     },
     {
+      "page": "static/rating-aria-label-div.html",
+      "id": "static/rating-aria-label-div#1",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "The product's star rating is a plain div (no role) named only with aria-label=\"Rated 4 out of 5\"; a div can't be named and the CSS stars inside have no text, so many screen readers read nothing for the rating.",
+      "rules": [
+        "static/aria-prohibited-attr"
+      ]
+    },
+    {
       "page": "static/role-button-no-name.html",
       "id": "static/role-button-no-name#1",
       "wcag": [
@@ -6656,6 +6717,18 @@
       ]
     },
     {
+      "page": "static/role-directory.html",
+      "id": "static/role-directory#1",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "The staff list is wrapped in role=\"directory\", a role WAI-ARIA 1.2 deprecated in favour of a list, which browsers and screen readers handle inconsistently.",
+      "rules": [
+        "static/aria-deprecated-role"
+      ]
+    },
+    {
       "page": "static/role-img-no-name.html",
       "id": "static/role-img-no-name#1",
       "wcag": [
@@ -6665,6 +6738,18 @@
       "description": "The forecast's weather icon is a span with role=img drawn with CSS and has no aria-label, aria-labelledby or title, so screen readers announce an image with no name.",
       "rules": [
         "static/role-img-alt"
+      ]
+    },
+    {
+      "page": "static/role-misspelled.html",
+      "id": "static/role-misspelled#1",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "The main menu is a div with role=\"navigaton\" (misspelled), which isn't an ARIA role, so it is a plain div rather than a navigation landmark and people who move by landmarks never reach it.",
+      "rules": [
+        "static/aria-roles"
       ]
     },
     {
@@ -7140,6 +7225,18 @@
       ],
       "layer": "visual",
       "description": "The twelfth of fourteen link styles turns pale blue on hover: #a8c1ec on white, about 1.8:1 against the real pixels behind the letters (needs 4.5:1).",
+      "rules": [
+        "visual/hover-focus-text-contrast"
+      ]
+    },
+    {
+      "page": "visual/hover-focus-text-contrast-wrapped.html",
+      "id": "visual/hover-focus-text-contrast-wrapped#1",
+      "wcag": [
+        "1.4.3"
+      ],
+      "layer": "visual",
+      "description": "The \"help pages\" link wraps from the end of one line to the start of the next. On hover its text turns #aaaaaa on white, about 2.3:1 against the real pixels behind the letters (needs 4.5:1).",
       "rules": [
         "visual/hover-focus-text-contrast"
       ]
@@ -9432,9 +9529,9 @@
   "correctPatternNoise": [],
   "correctPatternPagesWithNoise": 0,
   "gaps": {
-    "scans": 920,
+    "scans": 935,
     "scansPartial": 2,
-    "pageViews": 1252,
+    "pageViews": 1269,
     "pageViewsWithGap": 2,
     "pageViewsPartial": 2,
     "partialByReason": {
