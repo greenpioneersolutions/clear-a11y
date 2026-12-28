@@ -1,0 +1,15 @@
+{
+  "page": "at/image-lone-decorative.html",
+  "title": "Riverside Museum: visitors this spring",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/image-lone-decorative#chart-1",
+      "wcag": ["1.1.1"],
+      "selector": "#visitors-chart",
+      "layer": "at",
+      "description": "A chart of visitor numbers is the only content of the main region but has alt=\"\", so screen reader users find the main region empty and miss what the chart shows.",
+      "ruleId": "at/image-hidden-informative"
+    }
+  ]
+}

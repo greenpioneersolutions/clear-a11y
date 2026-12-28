@@ -1,10 +1,12 @@
 import {
   brandNamedNearby,
   brandWords,
+  decorativeFileName,
   detectHiddenInformativeImage,
   imageHiddenInformativeRule,
   logoFileName,
   logoHint,
+  loneImage,
   type HiddenImageInput,
 } from './image-hidden-informative.js';
 
@@ -18,6 +20,12 @@ const image = (more: Partial<HiddenImageInput>): HiddenImageInput => ({
   nearbyText: '',
   src: '',
   hints: '',
+  // Size 0 keeps the lone-image check out of the tests that aren't about it.
+  width: 0,
+  height: 0,
+  scope: 'main',
+  scopeText: '',
+  scopeOthers: 0,
   ...more,
 });
 
@@ -251,6 +259,152 @@ describe('at/image-hidden-informative', () => {
         detectHiddenInformativeImage(image({ alt: '', src: '/img/background.png' })),
       ).toBeNull();
       expect(detectHiddenInformativeImage(image({ alt: '', src: '/img/logout.png' }))).toBeNull();
+    });
+  });
+
+  describe('a hidden image that is the only content of the main region or page', () => {
+    const GDS = '../assets/test_images/bbc-blocks-dark.png';
+    // The GDS "image that conveys information has an empty alt attribute" page: an 84 x 24 image
+    // alone in <main>, with the page heading outside it.
+    const lone = (more: Partial<HiddenImageInput>) =>
+      image({ alt: '', src: GDS, width: 84, height: 24, ...more });
+
+    it('reads decorative file names as whole words', () => {
+      expect(decorativeFileName('../assets/test_images/spacer.gif')).toBe(true);
+      expect(decorativeFileName('/shared/background.png')).toBe(true);
+      expect(decorativeFileName('/img/hero-bg.jpg')).toBe(true);
+      expect(decorativeFileName('/img/page_divider.svg')).toBe(true);
+      expect(decorativeFileName('/img/LoadingSpinner.svg')).toBe(true);
+      expect(decorativeFileName('https://cdn.example.com/a/spacer.gif?v=2')).toBe(true);
+      expect(decorativeFileName(GDS)).toBe(false);
+      expect(decorativeFileName('/img/bgcolor-chart.png')).toBe(false);
+      expect(decorativeFileName('/img/lined-paper.png')).toBe(false);
+      expect(decorativeFileName('https://spacer.example.com/chart.png')).toBe(false);
+      expect(decorativeFileName('/img/chart.png?bg=1')).toBe(false);
+      expect(decorativeFileName('data:image/png;base64,spacer')).toBe(false);
+      expect(decorativeFileName('')).toBe(false);
+    });
+
+    it('reads a long hostile src quickly and correctly', () => {
+      expect(decorativeFileName(`/${'a-'.repeat(50_000)}${'.'.repeat(20_000)}x`)).toBe(false);
+      expect(decorativeFileName(`/${'aA'.repeat(50_000)}-spacer.gif`)).toBe(true);
+      expect(
+        loneImage({
+          width: 100,
+          height: 100,
+          src: `/${'/'.repeat(50_000)}${'x-'.repeat(50_000)}`,
+          scope: 'main',
+          scopeText: ' '.repeat(50_000),
+          scopeOthers: 0,
+        }),
+      ).toBe('main');
+    });
+
+    it('finds an image that is all there is in the main region or on the page', () => {
+      const base = { width: 84, height: 24, src: GDS, scopeText: '', scopeOthers: 0 };
+      expect(loneImage({ ...base, scope: 'main' })).toBe('main');
+      expect(loneImage({ ...base, scope: 'page' })).toBe('page');
+      // Punctuation alone says nothing.
+      expect(loneImage({ ...base, scope: 'main', scopeText: '| –' })).toBe('main');
+      // Words or other content beside it: the image is part of the page, not all of it.
+      expect(
+        loneImage({ ...base, scope: 'main', scopeText: 'We are here. And you are there.' }),
+      ).toBeNull();
+      expect(loneImage({ ...base, scope: 'main', scopeOthers: 1 })).toBeNull();
+    });
+
+    it('needs an image big enough to show something, with a source not named as decoration', () => {
+      const base = { src: GDS, scope: 'main' as const, scopeText: '', scopeOthers: 0 };
+      expect(loneImage({ ...base, width: 48, height: 24 })).toBe('main');
+      expect(loneImage({ ...base, width: 24, height: 48 })).toBe('main');
+      expect(loneImage({ ...base, width: 100, height: 1 })).toBeNull();
+      expect(loneImage({ ...base, width: 300, height: 6 })).toBeNull();
+      expect(loneImage({ ...base, width: 47, height: 47 })).toBeNull();
+      expect(loneImage({ ...base, width: 32, height: 23 })).toBeNull();
+      expect(loneImage({ ...base, width: 100, height: 100, src: '' })).toBeNull();
+      expect(loneImage({ ...base, width: 100, height: 100, src: '/img/spacer.gif' })).toBeNull();
+      expect(
+        loneImage({ ...base, width: 300, height: 50, src: '/shared/background.png' }),
+      ).toBeNull();
+    });
+
+    it('asks about the GDS image with alt="" alone in <main>', () => {
+      expect(detectHiddenInformativeImage(lone({}))).toEqual({
+        reason: 'hidden-lone-image',
+        text: 'bbc-blocks-dark.png',
+        hiddenBy: 'empty-alt',
+        alone: 'main',
+      });
+      expect(detectHiddenInformativeImage(lone({ scope: 'page' }))).toMatchObject({
+        reason: 'hidden-lone-image',
+        alone: 'page',
+      });
+    });
+
+    it('asks about a lone image hidden with aria-hidden or a presentational role', () => {
+      expect(detectHiddenInformativeImage(lone({ alt: null, ariaHidden: true }))).toMatchObject({
+        reason: 'hidden-lone-image',
+        hiddenBy: 'aria-hidden',
+      });
+      expect(detectHiddenInformativeImage(lone({ alt: '', ariaHidden: true }))).toMatchObject({
+        reason: 'hidden-lone-image',
+        hiddenBy: 'aria-hidden',
+      });
+      expect(detectHiddenInformativeImage(lone({ alt: null, role: 'none' }))).toMatchObject({
+        reason: 'hidden-lone-image',
+        hiddenBy: 'role',
+      });
+    });
+
+    it('lets the more specific reasons win', () => {
+      // GDS "empty alt and non-empty title": the title is the better evidence.
+      expect(detectHiddenInformativeImage(lone({ title: 'BBC' }))).toMatchObject({
+        reason: 'empty-alt-with-title',
+      });
+      expect(
+        detectHiddenInformativeImage(lone({ src: '/shared/w3c-logo.png', width: 72, height: 48 })),
+      ).toMatchObject({ reason: 'empty-alt-logo' });
+    });
+
+    it('stays quiet on spacers, exposed images and images with text around them', () => {
+      // GDS "spacer image found": a 100 x 1 spacer between two sentences.
+      expect(
+        detectHiddenInformativeImage(
+          lone({
+            src: '../assets/test_images/spacer.gif',
+            width: 100,
+            height: 1,
+            scopeText: 'We are here. And you are there.',
+          }),
+        ),
+      ).toBeNull();
+      // ACT e88epe passed example 1: decorative fireworks beside "Happy new year!".
+      expect(
+        detectHiddenInformativeImage(
+          lone({
+            src: '/shared/fireworks.jpg',
+            width: 260,
+            height: 260,
+            scope: 'page',
+            scopeText: 'Happy new year!',
+          }),
+        ),
+      ).toBeNull();
+      // ACT 23a2a8 passed example 6: role="presentation" with no source, a CSS background.
+      expect(
+        detectHiddenInformativeImage(lone({ alt: null, role: 'presentation', src: '' })),
+      ).toBeNull();
+      // ACT 23a2a8: a focusable role="none" image is exposed, and no alt is another rule's job.
+      expect(
+        detectHiddenInformativeImage(
+          lone({ alt: null, role: 'none', presentationalConflict: true }),
+        ),
+      ).toBeNull();
+      expect(detectHiddenInformativeImage(lone({ alt: null }))).toBeNull();
+      // Alt text: screen readers hear it.
+      expect(detectHiddenInformativeImage(lone({ alt: 'BBC' }))).toBeNull();
+      // Alt text that says decoration, hidden: the author agrees with the markup.
+      expect(detectHiddenInformativeImage(lone({ alt: 'ignore me', role: 'none' }))).toBeNull();
     });
   });
 });
