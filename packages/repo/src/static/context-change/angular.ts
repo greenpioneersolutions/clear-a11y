@@ -11,7 +11,9 @@ import {
   indexFunctions,
   type ContextChangeAction,
   type FunctionIndex,
+  type ImportResolver,
 } from './handlers.js';
+import { createImportResolver } from './imports.js';
 import { contextChangeMessage } from './plugin.js';
 
 /**
@@ -200,15 +202,19 @@ function positionIn(text: string, offset: number): { line: number; column: numbe
 }
 
 /**
- * Where a handler's code is, for the message: only for code in a class method (the line of a
- * template expression is relative to the expression, not to any file).
+ * Where a handler's code is, for the message: only for code in a class method, or in a module the
+ * class imports it from (the line of a template expression is relative to the expression, not to
+ * any file).
  */
 function handlerAt(
   action: ContextChangeAction,
   file: string,
   componentFile: string | undefined,
 ): { file?: string; line: number } | undefined {
-  if (!componentFile || !action.followed || !action.line) return undefined;
+  if (!action.followed || !action.line) return undefined;
+  if (action.file)
+    return action.file === file ? { line: action.line } : { file: action.file, line: action.line };
+  if (!componentFile) return undefined;
   return componentFile === file
     ? { line: action.line }
     : { file: componentFile, line: action.line };
@@ -220,7 +226,8 @@ function handlerAt(
  * and column, 1-based) for an inline template. `componentFile` is the file `index` was read from:
  * when given, a message whose code is in a class method names that method's line (`at line 12`,
  * or `at src/app/x.component.ts:12` for a `templateUrl`), so a runtime finding on the same element
- * can point at it.
+ * can point at it. `imports` follows class methods into functions the component file imports from
+ * the repo's own modules (`imports.ts`).
  */
 export function analyzeAngularTemplate(
   html: string,
@@ -228,6 +235,7 @@ export function analyzeAngularTemplate(
   file: string,
   at: { line: number; column: number } = { line: 1, column: 1 },
   componentFile?: string,
+  imports?: ImportResolver,
 ): LintMessage[] {
   const out: LintMessage[] = [];
   for (const tag of templateTags(html)) {
@@ -241,7 +249,7 @@ export function analyzeAngularTemplate(
         const event = eventName(attr.name);
         if (!event || !events.includes(event) || typeof attr.value !== 'string') continue;
         const handler = parseHandler(attr.value);
-        const action = handler ? handlerActions(handler, index)[0] : undefined;
+        const action = handler ? handlerActions(handler, index, imports, 1)[0] : undefined;
         if (!action) continue;
         const pos = positionIn(html, tag.offset);
         out.push({
@@ -357,6 +365,9 @@ export async function checkAngularContextChanges(
   const result: AngularContextChangeResult = { messages: [], files: [] };
   await forEachAngularComponent(root, detection, config, async ({ file, program, templates }) => {
     const index = indexFunctions(program);
+    const imports = createImportResolver(root, file, program, {
+      maxBytes: config.maxFileBytes,
+    });
     for (const t of templates) {
       if (t.inline) {
         result.files.push(file);
@@ -367,6 +378,7 @@ export async function checkAngularContextChanges(
             file,
             { line: t.inline.line, column: t.inline.column },
             file,
+            imports,
           ),
         );
       } else if (t.url) {
@@ -375,7 +387,9 @@ export async function checkAngularContextChanges(
         const html = await readSmall(root, target, config.maxFileBytes);
         if (html === undefined) continue;
         result.files.push(target);
-        result.messages.push(...analyzeAngularTemplate(html, index, target, undefined, file));
+        result.messages.push(
+          ...analyzeAngularTemplate(html, index, target, undefined, file, imports),
+        );
       }
     }
   });

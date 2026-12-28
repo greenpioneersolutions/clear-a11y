@@ -7,7 +7,9 @@ import {
   type ContextChangeAction,
   type ContextChangeKind,
   type FunctionIndex,
+  type ImportResolver,
 } from './handlers.js';
+import { createImportResolver } from './imports.js';
 
 /**
  * A small in-repo ESLint plugin for changes of context in source (WCAG 3.2.1 and 3.2.2, #231
@@ -94,11 +96,16 @@ function* allElements(roots: readonly TemplateElement[]): Generator<TemplateElem
 /** The hits of one file, computed once and shared by the two rules. */
 const cache = new WeakMap<object, Hit[]>();
 
-function hitsOf(ast: AstNode): Hit[] {
+/**
+ * `root` is the repo root (the linter's cwd) and `filename` the linted file's path, for following
+ * handlers into the repo's own modules.
+ */
+function hitsOf(ast: AstNode, root: string, filename: string): Hit[] {
   const cached = cache.get(ast);
   if (cached) return cached;
   const roots = [...jsxRoots(ast), ...vueRoots(ast.templateBody as AstNode | undefined)];
   let index: FunctionIndex | undefined;
+  let imports: ImportResolver | undefined | null;
   const hits: Hit[] = [];
   for (const el of allElements(roots)) {
     const control = controlKind(el);
@@ -109,7 +116,8 @@ function hitsOf(ast: AstNode): Hit[] {
     for (const [rule, events, what] of checks) {
       for (const { event, code } of handlersOf(el, events)) {
         index ??= indexFunctions(ast);
-        const action = handlerActions(code, index)[0];
+        if (imports === undefined) imports = createImportResolver(root, filename, ast) ?? null;
+        const action = handlerActions(code, index, imports ?? undefined)[0];
         if (action) {
           hits.push({ rule, element: el, what, event, action });
           break;
@@ -131,7 +139,8 @@ const DOES: Record<ContextChangeKind, string> = {
  * The lint messages end with ``Change: <kind>, `<code>`.`` so the rule map can put the change and
  * the code that starts it into the finding's evidence (`contextChangeParts`). When the handler's
  * line is known, `at` adds where the code is: ``at line 12`` (in the reported file) or
- * ``at src/app/picker.component.ts:12`` (another file, for an Angular `templateUrl`).
+ * ``at src/app/picker.component.ts:12`` (another file: an Angular `templateUrl`'s component class,
+ * or a module the handler was imported from).
  */
 export function contextChangeMessage(
   rule: 'on-input' | 'on-focus',
@@ -145,14 +154,17 @@ export function contextChangeMessage(
   return `${subject} runs ${event} code that ${DOES[action.kind]}. Change: ${action.kind}, \`${action.code}\`${where}.`;
 }
 
-// The handler is in the same file as the template (JSX, or a Vue file's script).
+// The handler is in the same file as the template (JSX, or a Vue file's script), or in a module
+// it imports (`file`).
 const messageOf = (hit: Hit) =>
   contextChangeMessage(
     hit.rule,
     hit.what,
     hit.event,
     hit.action,
-    hit.action.line ? { line: hit.action.line } : undefined,
+    hit.action.line
+      ? { ...(hit.action.file ? { file: hit.action.file } : {}), line: hit.action.line }
+      : undefined,
   );
 
 function ruleFor(which: Which, description: string): Rule.RuleModule {
@@ -161,7 +173,8 @@ function ruleFor(which: Which, description: string): Rule.RuleModule {
     create(context) {
       return {
         'Program:exit'() {
-          for (const hit of hitsOf(context.sourceCode.ast as unknown as AstNode)) {
+          const ast = context.sourceCode.ast as unknown as AstNode;
+          for (const hit of hitsOf(ast, context.cwd, context.filename)) {
             if (hit.rule !== which) continue;
             context.report({ loc: hit.element.loc, message: messageOf(hit) });
           }
