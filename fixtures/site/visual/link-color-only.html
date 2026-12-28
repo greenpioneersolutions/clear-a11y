@@ -15,6 +15,8 @@
       #no-hover-cue { color: #0a7a5a; }
       #no-hover-cue:hover { color: #08573f; }
       #after-label { color: #1f5f9e; }
+      #hover-only-underline { color: #1f5f9e; }
+      #hover-only-underline:hover, #hover-only-underline:focus { text-decoration: underline; }
     </style>
   </head>
   <body>
@@ -52,6 +54,14 @@
         <strong>Note:</strong> the café opens late on Fridays, so check the
         <a id="after-label" href="#cafe">café opening times</a> before you come.
       </p>
+      <!-- Seeded barrier 6 (F73, measured): the link color is under 3:1 against the sentence,
+           and the underline shows only on hover and focus. People who can't tell the colors
+           apart have to find the link before they can hover or focus it, so the state cue
+           doesn't help (G183 accepts a hover and focus cue only from 3:1). -->
+      <p>
+        Lost your library card? You can
+        <a id="hover-only-underline" href="#card">order a new card</a> and collect it at any branch.
+      </p>
       <h2 id="renew">Renewals</h2>
       <p>Books can be renewed up to three times.</p>
       <h2 id="map">Map</h2>
@@ -62,6 +72,8 @@
       <p>Talks start at 19:00.</p>
       <h2 id="cafe">Café</h2>
       <p>The café is on the ground floor.</p>
+      <h2 id="card">Library cards</h2>
+      <p>A new card costs nothing.</p>
     </main>
   </body>
 </html>

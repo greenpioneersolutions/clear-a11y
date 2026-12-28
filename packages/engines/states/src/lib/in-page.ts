@@ -326,6 +326,7 @@ export function collectForms(args: { max: number; destructive: string }): {
       const min = input.getAttribute('min');
       const max = input.getAttribute('max');
       const pattern = input.getAttribute('pattern');
+      const step = input.getAttribute('step');
       fields.push({
         selector: H.selector(e),
         tag: e.tagName.toLowerCase(),
@@ -336,6 +337,7 @@ export function collectForms(args: { max: number; destructive: string }): {
         ...(min !== null ? { min } : {}),
         ...(max !== null ? { max } : {}),
         ...(pattern ? { pattern } : {}),
+        ...(step !== null ? { step } : {}),
       });
     }
     if (fields.length === 0) continue;

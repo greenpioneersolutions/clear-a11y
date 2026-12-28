@@ -111,9 +111,11 @@ export interface ContrastCandidate {
    * Set when the element's own text is only symbols (an arrow, a check mark): axe-core leaves
    * those open ("only non-text characters") on any background, so they are measured even on a
    * solid one (`reason: 'solid'`), against SC 1.4.11's 3:1. `alone`: the symbol is the only
-   * visible content of its link, button, cell, list item or parent.
+   * visible content of its link, button, cell, list item or parent. `iconLetter`: the content is
+   * one letter used as an icon (a close button's "X" named "Close", `isIconLetter`), which axe
+   * leaves open as "too short to determine if it is actual text content".
    */
-  symbols?: { alone: boolean };
+  symbols?: { alone: boolean; iconLetter?: boolean };
   /**
    * What is measured when it isn't the element's own text (#188): its `placeholder` (shown while
    * the field is empty), the text of its `::before` or `::after`, or its own text painted as
@@ -2062,6 +2064,34 @@ export function installVisualProbe(): void {
     return isSymbols(shown);
   };
 
+  /** Controls whose one letter may stand in for their name (`iconLetter`). */
+  const ICON_LETTER_CONTROL = 'a[href], button, [role="button"], [role="link"], summary';
+  /**
+   * Mirrors `isIconLetter` (rules/symbol-contrast.ts), which the page can't import: `text` is all
+   * the control around `el` shows, it is one letter (not a digit), and the control's author-given
+   * name (`aria-labelledby`, else `aria-label`) is not empty and doesn't hold that letter as a
+   * word. A close button that shows "X" and is named "Close" is the common case.
+   */
+  const iconLetter = (el: Element, text: string): boolean => {
+    const t = text.trim();
+    if (!t || t.length > 2 || Array.from(t).length !== 1 || !/\p{L}/u.test(t)) return false;
+    const control = C.closest(el, ICON_LETTER_CONTROL);
+    if (!control || (control.textContent ?? '').trim() !== t) return false;
+    let name = '';
+    const by = control.getAttribute('aria-labelledby');
+    if (by) {
+      const root = control.getRootNode() as Document | ShadowRoot;
+      name = by
+        .split(/\s+/)
+        .map((id) => (id ? (root.getElementById(id)?.textContent ?? '') : ''))
+        .join(' ');
+    }
+    if (!name.trim()) name = control.getAttribute('aria-label') ?? '';
+    name = name.slice(0, 200).trim().toLocaleLowerCase();
+    if (!name) return false;
+    return !name.split(/[^\p{L}\p{N}]+/u).includes(t.toLocaleLowerCase());
+  };
+
   /**
    * Mirrors `generatedContentText` (generated-text.ts), which the page can't import: the text a
    * `content` value draws, from its quoted strings and `attr()` values, up to the ` / ` that starts
@@ -2408,8 +2438,11 @@ export function installVisualProbe(): void {
         });
         continue;
       }
-      // axe-core leaves text that is only symbols open on any background (#188).
-      const symbolOnly = isSymbols(texts.map((t) => t.textContent ?? '').join(''));
+      // axe-core leaves text that is only symbols open on any background (#188), and one letter
+      // too: a close button's "X" named "Close" is an icon, so 1.4.11's 3:1 applies (ACT afw4f7).
+      const ownString = texts.map((t) => t.textContent ?? '').join('');
+      const letterIcon = !isSymbols(ownString) && iconLetter(el, ownString);
+      const symbolOnly = letterIcon || isSymbols(ownString);
       const reason =
         nonSolidReason(el, { x: fr2.x + fr2.width / 2, y: fr2.y + fr2.height / 2 }) ??
         (textObscured(el, texts) ? 'obscured' : drawnOverContent(el) ? 'overlap' : undefined) ??
@@ -2430,8 +2463,9 @@ export function installVisualProbe(): void {
         pair: `${color}|${backgroundOwner(el)}`,
       };
       if (symbolOnly) {
-        const alone = symbolAlone(el);
-        candidate.symbols = { alone };
+        // The letter is all its control shows (`iconLetter` checks that).
+        const alone = letterIcon || symbolAlone(el);
+        candidate.symbols = letterIcon ? { alone, iconLetter: true } : { alone };
         const bg = reason === 'solid' && cs.textShadow === 'none' ? solidBackground(el) : undefined;
         if (bg) candidate.sameAs = `symbols|${alone}|${color}|${opacity}|${bg}`;
         add(symbols, candidate);

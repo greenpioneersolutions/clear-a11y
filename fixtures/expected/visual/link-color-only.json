@@ -42,6 +42,14 @@
       "layer": "visual",
       "description": "An inline link on a line that starts with a bold label has no underline or other cue, and its color is under 3:1 against the body text (F73).",
       "ruleId": "visual/link-color-only"
+    },
+    {
+      "id": "visual/link-color-only#6",
+      "wcag": ["1.4.1"],
+      "selector": "#hover-only-underline",
+      "layer": "visual",
+      "description": "An inline link's color is under 3:1 against the sentence and its underline shows only on hover and focus, so people who can't tell the colors apart can't find it (F73).",
+      "ruleId": "visual/link-color-only"
     }
   ]
 }

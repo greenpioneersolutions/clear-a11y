@@ -2,6 +2,7 @@ import type { GlyphContrast } from '../lib/pixels.js';
 import {
   detectSymbolContrast,
   hasGraphicSymbol,
+  isIconLetter,
   isSymbolOnlyText,
   symbolContrastRule,
   symbolMeetsContrast,
@@ -49,7 +50,58 @@ describe('visual/symbol-contrast', () => {
     );
   });
 
+  describe('isIconLetter (ACT afw4f7 Passed Example 7)', () => {
+    it.each([
+      ['X', 'Close'],
+      [' x ', 'Close dialog'],
+      ['X', 'Dismiss: your basket was saved'],
+      ['i', 'More about delivery costs'],
+      ['ж', 'Закрыть'],
+    ])('is true for %j named %j', (text, name) => expect(isIconLetter(text, name)).toBe(true));
+
+    it.each([
+      // A digit is text: page "2" named "Page 2" says something in human language.
+      ['2', 'Page 2'],
+      ['٣', 'Page 3'],
+      // The name repeats the letter, so the letter is read as text.
+      ['A', 'Option A'],
+      ['X', 'X'],
+      ['x', 'Remove x'],
+      // No author-given name: nothing says the letter stands for something else.
+      ['X', ''],
+      ['X', '   '],
+      // More than one character, or a symbol (symbols are `isSymbolOnlyText`'s job).
+      ['OK', 'Close'],
+      ['×', 'Close'],
+      ['', 'Close'],
+    ])('is false for %j named %j', (text, name) => expect(isIconLetter(text, name)).toBe(false));
+
+    it('handles a long adversarial name', () => {
+      expect(isIconLetter('X', `${'a '.repeat(100_000)}x`)).toBe(true);
+      expect(isIconLetter('X', `x${' -'.repeat(100_000)}`)).toBe(false);
+      expect(isIconLetter('X'.repeat(100_000), 'Close')).toBe(false);
+    });
+  });
+
   describe('detectSymbolContrast', () => {
+    it('reports a faint letter used as an icon, which is all its button shows, as likely', () => {
+      expect(detectSymbolContrast(glyphs(2.1), { text: 'X', alone: true, iconLetter: true })).toBe(
+        'likely',
+      );
+    });
+
+    it('passes a letter used as an icon at 3:1 or more, below the 4.5:1 text bar', () => {
+      // ACT afw4f7 Passed Example 7: "X" in #666 on #000 is 3.66:1, named "Close".
+      expect(
+        detectSymbolContrast(glyphs(3.66), { text: 'X', alone: true, iconLetter: true }),
+      ).toBeUndefined();
+      expect(symbolMeetsContrast(glyphs(3.66))).toBe(true);
+    });
+
+    it('does not report a plain letter that is not used as an icon', () => {
+      expect(detectSymbolContrast(glyphs(2.1), { text: 'X', alone: true })).toBeUndefined();
+    });
+
     it('reports a faint symbol that is the only content of its link as likely', () => {
       expect(detectSymbolContrast(glyphs(1.6), { text: '→', alone: true })).toBe('likely');
     });

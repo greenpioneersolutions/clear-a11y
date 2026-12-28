@@ -1,17 +1,17 @@
 # Clear A11Y benchmark
 
-Generated 2026-12-28T08:20:27.247Z. Fixture pages: 935 (498 correct-pattern).
+Generated 2026-12-28T21:47:49.222Z. Fixture pages: 939 (500 correct-pattern).
 
 | Metric | Value |
 |---|---|
-| Recall (any tier) | 98.3% (674/686) |
-| Precision of `violation` | 100.0% (226/226) |
-| Findings | 851 (violation 226, likely 395, needs-review 230) |
-| Precision of `likely` (reporting only) | 100.0% (395/395) |
-| Precision of `needs-review` (reporting only) | 98.7% (227/230) |
-| Review questions per page | mean 0.25, max 8 (`at/image-of-text.html`); 230 on 155 of 935 pages |
-| Instance recall | 98.3% (674/686) |
-| Recall by issue type | 98.6% (478/485) |
+| Recall (any tier) | 98.3% (683/695) |
+| Precision of `violation` | 100.0% (227/227) |
+| Findings | 861 (violation 227, likely 396, needs-review 238) |
+| Precision of `likely` (reporting only) | 100.0% (396/396) |
+| Precision of `needs-review` (reporting only) | 98.7% (235/238) |
+| Review questions per page | mean 0.25, max 8 (`at/image-of-text.html`); 238 on 157 of 939 pages |
+| Instance recall | 98.3% (683/695) |
+| Recall by issue type | 98.6% (482/489) |
 | Noise on correct-pattern pages | 0 |
 
 ## Recall by expected layer
@@ -19,12 +19,12 @@ Generated 2026-12-28T08:20:27.247Z. Fixture pages: 935 (498 correct-pattern).
 | Layer | Recall | Matched / expected |
 |---|---|---|
 | ai | 52.6% | 10/19 |
-| at | 100.0% | 256/256 |
+| at | 100.0% | 259/259 |
 | keyboard | 100.0% | 103/103 |
 | persona | 66.7% | 4/6 |
-| states | 100.0% | 71/71 |
+| states | 100.0% | 75/75 |
 | static | 100.0% | 72/72 |
-| visual | 99.0% | 100/101 |
+| visual | 99.0% | 102/103 |
 | voice | 100.0% | 17/17 |
 | widgets | 100.0% | 41/41 |
 
@@ -32,13 +32,13 @@ Generated 2026-12-28T08:20:27.247Z. Fixture pages: 935 (498 correct-pattern).
 
 | Layer | Issues |
 |---|---|
-| at | 256 |
+| at | 260 |
 | keyboard | 106 |
 | persona | 4 |
 | runner | 15 |
-| states | 76 |
-| static | 103 |
-| visual | 96 |
+| states | 80 |
+| static | 104 |
+| visual | 97 |
 | voice | 29 |
 | widgets | 49 |
 
@@ -56,17 +56,17 @@ An issue counts under every success criterion it lists, and as matched under a c
 | 1.2.5 | Audio Description (Prerecorded) | 100.0% | 3/3 |
 | 1.3.1 | Info and Relationships | 91.7% | 44/48 |
 | 1.3.2 | Meaningful Sequence | 100.0% | 20/20 |
-| 1.3.3 | Sensory Characteristics | 100.0% | 4/4 |
+| 1.3.3 | Sensory Characteristics | 100.0% | 7/7 |
 | 1.3.4 | Orientation | 100.0% | 1/1 |
 | 1.3.5 | Identify Input Purpose | 100.0% | 32/32 |
-| 1.4.1 | Use of Color | 100.0% | 32/32 |
+| 1.4.1 | Use of Color | 100.0% | 33/33 |
 | 1.4.2 | Audio Control | 100.0% | 1/1 |
 | 1.4.3 | Contrast (Minimum) | 100.0% | 22/22 |
 | 1.4.4 | Resize Text | 100.0% | 15/15 |
 | 1.4.5 | Images of Text | 100.0% | 9/9 |
 | 1.4.8 | Visual Presentation | 100.0% | 1/1 |
 | 1.4.10 | Reflow | 95.8% | 23/24 |
-| 1.4.11 | Non-text Contrast | 100.0% | 15/15 |
+| 1.4.11 | Non-text Contrast | 100.0% | 16/16 |
 | 1.4.12 | Text Spacing | 100.0% | 10/10 |
 | 1.4.13 | Content on Hover or Focus | 100.0% | 12/12 |
 | 2.1.1 | Keyboard | 98.2% | 54/55 |
@@ -97,8 +97,8 @@ An issue counts under every success criterion it lists, and as matched under a c
 | 3.2.4 | Consistent Identification | 100.0% | 4/4 |
 | 3.2.6 | Consistent Help | 100.0% | 1/1 |
 | 3.3.1 | Error Identification | 100.0% | 13/13 |
-| 3.3.2 | Labels or Instructions | 89.5% | 17/19 |
-| 3.3.3 | Error Suggestion | 0.0% | 0/1 |
+| 3.3.2 | Labels or Instructions | 90.0% | 18/20 |
+| 3.3.3 | Error Suggestion | 75.0% | 3/4 |
 | 3.3.4 | Error Prevention (Legal, Financial, Data) | 0.0% | 0/1 |
 | 3.3.7 | Redundant Entry | 0.0% | 0/1 |
 | 3.3.8 | Accessible Authentication (Minimum) | 100.0% | 1/1 |
@@ -133,9 +133,9 @@ Precision of a tier = findings of that tier that match an expected issue ÷ all 
 
 | Tier | Precision | Matched / findings | Unmatched on barrier pages | On correct-pattern pages |
 |---|---|---|---|---|
-| violation | 100.0% | 226/226 | 0 | 0 |
-| likely | 100.0% | 395/395 | 0 | 0 |
-| needs-review | 98.7% | 227/230 | 3 | 0 |
+| violation | 100.0% | 227/227 | 0 | 0 |
+| likely | 100.0% | 396/396 | 0 | 0 |
+| needs-review | 98.7% | 235/238 | 3 | 0 |
 
 ### Precision by WCAG success criterion
 
@@ -151,17 +151,17 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 | 1.2.5 | Audio Description (Prerecorded) | – | – | 100.0% (3/3) |
 | 1.3.1 | Info and Relationships | 100.0% (17/17) | 100.0% (24/24) | 100.0% (18/18) |
 | 1.3.2 | Meaningful Sequence | – | 100.0% (5/5) | 100.0% (15/15) |
-| 1.3.3 | Sensory Characteristics | – | – | 100.0% (7/7) |
+| 1.3.3 | Sensory Characteristics | – | – | 100.0% (11/11) |
 | 1.3.4 | Orientation | 100.0% (1/1) | – | – |
 | 1.3.5 | Identify Input Purpose | 100.0% (3/3) | 100.0% (71/71) | 100.0% (5/5) |
-| 1.4.1 | Use of Color | 100.0% (4/4) | 100.0% (16/16) | 100.0% (18/18) |
+| 1.4.1 | Use of Color | 100.0% (5/5) | 100.0% (16/16) | 100.0% (18/18) |
 | 1.4.2 | Audio Control | – | 100.0% (1/1) | 100.0% (1/1) |
-| 1.4.3 | Contrast (Minimum) | 100.0% (18/18) | 100.0% (1/1) | 100.0% (10/10) |
+| 1.4.3 | Contrast (Minimum) | 100.0% (18/18) | 100.0% (2/2) | 100.0% (10/10) |
 | 1.4.4 | Resize Text | 100.0% (7/7) | 100.0% (4/4) | 100.0% (5/5) |
 | 1.4.5 | Images of Text | – | – | 100.0% (9/9) |
 | 1.4.8 | Visual Presentation | – | – | 100.0% (1/1) |
 | 1.4.10 | Reflow | 100.0% (12/12) | 100.0% (7/7) | 100.0% (8/8) |
-| 1.4.11 | Non-text Contrast | – | 100.0% (17/17) | – |
+| 1.4.11 | Non-text Contrast | – | 100.0% (18/18) | – |
 | 1.4.12 | Text Spacing | 100.0% (9/9) | 100.0% (1/1) | 100.0% (1/1) |
 | 1.4.13 | Content on Hover or Focus | 100.0% (6/6) | 100.0% (6/6) | – |
 | 2.1.1 | Keyboard | 100.0% (17/17) | 100.0% (36/36) | 78.6% (11/14) |
@@ -192,7 +192,8 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 | 3.2.4 | Consistent Identification | – | 100.0% (1/1) | 100.0% (3/3) |
 | 3.2.6 | Consistent Help | – | 100.0% (1/1) | – |
 | 3.3.1 | Error Identification | 100.0% (7/7) | 100.0% (15/15) | 100.0% (4/4) |
-| 3.3.2 | Labels or Instructions | – | 100.0% (12/12) | 100.0% (6/6) |
+| 3.3.2 | Labels or Instructions | – | 100.0% (12/12) | 100.0% (7/7) |
+| 3.3.3 | Error Suggestion | – | – | 100.0% (3/3) |
 | 3.3.8 | Accessible Authentication (Minimum) | – | 100.0% (1/1) | – |
 | 4.1.2 | Name, Role, Value | 100.0% (71/71) | 100.0% (44/44) | 100.0% (8/8) |
 | 4.1.3 | Status Messages | – | 100.0% (25/25) | 100.0% (3/3) |
@@ -224,17 +225,9 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 
 ## Gaps (ADR 0026)
 
-2 of 1269 page views (0.2%) had a gap; 2 page views in 2 of 935 scans would make a run partial.
-
-Page views that would make a run partial, by reason: incomplete 2; by engine: engine-keyboard 2. A page view with gaps of two reasons or engines counts under each.
-
-0 of the 2 left only named rules unchecked (every other check finished); 2 left a whole engine's checks unchecked.
+0 of 1275 page views (0.0%) had a gap; 0 page views in 0 of 939 scans would make a run partial.
 
 Too little text: 6 page views had too little text for a rule to judge (by rule: at/page-language-mismatch 6). Not counted as gaps: they don't make a run partial.
-
-| Engine | Reason | Rule | Page views | Examples |
-|---|---|---|---|---|
-| engine-keyboard | incomplete | (engine-wide) | 2 | `keyboard/overlay-beside-trigger-ok.html` (disclosure:open#photo-viewer), `keyboard/overlay-focus-not-contained-ok.html` (disclosure:open#promo) |
 
 ## Repo layer (source scanning)
 

@@ -28,6 +28,8 @@ describe('createScanRequestSchema', () => {
 
   it.each([
     [{ auth: { storageState: '/etc/shadow' } }, 'config.auth.storageState'],
+    [{ flows: { files: ['/etc/app.flow.json'] } }, 'config.flows.files'],
+    [{ flows: { secretsFile: '/etc/secrets.json' } }, 'config.flows.secretsFile'],
     [{ output: { dir: '/tmp/elsewhere' } }, 'config.output.dir'],
     [{ analytics: { endpoint: 'http://10.0.0.1/runs' } }, 'config.analytics.endpoint'],
     [{ crawl: { enabled: true, sameOrigin: false } }, 'config.crawl.sameOrigin'],

@@ -1,13 +1,13 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-28T08:32:53.147Z",
+  "generatedAt": "2026-12-28T22:01:58.168Z",
   "overall": {
-    "generatedAt": "2026-12-28T08:32:53.147Z",
+    "generatedAt": "2026-12-28T22:01:58.168Z",
     "pages": 710,
     "correctPatternPages": 344,
     "expectedIssues": 445,
-    "matchedIssues": 404,
-    "recall": 0.908,
+    "matchedIssues": 410,
+    "recall": 0.921,
     "violation": {
       "total": 403,
       "truePositive": 403,
@@ -15,11 +15,11 @@
       "precision": 1
     },
     "findings": {
-      "total": 656,
+      "total": 662,
       "byTier": {
         "violation": 403,
         "likely": 83,
-        "needs-review": 170
+        "needs-review": 176
       }
     },
     "precisionByTier": {
@@ -38,11 +38,11 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 170,
-        "matched": 158,
+        "total": 176,
+        "matched": 164,
         "unmatched": 0,
         "onCorrectPatternPages": 12,
-        "precision": 0.929
+        "precision": 0.932
       }
     },
     "precisionBySc": {
@@ -134,9 +134,9 @@
       },
       "1.3.3": {
         "needs-review": {
-          "total": 1,
-          "matched": 1,
-          "precision": 1
+          "total": 7,
+          "matched": 6,
+          "precision": 0.857
         }
       },
       "1.3.4": {
@@ -194,9 +194,9 @@
           "precision": 1
         },
         "needs-review": {
-          "total": 8,
+          "total": 7,
           "matched": 7,
-          "precision": 0.875
+          "precision": 1
         }
       },
       "1.4.4": {
@@ -495,6 +495,13 @@
           "precision": 1
         }
       },
+      "3.3.3": {
+        "needs-review": {
+          "total": 1,
+          "matched": 1,
+          "precision": 1
+        }
+      },
       "4.1.2": {
         "violation": {
           "total": 100,
@@ -515,9 +522,9 @@
     },
     "questionsPerPage": {
       "pages": 710,
-      "pagesWithQuestions": 244,
-      "questions": 410,
-      "mean": 0.577,
+      "pagesWithQuestions": 246,
+      "questions": 416,
+      "mean": 0.586,
       "max": 16,
       "maxPage": "w3c-bad/WAI/demos/bad/before/home.html"
     },
@@ -529,8 +536,8 @@
     },
     "issueTypeRecall": {
       "expected": 438,
-      "matched": 397,
-      "recall": 0.906
+      "matched": 403,
+      "recall": 0.92
     },
     "recallByKind": {
       "1.3.5": {
@@ -592,15 +599,15 @@
             "precision": 1
           },
           "needs-review": {
-            "total": 26,
+            "total": 25,
             "matched": 19,
             "unmatched": 0,
-            "onCorrectPatternPages": 7,
-            "precision": 0.731
+            "onCorrectPatternPages": 6,
+            "precision": 0.76
           }
         },
-        "correctPatternNoise": 7,
-        "correctPatternPagesWithNoise": 7,
+        "correctPatternNoise": 6,
+        "correctPatternPagesWithNoise": 6,
         "matchedByTier": {
           "violation": 175,
           "likely": 8,
@@ -714,8 +721,8 @@
         "pages": 194,
         "correctPatternPages": 114,
         "expectedIssues": 80,
-        "matchedIssues": 54,
-        "recall": 0.675,
+        "matchedIssues": 58,
+        "recall": 0.725,
         "violation": {
           "total": 1,
           "truePositive": 1,
@@ -738,19 +745,19 @@
             "precision": 1
           },
           "needs-review": {
-            "total": 54,
-            "matched": 49,
+            "total": 59,
+            "matched": 53,
             "unmatched": 0,
-            "onCorrectPatternPages": 5,
-            "precision": 0.907
+            "onCorrectPatternPages": 6,
+            "precision": 0.898
           }
         },
-        "correctPatternNoise": 5,
-        "correctPatternPagesWithNoise": 4,
+        "correctPatternNoise": 6,
+        "correctPatternPagesWithNoise": 5,
         "matchedByTier": {
           "violation": 1,
           "likely": 12,
-          "needs-review": 41
+          "needs-review": 45
         },
         "recallWithoutNeedsReview": 0.163,
         "bySc": {
@@ -781,8 +788,8 @@
           },
           "1.3.3": {
             "expected": 4,
-            "matched": 0,
-            "recall": 0
+            "matched": 4,
+            "recall": 1
           },
           "1.4.2": {
             "expected": 2,
@@ -875,8 +882,8 @@
       },
       "1.3.3": {
         "expected": 5,
-        "matched": 0,
-        "recall": 0
+        "matched": 5,
+        "recall": 1
       },
       "1.3.4": {
         "expected": 4,
@@ -1035,8 +1042,8 @@
       },
       "3.3.3": {
         "expected": 1,
-        "matched": 0,
-        "recall": 0
+        "matched": 1,
+        "recall": 1
       },
       "4.1.2": {
         "expected": 71,
@@ -1047,8 +1054,8 @@
     "byLayer": {
       "ai": {
         "expected": 69,
-        "matched": 51,
-        "recall": 0.739
+        "matched": 57,
+        "recall": 0.826
       },
       "at": {
         "expected": 164,
@@ -1082,10 +1089,10 @@
       }
     },
     "foundBy": {
-      "at": 124,
+      "at": 129,
       "keyboard": 35,
       "runner": 4,
-      "states": 12,
+      "states": 13,
       "static": 227,
       "visual": 23,
       "voice": 1,
@@ -2446,6 +2453,54 @@
         "description": "Button has non-empty accessible name: Failed Example 3",
         "rules": [
           "static/aria-command-name"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/1527ef77130c2971dc36758bdc903e4f469715a5.html",
+        "id": "act-rules/9bd38c/failed-example-3",
+        "wcag": [
+          "1.3.3"
+        ],
+        "layer": "ai",
+        "description": "Content has alternative for visual reference: Failed Example 3",
+        "rules": [
+          "at/sensory-reference"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/83cffb1ea6a8411d7c4a021e64f4dead893f4875.html",
+        "id": "act-rules/9bd38c/failed-example-2",
+        "wcag": [
+          "1.3.3"
+        ],
+        "layer": "ai",
+        "description": "Content has alternative for visual reference: Failed Example 2",
+        "rules": [
+          "at/sensory-reference"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/b98e3574a99c86e8cc5b63c6f85868ab4427f4e9.html",
+        "id": "act-rules/9bd38c/failed-example-4",
+        "wcag": [
+          "1.3.3"
+        ],
+        "layer": "ai",
+        "description": "Content has alternative for visual reference: Failed Example 4",
+        "rules": [
+          "at/sensory-reference"
+        ]
+      },
+      {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/e25c4256ff639ea16f196a9b9fedcdabba540125.html",
+        "id": "act-rules/9bd38c/failed-example-1",
+        "wcag": [
+          "1.3.3"
+        ],
+        "layer": "ai",
+        "description": "Content has alternative for visual reference: Failed Example 1",
+        "rules": [
+          "at/sensory-reference"
         ]
       },
       {
@@ -4278,6 +4333,18 @@
         ]
       },
       {
+        "page": "alphagov/tests/content-content-identified-by-location.html",
+        "id": "alphagov/content-content-identified-by-location",
+        "wcag": [
+          "1.3.3"
+        ],
+        "layer": "ai",
+        "description": "Content: Content identified by location",
+        "rules": [
+          "at/sensory-reference"
+        ]
+      },
+      {
         "page": "alphagov/tests/content-content-is-not-in-correct-reading-order-in-source-code.html",
         "id": "alphagov/content-content-is-not-in-correct-reading-order-in-source-code",
         "wcag": [
@@ -4365,6 +4432,18 @@
         "uncited": [
           "1.3.1",
           "3.3.2"
+        ]
+      },
+      {
+        "page": "alphagov/tests/forms-error-messages-no-suggestion-for-corrections-given-e.g.-required-format.html",
+        "id": "alphagov/forms-error-messages-no-suggestion-for-corrections-given-e.g.-required-format",
+        "wcag": [
+          "3.3.3"
+        ],
+        "layer": "ai",
+        "description": "Forms: Error messages - no suggestion for corrections given, e.g. required format",
+        "rules": [
+          "states/error-suggestion-missing"
         ]
       },
       {
@@ -6114,42 +6193,6 @@
         "description": "Link in context is descriptive: Failed Example 4"
       },
       {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/1527ef77130c2971dc36758bdc903e4f469715a5.html",
-        "id": "act-rules/9bd38c/failed-example-3",
-        "wcag": [
-          "1.3.3"
-        ],
-        "layer": "ai",
-        "description": "Content has alternative for visual reference: Failed Example 3"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/83cffb1ea6a8411d7c4a021e64f4dead893f4875.html",
-        "id": "act-rules/9bd38c/failed-example-2",
-        "wcag": [
-          "1.3.3"
-        ],
-        "layer": "ai",
-        "description": "Content has alternative for visual reference: Failed Example 2"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/b98e3574a99c86e8cc5b63c6f85868ab4427f4e9.html",
-        "id": "act-rules/9bd38c/failed-example-4",
-        "wcag": [
-          "1.3.3"
-        ],
-        "layer": "ai",
-        "description": "Content has alternative for visual reference: Failed Example 4"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/e25c4256ff639ea16f196a9b9fedcdabba540125.html",
-        "id": "act-rules/9bd38c/failed-example-1",
-        "wcag": [
-          "1.3.3"
-        ],
-        "layer": "ai",
-        "description": "Content has alternative for visual reference: Failed Example 1"
-      },
-      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/b49b2e/6000a70ba2da9a828fa9c817ae6a0d2c092522fb.html",
         "id": "act-rules/b49b2e/failed-example-3",
         "wcag": [
@@ -6303,24 +6346,6 @@
         "description": "HTML page language subtag matches default language: Failed Example 4"
       },
       {
-        "page": "alphagov/tests/content-content-identified-by-location.html",
-        "id": "alphagov/content-content-identified-by-location",
-        "wcag": [
-          "1.3.3"
-        ],
-        "layer": "ai",
-        "description": "Content: Content identified by location"
-      },
-      {
-        "page": "alphagov/tests/forms-error-messages-no-suggestion-for-corrections-given-e.g.-required-format.html",
-        "id": "alphagov/forms-error-messages-no-suggestion-for-corrections-given-e.g.-required-format",
-        "wcag": [
-          "3.3.3"
-        ],
-        "layer": "ai",
-        "description": "Forms: Error messages - no suggestion for corrections given, e.g. required format"
-      },
-      {
         "page": "alphagov/tests/images-image-that-conveys-information-has-inappropriate-alt-text.html",
         "id": "alphagov/images-image-that-conveys-information-has-inappropriate-alt-text",
         "wcag": [
@@ -6472,9 +6497,9 @@
         "tier": "needs-review"
       },
       {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/afw4f7/eb4bfbbeba4e803fef10ebad17427f32e306ae82.html",
-        "ruleId": "static/color-contrast",
-        "selector": "body > button",
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/09eef7b7b29e82e2902cb09afe8102af365276d4.html",
+        "ruleId": "at/sensory-reference",
+        "selector": "body > p",
         "tier": "needs-review"
       },
       {
@@ -6515,7 +6540,7 @@
       }
     ],
     "correctPatternPagesWithNoise": 11,
-    "outsideScope": 602,
+    "outsideScope": 603,
     "gaps": {
       "scans": 710,
       "scansPartial": 0,
@@ -6548,12 +6573,12 @@
       },
       "excluded": 33,
       "result": {
-        "generatedAt": "2026-12-28T08:32:53.147Z",
+        "generatedAt": "2026-12-28T22:01:58.168Z",
         "pages": 605,
         "correctPatternPages": 333,
         "expectedIssues": 272,
-        "matchedIssues": 246,
-        "recall": 0.904,
+        "matchedIssues": 250,
+        "recall": 0.919,
         "violation": {
           "total": 193,
           "truePositive": 193,
@@ -6561,11 +6586,11 @@
           "precision": 1
         },
         "findings": {
-          "total": 295,
+          "total": 299,
           "byTier": {
             "violation": 193,
             "likely": 22,
-            "needs-review": 80
+            "needs-review": 84
           }
         },
         "precisionByTier": {
@@ -6584,11 +6609,11 @@
             "precision": 1
           },
           "needs-review": {
-            "total": 80,
-            "matched": 68,
+            "total": 84,
+            "matched": 72,
             "unmatched": 0,
             "onCorrectPatternPages": 12,
-            "precision": 0.85
+            "precision": 0.857
           }
         },
         "precisionBySc": {
@@ -6661,6 +6686,13 @@
               "precision": 1
             }
           },
+          "1.3.3": {
+            "needs-review": {
+              "total": 5,
+              "matched": 4,
+              "precision": 0.8
+            }
+          },
           "1.3.4": {
             "likely": {
               "total": 4,
@@ -6699,9 +6731,9 @@
               "precision": 1
             },
             "needs-review": {
-              "total": 4,
+              "total": 3,
               "matched": 3,
-              "precision": 0.75
+              "precision": 1
             }
           },
           "1.4.4": {
@@ -6927,8 +6959,8 @@
         "questionsPerPage": {
           "pages": 605,
           "pagesWithQuestions": 201,
-          "questions": 307,
-          "mean": 0.507,
+          "questions": 311,
+          "mean": 0.514,
           "max": 6,
           "maxPage": "act-rules/WAI/content-assets/wcag-act-rules/testcases/ffbc54/bd5c8ee943fe77cf5cd46ce0e810bd949b537050.html"
         },
@@ -6940,8 +6972,8 @@
         },
         "issueTypeRecall": {
           "expected": 272,
-          "matched": 246,
-          "recall": 0.904
+          "matched": 250,
+          "recall": 0.919
         },
         "recallByKind": {
           "1.3.5": {
@@ -6993,15 +7025,15 @@
                 "precision": 1
               },
               "needs-review": {
-                "total": 26,
+                "total": 25,
                 "matched": 19,
                 "unmatched": 0,
-                "onCorrectPatternPages": 7,
-                "precision": 0.731
+                "onCorrectPatternPages": 6,
+                "precision": 0.76
               }
             },
-            "correctPatternNoise": 7,
-            "correctPatternPagesWithNoise": 7,
+            "correctPatternNoise": 6,
+            "correctPatternPagesWithNoise": 6,
             "matchedByTier": {
               "violation": 175,
               "likely": 8,
@@ -7115,8 +7147,8 @@
             "pages": 194,
             "correctPatternPages": 114,
             "expectedIssues": 80,
-            "matchedIssues": 54,
-            "recall": 0.675,
+            "matchedIssues": 58,
+            "recall": 0.725,
             "violation": {
               "total": 1,
               "truePositive": 1,
@@ -7139,19 +7171,19 @@
                 "precision": 1
               },
               "needs-review": {
-                "total": 54,
-                "matched": 49,
+                "total": 59,
+                "matched": 53,
                 "unmatched": 0,
-                "onCorrectPatternPages": 5,
-                "precision": 0.907
+                "onCorrectPatternPages": 6,
+                "precision": 0.898
               }
             },
-            "correctPatternNoise": 5,
-            "correctPatternPagesWithNoise": 4,
+            "correctPatternNoise": 6,
+            "correctPatternPagesWithNoise": 5,
             "matchedByTier": {
               "violation": 1,
               "likely": 12,
-              "needs-review": 41
+              "needs-review": 45
             },
             "recallWithoutNeedsReview": 0.163,
             "bySc": {
@@ -7182,8 +7214,8 @@
               },
               "1.3.3": {
                 "expected": 4,
-                "matched": 0,
-                "recall": 0
+                "matched": 4,
+                "recall": 1
               },
               "1.4.2": {
                 "expected": 2,
@@ -7271,8 +7303,8 @@
           },
           "1.3.3": {
             "expected": 4,
-            "matched": 0,
-            "recall": 0
+            "matched": 4,
+            "recall": 1
           },
           "1.3.4": {
             "expected": 4,
@@ -7393,8 +7425,8 @@
         "byLayer": {
           "ai": {
             "expected": 46,
-            "matched": 34,
-            "recall": 0.739
+            "matched": 38,
+            "recall": 0.826
           },
           "at": {
             "expected": 101,
@@ -7428,7 +7460,7 @@
           }
         },
         "foundBy": {
-          "at": 54,
+          "at": 58,
           "keyboard": 7,
           "states": 4,
           "static": 179,
@@ -8789,6 +8821,54 @@
             "description": "Button has non-empty accessible name: Failed Example 3",
             "rules": [
               "static/aria-command-name"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/1527ef77130c2971dc36758bdc903e4f469715a5.html",
+            "id": "act-rules/9bd38c/failed-example-3",
+            "wcag": [
+              "1.3.3"
+            ],
+            "layer": "ai",
+            "description": "Content has alternative for visual reference: Failed Example 3",
+            "rules": [
+              "at/sensory-reference"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/83cffb1ea6a8411d7c4a021e64f4dead893f4875.html",
+            "id": "act-rules/9bd38c/failed-example-2",
+            "wcag": [
+              "1.3.3"
+            ],
+            "layer": "ai",
+            "description": "Content has alternative for visual reference: Failed Example 2",
+            "rules": [
+              "at/sensory-reference"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/b98e3574a99c86e8cc5b63c6f85868ab4427f4e9.html",
+            "id": "act-rules/9bd38c/failed-example-4",
+            "wcag": [
+              "1.3.3"
+            ],
+            "layer": "ai",
+            "description": "Content has alternative for visual reference: Failed Example 4",
+            "rules": [
+              "at/sensory-reference"
+            ]
+          },
+          {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/e25c4256ff639ea16f196a9b9fedcdabba540125.html",
+            "id": "act-rules/9bd38c/failed-example-1",
+            "wcag": [
+              "1.3.3"
+            ],
+            "layer": "ai",
+            "description": "Content has alternative for visual reference: Failed Example 1",
+            "rules": [
+              "at/sensory-reference"
             ]
           },
           {
@@ -10473,42 +10553,6 @@
             "description": "Link in context is descriptive: Failed Example 4"
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/1527ef77130c2971dc36758bdc903e4f469715a5.html",
-            "id": "act-rules/9bd38c/failed-example-3",
-            "wcag": [
-              "1.3.3"
-            ],
-            "layer": "ai",
-            "description": "Content has alternative for visual reference: Failed Example 3"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/83cffb1ea6a8411d7c4a021e64f4dead893f4875.html",
-            "id": "act-rules/9bd38c/failed-example-2",
-            "wcag": [
-              "1.3.3"
-            ],
-            "layer": "ai",
-            "description": "Content has alternative for visual reference: Failed Example 2"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/b98e3574a99c86e8cc5b63c6f85868ab4427f4e9.html",
-            "id": "act-rules/9bd38c/failed-example-4",
-            "wcag": [
-              "1.3.3"
-            ],
-            "layer": "ai",
-            "description": "Content has alternative for visual reference: Failed Example 4"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/e25c4256ff639ea16f196a9b9fedcdabba540125.html",
-            "id": "act-rules/9bd38c/failed-example-1",
-            "wcag": [
-              "1.3.3"
-            ],
-            "layer": "ai",
-            "description": "Content has alternative for visual reference: Failed Example 1"
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/b49b2e/6000a70ba2da9a828fa9c817ae6a0d2c092522fb.html",
             "id": "act-rules/b49b2e/failed-example-3",
             "wcag": [
@@ -10696,9 +10740,9 @@
             "tier": "needs-review"
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/afw4f7/eb4bfbbeba4e803fef10ebad17427f32e306ae82.html",
-            "ruleId": "static/color-contrast",
-            "selector": "body > button",
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/09eef7b7b29e82e2902cb09afe8102af365276d4.html",
+            "ruleId": "at/sensory-reference",
+            "selector": "body > p",
             "tier": "needs-review"
           },
           {
@@ -10739,7 +10783,7 @@
           }
         ],
         "correctPatternPagesWithNoise": 11,
-        "outsideScope": 514,
+        "outsideScope": 515,
         "gaps": {
           "scans": 605,
           "scansPartial": 0,
@@ -10772,12 +10816,12 @@
       },
       "excluded": 61,
       "result": {
-        "generatedAt": "2026-12-28T08:32:53.147Z",
+        "generatedAt": "2026-12-28T22:01:58.168Z",
         "pages": 78,
         "correctPatternPages": 0,
         "expectedIssues": 81,
-        "matchedIssues": 76,
-        "recall": 0.938,
+        "matchedIssues": 78,
+        "recall": 0.963,
         "violation": {
           "total": 34,
           "truePositive": 34,
@@ -10785,11 +10829,11 @@
           "precision": 1
         },
         "findings": {
-          "total": 94,
+          "total": 96,
           "byTier": {
             "violation": 34,
             "likely": 27,
-            "needs-review": 33
+            "needs-review": 35
           }
         },
         "precisionByTier": {
@@ -10808,8 +10852,8 @@
             "precision": 1
           },
           "needs-review": {
-            "total": 33,
-            "matched": 33,
+            "total": 35,
+            "matched": 35,
             "unmatched": 0,
             "onCorrectPatternPages": 0,
             "precision": 1
@@ -10894,8 +10938,8 @@
           },
           "1.3.3": {
             "needs-review": {
-              "total": 1,
-              "matched": 1,
+              "total": 2,
+              "matched": 2,
               "precision": 1
             }
           },
@@ -11109,6 +11153,13 @@
               "precision": 1
             }
           },
+          "3.3.3": {
+            "needs-review": {
+              "total": 1,
+              "matched": 1,
+              "precision": 1
+            }
+          },
           "4.1.2": {
             "violation": {
               "total": 14,
@@ -11129,9 +11180,9 @@
         },
         "questionsPerPage": {
           "pages": 78,
-          "pagesWithQuestions": 32,
-          "questions": 39,
-          "mean": 0.5,
+          "pagesWithQuestions": 34,
+          "questions": 41,
+          "mean": 0.526,
           "max": 3,
           "maxPage": "alphagov/tests/keyboard-access-lightbox-focus-is-not-moved-immediately-to-lightbox.html"
         },
@@ -11143,8 +11194,8 @@
         },
         "issueTypeRecall": {
           "expected": 81,
-          "matched": 76,
-          "recall": 0.938
+          "matched": 78,
+          "recall": 0.963
         },
         "recallByKind": {
           "4.1.2": {
@@ -11193,8 +11244,8 @@
           },
           "1.3.3": {
             "expected": 1,
-            "matched": 0,
-            "recall": 0
+            "matched": 1,
+            "recall": 1
           },
           "1.4.1": {
             "expected": 4,
@@ -11298,8 +11349,8 @@
           },
           "3.3.3": {
             "expected": 1,
-            "matched": 0,
-            "recall": 0
+            "matched": 1,
+            "recall": 1
           },
           "4.1.2": {
             "expected": 15,
@@ -11310,8 +11361,8 @@
         "byLayer": {
           "ai": {
             "expected": 11,
-            "matched": 9,
-            "recall": 0.818
+            "matched": 11,
+            "recall": 1
           },
           "at": {
             "expected": 24,
@@ -11340,9 +11391,9 @@
           }
         },
         "foundBy": {
-          "at": 27,
+          "at": 28,
           "keyboard": 11,
-          "states": 4,
+          "states": 5,
           "static": 28,
           "visual": 8,
           "voice": 1,
@@ -11545,6 +11596,18 @@
             ]
           },
           {
+            "page": "alphagov/tests/content-content-identified-by-location.html",
+            "id": "alphagov/content-content-identified-by-location",
+            "wcag": [
+              "1.3.3"
+            ],
+            "layer": "ai",
+            "description": "Content: Content identified by location",
+            "rules": [
+              "at/sensory-reference"
+            ]
+          },
+          {
             "page": "alphagov/tests/content-content-is-not-in-correct-reading-order-in-source-code.html",
             "id": "alphagov/content-content-is-not-in-correct-reading-order-in-source-code",
             "wcag": [
@@ -11632,6 +11695,18 @@
             "uncited": [
               "1.3.1",
               "3.3.2"
+            ]
+          },
+          {
+            "page": "alphagov/tests/forms-error-messages-no-suggestion-for-corrections-given-e.g.-required-format.html",
+            "id": "alphagov/forms-error-messages-no-suggestion-for-corrections-given-e.g.-required-format",
+            "wcag": [
+              "3.3.3"
+            ],
+            "layer": "ai",
+            "description": "Forms: Error messages - no suggestion for corrections given, e.g. required format",
+            "rules": [
+              "states/error-suggestion-missing"
             ]
           },
           {
@@ -12324,24 +12399,6 @@
         ],
         "missed": [
           {
-            "page": "alphagov/tests/content-content-identified-by-location.html",
-            "id": "alphagov/content-content-identified-by-location",
-            "wcag": [
-              "1.3.3"
-            ],
-            "layer": "ai",
-            "description": "Content: Content identified by location"
-          },
-          {
-            "page": "alphagov/tests/forms-error-messages-no-suggestion-for-corrections-given-e.g.-required-format.html",
-            "id": "alphagov/forms-error-messages-no-suggestion-for-corrections-given-e.g.-required-format",
-            "wcag": [
-              "3.3.3"
-            ],
-            "layer": "ai",
-            "description": "Forms: Error messages - no suggestion for corrections given, e.g. required format"
-          },
-          {
             "page": "alphagov/tests/images-image-that-conveys-information-has-inappropriate-alt-text.html",
             "id": "alphagov/images-image-that-conveys-information-has-inappropriate-alt-text",
             "wcag": [
@@ -12404,7 +12461,7 @@
       },
       "excluded": 0,
       "result": {
-        "generatedAt": "2026-12-28T08:32:53.147Z",
+        "generatedAt": "2026-12-28T22:01:58.168Z",
         "pages": 19,
         "correctPatternPages": 7,
         "expectedIssues": 19,
@@ -12774,7 +12831,7 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-28T08:32:53.147Z",
+        "generatedAt": "2026-12-28T22:01:58.168Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,

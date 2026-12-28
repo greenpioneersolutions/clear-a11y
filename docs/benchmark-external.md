@@ -19,18 +19,18 @@ All four are vendored in `fixtures/external/` with their licenses, and scanned o
 
 ### Latest run
 
-Deterministic engines, no AI provider (the default), 2026-12-28, `main` at `bf2cac7` (the External benchmark workflow's `bench-results-external` artifact, committed in `bench-results/external/latest.md`). That is the last commit that changed an engine. The one commit after it, `4f98c96`, added seeded fixture pages and rule docs only, which this suite doesn't read, so these rows are also the result for `4f98c96`:
+Deterministic engines, no AI provider (the default), 2026-12-28, `main` at `d804e72` (the External benchmark workflow's `bench-results-external` artifact, committed in `bench-results/external/latest.md`):
 
 | Source              | Pages (passing) | Recall (any tier)   | Precision of `violation`      | Noise on passing pages         |
 | ------------------- | --------------- | ------------------- | ----------------------------- | ------------------------------ |
-| W3C ACT Rules       | 605 (333)       | 90.4% (246/272)     | 100% (193/193)                | 11 of 333 pages (12 findings)  |
-| GDS tool audit      | 78 (0)          | 93.8% (76/81)       | 100% (34/34)                  | n/a (no passing pages)         |
+| W3C ACT Rules       | 605 (333)       | 91.9% (250/272)     | 100% (193/193)                | 11 of 333 pages (12 findings)  |
+| GDS tool audit      | 78 (0)          | 96.3% (78/81)       | 100% (34/34)                  | n/a (no passing pages)         |
 | GOV.UK patterns     | 19 (7)          | 100% (19/19)        | n/a (no `violation` findings) | 0 of 7 pages                   |
 | W3C BAD             | 8 (4)           | 86.3% (63/73)       | 100% (176/176)                | 0 of 4 pages                   |
-| **All external**    | 710 (344)       | **90.8% (404/445)** | **100% (403/403)**            | 11 of 344 pages (12 findings)  |
+| **All external**    | 710 (344)       | **92.1% (410/445)** | **100% (403/403)**            | 11 of 344 pages (12 findings)  |
 | axe-core layer only | 710 (344)       | 51.2% (228/445)     | 100% (409/409)                | 12 of 344 pages (137 findings) |
 
-The axe-core-only row is a labelled run of the same workflow on `4f98c96` and the same four sources (`engines=static`, `label=axe-only`; artifact `bench-results-external-axe-only`, committed in `bench-results/external/axe-only.md`), so every row covers the same pages. By source, the axe-core layer alone finds 65.8% (179/272) of the ACT issues, 35.8% (29/81) of GDS, 27.4% (20/73) of BAD and none of the 19 GOV.UK patterns issues: it checks that an `autocomplete` token is valid, not that it is there or names the right purpose.
+The axe-core-only row is a labelled run of the same workflow on `d804e72` and the same four sources (`engines=static`, `label=axe-only`; artifact `bench-results-external-axe-only`, committed in `bench-results/external/axe-only.md`), so every row covers the same pages. By source, the axe-core layer alone finds 65.8% (179/272) of the ACT issues, 35.8% (29/81) of GDS, 27.4% (20/73) of BAD and none of the 19 GOV.UK patterns issues: it checks that an `autocomplete` token is valid, not that it is there or names the right purpose.
 
 ### Run of 7 December 2026
 
@@ -199,6 +199,8 @@ Two of the eight 1.4.1 rows can't be matched by any engine against the mirrored 
 
 The Home and News rows are F73 on links whose underline is removed (Home's "Read More..." links, the links in News's main column), which `visual/link-color-only` reads; the last run matched both.
 
+Neither missed row is a link that shows its underline only on hover or focus: the Survey page's main column has no link at all, and Tickets' text links keep their underline. That case is covered anyway: a link under 3:1 against the text is reported as F73 whatever its hover and focus styles add, and `fixtures/site/visual/link-color-only.html` seeds one.
+
 ## Noise on passing pages
 
 The 340 passing pages (ACT passed examples and the four BAD "after" pages) drew 119 findings: 99 `needs-review`, 16 `likely` and 4 `violation` (those 4 are in the table above).
@@ -250,7 +252,7 @@ The "Recall by kind" table also splits 4.1.2 Name, Role, Value into which part a
 - **GDS:** the eight 4.1.2 items (empty button, missing or broken labels, iframe titles) are `name`, from `kind` in `fixtures/external/alphagov/wcag-map.json`.
 - **W3C BAD:** the report's 4.1.2 entry on each "before" page lists F68 and F89 (missing names) and F79 (focus state). It is one page-level issue, so it takes the kind two of its three failures share, `name` (`BAD_KINDS` in the generator).
 
-In the latest run all 61 are found: 50 `name` and 11 `role`. States and values (stale `aria-expanded`, `aria-checked`, `aria-pressed`, `aria-valuenow`) come only from the seeded fixtures, where all 23 are found (21 `state`, 2 `value`). No external source here tests them.
+In the latest run all 61 are found: 50 `name` and 11 `role`. States and values (stale `aria-expanded`, `aria-checked`, `aria-pressed`, `aria-valuenow`) come only from the seeded fixtures, where all 26 are found (24 `state`, 2 `value`). No external source here tests them.
 
 ## Gaps
 

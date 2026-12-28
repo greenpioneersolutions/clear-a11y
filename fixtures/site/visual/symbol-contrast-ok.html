@@ -20,6 +20,14 @@
       #next-offers { color: #595959; }
       #in-stock-mark { color: #767676; }
       #rating-stars { color: #8a8a8a; font-size: 20px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; box-sizing: border-box; max-width: 100%; padding: 8px 12px; border: 1px solid #595959; }
+      .notice p { margin: 0; flex: 1 1 12rem; }
+      /* Correct pattern (ACT rule afw4f7 Passed Example 7): the close button shows only the
+         letter "X" and is named "Close", so the "X" says nothing in human language. Its #666 on
+         #000 is 3.66:1: under the 4.5:1 bar for text, but at least the 3:1 that SC 1.4.11 asks of
+         an icon. The pixel pass records a pass, which settles axe's "too short" question. */
+      #close-promo { min-width: 44px; min-height: 44px; font: 20px/1 system-ui, sans-serif; color: #666; background: #000; border: 0; border-radius: 4px; cursor: pointer; }
     </style>
   </head>
   <body>
@@ -27,6 +35,10 @@
       <h1>Offers</h1>
       <p>Tents and sleeping bags are 20 percent off until Sunday.</p>
       <p><a class="next" id="next-offers" href="#stock" aria-label="Next: what is in stock">→</a></p>
+      <div class="notice">
+        <p>Click and collect is free this week.</p>
+        <button id="close-promo" type="button" aria-label="Close">X</button>
+      </div>
       <h2 id="stock">In stock</h2>
       <table>
         <caption>Garden tools</caption>

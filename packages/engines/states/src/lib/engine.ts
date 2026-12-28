@@ -10,7 +10,8 @@ import {
 import { createFinding, hueName, type Finding, type RuleMeta, type Tier } from '@clear-a11y/core';
 import { describe, performAction, reload, snapshot } from './actions.js';
 import { classifyState, significant, type Candidate } from './classify.js';
-import { formAction, submitAndObserve, type FormMode } from './forms.js';
+import { formAction, submitAndObserve, type FormMode, type SubmitObservation } from './forms.js';
+import { collectRenderedSuggestionFields } from './suggestion-in-page.js';
 import { mergeCandidates, type InputCandidate } from './custom-controls.js';
 import type { StateAction } from './descriptor.js';
 import { tryCandidate, type CandidateResult } from './discover.js';
@@ -53,6 +54,11 @@ import {
 import { stateId } from './state-id.js';
 import { visibleSetDiff } from './visible-set-diff.js';
 import { detectErrorNotAssociated, errorNotAssociatedRule } from '../rules/error-not-associated.js';
+import {
+  describeErrorSuggestionMissing,
+  detectErrorSuggestionMissing,
+  errorSuggestionMissingRule,
+} from '../rules/error-suggestion-missing.js';
 import {
   describeErrorNamesNoField,
   describeUnclearErrorMessage,
@@ -1249,6 +1255,9 @@ async function checkForms(ex: Explorer): Promise<void> {
         form.id || form.selector,
       );
       checkFormatAfter(ex, state, obs.fields, obs.instructionsBefore, obs.instructionsAfter);
+      // Only values the engine typed: an empty required field's message already says what to do.
+      if (mode === 'invalid' && !obs.nativeInvalid)
+        checkSuggestionsAfter(ex, state, form, action.fill, obs);
       if (!obs.nativeInvalid && obs.messages.length > 0) {
         await reportNamesNoField(ex, {
           state,
@@ -1362,6 +1371,108 @@ async function checkForms(ex: Explorer): Promise<void> {
         }
       }
     }
+  }
+}
+
+/**
+ * After a submit with invalid values: fields whose code says what they accept and whose new error
+ * text says only that something is wrong (states/error-suggestion-missing, `needs-review`).
+ */
+function checkSuggestionsAfter(
+  ex: Explorer,
+  state: string,
+  form: FormInfo,
+  fill: Readonly<Record<string, string>>,
+  obs: SubmitObservation,
+): void {
+  for (const field of obs.fields) {
+    const typed = fill[field.selector];
+    if (typed === undefined) continue;
+    const info = form.fields.find((f) => f.selector === field.selector);
+    const was = obs.instructionsBefore.find((b) => b.selector === field.selector);
+    if (!info || !was) continue;
+    const now = obs.instructionsAfter.find((a) => a.selector === field.selector);
+    const errorTexts = field.texts.map((t) => t.text);
+    if (now && now.described && now.described !== was.described) errorTexts.push(now.described);
+    if (errorTexts.length === 0) continue;
+    const label = was.label || field.name;
+    const hit = detectErrorSuggestionMissing({
+      field: { ...info, autocomplete: was.autocomplete, idName: was.idName, label },
+      errorTexts,
+      shown: [was.label, was.described, was.nearby].join(' '),
+      value: typed,
+    });
+    if (!hit) continue;
+    const text = describeErrorSuggestionMissing({ hit, label, selector: field.selector, typed });
+    keep(
+      ex,
+      finding(ex, errorSuggestionMissingRule, {
+        tier: 'needs-review',
+        state,
+        selector: field.selector,
+        name: label,
+        message: text.message,
+        question: text.question,
+        html: field.html,
+        data: {
+          mode: 'submitted',
+          constraint: hit.constraint.kind,
+          expects: hit.constraint.words,
+          errorText: hit.message,
+          errorSelector: field.texts.map((t) => t.selector),
+          filled: typed,
+        },
+      }),
+    );
+  }
+}
+
+/**
+ * On the default page: fields a form loads with an error message tied to them (a form the
+ * server sent back) whose code says what they accept and whose message says only that something
+ * is wrong (states/error-suggestion-missing, `needs-review`).
+ */
+async function checkRenderedSuggestions(ex: Explorer): Promise<void> {
+  if (ex.opts.maxForms === 0 || outOfTime(ex)) return;
+  try {
+    const fields = await ex.page.evaluate(collectRenderedSuggestionFields, {
+      maxForms: ex.opts.maxForms,
+      maxFields: 50,
+    });
+    for (const f of fields) {
+      const hit = detectErrorSuggestionMissing({
+        field: f,
+        errorTexts: f.errors.map((e) => e.text),
+        shown: f.shown,
+        value: f.value,
+      });
+      if (!hit) continue;
+      const text = describeErrorSuggestionMissing({ hit, label: f.label, selector: f.selector });
+      keep(
+        ex,
+        finding(ex, errorSuggestionMissingRule, {
+          tier: 'needs-review',
+          state: 'default',
+          selector: f.selector,
+          name: f.label,
+          message: text.message,
+          question: text.question,
+          html: f.html,
+          data: {
+            mode: 'rendered',
+            constraint: hit.constraint.kind,
+            expects: hit.constraint.words,
+            errorText: hit.message,
+            errorSelector: f.errors.map((e) => e.selector),
+            value: f.value,
+          },
+        }),
+      );
+    }
+  } catch (err) {
+    ex.ctx.log.debug('states: could not check error suggestions shown on load', {
+      error: String(err),
+    });
   }
 }
 
@@ -1937,6 +2048,7 @@ export function createStatesEngine(): Engine {
       const red = await checkRenderedErrors(ex);
       await checkRenderedMessages(ex, red);
       await checkHiddenErrors(ex);
+      await checkRenderedSuggestions(ex);
       await checkExpanded(ex, candidates);
       await checkImageSwaps(ex, candidates);
       await checkFocusLoss(ex, candidates);
