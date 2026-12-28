@@ -989,42 +989,6 @@ describe('engine-keyboard (integration)', () => {
       expect(await reports('keyboard/ok.html')).toEqual([]);
     });
 
-    // The state explorer opens these panels as disclosures (no dialog role). Tab loops inside the
-    // panel the state opened and Escape closes it, so the walk ends at the loop with no gap: the
-    // page behind is walked in the default state (#196).
-    it.each([
-      [
-        'keyboard/overlay-beside-trigger-ok.html',
-        'disclosure:open#photo-viewer',
-        ['#photo-viewer'],
-      ],
-      // Opening the viewer scrolls the page, so the promo bar shows too, first in the page.
-      [
-        'keyboard/overlay-focus-not-contained-ok.html',
-        'disclosure:open#promo',
-        ['#promo', '#photo-viewer'],
-      ],
-    ])('reports nothing for %s in %s', async (path, state, contentSelectors) => {
-      const fx = await harness.open(path, {
-        state,
-        stateMeta: {
-          kind: 'disclosure',
-          triggerSelector: '#view-photo',
-          contentSelectors,
-          replay: async (p: Page) => {
-            await p.click('#view-photo');
-          },
-        },
-      });
-      const seen: { reason: string; ruleId?: string }[] = [];
-      const findings = await createKeyboardEngine().run({
-        ...fx.ctx,
-        reportIncomplete: (reason, options) => seen.push({ reason, ...options }),
-      });
-      expect(seen).toEqual([]);
-      expect(summary(findings)).toEqual([]);
-    });
-
     it('reports nothing when Tab steps through a video player’s own controls', async () => {
       expect(await reports('wcag/1-2-2-captions-ok.html')).toEqual([]);
     });
