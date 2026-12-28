@@ -157,10 +157,15 @@ const EN: PurposeWord[] = [
   p('address-line3', words('address line 3')),
   p('address-line2', words('address line 2', 'apartment', 'suite', 'flat', 'apt')),
   p('address-line1', words('address line 1')),
+  // A bare "County" has no token: address-level1 is the top-level area (a US state, a Canadian
+  // province, a Japanese prefecture), and in a UK address that is the post town, not the county.
+  // GOV.UK's address pattern gives its county field no autocomplete. "State or county" still asks
+  // for the top-level area.
   p(
     'address-level1',
     whole(
-      '(your )?(state|county|province|region|prefecture)( ?(/|or) ?(state|county|province|region))?',
+      '(your )?(state|province|region|prefecture)( ?(/|or) ?(state|county|province|region))?',
+      '(your )?county ?(/|or) ?(state|province|region)',
     ),
   ),
   p('address-level2', words('city', 'town', 'town ?/ ?city')),
@@ -871,6 +876,9 @@ export const SOMEONE_ELSE: Readonly<Record<string, RegExp>> = {
     'patient',
     'new user',
     'invitee',
+    // Benefit and claim forms: "Claimant's surname" is about the person claiming, often not the
+    // user filling the form in (an appointee or adviser).
+    'claimants?',
   ),
   de: words(
     'empfanger(in)?',

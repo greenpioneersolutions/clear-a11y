@@ -7,9 +7,9 @@
       "id": "wcag/1-3-5-input-purpose-more#1",
       "kind": "missing",
       "wcag": ["1.3.5"],
-      "selector": "#title | #preferred-name | #job-title | #website | #county",
+      "selector": "#title | #preferred-name | #job-title | #website",
       "layer": "at",
-      "description": "Title, preferred name, job title, website and county ask for the user's own data with no autocomplete tokens (honorific-prefix, nickname, organization-title, url, address-level1).",
+      "description": "Title, preferred name, job title and website ask for the user's own data with no autocomplete tokens (honorific-prefix, nickname, organization-title, url).",
       "ruleId": "at/autocomplete-missing"
     },
     {
