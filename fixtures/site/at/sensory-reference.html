@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery slot booking: instructions that rely on position, shape or sound</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      *, *::before, *::after { box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .step { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 16px 0; }
+      .step p { flex: 1 1 200px; margin: 0; }
+      .icon-button { width: 48px; height: 48px; padding: 0; border: 2px solid #1a7f37; background: #fff; border-radius: 4px; }
+      .round { border-radius: 50%; border-color: #1a5fb4; background: #1a5fb4; }
+      .icon-button svg { display: block; margin: auto; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Book a delivery slot</h1>
+      <!-- Seeded barrier (WCAG 1.3.3, F14 and F26): instructions that point at a control only by
+           where it is, by its shape, or by a sound. The arrow button is named "Next step" and the
+           round button "Download booking", but the sentences never say those names. Screen reader
+           users can't see which button is on the right or which one is round, at 320 px the arrow
+           wraps below the text so it isn't on the right any more, and people who are deaf or have
+           the sound off don't hear the beep. -->
+      <p>Your slot: Thursday morning, between 8 and 10.</p>
+      <div class="step">
+        <p id="arrow-instruction">Use the green arrow on the right to continue.</p>
+        <button type="button" class="icon-button" aria-label="Next step">
+          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M4 11h12.2l-5.6-5.6L12 4l8 8-8 8-1.4-1.4 5.6-5.6H4z" fill="#1a7f37" />
+          </svg>
+        </button>
+      </div>
+      <div class="step">
+        <p id="round-instruction">To save a copy, press the round button.</p>
+        <button type="button" class="icon-button round" aria-label="Download booking">
+          <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M11 4h2v9.2l3.6-3.6L18 11l-6 6-6-6 1.4-1.4 3.6 3.6zM5 18h14v2H5z" fill="#fff" />
+          </svg>
+        </button>
+      </div>
+      <p id="beep-instruction">When you hear the beep, your slot is held for you while you pay.</p>
+    </main>
+  </body>
+</html>
