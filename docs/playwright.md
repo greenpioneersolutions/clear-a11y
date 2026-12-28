@@ -106,6 +106,15 @@ test('account pages each get their own title', async ({ page, a11y }) => {
 });
 ```
 
+## Repeated blocks and link destinations across tests
+
+A `clear-a11y scan` of several pages runs two more site-wide passes after its last page. The reporter runs the same two passes, with the same runner code, over the pages your tests reached, so a suite that visits several pages gets the same answers as a crawl of those pages. Both need `interactive: true`, because `keyboard` and `at` find the questions they settle.
+
+- **Repeated blocks ([2.4.1 Bypass Blocks](https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks.html)).** When `keyboard` runs, the interactive scan also reads the names of the page's links and controls once, on its own fresh load of the page, and the test keeps the first read of each page. The reporter compares each [`keyboard/skip-link-missing`](rules/keyboard/skip-link-missing.md) question's block with the pages of every test: a block found on another page of the same site becomes `likely`, with those pages in `evidence.data.repeatedOn`; a block on none of two or more other pages that share a site template is the page's own content, so the question is dropped and listed under `resolved` ([ADR 0003, Amendment 3](adr/0003-engine-pass-records.md)). With only one page of a site, the question stays.
+- **Link destinations ([2.4.4 Link Purpose](https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html)).** The reporter looks up the destinations of each link finding (`at/link-same-name-different-destination`, `at/link-text-generic`, `at/link-purpose-unclear`) among the page views your tests recorded (see [page titles across a test](#page-titles-across-a-test)) and adds their title and main heading to the evidence and the fix. When links with one name all open one page, the [`at/link-same-name-different-destination`](rules/at/link-same-name-different-destination.md) question is dropped and listed under `resolved`; when each destination has its own main heading, the question stays and names them. Nothing extra is fetched: only pages your tests reached count.
+
+Tests finish in any order, so the reporter takes pages and findings in a fixed order: the same tests give the same report in every run.
+
 ## Status messages after an action
 
 When a test clicks "Add to cart", saves a form or signs in with a wrong password, the page often shows a short message: "Added to cart", "Saved", "There is a problem". Sighted users see it. Screen reader users hear it only if the page puts it in a live region (`role="status"`, `role="alert"`, `aria-live`) or moves focus to it ([4.1.3 Status Messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)). Scans can't reach most of these messages: they come after a successful submit, a sign-in or a checkout, which Clear A11Y's own probes never perform. Your tests do, so wrap the action in `a11y.status()`:
@@ -205,7 +214,7 @@ Set them for the whole run in `use: { a11yOptions: { ... } }`, or per file or `d
 
 ## The report
 
-The reporter collects the scans of every test (each test attaches its results; nothing is shared between workers), merges them and writes `report.json`, `report.sarif` and `report.html` when the run ends. A finding several tests hit is reported once (deduplicated by its stable id); a page several tests scanned is one page with every state they saw.
+The reporter collects the scans of every test (each test attaches its results; nothing is shared between workers), merges them and writes `report.json`, `report.sarif` and `report.html` when the run ends. A finding several tests hit is reported once (deduplicated by its stable id); a page several tests scanned is one page with every state they saw. Then it runs the site-wide passes a multi-page `clear-a11y scan` runs, over every test's pages: [page titles](#page-titles-across-a-test), then [repeated blocks and link destinations](#repeated-blocks-and-link-destinations-across-tests).
 
 ```text
 Clear A11Y: 7 findings (6 violation, 1 likely, 0 needs-review, 1 already in the baseline) on 5 pages. Report: clear-a11y-report/report.html

@@ -14,7 +14,10 @@ import {
   finalizeFindings,
   incomingLinkTitlePass,
   incompleteFamiliesField,
+  linkDestinationPass,
+  repeatedBlockPass,
   siteTitlePass,
+  type PageControlNames,
   type PageLinksView,
   type PageTitleView,
 } from '@clear-a11y/runner';
@@ -51,6 +54,13 @@ export interface ScanPayload {
    * attachments.
    */
   pageLinks?: PageLinksView[];
+  /**
+   * The names of the links and controls of each page the test scanned with engine-keyboard, read
+   * once per page on the interactive scan's fresh load (2.4.1, #206). The reporter compares each
+   * `keyboard/skip-link-missing` block with every test's pages (`repeatedBlockPass`). Absent
+   * without interactive keyboard scans, and in older attachments.
+   */
+  controlNames?: PageControlNames[];
   /** Screenshot crops by report-relative path (`artifacts/<name>.png`), base64. */
   artifacts: Record<string, string>;
 }
@@ -98,11 +108,33 @@ const uniqueBy = <T>(items: readonly T[], key: (item: T) => string): T[] => {
 };
 
 /**
+ * Items sorted by `key`, and items with the same key by their JSON, so tests that finished in any
+ * order give one order. Pure.
+ */
+function sortedBy<T>(items: readonly T[], key: (item: T) => string): T[] {
+  return [...items].sort(
+    (x, y) => compare(key(x), key(y)) || compare(JSON.stringify(x), JSON.stringify(y)),
+  );
+}
+
+/**
  * Merges the scans of many tests into one: findings deduplicated by their stable id (the copy
  * with the highest confidence wins, as in a CLI scan), pages merged by URL and viewport, errors, resolved findings and checked records
- * deduplicated. With title views, the titles of every test's pages are compared as one scan's
- * are (`siteTitlePass`), and the text of links on the pages of every test that point at a page is
- * evidence for its title (`incomingLinkTitlePass`); the merged payload keeps no title views or links.
+ * deduplicated. Then the site passes a multi-page `clear-a11y scan` runs after its last page, in
+ * the same order, over every test's pages:
+ *
+ * 1. With title views, the titles of every test's pages are compared (`siteTitlePass`), and the
+ *    text of links on the pages of every test that point at a page is evidence for its title
+ *    (`incomingLinkTitlePass`).
+ * 2. With control names, each `keyboard/skip-link-missing` question's block is compared with
+ *    every test's pages: raised to `likely` when it repeats, settled when it is on none of the
+ *    other pages of the site (`repeatedBlockPass`, ADR 0003 Amendment 3).
+ * 3. With title views, link findings get the destinations the tests visited, and same-name link
+ *    questions whose links open one page are settled (`linkDestinationPass`, ADR 0003 Amendment 4).
+ *
+ * Tests finish in any order, so findings, views and resolved findings are taken in a fixed order
+ * (`sortedBy`: id, address): the result is the same in every run. The merged payload keeps no
+ * title views, links or control names.
  */
 export function mergePayloads(payloads: readonly ScanPayload[]): ScanPayload {
   const all = emptyPayload();
@@ -110,6 +142,7 @@ export function mergePayloads(payloads: readonly ScanPayload[]): ScanPayload {
   const incompleteFamilies: OptInFamily[] = [];
   const titleViews: PageTitleView[] = [];
   const pageLinks: PageLinksView[] = [];
+  const controlNames: PageControlNames[] = [];
   for (const p of payloads) {
     all.findings.push(...p.findings);
     all.pages.push(...p.pages);
@@ -121,28 +154,34 @@ export function mergePayloads(payloads: readonly ScanPayload[]): ScanPayload {
     incompleteFamilies.push(...(p.incompleteFamilies ?? []));
     titleViews.push(...(p.titleViews ?? []));
     pageLinks.push(...(p.pageLinks ?? []));
+    controlNames.push(...(p.controlNames ?? []));
     Object.assign(all.artifacts, p.artifacts);
   }
-  // Titles compared across every test's pages: shared titles, one question per shared title (#203).
-  // Tests finish in any order, so pages are taken in address order: a finding about several pages
-  // lands on the same page (with the same id) in every run.
-  // Then what links on the pages of every test call each page, as evidence for its title (#203
-  // lead 2). Links are taken in address order too (the same page read by two tests in the order of
-  // its links), so the evidence and the questions are the same in every run.
-  const byUrl = [...titleViews].sort((x, y) => compare(x.url, y.url));
-  const linksByUrl = pageLinks
-    .map((p) => ({ p, key: `${p.url}\u0000${JSON.stringify(p.links)}` }))
-    .sort((x, y) => compare(x.key, y.key))
-    .map(({ p }) => p);
-  const findings = byUrl.length
-    ? incomingLinkTitlePass(siteTitlePass(all.findings, byUrl), byUrl, linksByUrl)
-    : all.findings;
+  // Pages in address order: a finding about several pages lands on the same page (with the same
+  // id) in every run, and a page two tests read counts once, by the same view (#203, #206).
+  const byUrl = sortedBy(titleViews, (v) => v.url);
+  const linksByUrl = sortedBy(pageLinks, (p) => p.url);
+  const namesByUrl = sortedBy(controlNames, (v) => v.url);
+  const found = sortedBy(all.findings, (f) => f.id);
+  // Titles compared across every test's pages, then what links on them call each page (#203).
+  const titled = byUrl.length
+    ? incomingLinkTitlePass(siteTitlePass(found, byUrl), byUrl, linksByUrl)
+    : found;
+  // Blocks of links repeated across every test's pages: raise or settle the bypass questions (#206).
+  const bypass = repeatedBlockPass(titled, namesByUrl);
+  // Link destinations the tests visited: evidence for link findings, and same-name questions
+  // settled when the links open one page (#195). Only pages the tests reached are used.
+  const linked = linkDestinationPass(bypass.findings, byUrl);
+  const resolved = sortedBy(
+    [...all.resolved, ...bypass.resolved, ...linked.resolved],
+    (r) => r.finding.id,
+  );
   return {
     ...all,
-    findings: finalizeFindings(findings),
+    findings: finalizeFindings(linked.findings),
     pages: mergePages(all.pages),
     errors: uniqueBy(all.errors, (e) => JSON.stringify(e)),
-    resolved: uniqueBy(all.resolved, (r) => r.finding.id),
+    resolved: uniqueBy(resolved, (r) => r.finding.id),
     checked: uniqueBy(all.checked, (c) => JSON.stringify(c)),
     known: [...new Set(all.known)],
     ...incompletePagesField(incompletePages),
