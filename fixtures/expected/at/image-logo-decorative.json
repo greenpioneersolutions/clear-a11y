@@ -1,0 +1,39 @@
+{
+  "page": "at/image-logo-decorative.html",
+  "title": "Trail Shop: community trail days",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/image-hidden-informative#logo-1",
+      "wcag": ["1.1.1"],
+      "selector": "#partner-fernway",
+      "layer": "at",
+      "description": "A partner logo (fernway-logo.svg) has alt=\"\" and no text names the partner, so screen reader users don't learn who supports the trail days.",
+      "ruleId": "at/image-hidden-informative"
+    },
+    {
+      "id": "at/image-hidden-informative#logo-2",
+      "wcag": ["1.1.1"],
+      "selector": "#partner-harbour",
+      "layer": "at",
+      "description": "A partner logo (harbour_logo.svg) has alt=\"\" and no text names the partner.",
+      "ruleId": "at/image-hidden-informative"
+    },
+    {
+      "id": "at/image-hidden-informative#logo-3",
+      "wcag": ["1.1.1"],
+      "selector": "#partner-quill",
+      "layer": "at",
+      "description": "A partner logo (QuillPressLogo.svg) has alt=\"\" and no text names the partner.",
+      "ruleId": "at/image-hidden-informative"
+    },
+    {
+      "id": "at/image-hidden-informative#logo-4",
+      "wcag": ["1.1.1"],
+      "selector": "#cert-mark",
+      "layer": "at",
+      "description": "A certification mark whose class says it is a logo (cert-logo) has alt=\"\" and no text near it, so screen reader users don't learn what certifies the trail days.",
+      "ruleId": "at/image-hidden-informative"
+    }
+  ]
+}

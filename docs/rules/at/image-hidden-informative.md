@@ -27,13 +27,25 @@ An image whose own markup says it means something, while the same markup hides i
   <img src="map.png" alt="" title="Map: the shop is next to the station" />
   ```
 
+- **A logo marked as decoration.** The image's file name or folder says it is a logo (`fernway-logo.svg`, `harbour_logo.png`, `QuillPressLogo.svg`, `/logos/fernway.png`), it has `alt=""`, and no text beside it names the brand. A partner, sponsor or certification logo often tells people who runs, funds or vouches for something:
+
+  ```html
+  <h2>Supported by</h2>
+  <img src="fernway-logo.svg" alt="" />
+  ```
+
+  An image whose `id` or `class` says it is a logo (`class="cert-logo"`) counts too, but only when there is no text at all beside it, because with no brand in the file name to look for, any text nearby may be its name.
+
 The markup is valid, so rules scanners such as axe-core pass it. But the author wrote words for the image and then made sure screen readers don't get them.
 
 The rule checks visible `img` and `role="img"` elements with an `aria-label`, at least 12 × 12 pixels, outside links, buttons and other controls. It leaves alone:
 
 - a `role="none"` or `role="presentation"` the browser ignores (the image is focusable or has `aria-label`, `aria-describedby` or a similar attribute, so it stays exposed);
 - text that says the image is decoration ("Decorative line", "ignore");
-- text that is already next to the image (a logo hidden beside the company name, an icon hidden beside its word), because screen reader users already hear it.
+- text that is already next to the image (a logo hidden beside the company name, an icon hidden beside its word), because screen reader users already hear it. For a logo found by its file name, the text beside it counts when it says a brand word from the file name ("Fernway Trust" beside `fernway-logo.svg`), or any words when the file name has none (`logo.png`);
+- a logo with `alt=""` that also has `aria-hidden="true"` or a presentational role: the author said twice that it is decoration;
+- logos inside links and buttons: the link and button name rules check those, because there the logo's alt is the control's name;
+- "logo" inside another word: `logout.png`, `catalogue.jpg` and `acmelogo.png` don't count, and neither does a server name such as `logo.example.com`.
 
 At most 10 findings per page.
 
@@ -46,9 +58,11 @@ At most 10 findings per page.
 
 `needs-review`. [Understanding 1.1.1 Non-text Content](https://www.w3.org/WAI/WCAG22/Understanding/non-text-content.html) lets decorative images be hidden, and code can't tell whether this image is decoration. The markup contradicts itself, so a person decides which half is right (ACT rule [e88epe](https://www.w3.org/WAI/standards-guidelines/act/rules/e88epe/), failed examples 2 and 3). It asks: "The author wrote … for this image and then hid it from screen readers. Does the image carry information people need?"
 
+For a logo, whether it conveys information depends on the page: a logo next to the company name repeats it, while a sponsor's logo may be the only place the sponsor is named (ACT rule e88epe, failed example 1). It asks: "The file name … suggests this image is a logo. It has alt="" and no text beside it names the brand. Does the logo tell people something they need, such as who runs, sponsors or certifies this page?"
+
 ## Evidence
 
-`evidence.data` has the `reason` (`hidden-with-alt`, `empty-alt-with-title` or `empty-alt-with-description`), how the image is hidden (`hiddenBy`: `aria-hidden`, `role` or `empty-alt`) and the words the author wrote (`text`).
+`evidence.data` has the `reason` (`hidden-with-alt`, `empty-alt-with-title`, `empty-alt-with-description` or `empty-alt-logo`), how the image is hidden (`hiddenBy`: `aria-hidden`, `role` or `empty-alt`) and the words the author wrote (`text`). For a logo it has what says it is a logo (`logoBy`: `file-name` or `class`) and that file name or class (`logo`) instead of `text`.
 
 ## How to fix
 
@@ -61,6 +75,17 @@ If the image carries information, expose it: remove `aria-hidden="true"` and the
 <img src="map.png" alt="Map: the shop is next to the station" />
 ```
 
+A logo that tells people who made, sponsors or certifies something gets the name as its alt text:
+
+```html
+<!-- Before -->
+<img src="fernway-logo.svg" alt="" />
+<!-- After -->
+<img src="fernway-logo.svg" alt="Fernway Trust" />
+```
+
+A logo right beside the same name in text can keep `alt=""`, so screen reader users hear the name once.
+
 If the image is decoration, make the markup agree: keep `alt=""` and remove the `title` and `aria-describedby`.
 
 ```html
@@ -71,3 +96,5 @@ If the image is decoration, make the markup agree: keep `alt=""` and remove the 
 
 - Barrier: [`fixtures/site/at/image-hidden-informative.html`](../../../fixtures/site/at/image-hidden-informative.html)
 - Correct pattern: [`fixtures/site/at/image-hidden-informative-ok.html`](../../../fixtures/site/at/image-hidden-informative-ok.html)
+- Barrier (logos): [`fixtures/site/at/image-logo-decorative.html`](../../../fixtures/site/at/image-logo-decorative.html)
+- Correct pattern (logos): [`fixtures/site/at/image-logo-decorative-ok.html`](../../../fixtures/site/at/image-logo-decorative-ok.html)

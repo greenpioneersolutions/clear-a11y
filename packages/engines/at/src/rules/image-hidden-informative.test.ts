@@ -1,6 +1,10 @@
 import {
+  brandNamedNearby,
+  brandWords,
   detectHiddenInformativeImage,
   imageHiddenInformativeRule,
+  logoFileName,
+  logoHint,
   type HiddenImageInput,
 } from './image-hidden-informative.js';
 
@@ -12,6 +16,8 @@ const image = (more: Partial<HiddenImageInput>): HiddenImageInput => ({
   title: '',
   description: '',
   nearbyText: '',
+  src: '',
+  hints: '',
   ...more,
 });
 
@@ -84,5 +90,167 @@ describe('at/image-hidden-informative', () => {
     ).toBeNull();
     // A title of punctuation only says nothing.
     expect(detectHiddenInformativeImage(image({ alt: '', title: '-' }))).toBeNull();
+  });
+
+  describe('logos marked as decoration', () => {
+    const ACT_LOGO = '/WAI/content-assets/wcag-act-rules/test-assets/shared/w3c-logo.png';
+
+    it('reads "logo" as a whole word in the file name or path', () => {
+      expect(logoFileName('logo.png')).toBe('logo.png');
+      expect(logoFileName(ACT_LOGO)).toBe('w3c-logo.png');
+      expect(logoFileName('../img/acme_logo.png')).toBe('acme_logo.png');
+      expect(logoFileName('/assets/AcmeLogo.svg')).toBe('AcmeLogo.svg');
+      expect(logoFileName('/img/LOGO.PNG')).toBe('LOGO.PNG');
+      expect(logoFileName('https://cdn.example.com/brand/logo@2x.png?v=3#top')).toBe('logo@2x.png');
+      expect(logoFileName('/static/logo2x.webp')).toBe('logo2x.webp');
+      expect(logoFileName('/images/logos/fernway.png')).toBe('fernway.png');
+      expect(logoFileName('/images/partner%20logo.png')).toBe('partner%20logo.png');
+    });
+
+    it('does not read other words, hosts or data URIs as a logo', () => {
+      expect(logoFileName('logout.png')).toBeNull();
+      expect(logoFileName('/img/catalogue.jpg')).toBeNull();
+      expect(logoFileName('/icons/logon.gif')).toBeNull();
+      expect(logoFileName('/img/acmelogo.png')).toBeNull();
+      expect(logoFileName('/img/background.png')).toBeNull();
+      expect(logoFileName('https://logo.example.com/acme.png')).toBeNull();
+      expect(logoFileName('//logo.example.com/acme.png')).toBeNull();
+      expect(logoFileName('/img/photo.png?ref=logo')).toBeNull();
+      expect(logoFileName("data:image/svg+xml,%3Csvg id='logo'%3E%3C/svg%3E")).toBeNull();
+      expect(logoFileName('')).toBeNull();
+      expect(logoFileName('/')).toBeNull();
+    });
+
+    it('reads a long hostile src quickly and correctly', () => {
+      const hostile = `/${'a-'.repeat(50_000)}${'/'.repeat(20_000)}${'.'.repeat(20_000)}x`;
+      expect(logoFileName(hostile)).toBeNull();
+      expect(logoFileName(`${'aA'.repeat(50_000)}-logo.png`)).toBe(
+        `${'aA'.repeat(50_000)}-logo.png`.slice(-500).slice(0, 120),
+      );
+      expect(brandWords(`${'v2-'.repeat(50_000)}logo.png`)).toEqual([]);
+      expect(brandNamedNearby(`${'v2-'.repeat(20_000)}logo.png`, 'x '.repeat(50_000))).toBe(true);
+    });
+
+    it('picks the brand words out of a logo file name', () => {
+      expect(brandWords('fernway-logo-white.svg')).toEqual(['fernway']);
+      expect(brandWords('w3c-logo.png')).toEqual(['w3c']);
+      expect(brandWords('QuillPressLogo.svg')).toEqual(['quill', 'press']);
+      expect(brandWords('logo.png')).toEqual([]);
+      expect(brandWords('logo-200x80-v2@2x.png')).toEqual([]);
+    });
+
+    it('treats text beside the logo as its name when it says the brand', () => {
+      expect(brandNamedNearby('fernway-logo.svg', 'Fernway Trust')).toBe(true);
+      expect(brandNamedNearby('fernway-logo.svg', 'Our partners')).toBe(false);
+      // No brand in the file name: any words beside it may be the name.
+      expect(brandNamedNearby('logo.svg', 'Brightwater Bakery')).toBe(true);
+      expect(brandNamedNearby('logo.svg', '')).toBe(false);
+      // Brand words split from camel case still match the name written as one word.
+      expect(brandNamedNearby('QuillPressLogo.svg', 'QuillPress Books')).toBe(true);
+      expect(brandNamedNearby('QuillPressLogo.svg', 'Quill Press Books')).toBe(true);
+    });
+
+    it('reads "logo" as a whole word in an id or class', () => {
+      expect(logoHint('logo')).toBe('logo');
+      expect(logoHint('partner cert-logo')).toBe('cert-logo');
+      expect(logoHint('siteLogo')).toBe('siteLogo');
+      expect(logoHint('header__logo--small')).toBe('header__logo--small');
+      expect(logoHint('logout-icon')).toBeNull();
+      expect(logoHint('catalogue hero')).toBeNull();
+      expect(logoHint('')).toBeNull();
+      expect(logoHint(`${'a-'.repeat(50_000)} logo`)).toBeNull();
+    });
+
+    it('asks about an image whose class says logo only when no text is near it', () => {
+      expect(
+        detectHiddenInformativeImage(
+          image({ alt: '', src: '/img/trust-mark.svg', hints: 'cert-mark cert-logo' }),
+        ),
+      ).toEqual({
+        reason: 'empty-alt-logo',
+        text: 'cert-logo',
+        hiddenBy: 'empty-alt',
+        logoBy: 'class',
+      });
+      // Any text beside it may be the name: no brand in the file name to look for.
+      expect(
+        detectHiddenInformativeImage(
+          image({ alt: '', src: '/img/mark.svg', hints: 'logo', nearbyText: 'Brightwater Bakery' }),
+        ),
+      ).toBeNull();
+      // A file name that says logo decides, whatever the class says.
+      expect(
+        detectHiddenInformativeImage(
+          image({
+            alt: '',
+            src: '/img/brightwater-logo.svg',
+            hints: 'logo',
+            nearbyText: 'Brightwater Bakery',
+          }),
+        ),
+      ).toBeNull();
+      expect(
+        detectHiddenInformativeImage(image({ alt: '', src: '/img/mark.svg', hints: 'logout' })),
+      ).toBeNull();
+      expect(
+        detectHiddenInformativeImage(
+          image({ alt: '', src: '/img/mark.svg', hints: 'logo', ariaHidden: true }),
+        ),
+      ).toBeNull();
+    });
+
+    it('asks about a visible logo with alt="" and no name beside it (ACT e88epe, failed 1)', () => {
+      expect(detectHiddenInformativeImage(image({ alt: '', src: ACT_LOGO }))).toEqual({
+        reason: 'empty-alt-logo',
+        text: 'w3c-logo.png',
+        hiddenBy: 'empty-alt',
+        logoBy: 'file-name',
+      });
+      expect(
+        detectHiddenInformativeImage(
+          image({ alt: '', src: '/partners/fernway-logo.svg', nearbyText: 'Our partners' }),
+        ),
+      ).toMatchObject({ reason: 'empty-alt-logo', text: 'fernway-logo.svg' });
+      // Whitespace-only alt is alt="" to browsers (ACT 23a2a8, failed example 4).
+      expect(detectHiddenInformativeImage(image({ alt: ' ', src: ACT_LOGO }))).toMatchObject({
+        reason: 'empty-alt-logo',
+      });
+    });
+
+    it('stays quiet when the logo is named, doubly hidden or not a logo', () => {
+      // The company name is beside it.
+      expect(
+        detectHiddenInformativeImage(
+          image({ alt: '', src: 'brightwater-logo.svg', nearbyText: 'Brightwater Bakery' }),
+        ),
+      ).toBeNull();
+      expect(
+        detectHiddenInformativeImage(
+          image({ alt: '', src: 'logo.svg', nearbyText: 'Brightwater Bakery' }),
+        ),
+      ).toBeNull();
+      // aria-hidden or a presentational role says decoration a second time.
+      expect(
+        detectHiddenInformativeImage(image({ alt: '', src: ACT_LOGO, ariaHidden: true })),
+      ).toBeNull();
+      expect(
+        detectHiddenInformativeImage(image({ alt: '', src: ACT_LOGO, role: 'none' })),
+      ).toBeNull();
+      // No alt at all, or alt text: other rules' territory (ACT 23a2a8).
+      expect(
+        detectHiddenInformativeImage(
+          image({ src: ACT_LOGO, role: 'none', presentationalConflict: true }),
+        ),
+      ).toBeNull();
+      expect(detectHiddenInformativeImage(image({ alt: 'W3C logo', src: ACT_LOGO }))).toBeNull();
+      // Decorative images whose names aren't logos (ACT e88epe passed 1, 23a2a8).
+      expect(
+        detectHiddenInformativeImage(image({ alt: '', src: '/shared/fireworks.jpg' })),
+      ).toBeNull();
+      expect(
+        detectHiddenInformativeImage(image({ alt: '', src: '/img/background.png' })),
+      ).toBeNull();
+      expect(detectHiddenInformativeImage(image({ alt: '', src: '/img/logout.png' }))).toBeNull();
+    });
   });
 });

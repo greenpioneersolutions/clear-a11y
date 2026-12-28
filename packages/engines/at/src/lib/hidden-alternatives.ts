@@ -146,6 +146,10 @@ async function readAlternatives(max: number): Promise<RawAlternatives> {
         `${byIds(el.getAttribute('aria-describedby'))} ${el.getAttribute('aria-description') ?? ''}`,
       ),
       nearbyText: nearbyOf(el),
+      src: (el instanceof HTMLImageElement ? el.currentSrc || el.getAttribute('src') || '' : '')
+        .trim()
+        .slice(0, 2000),
+      hints: clean(`${el.id} ${el.getAttribute('class') ?? ''}`).slice(0, 300),
     }));
 
   // at/svg-no-name
@@ -399,6 +403,28 @@ export async function runHiddenAlternativeChecks(
     const hit = detectHiddenInformativeImage(img);
     if (!hit) continue;
     count++;
+    if (hit.reason === 'empty-alt-logo') {
+      const what = hit.logoBy === 'class' ? 'class or id' : 'file name';
+      findings.push(
+        atFinding(ctx, imageHiddenInformativeRule, {
+          selector: img.selector,
+          role: 'img',
+          confidence: 0.4,
+          message: `This image's ${what} ${quote(hit.text)} says it is a logo, but ${HIDDEN_BY['empty-alt']}, and no text beside it names the brand. If the logo tells people who made, sponsors or certifies something, screen reader users miss it.`,
+          question: `The ${what} ${quote(hit.text)} suggests this image is a logo. It has alt="" and no text beside it names the brand. Does the logo tell people something they need, such as who runs, sponsors or certifies this page?`,
+          evidence: {
+            html: img.html,
+            data: {
+              reason: hit.reason,
+              hiddenBy: hit.hiddenBy,
+              logoBy: hit.logoBy,
+              logo: hit.text,
+            },
+          },
+        }),
+      );
+      continue;
+    }
     const hidden = hit.reason === 'hidden-with-alt';
     const source = hit.reason === 'empty-alt-with-title' ? 'title' : 'description';
     findings.push(

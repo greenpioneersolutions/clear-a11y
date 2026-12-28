@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail Shop: community trail days</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      img { max-width: 100%; height: auto; }
+      footer { margin-top: 2rem; border-top: 1px solid #5c5c5c; padding-top: 1rem; }
+      .partners { display: flex; flex-wrap: wrap; gap: 1rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Community trail days</h1>
+      <p>Every first Saturday we clear paths, fix signs and plant hedges along the river trail. Bring gloves and a packed lunch.</p>
+    </main>
+    <footer>
+      <h2>Supported by</h2>
+      <!-- Seeded barriers (1.1.1, ACT e88epe failed example 1): the partner logos say who funds
+           the trail days, but each has alt="" (decoration) and no text names the partners, so
+           screen reader users never learn who they are. The file names say they are logos. -->
+      <div class="partners">
+        <img id="partner-fernway" src="../_assets/partners/fernway-logo.svg" width="96" height="48" alt="" />
+        <img id="partner-harbour" src="../_assets/partners/harbour_logo.svg" width="96" height="48" alt="" />
+        <img id="partner-quill" src="../_assets/partners/QuillPressLogo.svg" width="96" height="48" alt="" />
+      </div>
+      <!-- Seeded barrier (1.1.1): a certification mark whose class says it is a logo, with alt=""
+           and no text anywhere around it, so screen reader users don't learn the trail days are
+           certified. -->
+      <div class="badges">
+        <div class="badge-row">
+          <div class="badge">
+            <img id="cert-mark" class="cert-logo" src="../_assets/partners/trust-mark.svg" width="48" height="48" alt="" />
+          </div>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
