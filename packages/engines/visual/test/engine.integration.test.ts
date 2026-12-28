@@ -92,6 +92,8 @@ const OK_PAGES = [
   // #188 follow-up: twenty link styles, more than the old cap of ten; five change their colors
   // on hover or focus, all readable.
   'visual/hover-focus-text-contrast-styles-ok.html',
+  // #188: sixteen link styles sharing one hover and one focus look, measured once each.
+  'visual/hover-focus-text-contrast-shared-ok.html',
   'visual/non-text-contrast-ok.html',
   // Found by dogfooding the report's search dialog: a field in an open modal dialog on a scrolled
   // page was measured on a capture of the whole page, where the dialog is not.
@@ -808,9 +810,9 @@ describe('engine-visual (integration)', () => {
       });
 
       /** Scans a page and keeps the rule's `cap` gaps (ADR 0026). */
-      const scanWithGaps = async (path: string) => {
+      const scanWithGaps = async (path: string, config?: Record<string, unknown>) => {
         const gaps: string[] = [];
-        const fx = await harness.open(path);
+        const fx = await harness.open(path, config ? { config: { visual: config } } : {});
         const findings = await createVisualEngine().run({
           ...fx.ctx,
           reportIncomplete: (reason, options) => {
@@ -841,6 +843,35 @@ describe('engine-visual (integration)', () => {
       it('covers twenty readable link styles without a cap gap', async () => {
         const { findings, gaps } = await scanWithGaps(
           'visual/hover-focus-text-contrast-styles-ok.html',
+        );
+        expectNoFinding(findings, { ruleId: 'visual/hover-focus-text-contrast' });
+        expect(gaps).toEqual([]);
+      });
+
+      it('measures a shared failing focus look on each control, so each keeps its finding', async () => {
+        const { findings, gaps } = await scanWithGaps(
+          'visual/hover-focus-text-contrast-shared.html',
+        );
+        for (const selector of ['#adult-tickets', '#child-tickets']) {
+          const button = expectFinding(findings, {
+            ruleId: 'visual/hover-focus-text-contrast',
+            selector,
+          });
+          expect(button.tier).toBe('violation');
+          expect(button.evidence.data).toMatchObject({ state: 'focus', control: 'button' });
+          expect(button.evidence.data?.['median']).toBeLessThan(3);
+        }
+        expect(
+          findings.filter((f) => f.ruleId === 'visual/hover-focus-text-contrast'),
+        ).toHaveLength(2);
+        // Sixteen link styles share one hover and one focus look: covered, not a gap.
+        expect(gaps).toEqual([]);
+      });
+
+      it('covers sixteen link styles that share their hover and focus looks, within a cap of three', async () => {
+        const { findings, gaps } = await scanWithGaps(
+          'visual/hover-focus-text-contrast-shared-ok.html',
+          { maxHoverFocusContrast: 3 },
         );
         expectNoFinding(findings, { ruleId: 'visual/hover-focus-text-contrast' });
         expect(gaps).toEqual([]);

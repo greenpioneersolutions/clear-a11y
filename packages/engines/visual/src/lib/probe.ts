@@ -189,6 +189,15 @@ export interface StateTextStyle {
     opacity: number;
     fontSize: number;
     fontWeight: number;
+    /**
+     * Read only when asked (`stateTextStyle(id, texts, true)`): the background behind the text
+     * when CSS alone decides it, as in `ContrastCandidate.sameAs` (translucent colors up to the
+     * first opaque one, no image, filter, blend mode or mask on the way), the text has no shadow,
+     * and nothing else is drawn over or under it at five points of its box, all on screen. Real
+     * pixels then give every glyph pixel the same ratio, so texts with the same color, threshold
+     * and `solid` measure the same (`stateMeasureKey`).
+     */
+    solid?: string;
   }[];
 }
 
@@ -419,8 +428,11 @@ export interface VisualProbe {
    * disabled, in page order, at most `max` (#188 item 3). `truncated`: more were left.
    */
   stateTextCandidates(max: number): { candidates: StateTextCandidate[]; truncated: boolean };
-  /** How the control's text elements look now, and whether it is hovered or focused. */
-  stateTextStyle(id: number, texts: number[]): StateTextStyle | undefined;
+  /**
+   * How the control's text elements look now, and whether it is hovered or focused. `solid`: also
+   * read each text's `solid` background (on screen only; nothing is scrolled).
+   */
+  stateTextStyle(id: number, texts: number[], solid?: boolean): StateTextStyle | undefined;
   /**
    * The elements the forced-state pre-pass (#188) sets `:hover` and `:focus` on, as three arrays
    * the DevTools protocol resolves: the control; the elements above it (all of them match
@@ -2457,12 +2469,56 @@ export function installVisualProbe(): void {
     ];
     for (let n: Element | null = el; n; n = C.parent(n)) {
       const s = C.style(n);
+      const alpha = alphaOf(s.backgroundColor);
+      // A wrapper that paints nothing (a transparent background with no image, filter or blend
+      // mode) doesn't change the text's contrast: leaving it out lets links styled alike in
+      // lists of different depths share a style group.
+      if (alpha === 0 && !hasBgImage(s) && s.filter === 'none' && s.mixBlendMode === 'normal')
+        continue;
       parts.push(
         `${s.backgroundColor}/${s.backgroundImage.slice(0, 160)}/${s.filter}/${s.mixBlendMode}`,
       );
-      if (alphaOf(s.backgroundColor) >= 1) break;
+      if (alpha >= 1) break;
     }
     return parts.join('|');
+  };
+  const STATE_POINTS = [
+    [0.1, 0.1],
+    [0.9, 0.1],
+    [0.5, 0.5],
+    [0.1, 0.9],
+    [0.9, 0.9],
+  ] as const;
+  /**
+   * Nothing but the element, what is inside it and its ancestors is hit at five points of its
+   * box, down to the first ancestor with an opaque background. False when a point is off screen
+   * or misses the element: the check can't tell.
+   */
+  const drawnAlone = (el: Element): boolean => {
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return false;
+    const root = C.root(el);
+    const view = C.view(el);
+    for (const [fx, fy] of STATE_POINTS) {
+      const x = r.left + r.width * fx;
+      const y = r.top + r.height * fy;
+      if (!inViewport(x, y, view)) return false;
+      const stack = root.elementsFromPoint(x, y);
+      const i = stack.indexOf(el);
+      if (i < 0) return false;
+      if (stack.slice(0, i).some((n) => !C.contains(el, n))) return false;
+      for (const n of stack.slice(i + 1)) {
+        if (!C.contains(n, el)) return false;
+        if (alphaOf(C.style(n).backgroundColor) >= 1) break;
+      }
+    }
+    return true;
+  };
+  /** `StateTextStyle.texts[].solid` for one text element. */
+  const stateSolid = (el: Element): string | undefined => {
+    if (C.style(el).textShadow !== 'none') return undefined;
+    const bg = solidBackground(el);
+    return bg && drawnAlone(el) ? bg : undefined;
   };
   /** The control, one of its text elements or an ancestor has its own hover or focus listener. */
   const listenedFor = (control: Element, texts: Element[]): boolean => {
@@ -2526,7 +2582,11 @@ export function installVisualProbe(): void {
     }
     return { candidates, truncated: false };
   };
-  const stateTextStyle = (id: number, textIds: number[]): StateTextStyle | undefined => {
+  const stateTextStyle = (
+    id: number,
+    textIds: number[],
+    solid = false,
+  ): StateTextStyle | undefined => {
     const el = byId.get(id);
     if (!el || !el.isConnected) return undefined;
     const active = H.deepActive();
@@ -2541,12 +2601,14 @@ export function installVisualProbe(): void {
       const tel = byId.get(t);
       if (!tel || !tel.isConnected) return undefined;
       const cs = C.style(tel);
+      const bg = solid ? stateSolid(tel) : undefined;
       texts.push({
         look: stateLook(tel),
         color: cs.webkitTextFillColor || cs.color,
         opacity: opacityOf(tel),
         fontSize: parseFloat(cs.fontSize),
         fontWeight: Number(cs.fontWeight) || 400,
+        ...(bg ? { solid: bg } : {}),
       });
     }
     return { hovered: el.matches(':hover'), focusVisible, texts };
