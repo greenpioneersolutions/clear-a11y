@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: a navigation landmark with a real role</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      nav ul { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
+      nav a { display: inline-block; padding: 10px 0; color: #1a5fb4; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: a navigation landmark with a real role</h1>
+      <!-- Correct pattern for docs/rules/static/aria-roles.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <nav aria-label="Main">
+        <ul>
+          <li><a href="?section=shoes">Shoes</a></li>
+          <li><a href="?section=tents">Tents</a></li>
+          <li><a href="?section=sale">Sale</a></li>
+        </ul>
+      </nav>
+    </main>
+  </body>
+</html>

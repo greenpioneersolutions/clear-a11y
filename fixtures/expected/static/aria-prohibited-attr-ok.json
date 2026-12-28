@@ -1,0 +1,6 @@
+{
+  "page": "static/aria-prohibited-attr-ok.html",
+  "title": "Correct pattern: a star rating named as an image",
+  "correctPattern": true,
+  "issues": []
+}

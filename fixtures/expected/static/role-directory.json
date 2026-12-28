@@ -1,0 +1,16 @@
+{
+  "page": "static/role-directory.html",
+  "title": "Staff: a directory list with the deprecated directory role",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/role-directory#1",
+      "wcag": ["4.1.2"],
+      "selector": "#staff-directory",
+      "layer": "static",
+      "description": "The staff list is wrapped in role=\"directory\", a role WAI-ARIA 1.2 deprecated in favour of a list, which browsers and screen readers handle inconsistently.",
+      "ruleId": "static/aria-deprecated-role",
+      "kind": "role"
+    }
+  ]
+}

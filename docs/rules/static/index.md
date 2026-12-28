@@ -19,6 +19,8 @@ Rule ids are `static/<axe rule id>`, for example `static/image-alt` or `static/c
 
 axe asks (`needs-review`) whenever it can't decide. For some questions the engine reads the page and answers them itself, so a person isn't asked about a pattern that is fine. Each rule page says how; in short:
 
+- [`aria-conditional-attr`](aria-conditional-attr.md): ARIA attribute used where its role doesn't allow it.
+- [`aria-deprecated-role`](aria-deprecated-role.md): deprecated ARIA role.
 - [`aria-hidden-focus`](aria-hidden-focus.md): focus-trap sentinels inside `aria-hidden` that send focus straight on to visible content.
 - [`color-contrast`](color-contrast.md): SVG text, list-box selects, text under a state's own popup, and text that starts out of view in a box that scrolls, measured from what the page draws.
 - [`frame-title-unique`](frame-title-unique.md): frames that share a name and show the same page, or advert slots that show adverts.
@@ -32,17 +34,21 @@ These checks only settle questions. They don't change axe's `violation` results.
 For the axe rules that fire most, we write our own page: what the rule catches, who it affects, how to fix it with code, a correct pattern that a fixture proves produces no finding, and how to retest. The pages are in our own words and link to Deque University and the W3C Understanding documents for more. Pages so far:
 
 - [`area-alt`](area-alt.md): image map area without a text alternative.
+- [`aria-allowed-attr`](aria-allowed-attr.md): ARIA attribute the element's role doesn't support.
 - [`aria-command-name`](aria-command-name.md): custom button, link or menu item without a name.
 - [`aria-hidden-focus`](aria-hidden-focus.md): hidden content that keyboard focus can still reach.
 - [`aria-input-field-name`](aria-input-field-name.md): custom input without a name.
 - [`aria-meter-name`](aria-meter-name.md): meter without a name.
 - [`aria-progressbar-name`](aria-progressbar-name.md): progress bar without a name.
+- [`aria-prohibited-attr`](aria-prohibited-attr.md): name given to an element that can't have one.
 - [`aria-required-attr`](aria-required-attr.md): role without the state it needs.
 - [`aria-required-children`](aria-required-children.md): role without the child roles it needs.
 - [`aria-required-parent`](aria-required-parent.md): role outside the parent role it needs.
+- [`aria-roles`](aria-roles.md): role that isn't a real ARIA role.
 - [`aria-tab-name`](aria-tab-name.md): tab without a name.
 - [`aria-toggle-field-name`](aria-toggle-field-name.md): custom checkbox, radio or switch without a name.
 - [`aria-tooltip-name`](aria-tooltip-name.md): tooltip without text.
+- [`aria-valid-attr`](aria-valid-attr.md): ARIA attribute name that doesn't exist.
 - [`aria-valid-attr-value`](aria-valid-attr-value.md): ARIA attribute with an invalid value.
 - [`autocomplete-valid`](autocomplete-valid.md): autocomplete value that browsers don't recognize.
 - [`avoid-inline-spacing`](avoid-inline-spacing.md): text spacing locked in a style attribute.

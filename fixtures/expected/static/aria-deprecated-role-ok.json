@@ -1,0 +1,6 @@
+{
+  "page": "static/aria-deprecated-role-ok.html",
+  "title": "Correct pattern: a staff directory as a plain list",
+  "correctPattern": true,
+  "issues": []
+}
