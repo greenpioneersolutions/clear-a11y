@@ -1,6 +1,6 @@
 # ADR 0036: Credentials in recorded flows
 
-- Status: Proposed
+- Status: Accepted (2026-12-28, accepted by the maintainer)
 - Date: 2026-12-22
 
 ## Context

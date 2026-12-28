@@ -1,6 +1,6 @@
 # ADR 0035: Recorded flows: our own versioned JSON format
 
-- Status: Proposed
+- Status: Accepted (2026-12-28, accepted by the maintainer)
 - Date: 2026-12-22
 
 ## Context
@@ -139,7 +139,7 @@ The converter is a follow-up, not part of the first flow PRs.
 - **Public API changes, all additive** (changelog): a `flows` section in the config (`files`, `allowOrigins`), the `--flow` CLI option, the flow file format, `FlowSchema`/`parseFlow` from core, `replayFlow` from crawler, an optional `restore` in `PageContext`, and an optional `flows` list in `ScanResult`. No Finding schema change.
 - The same page reached as a listed URL and as a flow step gives two sets of findings with different states and ids, as states from the state explorer already do. Grouping them is a report concern for later.
 - Engines that reset pages need a small change to call `restore` when it is there. Until they do, the runner can't offer flows with `restore` safely, so that change is part of the first flow PRs.
-- A flow acts with whatever account it signs in as. The state explorer and the keyboard engine already click and press things on signed-in pages; on a flow step that could mean pressing "Place order". The docs will say to run flows against a test or staging account, never a real customer's, and `restore: "none"` stops replays. Whether the state explorer should skip controls that look like a commit ("Pay", "Delete", "Place order") on flow pages is an open question for the implementation batch.
+- A flow acts with whatever account it signs in as. The state explorer and the keyboard engine already click and press things on signed-in pages; on a flow step that could mean pressing "Place order". The docs will say to run flows against a test or staging account, never a real customer's, and `restore: "none"` stops replays. On flow pages the state explorer skips controls that look like a commit, matched by accessible name ("Pay", "Buy", "Place order", "Delete", "Remove", "Close account"), so exploring a signed-in step never places an order or deletes data (decided by the maintainer on 2026-12-28). A flow's own steps can still press such a control, because the person who recorded the flow chose that step. The report lists each skipped control, so it never reads as if that state was explored. The implementation batch sets the exact word list, with unit tests and a seeded flow fixture.
 - Flow files are not secrets and are meant to be committed next to the tests they support. The validator and the step executor need hostile-input unit tests (oversized files, unknown fields, refused URL schemes, CSS strings with `>>`).
 - Proof: an example flow on the fixture site (sign in, add to basket, check out), scanned at every step, with expected findings in `fixtures/expected/`.
 
