@@ -118,6 +118,8 @@ describe('engine-keyboard (integration)', () => {
       // Tabs that redraw their panel on focus, a fly-out menu and hints shown on focus (#397).
       'keyboard/context-change-on-focus-rearranged-ok.html',
       'keyboard/context-change-on-focus-delayed-ok.html',
+      // A hint shown in the page flow when a field gets focus: content, not context (#397).
+      'keyboard/context-change-on-focus-hint-ok.html',
       'keyboard/window-opened-on-load-ok.html',
       'keyboard/focus-removed-ok.html',
       'keyboard/keyboard-trap-refocus-ok.html',
