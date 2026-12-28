@@ -1,4 +1,5 @@
 import {
+  claimsEmptyValueInvalid,
   describeErrorSuggestionMissing,
   detectErrorSuggestionMissing,
   errorSuggestionMissingRule,
@@ -148,7 +149,108 @@ describe('states/error-suggestion-missing', () => {
     });
   });
 
+  describe('claimsEmptyValueInvalid', () => {
+    it('is true for a message that calls an empty value invalid or wrong', () => {
+      for (const text of [
+        'Invalid date of birth.',
+        'Error: Invalid date of birth',
+        'Date of birth is not valid',
+        'Date of birth isn\u2019t valid',
+        'That is not a valid date',
+        'Incorrect date',
+        'The date is wrong',
+        'Date not recognised',
+      ]) {
+        expect(claimsEmptyValueInvalid(text), text).toBe(true);
+      }
+    });
+
+    it('is false for a message that names the missing value or says what to enter', () => {
+      for (const text of [
+        'Enter your date of birth',
+        'Enter your date of birth, for example 27 3 2007',
+        'Error: Enter your email address',
+        'Date of birth is required',
+        'Date of birth is mandatory',
+        'Enter a valid date of birth',
+        'Please provide a valid email address',
+        'Invalid or missing date',
+        'Date of birth cannot be blank',
+        'Invalid: this field must not be empty',
+      ]) {
+        expect(claimsEmptyValueInvalid(text), text).toBe(false);
+      }
+    });
+
+    it('is false for messages that claim nothing about the value', () => {
+      for (const text of ['Error', 'There is a problem', 'Please check this field', '']) {
+        expect(claimsEmptyValueInvalid(text), text).toBe(false);
+      }
+    });
+
+    it('stays fast on long adversarial text', () => {
+      const long = `${'not '.repeat(50_000)}${'invalid'.repeat(5_000)}${' can'.repeat(50_000)}`;
+      expect(typeof claimsEmptyValueInvalid(long)).toBe('boolean');
+    });
+  });
+
   describe('detectErrorSuggestionMissing', () => {
+    it('reports an empty submit answered "Invalid date of birth" on a free-text date field', () => {
+      const dob = field({ autocomplete: 'bday', idName: 'dob', label: 'Date of birth' });
+      const hit = detectErrorSuggestionMissing({
+        field: dob,
+        errorTexts: ['Invalid date of birth.'],
+        shown: 'Date of birth',
+        value: '',
+        empty: true,
+      });
+      expect(hit?.constraint.kind).toBe('date');
+      expect(hit?.message).toBe('Invalid date of birth.');
+    });
+
+    it('does not report an empty submit whose message names the missing value', () => {
+      const dob = field({ autocomplete: 'bday', idName: 'dob', label: 'Date of birth' });
+      for (const text of [
+        'Enter your date of birth',
+        'Date of birth is required',
+        'Enter a valid date of birth',
+        'Enter your date of birth, for example 27 3 2007',
+      ]) {
+        expect(
+          detectErrorSuggestionMissing({
+            field: dob,
+            errorTexts: [text],
+            shown: 'Date of birth',
+            value: '',
+            empty: true,
+          }),
+          text,
+        ).toBeUndefined();
+      }
+      // "Error" and "Please check" say something is wrong, but not that the value is invalid.
+      expect(
+        detectErrorSuggestionMissing({
+          field: field({ type: 'email', label: 'Email' }),
+          errorTexts: ['Please check this field'],
+          shown: 'Email',
+          value: '',
+          empty: true,
+        }),
+      ).toBeUndefined();
+    });
+
+    it('does not report an empty submit when the hint gives the format', () => {
+      expect(
+        detectErrorSuggestionMissing({
+          field: field({ autocomplete: 'bday', idName: 'dob', label: 'Date of birth' }),
+          errorTexts: ['Invalid date of birth.'],
+          shown: 'Date of birth For example, 07 03 1985',
+          value: '',
+          empty: true,
+        }),
+      ).toBeUndefined();
+    });
+
     it('reports a date pattern rejected with "Invalid date"', () => {
       const hit = detectErrorSuggestionMissing({
         field: dateField,
@@ -258,6 +360,16 @@ describe('states/error-suggestion-missing', () => {
         'The form rejected "!" for "Appointment date" with "Invalid date", and the field\'s code expects a set pattern (pattern="\\d{2}/\\d{2}/\\d{4}"). Does that message tell people how to fix it?',
       );
       expect(after.message).toContain('After the form is submitted');
+      const empty = describeErrorSuggestionMissing({
+        hit: { ...hit, message: 'Invalid date of birth.' },
+        label: 'Date of birth',
+        selector: '#dob',
+        typed: '',
+      });
+      expect(empty.question).toMatch(
+        /^The form was submitted with "Date of birth" empty and showed "Invalid date of birth\.".*Does that message tell people what to enter\?$/,
+      );
+      expect(empty.message).toContain('left empty');
       const shown = describeErrorSuggestionMissing({ hit, label: '', selector: '#renew-phone' });
       expect(shown.question).toMatch(/^`#renew-phone` shows the error "Invalid date".*\?$/);
     });

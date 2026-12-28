@@ -66,6 +66,41 @@
         <button type="submit">Book</button>
       </form>
 
+      <h2>Register as a new patient</h2>
+      <!-- Correct pattern (3.3.3): submitted empty, each error names the missing answer. The date
+           of birth error gives an example ("Enter your date of birth, for example 27 3 2007"), and
+           "Enter a valid email address" says what to enter in the empty email field, so neither
+           only calls the empty value invalid. A wrong email gets the GOV.UK wording with an
+           example address. -->
+      <form id="register" action="#" novalidate>
+        <div class="field">
+          <label for="reg-dob">Date of birth</label>
+          <p class="hint" id="reg-dob-hint">For example, 27 3 2007</p>
+          <input
+            id="reg-dob"
+            name="reg-dob"
+            type="text"
+            inputmode="numeric"
+            autocomplete="bday"
+            aria-describedby="reg-dob-hint reg-dob-error"
+          />
+          <p class="error" id="reg-dob-error" hidden></p>
+        </div>
+        <div class="field">
+          <label for="reg-email">Contact email</label>
+          <input
+            id="reg-email"
+            name="reg-email"
+            type="email"
+            autocomplete="email"
+            spellcheck="false"
+            aria-describedby="reg-email-error"
+          />
+          <p class="error" id="reg-email-error" hidden></p>
+        </div>
+        <button type="submit">Register</button>
+      </form>
+
       <h2>Update your phone number</h2>
       <p>The clinic's server sent this form back with an error.</p>
       <!-- Correct pattern (3.3.3): the message the page loads with says what the number must look
@@ -114,6 +149,36 @@
         event.preventDefault();
         let first = null;
         for (const [id, rule] of Object.entries(rules)) {
+          const input = document.getElementById(id);
+          const msg = document.getElementById(`${id}-error`);
+          const text = rule(input);
+          msg.textContent = text;
+          msg.hidden = !text;
+          if (text) {
+            input.setAttribute('aria-invalid', 'true');
+            first = first || input;
+          } else {
+            input.removeAttribute('aria-invalid');
+          }
+        }
+        if (first) first.focus();
+      });
+      const registerRules = {
+        'reg-dob': (input) =>
+          /^\d{1,2} \d{1,2} \d{4}$/.test(input.value.trim())
+            ? ''
+            : 'Enter your date of birth, for example 27 3 2007',
+        'reg-email': (input) =>
+          !input.value
+            ? 'Enter a valid email address'
+            : input.validity.typeMismatch
+              ? 'Enter an email address in the correct format, like name@example.com'
+              : '',
+      };
+      document.getElementById('register').addEventListener('submit', (event) => {
+        event.preventDefault();
+        let first = null;
+        for (const [id, rule] of Object.entries(registerRules)) {
           const input = document.getElementById(id);
           const msg = document.getElementById(`${id}-error`);
           const text = rule(input);

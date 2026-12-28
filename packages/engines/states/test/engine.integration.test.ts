@@ -881,6 +881,30 @@ describe('engine-states (integration)', () => {
     expect(age.evidence.data?.['constraint']).toBe('type');
   });
 
+  it('asks about an empty submit answered only "Invalid date of birth" (3.3.3, #459)', async () => {
+    const ruleId = 'states/error-suggestion-missing';
+    const dob = expectFinding(await run('wcag/3-3-3-error-suggestion.html'), {
+      ruleId,
+      selector: '#dob',
+    });
+    expect(dob.tier).toBe('needs-review');
+    expect(dob.page.state).toBe('form-empty#signup');
+    expect(dob.evidence.data?.['mode']).toBe('submitted');
+    expect(dob.evidence.data?.['constraint']).toBe('date');
+    expect(dob.evidence.data?.['errorText']).toBe('Invalid date of birth.');
+    expect(dob.evidence.data?.['filled']).toBe('');
+    expect(dob.question).toMatch(
+      /^The form was submitted with "Date of birth" empty and showed "Invalid date of birth\.".*\?$/,
+    );
+    // The seeded states page answers an empty date field with "Enter the appointment date": the
+    // finding there still comes from the invalid submit.
+    const date = expectFinding(await run('states/error-suggestion-missing.html'), {
+      ruleId,
+      selector: '#appt-date',
+    });
+    expect(date.page.state).toBe('form-invalid#appointment');
+  });
+
   it('leaves errors that say what to enter, and hints that give the format, alone (3.3.3, #459)', async () => {
     const ruleId = 'states/error-suggestion-missing';
     for (const page of [
