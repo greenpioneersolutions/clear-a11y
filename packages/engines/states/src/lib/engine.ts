@@ -1237,6 +1237,10 @@ async function checkForms(ex: Explorer): Promise<void> {
   });
   const formatChecked = new Set<string>();
   for (const form of forms) {
+    // states/error-suggestion-missing: what the empty submit found waits for the invalid submit,
+    // whose typed value is better evidence for the same field.
+    const emptyAsks: Finding[] = [];
+    const askedInvalid = new Set<string>();
     for (const mode of ['empty', 'invalid'] as FormMode[]) {
       const action = formAction(form, mode);
       if (!action || outOfTime(ex)) continue;
@@ -1255,9 +1259,17 @@ async function checkForms(ex: Explorer): Promise<void> {
         form.id || form.selector,
       );
       checkFormatAfter(ex, state, obs.fields, obs.instructionsBefore, obs.instructionsAfter);
-      // Only values the engine typed: an empty required field's message already says what to do.
-      if (mode === 'invalid' && !obs.nativeInvalid)
-        checkSuggestionsAfter(ex, state, form, action.fill, obs);
+      // Values the engine typed, and fields it left empty whose message calls the value invalid
+      // ("Invalid date of birth"). "Enter your date of birth" or "Date of birth is required"
+      // already says what to do for an empty field, so the empty submit asks only about the first.
+      if (!obs.nativeInvalid) {
+        const asks = suggestionsAfter(ex, state, form, action.fill, obs, mode === 'empty');
+        if (mode === 'empty') emptyAsks.push(...asks);
+        for (const f of mode === 'invalid' ? asks : []) {
+          askedInvalid.add(f.target.selector);
+          keep(ex, f);
+        }
+      }
       if (!obs.nativeInvalid && obs.messages.length > 0) {
         await reportNamesNoField(ex, {
           state,
@@ -1371,20 +1383,25 @@ async function checkForms(ex: Explorer): Promise<void> {
         }
       }
     }
+    for (const f of emptyAsks) if (!askedInvalid.has(f.target.selector)) keep(ex, f);
   }
 }
 
 /**
- * After a submit with invalid values: fields whose code says what they accept and whose new error
- * text says only that something is wrong (states/error-suggestion-missing, `needs-review`).
+ * After a submit: fields whose code says what they accept and whose new error text says only that
+ * something is wrong (states/error-suggestion-missing, `needs-review`). `empty`: the engine left
+ * the fields empty, so only a message that calls the value invalid counts. Returns the findings;
+ * the caller keeps them.
  */
-function checkSuggestionsAfter(
+function suggestionsAfter(
   ex: Explorer,
   state: string,
   form: FormInfo,
   fill: Readonly<Record<string, string>>,
   obs: SubmitObservation,
-): void {
+  empty: boolean,
+): Finding[] {
+  const out: Finding[] = [];
   for (const field of obs.fields) {
     const typed = fill[field.selector];
     if (typed === undefined) continue;
@@ -1401,11 +1418,11 @@ function checkSuggestionsAfter(
       errorTexts,
       shown: [was.label, was.described, was.nearby].join(' '),
       value: typed,
+      ...(empty ? { empty: true } : {}),
     });
     if (!hit) continue;
     const text = describeErrorSuggestionMissing({ hit, label, selector: field.selector, typed });
-    keep(
-      ex,
+    out.push(
       finding(ex, errorSuggestionMissingRule, {
         tier: 'needs-review',
         state,
@@ -1425,6 +1442,7 @@ function checkSuggestionsAfter(
       }),
     );
   }
+  return out;
 }
 
 /**

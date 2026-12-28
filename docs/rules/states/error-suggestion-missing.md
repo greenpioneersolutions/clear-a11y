@@ -26,6 +26,7 @@ The states engine looks at fields whose markup states what they take:
 It reads the field's error message in two places:
 
 - **After submitting the form with a value the field must reject.** The engine types such a value (for example `!` into a field with a pattern, `not-an-email` into an email field, or one below `min` into a number field) and submits the form, the same way as the other form error rules (forms whose submit button is named like "Delete" or "Pay" are never submitted, and nothing is sent to the server). The message is the new text in the field's own area, or the text its `aria-describedby` or `aria-errormessage` now points at. If the browser blocked the submit with its own bubble, the rule stays quiet: the bubble is the browser's text, not the page's.
+- **After submitting the form empty.** The engine also submits the form with its text fields cleared, as the other form error rules do. For a field left empty, only a message that calls the value invalid or wrong without saying it is missing counts ("Invalid date of birth", "Date of birth is not valid"). A message that names the missing value ("Enter your date of birth", "Date of birth is required", "Enter a valid email address") is enough for an empty field, so it is left alone. When the invalid-value submit asks about the same field, only that finding is kept: the typed value is better evidence.
 - **On a page that loads with its errors shown**, for example a form the server sent back. The message is what the field's `aria-errormessage` points at, what its `aria-describedby` points at when that is marked as an error (an id or class with "error" or "invalid" in it, or `role="alert"`), or such an error box in the field's own area, a wrapping label included.
 
 The field is asked about when the message reads as a bare error (it has a word such as "invalid", "not valid", "a valid", "incorrect", "wrong", "error", "please check" or "doesn't match") and names nothing about the value the field expects:
@@ -41,7 +42,7 @@ The value typed and the field's label are taken out of the message first, so "'0
 The rule stays quiet when:
 
 - the label or hint next to the field already gives the format, an example or a range ("For example, 27/03/2027"): the fix is on screen beside the error;
-- the field was left empty. "Enter your email address" or "Email is required" already tells people what to do, and a missing message is a 3.3.1 question;
+- the field was left empty and the message says the value is missing or what to enter ("Enter your email address", "Email is required", "Enter a valid email address"). For a missing value, saying what is missing is the suggestion (Understanding 3.3.3 and 3.3.1), and a missing message is a 3.3.1 question. Only a message that calls an empty value "invalid", "not valid", "incorrect", "wrong", "not recognised" or "doesn't match", and has none of "required", "missing", "enter", "provide", "blank", "empty" and the like, is asked about;
 - the field is a password, a one-time code or a card security code. Understanding 3.3.3 lets a form leave the suggestion out where it would weaken security.
 
 The tier is `needs-review`: whether a message counts as a suggestion is a reading judgment, and the word lists are English only. The question names the value typed, the field, the message and what the field's code expects, and asks whether the message tells people how to fix it.
@@ -83,9 +84,10 @@ Other messages that suggest the fix: "Enter an email address in the correct form
 
 ## Evidence
 
-The finding's target is the field. Its state is `form-invalid#<form>` after a submit, or `default` for a page that loads with the message. `evidence.data` has how the message was found (`mode`: `submitted` or `rendered`), the kind of constraint (`constraint`: `pattern`, `range`, `length`, `step`, `type` or `date`) and its words (`expects`), the message (`errorText`) and the elements that hold it (`errorSelector`), and the value typed (`filled`) or the value the page loaded with (`value`).
+The finding's target is the field. Its state is `form-invalid#<form>` after a submit with a rejected value, `form-empty#<form>` after an empty submit, or `default` for a page that loads with the message. `evidence.data` has how the message was found (`mode`: `submitted` or `rendered`), the kind of constraint (`constraint`: `pattern`, `range`, `length`, `step`, `type` or `date`) and its words (`expects`), the message (`errorText`) and the elements that hold it (`errorSelector`), and the value typed (`filled`, an empty string after an empty submit) or the value the page loaded with (`value`).
 
 ## Examples
 
 - Barrier: [`fixtures/site/states/error-suggestion-missing.html`](../../../fixtures/site/states/error-suggestion-missing.html)
+- Barrier, empty submit: [`fixtures/site/wcag/3-3-3-error-suggestion.html`](../../../fixtures/site/wcag/3-3-3-error-suggestion.html) (an empty date of birth answered "Invalid date of birth.")
 - Correct pattern: [`fixtures/site/states/error-suggestion-missing-ok.html`](../../../fixtures/site/states/error-suggestion-missing-ok.html)

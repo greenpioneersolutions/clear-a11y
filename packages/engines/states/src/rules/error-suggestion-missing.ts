@@ -167,6 +167,29 @@ export function saysSomethingIsWrong(text: string): boolean {
   return WRONG.test(withoutPrefix(normalize(text)));
 }
 
+// Words that say the value itself is wrong ("Invalid date of birth", "Email address is not
+// valid"). Narrower than WRONG: "error", "problem" or "please check" claim nothing about the value.
+// Literal alternatives, single spaces: linear.
+const INVALID_CLAIM =
+  /\b(?:invalid|not valid|isn't valid|not a valid|incorrect|wrong|not correct|isn't correct|not recognised|not recognized|unrecognised|unrecognized|malformed|improper|illegal|does not match|doesn't match|unacceptable|not accepted|not allowed|not permitted)\b/;
+// Words that say the value is missing, or what to put in the empty field ("Date of birth is
+// required", "Enter a valid date"). Literal alternatives, single spaces: linear.
+const MISSING_WORDS =
+  /\b(?:required|mandatory|compulsory|obligatory|missing|blank|empty|enter|provide|give|add|fill in|fill out|complete|choose|select|tell us|needed|cannot be|can't be|must not be|left out)\b/;
+
+/**
+ * Pure: for a field the form was submitted with EMPTY, the message claims the value is invalid or
+ * wrong ("Invalid date of birth", "Date of birth is not valid") and says nothing about it being
+ * missing. A message that names the missing value ("Enter your date of birth", "Date of birth is
+ * required", "Enter a valid date") is enough for an empty required field (Understanding 3.3.3 and
+ * 3.3.1), so it doesn't count. A leading "Error:" prefix is ignored. Text is cut to 600 characters
+ * and both patterns are literal alternations, so page text can't make it slow.
+ */
+export function claimsEmptyValueInvalid(text: string): boolean {
+  const t = withoutPrefix(normalize(text)).slice(0, 600);
+  return INVALID_CLAIM.test(t) && !MISSING_WORDS.test(t);
+}
+
 // Words that name a range, a limit or a direction to move the value in.
 const RANGE_WORDS =
   /\b(?:between|at least|at most|no more than|no less than|no fewer than|fewer than|less than|more than|greater than|smaller than|larger than|up to|minimum|maximum|or more|or less|or fewer|or later|or earlier|too long|too short|too big|too small|too large|too high|too low|too early|too late|in the past|in the future|earlier than|later than|whole number|decimal|positive|negative)\b/;
@@ -260,6 +283,12 @@ export interface ErrorSuggestionInput {
   shown: string;
   /** The value in the field when the error showed (typed by the engine, or sent back). */
   value?: string;
+  /**
+   * The engine submitted the field empty. Then only a message that claims the value is invalid
+   * counts ("Invalid date of birth"); one that names the missing value ("Date of birth is
+   * required") already tells people what to do.
+   */
+  empty?: boolean;
 }
 
 export interface ErrorSuggestionHit {
@@ -290,6 +319,7 @@ export function detectErrorSuggestionMissing(
   }
   const message = texts.join(' ').slice(0, 300);
   if (!message || !saysSomethingIsWrong(message)) return undefined;
+  if (input.empty && !claimsEmptyValueInvalid(message)) return undefined;
   const echoes = [input.value ?? '', input.field.label];
   if (namesExpectedValue(message, echoes)) return undefined;
   // The label or hint beside the field already gives the format: the fix is on screen.
@@ -303,7 +333,10 @@ function fieldWords(label: string, selector: string): string {
   return l ? `"${l.slice(0, 80)}"` : `\`${selector}\``;
 }
 
-/** Message and question for a finding: after a submit (`typed` set) or on page load. */
+/**
+ * Message and question for a finding: after a submit (`typed` set; an empty string is a field the
+ * engine left empty) or on page load.
+ */
 export function describeErrorSuggestionMissing(input: {
   hit: ErrorSuggestionHit;
   label: string;
@@ -313,6 +346,12 @@ export function describeErrorSuggestionMissing(input: {
   const field = fieldWords(input.label, input.selector);
   const said = `"${input.hit.message}"`;
   const expects = input.hit.constraint.words;
+  if (input.typed === '') {
+    return {
+      message: `After the form is submitted with ${field} left empty, the error says ${said}. It says the value is invalid but not that it is missing, and names no format or example, although the field's code expects ${expects}. People have to guess what to enter.`,
+      question: `The form was submitted with ${field} empty and showed ${said}, and the field's code expects ${expects}. Does that message tell people what to enter?`,
+    };
+  }
   if (input.typed !== undefined) {
     const typed = `"${input.typed.slice(0, 40)}"`;
     return {
