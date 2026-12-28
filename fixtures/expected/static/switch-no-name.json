@@ -1,0 +1,16 @@
+{
+  "page": "static/switch-no-name.html",
+  "title": "Settings: a custom switch without a name",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/switch-no-name#1",
+      "wcag": ["4.1.2"],
+      "selector": "#orders-switch",
+      "layer": "static",
+      "description": "A custom switch (a div with role=switch) sits next to the text \"Email me about new orders\", but nothing links them and it has no aria-label, aria-labelledby, title or text of its own, so screen readers announce a switch with no name.",
+      "ruleId": "static/aria-toggle-field-name",
+      "kind": "name"
+    }
+  ]
+}

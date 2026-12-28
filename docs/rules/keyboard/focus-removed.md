@@ -57,6 +57,16 @@ Each dropped stop is reported once, by this rule only:
 - `keyboard/focus-not-visible` never measures a dropped stop, because there is no focused state to compare.
 - `keyboard/context-change-on-focus` leaves removed focus to this rule. It still reports focus moved to another element (`likely`).
 
+### One finding per cause
+
+Pages that use this trick usually put the same handler on every link, so the fix is one change. After the walk, the engine reads what removes focus from each dropped stop: the inline `onfocus` or `onfocusin` attribute (its text, with runs of spaces collapsed), or else a function set as the element's `onfocus` property (its source). Stops with the same handler, and the same WCAG list (controls and plain focusable elements are kept apart), are one finding on the first of them in Tab order. That finding keeps the id it would have had on its own, and lists the others:
+
+- the message names up to three of them and says how many more there are;
+- `evidence.data.sameCause` holds `stops` (how many elements share the cause, the first included), `cause` (the handler, for example `onfocus="blur();"`) and `selectors` (the other elements, up to 25);
+- the focus path and screenshot are those of the first element.
+
+For example, a page with 14 links that each have `onfocus="blur();"` gets one finding, not 14, so the per-rule limit (`keyboard.maxFindingsPerRule`) no longer drops findings and leaves the page view partial. A stop whose cause can't be read, such as a listener added with `addEventListener` or an element inside a frame, is still a finding of its own.
+
 ## Limitations
 
 - Elements that are hidden, visually hidden (clipped, like an `sr-only` skip link that shows only while focused) or smaller than 4 px when the walk reads them are not reported: a hidden element loses focus because it disappeared, a 1-pixel sentinel is part of a focus trap, and a visually hidden one can't be told apart from either.
@@ -64,6 +74,7 @@ Each dropped stop is reported once, by this rule only:
 - Focus removed by a timer later than one tick is not caught.
 - Focus moved to another element, not removed, is `keyboard/context-change-on-focus` (`likely`).
 - In an overlay state, stops behind the open overlay are left to the page's default state.
+- Two different listeners added with `addEventListener` can't be told apart from the page, so they are never grouped: each element is its own finding, and more than `keyboard.maxFindingsPerRule` of them still leave the page view partial (reason `cap`).
 
 ## Examples
 

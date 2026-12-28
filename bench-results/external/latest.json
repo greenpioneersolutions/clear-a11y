@@ -1,48 +1,48 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-23T02:59:25.413Z",
+  "generatedAt": "2026-12-28T08:32:53.147Z",
   "overall": {
-    "generatedAt": "2026-12-23T02:59:25.413Z",
+    "generatedAt": "2026-12-28T08:32:53.147Z",
     "pages": 710,
     "correctPatternPages": 344,
     "expectedIssues": 445,
-    "matchedIssues": 402,
-    "recall": 0.903,
+    "matchedIssues": 404,
+    "recall": 0.908,
     "violation": {
-      "total": 421,
-      "truePositive": 421,
+      "total": 403,
+      "truePositive": 403,
       "falsePositive": 0,
       "precision": 1
     },
     "findings": {
-      "total": 677,
+      "total": 656,
       "byTier": {
-        "violation": 421,
-        "likely": 88,
-        "needs-review": 168
+        "violation": 403,
+        "likely": 83,
+        "needs-review": 170
       }
     },
     "precisionByTier": {
       "violation": {
-        "total": 421,
-        "matched": 421,
+        "total": 403,
+        "matched": 403,
         "unmatched": 0,
         "onCorrectPatternPages": 0,
         "precision": 1
       },
       "likely": {
-        "total": 88,
+        "total": 83,
         "matched": 83,
-        "unmatched": 4,
-        "onCorrectPatternPages": 1,
-        "precision": 0.943
+        "unmatched": 0,
+        "onCorrectPatternPages": 0,
+        "precision": 1
       },
       "needs-review": {
-        "total": 168,
-        "matched": 155,
-        "unmatched": 1,
+        "total": 170,
+        "matched": 158,
+        "unmatched": 0,
         "onCorrectPatternPages": 12,
-        "precision": 0.923
+        "precision": 0.929
       }
     },
     "precisionBySc": {
@@ -58,8 +58,8 @@
           "precision": 1
         },
         "needs-review": {
-          "total": 7,
-          "matched": 7,
+          "total": 10,
+          "matched": 10,
           "precision": 1
         }
       },
@@ -153,9 +153,9 @@
           "precision": 1
         },
         "likely": {
-          "total": 24,
+          "total": 19,
           "matched": 19,
-          "precision": 0.792
+          "precision": 1
         },
         "needs-review": {
           "total": 1,
@@ -232,9 +232,9 @@
           "precision": 1
         },
         "needs-review": {
-          "total": 2,
+          "total": 1,
           "matched": 1,
-          "precision": 0.5
+          "precision": 1
         }
       },
       "1.4.12": {
@@ -258,8 +258,8 @@
       },
       "2.1.1": {
         "violation": {
-          "total": 23,
-          "matched": 23,
+          "total": 5,
+          "matched": 5,
           "precision": 1
         },
         "likely": {
@@ -390,8 +390,8 @@
       },
       "2.4.7": {
         "violation": {
-          "total": 24,
-          "matched": 24,
+          "total": 6,
+          "matched": 6,
           "precision": 1
         },
         "needs-review": {
@@ -457,8 +457,8 @@
       },
       "3.2.1": {
         "violation": {
-          "total": 22,
-          "matched": 22,
+          "total": 4,
+          "matched": 4,
           "precision": 1
         }
       },
@@ -515,9 +515,9 @@
     },
     "questionsPerPage": {
       "pages": 710,
-      "pagesWithQuestions": 241,
-      "questions": 407,
-      "mean": 0.573,
+      "pagesWithQuestions": 244,
+      "questions": 410,
+      "mean": 0.577,
       "max": 16,
       "maxPage": "w3c-bad/WAI/demos/bad/before/home.html"
     },
@@ -529,8 +529,8 @@
     },
     "issueTypeRecall": {
       "expected": 438,
-      "matched": 395,
-      "recall": 0.902
+      "matched": 397,
+      "recall": 0.906
     },
     "recallByKind": {
       "1.3.5": {
@@ -592,11 +592,11 @@
             "precision": 1
           },
           "needs-review": {
-            "total": 25,
-            "matched": 18,
+            "total": 26,
+            "matched": 19,
             "unmatched": 0,
             "onCorrectPatternPages": 7,
-            "precision": 0.72
+            "precision": 0.731
           }
         },
         "correctPatternNoise": 7,
@@ -714,8 +714,8 @@
         "pages": 194,
         "correctPatternPages": 114,
         "expectedIssues": 80,
-        "matchedIssues": 53,
-        "recall": 0.663,
+        "matchedIssues": 54,
+        "recall": 0.675,
         "violation": {
           "total": 1,
           "truePositive": 1,
@@ -738,11 +738,11 @@
             "precision": 1
           },
           "needs-review": {
-            "total": 53,
-            "matched": 48,
+            "total": 54,
+            "matched": 49,
             "unmatched": 0,
             "onCorrectPatternPages": 5,
-            "precision": 0.906
+            "precision": 0.907
           }
         },
         "correctPatternNoise": 5,
@@ -750,14 +750,14 @@
         "matchedByTier": {
           "violation": 1,
           "likely": 12,
-          "needs-review": 40
+          "needs-review": 41
         },
         "recallWithoutNeedsReview": 0.163,
         "bySc": {
           "1.1.1": {
             "expected": 8,
-            "matched": 4,
-            "recall": 0.5
+            "matched": 5,
+            "recall": 0.625
           },
           "1.2.1": {
             "expected": 6,
@@ -840,8 +840,8 @@
     "bySc": {
       "1.1.1": {
         "expected": 41,
-        "matched": 33,
-        "recall": 0.805
+        "matched": 35,
+        "recall": 0.854
       },
       "1.2.1": {
         "expected": 8,
@@ -1067,8 +1067,8 @@
       },
       "static": {
         "expected": 90,
-        "matched": 74,
-        "recall": 0.822
+        "matched": 76,
+        "recall": 0.844
       },
       "visual": {
         "expected": 56,
@@ -1082,7 +1082,7 @@
       }
     },
     "foundBy": {
-      "at": 121,
+      "at": 124,
       "keyboard": 35,
       "runner": 4,
       "states": 12,
@@ -1233,6 +1233,7 @@
         "layer": "static",
         "description": "Image has non-empty accessible name: Failed Example 4",
         "rules": [
+          "at/image-hidden-informative",
           "static/image-alt"
         ]
       },
@@ -3743,6 +3744,18 @@
         ]
       },
       {
+        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/e5b8fa7ab66409e7b52b335a8b6aebe11fd78635.html",
+        "id": "act-rules/e88epe/failed-example-1",
+        "wcag": [
+          "1.1.1"
+        ],
+        "layer": "static",
+        "description": "Image not in the accessibility tree is decorative: Failed Example 1",
+        "rules": [
+          "at/image-hidden-informative"
+        ]
+      },
+      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/eac66b/4b86a2baaa324f721a4bf646b87993be599b82a1.html",
         "id": "act-rules/eac66b/failed-example-2",
         "wcag": [
@@ -4620,6 +4633,18 @@
         ],
         "layer": "static",
         "description": "Images: Image has empty alt and non-empty title",
+        "rules": [
+          "at/image-hidden-informative"
+        ]
+      },
+      {
+        "page": "alphagov/tests/images-image-that-conveys-information-has-an-empty-alt-attribute.html",
+        "id": "alphagov/images-image-that-conveys-information-has-an-empty-alt-attribute",
+        "wcag": [
+          "1.1.1"
+        ],
+        "layer": "static",
+        "description": "Images: Image that conveys information has an empty alt attribute",
         "rules": [
           "at/image-hidden-informative"
         ]
@@ -6233,15 +6258,6 @@
         "description": "Audio element content has text alternative: Failed Example 1"
       },
       {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/e5b8fa7ab66409e7b52b335a8b6aebe11fd78635.html",
-        "id": "act-rules/e88epe/failed-example-1",
-        "wcag": [
-          "1.1.1"
-        ],
-        "layer": "static",
-        "description": "Image not in the accessibility tree is decorative: Failed Example 1"
-      },
-      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/qt1vmo/2f7d82593e287df64b7459695e355a840254255c.html",
         "id": "act-rules/qt1vmo/failed-example-2",
         "wcag": [
@@ -6303,15 +6319,6 @@
         ],
         "layer": "ai",
         "description": "Forms: Error messages - no suggestion for corrections given, e.g. required format"
-      },
-      {
-        "page": "alphagov/tests/images-image-that-conveys-information-has-an-empty-alt-attribute.html",
-        "id": "alphagov/images-image-that-conveys-information-has-an-empty-alt-attribute",
-        "wcag": [
-          "1.1.1"
-        ],
-        "layer": "static",
-        "description": "Images: Image that conveys information has an empty alt attribute"
       },
       {
         "page": "alphagov/tests/images-image-that-conveys-information-has-inappropriate-alt-text.html",
@@ -6432,63 +6439,7 @@
       }
     ],
     "falsePositives": [],
-    "unmatchedFindings": [
-      {
-        "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
-        "ruleId": "at/autocomplete-missing",
-        "selector": "body > main > form > label:nth-of-type(2) > input",
-        "tier": "likely",
-        "wcag": [
-          "1.3.5"
-        ],
-        "state": "default",
-        "message": "The field \"Claimant's surname\" asks for personal data (family-name) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-      },
-      {
-        "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
-        "ruleId": "at/autocomplete-missing",
-        "selector": "body > main > form > label:nth-of-type(3) > input",
-        "tier": "likely",
-        "wcag": [
-          "1.3.5"
-        ],
-        "state": "default",
-        "message": "The field \"Claimant's date of birth\" asks for personal data (bday) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-      },
-      {
-        "page": "alphagov/tests/images-image-with-partial-text-alternative.html",
-        "ruleId": "visual/reflow-two-dimensional",
-        "selector": "body > main > img",
-        "tier": "needs-review",
-        "wcag": [
-          "1.4.10"
-        ],
-        "state": "default",
-        "message": "At 320 CSS px wide this img is 436px wide and makes the page scroll horizontally. That is allowed only if it needs two dimensions to be understood (a map or diagram, for example)."
-      },
-      {
-        "page": "govuk-patterns/token-removed/patterns/addresses/multiple/index.html",
-        "ruleId": "at/autocomplete-missing",
-        "selector": "#address-county",
-        "tier": "likely",
-        "wcag": [
-          "1.3.5"
-        ],
-        "state": "default",
-        "message": "The field \"County (optional)\" asks for personal data (address-level1) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-      },
-      {
-        "page": "govuk-patterns/token-wrong/patterns/addresses/multiple/index.html",
-        "ruleId": "at/autocomplete-missing",
-        "selector": "#address-county",
-        "tier": "likely",
-        "wcag": [
-          "1.3.5"
-        ],
-        "state": "default",
-        "message": "The field \"County (optional)\" asks for personal data (address-level1) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-      }
-    ],
+    "unmatchedFindings": [],
     "correctPatternNoise": [
       {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/1ec09b/830584542b47beaac2df52e84ceff7530be043fb.html",
@@ -6561,77 +6512,24 @@
         "ruleId": "static/video-caption",
         "selector": "body > video",
         "tier": "needs-review"
-      },
-      {
-        "page": "govuk-patterns/patterns/addresses/multiple/index.html",
-        "ruleId": "at/autocomplete-missing",
-        "selector": "#address-county",
-        "tier": "likely"
       }
     ],
-    "correctPatternPagesWithNoise": 12,
+    "correctPatternPagesWithNoise": 11,
     "outsideScope": 602,
     "gaps": {
       "scans": 710,
-      "scansPartial": 5,
+      "scansPartial": 0,
       "pageViews": 717,
-      "pageViewsWithGap": 5,
-      "pageViewsPartial": 5,
-      "partialByReason": {
-        "cap": 5
-      },
-      "partialByEngine": {
-        "engine-visual": 4,
-        "engine-keyboard": 1
-      },
-      "pageViewsPartialRuleOnly": 5,
+      "pageViewsWithGap": 0,
+      "pageViewsPartial": 0,
+      "partialByReason": {},
+      "partialByEngine": {},
+      "pageViewsPartialRuleOnly": 0,
       "pageViewsTooLittleText": 106,
       "tooLittleTextByRule": {
         "at/page-language-mismatch": 106
       },
-      "entries": [
-        {
-          "engine": "engine-visual",
-          "reason": "cap",
-          "ruleId": "visual/hover-focus-text-contrast",
-          "pageViews": 4,
-          "views": [
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/home.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/news.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/survey.html",
-              "state": "default",
-              "viewport": "desktop"
-            },
-            {
-              "page": "w3c-bad/WAI/demos/bad/after/tickets.html",
-              "state": "default",
-              "viewport": "desktop"
-            }
-          ]
-        },
-        {
-          "engine": "engine-keyboard",
-          "reason": "cap",
-          "ruleId": "keyboard/focus-removed",
-          "pageViews": 1,
-          "views": [
-            {
-              "page": "w3c-bad/WAI/demos/bad/before/home.html",
-              "state": "default",
-              "viewport": "desktop"
-            }
-          ]
-        }
-      ]
+      "entries": []
     }
   },
   "sources": [
@@ -6650,12 +6548,12 @@
       },
       "excluded": 33,
       "result": {
-        "generatedAt": "2026-12-23T02:59:25.413Z",
+        "generatedAt": "2026-12-28T08:32:53.147Z",
         "pages": 605,
         "correctPatternPages": 333,
         "expectedIssues": 272,
-        "matchedIssues": 245,
-        "recall": 0.901,
+        "matchedIssues": 246,
+        "recall": 0.904,
         "violation": {
           "total": 193,
           "truePositive": 193,
@@ -6663,11 +6561,11 @@
           "precision": 1
         },
         "findings": {
-          "total": 293,
+          "total": 295,
           "byTier": {
             "violation": 193,
             "likely": 22,
-            "needs-review": 78
+            "needs-review": 80
           }
         },
         "precisionByTier": {
@@ -6686,11 +6584,11 @@
             "precision": 1
           },
           "needs-review": {
-            "total": 78,
-            "matched": 66,
+            "total": 80,
+            "matched": 68,
             "unmatched": 0,
             "onCorrectPatternPages": 12,
-            "precision": 0.846
+            "precision": 0.85
           }
         },
         "precisionBySc": {
@@ -6701,8 +6599,8 @@
               "precision": 1
             },
             "needs-review": {
-              "total": 5,
-              "matched": 5,
+              "total": 7,
+              "matched": 7,
               "precision": 1
             }
           },
@@ -7028,9 +6926,9 @@
         },
         "questionsPerPage": {
           "pages": 605,
-          "pagesWithQuestions": 199,
-          "questions": 305,
-          "mean": 0.504,
+          "pagesWithQuestions": 201,
+          "questions": 307,
+          "mean": 0.507,
           "max": 6,
           "maxPage": "act-rules/WAI/content-assets/wcag-act-rules/testcases/ffbc54/bd5c8ee943fe77cf5cd46ce0e810bd949b537050.html"
         },
@@ -7042,8 +6940,8 @@
         },
         "issueTypeRecall": {
           "expected": 272,
-          "matched": 245,
-          "recall": 0.901
+          "matched": 246,
+          "recall": 0.904
         },
         "recallByKind": {
           "1.3.5": {
@@ -7095,11 +6993,11 @@
                 "precision": 1
               },
               "needs-review": {
-                "total": 25,
-                "matched": 18,
+                "total": 26,
+                "matched": 19,
                 "unmatched": 0,
                 "onCorrectPatternPages": 7,
-                "precision": 0.72
+                "precision": 0.731
               }
             },
             "correctPatternNoise": 7,
@@ -7217,8 +7115,8 @@
             "pages": 194,
             "correctPatternPages": 114,
             "expectedIssues": 80,
-            "matchedIssues": 53,
-            "recall": 0.663,
+            "matchedIssues": 54,
+            "recall": 0.675,
             "violation": {
               "total": 1,
               "truePositive": 1,
@@ -7241,11 +7139,11 @@
                 "precision": 1
               },
               "needs-review": {
-                "total": 53,
-                "matched": 48,
+                "total": 54,
+                "matched": 49,
                 "unmatched": 0,
                 "onCorrectPatternPages": 5,
-                "precision": 0.906
+                "precision": 0.907
               }
             },
             "correctPatternNoise": 5,
@@ -7253,14 +7151,14 @@
             "matchedByTier": {
               "violation": 1,
               "likely": 12,
-              "needs-review": 40
+              "needs-review": 41
             },
             "recallWithoutNeedsReview": 0.163,
             "bySc": {
               "1.1.1": {
                 "expected": 8,
-                "matched": 4,
-                "recall": 0.5
+                "matched": 5,
+                "recall": 0.625
               },
               "1.2.1": {
                 "expected": 6,
@@ -7343,8 +7241,8 @@
         "bySc": {
           "1.1.1": {
             "expected": 26,
-            "matched": 22,
-            "recall": 0.846
+            "matched": 23,
+            "recall": 0.885
           },
           "1.2.1": {
             "expected": 6,
@@ -7515,8 +7413,8 @@
           },
           "static": {
             "expected": 52,
-            "matched": 45,
-            "recall": 0.865
+            "matched": 46,
+            "recall": 0.885
           },
           "visual": {
             "expected": 42,
@@ -7530,7 +7428,7 @@
           }
         },
         "foundBy": {
-          "at": 52,
+          "at": 54,
           "keyboard": 7,
           "states": 4,
           "static": 179,
@@ -7678,6 +7576,7 @@
             "layer": "static",
             "description": "Image has non-empty accessible name: Failed Example 4",
             "rules": [
+              "at/image-hidden-informative",
               "static/image-alt"
             ]
           },
@@ -10188,6 +10087,18 @@
             ]
           },
           {
+            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/e5b8fa7ab66409e7b52b335a8b6aebe11fd78635.html",
+            "id": "act-rules/e88epe/failed-example-1",
+            "wcag": [
+              "1.1.1"
+            ],
+            "layer": "static",
+            "description": "Image not in the accessibility tree is decorative: Failed Example 1",
+            "rules": [
+              "at/image-hidden-informative"
+            ]
+          },
+          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/eac66b/4b86a2baaa324f721a4bf646b87993be599b82a1.html",
             "id": "act-rules/eac66b/failed-example-2",
             "wcag": [
@@ -10706,15 +10617,6 @@
             "description": "Audio element content has text alternative: Failed Example 1"
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/e88epe/e5b8fa7ab66409e7b52b335a8b6aebe11fd78635.html",
-            "id": "act-rules/e88epe/failed-example-1",
-            "wcag": [
-              "1.1.1"
-            ],
-            "layer": "static",
-            "description": "Image not in the accessibility tree is decorative: Failed Example 1"
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/qt1vmo/2f7d82593e287df64b7459695e355a840254255c.html",
             "id": "act-rules/qt1vmo/failed-example-2",
             "wcag": [
@@ -10837,7 +10739,7 @@
           }
         ],
         "correctPatternPagesWithNoise": 11,
-        "outsideScope": 515,
+        "outsideScope": 514,
         "gaps": {
           "scans": 605,
           "scansPartial": 0,
@@ -10870,12 +10772,12 @@
       },
       "excluded": 61,
       "result": {
-        "generatedAt": "2026-12-23T02:59:25.413Z",
+        "generatedAt": "2026-12-28T08:32:53.147Z",
         "pages": 78,
         "correctPatternPages": 0,
         "expectedIssues": 81,
-        "matchedIssues": 75,
-        "recall": 0.926,
+        "matchedIssues": 76,
+        "recall": 0.938,
         "violation": {
           "total": 34,
           "truePositive": 34,
@@ -10883,10 +10785,10 @@
           "precision": 1
         },
         "findings": {
-          "total": 96,
+          "total": 94,
           "byTier": {
             "violation": 34,
-            "likely": 29,
+            "likely": 27,
             "needs-review": 33
           }
         },
@@ -10899,18 +10801,18 @@
             "precision": 1
           },
           "likely": {
-            "total": 29,
+            "total": 27,
             "matched": 27,
-            "unmatched": 2,
+            "unmatched": 0,
             "onCorrectPatternPages": 0,
-            "precision": 0.931
+            "precision": 1
           },
           "needs-review": {
             "total": 33,
-            "matched": 32,
-            "unmatched": 1,
+            "matched": 33,
+            "unmatched": 0,
             "onCorrectPatternPages": 0,
-            "precision": 0.97
+            "precision": 1
           }
         },
         "precisionBySc": {
@@ -10926,8 +10828,8 @@
               "precision": 1
             },
             "needs-review": {
-              "total": 2,
-              "matched": 2,
+              "total": 3,
+              "matched": 3,
               "precision": 1
             }
           },
@@ -10997,13 +10899,6 @@
               "precision": 1
             }
           },
-          "1.3.5": {
-            "likely": {
-              "total": 2,
-              "matched": 0,
-              "precision": 0
-            }
-          },
           "1.4.1": {
             "likely": {
               "total": 2,
@@ -11042,9 +10937,9 @@
               "precision": 1
             },
             "needs-review": {
-              "total": 2,
+              "total": 1,
               "matched": 1,
-              "precision": 0.5
+              "precision": 1
             }
           },
           "1.4.13": {
@@ -11234,9 +11129,9 @@
         },
         "questionsPerPage": {
           "pages": 78,
-          "pagesWithQuestions": 31,
-          "questions": 38,
-          "mean": 0.487,
+          "pagesWithQuestions": 32,
+          "questions": 39,
+          "mean": 0.5,
           "max": 3,
           "maxPage": "alphagov/tests/keyboard-access-lightbox-focus-is-not-moved-immediately-to-lightbox.html"
         },
@@ -11248,8 +11143,8 @@
         },
         "issueTypeRecall": {
           "expected": 81,
-          "matched": 75,
-          "recall": 0.926
+          "matched": 76,
+          "recall": 0.938
         },
         "recallByKind": {
           "4.1.2": {
@@ -11263,8 +11158,8 @@
         "bySc": {
           "1.1.1": {
             "expected": 11,
-            "matched": 7,
-            "recall": 0.636
+            "matched": 8,
+            "recall": 0.727
           },
           "1.2.1": {
             "expected": 2,
@@ -11435,8 +11330,8 @@
           },
           "static": {
             "expected": 22,
-            "matched": 19,
-            "recall": 0.864
+            "matched": 20,
+            "recall": 0.909
           },
           "visual": {
             "expected": 10,
@@ -11445,7 +11340,7 @@
           }
         },
         "foundBy": {
-          "at": 26,
+          "at": 27,
           "keyboard": 11,
           "states": 4,
           "static": 28,
@@ -12010,6 +11905,18 @@
             ]
           },
           {
+            "page": "alphagov/tests/images-image-that-conveys-information-has-an-empty-alt-attribute.html",
+            "id": "alphagov/images-image-that-conveys-information-has-an-empty-alt-attribute",
+            "wcag": [
+              "1.1.1"
+            ],
+            "layer": "static",
+            "description": "Images: Image that conveys information has an empty alt attribute",
+            "rules": [
+              "at/image-hidden-informative"
+            ]
+          },
+          {
             "page": "alphagov/tests/images-image-with-no-alt-attribute.html",
             "id": "alphagov/images-image-with-no-alt-attribute",
             "wcag": [
@@ -12435,15 +12342,6 @@
             "description": "Forms: Error messages - no suggestion for corrections given, e.g. required format"
           },
           {
-            "page": "alphagov/tests/images-image-that-conveys-information-has-an-empty-alt-attribute.html",
-            "id": "alphagov/images-image-that-conveys-information-has-an-empty-alt-attribute",
-            "wcag": [
-              "1.1.1"
-            ],
-            "layer": "static",
-            "description": "Images: Image that conveys information has an empty alt attribute"
-          },
-          {
             "page": "alphagov/tests/images-image-that-conveys-information-has-inappropriate-alt-text.html",
             "id": "alphagov/images-image-that-conveys-information-has-inappropriate-alt-text",
             "wcag": [
@@ -12472,44 +12370,10 @@
           }
         ],
         "falsePositives": [],
-        "unmatchedFindings": [
-          {
-            "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
-            "ruleId": "at/autocomplete-missing",
-            "selector": "body > main > form > label:nth-of-type(2) > input",
-            "tier": "likely",
-            "wcag": [
-              "1.3.5"
-            ],
-            "state": "default",
-            "message": "The field \"Claimant's surname\" asks for personal data (family-name) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-          },
-          {
-            "page": "alphagov/tests/forms-errors-identified-with-a-poor-colour-contrast.html",
-            "ruleId": "at/autocomplete-missing",
-            "selector": "body > main > form > label:nth-of-type(3) > input",
-            "tier": "likely",
-            "wcag": [
-              "1.3.5"
-            ],
-            "state": "default",
-            "message": "The field \"Claimant's date of birth\" asks for personal data (bday) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-          },
-          {
-            "page": "alphagov/tests/images-image-with-partial-text-alternative.html",
-            "ruleId": "visual/reflow-two-dimensional",
-            "selector": "body > main > img",
-            "tier": "needs-review",
-            "wcag": [
-              "1.4.10"
-            ],
-            "state": "default",
-            "message": "At 320 CSS px wide this img is 436px wide and makes the page scroll horizontally. That is allowed only if it needs two dimensions to be understood (a map or diagram, for example)."
-          }
-        ],
+        "unmatchedFindings": [],
         "correctPatternNoise": [],
         "correctPatternPagesWithNoise": 0,
-        "outsideScope": 25,
+        "outsideScope": 26,
         "gaps": {
           "scans": 78,
           "scansPartial": 0,
@@ -12540,7 +12404,7 @@
       },
       "excluded": 0,
       "result": {
-        "generatedAt": "2026-12-23T02:59:25.413Z",
+        "generatedAt": "2026-12-28T08:32:53.147Z",
         "pages": 19,
         "correctPatternPages": 7,
         "expectedIssues": 19,
@@ -12553,10 +12417,10 @@
           "precision": null
         },
         "findings": {
-          "total": 22,
+          "total": 19,
           "byTier": {
             "violation": 0,
-            "likely": 22,
+            "likely": 19,
             "needs-review": 0
           }
         },
@@ -12569,11 +12433,11 @@
             "precision": null
           },
           "likely": {
-            "total": 22,
+            "total": 19,
             "matched": 19,
-            "unmatched": 2,
-            "onCorrectPatternPages": 1,
-            "precision": 0.864
+            "unmatched": 0,
+            "onCorrectPatternPages": 0,
+            "precision": 1
           },
           "needs-review": {
             "total": 0,
@@ -12586,9 +12450,9 @@
         "precisionBySc": {
           "1.3.5": {
             "likely": {
-              "total": 22,
+              "total": 19,
               "matched": 19,
-              "precision": 0.864
+              "precision": 1
             }
           }
         },
@@ -12874,39 +12738,9 @@
         ],
         "missed": [],
         "falsePositives": [],
-        "unmatchedFindings": [
-          {
-            "page": "govuk-patterns/token-removed/patterns/addresses/multiple/index.html",
-            "ruleId": "at/autocomplete-missing",
-            "selector": "#address-county",
-            "tier": "likely",
-            "wcag": [
-              "1.3.5"
-            ],
-            "state": "default",
-            "message": "The field \"County (optional)\" asks for personal data (address-level1) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-          },
-          {
-            "page": "govuk-patterns/token-wrong/patterns/addresses/multiple/index.html",
-            "ruleId": "at/autocomplete-missing",
-            "selector": "#address-county",
-            "tier": "likely",
-            "wcag": [
-              "1.3.5"
-            ],
-            "state": "default",
-            "message": "The field \"County (optional)\" asks for personal data (address-level1) but has no autocomplete attribute, so browsers and assistive tools cannot fill it in or identify its purpose."
-          }
-        ],
-        "correctPatternNoise": [
-          {
-            "page": "govuk-patterns/patterns/addresses/multiple/index.html",
-            "ruleId": "at/autocomplete-missing",
-            "selector": "#address-county",
-            "tier": "likely"
-          }
-        ],
-        "correctPatternPagesWithNoise": 1,
+        "unmatchedFindings": [],
+        "correctPatternNoise": [],
+        "correctPatternPagesWithNoise": 0,
         "outsideScope": 6,
         "gaps": {
           "scans": 19,
@@ -12940,30 +12774,30 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-23T02:59:25.413Z",
+        "generatedAt": "2026-12-28T08:32:53.147Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,
         "matchedIssues": 63,
         "recall": 0.863,
         "violation": {
-          "total": 194,
-          "truePositive": 194,
+          "total": 176,
+          "truePositive": 176,
           "falsePositive": 0,
           "precision": 1
         },
         "findings": {
-          "total": 266,
+          "total": 248,
           "byTier": {
-            "violation": 194,
+            "violation": 176,
             "likely": 15,
             "needs-review": 57
           }
         },
         "precisionByTier": {
           "violation": {
-            "total": 194,
-            "matched": 194,
+            "total": 176,
+            "matched": 176,
             "unmatched": 0,
             "onCorrectPatternPages": 0,
             "precision": 1
@@ -13045,8 +12879,8 @@
           },
           "2.1.1": {
             "violation": {
-              "total": 22,
-              "matched": 22,
+              "total": 4,
+              "matched": 4,
               "precision": 1
             },
             "needs-review": {
@@ -13083,8 +12917,8 @@
           },
           "2.4.7": {
             "violation": {
-              "total": 22,
-              "matched": 22,
+              "total": 4,
+              "matched": 4,
               "precision": 1
             }
           },
@@ -13097,8 +12931,8 @@
           },
           "3.2.1": {
             "violation": {
-              "total": 22,
-              "matched": 22,
+              "total": 4,
+              "matched": 4,
               "precision": 1
             }
           },
@@ -14186,63 +14020,16 @@
         "outsideScope": 56,
         "gaps": {
           "scans": 8,
-          "scansPartial": 5,
+          "scansPartial": 0,
           "pageViews": 8,
-          "pageViewsWithGap": 5,
-          "pageViewsPartial": 5,
-          "partialByReason": {
-            "cap": 5
-          },
-          "partialByEngine": {
-            "engine-visual": 4,
-            "engine-keyboard": 1
-          },
-          "pageViewsPartialRuleOnly": 5,
+          "pageViewsWithGap": 0,
+          "pageViewsPartial": 0,
+          "partialByReason": {},
+          "partialByEngine": {},
+          "pageViewsPartialRuleOnly": 0,
           "pageViewsTooLittleText": 0,
           "tooLittleTextByRule": {},
-          "entries": [
-            {
-              "engine": "engine-visual",
-              "reason": "cap",
-              "ruleId": "visual/hover-focus-text-contrast",
-              "pageViews": 4,
-              "views": [
-                {
-                  "page": "WAI/demos/bad/after/home.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/demos/bad/after/news.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/demos/bad/after/survey.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                },
-                {
-                  "page": "WAI/demos/bad/after/tickets.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                }
-              ]
-            },
-            {
-              "engine": "engine-keyboard",
-              "reason": "cap",
-              "ruleId": "keyboard/focus-removed",
-              "pageViews": 1,
-              "views": [
-                {
-                  "page": "WAI/demos/bad/before/home.html",
-                  "state": "default",
-                  "viewport": "desktop"
-                }
-              ]
-            }
-          ]
+          "entries": []
         }
       }
     }

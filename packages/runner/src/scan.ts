@@ -164,7 +164,8 @@ export interface PageScanResult {
   /**
    * The names of the page's links and controls, read once in the default state of the first
    * viewport when engine-keyboard runs. `collectScan` compares repeated blocks across pages
-   * (`repeatedBlockPass`).
+   * (`repeatedBlockPass`). `scanLivePage` passes on the names its interactive scan read, for the
+   * Playwright reporter's merge across tests.
    */
   controlNames?: PageControlNames[];
   /**

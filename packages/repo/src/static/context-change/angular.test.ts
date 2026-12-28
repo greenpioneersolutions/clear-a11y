@@ -2,7 +2,7 @@ import { FindingSchema } from '@clear-a11y/core';
 import { parseSource } from '../page-title/ast.js';
 import { toFindings } from '../to-finding.js';
 import { analyzeAngularTemplate, componentTemplates, eventName, templateTags } from './angular.js';
-import { indexFunctions } from './handlers.js';
+import { indexFunctions, type ImportResolver } from './handlers.js';
 import { contextChangeParts } from './plugin.js';
 
 const component = `import { Component, inject } from '@angular/core';
@@ -160,5 +160,41 @@ describe('Angular templates: context-change rules', () => {
     const started = Date.now();
     templateTags(long);
     expect(Date.now() - started).toBeLessThan(2_000);
+  });
+
+  it('follows a class method into a function the component imports, never a bare template name', () => {
+    const cls = parseSource(
+      'jump.component.ts',
+      "import { goToRegion } from '../lib/region';\nexport class JumpComponent {\n  pick(id: string) {\n    goToRegion(id);\n  }\n}\n",
+    );
+    const lib = parseSource(
+      'region.ts',
+      'export function goToRegion(id: string) {\n  window.location.assign(`/regions/${id}`);\n}\n',
+    );
+    const libIndex = indexFunctions(lib as never);
+    const imports: ImportResolver = (name) =>
+      name === 'goToRegion'
+        ? { functions: libIndex.get(name) ?? [], index: libIndex, file: 'src/lib/region.ts' }
+        : undefined;
+    const classIndex = indexFunctions(cls as never);
+    const run = (html: string) =>
+      analyzeAngularTemplate(
+        html,
+        classIndex,
+        'src/app/jump.component.html',
+        undefined,
+        'src/app/jump.component.ts',
+        imports,
+      ).map((m) => contextChangeParts(m.message));
+    expect(run('<select (change)="pick($any($event.target).value)"></select>')).toEqual([
+      {
+        kind: 'navigation',
+        code: 'window.location.assign()',
+        handlerFile: 'src/lib/region.ts',
+        handlerLine: 2,
+      },
+    ]);
+    // A template only sees the component's members, so an import of the same name isn't it.
+    expect(run('<select (change)="goToRegion($any($event.target).value)"></select>')).toEqual([]);
   });
 });

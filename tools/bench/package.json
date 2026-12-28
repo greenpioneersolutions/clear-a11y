@@ -49,6 +49,16 @@
         "options": {
           "command": "node tools/bench/dist/merge-main.js"
         }
+      },
+      "compare": {
+        "executor": "nx:run-commands",
+        "dependsOn": [
+          "build"
+        ],
+        "cache": false,
+        "options": {
+          "command": "node tools/bench/dist/compare-main.js"
+        }
       }
     }
   },

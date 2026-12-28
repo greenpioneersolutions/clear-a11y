@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Brightwater Bakery: community trail days</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      img { max-width: 100%; height: auto; }
+      .brand { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; font-weight: bold; }
+      footer { margin-top: 2rem; border-top: 1px solid #5c5c5c; padding-top: 1rem; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Correct pattern (1.1.1): the logo has alt="" because the company name is right beside
+           it in text, so screen reader users hear the name once. -->
+      <div class="brand">
+        <img id="brand-logo" src="../_assets/partners/brightwater-logo.svg" width="48" height="48" alt="" />
+        <span>Brightwater Bakery</span>
+      </div>
+    </header>
+    <main>
+      <h1>Community trail days</h1>
+      <p>Every first Saturday we clear paths, fix signs and plant hedges along the river trail. We bring the bread.</p>
+      <!-- A decorative divider with alt="" whose file name isn't a logo. -->
+      <img id="divider" src="../_assets/partners/wave-divider.svg" width="240" height="16" alt="" />
+    </main>
+    <footer>
+      <h2>Supported by</h2>
+      <!-- A partner logo that carries information has the partner's name as its alt text. -->
+      <img id="partner-fernway" src="../_assets/partners/fernway-logo.svg" width="96" height="48" alt="Fernway Trust" />
+    </footer>
+  </body>
+</html>

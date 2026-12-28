@@ -1,6 +1,14 @@
 import tseslint from 'typescript-eslint';
 import type { AstNode } from '../element.js';
-import { handlerActions, indexFunctions, memberPath } from './handlers.js';
+import {
+  exportedFunctions,
+  handlerActions,
+  importBindings,
+  indexFunctions,
+  memberPath,
+  reExports,
+  type ImportResolver,
+} from './handlers.js';
 
 type Parse = (code: string, options: object) => { ast: AstNode };
 const parse = (code: string): AstNode =>
@@ -132,5 +140,101 @@ describe('handlerActions', () => {
     const start = Date.now();
     expect(actionsOf(`() => { ${body} }`)).toEqual([]);
     expect(Date.now() - start).toBeLessThan(2000);
+  });
+});
+
+describe('importBindings', () => {
+  it('lists default and named value imports by local name', () => {
+    const program = parse(
+      [
+        "import goHome from './home';",
+        "import { goTo, openHelp as help } from '../lib/nav';",
+        "import type { Route } from './types';",
+        "import { type Other, pick } from './pick';",
+        "import * as all from './all';",
+        "import './side-effect';",
+      ].join('\n'),
+    );
+    expect(Object.fromEntries(importBindings(program))).toEqual({
+      goHome: { source: './home', imported: 'default' },
+      goTo: { source: '../lib/nav', imported: 'goTo' },
+      help: { source: '../lib/nav', imported: 'openHelp' },
+      pick: { source: './pick', imported: 'pick' },
+    });
+  });
+});
+
+describe('exportedFunctions and reExports', () => {
+  it('lists the functions a module exports, by exported name', () => {
+    const program = parse(
+      [
+        'export function goTo() {}',
+        'export const openHelp = () => {};',
+        'function inner() {}',
+        'export { inner as renamed };',
+        'export const count = 3;',
+        'export default function () {}',
+      ].join('\n'),
+    );
+    const exports = exportedFunctions(program, indexFunctions(program));
+    expect([...exports.keys()].sort()).toEqual(['default', 'goTo', 'openHelp', 'renamed']);
+  });
+
+  it('lists what a barrel passes on from other modules', () => {
+    const program = parse(
+      [
+        "export { goTo } from './go';",
+        "export { default as remember, help as openHelp } from './remember';",
+        "export type { Route } from './types';",
+        "export * from './more';",
+        "export * as ns from './ns';",
+      ].join('\n'),
+    );
+    const r = reExports(program);
+    expect(Object.fromEntries(r.named)).toEqual({
+      goTo: { source: './go', imported: 'goTo' },
+      remember: { source: './remember', imported: 'default' },
+      openHelp: { source: './remember', imported: 'help' },
+    });
+    expect(r.star).toEqual(['./more']);
+  });
+});
+
+describe('handlerActions with imports', () => {
+  const nav = parse(
+    'import { far } from "./far";\nfunction helper(u) {\n  location.assign(u);\n}\nexport function goTo(e) {\n  helper(e.target.value);\n}\nexport function goFar() {\n  far();\n}\n',
+  );
+  const navIndex = indexFunctions(nav);
+  const imports: ImportResolver = (name) =>
+    name === 'goTo' || name === 'goFar'
+      ? { functions: navIndex.get(name) ?? [], index: navIndex, file: 'src/lib/nav.ts' }
+      : undefined;
+  const handler = (code: string) => {
+    const program = parse(`import { goTo, goFar } from "./lib/nav";\nconst __handler = ${code};\n`);
+    const decl = (program.body as AstNode[]).find((s) => s.type === 'VariableDeclaration');
+    return handlerActions(decl?.declarations[0].init as AstNode, indexFunctions(program), imports);
+  };
+
+  it("follows an imported function and its module's helpers, with the module's file and line", () => {
+    expect(handler('goTo')).toEqual([
+      {
+        kind: 'navigation',
+        code: 'location.assign()',
+        line: 3,
+        followed: true,
+        file: 'src/lib/nav.ts',
+      },
+    ]);
+    expect(handler('(e) => goTo(e)')).toEqual([
+      expect.objectContaining({ code: 'location.assign()', file: 'src/lib/nav.ts' }),
+    ]);
+  });
+
+  it("doesn't follow the imported module's own imports", () => {
+    expect(handler('goFar')).toEqual([]);
+  });
+
+  it('finds nothing for a name that is neither local nor resolved', () => {
+    expect(handler('(e) => unknown(e)')).toEqual([]);
   });
 });

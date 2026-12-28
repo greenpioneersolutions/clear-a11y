@@ -275,6 +275,54 @@ const fontSizes = (page: Page): Promise<FontMeasure[]> =>
   page.evaluate((max) => window.__ca11yVisual.fontSizes(max), MAX_FONT_ELEMENTS);
 
 /**
+ * Computed font size of each element's parent, by probe id: the slot it is assigned to, else its
+ * parent element, else its shadow host (where CSS inherits from). Left out when either is gone.
+ */
+async function parentFontSizes(page: Page, ids: readonly number[]): Promise<Map<number, number>> {
+  if (!ids.length) return new Map();
+  const sizes = await page.evaluate(
+    (list) =>
+      list.map((id) => {
+        const el = window.__ca11yVisual.element(id);
+        if (!el) return null;
+        const root = el.getRootNode();
+        const parent =
+          el.assignedSlot ??
+          el.parentElement ??
+          (root.nodeType === Node.DOCUMENT_FRAGMENT_NODE ? (root as ShadowRoot).host : null);
+        const view = parent?.ownerDocument.defaultView;
+        const size = parent && view ? parseFloat(view.getComputedStyle(parent).fontSize) : NaN;
+        return Number.isFinite(size) ? size : null;
+      }),
+    [...ids],
+  );
+  const out = new Map<number, number>();
+  for (const [i, size] of sizes.entries()) {
+    const id = ids[i];
+    if (id !== undefined && size !== null) out.set(id, size);
+  }
+  return out;
+}
+
+/** Characters of each element's own text (its text nodes, spaces collapsed), by probe id. */
+async function ownTextLengths(page: Page, ids: readonly number[]): Promise<Map<number, number>> {
+  if (!ids.length) return new Map();
+  const lengths = await page.evaluate(
+    (list) =>
+      list.map((id) => {
+        const el = window.__ca11yVisual.element(id);
+        let chars = 0;
+        for (const node of el ? Array.from(el.childNodes) : [])
+          if (node.nodeType === Node.TEXT_NODE)
+            chars += (node.textContent ?? '').replace(/\s+/g, ' ').trim().length;
+        return chars;
+      }),
+    [...ids],
+  );
+  return new Map(ids.map((id, i) => [id, lengths[i] ?? 0]));
+}
+
+/**
  * Whether the text's font size dropped in CSS px when the page was zoomed with the pixel ratio
  * raised, and not because of the narrower viewport (pure): it is under 75% of its size in the
  * first zoom layout and the same size in the second, narrower one, where text sized in viewport
@@ -311,12 +359,28 @@ function notResizableMessage(r: TextNotResizable, ratioShown: boolean): string {
 async function reportControls(
   run: VisualRun,
   baseFonts: readonly FontMeasure[],
+  baseParents: ReadonlyMap<number, number>,
   fonts: readonly FontMeasure[],
   defaults: { control: number },
 ): Promise<void> {
   const uaSizes = [CHROMIUM_CONTROL_FONT_SIZE];
   if (Number.isFinite(defaults.control)) uaSizes.push(defaults.control);
-  const controls = detectControlTextNotResized(baseFonts, fonts, uaSizes);
+  // Most pages have no candidate: the parents' sizes and the characters are only read when one
+  // is, to rule out controls that follow the text around them and pages whose text is mostly px.
+  const candidates = detectControlTextNotResized(baseFonts, fonts, uaSizes);
+  if (!candidates.length) return;
+  const { page } = run.ctx;
+  const controls = detectControlTextNotResized(baseFonts, fonts, uaSizes, {
+    parentBefore: baseParents,
+    parentAfter: await parentFontSizes(
+      page,
+      candidates.map((c) => c.before.id),
+    ),
+    chars: await ownTextLengths(
+      page,
+      baseFonts.filter((f) => !f.control).map((f) => f.id),
+    ),
+  });
   for (const c of controls.slice(0, MAX_CONTROLS)) {
     await run.emit(controlTextNotResizedRule, {
       selector: c.after.selector,
@@ -404,6 +468,11 @@ export async function checkTextResize(run: VisualRun, base: LayoutSnapshot): Pro
   // The baseline: which elements show text, and how big it is.
   const rendered = new Set(await page.evaluate(() => window.__ca11yVisual.renderedTextIds()));
   const baseFonts = await fontSizes(page);
+  // Each form control's parent size at the baseline, for controls that follow the text around them.
+  const baseParents = await parentFontSizes(
+    page,
+    baseFonts.filter((f) => f.control).map((f) => f.id),
+  );
   const samples: TextSizeSample[] = [];
   const state: ResizeState = { shown: [], answers: new Map(), lookups: 0 };
 
@@ -493,7 +562,7 @@ export async function checkTextResize(run: VisualRun, base: LayoutSnapshot): Pro
       const fonts = await fontSizes(page);
       const method = textOnlyMethod(baseFonts, fonts);
       if (method === 'text-size-setting') await measureTextOnly(run, base, rendered, state, method);
-      await reportControls(run, baseFonts, fonts, defaults);
+      await reportControls(run, baseFonts, baseParents, fonts, defaults);
       return { fonts, method };
     },
     { settle },

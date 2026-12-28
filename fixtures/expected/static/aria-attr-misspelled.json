@@ -1,0 +1,16 @@
+{
+  "page": "static/aria-attr-misspelled.html",
+  "title": "Search results: a misspelled aria-expanded",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/aria-attr-misspelled#1",
+      "wcag": ["4.1.2"],
+      "selector": "#filters-toggle",
+      "layer": "static",
+      "description": "The Filters button uses \"aria-expaned\" (misspelled), which isn't an ARIA attribute, so screen readers never hear whether the filters panel is open. at/expanded-state-missing can report the same button.",
+      "ruleId": "static/aria-valid-attr",
+      "kind": "state"
+    }
+  ]
+}

@@ -180,6 +180,12 @@ import { closeOverlay, containSteps, findOverlay, isOpen, type OverlayInfo } fro
 import { probeOverlays, restoreStorage, saveStorage, type SavedStorage } from './overlay-probe.js';
 import { describeChange } from './page-change.js';
 import { probePointerActions } from './pointer-probe.js';
+import {
+  describeCause,
+  focusRemovedCauses,
+  groupSameCause,
+  type CausedStop,
+} from './same-cause.js';
 import { checkScrollRegions } from './scroll-regions.js';
 import {
   compositeFacts,
@@ -687,7 +693,7 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
       : contextChanges,
     out,
   );
-  await reportFocusRemoved(walk, overlaySelector, out);
+  await reportFocusRemoved(page, walk, overlaySelector, out);
   await reportFocusOrder(ctx, walk, out);
   await reportFocusVisible(
     walk,
@@ -888,16 +894,53 @@ async function reportContextChanges(
  * F55 (2.4.7, 3.2.1, and 2.1.1 for controls): Tab reached the element and a script removed focus
  * from it at once. The only owner of these stops: they are never measured for focus-not-visible
  * (the walk doesn't call `onStop` for them), and context-change-on-focus leaves removed focus here.
+ * Stops whose focus the same handler removes (`focusRemovedCauses`, `groupSameCause`) are one
+ * finding on the first of them, with the others in `evidence.data.sameCause` (#196).
  */
 async function reportFocusRemoved(
+  page: PageContext['page'],
   walk: WalkResult,
   overlaySelector: string | null,
   out: Findings,
 ): Promise<void> {
-  for (const stop of walk.stops) {
-    if (overlaySelector && !stop.inOverlay) continue; // behind an open overlay: the default state reports it
+  const dropped = walk.stops.flatMap((stop) => {
+    if (overlaySelector && !stop.inOverlay) return []; // behind an open overlay: the default state reports it
     const result = detectFocusRemoved(stop);
-    if (!result) continue;
+    return result ? [{ stop, result }] : [];
+  });
+  if (!dropped.length) return;
+  // Stops with the same focus handler are one finding on the first of them (#196). Stops inside
+  // a frame are never grouped: their selectors don't resolve in the top document.
+  const top = dropped.filter((d) => !d.stop.frame).map((d) => d.stop.selector);
+  const read = top.length
+    ? await page.evaluate(focusRemovedCauses, top).catch(() => top.map(() => null))
+    : [];
+  const causeOf = new Map(top.map((s, i) => [s, read[i] ?? null]));
+  const caused: CausedStop[] = dropped.map(({ stop, result }) => ({
+    selector: stop.selector,
+    cause: stop.frame ? null : (causeOf.get(stop.selector) ?? null),
+    variant: result.wcag.join(','),
+  }));
+  for (const group of groupSameCause(caused)) {
+    const { stop, result } = dropped[group.lead] as (typeof dropped)[number];
+    const others = group.others.map((i) => (dropped[i] as (typeof dropped)[number]).stop);
+    const cause = (caused[group.lead] as CausedStop).cause;
+    const how = describeCause(cause);
+    const sameCause =
+      others.length > 0
+        ? {
+            sameCause: {
+              stops: others.length + 1,
+              cause: how,
+              selectors: others.slice(0, MAX_SAME_CAUSE_LISTED).map((s) => s.selector),
+            },
+          }
+        : {};
+    const shown = others.slice(0, 3).map(label).join(', ');
+    const more = others.length > 3 ? ` and ${others.length - 3} more` : '';
+    const also = others.length
+      ? ` ${others.length} more control${others.length === 1 ? '' : 's'} lose focus the same way (\`${how}\`): ${shown}${more}.`
+      : '';
     await out.add({
       rule: focusRemovedRule,
       selector: stop.selector,
@@ -905,14 +948,17 @@ async function reportFocusRemoved(
       name: stop.name,
       wcag: result.wcag,
       confidence: 0.95,
-      message: `When ${label(stop)} receives keyboard focus, focus is lost straight away (a script blurs it or moves it in the page), so nothing has focus. Sighted ${WHO_LOWER} cannot see where they are${result.control ? `, and ${WHO_LOWER} cannot activate it: Enter and Space have nothing to act on` : ''}.`,
+      message: `When ${label(stop)} receives keyboard focus, focus is lost straight away (a script blurs it or moves it in the page), so nothing has focus. Sighted ${WHO_LOWER} cannot see where they are${result.control ? `, and ${WHO_LOWER} cannot activate it: Enter and Space have nothing to act on` : ''}.${also}`,
       evidence: {
         focusPath: pathAround(walk.stops, stop.index),
-        data: { failure: 'F55', activeAfter: null, control: result.control },
+        data: { failure: 'F55', activeAfter: null, control: result.control, ...sameCause },
       },
     });
   }
 }
+
+/** Selectors of the other stops listed in a folded keyboard/focus-removed finding. */
+const MAX_SAME_CAUSE_LISTED = 25;
 
 /**
  * keyboard/focus-order-opened-content (F85, #196): in a menu, popover, disclosure or accordion

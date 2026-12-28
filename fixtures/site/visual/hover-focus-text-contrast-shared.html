@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Community orchestra: sixteen link styles that share one hover and one focus style, and two ticket buttons that fade on focus</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .sections { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+      .sections a { display: inline-block; padding: 6px 4px; text-decoration: underline; }
+      /* Sixteen resting styles, each its own class (#188, follow-up to #432). Every resting color
+         has a contrast ratio of at least 6:1 on white. All of them share one hover style (#1a1a1a
+         on white, about 17:1) and one focus style (#ffffff on #8a1f11, about 9.2:1), so one
+         measurement of each look stands for all sixteen. */
+      .s1 { color: #0b57d0; }
+      .s2 { color: #6b2fa3; }
+      .s3 { color: #0f6b3a; }
+      .s4 { color: #8a1f11; }
+      .s5 { color: #00556b; }
+      .s6 { color: #4a4a4a; }
+      .s7 { color: #7a3e00; }
+      .s8 { color: #24426b; }
+      .s9 { color: #5c2d91; }
+      .s10 { color: #005a9c; }
+      .s11 { color: #3c5a14; }
+      .s12 { color: #6b1d4a; }
+      .s13 { color: #2b4c7e; }
+      .s14 { color: #333333; }
+      .s15 { color: #1f4e79; }
+      .s16 { color: #5a3d00; }
+      .sections a:hover { color: #1a1a1a; }
+      .sections a:focus-visible { color: #ffffff; background: #8a1f11; }
+      .tickets { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+      .tickets button {
+        font: inherit;
+        font-weight: 600;
+        padding: 10px 16px;
+        border: 2px solid #1a1a1a;
+        border-radius: 6px;
+        background: #1a1a1a;
+        color: #ffffff;
+        cursor: pointer;
+      }
+      /* Seeded barrier (#188): with keyboard focus both ticket buttons, each in its own class, turn
+         light coral behind their white text, #ffffff on #f08080: about 2.6:1 (1.4.3). They share one
+         failing look, and each must keep its own finding. */
+      .adult:focus-visible, .child:focus-visible { background: #f08080; border-color: #f08080; }
+      dt { font-weight: 700; margin-top: 8px; }
+      dd { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Riverside community orchestra</h1>
+      <p>We rehearse on Thursday evenings and play two concerts a year. Pick your section to read what to bring.</p>
+      <h2>Sections</h2>
+      <ul class="sections">
+        <li><a class="s1" href="#violin">Violin</a></li>
+        <li><a class="s2" href="#viola">Viola</a></li>
+        <li><a class="s3" href="#cello">Cello</a></li>
+        <li><a class="s4" href="#double-bass">Double bass</a></li>
+        <li><a class="s5" href="#flute">Flute</a></li>
+        <li><a class="s6" href="#oboe">Oboe</a></li>
+        <li><a class="s7" href="#clarinet">Clarinet</a></li>
+        <li><a class="s8" href="#bassoon">Bassoon</a></li>
+        <li><a class="s9" href="#horn">Horn</a></li>
+        <li><a class="s10" href="#trumpet">Trumpet</a></li>
+        <li><a class="s11" href="#trombone">Trombone</a></li>
+        <li><a class="s12" href="#tuba">Tuba</a></li>
+        <li><a class="s13" href="#timpani">Timpani</a></li>
+        <li><a class="s14" href="#percussion">Percussion</a></li>
+        <li><a class="s15" href="#harp">Harp</a></li>
+        <li><a class="s16" href="#piano">Piano</a></li>
+      </ul>
+      <h2>Spring concert</h2>
+      <p>Tickets are sold at the door and here.</p>
+      <div class="tickets">
+        <button type="button" class="adult" id="adult-tickets">Adult tickets</button>
+        <button type="button" class="child" id="child-tickets">Child tickets</button>
+      </div>
+      <h2>What to bring</h2>
+      <dl>
+        <dt id="violin">Violin</dt>
+        <dd>Bring your own instrument; we lend bows.</dd>
+        <dt id="viola">Viola</dt>
+        <dd>We have two spare violas to lend.</dd>
+        <dt id="cello">Cello</dt>
+        <dd>Bring an endpin stop for the hall floor.</dd>
+        <dt id="double-bass">Double bass</dt>
+        <dd>Basses stay in the hall between rehearsals.</dd>
+        <dt id="flute">Flute</dt>
+        <dd>Piccolo players sit with the flutes.</dd>
+        <dt id="oboe">Oboe</dt>
+        <dd>We tune to the oboe at the start.</dd>
+        <dt id="clarinet">Clarinet</dt>
+        <dd>Parts are written for B flat clarinet.</dd>
+        <dt id="bassoon">Bassoon</dt>
+        <dd>Our bassoon section is looking for players.</dd>
+        <dt id="horn">Horn</dt>
+        <dd>Horn parts are in F.</dd>
+        <dt id="trumpet">Trumpet</dt>
+        <dd>Bring a straight mute.</dd>
+        <dt id="trombone">Trombone</dt>
+        <dd>The bass trombone part is optional.</dd>
+        <dt id="tuba">Tuba</dt>
+        <dd>The hall has a tuba stand.</dd>
+        <dt id="timpani">Timpani</dt>
+        <dd>The timpani belong to the hall.</dd>
+        <dt id="percussion">Percussion</dt>
+        <dd>We share the percussion parts out at the first rehearsal.</dd>
+        <dt id="harp">Harp</dt>
+        <dd>Tell us before you bring a harp.</dd>
+        <dt id="piano">Piano</dt>
+        <dd>The piano part doubles the harp in some pieces.</dd>
+      </dl>
+    </main>
+  </body>
+</html>

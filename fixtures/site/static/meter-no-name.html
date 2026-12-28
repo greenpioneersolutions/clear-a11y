@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Account: a storage meter without a name</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .storage p { margin: 8px 0; }
+      .meter { box-sizing: border-box; width: 100%; max-width: 280px; height: 16px; border: 2px solid #1a1a1a; border-radius: 8px; background: #fff; overflow: hidden; }
+      .meter-fill { width: 62%; height: 100%; background: #1a5fb4; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your account</h1>
+      <p>You are on the free plan.</p>
+      <!-- Seeded barrier (WCAG 1.1.1): the storage meter is a div with role="meter" drawn with CSS.
+           The text "Storage used" above it isn't linked to it, and it has no aria-label or title, so
+           screen readers announce a meter and a number with nothing to say what is measured.
+           axe-core's aria-meter-name reports it. -->
+      <!-- WCAG: 1.1.1. Expected findings live in fixtures/expected/static/meter-no-name.json -->
+      <div class="storage">
+        <p>Storage used</p>
+        <div
+          id="storage-meter"
+          class="meter"
+          role="meter"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="62"
+          aria-valuetext="62 GB of 100 GB"
+        >
+          <div class="meter-fill"></div>
+        </div>
+        <p>62 GB of 100 GB</p>
+      </div>
+    </main>
+  </body>
+</html>

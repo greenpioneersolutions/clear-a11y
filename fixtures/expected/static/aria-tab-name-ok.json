@@ -1,0 +1,6 @@
+{
+  "page": "static/aria-tab-name-ok.html",
+  "title": "Correct pattern: tabs with names",
+  "correctPattern": true,
+  "issues": []
+}

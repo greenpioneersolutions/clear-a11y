@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: tabs with names</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      [role='tablist'] { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+      [role='tab'] { box-sizing: border-box; min-width: 44px; min-height: 44px; padding: 8px 16px; border: 1px solid #555; background: #fff; color: #1a1a1a; font: inherit; cursor: pointer; }
+      /* The selected tab has a thick bar under it, not only a colour. */
+      [role='tab'][aria-selected='true'] { border-bottom: 4px solid #1a5fb4; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Correct pattern: tabs with names</h1>
+      <!-- Correct pattern for docs/rules/static/aria-tab-name.md: the HTML below is the page's "Correct pattern"
+           code, so this page proves the example produces no finding. -->
+      <div role="tablist" aria-label="Show stores as">
+        <button
+          id="tab-list"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panel-list"
+          tabindex="0"
+        >
+          List
+        </button>
+        <button
+          id="tab-map"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-map"
+          tabindex="-1"
+        >
+          Map
+        </button>
+      </div>
+      <div id="panel-list" role="tabpanel" aria-labelledby="tab-list" tabindex="0">
+        <p>Harbour Street store, open until 20:00.</p>
+      </div>
+      <div id="panel-map" role="tabpanel" aria-labelledby="tab-map" tabindex="0" hidden>
+        <p>The Harbour Street store is next to the ferry terminal.</p>
+      </div>
+      <script>
+        const tabs = [...document.querySelectorAll('[role=tab]')];
+        const select = (tab) => {
+          for (const t of tabs) {
+            const selected = t === tab;
+            t.setAttribute('aria-selected', String(selected));
+            t.tabIndex = selected ? 0 : -1;
+            document.getElementById(t.getAttribute('aria-controls')).hidden = !selected;
+          }
+          tab.focus();
+        };
+        tabs.forEach((tab, i) => {
+          tab.addEventListener('click', () => select(tab));
+          tab.addEventListener('keydown', (event) => {
+            const last = tabs.length - 1;
+            const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: last }[event.key];
+            if (next === undefined) return;
+            event.preventDefault();
+            select(tabs[(next + tabs.length) % tabs.length]);
+          });
+        });
+      </script>
+    </main>
+  </body>
+</html>

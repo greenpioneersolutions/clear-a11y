@@ -17,7 +17,7 @@
   <body>
     <main>
       <h1>Create your account</h1>
-      <!-- Correct pattern: every field that asks for the user's own data has its autofill token, including split date of birth and expiry fields, the password and the card fields. -->
+      <!-- Correct pattern: every field that asks for the user's own data has its autofill token, including split date of birth and expiry fields, the password and the card fields. County has no autofill token, so the county field has none, as in GOV.UK's address pattern. -->
       <form id="details" action="#">
         <div class="field">
           <label for="title">Title</label>
@@ -44,7 +44,7 @@
         </div>
         <div class="field">
           <label for="county">County</label>
-          <input id="county" name="county" autocomplete="address-level1" />
+          <input id="county" name="county" />
         </div>
         <fieldset>
           <legend>Date of birth</legend>

@@ -1,0 +1,6 @@
+{
+  "page": "static/aria-meter-name-ok.html",
+  "title": "Correct pattern: a meter with a name",
+  "correctPattern": true,
+  "issues": []
+}

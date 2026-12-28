@@ -47,6 +47,22 @@ describe('readPayload', () => {
     expect(read?.pageLinks).toEqual([links]);
   });
 
+  it('keeps valid control names and drops malformed ones', async () => {
+    const names = { url: 'http://a/x', names: ['shoes', 'clothing', 'sale'] };
+    const body = Buffer.from(
+      JSON.stringify({
+        ...emptyPayload(),
+        controlNames: [names, { url: 'http://a/y', names: [1] }, 'junk'],
+      }),
+    );
+    const read = await readPayload({
+      name: 'clear-a11y-scan',
+      contentType: 'application/json',
+      body,
+    });
+    expect(read?.controlNames).toEqual([names]);
+  });
+
   it('skips payloads from another version of the fixture', async () => {
     const body = Buffer.from(JSON.stringify({ ...emptyPayload(), version: 99 }));
     expect(

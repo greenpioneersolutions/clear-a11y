@@ -1,0 +1,6 @@
+{
+  "page": "static/aria-toggle-field-name-ok.html",
+  "title": "Correct pattern: a custom switch with a name",
+  "correctPattern": true,
+  "issues": []
+}

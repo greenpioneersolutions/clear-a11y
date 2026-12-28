@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Search results: a misspelled aria-expanded</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Search results</h1>
+      <p>Tents for two people, newest first.</p>
+      <!-- Seeded barrier (WCAG 4.1.2): the Filters button writes "aria-expaned" (missing an "n"),
+           which isn't an ARIA attribute, so browsers ignore it and screen readers never hear whether
+           the filters panel is open. The script keeps the misspelled attribute in step and the panel
+           opens and closes, so the spelling is the only problem.
+           axe-core's aria-valid-attr reports it. -->
+      <!-- WCAG: 4.1.2. Expected findings live in fixtures/expected/static/aria-attr-misspelled.json -->
+      <p>
+        <button type="button" id="filters-toggle" aria-expaned="false" aria-controls="filters">
+          Filters
+        </button>
+      </p>
+      <div id="filters" hidden>
+        <label><input type="checkbox" name="in-stock" /> In stock only</label>
+      </div>
+      <script>
+        const toggle = document.getElementById('filters-toggle');
+        const filters = document.getElementById('filters');
+        toggle.addEventListener('click', () => {
+          const open = toggle.getAttribute('aria-expaned') === 'true';
+          toggle.setAttribute('aria-expaned', String(!open));
+          filters.hidden = open;
+        });
+      </script>
+    </main>
+  </body>
+</html>

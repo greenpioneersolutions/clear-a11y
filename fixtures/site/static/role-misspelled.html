@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop: a navigation menu with a misspelled role</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      header { padding: 8px 16px; border-bottom: 1px solid #555; }
+      .site-nav ul { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; list-style: none; }
+      .site-nav a { display: inline-block; padding: 10px 0; color: #1a5fb4; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Seeded barrier (WCAG 4.1.2): the main menu is a <div> with role="navigaton" (missing an
+           "i"). That isn't an ARIA role, so browsers ignore it: the menu is a plain div, not a
+           navigation landmark, and people who move by landmarks never reach it.
+           axe-core's aria-roles reports it. -->
+      <!-- WCAG: 4.1.2. Expected findings live in fixtures/expected/static/role-misspelled.json -->
+      <div id="site-nav" class="site-nav" role="navigaton">
+        <ul>
+          <li><a href="?section=shoes">Shoes</a></li>
+          <li><a href="?section=tents">Tents</a></li>
+          <li><a href="?section=sale">Sale</a></li>
+        </ul>
+      </div>
+    </header>
+    <main>
+      <h1>Tents</h1>
+      <p>Two-person and family tents for every season.</p>
+    </main>
+  </body>
+</html>

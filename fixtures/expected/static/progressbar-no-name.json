@@ -1,0 +1,15 @@
+{
+  "page": "static/progressbar-no-name.html",
+  "title": "Upload: a progress bar without a name",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/progressbar-no-name#1",
+      "wcag": ["1.1.1"],
+      "selector": "#upload-progress",
+      "layer": "static",
+      "description": "The upload's progress bar is a div with role=progressbar drawn with CSS; the file name above it isn't linked to it and it has no aria-label, aria-labelledby or title, so screen readers announce a progress bar with no name.",
+      "ruleId": "static/aria-progressbar-name"
+    }
+  ]
+}

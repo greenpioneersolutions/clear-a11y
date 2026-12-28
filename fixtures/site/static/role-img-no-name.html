@@ -8,7 +8,6 @@
       body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
       main { padding: 16px; max-width: 40rem; }
       :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
-      .forecast { font-size: 1.25rem; }
       /* The sun is drawn with CSS: a filled circle. */
       .weather-icon { display: inline-block; width: 32px; height: 32px; margin-right: 8px; border-radius: 50%; background-color: #b35900; vertical-align: middle; }
     </style>
@@ -21,7 +20,7 @@
            image with no name, and only sighted users learn that tomorrow will be sunny.
            axe-core's role-img-alt reports it. -->
       <!-- WCAG: 1.1.1. Expected findings live in fixtures/expected/static/role-img-no-name.json -->
-      <p class="forecast">
+      <p>
         <span id="forecast-icon" class="weather-icon" role="img"></span>
         Tomorrow: 18°C
       </p>

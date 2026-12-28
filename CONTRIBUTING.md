@@ -55,7 +55,7 @@ Every project has `type:*`, `scope:*` and `publish:*` tags. ESLint enforces whic
 2. **Fork and branch.** Work on a branch in your fork.
 3. **Use the generators** for new engines, rules and fixtures (see below), so tags, boundaries, tests and doc stubs are right from the start.
 4. **Open a pull request** and fill in the template checklist: tests, fixtures, benchmark delta, docs. Give it a Conventional Commits title (see [Pull request titles](#pull-request-titles-and-squash-merges)), and follow [Avoiding merge conflicts](#avoiding-merge-conflicts).
-5. **CI must be green**, including the benchmark when engines, rules or fixtures change.
+5. **CI must be green**, including the benchmark when engines, rules or fixtures change. When a change can move the external benchmark (engines, `runner`, `browser`, `core` or `fixtures/external`), start the external workflow on your branch (`gh workflow run bench-external.yml --ref <branch> -f ref=<branch>`): its job summary compares the branch with main's latest results, so a reviewer can see matched issues lost and new false positives or noise before merging ([Comparing a branch with main](docs/benchmark-external.md#comparing-a-branch-with-main)).
 6. **Review.** One maintainer approval merges a change. Two approvals are needed for changes to the Finding schema, AI provider policy, or anything security-sensitive. Pull requests are squash-merged.
 
 ### Sign your commits (DCO)

@@ -14,7 +14,7 @@ import {
   PERSISTENT_LIVE_QUESTION,
 } from '../rules/hover-content-not-persistent.js';
 import type { VisualRun } from './context.js';
-import { overlaps, type Box } from './geometry.js';
+import { hoverPointCandidates, overlaps, type Box } from './geometry.js';
 import {
   coverConfirmed,
   pathSamples,
@@ -65,6 +65,23 @@ async function stillShown(page: Page, content: readonly NewContent[]): Promise<b
   if (same.some(Boolean)) return true;
   const fresh = await probe(page, () => window.__ca11yVisual.newlyVisible());
   return fresh.some((f) => content.some((c) => overlaps(f.box, c.box, 0)));
+}
+
+/**
+ * Scrolls the element into view and returns a point on it, in viewport coordinates, where the
+ * element itself (not something on top of it) is hit: the middle of its box, else the middle of
+ * its first line box (a link that wraps across lines), else other points across its box
+ * (`hoverPointCandidates`). Undefined when there is none.
+ */
+export async function hoverPointOf(page: Page, id: number): Promise<Point | undefined> {
+  const rects = await page.evaluate((i) => window.__ca11yVisual.hoverRects(i), id);
+  if (!rects) return undefined;
+  const points = hoverPointCandidates(rects.box, rects.firstLine, rects.viewport);
+  if (!points.length) return undefined;
+  return page.evaluate(({ i, points }) => window.__ca11yVisual.firstHit(i, points), {
+    i: id,
+    points,
+  });
 }
 
 declare global {
@@ -189,7 +206,7 @@ async function open(run: VisualRun, t: HoverTrigger, mode: HoverMode): Promise<O
   let point: Point | undefined;
   let focusId: number | undefined;
   if (mode === 'hover') {
-    point = await page.evaluate((id) => window.__ca11yVisual.hoverPoint(id), t.id);
+    point = await hoverPointOf(page, t.id);
     if (!point) return undefined;
   } else {
     focusId = await page.evaluate((id) => window.__ca11yVisual.keyboardTarget(id), t.id);

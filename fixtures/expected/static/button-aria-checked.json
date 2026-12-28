@@ -1,0 +1,16 @@
+{
+  "page": "static/button-aria-checked.html",
+  "title": "Prices: a toggle button with aria-checked",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/button-aria-checked#1",
+      "wcag": ["4.1.2"],
+      "selector": "#vat-toggle",
+      "layer": "static",
+      "description": "The \"Show prices with VAT\" toggle is a button with aria-checked, which buttons don't support (their on/off state is aria-pressed), so browsers drop it and screen readers announce a plain button that is never on or off.",
+      "ruleId": "static/aria-allowed-attr",
+      "kind": "state"
+    }
+  ]
+}

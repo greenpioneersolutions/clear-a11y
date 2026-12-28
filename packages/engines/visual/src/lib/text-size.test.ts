@@ -3,6 +3,7 @@ import {
   median,
   pageTextGrowth,
   scaledLineHeight,
+  weightedMedian,
   type FontMeasure,
 } from './text-size.js';
 
@@ -40,6 +41,39 @@ describe('text size helpers', () => {
 
   it('sees a page whose text is all in px as not growing', () => {
     expect(pageTextGrowth([f(1, 16), f(2, 24)], [f(1, 16), f(2, 24)])).toBe(1);
+  });
+
+  it('takes the weighted median', () => {
+    expect(weightedMedian([])).toBeUndefined();
+    expect(weightedMedian([{ value: 5, weight: 0 }])).toBeUndefined();
+    // Equal weights give the plain median.
+    const w = (...values: number[]) => values.map((value) => ({ value, weight: 1 }));
+    expect(weightedMedian(w(3, 1, 2))).toBe(2);
+    expect(weightedMedian(w(1, 2, 3, 4))).toBe(2.5);
+    // One heavy value outweighs several light ones.
+    expect(
+      weightedMedian([
+        { value: 2, weight: 10 },
+        { value: 2, weight: 10 },
+        { value: 1, weight: 300 },
+      ]),
+    ).toBe(1);
+  });
+
+  it('weights page growth by characters when they are given', () => {
+    // Two short headings in rem and one long paragraph in px.
+    const before = [f(1, 32), f(2, 24), f(3, 16)];
+    const after = [f(1, 64), f(2, 48), f(3, 16)];
+    expect(pageTextGrowth(before, after)).toBe(2);
+    const chars = new Map([
+      [1, 12],
+      [2, 20],
+      [3, 400],
+    ]);
+    expect(pageTextGrowth(before, after, chars)).toBe(1);
+    // Elements missing from the map count as one character.
+    expect(pageTextGrowth(before, after, new Map([[3, 400]]))).toBe(1);
+    expect(pageTextGrowth(before, after, new Map())).toBe(2);
   });
 
   describe('scaledLineHeight (forced font sizes, #198)', () => {
