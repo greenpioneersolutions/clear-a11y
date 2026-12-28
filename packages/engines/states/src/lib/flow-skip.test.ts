@@ -1,0 +1,97 @@
+import { MAX_SKIPPED_CONTROLS, uniqueSkipped, withoutCommitLike } from './discover.js';
+import { COMMIT_PHRASES, isCommitLikeName, isDestructiveName, nameWords } from './safety.js';
+
+describe('isCommitLikeName (flow pages, ADR 0035)', () => {
+  it.each([
+    'Place order',
+    'PLACE ORDER',
+    'place  order',
+    'Pay £20.00',
+    'Pay now',
+    'Buy',
+    'Purchase',
+    'Delete',
+    'Remove item',
+    'Close account',
+    'Cancel subscription',
+    'Transfer funds',
+    'Send payment',
+    'Confirm order',
+    'Check out',
+    'Checkout',
+    'Sign out',
+    'Remove: The Accessible Web',
+  ])('matches "%s"', (name) => {
+    expect(isCommitLikeName(name)).toBe(true);
+  });
+
+  it.each([
+    'Payment details',
+    'Removed items',
+    'Buyer protection',
+    'Ordering help',
+    'Show delivery options',
+    'Add to basket',
+    'Continue',
+    'Sign in',
+    'Your account',
+    'Place',
+    'Order',
+    'Cancel',
+    '',
+  ])('does not match "%s"', (name) => {
+    expect(isCommitLikeName(name)).toBe(false);
+  });
+
+  it('splits names into lower-case words of letters and digits', () => {
+    expect(nameWords('Pay £20.00 — now!')).toEqual(['pay', '20', '00', 'now']);
+    expect(nameWords('Überweisung senden')).toEqual(['überweisung', 'senden']);
+    expect(nameWords('   ')).toEqual([]);
+  });
+
+  it('reads long adversarial names quickly and only their first 500 characters', () => {
+    expect(isCommitLikeName(`${'a '.repeat(100_000)}pay`)).toBe(false);
+    expect(isCommitLikeName(`pay${' x'.repeat(100_000)}`)).toBe(true);
+  });
+
+  it('lists every phrase as lower-case words', () => {
+    for (const phrase of COMMIT_PHRASES) {
+      expect(phrase).toBe(phrase.toLowerCase());
+      expect(nameWords(phrase).join(' ')).toBe(phrase);
+    }
+  });
+
+  it('covers the names the explorer already treats as destructive on every page', () => {
+    for (const name of ['Delete', 'Pay', 'Place order', 'Close account', 'Transfer']) {
+      expect(isDestructiveName(name)).toBe(true);
+      expect(isCommitLikeName(name)).toBe(true);
+    }
+  });
+});
+
+describe('skipped controls', () => {
+  it('moves commit-like controls out of the candidates', () => {
+    const { kept, skipped } = withoutCommitLike([
+      { selector: '#more', name: 'Show more', reason: 'toggle' },
+      { selector: '#order', name: 'Place order', reason: 'button' },
+    ]);
+    expect(kept.map((c) => c.selector)).toEqual(['#more']);
+    expect(skipped).toEqual([{ selector: '#order', name: 'Place order' }]);
+  });
+
+  it('keeps one entry per selector, at most the cap', () => {
+    const many = Array.from({ length: MAX_SKIPPED_CONTROLS + 10 }, (_, i) => ({
+      selector: `#b${i}`,
+      name: 'Delete',
+    }));
+    expect(uniqueSkipped([...many, { selector: '#b0', name: 'Again' }])).toHaveLength(
+      MAX_SKIPPED_CONTROLS,
+    );
+    expect(
+      uniqueSkipped([
+        { selector: '#a', name: 'Pay' },
+        { selector: '#a', name: 'Pay now' },
+      ]),
+    ).toEqual([{ selector: '#a', name: 'Pay' }]);
+  });
+});

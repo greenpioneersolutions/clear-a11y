@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Book shop: check out</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; margin: 1rem; color: #1a1a1a; }
+      label, .field-text { display: block; margin-top: 1rem; }
+      input, select { box-sizing: border-box; max-width: 100%; font: inherit; padding: 6px; }
+      button { margin-top: 1rem; padding: 10px 16px; font: inherit; }
+      /* An explicit focus style, so the result does not depend on the platform's default focus ring. */
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Check out</h1>
+      <p>The Accessible Web, paperback: £12.00</p>
+      <form id="order" action="shop-basket.html" method="post">
+        <label for="delivery">Delivery</label>
+        <select id="delivery" name="delivery">
+          <option value="">Choose a delivery option</option>
+          <option value="standard">Standard</option>
+          <option value="express">Express</option>
+        </select>
+        <!-- Seeded barrier, on the last step of fixtures/flows/shop-checkout.flow.json: the text
+             "Gift message" sits next to the field but is not connected to it, so the field has no
+             accessible name (WCAG 4.1.2). -->
+        <span class="field-text">Gift message</span>
+        <input id="gift-message" name="gift" type="text" />
+        <!-- On a flow page the state explorer never presses this button (ADR 0035). -->
+        <button type="submit">Place order</button>
+      </form>
+    </main>
+  </body>
+</html>

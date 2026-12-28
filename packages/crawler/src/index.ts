@@ -11,3 +11,20 @@ export * from './sample.js';
 export * from './template.js';
 export * from './titles.js';
 export * from './link-text.js';
+export {
+  exactTextPattern,
+  flowAllowedOrigins,
+  flowPageOriginProblem,
+  FlowStepError,
+  playwrightFlowDriver,
+  replayFlow,
+  runFlowSteps,
+  stepFailureReason,
+  stepTimeout,
+  targetLocator,
+  webOrigin,
+  type FlowDriver,
+  type FlowElement,
+  type ReplayFlowOptions,
+  type ReplayFlowResult,
+} from './flow-replay.js';

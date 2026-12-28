@@ -36,7 +36,15 @@ import {
   type ScanResult,
   type Viewport,
 } from '@clear-a11y/core';
-import { browserLinkSource, browserTextSource, crawl, readPageLinks } from '@clear-a11y/crawler';
+import {
+  browserLinkSource,
+  browserTextSource,
+  crawl,
+  flowAllowedOrigins,
+  readPageLinks,
+} from '@clear-a11y/crawler';
+import { runFlows, setupFlows } from './flow-run.js';
+import { redactingLogger, redactScanResult } from './flows.js';
 import {
   dropStateDuplicates,
   finalizeFindings,
@@ -48,7 +56,11 @@ import { settleScrollRegions } from './scroll-regions.js';
 import { assertLandedOnTarget } from './egress.js';
 import { createEngines } from './engines.js';
 import { ENGINE_NAME as AT_ENGINE } from '@clear-a11y/engine-at';
-import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
+import {
+  ENGINE_NAME as STATES_ENGINE,
+  surveyFlowControls,
+  type SkippedControl,
+} from '@clear-a11y/engine-states';
 import {
   createStateExplorer,
   noStates,
@@ -177,11 +189,32 @@ export interface PageScanResult {
   consistencyViews?: PageConsistencyView[];
 }
 
+/** What `scanFlowStep` adds to a page scan: what didn't run and what exploring leaves alone. */
+export interface FlowStepScanResult extends PageScanResult {
+  /** Engines that need a fresh load of the page and so didn't run (listed in `incompletePages`). */
+  enginesNotRun: string[];
+  /** Controls the state explorer never activates on this page (commit-like or destructive names). */
+  skippedControls: SkippedControl[];
+}
+
 export interface Scanner {
   config: ClearA11yConfig;
   session: BrowserSession;
   engines: Engine[];
   scanUrl(url: string): Promise<PageScanResult>;
+  /**
+   * Scans a page a recorded flow reached, in place, as the page state `state` (`<flow id>/<label>`,
+   * ADR 0035). Only engines that read the page run, on the live page, so the flow can go on from
+   * it. Engines that need a fresh load of the page (every engine that changes it, state discovery
+   * and the steps that join engines) can't get one from a flow step's URL yet: each is recorded in
+   * `incompletePages` (`incomplete`) and listed in `enginesNotRun`, so the report shows the gap
+   * instead of counting it as checked. `artifacts` overrides the screenshot sink (flows that typed
+   * a value store none).
+   */
+  scanFlowStep(
+    page: Page,
+    input: { state: string; viewport: Viewport; artifacts?: ArtifactSink },
+  ): Promise<FlowStepScanResult>;
   close(): Promise<void>;
 }
 
@@ -405,10 +438,87 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     await base.close();
   }
 
+  async function scanFlowStep(
+    page: Page,
+    input: { state: string; viewport: Viewport; artifacts?: ArtifactSink },
+  ): Promise<FlowStepScanResult> {
+    const { state, viewport } = input;
+    const url = page.url();
+    const out: PageScanResult = { findings: [], pages: [], errors: [], passes: [] };
+    out.pages.push({
+      url,
+      viewport: viewport.name,
+      states: [state],
+      title: await page.title().catch(() => ''),
+    });
+    let observations: Observation[] = [];
+    const ctxFor = (
+      recordPass?: PageContext['recordPass'],
+      reportIncomplete?: PageContext['reportIncomplete'],
+    ) =>
+      createPageContext({
+        page,
+        url,
+        viewport,
+        config,
+        state,
+        stateMeta: { kind: 'flow' },
+        artifacts: input.artifacts ?? artifacts,
+        log,
+        flowStep: true,
+        ...(recordPass ? { recordPass } : {}),
+        ...(reportIncomplete ? { reportIncomplete } : {}),
+        recordObservation: (o) => {
+          if (observations.length < MAX_OBSERVATIONS) observations.push(o);
+        },
+        observations: () => observations,
+      });
+    observations = [];
+    for (const engine of readOnly.filter((e) => !e.readsObservations)) {
+      await runEngine(engine, ctxFor, out, { config, log });
+    }
+    for (const engine of readOnly.filter((e) => e.readsObservations)) {
+      await runEngine(engine, ctxFor, out, { config, log });
+    }
+    // No fresh load of a flow step yet (replaying it is a later part of #119): record the gap.
+    const enginesNotRun = [
+      ...new Set([
+        ...mutating.map((e) => e.name),
+        ...(discover !== noStates ? [STATES_ENGINE] : []),
+      ]),
+    ];
+    for (const engine of enginesNotRun) {
+      (out.incompletePages ??= []).push({
+        url,
+        state,
+        viewport: viewport.name,
+        engine,
+        reason: 'incomplete',
+      });
+    }
+    // What exploring will always leave alone here, read without touching the page.
+    const skippedControls =
+      discover !== noStates
+        ? await surveyFlowControls(ctxFor()).catch((): SkippedControl[] => [])
+        : [];
+    const { findings, resolved } = resolveWithPasses(
+      dropStateDuplicates(out.findings),
+      out.passes ?? [],
+    );
+    return {
+      ...out,
+      resolved,
+      findings: finalizeFindings(findings),
+      enginesNotRun,
+      skippedControls,
+    };
+  }
+
   return {
     config,
     session,
     engines,
+    scanFlowStep,
     async scanUrl(url) {
       const out: PageScanResult = { findings: [], pages: [], errors: [], passes: [] };
       for (const viewport of config.viewports) await scanViewport(url, viewport, out);
@@ -461,6 +571,13 @@ export interface ScanProgress {
 
 export interface ScanOptions extends ScannerOptions {
   targets: readonly string[];
+  /**
+   * Recorded flows given inline (flow objects or JSON text), replayed with the files named in
+   * `config.flows.files` (ADR 0035). Flows run only when named here or there.
+   */
+  flows?: readonly unknown[];
+  /** Where `${env:CLEAR_A11Y_FLOW_...}` placeholders are read from. Default: `process.env`. */
+  flowEnv?: Readonly<Record<string, string | undefined>>;
   /** Called before each page and once at the end. Errors thrown here are ignored. */
   onProgress?: (progress: ScanProgress) => void;
   /** Stops the scan between pages (the page in progress finishes); `scan` then rejects. */
@@ -617,20 +734,56 @@ export async function plannedUrls(scanner: Scanner, targets: readonly string[]):
     : [...targets];
 }
 
-/** Scans the targets (and, when `config.crawl.enabled`, same-origin pages linked from them). */
+/**
+ * Scans the targets (and, when `config.crawl.enabled`, same-origin pages linked from them), then
+ * replays the recorded flows named in `config.flows.files` or `options.flows` (ADR 0035). Every
+ * placeholder is resolved before the scan starts, and every value resolved is replaced with
+ * `[redacted]` in the logs and in the result (ADR 0036, section 4).
+ */
 export async function scan(options: ScanOptions): Promise<ScanResult> {
   const startedAt = new Date().toISOString();
-  const scanner = await createScanner(options);
+  const config = resolveConfig(options.config);
+  const named = config.flows.files.length > 0 || (options.flows?.length ?? 0) > 0;
+  const flows = named
+    ? await setupFlows({
+        config,
+        ...(options.flows ? { inline: options.flows } : {}),
+        env: options.flowEnv ?? process.env,
+      })
+    : undefined;
+  const log = flows
+    ? redactingLogger(options.log ?? silentLogger, flows.redaction)
+    : (options.log ?? silentLogger);
+  for (const warning of flows?.warnings ?? []) log.warn(`flows: ${warning}`);
+  const scanner = await createScanner({ ...options, log });
   const targets = [...options.targets, ...scanner.config.targets];
   try {
     const urls = await plannedUrls(scanner, targets);
-    return await scanUrls(scanner, urls, {
-      targets,
-      startedAt,
+    const collected = await collectScan(scanner, urls, {
+      log,
       ...(options.onProgress ? { onProgress: options.onProgress } : {}),
       ...(options.signal ? { signal: options.signal } : {}),
-      ...(options.log ? { log: options.log } : {}),
     });
+    if (!flows) return toScanResult(collected, { startedAt, targets });
+    // Flows run after the listed URLs and any crawl, and don't start a crawl (ADR 0035, section 5).
+    const ran = await runFlows(scanner, flows, {
+      allowedOrigins: flowAllowedOrigins(targets, config.flows.allowOrigins),
+      log,
+      ...(options.signal ? { signal: options.signal } : {}),
+    });
+    const merged: CollectedScan = {
+      ...collected,
+      findings: finalizeFindings([...collected.findings, ...ran.collected.findings]),
+      pages: [...collected.pages, ...ran.collected.pages],
+      errors: [...collected.errors, ...ran.collected.errors],
+      resolved: [...collected.resolved, ...ran.collected.resolved],
+      ...incompletePagesField([
+        ...(collected.incompletePages ?? []),
+        ...(ran.collected.incompletePages ?? []),
+      ]),
+    };
+    const result = toScanResult(merged, { startedAt, targets });
+    return redactScanResult({ ...result, flows: ran.runs }, flows.redaction);
   } finally {
     await scanner.close();
   }

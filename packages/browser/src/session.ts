@@ -53,8 +53,11 @@ export interface OpenedPage {
 
 export interface BrowserSession {
   browser: Browser;
-  /** Opens a fresh, isolated page at the given viewport (new context: no shared cookies or focus). */
-  newPage(viewport: Viewport): Promise<OpenedPage>;
+  /**
+   * Opens a fresh, isolated page at the given viewport (new context: no shared cookies or focus).
+   * `signedOut` starts it without the session's storage state (a flow's `startSignedOut`).
+   */
+  newPage(viewport: Viewport, options?: { signedOut?: boolean }): Promise<OpenedPage>;
   /** Present when launched with `egress`: the guard's refused requests. */
   egress?: Pick<EgressGuard, 'blocked'>;
   close(): Promise<void>;
@@ -83,10 +86,12 @@ export async function launchBrowser(options: LaunchOptions = {}): Promise<Browse
   return {
     browser,
     ...(guard ? { egress: guard } : {}),
-    async newPage(viewport) {
+    async newPage(viewport, pageOptions) {
       const context = await browser.newContext({
         viewport: { width: viewport.width, height: viewport.height },
-        ...(options.storageState ? { storageState: options.storageState } : {}),
+        ...(options.storageState && !pageOptions?.signedOut
+          ? { storageState: options.storageState }
+          : {}),
         reducedMotion: 'reduce',
         // Engines inject helpers and axe-core; sites with a strict CSP would otherwise block them.
         bypassCSP: true,
@@ -150,6 +155,8 @@ export function createPageContext(input: {
   observations?: () => readonly Observation[];
   /** Defaults to the response recorded for `page` when it was loaded (`documentResponseOf`). */
   documentResponse?: DocumentResponse;
+  /** The page was reached by replaying a recorded flow (`PageContext.flowStep`). */
+  flowStep?: boolean;
 }): PageContext {
   const documentResponse = input.documentResponse ?? documentResponseOf(input.page);
   return {
@@ -166,6 +173,7 @@ export function createPageContext(input: {
     ...(input.reportIncomplete ? { reportIncomplete: input.reportIncomplete } : {}),
     ...(input.recordObservation ? { recordObservation: input.recordObservation } : {}),
     ...(input.observations ? { observations: input.observations } : {}),
+    ...(input.flowStep ? { flowStep: true } : {}),
   };
 }
 

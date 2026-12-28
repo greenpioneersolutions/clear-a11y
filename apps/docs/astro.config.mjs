@@ -48,6 +48,7 @@ export default defineConfig({
           label: 'Guides',
           items: [
             'guides/repo-scanning',
+            'guides/flows',
             'guides/github-action',
             'guides/playwright',
             'guides/extension',

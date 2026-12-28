@@ -13,6 +13,7 @@ expected-native/<screen>.json  What a human auditor would log on each app screen
 repos/                         Sample repositories for repo scanning
 scripts/build-pdfs.mjs         Builds the fixture PDFs (no dependencies, our own font)
 personas.json                  Persona tasks the benchmark runs on site/persona/* (see docs/personas.md)
+flows/<name>.flow.json         Recorded flows over fixture pages (see docs/flows.md), replayed by the runner's flow test
 playwright-example/            A Playwright project using @clear-a11y/playwright (own Nx project, not benchmarked)
 external/<source>/             Test pages written by others, vendored with their licenses (ADR 0024)
 expected/external/<source>.json  Expected findings built from each outside source's own issue list
@@ -66,6 +67,15 @@ The coverage table (SC, fixture, which engine and rule catches it, or which laye
 ## Retest area (`site/retest/`)
 
 `before.html` and `after.html` are the same wishlist page before and after the fixes; `ok.html` is the correct pattern. The retest integration tests serve `before.html`, scan it, swap in `after.html` at the same URL and retest, which covers every retest status (see [docs/retest.md](../docs/retest.md)). Both pages are also benchmark pages: `after.html` expects the remaining issues, including `#notify` (a `role="button"` that Enter and Space don't activate), which no engine catches yet; retest's fix checks do.
+
+## Recorded flow area (`site/flow/`, `flows/`)
+
+`flows/shop-checkout.flow.json` is a recorded flow ([docs/flows.md](../docs/flows.md)) over the book shop pages in `site/flow/`: sign in (`shop-sign-in.html`, correct pattern), the basket (`shop-basket.html`, correct pattern) and checkout (`shop-checkout.html`, one seeded barrier and a "Place order" button the state explorer must never press). Its values are `${env:CLEAR_A11Y_FLOW_SHOP_USER}` and `${env:CLEAR_A11Y_FLOW_SHOP_PASSWORD}`: any non-empty made-up values sign in, and the page never shows them. The runner's `flow.integration.test.ts` sets them and points the flow's `start` at its own fixture server. The pages are benchmark pages on their own too. To try it by hand with `pnpm nx run fixtures:serve`:
+
+```sh
+CLEAR_A11Y_FLOW_SHOP_USER=reader@example.test CLEAR_A11Y_FLOW_SHOP_PASSWORD=made-up \
+  node apps/cli/dist/main.js scan http://127.0.0.1:4173/flow/ok.html --flow fixtures/flows/shop-checkout.flow.json
+```
 
 ## Sample repos (`repos/`)
 

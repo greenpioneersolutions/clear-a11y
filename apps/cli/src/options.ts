@@ -85,6 +85,8 @@ export interface ScanFlags {
   sourceRoot?: string;
   /** `--record`: folder where captures are saved (not part of the config). */
   record?: string;
+  /** `--flow`: recorded flow files to replay (added to `flows.files`). */
+  flow?: string[];
 }
 
 /** Flags of `clear-a11y retest` (a subset of scan's, plus the review export and repo path). */
@@ -269,6 +271,9 @@ export async function buildConfig(
     ...(Object.keys(native).length ? { native: { ...file.native, ...native } } : {}),
     ...(Object.keys(aiPatch).length
       ? { ai: { ...scopeAiSection(file.ai, flags.ai), ...aiPatch } }
+      : {}),
+    ...(flags.flow?.length
+      ? { flows: { ...file.flows, files: [...(file.flows?.files ?? []), ...flags.flow] } }
       : {}),
   };
 }

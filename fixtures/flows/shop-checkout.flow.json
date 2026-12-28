@@ -1,0 +1,27 @@
+{
+  "format": "clear-a11y-flow",
+  "version": 1,
+  "id": "shop",
+  "name": "Sign in, look at the basket and check out",
+  "start": "http://127.0.0.1:4173/flow/shop-sign-in.html",
+  "steps": [
+    { "do": "scan", "state": "sign-in" },
+    {
+      "do": "type",
+      "target": { "label": "Email" },
+      "value": "${env:CLEAR_A11Y_FLOW_SHOP_USER}"
+    },
+    {
+      "do": "type",
+      "target": { "label": "Password" },
+      "value": "${env:CLEAR_A11Y_FLOW_SHOP_PASSWORD}"
+    },
+    { "do": "click", "target": { "role": "button", "name": "Sign in" } },
+    { "do": "waitFor", "text": "Your basket" },
+    { "do": "scan", "state": "basket" },
+    { "do": "click", "target": { "role": "link", "name": "Check out" } },
+    { "do": "waitFor", "url": "shop-checkout" },
+    { "do": "select", "target": { "label": "Delivery" }, "option": "Standard" },
+    { "do": "scan", "state": "checkout" }
+  ]
+}

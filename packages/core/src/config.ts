@@ -405,7 +405,7 @@ export const ConfigSchema = z.object({
         .array(z.string().min(1))
         .default([])
         .describe(
-          'Recorded flow files (`*.flow.json`) to replay, scanning the page at each `scan` step. Only flows you list run; nothing searches a folder for them. Not run yet: replaying flows is still being built.',
+          'Recorded flow files (`*.flow.json`) to replay, scanning the page at each `scan` step. Only flows you list run; nothing searches a folder for them. Same as `--flow`. Paths are relative to the folder the scan runs in.',
         ),
       allowOrigins: z
         .array(

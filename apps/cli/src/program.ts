@@ -34,6 +34,7 @@ import {
   crawlCapped,
   engineKeys,
   enginesNarrowedByConfig,
+  formatFlowSummary,
   isAppScanResult,
   optInFromConfig,
   parseReviewExport,
@@ -330,8 +331,14 @@ export function createProgram(io: Io = processIo): Command {
       '--record <dir>',
       'app scans: also save every screen capture (page source, screenshots) to this folder, for offline scans and the benchmark',
     )
+    .option(
+      '--flow <file...>',
+      'URL scans: replay this recorded flow (*.flow.json) after the targets and scan the page at each of its scan steps (repeatable; adds to flows.files). Values come from ${env:CLEAR_A11Y_FLOW_...} variables or the secrets file, never from the flow file',
+    )
     .action(async (targets: string[], flags: ScanFlags) => {
       const target = await classifyTargets(targets);
+      if (flags.flow?.length && target.kind !== 'site')
+        throw new InvalidArgumentError('--flow works with URL targets only.');
       const input = await buildConfig(flags, target.kind === 'app' ? target.appId : undefined);
       const config = resolveConfig(input);
       const outDir = isAbsolute(config.output.dir) ? config.output.dir : resolve(config.output.dir);
@@ -398,6 +405,7 @@ export function createProgram(io: Io = processIo): Command {
           log,
         });
       }
+      notes.push(...formatFlowSummary(result.flows ?? []));
       // A crawl that stopped at its page limit left linked pages unchecked.
       const pagesCapped = !prior && target.kind !== 'repo' && crawlCapped(result, config.crawl);
       const kind = target.kind === 'site' ? 'url' : target.kind;

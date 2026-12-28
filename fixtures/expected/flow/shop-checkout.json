@@ -1,0 +1,16 @@
+{
+  "page": "flow/shop-checkout.html",
+  "title": "Book shop flow, step 3: checkout with an unlabelled gift message field",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "flow/shop-checkout#1",
+      "kind": "name",
+      "wcag": ["4.1.2"],
+      "selector": "#gift-message",
+      "layer": "static",
+      "description": "The gift message field has no label: the text next to it is not connected, so screen readers announce only 'edit text'. The flow scans this step as shop/checkout.",
+      "ruleId": "static/label"
+    }
+  ]
+}
