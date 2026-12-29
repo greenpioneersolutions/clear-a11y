@@ -377,12 +377,19 @@ describe('runFlowSteps', () => {
     const go = JSON.stringify({ css: '#go' });
     const { driver, log } = fakeDriver({ unreadable: [go] });
     const seen: number[] = [];
-    const result = await runFlowSteps(driver, flowOf([{ do: 'click', target: { css: '#go' } }]), {
-      values: new Map(),
-      allowedOrigins: allowed,
-      onScan: async () => undefined,
-      onControl: (i) => seen.push(i),
-    });
+    const result = await runFlowSteps(
+      driver,
+      flowOf([
+        { do: 'click', target: { css: '#go' } },
+        { do: 'scan', state: 'after' },
+      ]),
+      {
+        values: new Map(),
+        allowedOrigins: allowed,
+        onScan: async () => undefined,
+        onControl: (i) => seen.push(i),
+      },
+    );
     expect(result).toEqual({ ok: true });
     expect(seen).toEqual([]);
     expect(log).toContain(`click ${go}`);

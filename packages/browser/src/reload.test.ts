@@ -26,7 +26,16 @@ describe('reloadPageView', () => {
     const { page, loaded } = fakePage('http://localhost/a');
     const ctx: ReloadCtx = { page, url: 'http://localhost/a', config };
     expect(await reloadPageView(ctx)).toBe(page);
-    expect(loaded).toEqual(['http://localhost/a']);
+    // gotoAndSettle steps through about:blank first when the page is already at that document,
+    // so the load is a real one, not a same-document no-op.
+    expect(loaded).toEqual(['about:blank', 'http://localhost/a']);
+  });
+
+  it('loads another address directly', async () => {
+    const { page, loaded } = fakePage('http://localhost/a');
+    const ctx: ReloadCtx = { page, url: 'http://localhost/a', config };
+    expect(await reloadPageView(ctx, 'http://localhost/b')).toBe(page);
+    expect(loaded).toEqual(['http://localhost/b']);
   });
 
   it('asks ctx.restore on a flow step and never loads the address', async () => {
