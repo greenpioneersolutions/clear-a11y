@@ -139,6 +139,9 @@ const OK_PAGES = [
   'visual/hover-content-popover-ok.html',
   'visual/hover-content-flyout-nav-ok.html',
   'visual/hover-content-exempt-ok.html',
+  // #211 lead 1: tooltips inside web components (`:host(:hover)` rules in an adopted style sheet,
+  // and a script tooltip in an open shadow root) that close on Escape and can be hovered.
+  'visual/hover-content-shadow-tooltip-ok.html',
   // Found by scanning the docs site (S15): inline links wrapping across lines were compared by
   // their bounding boxes, and a hover-revealed heading anchor "covered" only the heading's padding.
   'visual/wrapped-links-ok.html',
@@ -1551,6 +1554,30 @@ describe('engine-visual (integration)', () => {
         selector: '#shipping-info',
       });
       expect(f.tier).toBe('likely');
+    });
+
+    // #211 lead 1: web-component tooltips, found and measured inside open shadow roots.
+    it('finds tooltips inside web components and names them with host >>> path selectors', async () => {
+      const findings = await scan('visual/hover-content-shadow-tooltip.html');
+      const covering = expectFinding(findings, {
+        ruleId: 'visual/hover-content-not-dismissible',
+        selector: '#plan-help >>> #plan-trigger',
+      });
+      expect(covering.tier).toBe('violation');
+      expect(covering.evidence.data).toMatchObject({
+        source: 'describedby',
+        content: '#plan-help >>> #plan-tip',
+      });
+      expect(covering.evidence.data?.['modes']).toEqual(['hover', 'focus']);
+      const gap = expectFinding(findings, {
+        ruleId: 'visual/hover-content-not-hoverable',
+        selector: '#fee-info >>> #fee-trigger',
+      });
+      expect(gap.tier).toBe('likely');
+      expect(gap.evidence.data).toMatchObject({ gapPx: 8, pathInsideBoxes: false });
+      expectNoFinding(findings, { ruleId: 'visual/hover-content-not-persistent' });
+      // The host repeats its button's tooltip: the same component, tested once.
+      expect(findings.filter((f) => f.target.selector === '#plan-help')).toEqual([]);
     });
 
     // #211 item 5: a CSS fly-out menu.

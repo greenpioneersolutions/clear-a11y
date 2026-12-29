@@ -5,7 +5,7 @@ import type { Page } from '@clear-a11y/browser';
  * shadow root (web components), without entering frames. Installed in the page as
  * `window.__ca11yShadowWalk` by `ensureProbe(page)`, so any in-page check can find controls and
  * triggers that `document.querySelectorAll` never returns: visual/target-size uses it for
- * buttons inside web components (#207), and web-component tooltips can use it next (#211).
+ * buttons inside web components (#207), and the hover content checks use it for web-component tooltips (#211, `shadow-hover.ts`).
  *
  * `window.__ca11yComposed` (composed.ts) walks frames too and answers geometry questions across
  * them; use this walk when the caller compares boxes in the top viewport, where a frame's

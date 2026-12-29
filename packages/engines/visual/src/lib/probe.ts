@@ -470,9 +470,16 @@ export interface VisualProbe {
   /**
    * Hover and focus triggers, at most `max`: the shared ones (`findHoverTriggers`, resolved from
    * their selectors) and engine-visual's own sources, in priority order, each element once. Only
-   * elements that are drawn and not inert or behind an open modal count.
+   * elements that are drawn and not inert or behind an open modal count. Open shadow roots are
+   * searched too (`aria-describedby` and `role="tooltip"` resolved in their own root), and
+   * selectors use `deepSelector` (`host >>> path`); elements in closed shadow roots are left out.
    */
   hoverCandidates(shared: SharedHoverTrigger[], max: number): HoverTrigger[];
+  /**
+   * How many marked hover or focus listener targets (`markHoverListeners`) are in a closed shadow
+   * root: likely triggers whose content can't be read, so they are left untested.
+   */
+  hoverClosedCount(): number;
   /**
    * Scrolls the element into view and returns, in viewport coordinates, its bounding box, its
    * first line box with a size (`getClientRects`: a link that wraps across lines has one box per
@@ -3089,11 +3096,26 @@ export function installVisualProbe(): void {
   };
   const classKey = (el: Element | null | undefined): string =>
     el ? `${el.localName}.${Array.from(el.classList).sort().join('.')}` : '';
+  /** The document or open shadow root the element is in: where its ID references resolve. */
+  const rootOf = (el: Element): Document | ShadowRoot => el.getRootNode() as Document | ShadowRoot;
+  const byIdIn = (el: Element, id: string): Element | null => {
+    const root = rootOf(el);
+    return typeof root.getElementById === 'function' ? root.getElementById(id) : null;
+  };
+  /** In a closed shadow root (or one inside it): page scripts can't read it, so it isn't tested. */
+  const inClosedRoot = (el: Element): boolean => {
+    let root: Node = el.getRootNode();
+    while (root instanceof ShadowRoot) {
+      if (root.host.shadowRoot !== root) return true;
+      root = root.host.getRootNode();
+    }
+    return false;
+  };
   /** What kind of content the trigger points at, for its component signature. */
   const contentKind = (el: Element, source: HoverTriggerSource): string => {
     if (source === 'describedby' || source === 'role-tooltip') {
       const ref = (el.getAttribute('aria-describedby') ?? '').split(/\s+/).find(Boolean);
-      const d = ref ? document.getElementById(ref) : null;
+      const d = ref ? byIdIn(el, ref) : null;
       return d ? `${classKey(d)}[${d.getAttribute('role') ?? ''}]` : '';
     }
     if (source === 'data-attr') {
@@ -3105,7 +3127,12 @@ export function installVisualProbe(): void {
     return '';
   };
   const usable = (el: Element | null): el is Element =>
-    !!el && el !== document.body && el.isConnected && H.isVisible(el) && isRendered(el);
+    !!el &&
+    el !== document.body &&
+    el.isConnected &&
+    !inClosedRoot(el) &&
+    H.isVisible(el) &&
+    isRendered(el);
   const hoverCandidates = (shared: SharedHoverTrigger[], max: number): HoverTrigger[] => {
     renderCache.clear();
     const found: { el: Element; source: HoverTriggerSource; order: number }[] = [];
@@ -3124,19 +3151,34 @@ export function installVisualProbe(): void {
         return [];
       }
     };
+    // `aria-describedby` inside open shadow roots (web components, #211 lead 1), resolved in the
+    // element's own root as the browser does. The shared discovery covers the document.
+    for (const el of S.elements(document, '[aria-describedby]')) {
+      if (!S.inShadow(el)) continue;
+      const refs = (el.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
+      if (
+        refs.some((r) => {
+          const d = byIdIn(el, r);
+          return !!d && !H.isVisible(d);
+        })
+      )
+        add(el, 'describedby');
+    }
     // A hidden tooltip that no aria-describedby points at: the element that names it, else the
-    // element just before it, else its parent.
-    for (const tip of all('[role="tooltip"]')) {
+    // element just before it, else its parent (the host, at the top of a shadow root). Open
+    // shadow roots too, with IDs resolved in the tooltip's own root.
+    for (const tip of S.elements(document, '[role="tooltip"]')) {
       if (H.isVisible(tip)) continue;
       const id = tip.id;
-      if (id && document.querySelector(`[aria-describedby~="${CSS.escape(id)}"]`)) continue;
+      const root = rootOf(tip);
+      if (id && root.querySelector(`[aria-describedby~="${CSS.escape(id)}"]`)) continue;
       const named = id
-        ? document.querySelector(
+        ? root.querySelector(
             `[aria-labelledby~="${CSS.escape(id)}"], [aria-controls~="${CSS.escape(id)}"], [aria-details="${CSS.escape(id)}"]`,
           )
         : null;
       const prev = tip.previousElementSibling;
-      add(named ?? (usable(prev) ? prev : tip.parentElement), 'role-tooltip');
+      add(named ?? (usable(prev) ? prev : S.parent(tip)), 'role-tooltip');
     }
     for (const el of all('[interestfor]')) add(el, 'popover');
     for (const el of all('[popovertarget]')) {
@@ -3149,12 +3191,39 @@ export function installVisualProbe(): void {
       if (el.closest(menus)) add(el, 'haspopup');
     }
     found.sort((a, b) => SOURCE_RANK[a.source] - SOURCE_RANK[b.source] || a.order - b.order);
-    return found.slice(0, max).map(({ el, source }) => ({
-      id: idOf(el),
-      selector: H.selector(el),
-      source,
-      signature: `${source}|${classKey(el)}|${contentKind(el, source)}`,
-    }));
+    return found.slice(0, max).map(({ el, source }) => {
+      // Inside a web component, its tag is part of the component: two components' inner
+      // buttons with the same classes are not copies of each other.
+      const root = rootOf(el);
+      const scope = root instanceof ShadowRoot ? `${root.host.localName}>` : '';
+      return {
+        id: idOf(el),
+        // `host >>> path` inside a shadow root; the plain selector in the top document.
+        selector: H.deepSelector(el),
+        source,
+        signature: `${source}|${scope}${classKey(el)}|${contentKind(el, source)}`,
+      };
+    });
+  };
+  /**
+   * How many elements with their own hover or focus listener sit in a closed shadow root: they
+   * are likely triggers whose content page scripts can't read, so they aren't tested.
+   */
+  const hoverClosedCount = (): number =>
+    Array.from(window.__ca11yHoverListened ?? []).filter((el) => el.isConnected && inClosedRoot(el))
+      .length;
+  /**
+   * The element hit at a viewport point, inside open shadow roots too: `elementFromPoint` on the
+   * document stops at the host, so each open root is asked in turn.
+   */
+  const deepHit = (x: number, y: number): Element | null => {
+    let hit = document.elementFromPoint(x, y);
+    for (let depth = 0; hit?.shadowRoot && depth < 32; depth++) {
+      const inner = hit.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === hit) break;
+      hit = inner;
+    }
+    return hit;
   };
 
   const hoverRects = (
@@ -3180,8 +3249,8 @@ export function installVisualProbe(): void {
     const el = byId.get(id);
     if (!el || !el.isConnected) return undefined;
     for (const p of points) {
-      const hit = document.elementFromPoint(p.x, p.y);
-      if (hit && (hit === el || el.contains(hit))) return { x: p.x, y: p.y };
+      const hit = deepHit(p.x, p.y);
+      if (hit && C.contains(el, hit)) return { x: p.x, y: p.y };
     }
     return undefined;
   };
@@ -3202,24 +3271,29 @@ export function installVisualProbe(): void {
     c.matches(TABBABLE) &&
     (c as HTMLElement).tabIndex >= 0 &&
     !(c as HTMLButtonElement).disabled &&
-    !c.closest('[inert]') &&
+    !C.closest(c, '[inert]') &&
     H.isVisible(c);
+  // Composed (S.*, C.*) so a trigger in a web component, or a host whose button is in its open
+  // shadow root, gets the control a keyboard user would focus.
   const keyboardTarget = (id: number): number | undefined => {
     const el = byId.get(id);
     if (!el) return undefined;
     if (tabbable(el)) return id;
-    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    for (let p = S.parent(el); p && p !== document.body; p = S.parent(p)) {
       if (tabbable(p)) return idOf(p);
     }
     const control = (el.closest('label') as HTMLLabelElement | null)?.control ?? null;
     if (control && tabbable(control)) return idOf(control);
-    const inside = Array.from(el.querySelectorAll(TABBABLE)).find((c) => tabbable(c));
+    const inside = [
+      ...(el.shadowRoot ? S.elements(el.shadowRoot, TABBABLE) : []),
+      ...S.elements(el, TABBABLE),
+    ].find((c) => tabbable(c));
     return inside ? idOf(inside) : undefined;
   };
   const hasFocus = (id: number): boolean => {
     const el = byId.get(id);
     const active = H.deepActive();
-    return !!el && !!active && (el === active || el.contains(active));
+    return !!el && !!active && C.contains(el, active);
   };
   const pathMisses = (
     points: { x: number; y: number }[],
@@ -3231,9 +3305,10 @@ export function installVisualProbe(): void {
     let misses = 0;
     for (const p of points) {
       const inView = p.x >= 0 && p.y >= 0 && p.x < window.innerWidth && p.y < window.innerHeight;
-      const hit = inView ? document.elementFromPoint(p.x, p.y) : null;
+      const hit = inView ? deepHit(p.x, p.y) : null;
       const on =
-        !!hit && ((!!trigger && trigger.contains(hit)) || contents.some((c) => c.contains(hit)));
+        !!hit &&
+        ((!!trigger && C.contains(trigger, hit)) || contents.some((c) => C.contains(c, hit)));
       if (!on) misses++;
     }
     return misses;
@@ -3242,16 +3317,17 @@ export function installVisualProbe(): void {
   const wrapsOther = (list: number[]): boolean[] =>
     list.map((id) => {
       const el = byId.get(id);
-      return (
-        !!el && list.some((o) => o !== id && !!byId.get(o) && el.contains(byId.get(o) ?? null))
-      );
+      return list.some((o) => {
+        const other = byId.get(o);
+        return !!el && o !== id && !!other && C.contains(el, other);
+      });
     });
   const nestedWith = (id: number, others: number[]): boolean => {
     const el = byId.get(id);
     if (!el) return false;
     return others.some((o) => {
       const other = byId.get(o);
-      return !!other && other !== el && (el.contains(other) || other.contains(el));
+      return !!other && other !== el && (C.contains(el, other) || C.contains(other, el));
     });
   };
 
@@ -3737,13 +3813,19 @@ export function installVisualProbe(): void {
     const c = (el as Element & { checkVisibility?: (o: object) => boolean }).checkVisibility;
     return c ? c.call(el, { opacityProperty: true, visibilityProperty: true }) : true;
   };
+  // The top document and its open shadow roots (S.*), so a tooltip drawn inside a web component
+  // is seen too (#211 lead 1). Closed shadow roots can't be read.
+  const visibleScope = (): Element[] => S.elements(document);
   const snapshotVisible = () => {
-    visible = new Set(all().filter(shown));
+    visible = new Set(visibleScope().filter(shown));
   };
   const newlyVisible = (): NewContent[] => {
-    const fresh = all().filter((el) => !visible.has(el) && shown(el));
+    const fresh = visibleScope().filter((el) => !visible.has(el) && shown(el));
     const freshSet = new Set(fresh);
-    const roots = fresh.filter((el) => !el.parentElement || !freshSet.has(el.parentElement));
+    const roots = fresh.filter((el) => {
+      const parent = S.parent(el);
+      return !parent || !freshSet.has(parent);
+    });
     return roots
       .filter((el) => hasVisibleText(el) || el.querySelector('img, svg'))
       .map((el) => {
@@ -3756,14 +3838,15 @@ export function installVisualProbe(): void {
             const y = r.y + r.height * fy;
             if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
             // Only what is painted below the content counts: elements above it at this point
-            // (an open menu or a sticky bar) cover the content, not the other way round.
-            const stack = document.elementsFromPoint(x, y);
+            // (an open menu or a sticky bar) cover the content, not the other way round. Asked of
+            // the content's own root, so content in a shadow root isn't seen as its host.
+            const stack = rootOf(el).elementsFromPoint(x, y);
             // (Content with pointer-events: none is not in the stack at all; then everything there
             // is treated as underneath, as before.)
-            const at = stack.findIndex((n) => el.contains(n));
-            const under = stack.slice(Math.max(at, 0)).find((n) => !el.contains(n));
+            const at = stack.findIndex((n) => C.contains(el, n));
+            const under = stack.slice(Math.max(at, 0)).find((n) => !C.contains(el, n));
             if (!under || under === document.body || under === document.documentElement) continue;
-            if (under.contains(el)) continue;
+            if (C.contains(under, el)) continue;
             // Text only counts where the content overlaps its glyph line boxes: an element's
             // padding (e.g. space a heading reserves for a hover-revealed anchor icon) hides nothing.
             if (ownTextUnder(under, r) || under.matches(`${INTERACTIVE}, img`)) obscures = true;
@@ -3771,11 +3854,12 @@ export function installVisualProbe(): void {
         }
         return {
           id: idOf(el),
-          selector: H.selector(el),
+          selector: H.deepSelector(el),
           box: pageBox(r),
           obscures,
-          isError: !!el.closest('[role="alert"], [aria-invalid="true"]'),
-          live: !!el.closest(
+          isError: !!C.closest(el, '[role="alert"], [aria-invalid="true"]'),
+          live: !!C.closest(
+            el,
             '[role="status"], [role="alert"], [role="log"], [aria-live="polite"], [aria-live="assertive"]',
           ),
         };
@@ -3996,6 +4080,7 @@ export function installVisualProbe(): void {
     setTransitionsOff,
     nonTextCandidates,
     hoverCandidates,
+    hoverClosedCount,
     hoverRects,
     firstHit,
     isHovered,
