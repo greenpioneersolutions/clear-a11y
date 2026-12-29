@@ -79,7 +79,7 @@ export interface StepReplays {
  * `"restore": "none"`. None by default when an earlier step could commit something on a replay
  * (`riskyStepBefore`): it presses a control with a commit-like name, so each replay would press it
  * again and place another order; or the check can't tell, because no name could be read, a key
- * goes to whatever has focus, or Enter lands in a form field (Amendment 1, Proposed). `seen` holds
+ * goes to whatever has focus, or Enter lands in a form field (Amendment 1). `seen` holds
  * what the live run read from each control it pressed. A flow file that sets
  * `"restore": "replay"` explicitly gets its replays anyway. Pure.
  */

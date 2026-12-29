@@ -152,9 +152,9 @@ The converter is a follow-up, not part of the first flow PRs.
 - **YAML instead of JSON.** Easier to write by hand, but it adds a parser, and its implicit typing turns values like `no` or `0123` into something else. JSON with a published JSON Schema gives editor completion and matches the config file.
 - **Find flow files automatically** (for example everything under `flows/`). Convenient, but it would run files a person didn't choose, which matters when the repo isn't theirs. Naming flows explicitly costs one line of config.
 
-## Amendment 1 (Proposed, 2026-12-29): no replays by default after a step that presses a commit-like control, or one the check can't judge
+## Amendment 1 (Accepted, 2026-12-29): no replays by default after a step that presses a commit-like control, or one the check can't judge
 
-- Status: Proposed (2026-12-29, #119, PR #473). Held for the maintainer; PR #473 is not merged until this is accepted or changed.
+- Status: Accepted (2026-12-29, accepted by the maintainer; #119, PR #473).
 
 ### Context
 

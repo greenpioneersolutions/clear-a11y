@@ -683,7 +683,7 @@ const COMMIT_WORDS = COMMIT_PHRASES.map((p) => p.split(' '));
  * "Place order", "Pay £20", "Remove item", "Submit" and "DELETE" match; "Payment details" and
  * "Removed" don't. Pure. On a flow page the state explorer never activates such a control,
  * engines that press controls skip it, and a flow whose own steps press one makes no replays by
- * default (ADR 0035, Amendment 1, Proposed).
+ * default (ADR 0035, Amendment 1).
  */
 export function isCommitLikeName(name: string): boolean {
   const words = nameWords(name);
@@ -735,7 +735,7 @@ const activatesControl = (key: string): boolean =>
 export type FlowStepRisk = { kind: 'commit'; reason: string } | { kind: 'unknown'; reason: string };
 
 /**
- * Whether replaying `step` could commit something (ADR 0035, Amendment 1, Proposed). It fails
+ * Whether replaying `step` could commit something (ADR 0035, Amendment 1). It fails
  * closed: a step is `unknown` when the check can't tell. Pure.
  * - A `click` is `commit` when its target's name or the name the live run read (`seen`) is
  *   commit-like, and `unknown` when there is no name at all (a `css` target with nothing read).
@@ -785,8 +785,8 @@ export function flowStepRisk(step: FlowStep, seen?: FlowControlSeen): FlowStepRi
  * The first step before step `index` (from 0) that replaying could commit something with
  * (`flowStepRisk`), judged on the names the live run read (`seen`, by step number from 0) and the
  * flow file's targets. Replaying the flow up to a later `scan` step would press it again (place
- * another order), so by default no replay is made for such a step (ADR 0035, Amendment 1,
- * Proposed). Its number from 0 and why, or undefined. Pure.
+ * another order), so by default no replay is made for such a step (ADR 0035, Amendment 1).
+ * Its number from 0 and why, or undefined. Pure.
  */
 export function riskyStepBefore(
   flow: Pick<Flow, 'steps'>,

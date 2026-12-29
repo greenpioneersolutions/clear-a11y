@@ -164,7 +164,7 @@ export async function runFlows(
       let lastUrl = flow.start;
       const values = prepared.values;
       // What each click and targeted press acted on in this live run, by step number from 0: the
-      // names that decide whether a step may be replayed (Amendment 1, Proposed). Page data, only
+      // names that decide whether a step may be replayed (Amendment 1). Page data, only
       // compared, never logged or reported.
       const seen = new Map<number, FlowControlSeen>();
       try {
@@ -190,7 +190,7 @@ export async function runFlows(
             // Fresh copies of this step for the engines that change the page: the flow replayed
             // from its start in a new browser context, a few times at most (ADR 0035, section 4),
             // and none when an earlier step pressed a commit-like control or one the check can't
-            // judge (Amendment 1, Proposed).
+            // judge (Amendment 1).
             const plan = stepReplays(flow, index, FLOW_LIMITS.maxReplaysPerScan, seen);
             if (plan.skipped && plan.replays === 0 && flow.restore === undefined) {
               options.log.warn(
