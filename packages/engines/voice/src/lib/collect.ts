@@ -1,6 +1,9 @@
 import {
+  CLICK_EVENTS,
   ensureHelpers,
   getCdpSession,
+  listenerNodeIds,
+  readDocumentListeners,
   renderedLabelText,
   type CDPSession,
   type LabelPiece,
@@ -11,9 +14,6 @@ import { isActionableRole } from './speech.js';
 import type { ClickableInfo, LabelSource, VoiceControl } from './types.js';
 
 const GROUP = 'clear-a11y-voice';
-
-/** Event types that make an element act like a mouse control. */
-const CLICK_EVENTS = new Set(['click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup']);
 
 /** The subset of a CDP `Accessibility.AXNode` we read. */
 interface RawAxNode {
@@ -465,25 +465,17 @@ class Cdp {
 
   /** Backend ids of elements with a click-like listener of their own (not window/document/body). */
   async listenerTargets(): Promise<Set<number>> {
-    const out = new Set<number>();
     try {
-      const { result } = await this.session.send('Runtime.evaluate', {
-        expression: 'document',
+      // `open` already asked for the document.
+      const docRead = await readDocumentListeners(this.session, {
         objectGroup: GROUP,
+        requestDocument: false,
       });
-      if (!result.objectId) return out;
-      const { listeners } = await this.session.send('DOMDebugger.getEventListeners', {
-        objectId: result.objectId,
-        depth: -1,
-        pierce: true,
-      });
-      for (const l of listeners) {
-        if (CLICK_EVENTS.has(l.type) && l.backendNodeId !== undefined) out.add(l.backendNodeId);
-      }
+      return new Set(docRead ? listenerNodeIds(docRead.listeners, CLICK_EVENTS) : []);
     } catch {
       // Listener discovery is best effort.
+      return new Set();
     }
-    return out;
   }
 
   async elements(expression: string): Promise<number[]> {

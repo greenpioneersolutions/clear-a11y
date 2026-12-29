@@ -1,4 +1,9 @@
-import { getCdpSession, type Page } from '@clear-a11y/browser';
+import {
+  getCdpSession,
+  listenerTypesByNode,
+  readDocumentListeners,
+  type Page,
+} from '@clear-a11y/browser';
 import {
   dragKeyboardRule,
   evaluateDragKeyboard,
@@ -47,8 +52,8 @@ const MARK_TARGET = `function (type) {
 
 /**
  * Marks elements that have drag-related listeners attached to them directly
- * (`DOMDebugger.getEventListeners` over the whole tree, piercing shadow roots), the way
- * engine-visual reads hover listeners. Listeners on `window`, `document` and `<body>` are
+ * (`readDocumentListeners` from `@clear-a11y/browser`: `DOMDebugger.getEventListeners` over the
+ * whole tree, piercing shadow roots), the way engine-visual reads hover listeners. Listeners on `window`, `document` and `<body>` are
  * delegation and are ignored. Returns false when the DevTools read did not work: markup signals
  * (`draggable`, library markup, `aria-roledescription`) still count.
  */
@@ -56,21 +61,9 @@ export async function markDragListeners(page: Page): Promise<boolean> {
   const cdp = await getCdpSession(page).catch(() => null);
   if (!cdp) return false;
   try {
-    await cdp.send('DOM.getDocument', { depth: 0 });
-    const { result } = await cdp.send('Runtime.evaluate', { expression: 'document' });
-    if (!result.objectId) return false;
-    const { listeners } = await cdp.send('DOMDebugger.getEventListeners', {
-      objectId: result.objectId,
-      depth: -1,
-      pierce: true,
-    });
-    const targets = new Map<number, Set<string>>();
-    for (const l of listeners) {
-      if (!DRAG_EVENTS.includes(l.type) || l.backendNodeId === undefined) continue;
-      const types = targets.get(l.backendNodeId) ?? new Set<string>();
-      types.add(l.type);
-      targets.set(l.backendNodeId, types);
-    }
+    const docRead = await readDocumentListeners(cdp);
+    if (!docRead) return false;
+    const targets = listenerTypesByNode(docRead.listeners, DRAG_EVENTS);
     let examined = 0;
     for (const [backendNodeId, types] of targets) {
       if (examined++ >= MAX_LISTENER_TARGETS) break;

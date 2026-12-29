@@ -1,4 +1,9 @@
-import { getCdpSession, type Page, type Snapshot } from '@clear-a11y/browser';
+import {
+  getCdpSession,
+  readDocumentListeners,
+  type Page,
+  type Snapshot,
+} from '@clear-a11y/browser';
 import {
   handlerMovesFocus,
   isRouteChange,
@@ -569,16 +574,10 @@ export async function readFocusMovers(page: Page): Promise<Set<string>> {
   const cdp = await getCdpSession(page);
   const objectGroup = 'clear-a11y-focus-handlers';
   try {
-    await cdp.send('DOM.getDocument', { depth: 0 });
-    const doc = await cdp.send('Runtime.evaluate', { expression: 'document', objectGroup });
-    if (!doc.result.objectId) return out;
-    const { listeners } = await cdp.send('DOMDebugger.getEventListeners', {
-      objectId: doc.result.objectId,
-      depth: -1,
-      pierce: true,
-    });
+    const docRead = await readDocumentListeners(cdp, { objectGroup });
+    if (!docRead) return out;
     let read = 0;
-    for (const l of listeners) {
+    for (const l of docRead.listeners) {
       if (l.type !== 'focus' && l.type !== 'focusin') continue;
       if (l.backendNodeId === undefined || !l.handler?.objectId) continue;
       if (read >= MAX_FOCUS_HANDLERS) break;
