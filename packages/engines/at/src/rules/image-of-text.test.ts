@@ -1,4 +1,5 @@
 import {
+  confidenceWithPixels,
   detectCanvasImageOfText,
   detectImageOfText,
   fileNameRepeatsNearby,
@@ -6,7 +7,9 @@ import {
   fileNameWords,
   imageOfTextRule,
   isExempt,
+  leftOut,
   namesSite,
+  pixelTextCandidate,
   readsAsSentence,
   type CanvasTextInput,
   type ImageOfTextInput,
@@ -370,6 +373,81 @@ describe('at/image-of-text', () => {
         detectCanvasImageOfText(canvas({ drawnText: ['Open late on Fridays'], width: 20 })),
       ).toBeNull();
       expect(detectCanvasImageOfText(canvas({ drawnText: [] }))).toBeNull();
+    });
+  });
+
+  describe('pixel-text candidates (#210, item 2)', () => {
+    const banner = (more: Partial<ImageOfTextInput>) =>
+      image({
+        fileName: 'autumn-offer.png',
+        alt: 'Autumn offer: 20% off all tents',
+        width: 600,
+        height: 150,
+        ...more,
+      });
+
+    it('scores a banner-shaped image whose alt reads like the words shown', () => {
+      expect(detectImageOfText(banner({}))).toBeNull();
+      expect(pixelTextCandidate(banner({}))).toBe(true);
+      expect(pixelTextCandidate(banner({ element: 'input-image', width: 160, height: 60 }))).toBe(
+        true,
+      );
+    });
+
+    it('leaves out images that are not banners, too small, or not an <img>', () => {
+      expect(pixelTextCandidate(banner({ width: 280, height: 150 }))).toBe(false);
+      expect(pixelTextCandidate(banner({ width: 60, height: 20 }))).toBe(false);
+      expect(pixelTextCandidate(banner({ element: 'background' }))).toBe(false);
+      expect(pixelTextCandidate(banner({ element: 'object' }))).toBe(false);
+    });
+
+    it('leaves out logos, figures, screenshots and the header logo, like every signal', () => {
+      expect(pixelTextCandidate(banner({ alt: 'Northwind Outfitters logo' }))).toBe(false);
+      expect(pixelTextCandidate(banner({ inFigure: true }))).toBe(false);
+      expect(pixelTextCandidate(banner({ firstInHeader: true }))).toBe(false);
+      expect(pixelTextCandidate(banner({ alt: 'Screenshot of the findings view' }))).toBe(false);
+      expect(pixelTextCandidate(banner({ linkedHome: true }))).toBe(false);
+      expect(pixelTextCandidate(banner({ alt: 'Trail Shop', siteNames: ['Trail Shop'] }))).toBe(
+        false,
+      );
+      expect(leftOut(banner({ fileName: 'harbour_logo.png' }))).toBe(true);
+    });
+
+    it('needs alt text that could be the words: not empty, not long, not a description', () => {
+      expect(pixelTextCandidate(banner({ alt: '' }))).toBe(false);
+      expect(pixelTextCandidate(banner({ alt: null }))).toBe(false);
+      expect(
+        pixelTextCandidate(
+          banner({
+            alt: 'The word Ivanhoe written in a style that resembles old medieval letters.',
+          }),
+        ),
+      ).toBe(false);
+      expect(pixelTextCandidate(banner({ alt: 'word '.repeat(30).trim() }))).toBe(false);
+    });
+
+    it('leaves out ornaments, dividers and pictures of a screen', () => {
+      expect(pixelTextCandidate(banner({ alt: 'Decorative line clipart' }))).toBe(false);
+      expect(pixelTextCandidate(banner({ fileName: 'wave-divider.png' }))).toBe(false);
+      expect(pixelTextCandidate(banner({ alt: 'The checkout screen' }))).toBe(false);
+      expect(pixelTextCandidate(banner({ hints: 'hero mockup' }))).toBe(false);
+    });
+  });
+
+  describe('confidenceWithPixels', () => {
+    it('raises a markup signal when the pixels look like words and lowers it when they do not', () => {
+      expect(confidenceWithPixels(0.5, 0.9)).toBe(0.6);
+      expect(confidenceWithPixels(0.5, 0.05)).toBe(0.4);
+      expect(confidenceWithPixels(0.5, 0.4)).toBe(0.5);
+    });
+
+    it('keeps the confidence when the pixels could not be read', () => {
+      expect(confidenceWithPixels(0.45, null)).toBe(0.45);
+    });
+
+    it('stays between 0.3 and 0.8', () => {
+      expect(confidenceWithPixels(0.75, 1)).toBe(0.8);
+      expect(confidenceWithPixels(0.35, 0)).toBe(0.3);
     });
   });
 });

@@ -1,17 +1,26 @@
 import { ensureHelpers, type PageContext } from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
 import {
+  confidenceWithPixels,
   detectImageOfText,
   IMAGE_OF_TEXT_QUESTION,
   imageOfTextRule,
+  PIXEL_TEXT_MIN,
+  pixelTextCandidate,
   type ImageOfTextHit,
   type ImageOfTextInput,
 } from '../rules/image-of-text.js';
 import { atFinding, quote } from './findings.js';
+import { MAX_SCORE_PIXELS, textLikelihood, type TextLikelihood } from './pixel-text.js';
 import { decodeSvgDataUri, svgTextOf } from './svg-text.js';
 
 /** Most at/image-of-text findings per page, so a page built from images of text stays readable. */
 const MAX_FINDINGS = 10;
+/** Most images whose pixels are scored per page: markup hits to rank, and banners no markup caught. */
+const MAX_SCORED_HITS = 10;
+const MAX_PIXEL_CANDIDATES = 6;
+/** Time allowed for reading the pixels of all scored images on a page, in milliseconds. */
+const PIXEL_BUDGET_MS = 3000;
 
 /** One image as read in the page. `source` is an SVG data: URI or fetched SVG markup, or "". */
 export interface RawImageOfText extends Omit<ImageOfTextInput, 'svgText' | 'siteNames'> {
@@ -287,6 +296,115 @@ async function readImagesOfText(max: number): Promise<RawImages> {
   return { images: await Promise.all(out), siteNames };
 }
 
+interface RawPixels {
+  width: number;
+  height: number;
+  /** RGBA bytes, base64. */
+  data: string;
+}
+
+/**
+ * Reads the pixels of each `<img>` or `<input type="image">` as drawn at its rendered size
+ * (averaged down to at most `maxPixels`), through a canvas. Returns null for an image that
+ * isn't loaded in time or that the page may not read (a cross-origin image taints the canvas).
+ * Self-contained: runs in the page.
+ */
+async function readImagePixels(args: {
+  selectors: string[];
+  maxPixels: number;
+  budgetMs: number;
+}): Promise<Array<RawPixels | null>> {
+  const deadline = Date.now() + args.budgetMs;
+  const one = async (selector: string): Promise<RawPixels | null> => {
+    let el: Element | null = null;
+    try {
+      el = document.querySelector(selector);
+    } catch {
+      return null;
+    }
+    let img: HTMLImageElement;
+    if (el instanceof HTMLImageElement) img = el;
+    else if (el instanceof HTMLInputElement && el.type === 'image' && el.src) {
+      img = new Image();
+      img.src = el.src;
+    } else return null;
+    const r = el.getBoundingClientRect();
+    const scale = Math.max(1, Math.sqrt((r.width * r.height) / args.maxPixels));
+    const width = Math.floor(r.width / scale);
+    const height = Math.floor(r.height / scale);
+    if (width < 8 || height < 8) return null;
+    const left = deadline - Date.now();
+    if (left <= 0) return null;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        img.decode(),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('timeout')), left);
+        }),
+      ]);
+    } catch {
+      // Not loaded in time, or broken.
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!img.complete || img.naturalWidth === 0) return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const c = canvas.getContext('2d', { willReadFrequently: true });
+    if (!c) return null;
+    let data: Uint8ClampedArray;
+    try {
+      c.drawImage(img, 0, 0, width, height);
+      data = c.getImageData(0, 0, width, height).data;
+    } catch {
+      return null;
+    }
+    let bin = '';
+    for (let i = 0; i < data.length; i += 0x8000) {
+      bin += String.fromCharCode(...data.subarray(i, i + 0x8000));
+    }
+    return { width, height, data: btoa(bin) };
+  };
+  const out: Array<RawPixels | null> = [];
+  for (const selector of args.selectors) out.push(await one(selector));
+  return out;
+}
+
+/** Scores the pixels of the given images; a selector maps to null when they couldn't be read. */
+async function scorePixels(
+  ctx: PageContext,
+  selectors: string[],
+): Promise<Map<string, TextLikelihood | null>> {
+  const scores = new Map<string, TextLikelihood | null>();
+  if (selectors.length === 0) return scores;
+  let raw: Array<RawPixels | null> = [];
+  try {
+    raw = await ctx.page.evaluate(readImagePixels, {
+      selectors,
+      maxPixels: MAX_SCORE_PIXELS,
+      budgetMs: PIXEL_BUDGET_MS,
+    });
+  } catch (err) {
+    ctx.log.debug(`engine-at: could not read image pixels on ${ctx.url}: ${String(err)}`);
+  }
+  selectors.forEach((selector, i) => {
+    const px = raw[i];
+    scores.set(
+      selector,
+      px
+        ? textLikelihood({
+            width: px.width,
+            height: px.height,
+            data: Buffer.from(px.data, 'base64'),
+          })
+        : null,
+    );
+  });
+  return scores;
+}
+
 const CONTAINER_NAME = { link: 'link', button: 'button', heading: 'heading' } as const;
 
 function describe(img: RawImageOfText, hit: ImageOfTextHit): { message: string; shows: string } {
@@ -322,6 +440,11 @@ function describe(img: RawImageOfText, hit: ImageOfTextHit): { message: string; 
         message: `This ${size} image is marked as decoration (alt=""), and its file name, ${quote(img.fileName, 60)}, repeats the words next to it. It is probably a picture of those words. ${restyle}`,
         shows: `This decorative image is named ${quote(img.fileName, 60)}, like the words next to it.`,
       };
+    case 'pixel-text':
+      return {
+        message: `This banner-shaped ${size} image's pixels look like printed words${alt}: a few colours in two strong tones, and lines of thin strokes with gaps between letters and words. ${restyle}`,
+        shows: `This image's pixels look like a line of printed words${alt}.`,
+      };
     case 'canvas-text':
       return { message: restyle, shows: '' };
   }
@@ -335,33 +458,69 @@ const CONFIDENCE: Record<ImageOfTextHit['signal'], number> = {
   'sentence-alt': 0.45,
   'file-name': 0.4,
   'repeats-nearby': 0.4,
+  'pixel-text': 0.5,
 };
 
 /**
  * at/image-of-text for images, SVG pictures and CSS background images (1.4.5). Canvases are read
  * with the canvas recorder in the button probe's fresh load (`probeCanvasText`).
+ *
+ * The pixels of the `<img>` and `<input type="image">` elements found are scored with
+ * `textLikelihood` (#210, item 2): the score raises or lowers a markup signal's confidence, so the
+ * likeliest images of text come first, and asks about a banner that no markup signal caught only
+ * when its alt reads like the words shown and its pixels look like printed words (`pixel-text`).
+ * The tier is always `needs-review`.
  */
 export async function runImageOfTextChecks(ctx: PageContext, max = 300): Promise<Finding[]> {
   await ensureHelpers(ctx.page);
   const raw = await ctx.page.evaluate(readImagesOfText, max);
-  const findings: Finding[] = [];
+  const found: Array<{ img: RawImageOfText; hit: ImageOfTextHit }> = [];
+  const pixelOnly: RawImageOfText[] = [];
   const seen = new Set<string>();
   for (const img of raw.images) {
-    if (findings.length >= MAX_FINDINGS) break;
     if (seen.has(img.selector)) continue;
     const markup = img.source.startsWith('data:') ? decodeSvgDataUri(img.source) : img.source;
-    const hit = detectImageOfText({
+    const input: ImageOfTextInput = {
       ...img,
       svgText: markup ? svgTextOf(markup) : '',
       siteNames: raw.siteNames,
-    });
-    if (!hit) continue;
-    seen.add(img.selector);
+    };
+    const hit = detectImageOfText(input);
+    if (hit) {
+      seen.add(img.selector);
+      found.push({ img, hit });
+    } else if (pixelOnly.length < MAX_PIXEL_CANDIDATES && pixelTextCandidate(input)) {
+      seen.add(img.selector);
+      pixelOnly.push(img);
+    }
+  }
+
+  const readable = (img: RawImageOfText) => img.element === 'img' || img.element === 'input-image';
+  const scores = await scorePixels(ctx, [
+    ...found
+      .filter((f) => readable(f.img))
+      .slice(0, MAX_SCORED_HITS)
+      .map((f) => f.img.selector),
+    ...pixelOnly.map((img) => img.selector),
+  ]);
+  for (const img of pixelOnly) {
+    const score = scores.get(img.selector);
+    if (score && score.score >= PIXEL_TEXT_MIN)
+      found.push({ img, hit: { signal: 'pixel-text', text: img.alt ?? '' } });
+  }
+
+  const findings: Finding[] = [];
+  for (const { img, hit } of found) {
+    const pixels = scores.get(img.selector) ?? null;
     const { message, shows } = describe(img, hit);
     findings.push(
       atFinding(ctx, imageOfTextRule, {
         selector: img.selector,
-        confidence: CONFIDENCE[hit.signal],
+        // A pixel-text finding already rests on the score: it isn't counted twice.
+        confidence:
+          hit.signal === 'pixel-text'
+            ? CONFIDENCE[hit.signal]
+            : confidenceWithPixels(CONFIDENCE[hit.signal], pixels?.score ?? null),
         message,
         question: `${shows} ${IMAGE_OF_TEXT_QUESTION}`,
         evidence: {
@@ -374,10 +533,12 @@ export async function runImageOfTextChecks(ctx: PageContext, max = 300): Promise
             height: img.height,
             ...(hit.text ? { text: hit.text } : {}),
             ...(img.soleContentOf ? { soleContentOf: img.soleContentOf } : {}),
+            ...(pixels ? { pixelScore: pixels.score, pixels: pixels.features } : {}),
           },
         },
       }),
     );
   }
-  return findings;
+  // The likeliest images of text first, so the cap keeps them.
+  return findings.sort((a, b) => b.confidence - a.confidence).slice(0, MAX_FINDINGS);
 }
