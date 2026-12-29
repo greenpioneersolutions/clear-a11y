@@ -111,12 +111,26 @@ describe('recorded flows (integration)', () => {
     });
     const run = result.flows?.[0];
     expect(run).toMatchObject({ id: 'shop', status: 'completed' });
-    // The keyboard engine changes the page: it ran on a fresh replay of each step (ADR 0035,
-    // section 4), never on the live page the flow went on from.
-    for (const s of run?.scans ?? []) {
-      expect(s.status, s.state).toBe('scanned');
-      expect(s.enginesNotRun ?? [], s.state).not.toContain('engine-keyboard');
+    // The keyboard engine changes the page: it ran on a fresh replay of the sign-in and basket
+    // steps (ADR 0035, section 4), never on the live page the flow went on from.
+    for (const s of run?.scans ?? []) expect(s.status, s.state).toBe('scanned');
+    for (const state of ['shop/sign-in', 'shop/basket']) {
+      const s = run?.scans.find((x) => x.state === state);
+      expect(s?.enginesNotRun ?? [], state).not.toContain('engine-keyboard');
+      expect(s?.replaysSkipped, state).toBeUndefined();
     }
+    // The flow pressed "Check out" before the checkout step: a replay would press it again, so
+    // by default none is made there, and the gap is recorded (Amendment 1, Proposed).
+    const checkout = run?.scans.find((x) => x.state === 'shop/checkout');
+    expect(checkout?.enginesNotRun).toContain('engine-keyboard');
+    expect(checkout?.replaysSkipped).toContain('Check out');
+    expect(result.incompletePages).toContainEqual(
+      expect.objectContaining({
+        state: 'shop/checkout',
+        engine: 'engine-keyboard',
+        reason: 'incomplete',
+      }),
+    );
     // The barrier is on the basket, reached only after signing in.
     const basket = expectFinding(
       result.findings.filter((f) => f.page.state === 'shop/basket'),

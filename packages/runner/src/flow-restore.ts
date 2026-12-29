@@ -1,5 +1,11 @@
 import type { BrowserSession, Engine, Logger, OpenedPage, Page } from '@clear-a11y/browser';
-import { familyOfEngine, type Flow, type Viewport } from '@clear-a11y/core';
+import {
+  commitLikeStepBefore,
+  describeFlowStep,
+  familyOfEngine,
+  type Flow,
+  type Viewport,
+} from '@clear-a11y/core';
 import {
   flowPageOriginProblem,
   replayFlow,
@@ -60,9 +66,62 @@ export function planFlowStep<E extends PlannedEngine>(
   return plan;
 }
 
-/** The replays a flow allows per `scan` step: none with `"restore": "none"`. Pure. */
-export function replaysPerScan(flow: Pick<Flow, 'restore'>, limit: number): number {
-  return flow.restore === 'none' ? 0 : Math.max(0, limit);
+/** How many replays a `scan` step may make, and why none when it may make none. */
+export interface StepReplays {
+  replays: number;
+  /** Why no replay is made (for the log and the step's record). Never holds a typed value. */
+  skipped?: string;
+}
+
+/**
+ * The replays the `scan` step at `index` (from 0) may make (ADR 0035, section 4). None with
+ * `"restore": "none"`. None by default when an earlier step presses a control with a commit-like
+ * name (`commitLikeStepBefore`): each replay would press it again, placing another order or
+ * signing in once more (Amendment 1, Proposed). A flow file that sets `"restore": "replay"`
+ * explicitly gets its replays anyway. Pure.
+ */
+export function stepReplays(
+  flow: Pick<Flow, 'restore' | 'steps'>,
+  index: number,
+  limit: number,
+): StepReplays {
+  if (flow.restore === 'none') return { replays: 0, skipped: 'the flow sets "restore": "none"' };
+  if (flow.restore === undefined) {
+    const commit = commitLikeStepBefore(flow, index);
+    const step = commit === undefined ? undefined : flow.steps[commit];
+    if (commit !== undefined && step) {
+      return {
+        replays: 0,
+        skipped: `step ${commit + 1} (${describeFlowStep(step)}) presses a control that looks like a commitment, and a replay would press it again; set "restore": "replay" in the flow file to replay it anyway`,
+      };
+    }
+  }
+  return { replays: Math.max(0, limit) };
+}
+
+/**
+ * The time a `scan` step's replays may take, in milliseconds: `timeoutMs` per replay, each about
+ * one page's work (the journey up to the step, then an engine on it). It is the step's own, apart
+ * from the flow's deadline, so a slow replay can't use up the time of the steps after it. Pure.
+ */
+export function stepReplayBudgetMs(replays: number, timeoutMs: number): number {
+  return timeoutMs * Math.max(0, replays);
+}
+
+/**
+ * How much later the flow's own deadline moves after a `scan` step that took `elapsedMs`: the time
+ * past the step's own `timeoutMs`, which went to replays and the engines on them, at most one
+ * `timeoutMs` more than the step's replay budget (the last engine may run that long after its
+ * replay). Replay work is charged to the step's replay budget, not to the flow's steps. Pure.
+ */
+export function flowDeadlineExtensionMs(
+  elapsedMs: number,
+  replays: number,
+  timeoutMs: number,
+): number {
+  if (replays <= 0) return 0;
+  const past = Math.max(0, elapsedMs - timeoutMs);
+  return Math.min(past, stepReplayBudgetMs(replays, timeoutMs) + timeoutMs);
 }
 
 /**
@@ -79,7 +138,10 @@ export interface StepRestore {
   readonly left: number;
   /** One replay: a fresh page at this step, or undefined when none is left or the replay failed. */
   restore(): Promise<Page | undefined>;
-  /** Why findings read on `page` can't be kept (it left the allowed origins), or undefined. */
+  /**
+   * Why findings read on `page` can't be kept (it left the allowed origins or the step's address),
+   * or undefined.
+   */
   pageProblem(page: Page): string | undefined;
 }
 
@@ -106,9 +168,12 @@ export interface StepRestorerInput {
   stepUrl: string;
   values: ReadonlyMap<number, string>;
   allowedOrigins: readonly string[];
-  /** Replays allowed for this step (`replaysPerScan`). */
+  /** Replays allowed for this step (`stepReplays`). */
   limit: number;
-  /** The flow's deadline (epoch milliseconds): no replay starts after it, and it cuts each step. */
+  /**
+   * The step's replay deadline (epoch milliseconds, `stepReplayBudgetMs` from when the step's scan
+   * starts): no replay starts after it, and it cuts each replayed step's timeout.
+   */
   deadline?: number;
   signal?: AbortSignal;
   log: Logger;
@@ -209,7 +274,7 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
       }
     },
     pageProblem(page) {
-      return flowPageOriginProblem(page.url(), input.allowedOrigins);
+      return replayedPageProblem(page.url(), input.stepUrl, input.allowedOrigins);
     },
     async close() {
       closed = true;

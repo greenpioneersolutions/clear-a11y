@@ -12,7 +12,12 @@ import {
   type IncompletePage,
   type RedactionSet,
 } from '@clear-a11y/core';
-import { flowPageOriginProblem, FlowStepError, replayFlow } from '@clear-a11y/crawler';
+import {
+  flowPageOriginProblem,
+  FlowStepError,
+  replayFlow,
+  type ReplayFlowOptions,
+} from '@clear-a11y/crawler';
 import {
   flowStopMessage,
   flowViewports,
@@ -26,7 +31,12 @@ import {
   type FlowFileProblem,
   type PreparedFlow,
 } from './flows.js';
-import { createStepRestorer, replaysPerScan } from './flow-restore.js';
+import {
+  createStepRestorer,
+  flowDeadlineExtensionMs,
+  stepReplayBudgetMs,
+  stepReplays,
+} from './flow-restore.js';
 import type { CollectedScan, Scanner } from './scan.js';
 
 /** Flows read, checked and resolved before the scan starts (ADR 0036: before the first step). */
@@ -152,13 +162,15 @@ export async function runFlows(
       if (!opened) continue;
       let lastUrl = flow.start;
       const values = prepared.values;
-      const deadline = Date.now() + flowBudgetMs(flow, config.timeoutMs);
       try {
-        const result = await replayFlow(opened.page, flow, {
+        // `deadline` moves later after a scan step whose replays took time: replay work has its
+        // own budget per step (`stepReplayBudgetMs`), so it never eats the later steps' time.
+        // `runFlowSteps` reads it before each step.
+        const flowOptions: ReplayFlowOptions = {
           values,
           allowedOrigins: options.allowedOrigins,
           ...(options.signal ? { signal: options.signal } : {}),
-          deadline,
+          deadline: Date.now() + flowBudgetMs(flow, config.timeoutMs),
           onStep: (step, index) => {
             steps.push({ step: index + 1, description: describeFlowStep(step) });
             options.log.debug(`flow "${flow.id}" step ${index + 1}: ${describeFlowStep(step)}`);
@@ -166,8 +178,16 @@ export async function runFlows(
           onScan: async (step, index) => {
             const state = flowState(flow, step);
             const before = opened.page.url();
+            const scanStart = Date.now();
             // Fresh copies of this step for the engines that change the page: the flow replayed
-            // from its start in a new browser context, a few times at most (ADR 0035, section 4).
+            // from its start in a new browser context, a few times at most (ADR 0035, section 4),
+            // and none when an earlier step pressed a commit-like control (Amendment 1, Proposed).
+            const plan = stepReplays(flow, index, FLOW_LIMITS.maxReplaysPerScan);
+            if (plan.skipped && plan.replays === 0 && flow.restore === undefined) {
+              options.log.warn(
+                `flow "${flow.id}" step ${index + 1}: no replays of this step: ${plan.skipped}`,
+              );
+            }
             const restorer = createStepRestorer({
               session,
               flow,
@@ -176,8 +196,8 @@ export async function runFlows(
               stepUrl: before,
               values,
               allowedOrigins: options.allowedOrigins,
-              limit: replaysPerScan(flow, FLOW_LIMITS.maxReplaysPerScan),
-              deadline,
+              limit: plan.replays,
+              deadline: scanStart + stepReplayBudgetMs(plan.replays, config.timeoutMs),
               ...(options.signal ? { signal: options.signal } : {}),
               log: options.log,
             });
@@ -193,6 +213,13 @@ export async function runFlows(
             } finally {
               // Every context a replay opened is closed before the flow goes on.
               await restorer.close();
+              if (flowOptions.deadline !== undefined) {
+                flowOptions.deadline += flowDeadlineExtensionMs(
+                  Date.now() - scanStart,
+                  plan.replays,
+                  config.timeoutMs,
+                );
+              }
             }
             if (restorer.failures.length) {
               options.log.warn(
@@ -215,10 +242,12 @@ export async function runFlows(
               status: 'scanned',
               url: opened.page.url(),
               ...(r.enginesNotRun.length ? { enginesNotRun: r.enginesNotRun } : {}),
+              ...(plan.skipped ? { replaysSkipped: plan.skipped } : {}),
               ...(r.skippedControls.length ? { skippedControls: r.skippedControls } : {}),
             });
           },
-        });
+        };
+        const result = await replayFlow(opened.page, flow, flowOptions);
         lastUrl = opened.page.url() || lastUrl;
         const run: FlowRun = {
           id: flow.id,
@@ -250,15 +279,14 @@ function flowError(flow: Flow, viewport: string, message: string) {
 }
 
 /**
- * How long one flow may take at one viewport, in milliseconds: `timeoutMs` (the limit for each
- * page and state) once for its own steps, and per `scan` step once for the engines on the live page
- * plus once per replay the step may make for the engines that change the page, so flow time counts
- * toward the same limit as the pages it scans (ADR 0035, section 5). Pure.
+ * How long one flow's own steps may take at one viewport, in milliseconds: `timeoutMs` (the limit
+ * for each page and state) once for its steps and once per `scan` step for the engines on the live
+ * page, so flow time counts toward the same limit as the pages it scans (ADR 0035, section 5).
+ * Each step's replays have their own budget on top (`stepReplayBudgetMs`), and the flow's deadline
+ * moves past the time they took (`flowDeadlineExtensionMs`). Pure.
  */
-export function flowBudgetMs(flow: Pick<Flow, 'steps' | 'restore'>, timeoutMs: number): number {
-  const scans = flow.steps.filter((s) => s.do === 'scan').length;
-  const replays = replaysPerScan(flow, FLOW_LIMITS.maxReplaysPerScan);
-  return timeoutMs * (1 + scans * (1 + replays));
+export function flowBudgetMs(flow: Pick<Flow, 'steps'>, timeoutMs: number): number {
+  return timeoutMs * (1 + flow.steps.filter((s) => s.do === 'scan').length);
 }
 
 /**

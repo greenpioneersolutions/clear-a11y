@@ -3,10 +3,12 @@ import { FLOW_LIMITS, parseFlow, type Flow } from '@clear-a11y/core';
 import type { ReplayFlowOptions, ReplayFlowResult } from '@clear-a11y/crawler';
 import {
   createStepRestorer,
+  flowDeadlineExtensionMs,
   mayRestore,
   planFlowStep,
   replayedPageProblem,
-  replaysPerScan,
+  stepReplayBudgetMs,
+  stepReplays,
   type StepRestorerInput,
 } from './flow-restore.js';
 
@@ -78,7 +80,7 @@ describe('planFlowStep', () => {
   });
 
   it('runs no engine that changes the page with "restore": "none"', () => {
-    const plan = planFlowStep(engines, replaysPerScan(flowOf({ restore: 'none' }), 3));
+    const plan = planFlowStep(engines, stepReplays(flowOf({ restore: 'none' }), 2, 3).replays);
     expect(plan.replayed).toEqual([]);
     expect(names(plan.live)).toEqual(['engine-static', 'engine-voice']);
     expect(names(plan.notRun)).toContain('engine-keyboard');
@@ -88,9 +90,70 @@ describe('planFlowStep', () => {
 describe('replay budget', () => {
   it('allows 3 replays per scan step unless the flow says "restore": "none"', () => {
     expect(FLOW_LIMITS.maxReplaysPerScan).toBe(3);
-    expect(replaysPerScan(flowOf(), FLOW_LIMITS.maxReplaysPerScan)).toBe(3);
-    expect(replaysPerScan(flowOf({ restore: 'replay' }), FLOW_LIMITS.maxReplaysPerScan)).toBe(3);
-    expect(replaysPerScan(flowOf({ restore: 'none' }), FLOW_LIMITS.maxReplaysPerScan)).toBe(0);
+    expect(stepReplays(flowOf(), 2, FLOW_LIMITS.maxReplaysPerScan)).toEqual({ replays: 3 });
+    expect(stepReplays(flowOf({ restore: 'replay' }), 2, 3)).toEqual({ replays: 3 });
+    expect(stepReplays(flowOf({ restore: 'none' }), 2, 3)).toEqual({
+      replays: 0,
+      skipped: 'the flow sets "restore": "none"',
+    });
+  });
+
+  const placeOrder = (extra: Record<string, unknown> = {}) =>
+    flowOf({
+      steps: [
+        { do: 'scan', state: 'review' },
+        { do: 'click', target: { role: 'button', name: 'Place order' } },
+        { do: 'waitFor', text: 'Thank you' },
+        { do: 'scan', state: 'confirmation' },
+      ],
+      ...extra,
+    });
+
+  it('makes no replays by default after a step that presses a commit-like control', () => {
+    const plan = stepReplays(placeOrder(), 3, FLOW_LIMITS.maxReplaysPerScan);
+    expect(plan.replays).toBe(0);
+    expect(plan.skipped).toContain('step 2');
+    expect(plan.skipped).toContain('Place order');
+    expect(plan.skipped).toContain('"restore": "replay"');
+    // The scan step before the order is replayed as usual.
+    expect(stepReplays(placeOrder(), 0, 3)).toEqual({ replays: 3 });
+  });
+
+  it('replays anyway when the flow file sets "restore": "replay"', () => {
+    expect(stepReplays(placeOrder({ restore: 'replay' }), 3, 3)).toEqual({ replays: 3 });
+  });
+
+  it('counts clicks and presses on a commit-like target, by name, label or text', () => {
+    const at = (target: Record<string, unknown>, kind = 'click') =>
+      stepReplays(
+        flowOf({
+          steps: [
+            kind === 'press' ? { do: 'press', key: 'Enter', target } : { do: 'click', target },
+            { do: 'scan', state: 'after' },
+          ],
+        }),
+        1,
+        3,
+      ).replays;
+    expect(at({ role: 'link', name: 'Check out' })).toBe(0);
+    expect(at({ text: 'Pay now' })).toBe(0);
+    expect(at({ label: 'Delete my account' }, 'press')).toBe(0);
+    // Not commit-like, or no name to judge.
+    expect(at({ role: 'button', name: 'Sign in' })).toBe(3);
+    expect(at({ role: 'link', name: 'Payment details' })).toBe(3);
+    expect(at({ css: '#place-order' })).toBe(3);
+  });
+
+  it("gives each step's replays their own budget, outside the flow's deadline", () => {
+    expect(stepReplayBudgetMs(3, 30_000)).toBe(90_000);
+    expect(stepReplayBudgetMs(0, 30_000)).toBe(0);
+    // A step that took 100 s with 3 replays moves the flow's deadline by the 70 s past its own 30 s.
+    expect(flowDeadlineExtensionMs(100_000, 3, 30_000)).toBe(70_000);
+    // At most the replay budget plus one more engine run.
+    expect(flowDeadlineExtensionMs(500_000, 3, 30_000)).toBe(120_000);
+    // No replays: the step's time is the flow's own.
+    expect(flowDeadlineExtensionMs(100_000, 0, 30_000)).toBe(0);
+    expect(flowDeadlineExtensionMs(10_000, 3, 30_000)).toBe(0);
   });
 
   it("keeps the replays the later engines' first pages need", () => {
@@ -174,6 +237,15 @@ describe('createStepRestorer', () => {
     expect(opened).toHaveLength(3);
     await restorer.close();
     expect(opened.every((o) => o.closed)).toBe(true);
+  });
+
+  it("drops a replayed page that left the step's address or the allowed origins", async () => {
+    const { session } = fakeSession('https://shop.test/basket');
+    const restorer = restorerFor({ session }, async () => ({ ok: true }));
+    const at = (url: string) => ({ url: () => url }) as unknown as Page;
+    expect(restorer.pageProblem(at('https://shop.test/basket#top'))).toBeUndefined();
+    expect(restorer.pageProblem(at('https://shop.test/orders'))).toContain('another address');
+    expect(restorer.pageProblem(at('https://evil.test/basket'))).toContain('https://evil.test');
   });
 
   it('opens nothing with "restore": "none" or after the step finished', async () => {

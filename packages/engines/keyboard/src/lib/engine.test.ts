@@ -8,6 +8,7 @@ import {
   ENGINE_NAME,
   Findings,
   reportWalkGap,
+  runsDefaultStateChecks,
   walkGap,
   type Draft,
 } from './engine.js';
@@ -22,8 +23,17 @@ describe('createKeyboardEngine', () => {
     expect(engine.mutatesPage).toBe(true);
   });
 
-  it('runs on recorded flow steps, resetting through ctx.restore (ADR 0035)', () => {
+  it('runs on recorded flow steps (ADR 0035)', () => {
     expect(createKeyboardEngine().runsOnFlowSteps).toBe(true);
+  });
+
+  it('keeps the checks that load the page again off flow steps, so it never resets one', () => {
+    expect(runsDefaultStateChecks(undefined)).toBe(true);
+    expect(runsDefaultStateChecks({ kind: 'default' })).toBe(true);
+    // A recorded flow's step: the walk and its checks run, the reloading probes and F52 don't,
+    // so the engine never calls ctx.restore there today.
+    expect(runsDefaultStateChecks({ kind: 'flow' })).toBe(false);
+    expect(runsDefaultStateChecks({ kind: 'dialog' })).toBe(false);
   });
 });
 

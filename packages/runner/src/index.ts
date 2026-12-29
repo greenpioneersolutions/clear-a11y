@@ -17,11 +17,14 @@ export {
 } from './flows.js';
 export {
   createStepRestorer,
+  flowDeadlineExtensionMs,
   mayRestore,
   planFlowStep,
   replayedPageProblem,
-  replaysPerScan,
+  stepReplayBudgetMs,
+  stepReplays,
   type FlowStepPlan,
+  type StepReplays,
   type StepRestore,
   type StepRestorer,
   type StepRestorerInput,

@@ -151,3 +151,31 @@ The converter is a follow-up, not part of the first flow PRs.
 - **Extend persona tasks.** Persona tasks are one goal on one page with a constraint (keyboard-only, screen reader, voice). A flow is a fixed route across many pages. They share the target shape, but merging them would make both harder to read. A persona can start from a flow step later.
 - **YAML instead of JSON.** Easier to write by hand, but it adds a parser, and its implicit typing turns values like `no` or `0123` into something else. JSON with a published JSON Schema gives editor completion and matches the config file.
 - **Find flow files automatically** (for example everything under `flows/`). Convenient, but it would run files a person didn't choose, which matters when the repo isn't theirs. Naming flows explicitly costs one line of config.
+
+## Amendment 1 (Proposed, 2026-12-29): no replays by default after a step that presses a commit-like control
+
+- Status: Proposed (2026-12-29, #119, PR #473). Held for the maintainer; PR #473 is not merged until this is accepted or changed.
+
+### Context
+
+Section 4 says `restore` defaults to `"replay"`: at each `scan` step the runner may replay the flow from its start up to that step, at most 3 times, to give the engines that change the page a fresh copy of the step. The third flow PR builds that. A security review of it pointed out what the default means for a common flow: one that presses "Place order" and then scans the confirmation page. Each replay presses "Place order" again, so the default places up to 3 more orders per viewport. A flow that signs in repeats the sign-in 3 × scan steps × viewports times, which can lock an account. The ADR's consequence already says the state explorer never presses commit-like controls on a flow page; the flow's own steps were left out because "the person who recorded the flow chose that step", but they chose it once, not four times.
+
+### Decision
+
+- **The default becomes per step.** When the flow file doesn't set `restore`, a `scan` step gets no replays if any step before it presses a control whose name looks like a commitment: a `click`, or a `press` on a target, whose role name, label or text matches the commit-like word list (`isCommitLikeName`, `COMMIT_PHRASES`, now in `@clear-a11y/core` with the flow format). A `css` target has no name to judge and doesn't count. Steps before the first such step are replayed as before.
+- **Recorded, not silent.** The engines that change the page are then listed in the step's `enginesNotRun` and in `incompletePages` (`incomplete`, ADR 0026), the step's record says why in a new optional `replaysSkipped` field of `ScanResult.flows[].scans[]`, and the run logs a warning naming the step (with its target, never a typed value).
+- **An explicit `"restore": "replay"`** in the flow file keeps the replays at every step, for journeys whose commit-like steps are safe to repeat (a test shop that accepts any number of orders). `"restore": "none"` is unchanged.
+- **Engines on flow pages.** The rule the state explorer follows also applies to every engine that runs on a flow page or a replay of one: controls with commit-like names are not pressed (engine-visual's reflow toggles and carousel buttons), and an exit key the page advises is not pressed on such a control or in a text field when it ends in Enter or Space (engine-keyboard's trap check). The work skipped is reported as `incomplete` for its rule.
+
+### Consequences
+
+- A flow like `fixtures/flows/shop-checkout.flow.json`, which presses "Check out" before its last `scan` step, gets no replays at that step by default: the keyboard, visual and accessibility-tree engines don't run there unless the flow sets `"restore": "replay"`.
+- Signing in isn't a commitment, so sign-in steps are still replayed: up to 3 times per `scan` step and viewport. For an account that locks after repeated sign-ins, the docs say to start from `auth.storageState` (ADR 0036, section 3) or set `"restore": "none"`.
+- The word list is shared, so a change to it (a new phrase, a language) changes the state explorer, the engines and the replay default together.
+- Public API, additive: `commitLikeStepBefore`, `COMMIT_PHRASES`, `isCommitLikeName` and `nameWords` from `@clear-a11y/core` (engine-states re-exports the last three), and `replaysSkipped` in the flow scan record.
+
+### Alternatives considered
+
+- **Keep the default as written.** Simplest, but a checkout flow's default would place extra orders.
+- **Make `"none"` the default.** Safest, but most flows (search, sign-in, form steps without a commitment) would lose the engines that change the page for no reason.
+- **Skip only the commit-like step during a replay.** The pages after it usually depend on it (no confirmation page without the order), so the replay would not reach the step.

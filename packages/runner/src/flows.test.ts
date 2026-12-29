@@ -416,11 +416,9 @@ describe('flow steps', () => {
     );
   });
 
-  it('gives a flow timeoutMs for its own steps, and per scan step once plus once per replay', () => {
-    // One scan step, up to 3 replays of it: 30 s x (1 + 1 x (1 + 3)).
-    expect(flowBudgetMs(flowOf(), 30_000)).toBe(150_000);
-    // "restore": "none" makes no replays.
-    expect(flowBudgetMs({ ...flowOf(), restore: 'none' }, 30_000)).toBe(60_000);
+  it('gives a flow timeoutMs for its own steps and once more per scan step', () => {
+    // Replays have their own budget per step (stepReplayBudgetMs), not counted here.
+    expect(flowBudgetMs(flowOf(), 30_000)).toBe(60_000);
   });
 
   it('keeps engines that send page content to a model off flow steps', () => {

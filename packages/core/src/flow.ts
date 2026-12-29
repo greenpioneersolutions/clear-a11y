@@ -607,3 +607,105 @@ export function describeFlowStep(step: FlowStep): string {
       return `scan "${step.state}"`;
   }
 }
+
+/**
+ * Phrases that commit something on a page reached by a recorded flow (ADR 0035, Consequences): a
+ * flow may be signed in, so exploring its pages must never pay, order, delete or send anything.
+ * Matched as whole words, ignoring case, against a control's accessible name. Each entry is one
+ * or more lower-case words.
+ */
+export const COMMIT_PHRASES: readonly string[] = [
+  'pay',
+  'buy',
+  'purchase',
+  'checkout',
+  'check out',
+  'place order',
+  'order now',
+  'confirm order',
+  'complete order',
+  'submit order',
+  'confirm purchase',
+  'complete purchase',
+  'confirm payment',
+  'make payment',
+  'send payment',
+  'send money',
+  'transfer',
+  'donate',
+  'subscribe',
+  'unsubscribe',
+  'book now',
+  'delete',
+  'remove',
+  'erase',
+  'destroy',
+  'deactivate',
+  'close account',
+  'cancel subscription',
+  'cancel membership',
+  'cancel order',
+  'cancel account',
+  'log out',
+  'sign out',
+];
+
+const MAX_NAME = 500;
+
+/** Lower-case words of `text` (letters and digits), read by hand: no regex over page text. */
+export function nameWords(text: string): string[] {
+  const words: string[] = [];
+  let word = '';
+  for (const ch of text.slice(0, MAX_NAME).toLowerCase()) {
+    if (/[\p{L}\p{N}]/u.test(ch)) word += ch;
+    else if (word) {
+      words.push(word);
+      word = '';
+    }
+  }
+  if (word) words.push(word);
+  return words;
+}
+
+const COMMIT_WORDS = COMMIT_PHRASES.map((p) => p.split(' '));
+
+/**
+ * True when a control's accessible name holds a commit-like phrase as whole words, ignoring case:
+ * "Place order", "Pay £20", "Remove item" and "DELETE" match; "Payment details" and "Removed" don't.
+ * Pure. On a flow page the state explorer never activates such a control, engines that press
+ * controls skip it, and a flow whose own steps press one makes no replays by default (ADR 0035,
+ * Amendment 1, Proposed).
+ */
+export function isCommitLikeName(name: string): boolean {
+  const words = nameWords(name);
+  return COMMIT_WORDS.some((phrase) => {
+    for (let i = 0; i + phrase.length <= words.length; i++) {
+      if (phrase.every((w, j) => words[i + j] === w)) return true;
+    }
+    return false;
+  });
+}
+
+/** The words a target names its element by (role name, label or text); none for a `css` target. */
+function targetName(target: FlowTarget): string | undefined {
+  if ('role' in target) return target.name;
+  if ('label' in target) return target.label;
+  if ('text' in target) return target.text;
+  return undefined;
+}
+
+/**
+ * The first step before step `index` (from 0) that presses a control with a commit-like name
+ * (`isCommitLikeName`): a `click`, or a `press` on a target. Its number from 0, or undefined.
+ * Replaying the flow up to a later `scan` step would press it again (place another order, sign in
+ * again), so by default no replay is made for such a step (ADR 0035, Amendment 1, Proposed). A
+ * `css` target has no name to judge and doesn't count. Pure.
+ */
+export function commitLikeStepBefore(flow: Pick<Flow, 'steps'>, index: number): number | undefined {
+  for (const [i, step] of flow.steps.slice(0, Math.max(0, index)).entries()) {
+    const target = step.do === 'click' || step.do === 'press' ? step.target : undefined;
+    const name = target ? targetName(target) : undefined;
+    if (name !== undefined && isCommitLikeName(name)) return i;
+  }
+  return undefined;
+}
