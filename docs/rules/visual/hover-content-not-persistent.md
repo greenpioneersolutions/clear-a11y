@@ -20,7 +20,7 @@ People who read slowly, use magnification or need time to understand the content
 
 ## How it's measured
 
-Uses the triggers and the open step from [`visual/hover-content-not-dismissible`](hover-content-not-dismissible.md), in hover mode and in focus mode.
+Uses the triggers and the open step from [`visual/hover-content-not-dismissible`](hover-content-not-dismissible.md), in hover mode and in focus mode. Trigger discovery includes open shadow roots (web components); closed shadow roots can't be read and aren't searched (details on that page).
 
 The page's timers run on a controlled clock while a trigger is tested: `setTimeout` and `setInterval` callbacks don't run on their own, and the engine moves time forward when it wants them to. Right after the content appears, it moves the clock 10 seconds forward (`visual.hoverPersistMs`), running every timer that falls due in that time in order, and moving `Date.now()` and `performance.now()` with it. It doesn't wait those 10 seconds, so a tooltip that hides itself after 3 or 5 seconds is caught in milliseconds. If the content is gone while the pointer is still on the trigger (or focus is still on it), the finding is `likely`. If the pointer or focus moved meanwhile, nothing is reported.
 

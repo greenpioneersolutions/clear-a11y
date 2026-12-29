@@ -1,0 +1,6 @@
+{
+  "page": "visual/hover-content-shadow-tooltip-ok.html",
+  "title": "Correct pattern: help tooltips inside web components",
+  "correctPattern": true,
+  "issues": []
+}

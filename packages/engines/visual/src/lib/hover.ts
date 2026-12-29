@@ -28,6 +28,7 @@ import { advanceClock, holdClock, releaseClock } from './hover-clock.js';
 import { markHoverListeners } from './hover-listeners.js';
 import { decodePng } from './png.js';
 import type { HoverTrigger, NewContent } from './probe.js';
+import { findShadowHoverTriggers } from './shadow-hover.js';
 
 /** Virtual time for show delays after a hover or a focus (moved forward on the held clock). */
 const OPEN_VIRTUAL_MS = 400;
@@ -588,9 +589,13 @@ async function attempt<T>(
 /**
  * Hover and focus triggers on the page, at most `pool`: the shared discovery in
  * `@clear-a11y/browser` (stylesheet rules, `aria-describedby`, tooltip data attributes, navigation
- * fly-outs) plus engine-visual's own sources (hover and focus listeners read over CDP, hidden
- * `role="tooltip"`, hint popovers, `aria-haspopup` in navigation). A failed read of one source
- * leaves the others.
+ * fly-outs) plus engine-visual's own sources (the reveal rules of open shadow roots, hover and
+ * focus listeners read over CDP, hidden `role="tooltip"`, hint popovers, `aria-haspopup` in
+ * navigation). A failed read of one source leaves the others.
+ *
+ * A hover or focus listener inside a closed shadow root is a trigger whose content page scripts
+ * can't read: the page view is then reported incomplete for the three rules (ADR 0026), so a
+ * finding there is never taken as fixed.
  */
 export async function discoverHoverTriggers(run: VisualRun, pool: number): Promise<HoverTrigger[]> {
   const { page } = run.ctx;
@@ -599,10 +604,20 @@ export async function discoverHoverTriggers(run: VisualRun, pool: number): Promi
     sources: ['css', 'describedby', 'data-attr', 'nested-list'],
     events: ['hover', 'focus'],
   }).catch(() => []);
+  // Web components (#211 lead 1): `:host(:hover) .tip` and in-root `:hover` reveal rules.
+  const shadow = await findShadowHoverTriggers(page, pool).catch(() => [] as string[]);
   const listeners = await markHoverListeners(page, pool).catch(() => ({ marked: 0, failed: true }));
   if (listeners.failed) run.ctx.log.debug('engine-visual: hover listener read failed');
+  const closed = await probe(page, () => window.__ca11yVisual.hoverClosedCount()).catch(() => 0);
+  if (closed > 0) {
+    run.ctx.log.debug('engine-visual: hover listeners in closed shadow roots', { count: closed });
+    for (const rule of HOVER_RULES) run.ctx.reportIncomplete?.('incomplete', { ruleId: rule.id });
+  }
   return page.evaluate(({ list, n }) => window.__ca11yVisual.hoverCandidates(list, n), {
-    list: shared.map((s) => ({ selector: s.selector, source: s.source })),
+    list: [
+      ...shared.map((s) => ({ selector: s.selector, source: s.source })),
+      ...shadow.map((selector) => ({ selector, source: 'css' as const })),
+    ],
     n: pool,
   });
 }
