@@ -1,4 +1,4 @@
-import type { RuleMeta } from '@clear-a11y/core';
+import { isCommitLikeName, type RuleMeta } from '@clear-a11y/core';
 
 export const keyboardTrapRule: RuleMeta = {
   id: 'keyboard/keyboard-trap',
@@ -112,6 +112,26 @@ export function parseAdvisedExitKeys(text: string): string[] {
     if (out.length === MAX_ADVISED_KEYS) break;
   }
   return out;
+}
+
+/** Keys that activate the focused control. */
+const ACTIVATION_KEYS = new Set(['enter', 'space']);
+/** Roles of fields where Enter can submit the form they sit in. */
+const TEXT_ENTRY_ROLES = new Set(['textbox', 'searchbox', 'combobox', 'spinbutton']);
+
+/**
+ * True when an advised exit key must not be pressed on a page a recorded flow reached (ADR 0035):
+ * it ends in Enter or Space, which activate the focused control, and that control has a
+ * commit-like name ("Place order", `isCommitLikeName`) or is a text field, where Enter can submit
+ * the form. A flow page may act for a signed-in account. Pure.
+ */
+export function advisedKeyUnsafeOnFlowStep(
+  key: string,
+  focused: { name?: string; role?: string },
+): boolean {
+  const last = (key.split('+').pop() ?? '').toLowerCase();
+  if (!ACTIVATION_KEYS.has(last)) return false;
+  return isCommitLikeName(focused.name ?? '') || TEXT_ENTRY_ROLES.has(focused.role ?? '');
 }
 
 const HELP_NAME = /\b(?:help|how to|instructions?|keyboard|shortcuts?|exit|leave|escape)\b/i;

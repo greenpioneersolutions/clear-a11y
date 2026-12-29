@@ -1,9 +1,10 @@
 import {
   captureElement,
-  gotoAndSettle,
+  reloadPageView,
   type Engine,
   type Page,
   type PageContext,
+  type StateMeta,
 } from '@clear-a11y/browser';
 import {
   createFinding,
@@ -99,6 +100,7 @@ import {
 import {
   detectKeyboardTrap,
   helpControlInCycle,
+  advisedKeyUnsafeOnFlowStep,
   keyboardTrapRule,
   parseAdvisedExitKeys,
 } from '../rules/keyboard-trap.js';
@@ -471,14 +473,28 @@ export function createKeyboardEngine(): Engine {
     name: ENGINE_NAME,
     // Presses keys, blurs, closes overlays and follows skip links: needs its own page load.
     mutatesPage: true,
+    // On a recorded flow's step it never loads the address again: its resets go through
+    // `reloadPageView` (a replay of the step from `ctx.restore`), and the load-time window check,
+    // which can't be watched through a replay, is reported as not done (ADR 0035, section 4).
+    runsOnFlowSteps: true,
     run: (ctx) => runKeyboard(ctx),
   };
+}
+
+/**
+ * Whether the checks that run only in a page's own state (frames, title tooltips, skip links and
+ * the probes that load the page again) run in this state: the default state, not a state the
+ * explorer opened and not a recorded flow's step (`kind` "flow", ADR 0035). Exported for tests.
+ */
+export function runsDefaultStateChecks(meta: Pick<StateMeta, 'kind'> | undefined): boolean {
+  return !meta || meta.kind === 'default';
 }
 
 async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   const started = Date.now();
   const options = parseKeyboardOptions(ctx.config.keyboard);
-  const { page } = ctx;
+  // A reset (`reloadPageView`) on a flow step brings a new page: re-read `ctx.page` after one.
+  let { page } = ctx;
   const out = new Findings(
     ctx,
     { url: ctx.url, state: ctx.state, viewport: ctx.viewport.name },
@@ -501,6 +517,7 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
       ctx.reportIncomplete?.('incomplete');
       return out.list;
     }
+    page = ctx.page;
   }
   const overlayState = isOverlayKind(meta?.kind);
   let overlaySelector: string | null = null;
@@ -513,6 +530,7 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
       return out.list;
     }
     overlaySelector = reopened;
+    page = ctx.page;
   }
 
   const measures = new Map<number, FocusMeasure>();
@@ -706,11 +724,16 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   await reportForcedColors(walk, forced, styles, out);
   await reportCompositeFocus(walk, composites, out);
   await reportInvisibleRuns(walk, measures, out);
+  // The page's own state: every check below that loads the page again (skip-link toggle,
+  // overlay, hover and pointer probes, F52) runs only there. A recorded flow's step
+  // (`stateMeta.kind` "flow") isn't one, so on flow steps the engine never resets the page and
+  // never calls `ctx.restore` (`runsDefaultStateChecks`).
+  const ownState = runsDefaultStateChecks(meta);
   // Default state only, like the skip links: the frames are the same in every state.
-  if (!meta || meta.kind === 'default') await checkFramesOutOfTabOrder(ctx, walk, out);
+  if (ownState) await checkFramesOutOfTabOrder(ctx, walk, out);
   // Default state only: text kept in title tooltips on elements the keyboard can't reach (#193).
   // A page read, nothing is hovered.
-  if (!meta || meta.kind === 'default') {
+  if (ownState) {
     const drafts = await checkTitleOnlyContent(ctx, options.maxFindingsPerRule).catch(
       (err: unknown) => {
         ctx.log.debug('title tooltip check failed', { error: String(err) });
@@ -720,14 +743,13 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
     for (const draft of drafts) await out.add(draft, undefined);
   }
   // Default state only: clicking and hovering are tried on fresh loads at the end.
-  const probing = (!meta || meta.kind === 'default') && options.maxPointerProbes > 0;
+  const probing = ownState && options.maxPointerProbes > 0;
   const clickable = await checkClickable(ctx, walk, options, out, { probe: probing });
   await checkScrollRegions(ctx, walk).catch((err: unknown) =>
     ctx.log.debug('scroll region check failed', { error: String(err) }),
   );
   // Skip links are about what Tab reaches from the top: only the part of the walk before a loop.
-  const toggle =
-    !meta || meta.kind === 'default' ? await checkSkipLinks(ctx, beforeResume(walk), out) : null;
+  const toggle = ownState ? await checkSkipLinks(ctx, beforeResume(walk), out) : null;
   // Last: the 2.4.11 exception check presses Escape, which may close the state.
   await reportObscured(ctx, walk, overlaySelector, out);
   // A control that may hide the leading block (2.4.1, SCR28) is pressed after every check that
@@ -739,7 +761,7 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   // Overlays without a dialog role (#132): presses triggers on fresh loads, so it runs last and
   // after the context watch is gone. Its findings are about content hidden in this state, so no
   // screenshot: the page is reloaded when the probe ends.
-  if ((!meta || meta.kind === 'default') && options.maxOverlayProbes > 0) {
+  if (ownState && options.maxOverlayProbes > 0) {
     const drafts = await probeOverlays(ctx, walk, options).catch((err: unknown) => {
       ctx.log.debug('overlay probe failed', { error: String(err) });
       return [];
@@ -748,7 +770,7 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   }
   // Content shown only on hover, then mouse-only handlers (#193): last, after the overlay probe,
   // each within a share of the page time limit so the engine finishes in time.
-  if (!meta || meta.kind === 'default') {
+  if (ownState) {
     const limit = started + Math.floor(ctx.config.timeoutMs * 0.75);
     const hoverBy = Math.min(limit, Date.now() + Math.floor(ctx.config.timeoutMs * 0.2));
     const hover = await checkHoverOnlyContent(ctx, options.maxHoverContentProbes, hoverBy).catch(
@@ -1037,9 +1059,11 @@ async function replayState(ctx: PageContext): Promise<boolean> {
   if (!replay) return false;
   for (let attempt = 1; attempt <= REOPEN_ATTEMPTS; attempt++) {
     try {
-      await gotoAndSettle(ctx.page, ctx.url, ctx.config.timeoutMs);
-      await replay(ctx.page);
-      await preparePage(ctx.page);
+      // On a flow step: a replay of the step (`ctx.restore`), or none left.
+      const page = await reloadPageView(ctx);
+      if (!page) return false;
+      await replay(page);
+      await preparePage(page);
       return true;
     } catch (err) {
       ctx.log.warn('could not replay state', { state: ctx.state, attempt, error: String(err) });
@@ -1194,10 +1218,12 @@ async function checkOverlay(
   const reopen = async (): Promise<OverlayInfo | null | typeof STATE_LOST> => {
     for (let attempt = 1; ; attempt++) {
       try {
-        await gotoAndSettle(page, ctx.url, ctx.config.timeoutMs);
-        await replay(page);
-        await preparePage(page);
-        return await findOverlay(page, trigger);
+        // On a flow step: a replay of the step (`ctx.restore`), which becomes `ctx.page`.
+        const fresh = await reloadPageView(ctx);
+        if (!fresh) return STATE_LOST;
+        await replay(fresh);
+        await preparePage(fresh);
+        return await findOverlay(fresh, trigger);
       } catch (err) {
         ctx.log.warn('could not replay overlay state', {
           state: ctx.state,
@@ -2110,8 +2136,15 @@ async function checkTrap(
     escapedBackward || escapedAfterEscape || modalWithCloseControl
       ? []
       : parseAdvisedExitKeys(await page.evaluate(visibleText));
+  // On a recorded flow's step an advised key that activates the focused control (Enter, Space) is
+  // never pressed on a commit-like control or in a text field, where it could submit a form
+  // (ADR 0035). Without it the trap can't be judged: the rule is reported as not checked.
+  const focusedStop = walk.stops.find((s) => s.selector === first) ?? {};
+  const pressable = ctx.flowStep
+    ? advisedKeys.filter((key) => !advisedKeyUnsafeOnFlowStep(key, focusedStop))
+    : advisedKeys;
   let escapedByAdvisedKey = false;
-  for (const key of advisedKeys) {
+  for (const key of pressable) {
     await page.evaluate(refocus, first);
     await page.keyboard.press(key);
     await page.evaluate(nextFrames);
@@ -2120,6 +2153,10 @@ async function checkTrap(
       escapedByAdvisedKey = true;
       break;
     }
+  }
+  if (!escapedByAdvisedKey && pressable.length < advisedKeys.length) {
+    ctx.reportIncomplete?.('incomplete', { ruleId: keyboardTrapRule.id });
+    return false;
   }
   const input = {
     cycleSize: cycle.members.length,
@@ -2699,16 +2736,22 @@ async function settleBypassToggle(
   pressed: { collapsed: boolean; saved: SavedStorage | null },
   out: Findings,
 ): Promise<void> {
-  const { page } = ctx;
-  const base = page.url().replace(/#.*$/, '');
-  if (pressed.saved) await restoreStorage(page, pressed.saved).catch(() => undefined);
-  await gotoAndSettle(page, base, ctx.config.timeoutMs)
-    .then(() => preparePage(page))
-    .catch((err: unknown) =>
-      ctx.log.debug('reload after bypass toggle failed', { error: String(err) }),
-    );
+  const base = ctx.page.url().replace(/#.*$/, '');
+  if (pressed.saved) await restoreStorage(ctx.page, pressed.saved).catch(() => undefined);
+  // On a flow step: a replay of the step (`ctx.restore`), which becomes `ctx.page`. Without one
+  // the page stays as the press left it, and the checks after this one are reported as not done.
+  const fresh = await reloadPageView(ctx, base)
+    .then(async (p) => {
+      if (p) await preparePage(p);
+      return p;
+    })
+    .catch((err: unknown) => {
+      ctx.log.debug('reload after bypass toggle failed', { error: String(err) });
+      return ctx.page;
+    });
+  if (!fresh) ctx.reportIncomplete?.('incomplete');
   if (pressed.collapsed) {
-    recordMechanismPass(ctx, await page.evaluate(documentSelector).catch(() => 'html'), {
+    recordMechanismPass(ctx, await ctx.page.evaluate(documentSelector).catch(() => 'html'), {
       mechanism: 'toggle',
       toggle: pending.toggle,
       collapsedStops: pending.block.length,

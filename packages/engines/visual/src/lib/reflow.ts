@@ -1,4 +1,5 @@
 import { VIEWPORTS, type Page } from '@clear-a11y/browser';
+import { isCommitLikeName } from '@clear-a11y/core';
 import {
   detectReflowClipped,
   partitionReported,
@@ -304,13 +305,27 @@ async function reportVerticalPage(run: VisualRun, m: ReflowMeasure): Promise<voi
 }
 
 /**
+ * Whether a control named `name` may be pressed: on a page a recorded flow reached
+ * (`ctx.flowStep`, which may act for a signed-in account), never one with a commit-like name
+ * (pay, place order, delete...), as the state explorer does (ADR 0035, Consequences). Pure.
+ */
+export function pressableOnPage(flowStep: boolean | undefined, name: string): boolean {
+  return !(flowStep === true && isCommitLikeName(name));
+}
+
+/**
  * True when the region is a carousel whose own previous/next buttons move it (#197): pressing
  * "next" changes its scroll position. The position is put back afterwards.
  */
 async function worksAsCarousel(run: VisualRun, s: ReflowScroller): Promise<boolean> {
   const { page } = run.ctx;
-  const controls = s.buttons
-    .filter((b) => isCarouselControlName(b.name))
+  const named = s.buttons.filter((b) => isCarouselControlName(b.name));
+  const pressable = named.filter((b) => pressableOnPage(run.ctx.flowStep, b.name));
+  // A control skipped on a flow page leaves the carousel unproven: the question stays, and the
+  // report says the rule wasn't fully checked.
+  if (pressable.length < named.length)
+    run.ctx.reportIncomplete?.('incomplete', { ruleId: reflowTwoDimensionalRule.id });
+  const controls = pressable
     .sort((a, b) => Number(isNextControlName(b.name)) - Number(isNextControlName(a.name)))
     .slice(0, MAX_CAROUSEL_TRIES);
   for (const b of controls) {
@@ -596,7 +611,13 @@ async function findLostContent(
   if (!lost.length) return undefined;
   const fresh = newItems(wide, narrow);
   const tried: ContentItem[] = [];
-  for (const t of fresh.filter((i) => i.toggle).slice(0, MAX_TOGGLES)) {
+  const toggles = fresh.filter((i) => i.toggle);
+  const pressable = toggles.filter((t) => pressableOnPage(run.ctx.flowStep, t.name));
+  // A toggle skipped on a flow page is never tried, so no verdict is given (`classifyLost`), and
+  // the report says the rule wasn't fully checked.
+  if (pressable.length < toggles.length)
+    run.ctx.reportIncomplete?.('incomplete', { ruleId: reflowContentLostRule.id });
+  for (const t of pressable.slice(0, MAX_TOGGLES)) {
     if (!lost.length || run.outOfTime(TOGGLE_MS)) break;
     tried.push(t);
     await page.evaluate((id) => window.__ca11yVisual.click(id), t.id);

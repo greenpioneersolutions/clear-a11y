@@ -1,6 +1,15 @@
 {
   "page": "flow/shop-basket.html",
-  "title": "Book shop flow, step 2: the basket (correct pattern)",
-  "correctPattern": true,
-  "issues": []
+  "title": "Book shop flow, step 2: the basket, with a Check out link that hides its focus outline",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "flow/shop-basket#1",
+      "wcag": ["2.4.7"],
+      "selector": "#check-out",
+      "layer": "keyboard",
+      "description": "The Check out link removes its focus outline with nothing to replace it, so keyboard users can't see when it has focus. The flow scans this step as shop/basket, after signing in; the keyboard engine checks it on a replay of the flow.",
+      "ruleId": "keyboard/focus-not-visible"
+    }
+  ]
 }

@@ -37,7 +37,16 @@ export class Driver {
       await ensureHelpers(this.page);
       return;
     }
-    await this.page.goto(this.ctx.url, { waitUntil: 'load', timeout: this.ctx.config.timeoutMs });
+    if (this.ctx.flowStep) {
+      // A flow step's address doesn't bring the step back: a replay of it (`ctx.restore`, which
+      // becomes `ctx.page`), or the script can't start from a clean page (ADR 0035, section 4).
+      if (!(await this.ctx.restore?.())) throw new Error('no fresh copy of this flow step is left');
+    } else {
+      await this.page.goto(this.ctx.url, {
+        waitUntil: 'load',
+        timeout: this.ctx.config.timeoutMs,
+      });
+    }
     if (this.ctx.stateMeta?.replay) await this.ctx.stateMeta.replay(this.page);
     await ensureHelpers(this.page);
     this.dirty = false;

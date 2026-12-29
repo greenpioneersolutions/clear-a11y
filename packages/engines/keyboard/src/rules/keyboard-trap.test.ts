@@ -1,4 +1,5 @@
 import {
+  advisedKeyUnsafeOnFlowStep,
   detectKeyboardTrap,
   helpControlInCycle,
   keyboardTrapRule,
@@ -106,5 +107,29 @@ describe('helpControlInCycle', () => {
     expect(helpControlInCycle(tips, new Set(['#h']))).toBeUndefined();
     const help = [{ selector: '#h', role: 'link', name: 'Help' }];
     expect(helpControlInCycle(help, new Set(['#h']))).toBe('#h');
+  });
+});
+
+describe('advisedKeyUnsafeOnFlowStep (flow pages, ADR 0035)', () => {
+  it('never presses Enter or Space on a commit-like control or in a text field', () => {
+    expect(
+      advisedKeyUnsafeOnFlowStep('Control+Enter', { role: 'button', name: 'Place order' }),
+    ).toBe(true);
+    expect(advisedKeyUnsafeOnFlowStep('Shift+Space', { role: 'button', name: 'Pay now' })).toBe(
+      true,
+    );
+    expect(advisedKeyUnsafeOnFlowStep('Alt+Enter', { role: 'textbox', name: 'Gift message' })).toBe(
+      true,
+    );
+  });
+
+  it('presses other keys, and Enter on controls that commit nothing', () => {
+    expect(advisedKeyUnsafeOnFlowStep('Control+m', { role: 'button', name: 'Place order' })).toBe(
+      false,
+    );
+    expect(advisedKeyUnsafeOnFlowStep('Control+Enter', { role: 'button', name: 'Help' })).toBe(
+      false,
+    );
+    expect(advisedKeyUnsafeOnFlowStep('Alt+Shift+q', {})).toBe(false);
   });
 });

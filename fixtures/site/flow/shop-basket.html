@@ -9,17 +9,20 @@
       a { color: #1a5fb4; }
       /* An explicit focus style, so the result does not depend on the platform's default focus ring. */
       :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Seeded barrier, on the basket step of fixtures/flows/shop-checkout.flow.json: the "Check
+         out" link loses its focus outline with nothing to replace it (WCAG 2.4.7). At the flow
+         step the keyboard engine finds it on a replay of the flow (ADR 0035, section 4). */
+      #check-out:focus-visible { outline: none; }
     </style>
   </head>
   <body>
     <main>
       <h1>Your basket</h1>
-      <!-- Correct pattern: the basket step of fixtures/flows/shop-checkout.flow.json. -->
       <ul>
         <li>The Accessible Web, paperback: £12.00</li>
       </ul>
       <p>Total: £12.00</p>
-      <p><a href="shop-checkout.html">Check out</a></p>
+      <p><a id="check-out" href="shop-checkout.html">Check out</a></p>
     </main>
   </body>
 </html>

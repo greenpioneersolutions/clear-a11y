@@ -417,6 +417,7 @@ describe('flow steps', () => {
   });
 
   it('gives a flow timeoutMs for its own steps and once more per scan step', () => {
+    // Replays have their own budget per step (stepReplayBudgetMs), not counted here.
     expect(flowBudgetMs(flowOf(), 30_000)).toBe(60_000);
   });
 

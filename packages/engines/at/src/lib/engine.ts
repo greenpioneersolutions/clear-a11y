@@ -91,6 +91,10 @@ export function phasesFor(ctx: Pick<PageContext, 'state' | 'stateMeta'>): {
 export function createAtEngine(): Engine {
   return {
     name: ENGINE_NAME,
+    // On a recorded flow's step (state `<flow>/<label>`, `stateMeta.kind` "flow") the probes, which
+    // load the page again with the announcement recorder, don't run (`phasesFor`): only the checks
+    // that read the page do, so it never loads a flow step's address (ADR 0035, section 4).
+    runsOnFlowSteps: true,
     async run(ctx: PageContext): Promise<Finding[]> {
       const config = parseAtConfig(ctx.config.at);
       const phases = phasesFor(ctx);

@@ -157,6 +157,8 @@ export function createPageContext(input: {
   documentResponse?: DocumentResponse;
   /** The page was reached by replaying a recorded flow (`PageContext.flowStep`). */
   flowStep?: boolean;
+  /** A fresh copy of a flow step (`PageContext.restore`). */
+  restore?: PageContext['restore'];
 }): PageContext {
   const documentResponse = input.documentResponse ?? documentResponseOf(input.page);
   return {
@@ -174,7 +176,25 @@ export function createPageContext(input: {
     ...(input.recordObservation ? { recordObservation: input.recordObservation } : {}),
     ...(input.observations ? { observations: input.observations } : {}),
     ...(input.flowStep ? { flowStep: true } : {}),
+    ...(input.restore ? { restore: input.restore } : {}),
   };
+}
+
+/**
+ * Brings the page view back as it loaded, for a check that needs a clean page, and returns the page
+ * to go on with. On an ordinary page it loads `url` (default `ctx.url`) again on `ctx.page` and
+ * returns `ctx.page`. On a recorded flow's step (`ctx.flowStep`, ADR 0035) loading the address
+ * again doesn't bring the step back, so it asks `ctx.restore` for a fresh replay of the step (which
+ * also becomes `ctx.page`) and never loads `url`. Undefined there when no copy is left: the caller
+ * skips the work and reports it with `ctx.reportIncomplete`.
+ */
+export async function reloadPageView(
+  ctx: Pick<PageContext, 'page' | 'url' | 'config' | 'flowStep' | 'restore'>,
+  url: string = ctx.url,
+): Promise<Page | undefined> {
+  if (ctx.flowStep) return ctx.restore ? ctx.restore() : undefined;
+  await gotoAndSettle(ctx.page, url, ctx.config.timeoutMs);
+  return ctx.page;
 }
 
 /** Chrome DevTools Protocol session for the page (accessibility tree, input emulation). */

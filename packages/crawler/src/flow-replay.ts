@@ -6,6 +6,7 @@ import {
   literalIntoSecretFieldProblem,
   resolveFlowUrl,
   type Flow,
+  type FlowControlSeen,
   type FlowFieldInfo,
   type FlowScanStep,
   type FlowStep,
@@ -88,6 +89,11 @@ export interface FlowElement {
   press(key: string, timeoutMs: number): Promise<void>;
   /** The attributes that decide whether the element is a field for a secret. */
   fieldInfo(): Promise<FlowFieldInfo>;
+  /**
+   * The element's name and whether it is a form field (`FlowControlSeen`), for judging whether a
+   * replay of the step could commit something (ADR 0035, Amendment 1, Proposed).
+   */
+  describe(): Promise<FlowControlSeen>;
 }
 
 /** What replaying needs from a browser page. `playwrightFlowDriver` is the real one. */
@@ -133,6 +139,43 @@ export function targetLocator(page: Page, target: FlowTarget): Locator {
   return page.locator(`css=${target.css}`);
 }
 
+/** Most characters read from each part of a control's name. */
+const MAX_CONTROL_TEXT = 200;
+
+/**
+ * Runs in the page: the parts of an element's accessible name (aria-label, aria-labelledby text,
+ * its text, a button input's value, image alt text, title), each cut short, and whether it is a
+ * form field. Every part is kept, so a commit-like word in any of them counts.
+ */
+function readControl(el: Element, max: number): FlowControlSeen {
+  const tag = el.tagName.toLowerCase();
+  const type = (el.getAttribute('type') ?? '').toLowerCase();
+  const role = (el.getAttribute('role') ?? '').toLowerCase();
+  const buttonInput = tag === 'input' && ['button', 'submit', 'reset', 'image'].includes(type);
+  const field =
+    (el instanceof HTMLElement && el.isContentEditable) ||
+    tag === 'textarea' ||
+    tag === 'select' ||
+    (tag === 'input' && !buttonInput) ||
+    ['textbox', 'searchbox', 'combobox', 'spinbutton', 'listbox', 'slider'].includes(role);
+  const labelledBy = (el.getAttribute('aria-labelledby') ?? '')
+    .split(' ')
+    .filter((id) => id.length > 0)
+    .map((id) => el.ownerDocument.getElementById(id)?.textContent ?? '');
+  const alts = [...el.querySelectorAll('img[alt]')].map((img) => img.getAttribute('alt') ?? '');
+  const parts = [
+    el.getAttribute('aria-label') ?? '',
+    ...labelledBy,
+    buttonInput ? ((el as HTMLInputElement).value ?? '') : (el.textContent ?? ''),
+    el.getAttribute('alt') ?? '',
+    ...alts,
+    el.getAttribute('title') ?? '',
+  ]
+    .map((p) => p.trim().slice(0, max))
+    .filter((p) => p.length > 0);
+  return parts.length ? { name: parts.join(' | '), field } : { field };
+}
+
 /** The real driver, on a Playwright page. Only visible elements count as matches. */
 export function playwrightFlowDriver(page: Page): FlowDriver {
   const visible = (target: FlowTarget) => targetLocator(page, target).filter({ visible: true });
@@ -149,6 +192,7 @@ export function playwrightFlowDriver(page: Page): FlowDriver {
         type: el.getAttribute('type'),
         autocomplete: el.getAttribute('autocomplete'),
       })),
+    describe: () => loc.evaluate(readControl, MAX_CONTROL_TEXT),
   });
   return {
     url: () => page.url(),
@@ -212,6 +256,12 @@ export interface ReplayFlowOptions {
    * stop the flow like a failed step.
    */
   onScan: (step: FlowScanStep, index: number) => Promise<void>;
+  /**
+   * Called before a `click` or targeted `press` acts, with what the element showed
+   * (`FlowElement.describe`): its name and whether it is a form field. Not called when it can't be
+   * read, so the step stays unknown (ADR 0035, Amendment 1, Proposed).
+   */
+  onControl?: (index: number, seen: FlowControlSeen) => void;
   /** Called after each step that ran, with its number from 0. */
   onStep?: (step: FlowStep, index: number) => void;
   /** Stops the replay between steps. */
@@ -302,10 +352,13 @@ async function runStep(
       await driver.goto(url, timeout);
       return;
     }
-    case 'click':
-      await (await driver.find(step.target, timeout)).click(timeout);
+    case 'click': {
+      const el = await driver.find(step.target, timeout);
+      await noteControl(el, index, options);
+      await el.click(timeout);
       await driver.settle(timeout);
       return;
+    }
     case 'type': {
       const value = options.values.get(index);
       if (value === undefined) throw new FlowStepError('no value was resolved for this step');
@@ -327,8 +380,11 @@ async function runStep(
       await driver.settle(timeout);
       return;
     case 'press':
-      if (step.target) await (await driver.find(step.target, timeout)).press(step.key, timeout);
-      else await driver.press(step.key, timeout);
+      if (step.target) {
+        const el = await driver.find(step.target, timeout);
+        await noteControl(el, index, options);
+        await el.press(step.key, timeout);
+      } else await driver.press(step.key, timeout);
       await driver.settle(timeout);
       return;
     case 'waitFor':
@@ -344,6 +400,17 @@ async function runStep(
       return;
     }
   }
+}
+
+/** Reads the element a step is about to act on for `onControl`; a failed read is left out. */
+async function noteControl(
+  el: FlowElement,
+  index: number,
+  options: ReplayFlowOptions,
+): Promise<void> {
+  if (!options.onControl) return;
+  const seen = await el.describe().catch(() => undefined);
+  if (seen) options.onControl(index, seen);
 }
 
 /** Replays `flow` on a Playwright page (see `runFlowSteps`). */

@@ -157,6 +157,18 @@ export interface PageContext {
    * every other page.
    */
   flowStep?: boolean;
+  /**
+   * On a recorded flow's step (`flowStep`), a fresh copy of the page at the same step (ADR 0035,
+   * section 4): the runner replays the flow from its start up to this `scan` step in a fresh browser
+   * context, makes the new page `ctx.page`, and returns it. Use it instead of loading `url` again,
+   * which doesn't bring a flow step back (`reloadPageView` does this for you). It returns undefined
+   * when there is no copy to give: the flow says `"restore": "none"`, the step's replays (at most
+   * `FLOW_LIMITS.maxReplaysPerScan`, shared with the runner's own) are used up, or the replay failed
+   * or left the scan's origins. Then skip the work that needed the clean page and report it with
+   * `reportIncomplete`. The runner closes every page it returns when the step's scan ends. Absent on
+   * every other page.
+   */
+  restore?: () => Promise<Page | undefined>;
 }
 
 export interface Engine {
@@ -167,6 +179,15 @@ export interface Engine {
    * shared page load and gives every other engine a fresh load of the same state.
    */
   mutatesPage?: boolean;
+  /**
+   * For engines that change the page: set to true when the engine has work to do on a recorded
+   * flow's step (`ctx.flowStep`) and never loads `ctx.url` again there. It calls `ctx.restore` for a
+   * clean page instead (`reloadPageView`), or skips that work and reports it incomplete. The runner
+   * gives such engines a fresh replay of the step, within the step's replay limit; other engines that
+   * change the page don't run on flow steps and are reported as not run (ADR 0035, section 4).
+   * Read-only engines run on the live flow page and ignore it.
+   */
+  runsOnFlowSteps?: boolean;
   /**
    * Set to true when the engine reads `ctx.observations()` (ADR 0018). The runner then runs it
    * after the other engines of the same page view, so their observations are complete.
