@@ -630,10 +630,19 @@ describe('engine-visual (integration)', () => {
     it('puts back the paragraph blocks and generated text it changed', async () => {
       const fx = await harness.open('visual/text-spacing-paragraph-blocks.html');
       await createVisualEngine().run(fx.ctx);
-      const styled = await fx.page.evaluate(
-        () => document.querySelectorAll('#care-card [style], [data-ca11y-generated-off]').length,
-      );
-      expect(styled).toBe(0);
+      // What the wider passes change: an inline margin on the paragraph blocks, and the marker and
+      // style element that turn generated text off. (Other checks leave an empty style="" behind,
+      // which sets nothing; that is not what this test is about.)
+      const left = await fx.page.evaluate(() => ({
+        margins: Array.from(document.querySelectorAll<HTMLElement>('#care-card div')).filter(
+          (d) => d.style.marginBottom !== '',
+        ).length,
+        markers: document.querySelectorAll('[data-ca11y-generated-off]').length,
+        offStyles: Array.from(document.querySelectorAll('style')).filter((s) =>
+          (s.textContent ?? '').includes('data-ca11y-generated-off'),
+        ).length,
+      }));
+      expect(left).toEqual({ margins: 0, markers: 0, offStyles: 0 });
       await fx.close();
     });
 
