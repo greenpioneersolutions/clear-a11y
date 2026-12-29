@@ -9,6 +9,8 @@ export type ViewId =
   | 'focus-paths'
   | 'reading-order'
   | 'since-last'
+  /** Recorded flows (ADR 0035). */
+  | 'flows'
   /** A fragment naming an element; the app works out which view shows it. */
   | 'anchor';
 
@@ -32,6 +34,7 @@ const SIMPLE = new Map<string, ViewId>([
   ['focus-paths', 'focus-paths'],
   ['reading-order', 'reading-order'],
   ['since-last', 'since-last'],
+  ['flows', 'flows'],
 ]);
 
 const decode = (s: string): string | undefined => {
@@ -45,7 +48,7 @@ const decode = (s: string): string | undefined => {
 /**
  * Reads a location hash. Besides the app's own routes it accepts every anchor the plain report
  * links to (`#finding-N`, `#question-N`, `#tier-*`, `#summary`, `#review-queue`, `#pages`,
- * `#since-last`), so old links and the server-rendered links keep working.
+ * `#since-last`, `#flows`), so old links and the server-rendered links keep working.
  */
 export function parseRoute(hash: string): Route {
   const raw = hash.startsWith('#') ? hash.slice(1) : hash;

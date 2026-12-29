@@ -1,0 +1,216 @@
+import type { FlowRun } from '@clear-a11y/core';
+import { sampleFlowsResult, sampleResult } from '../test/sample.js';
+import {
+  engineNotRunReason,
+  flowCounts,
+  flowSarifProperties,
+  flowView,
+  flowViews,
+  sentence,
+} from './flows.js';
+
+describe('flowViews', () => {
+  const result = sampleFlowsResult();
+  const [checkout, signIn, admin] = flowViews(result);
+
+  it('is empty when no flow ran', () => {
+    expect(flowViews(sampleResult())).toEqual([]);
+  });
+
+  it('numbers the flows in result order', () => {
+    expect([checkout?.n, signIn?.n, admin?.n]).toEqual([1, 2, 3]);
+    expect(checkout?.id).toBe('checkout');
+    expect(checkout?.file).toBe('flows/checkout.json');
+  });
+
+  it('says where a stopped flow stopped, and why', () => {
+    expect(checkout?.statusLabel).toBe('Stopped at step 4');
+    expect(checkout?.reason).toBe('click button "Continue" failed: no element matched');
+    expect(checkout?.summary).toBe(
+      'Stopped at step 4: click button "Continue" failed: no element matched. 1 of 2 scan steps scanned, 1 of them only partly checked.',
+    );
+  });
+
+  it('says a finished flow ran every step', () => {
+    expect(signIn?.statusLabel).toBe('Finished');
+    expect(signIn?.reason).toBeUndefined();
+    expect(signIn?.summary).toBe('Finished: every step ran. 1 of 1 scan step scanned.');
+  });
+
+  it('says a flow that never started scanned nothing', () => {
+    expect(admin?.statusLabel).toBe('Did not start');
+    expect(admin?.summary).toBe(
+      'Did not start: the environment variable ADMIN_PASSWORD is not set. 0 of 1 scan step scanned.',
+    );
+    expect(admin?.scans[0]?.explanation).toBe(
+      'Not scanned: the flow did not start. It has no findings because nothing checked it.',
+    );
+  });
+
+  it('keeps the step descriptions as recorded, placeholders and all', () => {
+    expect(checkout?.steps.map((s) => s.description)).toContain(
+      'type into label "Password": ${secret:pw}',
+    );
+  });
+
+  it('never calls a step with engines not run fully checked', () => {
+    const scan = checkout?.scans[0];
+    expect(scan?.coverage).toBe('partly-checked');
+    expect(scan?.label).toBe('Partly checked');
+    expect(scan?.explanation).toBe(
+      'Partly checked: 3 engines did not run, 1 engine did not finish, 1 error. Its 1 finding comes only from the engines that ran, so barriers the others look for may be missing.',
+    );
+  });
+
+  it('gives each engine that did not run a reason', () => {
+    const gaps = checkout?.scans[0]?.enginesNotRun ?? [];
+    expect(gaps.map((g) => g.engine)).toEqual(['engine-keyboard', 'engine-states', 'ai-alt-text']);
+    expect(gaps[0]?.reason).toMatch(/changes the page.*no replay was made/);
+    expect(gaps[1]?.reason).toMatch(/exploring states/);
+    expect(gaps[2]?.reason).toMatch(/sends page content to a model/);
+  });
+
+  it('lists engines that ran but did not finish, without repeating engines that did not run', () => {
+    expect(checkout?.scans[0]?.enginesIncomplete).toEqual([
+      { engine: 'engine-at', reason: 'it ran out of its time budget' },
+    ]);
+  });
+
+  it("links only that step's findings at the flow's viewport", () => {
+    const scan = checkout?.scans[0];
+    expect(scan?.findings.map((f) => [f.page.state, f.page.viewport])).toEqual([
+      ['checkout/cart', 'desktop'],
+    ]);
+    expect(scan?.errors.map((e) => e.engine)).toEqual(['engine-visual']);
+    expect(scan?.replaysSkipped).toMatch(/Place order/);
+    expect(scan?.skippedControls).toEqual([{ selector: '#pay', name: 'Pay now' }]);
+  });
+
+  it('marks scan steps after the stop as not scanned, with no findings', () => {
+    const scan = checkout?.scans[1];
+    expect(scan?.coverage).toBe('not-scanned');
+    expect(scan?.findings).toEqual([]);
+    expect(scan?.explanation).toBe(
+      'Not scanned: the flow stopped at step 4, before this step. It has no findings because nothing checked it.',
+    );
+  });
+
+  it('says so when the flow stopped at the scan step itself', () => {
+    const run: FlowRun = {
+      id: 'f',
+      name: 'F',
+      viewport: 'desktop',
+      status: 'stopped',
+      steps: [],
+      stopped: { step: 2, reason: 'the page went to another address while it was scanned' },
+      scans: [{ step: 2, state: 'f/a', status: 'not-scanned' }],
+    };
+    expect(flowView(run, 1, { findings: [], errors: [] }).scans[0]?.explanation).toMatch(
+      /^Not scanned: the flow stopped at this step\./,
+    );
+  });
+
+  it('says every engine ran only when none was left out, none stopped short and none failed', () => {
+    const scan = signIn?.scans[0];
+    expect(scan?.coverage).toBe('every-engine');
+    expect(scan?.label).toBe('Scanned by every engine');
+    expect(scan?.explanation).toBe('Every engine of this scan ran here and finished: 1 finding.');
+  });
+
+  it('does not count a too-little-text note as a gap', () => {
+    const run = result.flows?.[1] as FlowRun;
+    const view = flowView(run, 1, {
+      findings: [],
+      errors: [],
+      incompletePages: [
+        {
+          url: 'http://127.0.0.1:4173/account.html',
+          state: 'sign-in/account',
+          viewport: 'desktop',
+          engine: 'engine-at',
+          reason: 'too-little-text',
+          ruleId: 'at/page-language-mismatch',
+        },
+      ],
+    });
+    expect(view.scans[0]?.coverage).toBe('every-engine');
+  });
+
+  it('names the rules when only some of an engine was cut short', () => {
+    const run = result.flows?.[1] as FlowRun;
+    const view = flowView(run, 1, {
+      findings: [],
+      errors: [],
+      incompletePages: [
+        {
+          url: 'http://127.0.0.1:4173/account.html',
+          state: 'sign-in/account',
+          viewport: 'desktop',
+          engine: 'engine-visual',
+          reason: 'cap',
+          ruleId: 'visual/target-size',
+        },
+      ],
+    });
+    expect(view.scans[0]?.enginesIncomplete).toEqual([
+      {
+        engine: 'engine-visual',
+        reason: 'it reached a limit and left some items unchecked (rules: visual/target-size)',
+      },
+    ]);
+  });
+});
+
+describe('engineNotRunReason', () => {
+  it('explains a page-changing engine with no replay available', () => {
+    expect(engineNotRunReason('engine-widgets', {})).toMatch(/none was available to it/);
+  });
+  it('explains personas like AI judges', () => {
+    expect(engineNotRunReason('persona-screen-reader', {})).toMatch(/model/);
+  });
+});
+
+describe('flowCounts', () => {
+  it('counts finished, stopped and not-started runs', () => {
+    expect(flowCounts(flowViews(sampleFlowsResult()))).toBe(
+      '1 finished, 1 stopped, 1 did not start',
+    );
+  });
+});
+
+describe('sentence', () => {
+  it('ends text with one full stop', () => {
+    expect(sentence('it failed')).toBe('it failed.');
+    expect(sentence('it failed. ')).toBe('it failed.');
+    expect(sentence('why?')).toBe('why?');
+  });
+  it('handles a long adversarial string quickly', () => {
+    expect(sentence(`${'.'.repeat(50_000)}x`)).toMatch(/x\.$/);
+  });
+});
+
+describe('flowSarifProperties', () => {
+  it('carries the summary, counts and gaps, never the findings themselves', () => {
+    const [checkout] = flowSarifProperties(flowViews(sampleFlowsResult()));
+    expect(checkout).toMatchObject({
+      id: 'checkout',
+      status: 'stopped',
+      reason: 'click button "Continue" failed: no element matched',
+    });
+    expect(checkout?.scans[0]).toMatchObject({
+      step: 3,
+      state: 'checkout/cart',
+      coverage: 'partly-checked',
+      findings: 1,
+      skippedControls: [{ selector: '#pay', name: 'Pay now' }],
+    });
+    expect(checkout?.scans[1]).toEqual({
+      step: 6,
+      state: 'checkout/paid',
+      coverage: 'not-scanned',
+      summary:
+        'Not scanned: the flow stopped at step 4, before this step. It has no findings because nothing checked it.',
+      findings: 0,
+    });
+  });
+});

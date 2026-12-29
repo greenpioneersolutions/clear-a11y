@@ -8,7 +8,7 @@ import {
   type BrowserSession,
   type StaticServer,
 } from '@clear-a11y/browser';
-import { summarize, type ScanResult } from '@clear-a11y/core';
+import { createFinding, summarize, type ScanResult } from '@clear-a11y/core';
 import { toHtml } from '@clear-a11y/reporter';
 import { scan } from '@clear-a11y/runner';
 import { fixturesSiteDir, startFixtureServer } from '@clear-a11y/test-utils';
@@ -387,4 +387,166 @@ describe('HTML empty report dogfood (integration)', () => {
     },
     600_000,
   );
+});
+
+/**
+ * Recorded flows (ADR 0035): a report whose flows section shows a stopped flow with a partly
+ * checked step (engines not run, replays skipped, skipped controls), a finished flow and one that
+ * never started. Built from a result, like the empty report, so it needs no flow replay.
+ */
+describe('HTML flows report dogfood (integration)', () => {
+  let reports: StaticServer;
+  let session: BrowserSession;
+  let reportUrl: string;
+
+  beforeAll(async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-dogfood-flows-'));
+    const base = 'http://127.0.0.1:4173';
+    const findings = [
+      createFinding({
+        ruleId: 'static/image-alt',
+        wcag: ['1.1.1'],
+        tier: 'violation',
+        confidence: 0.95,
+        engine: 'engine-static',
+        page: { url: `${base}/cart.html`, state: 'checkout/cart', viewport: 'desktop' },
+        target: { selector: '#cart-thumb' },
+        message: 'Images must have alternative text',
+      }),
+      createFinding({
+        ruleId: 'static/link-name',
+        wcag: ['2.4.4', '4.1.2'],
+        tier: 'violation',
+        confidence: 0.95,
+        engine: 'engine-static',
+        page: { url: `${base}/account.html`, state: 'sign-in/account', viewport: 'desktop' },
+        target: { selector: '#account-icon' },
+        message: 'Links must have discernible text',
+      }),
+    ];
+    const result: ScanResult = {
+      schemaVersion: 1,
+      tool: { name: 'clear-a11y', version: '0.0.0-test' },
+      startedAt: '2026-01-01T00:00:00.000Z',
+      finishedAt: '2026-01-01T00:00:01.000Z',
+      targets: [`${base}/cart.html`],
+      pages: [
+        { url: `${base}/cart.html`, viewport: 'desktop', states: ['checkout/cart'] },
+        { url: `${base}/account.html`, viewport: 'desktop', states: ['sign-in/account'] },
+      ],
+      findings,
+      errors: [],
+      summary: summarize(findings),
+      incompletePages: [
+        {
+          url: `${base}/cart.html`,
+          state: 'checkout/cart',
+          viewport: 'desktop',
+          engine: 'engine-keyboard',
+          reason: 'incomplete',
+        },
+      ],
+      flows: [
+        {
+          id: 'checkout',
+          name: 'Checkout as a guest',
+          file: 'flows/checkout-as-a-guest.json',
+          viewport: 'desktop',
+          status: 'stopped',
+          steps: [
+            { step: 1, description: `go to ${base}/cart.html` },
+            { step: 2, description: 'type into label "Password": ${secret:checkout-password}' },
+            { step: 3, description: 'click button "Place order"' },
+            { step: 4, description: 'scan "cart"' },
+          ],
+          stopped: { step: 5, reason: 'click button "Continue" failed: no element matched' },
+          scans: [
+            {
+              step: 4,
+              state: 'checkout/cart',
+              status: 'scanned',
+              url: `${base}/cart.html`,
+              enginesNotRun: ['engine-keyboard', 'engine-states'],
+              replaysSkipped:
+                'step 3 (click button "Place order") presses a control whose name looks like it commits something; set "restore": "replay" in the flow file to replay it anyway',
+              skippedControls: [
+                { selector: '#pay-now-button-with-a-long-selector', name: 'Pay now' },
+              ],
+            },
+            { step: 7, state: 'checkout/confirmation-page', status: 'not-scanned' },
+          ],
+        },
+        {
+          id: 'sign-in',
+          name: 'Sign in',
+          viewport: 'desktop',
+          status: 'completed',
+          steps: [
+            { step: 1, description: `go to ${base}/account.html` },
+            { step: 2, description: 'scan "account"' },
+          ],
+          scans: [
+            {
+              step: 2,
+              state: 'sign-in/account',
+              status: 'scanned',
+              url: `${base}/account.html`,
+            },
+          ],
+        },
+        {
+          id: 'admin',
+          name: 'Admin',
+          viewport: 'desktop',
+          status: 'not-started',
+          steps: [],
+          stopped: { step: 0, reason: 'the environment variable ADMIN_PASSWORD is not set' },
+          scans: [{ step: 3, state: 'admin/home', status: 'not-scanned' }],
+        },
+      ],
+    };
+    await writeFile(join(dir, 'report.html'), toHtml(result));
+    reports = await startStaticServer({ root: dir });
+    reportUrl = reports.url('report.html');
+    session = await launchBrowser();
+  }, 240_000);
+
+  afterAll(async () => {
+    await session?.close();
+    await reports?.close();
+  });
+
+  it.each(['', '#flows'])(
+    'passes a full Clear A11Y scan of "%s" at desktop and 320 px: zero findings',
+    async (hash) => {
+      const result = await scan({
+        targets: [`${reportUrl}${hash}`],
+        session,
+        config: { viewports: DESKTOP_AND_REFLOW },
+      });
+      expect(result.pages[0]?.url).toBe(`${reportUrl}${hash}`);
+      const summary = result.findings.map(
+        (f) => `${f.tier} ${f.ruleId} ${f.target.selector} [${f.page.viewport}]: ${f.message}`,
+      );
+      expect(result.errors).toEqual([]);
+      expect(summary).toEqual([]);
+    },
+    600_000,
+  );
+
+  it('fits 320 px without JavaScript', async () => {
+    const context = await session.browser.newContext({
+      javaScriptEnabled: false,
+      viewport: { width: 320, height: 640 },
+    });
+    try {
+      const page = await context.newPage();
+      await page.goto(reportUrl);
+      expect(await page.locator('#flows .flow:visible').count()).toBe(3);
+      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(width).toBeLessThanOrEqual(320);
+    } finally {
+      await context.close();
+    }
+  });
 });

@@ -231,3 +231,128 @@ export function sampleRetestResult(): ScanResult {
     },
   };
 }
+
+/**
+ * A result with recorded flows (ADR 0035): a checkout flow that stopped after one partly checked
+ * scan step (engines not run, replays skipped, a skipped control, a time budget gap and an
+ * error), and a sign-in flow that finished with every engine. The typed value shows only as its
+ * placeholder, as the runner's redaction leaves it.
+ */
+export function sampleFlowsResult(): ScanResult {
+  const cart = createFinding({
+    ruleId: 'static/image-alt',
+    wcag: ['1.1.1'],
+    tier: 'violation',
+    confidence: 0.95,
+    engine: 'engine-static',
+    page: { url: 'http://127.0.0.1:4173/cart.html', state: 'checkout/cart', viewport: 'desktop' },
+    target: { selector: '#cart-thumb' },
+    message: 'Images must have alternative text',
+  });
+  const account = createFinding({
+    ruleId: 'keyboard/skip-link-missing',
+    wcag: ['2.4.1'],
+    tier: 'needs-review',
+    confidence: 0.5,
+    engine: 'engine-keyboard',
+    page: {
+      url: 'http://127.0.0.1:4173/account.html',
+      state: 'sign-in/account',
+      viewport: 'desktop',
+    },
+    target: { selector: '#site-header' },
+    message: 'No way to skip the navigation.',
+    question: 'Can keyboard users skip this navigation some other way?',
+  });
+  // Same state, other viewport: not a finding of the desktop run.
+  const mobile = createFinding({
+    ...cart,
+    id: undefined,
+    page: { ...cart.page, viewport: 'mobile' },
+  });
+  const findings = [cart, account, mobile];
+  return {
+    ...sampleResult(findings),
+    errors: [
+      {
+        url: 'http://127.0.0.1:4173/cart.html',
+        state: 'checkout/cart',
+        viewport: 'desktop',
+        engine: 'engine-visual',
+        message:
+          'findings dropped: while it worked on a replay of the step, the page left the allowed sites',
+      },
+    ],
+    incompletePages: [
+      {
+        url: 'http://127.0.0.1:4173/cart.html',
+        state: 'checkout/cart',
+        viewport: 'desktop',
+        engine: 'engine-at',
+        reason: 'time-budget',
+      },
+      {
+        url: 'http://127.0.0.1:4173/cart.html',
+        state: 'checkout/cart',
+        viewport: 'desktop',
+        engine: 'engine-keyboard',
+        reason: 'incomplete',
+      },
+    ],
+    flows: [
+      {
+        id: 'checkout',
+        name: 'Checkout <as a guest>',
+        file: 'flows/checkout.json',
+        viewport: 'desktop',
+        status: 'stopped',
+        steps: [
+          { step: 1, description: 'go to http://127.0.0.1:4173/cart.html' },
+          { step: 2, description: 'type into label "Password": ${secret:pw}' },
+          { step: 3, description: 'scan "cart"' },
+        ],
+        stopped: { step: 4, reason: 'click button "Continue" failed: no element matched' },
+        scans: [
+          {
+            step: 3,
+            state: 'checkout/cart',
+            status: 'scanned',
+            url: 'http://127.0.0.1:4173/cart.html',
+            enginesNotRun: ['engine-keyboard', 'engine-states', 'ai-alt-text'],
+            replaysSkipped:
+              'step 2 (click button "Place order") presses a control whose name looks like it commits something',
+            skippedControls: [{ selector: '#pay', name: 'Pay now' }],
+          },
+          { step: 6, state: 'checkout/paid', status: 'not-scanned' },
+        ],
+      },
+      {
+        id: 'sign-in',
+        name: 'Sign in',
+        viewport: 'desktop',
+        status: 'completed',
+        steps: [
+          { step: 1, description: 'go to http://127.0.0.1:4173/account.html' },
+          { step: 2, description: 'scan "account"' },
+        ],
+        scans: [
+          {
+            step: 2,
+            state: 'sign-in/account',
+            status: 'scanned',
+            url: 'http://127.0.0.1:4173/account.html',
+          },
+        ],
+      },
+      {
+        id: 'admin',
+        name: 'Admin',
+        viewport: 'desktop',
+        status: 'not-started',
+        steps: [],
+        stopped: { step: 0, reason: 'the environment variable ADMIN_PASSWORD is not set' },
+        scans: [{ step: 3, state: 'admin/home', status: 'not-scanned' }],
+      },
+    ],
+  };
+}

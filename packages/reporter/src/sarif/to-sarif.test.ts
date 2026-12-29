@@ -1,6 +1,6 @@
 import { KNOWLEDGE } from '@clear-a11y/knowledge';
 import { z } from 'zod';
-import { sampleFindings, sampleResult } from '../../test/sample.js';
+import { sampleFindings, sampleFlowsResult, sampleResult } from '../../test/sample.js';
 import { sarifLevel } from './levels.js';
 import {
   FINGERPRINT_KEY,
@@ -224,5 +224,36 @@ describe('sarifLocation', () => {
       uriBaseId: 'SRCROOT',
     });
     expect(log.runs[0]!.originalUriBaseIds).toEqual({ SRCROOT: { uri: 'file:///repo/' } });
+  });
+});
+
+describe('toSarif with recorded flows', () => {
+  const result = sampleFlowsResult();
+  const run = toSarif(result).runs[0]!;
+
+  it('carries the flow summary in the run properties and adds no results', () => {
+    expect(SarifShape.safeParse(toSarif(result)).success).toBe(true);
+    expect(run.results).toHaveLength(result.findings.length);
+    const flows = run.properties?.['flows'] as Array<Record<string, unknown>>;
+    expect(flows.map((f) => [f['id'], f['status']])).toEqual([
+      ['checkout', 'stopped'],
+      ['sign-in', 'completed'],
+      ['admin', 'not-started'],
+    ]);
+    expect(flows[0]).toMatchObject({
+      summary: expect.stringContaining('Stopped at step 4'),
+      scans: [
+        expect.objectContaining({ coverage: 'partly-checked', findings: 1 }),
+        expect.objectContaining({ coverage: 'not-scanned', findings: 0 }),
+      ],
+    });
+  });
+
+  it('keeps typed values as their placeholders', () => {
+    expect(JSON.stringify(run.properties)).toContain('${secret:pw}');
+  });
+
+  it('adds no flows property when no flow ran', () => {
+    expect(toSarif(sampleResult()).runs[0]!.properties).toBeUndefined();
   });
 });

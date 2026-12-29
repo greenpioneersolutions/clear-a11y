@@ -7,6 +7,7 @@ import {
   type ScanResult,
   type Tier,
 } from '@clear-a11y/core';
+import { flowsMarkdown } from '@clear-a11y/reporter';
 
 /**
  * Shown with every result that carries page- or repo-derived text. The calling agent must treat
@@ -203,7 +204,7 @@ const scLabel = (sc: string) => {
 
 const mdEscape = (s: string) => s.replace(/([\\`*_[\]<>|])/g, '\\$1');
 
-/** Markdown report: summary, then every finding grouped by tier (capped), then errors. */
+/** Markdown report: summary, then every finding grouped by tier (capped), recorded flows, errors. */
 export function toMarkdown(
   result: ScanResult,
   options: { dir: string | null; maxFindings?: number; notices?: readonly string[] },
@@ -256,6 +257,8 @@ export function toMarkdown(
       '',
     );
   if (!result.findings.length) lines.push('No findings.', '');
+  // Recorded flows (ADR 0035): how each ended and what each scan step checked.
+  lines.push(...flowsMarkdown(result, { level: 2 }));
   if (result.errors.length) {
     lines.push(`## Errors (${result.errors.length})`, '');
     for (const e of result.errors.slice(0, 50))

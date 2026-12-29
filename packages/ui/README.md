@@ -7,7 +7,7 @@ Preact components, design tokens and the report app shared by the Clear A11Y HTM
 - **Colour tokens** (`COLORS`): light and dark palettes, unit tested for WCAG AA (text 4.5:1, non-text 3:1).
 - **Search** (`tokenize`, `buildSearchIndex`, `searchIndex`): a small prefix index the reporter builds when it writes a report, and the browser queries offline.
 - **Findings helpers** (`groupFindings`, `filterByTier`, `paginate`, `parseRoute`, `formatRoute`).
-- **The report app** (`REPORT_APP_JS`, `SHELL_CSS`): the script and layout the HTML report embeds. Sidebar, Findings in three panes with paging and a Group switch (Problem, Page, WCAG), and ⌘K / Ctrl+K search.
+- **The report app** (`REPORT_APP_JS`, `SHELL_CSS`): the script and layout the HTML report embeds. Sidebar, Findings in three panes with paging and a Group switch (Problem, Page, WCAG), the server-rendered sections (Summary, Pages, Review, Recorded flows, Since your last report) as views, and ⌘K / Ctrl+K search.
 
 The package's main export has no DOM or Preact code, so Node packages such as `@clear-a11y/reporter` can import it.
 

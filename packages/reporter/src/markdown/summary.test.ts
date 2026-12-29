@@ -1,5 +1,12 @@
 import { createFinding, summarize, type Finding } from '@clear-a11y/core';
-import { hostileFinding, sampleFindings, sampleResult } from '../../test/sample.js';
+import {
+  hostileFinding,
+  sampleFindings,
+  sampleFlowsResult,
+  sampleResult,
+  XSS,
+} from '../../test/sample.js';
+import { flowsMarkdown } from './flows.js';
 import { escapeMarkdown, markdownCode, markdownLink, truncate } from './escape.js';
 import { toMarkdownSummary } from './summary.js';
 
@@ -167,5 +174,58 @@ describe('toMarkdownSummary', () => {
     // Every table row keeps exactly six cells.
     for (const line of md.split('\n').filter((l) => l.startsWith('| ') && l.includes('`')))
       expect(cellPipes(line)).toBe(7);
+  });
+});
+
+describe('flowsMarkdown', () => {
+  const md = flowsMarkdown(sampleFlowsResult()).join('\n');
+
+  it('is empty when no flow ran', () => {
+    expect(flowsMarkdown(sampleResult())).toEqual([]);
+    expect(toMarkdownSummary(sampleResult())).not.toContain('Recorded flows');
+  });
+
+  it('says how each flow ended and what each scan step checked', () => {
+    expect(md).toContain('### Recorded flows (3: 1 finished, 1 stopped, 1 did not start)');
+    expect(md).toContain('#### Checkout &lt;as a guest&gt; (`checkout`, desktop)');
+    expect(md).toContain('Stopped at step 4');
+    expect(md).toContain('- Step 3, state `checkout/cart`: Partly checked');
+    expect(md).toContain(
+      '  - Did not run: `ai-alt-text`, because it sends page content to a model',
+    );
+    expect(md).toContain(
+      '  - Did not finish: `engine-at`, because it ran out of its time budget\\.',
+    );
+    expect(md).toContain('  - Replays skipped: step 2');
+    expect(md).toContain('"Pay now" (`#pay`)');
+    expect(md).toContain('- Step 6, state `checkout/paid`: Not scanned');
+  });
+
+  it('keeps typed values as their placeholders, escaped', () => {
+    expect(md).toContain('\\$\\{secret\\:pw\\}');
+  });
+
+  it('caps the steps listed', () => {
+    const capped = flowsMarkdown(sampleFlowsResult(), { maxSteps: 1 }).join('\n');
+    expect(capped).toContain('- … and 2 more.');
+  });
+
+  it('escapes hostile flow names and control names', () => {
+    const result = sampleFlowsResult();
+    const run = result.flows![0]!;
+    result.flows![0] = {
+      ...run,
+      name: XSS.script,
+      scans: [{ ...run.scans[0]!, skippedControls: [{ selector: XSS.attr, name: XSS.script }] }],
+    };
+    const out = flowsMarkdown(result).join('\n');
+    expect(out).not.toContain('<script>');
+    expect(out).toContain('&lt;script&gt;');
+    // Selectors stay in code spans, where Markdown shows HTML as text.
+    expect(out).toContain('`"><img src=x onerror=alert(1)>`');
+  });
+
+  it('is part of the job summary', () => {
+    expect(toMarkdownSummary(sampleFlowsResult())).toContain('### Recorded flows (3:');
   });
 });

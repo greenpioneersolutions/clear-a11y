@@ -6,6 +6,7 @@ import {
   type Tier,
 } from '@clear-a11y/core';
 import { escapeMarkdown, markdownCode, markdownLink } from './escape.js';
+import { flowsMarkdown } from './flows.js';
 import {
   previousLabel,
   RETEST_LABEL,
@@ -98,8 +99,8 @@ const sortFindings = (findings: readonly Finding[]) =>
 
 /**
  * A Markdown summary of a scan for a GitHub job summary (`$GITHUB_STEP_SUMMARY`) or a PR comment:
- * counts by tier, the top findings with WCAG links, the needs-review questions, scan errors and a
- * pointer to the full HTML report. Every page-derived string is escaped, so page content can't
+ * counts by tier, the top findings with WCAG links, the needs-review questions, the recorded flows,
+ * scan errors and a pointer to the full HTML report. Every page-derived string is escaped, so page content can't
  * inject HTML, links, images, mentions or table cells.
  */
 export function toMarkdownSummary(
@@ -170,6 +171,8 @@ export function toMarkdownSummary(
       out.push(`- … and ${questions.length - maxQuestions} more in the full report.`);
     out.push('', '</details>', '');
   }
+
+  out.push(...flowsMarkdown(result, { level: 3 }));
 
   if (result.errors.length) {
     out.push(

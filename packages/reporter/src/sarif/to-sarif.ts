@@ -6,6 +6,7 @@ import {
   type RetestSummary,
   type ScanResult,
 } from '@clear-a11y/core';
+import { flowSarifProperties, flowViews } from '../flows.js';
 import { collectRules, PROJECT_URL, type RenderOptions, type RuleInfo } from '../rules.js';
 import { sarifLevel } from './levels.js';
 import type { SarifLocation, SarifLog, SarifReportingDescriptor, SarifResult } from './types.js';
@@ -140,6 +141,7 @@ export function toSarif(result: ScanResult, options: SarifOptions = {}): SarifLo
   const index = new Map(rules.map((r, i) => [r.id, i]));
   const version = options.toolVersion ?? result.tool.version;
   const baseline = result.retest ? baselineStates(result.retest) : undefined;
+  const flows = flowViews(result);
   return {
     $schema: SARIF_SCHEMA_URL,
     version: '2.1.0',
@@ -181,26 +183,33 @@ export function toSarif(result: ScanResult, options: SarifOptions = {}): SarifLo
         results: result.findings.map((f) =>
           resultFor(f, index.get(f.ruleId) ?? 0, options.repoRoot, baseline),
         ),
-        ...(result.retest
+        ...(result.retest || flows.length
           ? {
               properties: {
-                retest: {
-                  previous: result.retest.previous,
-                  counts: result.retest.counts,
-                  items: result.retest.items.map((i) => ({
-                    previousId: i.previous.id,
-                    ruleId: i.previous.ruleId,
-                    status: i.status,
-                    locatedBy: i.locatedBy,
-                    note: i.note,
-                    ...(i.question ? { question: i.question } : {}),
-                  })),
-                },
+                // The recorded flows (ADR 0035): how each ended and what each scan step checked.
+                // Carried here, never as results: a flow that stopped is not a finding.
+                ...(result.retest ? { retest: retestProperties(result.retest) } : {}),
+                ...(flows.length ? { flows: flowSarifProperties(flows) } : {}),
               },
             }
           : {}),
       },
     ],
+  };
+}
+
+function retestProperties(retest: NonNullable<ScanResult['retest']>) {
+  return {
+    previous: retest.previous,
+    counts: retest.counts,
+    items: retest.items.map((i) => ({
+      previousId: i.previous.id,
+      ruleId: i.previous.ruleId,
+      status: i.status,
+      locatedBy: i.locatedBy,
+      note: i.note,
+      ...(i.question ? { question: i.question } : {}),
+    })),
   };
 }
 
