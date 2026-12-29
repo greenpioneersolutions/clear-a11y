@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rain jacket: care paragraphs cut off under paragraph spacing</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Seeded barrier (1.4.12, #212 item 5): the care text is three paragraphs built from <div>
+         elements, in a card with a fixed height and overflow hidden. The card has room for the
+         WCAG line, letter and word spacing (each line is short and ends at a <br>, so nothing
+         wraps), but not for the WCAG paragraph spacing of 2em after each paragraph: the last one
+         is pushed out of view. The text-spacing bookmarklet only spaces <p>, so this is found by
+         the wider pass that gives the same spacing to div and li blocks used as paragraphs
+         (likely). Height in em, so it grows with the text when text is resized. */
+      #care-card {
+        max-width: 18rem;
+        height: 12em;
+        overflow: hidden;
+        box-sizing: border-box;
+        border: 1px solid #555;
+        padding: 12px;
+      }
+      #care-card div { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Rain jacket</h1>
+      <h2>Care</h2>
+      <section id="care-card">
+        <div>Wash cold.<br />Use mild soap.</div>
+        <div>Hang in shade.<br />No tumble dryer.</div>
+        <div>Reproof yearly.<br />Store folded.</div>
+      </section>
+    </main>
+  </body>
+</html>

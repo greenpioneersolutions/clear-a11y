@@ -6,6 +6,7 @@ import type { Box, TextBox } from './geometry.js';
 import type { FontMeasure } from './text-size.js';
 import type { TruncationFacts } from './truncation-answer.js';
 import type { InlineSpacingMeasure } from '../rules/text-spacing-inline-important.js';
+import type { ParagraphCandidate } from './spacing-coverage.js';
 import type { ControlHit, HitOutcome } from '../rules/text-spacing-control-lost.js';
 import type { LinkTextStyle } from '../rules/link-color-only.js';
 import type { ContentItem } from '../rules/reflow-content-lost.js';
@@ -355,8 +356,17 @@ export interface VisualProbe {
   /**
    * Elements that clip their content (`overflow: hidden | clip`) and hold visible text, with how
    * much they hide. Walks open shadow roots and same-origin frames (`__ca11yComposed`).
+   *
+   * With `generatedOnly` (#212 item 5), instead the clipping boxes of the top document and its
+   * same-origin frames that hold no text nodes but show words drawn by CSS `::before`/`::after`
+   * (on the box or inside it): the text the default call can't see.
    */
-  clipping(): ClipMeasure[];
+  clipping(generatedOnly?: boolean): ClipMeasure[];
+  /**
+   * The clipping boxes with these probe ids, measured with the generated text (`::before` and
+   * `::after` content) of each box and everything inside it turned off, then turned on again.
+   */
+  clipsWithoutGenerated(ids: number[]): ClipMeasure[];
   /**
    * Ids of every element that has visible text of its own, plus all their composed ancestors:
    * the elements on screen with text in them. Taken at a baseline so `newlyClipped` can tell an
@@ -603,6 +613,17 @@ export interface VisualProbe {
    * exactly as it was.
    */
   setTextSpacing(on: boolean): void;
+  /**
+   * Up to `max` `<div>` and `<li>` elements with text of their own, with what decides whether they
+   * work as paragraphs (#212 item 5; `paragraphBlocks`). Walks open shadow roots and same-origin
+   * frames.
+   */
+  paragraphCandidates(max: number): ParagraphCandidate[];
+  /**
+   * Gives the elements with these probe ids the WCAG paragraph spacing (`margin-bottom: 2em`) as an
+   * inline `!important` style; `null` puts back each changed style attribute exactly as it was.
+   */
+  setParagraphSpacing(ids: number[] | null): void;
   snapshotVisible(): void;
   newlyVisible(): NewContent[];
   visibleIds(ids: number[]): boolean[];
@@ -755,7 +776,47 @@ export function installVisualProbe(): void {
   const isHtml = (el: Element): el is HTMLElement =>
     el.namespaceURI === 'http://www.w3.org/1999/xhtml';
 
-  const clipping = (): ClipMeasure[] => {
+  /** How much a clipping box hides now, or undefined when it doesn't clip. */
+  const clipMeasure = (el: HTMLElement, selector: string): ClipMeasure | undefined => {
+    const cs = C.style(el);
+    const cx = clips(cs.overflowX);
+    const cy = clips(cs.overflowY);
+    if (!cx && !cy) return undefined;
+    return {
+      id: idOf(el),
+      selector,
+      clientWidth: el.clientWidth,
+      clientHeight: el.clientHeight,
+      scrollWidth: cx ? el.scrollWidth : el.clientWidth,
+      scrollHeight: cy ? el.scrollHeight : el.clientHeight,
+      ellipsis: cs.textOverflow === 'ellipsis',
+      nowrap: cs.whiteSpace === 'nowrap' || cs.getPropertyValue('text-wrap-mode') === 'nowrap',
+      ...(Number.isFinite(parseFloat(cs.lineHeight))
+        ? { lineHeight: parseFloat(cs.lineHeight) }
+        : {}),
+      boxHeight: el.getBoundingClientRect().height,
+    };
+  };
+
+  /** Generated text (`::before`/`::after` content) with words, on the element itself. */
+  const ownGeneratedWords = (el: Element): boolean =>
+    (['::before', '::after'] as const).some((which) => {
+      const pcs = C.view(el).getComputedStyle(el, which);
+      const content = pcs.content;
+      if (!content || content === 'none' || content === 'normal') return false;
+      if (pcs.display === 'none' || pcs.visibility !== 'visible') return false;
+      return hasWords(generatedText(content, (n) => el.getAttribute(n)));
+    });
+  /** Elements looked at inside a clipping box for generated text. */
+  const MAX_GENERATED_SCAN = 50;
+  /** The box or one of its first descendants shows generated text with words. */
+  const holdsGeneratedWords = (el: Element): boolean => {
+    if (ownGeneratedWords(el)) return true;
+    const inside = Array.from(el.querySelectorAll('*')).slice(0, MAX_GENERATED_SCAN);
+    return inside.some((d) => H.isVisible(d) && ownGeneratedWords(d));
+  };
+
+  const clipping = (generatedOnly = false): ClipMeasure[] => {
     renderCache.clear();
     const out: ClipMeasure[] = [];
     // Composed (#198): boxes in open shadow roots and same-origin frames clip text too.
@@ -763,32 +824,52 @@ export function installVisualProbe(): void {
       if (!isHtml(el)) continue;
       if (el.matches('input, select, textarea, iframe, frame, video, canvas, img')) continue;
       if (el.closest('svg')) continue;
+      // Generated text is turned off with a document style sheet, which can't reach shadow roots.
+      if (generatedOnly && C.root(el) !== el.ownerDocument) continue;
       const cs = C.style(el);
-      const cx = clips(cs.overflowX);
-      const cy = clips(cs.overflowY);
-      if (!cx && !cy) continue;
+      if (!clips(cs.overflowX) && !clips(cs.overflowY)) continue;
       if (el.clientWidth <= 2 || el.clientHeight <= 2) continue;
-      if (!isRendered(el) || !H.isVisible(el) || !hasVisibleText(el)) continue;
+      if (!isRendered(el) || !H.isVisible(el)) continue;
+      if (generatedOnly ? hasVisibleText(el) || !holdsGeneratedWords(el) : !hasVisibleText(el))
+        continue;
       // A marquee or ticker clips its moving content by design, and the content's position
       // changes between measurements; visual/motion-without-pause (2.2.2) reports it instead.
       // Chromium animates <marquee> internally, out of reach of getAnimations(), so it is named.
       if (el.localName === 'marquee' || C.closest(el, 'marquee') || scrollsForever(el)) continue;
       const selector = C.selector(el);
       if (!selector) continue;
-      out.push({
-        id: idOf(el),
-        selector,
-        clientWidth: el.clientWidth,
-        clientHeight: el.clientHeight,
-        scrollWidth: cx ? el.scrollWidth : el.clientWidth,
-        scrollHeight: cy ? el.scrollHeight : el.clientHeight,
-        ellipsis: cs.textOverflow === 'ellipsis',
-        nowrap: cs.whiteSpace === 'nowrap' || cs.getPropertyValue('text-wrap-mode') === 'nowrap',
-        ...(Number.isFinite(parseFloat(cs.lineHeight))
-          ? { lineHeight: parseFloat(cs.lineHeight) }
-          : {}),
-        boxHeight: el.getBoundingClientRect().height,
-      });
+      const m = clipMeasure(el, selector);
+      if (m) out.push(m);
+    }
+    return out;
+  };
+
+  const GENERATED_OFF = 'data-ca11y-generated-off';
+  const GENERATED_OFF_CSS =
+    `[${GENERATED_OFF}]::before,[${GENERATED_OFF}]::after,` +
+    `[${GENERATED_OFF}] *::before,[${GENERATED_OFF}] *::after{content:none!important}`;
+  const clipsWithoutGenerated = (ids: number[]): ClipMeasure[] => {
+    const boxes = ids
+      .map((id) => byId.get(id))
+      .filter((el): el is HTMLElement => !!el && el.isConnected && isHtml(el));
+    const styles: Element[] = [];
+    for (const doc of new Set(boxes.map((el) => el.ownerDocument))) {
+      const s = doc.createElement('style');
+      s.textContent = GENERATED_OFF_CSS;
+      (doc.head ?? doc.documentElement).appendChild(s);
+      styles.push(s);
+    }
+    const out: ClipMeasure[] = [];
+    try {
+      for (const el of boxes) el.setAttribute(GENERATED_OFF, '');
+      for (const el of boxes) {
+        const selector = C.selector(el);
+        const m = selector ? clipMeasure(el, selector) : undefined;
+        if (m) out.push(m);
+      }
+    } finally {
+      for (const el of boxes) el.removeAttribute(GENERATED_OFF);
+      for (const s of styles) s.remove();
     }
     return out;
   };
@@ -1051,6 +1132,61 @@ export function installVisualProbe(): void {
     }
     return out;
   };
+
+  /** Not running text: a paragraph-like block inside one of these isn't given paragraph spacing. */
+  const NOT_PROSE =
+    'nav, menu, table, pre, code, button, a, label, summary, select, textarea, ' +
+    '[role="navigation"], [role="menu"], [role="menubar"], [role="listbox"], [role="tablist"], ' +
+    '[role="tree"], [role="treegrid"], [role="grid"], [role="table"], [role="toolbar"], ' +
+    '[contenteditable]:not([contenteditable="false"])';
+  const BLOCK_PARENT = new Set(['block', 'list-item', 'flow-root']);
+  const paragraphCandidates = (max: number): ParagraphCandidate[] => {
+    renderCache.clear();
+    fixedCache.clear();
+    const out: ParagraphCandidate[] = [];
+    for (const el of C.elements()) {
+      if (out.length >= max) break;
+      if (!isHtml(el) || (el.localName !== 'div' && el.localName !== 'li')) continue;
+      const texts = ownText(el);
+      if (!texts.length || !H.isVisible(el) || !isRendered(el) || inFixed(el)) continue;
+      const parent = C.parent(el);
+      if (!parent) continue;
+      const cs = C.style(el);
+      const blockFlow =
+        (cs.display === 'block' || cs.display === 'list-item') &&
+        BLOCK_PARENT.has(C.style(parent).display) &&
+        Array.from(el.children).every((c) => {
+          const d = C.style(c).display;
+          return d.startsWith('inline') || d === 'contents' || d === 'none';
+        });
+      out.push({
+        id: idOf(el),
+        tag: el.localName === 'li' ? 'li' : 'div',
+        parent: idOf(parent),
+        lines: lineTops(el, texts).length,
+        blockFlow,
+        excluded: !!C.closest(el, NOT_PROSE),
+        marginBottom: parseFloat(cs.marginBottom) || 0,
+        fontSize: parseFloat(cs.fontSize) || 0,
+      });
+    }
+    return out;
+  };
+  const paragraphAttrs = new Map<HTMLElement, string | null>();
+  const setParagraphSpacing = (ids: number[] | null) => {
+    for (const [el, attr] of paragraphAttrs) {
+      if (attr === null) el.removeAttribute('style');
+      else el.setAttribute('style', attr);
+    }
+    paragraphAttrs.clear();
+    for (const id of ids ?? []) {
+      const el = byId.get(id);
+      if (!el || !el.isConnected || !isHtml(el)) continue;
+      paragraphAttrs.set(el, el.getAttribute('style'));
+      el.style.setProperty('margin-bottom', '2em', 'important');
+    }
+  };
+
   const element = (id: number): Element | undefined => byId.get(id);
 
   const EXEMPT_2D =
@@ -4112,6 +4248,9 @@ export function installVisualProbe(): void {
     truncationFacts,
     zoomShortcuts,
     setTextSpacing,
+    clipsWithoutGenerated,
+    paragraphCandidates,
+    setParagraphSpacing,
     snapshotVisible,
     newlyVisible,
     visibleIds,

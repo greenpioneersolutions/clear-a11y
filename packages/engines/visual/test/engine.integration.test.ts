@@ -70,6 +70,9 @@ const OK_PAGES = [
   'visual/text-spacing-clipped-shadow-ok.html',
   // #212 lost function: a card body with a minimum height, and a note in the flow above its link.
   'visual/text-spacing-control-lost-ok.html',
+  // #212 item 5: div paragraphs in a card that grows, short one-line divs in a fixed box, wrapped
+  // list items, and a label drawn by ::before in a box with a minimum height.
+  'visual/text-spacing-wider-ok.html',
   'visual/text-overlap-ok.html',
   // #198: px fonts with line heights as tight as the text (W3C BAD's tickets page): with font
   // sizes forced to double, the line heights double too, and touching line boxes aren't overlap.
@@ -602,6 +605,36 @@ describe('engine-visual (integration)', () => {
             x.evidence.data?.['overlap'] === '#sale-link',
         ),
       ).toEqual([]);
+    });
+
+    it('gives div paragraphs the paragraph spacing too, and reports the clip as likely (#212 item 5)', async () => {
+      const f = expectFinding(await scan('visual/text-spacing-paragraph-blocks.html'), {
+        ruleId: 'visual/text-spacing-clipped',
+        selector: '#care-card',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ coverage: 'paragraph-spacing' });
+      expect(f.message).toContain('div or li blocks that work as paragraphs');
+    });
+
+    it('measures a label drawn by ::before with its generated text on and off (#212 item 5)', async () => {
+      const f = expectFinding(await scan('visual/text-spacing-generated-text.html'), {
+        ruleId: 'visual/text-spacing-clipped',
+        selector: '#stock-badge',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ coverage: 'generated-text' });
+      expect(f.message).toContain('::before or ::after');
+    });
+
+    it('puts back the paragraph blocks and generated text it changed', async () => {
+      const fx = await harness.open('visual/text-spacing-paragraph-blocks.html');
+      await createVisualEngine().run(fx.ctx);
+      const styled = await fx.page.evaluate(
+        () => document.querySelectorAll('#care-card [style], [data-ca11y-generated-off]').length,
+      );
+      expect(styled).toBe(0);
+      await fx.close();
     });
 
     it('removes the spacing overrides afterwards', async () => {
