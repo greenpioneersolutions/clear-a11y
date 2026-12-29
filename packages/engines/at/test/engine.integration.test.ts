@@ -612,6 +612,27 @@ describe('engine-at (integration)', () => {
       expect(await scan('wcag/1-4-5-images-of-text-ok.html')).toEqual([]);
     });
 
+    it('asks about raster pictures of words that only their pixels show (#210, item 2)', async () => {
+      const findings = await scan('at/image-of-text-pixels.html');
+      for (const selector of ['#autumn-offer', '#spring-collection']) {
+        const f = expectFinding(findings, { ruleId: 'at/image-of-text', selector });
+        expect(f.tier).toBe('needs-review');
+        expect(f.wcag).toEqual(['1.4.5']);
+        expect(f.question).toMatch(/\?$/);
+        expect(f.evidence.data?.['signal']).toBe('pixel-text');
+        expect(f.evidence.data?.['pixelScore']).toBeGreaterThanOrEqual(0.7);
+      }
+      // A photo, a bar chart and a partner's logo: low scores, or left out as a logo.
+      expect(await scan('at/image-of-text-pixels-ok.html')).toEqual([]);
+      // Markup signals on SVG pictures of words are ranked by their pixels too.
+      const nav = expectFinding(await scan('at/image-of-text.html'), {
+        ruleId: 'at/image-of-text',
+        selector: '#nav-jackets',
+      });
+      expect(nav.evidence.data?.['pixelScore']).toBeGreaterThanOrEqual(0.6);
+      expect(nav.confidence).toBeCloseTo(0.6);
+    });
+
     it('reads the text beside an image placed straight in <body> (ACT 0va7u6 Failed Example 4, #210)', async () => {
       const fx = await harness.open('blank.html');
       await fx.page.setContent(`<!doctype html><html lang="en"><head><title>Home</title></head>

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail Shop: autumn offers</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      img { max-width: 100%; height: auto; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .offer { box-sizing: border-box; max-width: 600px; margin: 16px 0; padding: 24px 32px; background: #1f4d2b; color: #fff; font: bold 1.75rem/1.2 Helvetica, Arial, sans-serif; }
+      .collection { font: italic 2rem/1.2 Georgia, serif; color: #7a1f1f; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Autumn at Trail Shop</h1>
+      <p>Our autumn range is in, with warmer sleeping bags and storm-proof tents.</p>
+      <!-- Correct pattern (1.4.5, C22): the offer and the heading are real text styled with CSS. -->
+      <p class="offer">Autumn offer: 20% off all tents.</p>
+      <h2 class="collection">The spring collection</h2>
+      <p>Light jackets and trail shoes for the warmer months.</p>
+      <!-- Correct pattern: a photo. Its pixels have hundreds of colours and few flat areas, so the
+           pixel score stays low. -->
+      <p><img src="../_assets/image-of-text/lake-at-dusk.jpg" alt="Hills above a still lake at dusk" width="600" height="240" /></p>
+      <!-- Correct pattern: a bar chart, named so that only its pixels are left to judge. Its labels
+           are part of a picture with other content, and
+           its bars repeat row after row, which letters don't, so the pixel score stays low. -->
+      <p><img src="../_assets/image-of-text/orders-per-quarter.png" alt="Orders per quarter: 50 in Q1, 80 in Q2, 120 in Q3 and 160 in Q4" width="480" height="200" /></p>
+      <!-- Correct pattern: a partner's logo. Its pixels look like words, but the look of a logo or
+           brand name is essential (Understanding 1.4.5), so it is left out by its alt text. -->
+      <h2>Made with our partners</h2>
+      <p><img src="../_assets/image-of-text/northwind-wordmark.png" alt="Northwind Outfitters logo" width="300" height="80" /></p>
+    </main>
+  </body>
+</html>

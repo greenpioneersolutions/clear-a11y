@@ -1,9 +1,9 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-29T18:47:34.411Z",
+  "generatedAt": "2026-12-29T21:57:26.119Z",
   "label": "axe-only",
   "overall": {
-    "generatedAt": "2026-12-29T18:47:34.411Z",
+    "generatedAt": "2026-12-29T21:57:26.119Z",
     "label": "axe-only",
     "pages": 710,
     "correctPatternPages": 344,
@@ -6439,7 +6439,7 @@
       },
       "excluded": 33,
       "result": {
-        "generatedAt": "2026-12-29T18:47:34.411Z",
+        "generatedAt": "2026-12-29T21:57:26.119Z",
         "pages": 605,
         "correctPatternPages": 333,
         "expectedIssues": 272,
@@ -10236,7 +10236,7 @@
       },
       "excluded": 61,
       "result": {
-        "generatedAt": "2026-12-29T18:47:34.411Z",
+        "generatedAt": "2026-12-29T21:57:26.119Z",
         "pages": 78,
         "correctPatternPages": 0,
         "expectedIssues": 81,
@@ -11503,7 +11503,7 @@
       },
       "excluded": 0,
       "result": {
-        "generatedAt": "2026-12-29T18:47:34.411Z",
+        "generatedAt": "2026-12-29T21:57:26.119Z",
         "pages": 19,
         "correctPatternPages": 7,
         "expectedIssues": 19,
@@ -11804,7 +11804,7 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-29T18:47:34.411Z",
+        "generatedAt": "2026-12-29T21:57:26.119Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,

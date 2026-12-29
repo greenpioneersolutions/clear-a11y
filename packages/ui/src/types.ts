@@ -47,5 +47,7 @@ export interface ReportAppData {
   sc: Record<string, string>;
   /** Number of page views scanned. */
   pageViews: number;
+  /** Number of recorded flow runs (ADR 0035). Absent when no flow ran. */
+  flows?: number;
   search: SearchIndex;
 }

@@ -88,6 +88,20 @@ The JSON report has a `flows` list. For each flow and viewport it holds the step
 
 The CLI summary prints one line per flow, for example `Flow "checkout" (desktop): 3 of 3 scan step(s) scanned.`
 
+The other reports show the same record in words:
+
+- **HTML report.** A "Recorded flows" section (with JavaScript, the "Flows" view in the sidebar). For each flow and viewport: its name, its result ("Finished", "Stopped at step 5" or "Did not start", with the reason), its id and file, the steps that ran in plain words (`type into label "Password": ${secret:pw}`, never the value), and each `scan` step with a status in words:
+  - **Scanned by every engine**: every engine of the scan ran there and finished. That still isn't a pass: automated checks cover only part of WCAG.
+  - **Partly checked**: an engine didn't run there (`enginesNotRun`), didn't finish (`incompletePages`) or failed (a scan error at that state). The step's findings come only from the engines that ran, and the report says so.
+  - **Not scanned**: the flow stopped before that step, at it, or never started. It shows no findings count, because nothing checked it.
+
+  Each scanned step links to its findings (up to 10, then a count and the state to search for), lists the engines that didn't run and why, the engines that didn't finish and why, its scan errors, why replays were skipped, and the controls the scan left alone. The status is text, with a different border style as a second cue, never colour alone.
+
+- **Markdown** (the GitHub Action's job summary and the MCP server's `get_report` markdown): a "Recorded flows" section with the same content as lists.
+- **SARIF**: the run's `properties.flows`, one entry per flow run with its status, summary, steps and scan steps. No results are added: a flow that stopped is not a finding.
+
+Everything in these views comes from the result after redaction, so a typed value appears only as its placeholder.
+
 ## Top-level fields
 
 | Field            | Required | What it is                                                                                                                                 |
@@ -195,6 +209,6 @@ console.log(result.flows);
 - The state explorer, the widgets engine and the runner's checks that join two engines at flow steps (each would need more replays than a step allows).
 - Masking the typed fields in screenshots instead of storing none.
 - AI judges and personas at flow steps: they need the page redacted before a request is sent.
-- The HTML report's view of a flow as a list of steps (the JSON report has it), and flows in the MCP server, the server API and the desktop app.
+- Running flows from the MCP server, the server API and the desktop app.
 - `clear-a11y flow import` for Chrome DevTools Recorder exports.
 - Checks across the steps of a flow (3.3.7 Redundant Entry, 3.3.4 Error Prevention).

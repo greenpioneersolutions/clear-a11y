@@ -15,6 +15,7 @@ export interface Sections {
   pages?: Element;
   review?: Element;
   sinceLast?: Element;
+  flows?: Element;
 }
 
 export interface AppProps {
@@ -33,6 +34,7 @@ function resolve(route: Route): Route {
   if (el.closest('#review-queue')) return { view: 'review', anchor: route.anchor };
   if (el.closest('#pages')) return { view: 'pages', anchor: route.anchor };
   if (el.closest('#since-last')) return { view: 'since-last', anchor: route.anchor };
+  if (el.closest('#flows')) return { view: 'flows', anchor: route.anchor };
   return { view: 'summary', anchor: route.anchor };
 }
 
@@ -41,6 +43,7 @@ const HEADING: Partial<Record<Route['view'], string>> = {
   pages: 'pages-h',
   review: 'review-queue-h',
   'since-last': 'since-last-h',
+  flows: 'flows-h',
   'focus-paths': 'ca-fp-h',
   'reading-order': 'ca-ro-h',
 };
@@ -216,6 +219,9 @@ export function App({ data, sections, articles }: AppProps) {
           },
         ]
       : []),
+    ...(sections.flows
+      ? [{ id: 'flows', label: `Flows (${data.flows ?? 0})`, href: '#flows' }]
+      : []),
     ...(sections.sinceLast
       ? [{ id: 'since-last', label: 'Since your last report', href: '#since-last' }]
       : []),
@@ -257,6 +263,9 @@ export function App({ data, sections, articles }: AppProps) {
       break;
     case 'since-last':
       view = hosted(sections.sinceLast);
+      break;
+    case 'flows':
+      view = hosted(sections.flows);
       break;
     default:
       view = hosted(sections.summary);

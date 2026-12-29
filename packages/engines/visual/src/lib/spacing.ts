@@ -17,11 +17,18 @@ import {
   textSpacingInlineImportantRule,
   type SpacingProperty,
 } from '../rules/text-spacing-inline-important.js';
-import { clipCause, describeDeclaration } from './clip-cause.js';
-import { hiddenOverflow, type ClassifiedClip } from './clipping.js';
+import { clipCause, describeDeclaration, type Declarations } from './clip-cause.js';
+import {
+  classifyNewClips,
+  hiddenOverflow,
+  type ClassifiedClip,
+  type ClipMeasure,
+} from './clipping.js';
 import { round, type VisualRun } from './context.js';
+import type { TextBox } from './geometry.js';
 import { measureLayout, settle, type LayoutSnapshot } from './layout.js';
 import { declaredClipStyles } from './matched-styles.js';
+import { confirmGeneratedClips, paragraphBlocks, widenedTier } from './spacing-coverage.js';
 
 /** Inline spacing declarations measured, and findings reported, per page view. */
 const MAX_INLINE_MEASURES = 200;
@@ -34,6 +41,13 @@ const BEFORE_SHOTS_MS = 2_000;
 /** Controls hit-tested per page view (#212 lost function), and the time the passes need. */
 const MAX_CONTROLS = 150;
 const CONTROL_PASS_MS = 3_000;
+/**
+ * Wider coverage (#212 item 5): `<div>`/`<li>` blocks measured for paragraph-like use, findings per
+ * pass, and the time each pass needs (a layout and, for generated text, one more measure).
+ */
+const MAX_PARAGRAPH_CANDIDATES = 400;
+const MAX_WIDENED_FINDINGS = 10;
+const WIDENED_PASS_MS = 1_500;
 
 const SPACED: Record<SpacingProperty, string> = {
   'letter-spacing': 'letters',
@@ -111,15 +125,121 @@ const sizes = (m: ClassifiedClip['after']) => ({
   scrollWidth: m.scrollWidth,
 });
 
-function clipMessage(c: ClassifiedClip, hidden: number, cause: string | undefined): string {
+/**
+ * Which measurement found a clip or an overlap: the bookmarklet's exact spacing, the 2em paragraph
+ * spacing also given to `<div>`/`<li>` blocks that work as paragraphs, or the exact spacing on text
+ * drawn by `::before`/`::after` (#212 item 5).
+ */
+type Coverage = 'exact' | 'paragraph-spacing' | 'generated-text';
+
+const APPLIED: Record<Coverage, string> = {
+  exact: 'With WCAG text spacing applied',
+  'paragraph-spacing':
+    'With WCAG text spacing applied, and the 2em paragraph spacing also given to the div or li blocks that work as paragraphs here (not only to p)',
+  'generated-text': 'With WCAG text spacing applied',
+};
+const CLIPPED_TEXT: Record<Coverage, string> = {
+  exact: 'its text',
+  'paragraph-spacing': 'its text',
+  'generated-text': 'the text drawn by its CSS ::before or ::after content',
+};
+
+function clipMessage(
+  c: ClassifiedClip,
+  hidden: number,
+  cause: string | undefined,
+  coverage: Coverage = 'exact',
+): string {
   const sel = c.after.selector;
+  const applied = APPLIED[coverage];
+  const what = CLIPPED_TEXT[coverage];
   if (c.truncated)
-    return `With WCAG text spacing applied, ${sel} shortens its text to fit (${hidden}px hidden${c.extra.x > 0 ? ' behind an ellipsis' : ' below its first line'}). People who need extra spacing lose the rest unless it is available another way.`;
+    return `${applied}, ${sel} shortens ${what} to fit (${hidden}px hidden${c.extra.x > 0 ? ' behind an ellipsis' : ' below its first line'}). People who need extra spacing lose the rest unless it is available another way.`;
   const why = cause ? ` because of ${cause}` : ' (fixed size with overflow hidden)';
   return c.startedClipping
-    ? `With WCAG text spacing applied, ${sel} starts to cut off its text: ${hidden}px is hidden${why}. People who need extra spacing lose that content.`
-    : `With WCAG text spacing applied, ${sel} cuts off ${hidden}px of its text${why}. People who need extra spacing lose that content.`;
+    ? `${applied}, ${sel} starts to cut off ${what}: ${hidden}px is hidden${why}. People who need extra spacing lose that content.`
+    : `${applied}, ${sel} cuts off ${hidden}px of ${what}${why}. People who need extra spacing lose that content.`;
 }
+
+/** Emits one visual/text-spacing-clipped finding for a clipped box. */
+async function emitClip(
+  run: VisualRun,
+  c: ClassifiedClip,
+  decl: Declarations | undefined,
+  options: { coverage?: Coverage; beforeShot?: string; tier?: ClassifiedClip['tier'] } = {},
+): Promise<void> {
+  const { coverage = 'exact', beforeShot } = options;
+  const hidden = hiddenOverflow(c.after);
+  const cause = decl ? clipCause(hidden, decl) : undefined;
+  await run.emit(textSpacingClippedRule, {
+    selector: c.after.selector,
+    tier: options.tier ?? c.tier,
+    message: clipMessage(
+      c,
+      round(Math.max(c.extra.x, c.extra.y), 0),
+      cause?.declarations.map(describeDeclaration).join(' and '),
+      coverage,
+    ),
+    ...(c.truncated ? { question: TEXT_SPACING_TRUNCATED_QUESTION } : {}),
+    ...(cause ? { fix: cause.fix } : {}),
+    evidence: {
+      data: {
+        before: c.startedClipping ? 'not clipping' : sizes(c.before),
+        after: sizes(c.after),
+        hiddenPx: hidden,
+        ...(coverage !== 'exact' ? { coverage } : {}),
+        ...(cause
+          ? {
+              cause: cause.declarations.map((d) => ({
+                property: d.property,
+                value: d.value,
+                selector: d.selector,
+                ...(d.source ? { source: d.source } : {}),
+                ...(d.sheet ? { sheet: d.sheet } : {}),
+              })),
+            }
+          : {}),
+        ...(beforeShot ? { beforeScreenshot: beforeShot } : {}),
+      },
+    },
+    screenshot: true,
+  });
+}
+
+/** An overlapping pair as the text that is hard to read and what it runs into. */
+const orient = ({ a, b }: { a: TextBox; b: TextBox }) =>
+  a.kind === 'text' ? { text: a, other: b } : { text: b, other: a };
+
+/** Emits one visual/text-spacing-clipped overlap finding (always `likely`). */
+async function emitOverlap(
+  run: VisualRun,
+  { text, other }: { text: TextBox; other: TextBox },
+  options: { coverage?: Coverage; beforeShot?: string } = {},
+): Promise<void> {
+  const { coverage = 'exact', beforeShot } = options;
+  await run.emit(textSpacingClippedRule, {
+    selector: text.selector,
+    tier: 'likely',
+    message: `${APPLIED[coverage]}, text in ${text.selector} overlaps ${other.kind === 'control' ? 'the control' : 'the text in'} ${other.selector}, so parts of it can't be read.`,
+    evidence: {
+      data: {
+        overlap: other.selector,
+        ...(coverage !== 'exact' ? { coverage } : {}),
+        ...(beforeShot ? { beforeScreenshot: beforeShot } : {}),
+      },
+    },
+    screenshot: true,
+  });
+}
+
+const causesFor = (run: VisualRun, clips: readonly ClassifiedClip[]) =>
+  declaredClipStyles(
+    run.ctx.page,
+    clips
+      .filter((c) => !c.truncated)
+      .slice(0, MAX_CAUSES)
+      .map((c) => c.after.id),
+  );
 
 const controlHits = (run: VisualRun, ids: number[] | null): Promise<ControlHit[]> =>
   run.ctx.page.evaluate(([i, max]) => window.__ca11yVisual.controlHits(i, max), [
@@ -167,17 +287,172 @@ async function lostControls(
 }
 
 /**
+ * The bookmarklet's exact spacing, measured: new clipping and overlap in `after`, and controls
+ * that lost their function. Reports them and returns the selectors reported. Leaves the spacing on.
+ */
+async function reportSpacedLayout(
+  run: VisualRun,
+  base: LayoutSnapshot,
+  after: LayoutSnapshot,
+  rendered: ReadonlySet<number>,
+  atRest: readonly ControlHit[],
+  setSpacing: (on: boolean) => Promise<void>,
+): Promise<Set<string>> {
+  const reported = new Set<string>();
+  const result = detectTextSpacingClipped(base, after, { renderedBefore: rendered });
+  const lost = await lostControls(run, atRest, setSpacing);
+  if (!result.clipped.length && !result.overlaps.length && !lost.length) return reported;
+  const declared = await causesFor(run, result.clipped);
+  // Text drawn over a control that lost its function is that control's finding: the text
+  // itself stays readable on top.
+  const lostSelectors = new Set(lost.map((l) => l.selector));
+  const overlaps = result.overlaps
+    .map(orient)
+    .filter((o) => !(o.other.kind === 'control' && lostSelectors.has(o.other.selector)));
+  const before = await beforeShots(
+    run,
+    [
+      ...lost.map((l) => l.selector),
+      ...result.clipped.map((c) => c.after.selector),
+      ...overlaps.map((o) => o.text.selector),
+    ],
+    setSpacing,
+  );
+
+  for (const l of lost) {
+    const beforeShot = before.get(l.selector);
+    await run.emit(textSpacingControlLostRule, {
+      selector: l.selector,
+      tier: l.tier,
+      message: lostControlMessage(l),
+      evidence: {
+        html: l.html,
+        data: {
+          how: l.how,
+          pointsTested: l.sampled,
+          pointsHit: l.hit,
+          pointsLost: l.lost,
+          ...(l.clippedBy ? { clippedBy: l.clippedBy.selector } : {}),
+          ...(l.coveredBy ? { coveredBy: l.coveredBy } : {}),
+          ...(beforeShot ? { beforeScreenshot: beforeShot } : {}),
+        },
+      },
+      screenshot: true,
+    });
+    reported.add(l.selector);
+  }
+  for (const c of result.clipped) {
+    const beforeShot = before.get(c.after.selector);
+    await emitClip(run, c, declared.get(c.after.id), beforeShot ? { beforeShot } : {});
+    reported.add(c.after.selector);
+  }
+  for (const o of overlaps) {
+    const beforeShot = before.get(o.text.selector);
+    await emitOverlap(run, o, beforeShot ? { beforeShot } : {});
+    reported.add(o.text.selector);
+  }
+  return reported;
+}
+
+/**
+ * Wider coverage (#212 item 5): clipping boxes whose only text is drawn by `::before`/`::after`
+ * (the default clipping measure looks for text nodes and passes them by). A box that hides more
+ * with the spacing is measured again with its generated text turned off: kept only when that
+ * undoes the extra hidden content, so the lost content is that text. Never `violation`.
+ */
+async function reportGeneratedClips(
+  run: VisualRun,
+  before: readonly ClipMeasure[],
+  after: readonly ClipMeasure[],
+  reported: Set<string>,
+): Promise<void> {
+  const fresh = classifyNewClips(before, after, { cutTier: 'likely', wholeLine: true })
+    .filter((c) => !reported.has(c.after.selector))
+    .slice(0, MAX_WIDENED_FINDINGS);
+  if (!fresh.length || run.outOfTime(WIDENED_PASS_MS)) return;
+  const without = await run.ctx.page.evaluate(
+    (ids) => window.__ca11yVisual.clipsWithoutGenerated(ids),
+    fresh.map((c) => c.after.id),
+  );
+  const confirmed = confirmGeneratedClips(fresh, without);
+  if (!confirmed.length) return;
+  const declared = await causesFor(run, confirmed);
+  for (const c of confirmed) {
+    await emitClip(run, c, declared.get(c.after.id), {
+      coverage: 'generated-text',
+      tier: widenedTier(c),
+    });
+    reported.add(c.after.selector);
+  }
+}
+
+/**
+ * Wider coverage (#212 item 5): the bookmarklet gives only `<p>` its 2em paragraph spacing. Blocks
+ * built from `<div>` or `<li>` that work as paragraphs (`paragraphBlocks`) get it too in a second
+ * pass, compared with the layout under the exact spacing (`after`), so only what that extra
+ * spacing changes is reported. Never `violation`; the blocks' style attributes are put back.
+ */
+async function reportParagraphSpacing(
+  run: VisualRun,
+  after: LayoutSnapshot,
+  rendered: ReadonlySet<number>,
+  reported: Set<string>,
+): Promise<void> {
+  const { page } = run.ctx;
+  if (run.outOfTime(WIDENED_PASS_MS)) return;
+  const ids = paragraphBlocks(
+    await page.evaluate(
+      (max) => window.__ca11yVisual.paragraphCandidates(max),
+      MAX_PARAGRAPH_CANDIDATES,
+    ),
+  );
+  if (!ids.length) return;
+  await page.evaluate((i) => window.__ca11yVisual.setParagraphSpacing(i), ids);
+  try {
+    const spaced = await measureLayout(page);
+    const result = detectTextSpacingClipped(after, spaced, { renderedBefore: rendered });
+    const clipped = result.clipped
+      .filter((c) => !reported.has(c.after.selector))
+      .slice(0, MAX_WIDENED_FINDINGS);
+    const overlaps = result.overlaps
+      .map(orient)
+      .filter((o) => !reported.has(o.text.selector))
+      .slice(0, MAX_WIDENED_FINDINGS);
+    const declared = clipped.length
+      ? await causesFor(run, clipped)
+      : new Map<number, Declarations>();
+    for (const c of clipped) {
+      await emitClip(run, c, declared.get(c.after.id), {
+        coverage: 'paragraph-spacing',
+        tier: widenedTier(c),
+      });
+      reported.add(c.after.selector);
+    }
+    for (const o of overlaps) {
+      if (reported.has(o.text.selector)) continue;
+      await emitOverlap(run, o, { coverage: 'paragraph-spacing' });
+      reported.add(o.text.selector);
+    }
+  } finally {
+    await page.evaluate(() => window.__ca11yVisual.setParagraphSpacing(null));
+  }
+}
+
+/**
  * SC 1.4.12. (a) Spacing locked by an inline `!important` (ACT 24afc2, 9e45ec, 78fd32). (b) Apply
  * the WCAG text-spacing overrides (in the document, open shadow roots, same-origin frames and over
  * inline `!important`), then look for new clipping or overlap, name the CSS that clips, and add
  * crops from before and after the spacing. (c) Hit-test the page's controls before and after the
- * spacing: one pushed out of a clipping box or covered has lost its function (#212).
+ * spacing: one pushed out of a clipping box or covered has lost its function (#212). (d) Wider
+ * coverage, never `violation` (#212 item 5): text drawn by `::before`/`::after` in clipping boxes,
+ * and the 2em paragraph spacing on `<div>`/`<li>` blocks that work as paragraphs.
  */
 export async function checkTextSpacing(run: VisualRun, base: LayoutSnapshot): Promise<void> {
   const { page } = run.ctx;
   await reportInlineImportant(run);
   // The baseline: which elements show text, so boxes that only start clipping count (#212).
   const rendered = new Set(await page.evaluate(() => window.__ca11yVisual.renderedTextIds()));
+  const generatedBefore = await page.evaluate(() => window.__ca11yVisual.clipping(true));
   const setSpacing = async (on: boolean) => {
     await page.evaluate((v) => window.__ca11yVisual.setTextSpacing(v), on);
   };
@@ -185,106 +460,10 @@ export async function checkTextSpacing(run: VisualRun, base: LayoutSnapshot): Pr
   await setSpacing(true);
   try {
     const after = await measureLayout(page);
-    const result = detectTextSpacingClipped(base, after, { renderedBefore: rendered });
-    const lost = await lostControls(run, atRest, setSpacing);
-    if (!result.clipped.length && !result.overlaps.length && !lost.length) return;
-    const declared = await declaredClipStyles(
-      page,
-      result.clipped
-        .filter((c) => !c.truncated)
-        .slice(0, MAX_CAUSES)
-        .map((c) => c.after.id),
-    );
-    // Text drawn over a control that lost its function is that control's finding: the text
-    // itself stays readable on top.
-    const lostSelectors = new Set(lost.map((l) => l.selector));
-    const overlaps = result.overlaps
-      .map(({ a, b }) => (a.kind === 'text' ? { text: a, other: b } : { text: b, other: a }))
-      .filter((o) => !(o.other.kind === 'control' && lostSelectors.has(o.other.selector)));
-    const before = await beforeShots(
-      run,
-      [
-        ...lost.map((l) => l.selector),
-        ...result.clipped.map((c) => c.after.selector),
-        ...overlaps.map((o) => o.text.selector),
-      ],
-      setSpacing,
-    );
-
-    for (const l of lost) {
-      const beforeShot = before.get(l.selector);
-      await run.emit(textSpacingControlLostRule, {
-        selector: l.selector,
-        tier: l.tier,
-        message: lostControlMessage(l),
-        evidence: {
-          html: l.html,
-          data: {
-            how: l.how,
-            pointsTested: l.sampled,
-            pointsHit: l.hit,
-            pointsLost: l.lost,
-            ...(l.clippedBy ? { clippedBy: l.clippedBy.selector } : {}),
-            ...(l.coveredBy ? { coveredBy: l.coveredBy } : {}),
-            ...(beforeShot ? { beforeScreenshot: beforeShot } : {}),
-          },
-        },
-        screenshot: true,
-      });
-    }
-
-    for (const c of result.clipped) {
-      const hidden = hiddenOverflow(c.after);
-      const decl = declared.get(c.after.id);
-      const cause = decl ? clipCause(hidden, decl) : undefined;
-      const beforeShot = before.get(c.after.selector);
-      await run.emit(textSpacingClippedRule, {
-        selector: c.after.selector,
-        tier: c.tier,
-        message: clipMessage(
-          c,
-          round(Math.max(c.extra.x, c.extra.y), 0),
-          cause?.declarations.map(describeDeclaration).join(' and '),
-        ),
-        ...(c.truncated ? { question: TEXT_SPACING_TRUNCATED_QUESTION } : {}),
-        ...(cause ? { fix: cause.fix } : {}),
-        evidence: {
-          data: {
-            before: c.startedClipping ? 'not clipping' : sizes(c.before),
-            after: sizes(c.after),
-            hiddenPx: hidden,
-            ...(cause
-              ? {
-                  cause: cause.declarations.map((d) => ({
-                    property: d.property,
-                    value: d.value,
-                    selector: d.selector,
-                    ...(d.source ? { source: d.source } : {}),
-                    ...(d.sheet ? { sheet: d.sheet } : {}),
-                  })),
-                }
-              : {}),
-            ...(beforeShot ? { beforeScreenshot: beforeShot } : {}),
-          },
-        },
-        screenshot: true,
-      });
-    }
-    for (const { text, other } of overlaps) {
-      const beforeShot = before.get(text.selector);
-      await run.emit(textSpacingClippedRule, {
-        selector: text.selector,
-        tier: 'likely',
-        message: `With WCAG text spacing applied, text in ${text.selector} overlaps ${other.kind === 'control' ? 'the control' : 'the text in'} ${other.selector}, so parts of it can't be read.`,
-        evidence: {
-          data: {
-            overlap: other.selector,
-            ...(beforeShot ? { beforeScreenshot: beforeShot } : {}),
-          },
-        },
-        screenshot: true,
-      });
-    }
+    const generatedAfter = await page.evaluate(() => window.__ca11yVisual.clipping(true));
+    const reported = await reportSpacedLayout(run, base, after, rendered, atRest, setSpacing);
+    await reportGeneratedClips(run, generatedBefore, generatedAfter, reported);
+    await reportParagraphSpacing(run, after, rendered, reported);
   } finally {
     await setSpacing(false);
   }

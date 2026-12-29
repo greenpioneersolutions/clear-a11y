@@ -1,0 +1,15 @@
+{
+  "page": "visual/text-spacing-paragraph-blocks.html",
+  "title": "Rain jacket: care paragraphs cut off under paragraph spacing",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/text-spacing-paragraph-blocks#1",
+      "wcag": ["1.4.12"],
+      "selector": "#care-card",
+      "layer": "visual",
+      "description": "The care text is three paragraphs built from div elements in a card with a fixed height and overflow hidden; with the WCAG paragraph spacing of 2em after each paragraph the last one is cut off.",
+      "ruleId": "visual/text-spacing-clipped"
+    }
+  ]
+}

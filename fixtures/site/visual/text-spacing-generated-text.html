@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lantern: stock label drawn by CSS cut off under text spacing</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+      /* Seeded barrier (1.4.12, #212 item 5): the stock label's words are drawn by ::before from a
+         data attribute, in a box one tight line tall with overflow hidden. The WCAG line height of
+         1.5 makes the line taller than the box, so the label is cut off. The box holds no text in
+         the HTML, so this is found by measuring the box with its generated text turned on and off
+         (likely). As in the correct pattern, the HTML has a visually hidden copy of the label next
+         to the box and the CSS text has an empty alternative. */
+      #stock-badge {
+        max-width: 12rem;
+        height: 1.2em;
+        line-height: 1.1;
+        overflow: hidden;
+        margin: 0 0 8px;
+      }
+      #stock-badge::before { content: attr(data-label) / ""; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Camping lantern</h1>
+      <div id="stock-badge" data-label="Only 2 left"></div>
+      <span class="visually-hidden">Only 2 left</span>
+      <p>Warm light for up to 40 hours.</p>
+    </main>
+  </body>
+</html>
