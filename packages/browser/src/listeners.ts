@@ -1,15 +1,17 @@
-import type { Page } from 'playwright';
+import type { CDPSession, Page } from 'playwright';
 import { getCdpSession } from './session.js';
 
 /**
  * Shared event-listener discovery over the DevTools protocol: the elements a page attached
- * listeners of some types to. Any engine may use it; engine-visual uses it for hover and focus
- * triggers (1.4.13) and for click targets (2.5.8). See
- * docs/decisions/2026-12-28-listener-discovery-in-browser.md.
+ * listeners of some types to. Any engine may use it: engine-visual for hover and focus triggers
+ * (1.4.13) and click targets (2.5.8), engine-keyboard for click, key, delegated and focus
+ * handlers, engine-at for an element's own listener types, engine-voice for click targets and
+ * engine-widgets for drag handles. See docs/decisions/2026-12-28-listener-discovery-in-browser.md.
  *
- * It reads `DOMDebugger.getEventListeners` over the whole document (`depth: -1`, piercing shadow
- * roots and same-origin frames) once, then resolves each listener's node and calls a marking
- * function on it in the page. Listeners on `window` have no node and are never returned.
+ * `readDocumentListeners` reads `DOMDebugger.getEventListeners` over the whole document
+ * (`depth: -1`, piercing shadow roots and same-origin frames) once on a session the caller owns;
+ * `markListenedElements` opens its own session, reads, then resolves each listener's node and
+ * calls a marking function on it in the page. Listeners on `window` have no node.
  */
 
 /** Event types that make an element act like a mouse control. */
@@ -26,6 +28,14 @@ export interface ListenerRecord {
   type: string;
   backendNodeId?: number;
 }
+
+/** A listener with its handler function's remote object, for callers that read the handler. */
+export interface EventListenerRecord extends ListenerRecord {
+  handler?: { objectId?: string };
+}
+
+/** The part of a DevTools session the reads use (a Playwright `CDPSession`). */
+export type ListenerSession = Pick<CDPSession, 'send'>;
 
 /**
  * Pure: the nodes (DevTools `backendNodeId`s) with a listener of one of `events`, each once, in
@@ -44,6 +54,102 @@ export function listenerNodeIds(
     out.push(l.backendNodeId);
   }
   return out;
+}
+
+/**
+ * Pure: each node (DevTools `backendNodeId`) with a listener of one of `events`, with the types
+ * it listens to, each once. Nodes and types are in the order the protocol listed them. Listeners
+ * without a node (on `window`) are left out.
+ */
+export function listenerTypesByNode(
+  listeners: readonly ListenerRecord[],
+  events: readonly string[],
+): Map<number, string[]> {
+  const out = new Map<number, string[]>();
+  for (const l of listeners) {
+    if (l.backendNodeId === undefined || !events.includes(l.type)) continue;
+    const types = out.get(l.backendNodeId) ?? [];
+    if (!types.includes(l.type)) types.push(l.type);
+    out.set(l.backendNodeId, types);
+  }
+  return out;
+}
+
+/** Pure: the event types of `listeners`, each once, in the order the protocol listed them. */
+export function uniqueListenerTypes(listeners: readonly ListenerRecord[]): string[] {
+  return [...new Set(listeners.map((l) => l.type))];
+}
+
+/** What `DOMDebugger.getEventListeners` is asked besides the object. */
+export interface ReadListenersOptions {
+  /** How deep below the object to read: `-1` for the whole subtree. The protocol's default is 1. */
+  depth?: number;
+  /** Read inside shadow roots and frames too. */
+  pierce?: boolean;
+}
+
+/**
+ * The listeners on a remote object (`DOMDebugger.getEventListeners`). With no options, only the
+ * object's own listeners. A DevTools error is thrown.
+ */
+export async function readListeners(
+  cdp: ListenerSession,
+  objectId: string,
+  options: ReadListenersOptions = {},
+): Promise<EventListenerRecord[]> {
+  const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId, ...options });
+  return listeners;
+}
+
+export interface ReadDocumentListenersOptions {
+  /** Object group for the `document` (and `window`) remote objects; the caller releases it. */
+  objectGroup?: string;
+  /**
+   * Call `DOM.getDocument` (`depth: 0`) first, so listeners carry their nodes. Default true;
+   * a caller whose session already asked for the document may skip it.
+   */
+  requestDocument?: boolean;
+  /**
+   * Also evaluate `window` (right after `document`) and return its remote object id, for a caller
+   * that reads the listeners on `window` itself (`readListeners` with `depth: 0`).
+   */
+  window?: boolean;
+}
+
+export interface DocumentListeners {
+  /** The `document` remote object. */
+  documentObjectId: string;
+  /** The `window` remote object, when `window` was asked for and it has one. */
+  windowObjectId?: string;
+  /** Every listener in the document, the whole tree, shadow roots and frames pierced. */
+  listeners: EventListenerRecord[];
+}
+
+/**
+ * Reads every listener in the page's document over a session the caller owns: `DOM.getDocument`
+ * (unless `requestDocument` is false), `Runtime.evaluate('document')`, then
+ * `DOMDebugger.getEventListeners` with `depth: -1` and `pierce: true`. Undefined when the document
+ * has no remote object (nothing is read). A DevTools error is thrown: callers decide whether a
+ * failed read is a failure or a fallback.
+ */
+export async function readDocumentListeners(
+  cdp: ListenerSession,
+  options: ReadDocumentListenersOptions = {},
+): Promise<DocumentListeners | undefined> {
+  const { objectGroup, requestDocument = true, window: withWindow = false } = options;
+  const group = objectGroup === undefined ? {} : { objectGroup };
+  if (requestDocument) await cdp.send('DOM.getDocument', { depth: 0 });
+  const doc = await cdp.send('Runtime.evaluate', { expression: 'document', ...group });
+  const win = withWindow
+    ? await cdp.send('Runtime.evaluate', { expression: 'window', ...group })
+    : undefined;
+  const documentObjectId = doc.result.objectId;
+  if (!documentObjectId) return undefined;
+  const listeners = await readListeners(cdp, documentObjectId, { depth: -1, pierce: true });
+  const windowObjectId = win?.result.objectId;
+  return windowObjectId === undefined
+    ? { documentObjectId, listeners }
+    : { documentObjectId, windowObjectId, listeners };
 }
 
 export interface MarkListenedOptions {
@@ -87,15 +193,9 @@ export async function markListenedElements(
   let cdp: Awaited<ReturnType<typeof getCdpSession>> | undefined;
   try {
     cdp = await getCdpSession(page);
-    await cdp.send('DOM.getDocument', { depth: 0 });
-    const { result } = await cdp.send('Runtime.evaluate', { expression: 'document' });
-    if (!result.objectId) return { marked: 0, left: false, failed: true };
-    const { listeners } = await cdp.send('DOMDebugger.getEventListeners', {
-      objectId: result.objectId,
-      depth: -1,
-      pierce: true,
-    });
-    const nodes = listenerNodeIds(listeners, events);
+    const read = await readDocumentListeners(cdp);
+    if (!read) return { marked: 0, left: false, failed: true };
+    const nodes = listenerNodeIds(read.listeners, events);
     let marked = 0;
     for (const [i, backendNodeId] of nodes.entries()) {
       if (marked >= max || i >= max * examineFactor) return { marked, left: true, failed: false };

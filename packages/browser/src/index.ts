@@ -77,8 +77,25 @@ export type {
 export { consoleLogger, silentLogger } from './logger.js';
 export { fileArtifactSink, memoryArtifactSink, nullArtifactSink } from './artifacts.js';
 export { captureElement, captureElementPng, padRect, toPlaywrightSelector } from './screenshot.js';
-export { CLICK_EVENTS, listenerNodeIds, markListenedElements } from './listeners.js';
-export type { ListenerRecord, MarkListenedOptions, MarkListenedResult } from './listeners.js';
+export {
+  CLICK_EVENTS,
+  listenerNodeIds,
+  listenerTypesByNode,
+  markListenedElements,
+  readDocumentListeners,
+  readListeners,
+  uniqueListenerTypes,
+} from './listeners.js';
+export type {
+  DocumentListeners,
+  EventListenerRecord,
+  ListenerRecord,
+  ListenerSession,
+  MarkListenedOptions,
+  MarkListenedResult,
+  ReadDocumentListenersOptions,
+  ReadListenersOptions,
+} from './listeners.js';
 export { newTexts, visibleSetDiff } from './visible-set.js';
 export type { Snapshot, TextEntry, VisibleEntry, VisibleSetDiff } from './visible-set.js';
 export { readDefaultFontSizes, withTextSize } from './text-size.js';

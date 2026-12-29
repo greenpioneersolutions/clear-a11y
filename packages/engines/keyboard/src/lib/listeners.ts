@@ -1,9 +1,19 @@
-import { getCdpSession, type Page } from '@clear-a11y/browser';
+import {
+  CLICK_EVENTS as SHARED_CLICK_EVENTS,
+  getCdpSession,
+  listenerNodeIds,
+  readDocumentListeners,
+  readListeners,
+  type EventListenerRecord,
+  type ListenerRecord,
+  type ListenerSession,
+  type Page,
+} from '@clear-a11y/browser';
 import type { ClickCandidate, CompositeItem } from '../rules/click-not-focusable.js';
 import { delegatedSelectors, MAX_HANDLER_SOURCE } from './delegation.js';
 
-/** Event types that make an element act like a mouse control. */
-export const CLICK_EVENTS = ['click', 'mousedown', 'pointerdown', 'mouseup', 'pointerup'];
+/** Event types that make an element act like a mouse control (the shared browser list). */
+export const CLICK_EVENTS: readonly string[] = SHARED_CLICK_EVENTS;
 /** Event types that let a focused widget answer arrow keys. */
 export const KEY_EVENTS = ['keydown', 'keyup', 'keypress'];
 /** Most nodes with a key listener marked per page (`window.__clearA11yKeyTargets`). */
@@ -126,21 +136,10 @@ export async function markListenerTargets(
 ): Promise<'left' | 'done' | 'failed'> {
   const cdp = await getCdpSession(page);
   try {
-    await cdp.send('DOM.getDocument', { depth: 0 });
-    const { result } = await cdp.send('Runtime.evaluate', { expression: 'document' });
-    if (!result.objectId) return 'failed';
-    const { listeners } = await cdp.send('DOMDebugger.getEventListeners', {
-      objectId: result.objectId,
-      depth: -1,
-      pierce: true,
-    });
-    const all = [
-      ...new Set(
-        listeners
-          .filter((l) => CLICK_EVENTS.includes(l.type) && l.backendNodeId !== undefined)
-          .map((l) => l.backendNodeId as number),
-      ),
-    ];
+    const read = await readDocumentListeners(cdp);
+    if (!read) return 'failed';
+    const { listeners } = read;
+    const all = listenerNodeIds(listeners, CLICK_EVENTS);
     // Key listeners decide whether a composite widget's items have a keyboard path. A failed read
     // leaves `__clearA11yKeyRead` unset, so those items are still reported.
     await markKeyTargets(cdp, listeners).catch(() => undefined);
@@ -175,9 +174,6 @@ const MARK_KEY = `function () {
   return true;
 }`;
 
-type CdpSession = Awaited<ReturnType<typeof getCdpSession>>;
-type CdpListener = { type: string; backendNodeId?: number };
-
 /**
  * Marks, in the page, the nodes with a keydown, keyup or keypress listener (at most
  * `MAX_KEY_TARGETS`, from the document read `markListenerTargets` already made). Listeners on
@@ -185,14 +181,11 @@ type CdpListener = { type: string; backendNodeId?: number };
  * would seem to answer keys. Sets `window.__clearA11yKeyRead` last, so a read cut short marks
  * nothing as read.
  */
-async function markKeyTargets(cdp: CdpSession, listeners: readonly CdpListener[]): Promise<void> {
-  const nodes = [
-    ...new Set(
-      listeners
-        .filter((l) => KEY_EVENTS.includes(l.type) && l.backendNodeId !== undefined)
-        .map((l) => l.backendNodeId as number),
-    ),
-  ].slice(0, MAX_KEY_TARGETS);
+async function markKeyTargets(
+  cdp: ListenerSession,
+  listeners: readonly ListenerRecord[],
+): Promise<void> {
+  const nodes = listenerNodeIds(listeners, KEY_EVENTS).slice(0, MAX_KEY_TARGETS);
   for (const backendNodeId of nodes) {
     const { object } = await cdp
       .send('DOM.resolveNode', { backendNodeId })
@@ -267,20 +260,18 @@ export async function markDelegatedTargets(page: Page, max: number): Promise<'do
   const cdp = await getCdpSession(page);
   const objectGroup = 'clear-a11y-delegation';
   try {
-    await cdp.send('DOM.getDocument', { depth: 0 });
-    const doc = await cdp.send('Runtime.evaluate', { expression: 'document', objectGroup });
-    const win = await cdp.send('Runtime.evaluate', { expression: 'window', objectGroup });
-    const docId = doc.result.objectId;
-    if (!docId) return 'failed';
-    const roots = [{ objectId: docId, depth: -1 }];
-    if (win.result.objectId) roots.push({ objectId: win.result.objectId, depth: 0 });
+    const docRead = await readDocumentListeners(cdp, { objectGroup, window: true });
+    if (!docRead) return 'failed';
+    const docId = docRead.documentObjectId;
+    const winId = docRead.windowObjectId;
+    // The document's listeners are already read; the window's are read only when the document's
+    // left room under `MAX_HANDLERS_READ`.
+    const batches: Array<() => Promise<EventListenerRecord[]>> = [async () => docRead.listeners];
+    if (winId !== undefined)
+      batches.push(() => readListeners(cdp, winId, { depth: 0, pierce: true }));
     let read = 0;
-    for (const root of roots) {
-      const { listeners } = await cdp.send('DOMDebugger.getEventListeners', {
-        objectId: root.objectId,
-        depth: root.depth,
-        pierce: true,
-      });
+    for (const batch of batches) {
+      const listeners = await batch();
       for (const l of listeners) {
         if (!DELEGATED_EVENTS.includes(l.type)) continue;
         if (read >= MAX_HANDLERS_READ) return 'done';
