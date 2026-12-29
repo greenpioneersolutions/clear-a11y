@@ -182,6 +182,38 @@ describe('text output', () => {
     expect(toMarkdown(resultOf([]), { dir: '/out' })).toContain('No findings.');
   });
 
+  it('adds the recorded flows (ADR 0035) before the errors, and nothing without them', () => {
+    const plain = toMarkdown(resultOf([finding()]), { dir: '/out' });
+    expect(plain).not.toContain('Recorded flows');
+    const withFlows: ScanResult = {
+      ...resultOf([finding({ page: { url: 'http://localhost/a.html', state: 'pay/cart' } })]),
+      errors: [{ url: 'x', state: 'default', viewport: 'desktop', engine: 'flow', message: 'm' }],
+      flows: [
+        {
+          id: 'pay',
+          name: 'Pay',
+          viewport: 'desktop',
+          status: 'completed',
+          steps: [{ step: 1, description: 'scan "cart"' }],
+          scans: [
+            {
+              step: 1,
+              state: 'pay/cart',
+              status: 'scanned',
+              enginesNotRun: ['engine-states'],
+            },
+          ],
+        },
+      ],
+    };
+    const md = toMarkdown(withFlows, { dir: '/out' });
+    expect(md).toContain('## Recorded flows (1: 1 finished)');
+    expect(md).toContain('### Pay (`pay`, desktop)');
+    expect(md).toContain('- Step 1, state `pay/cart`: Partly checked');
+    expect(md).toContain('  - Did not run: `engine-states`');
+    expect(md.indexOf('## Recorded flows')).toBeLessThan(md.indexOf('## Errors'));
+  });
+
   it('escapes markdown in page-derived text', () => {
     const md = toMarkdown(resultOf([finding({ message: 'Click [here](http://evil) *now*' })]), {
       dir: '/out',

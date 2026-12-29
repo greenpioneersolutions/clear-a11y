@@ -171,6 +171,22 @@ figcaption { color: var(--muted); font-size: 0.9rem; margin: 0.25rem 0; }
 @media (max-width: 34rem) {
   .ob-num { width: 20px; height: 20px; font-size: 11px; border-width: 1px; }
 }
+/* Recorded flows (ADR 0035). Each scan step says its status in words ("Partly checked"); the
+   border style differs too, so nothing depends on colour. */
+.flow { border: 1px solid var(--border); border-radius: 6px; padding: 0 1rem 1rem; margin: 0 0 1.5rem; min-width: 0; }
+.flow > h3 { margin-top: 1rem; }
+.flow h4 { margin-top: 1rem; }
+.flow-steps, .flow-list { margin: 0.25rem 0 0.75rem; padding-left: 1.75rem; }
+.flow-steps li, .flow-list li { margin: 0.2rem 0; overflow-wrap: anywhere; }
+.flow-list a { display: inline-block; min-height: 24px; }
+.flow-scans { list-style: none; margin: 0; padding: 0; }
+.flow-scan { border: 1px solid var(--border); border-left-width: 6px; border-radius: 6px; padding: 0.75rem; margin: 0 0 0.75rem; min-width: 0; overflow-wrap: anywhere; }
+.flow-scan[data-coverage="partly-checked"] { border-left-style: dashed; border-left-color: var(--likely-bg); }
+.flow-scan[data-coverage="not-scanned"] { border-left-style: dotted; border-left-color: var(--review-bg); }
+.flow-scan h5 { font-size: 1rem; line-height: 1.35; margin: 0 0 0.25rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+.flow-status { display: inline-block; font-weight: 700; padding: 0 0.4rem; border: 1px solid var(--text); border-radius: 4px; }
+.flow-explain { margin: 0 0 0.5rem; }
+.flow .facts { margin-bottom: 0.5rem; }
 details.evidence { margin-top: 0.75rem; }
 details.evidence > summary { cursor: pointer; font-weight: 600; min-height: 24px; padding: 0.15rem 0; }
 .note { color: var(--muted); font-style: italic; }

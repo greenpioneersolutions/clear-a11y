@@ -39,6 +39,7 @@ function start(): void {
           pages: section('pages'),
           review: section('review-queue'),
           sinceLast: section('since-last'),
+          flows: section('flows'),
         }}
         articles={articles}
       />,

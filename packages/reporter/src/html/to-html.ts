@@ -21,6 +21,8 @@ import {
   TIER_PLURAL,
   type RenderedFinding,
 } from './finding.js';
+import { flowViews } from '../flows.js';
+import { renderFlows } from './flows.js';
 import { renderRetest } from './retest.js';
 import { renderReviewQueue } from './review-queue.js';
 import { screenshotDataUri } from './screenshot.js';
@@ -235,6 +237,7 @@ export function toHtml(result: ScanResult, options: HtmlOptions = {}): string {
   const navTiers = TIERS.map(
     (t) => `<li><a href="#tier-${t}">${TIER_PLURAL[t]} (${byTier[t] ?? 0})</a></li>`,
   ).join('');
+  const flows = flowViews(result);
   const reviewCount = items.filter(
     (i) => i.finding.tier === 'needs-review' && i.finding.question,
   ).length;
@@ -261,13 +264,14 @@ ${targetsBlock(result.targets)}
 ${result.retest ? '<li><a href="#since-last">Since your last report</a></li>\n' : ''}<li><a href="#summary">Summary</a></li>
 ${navTiers}
 <li><a href="#review-queue">Review queue (${reviewCount})</a></li>
-<li><a href="#pages">Pages scanned (${result.pages.length})</a></li>
+${flows.length ? `<li><a href="#flows">Recorded flows (${flows.length})</a></li>\n` : ''}<li><a href="#pages">Pages scanned (${result.pages.length})</a></li>
 </ul></div></nav>
 <main id="main" tabindex="-1"><div class="wrap">
 ${result.retest ? renderRetest(result.retest, items, ruleMap(result, options)) : ''}
 ${summarySection(result)}
 ${TIERS.map((t) => tierSection(t, items)).join('\n')}
 ${renderReviewQueue(items)}
+${renderFlows(flows, items)}
 ${pagesSection(result)}
 </div></main>
 <footer class="site"><div class="wrap">

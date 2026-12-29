@@ -108,6 +108,14 @@ function searchDocs(
       href: '#reading-order',
       text: 'meaningful sequence screen reader visual order side by side',
     });
+  if (result.flows?.length)
+    views.push({
+      kind: 'view',
+      title: 'Recorded flows',
+      subtitle: count(result.flows.length, 'flow run'),
+      href: '#flows',
+      text: 'flow steps replay stopped finished partly checked engines not run',
+    });
   if (result.retest)
     views.push({
       kind: 'view',
@@ -168,6 +176,7 @@ export function buildReportAppData(
     findings,
     sc,
     pageViews: result.pages.length,
+    ...(result.flows?.length ? { flows: result.flows.length } : {}),
     search: buildSearchIndex(searchDocs(items, findings, sc, result)),
   };
 }
