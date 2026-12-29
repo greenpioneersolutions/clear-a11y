@@ -1,35 +1,35 @@
 {
-  "generatedAt": "2026-12-29T01:18:42.431Z",
-  "pages": 945,
+  "generatedAt": "2026-12-29T19:01:49.511Z",
+  "pages": 947,
   "correctPatternPages": 504,
-  "expectedIssues": 699,
-  "matchedIssues": 687,
+  "expectedIssues": 702,
+  "matchedIssues": 690,
   "recall": 0.983,
   "violation": {
-    "total": 230,
-    "truePositive": 230,
+    "total": 232,
+    "truePositive": 232,
     "falsePositive": 0,
     "precision": 1
   },
   "findings": {
-    "total": 874,
+    "total": 877,
     "byTier": {
-      "violation": 230,
-      "likely": 402,
+      "violation": 232,
+      "likely": 403,
       "needs-review": 242
     }
   },
   "precisionByTier": {
     "violation": {
-      "total": 230,
-      "matched": 230,
+      "total": 232,
+      "matched": 232,
       "unmatched": 0,
       "onCorrectPatternPages": 0,
       "precision": 1
     },
     "likely": {
-      "total": 402,
-      "matched": 402,
+      "total": 403,
+      "matched": 403,
       "unmatched": 0,
       "onCorrectPatternPages": 0,
       "precision": 1
@@ -275,13 +275,13 @@
     },
     "1.4.13": {
       "violation": {
-        "total": 6,
-        "matched": 6,
+        "total": 7,
+        "matched": 7,
         "precision": 1
       },
       "likely": {
-        "total": 6,
-        "matched": 6,
+        "total": 7,
+        "matched": 7,
         "precision": 1
       }
     },
@@ -441,8 +441,8 @@
     },
     "2.4.7": {
       "violation": {
-        "total": 8,
-        "matched": 8,
+        "total": 9,
+        "matched": 9,
         "precision": 1
       },
       "likely": {
@@ -688,7 +688,7 @@
     }
   },
   "questionsPerPage": {
-    "pages": 945,
+    "pages": 947,
     "pagesWithQuestions": 158,
     "questions": 242,
     "mean": 0.256,
@@ -696,14 +696,14 @@
     "maxPage": "at/image-of-text.html"
   },
   "instanceRecall": {
-    "expected": 699,
-    "matched": 687,
+    "expected": 702,
+    "matched": 690,
     "recall": 0.983,
     "pageLevel": 0
   },
   "issueTypeRecall": {
-    "expected": 492,
-    "matched": 485,
+    "expected": 494,
+    "matched": 487,
     "recall": 0.986
   },
   "recallByKind": {
@@ -891,8 +891,8 @@
       "recall": 1
     },
     "1.4.13": {
-      "expected": 12,
-      "matched": 12,
+      "expected": 14,
+      "matched": 14,
       "recall": 1
     },
     "2.1.1": {
@@ -956,8 +956,8 @@
       "recall": 0.92
     },
     "2.4.7": {
-      "expected": 16,
-      "matched": 16,
+      "expected": 17,
+      "matched": 17,
       "recall": 1
     },
     "2.4.11": {
@@ -1083,8 +1083,8 @@
       "recall": 1
     },
     "keyboard": {
-      "expected": 104,
-      "matched": 104,
+      "expected": 105,
+      "matched": 105,
       "recall": 1
     },
     "persona": {
@@ -1103,9 +1103,9 @@
       "recall": 1
     },
     "visual": {
-      "expected": 105,
-      "matched": 104,
-      "recall": 0.99
+      "expected": 107,
+      "matched": 106,
+      "recall": 0.991
     },
     "voice": {
       "expected": 17,
@@ -1120,12 +1120,12 @@
   },
   "foundBy": {
     "at": 260,
-    "keyboard": 107,
+    "keyboard": 108,
     "persona": 4,
     "runner": 15,
     "states": 80,
     "static": 105,
-    "visual": 99,
+    "visual": 101,
     "voice": 30,
     "widgets": 49
   },
@@ -3911,6 +3911,18 @@
       "description": "Two columns of text are made with no-break spaces, so a screen reader reads a line of one column, then a line of the other (F33).",
       "rules": [
         "at/whitespace-layout"
+      ]
+    },
+    {
+      "page": "flow/shop-basket.html",
+      "id": "flow/shop-basket#1",
+      "wcag": [
+        "2.4.7"
+      ],
+      "layer": "keyboard",
+      "description": "The Check out link removes its focus outline with nothing to replace it, so keyboard users can't see when it has focus. The flow scans this step as shop/basket, after signing in; the keyboard engine checks it on a replay of the flow.",
+      "rules": [
+        "keyboard/focus-not-visible"
       ]
     },
     {
@@ -7285,6 +7297,30 @@
       ]
     },
     {
+      "page": "visual/hover-content-shadow-tooltip.html",
+      "id": "visual/hover-content-shadow-tooltip#plan",
+      "wcag": [
+        "1.4.13"
+      ],
+      "layer": "visual",
+      "description": "The storage plan tooltip inside the plan-help web component appears on hover and focus through :host(:hover) and :host(:focus-within) rules in its shadow root, covers the paragraph below, and Escape does not close it.",
+      "rules": [
+        "visual/hover-content-not-dismissible"
+      ]
+    },
+    {
+      "page": "visual/hover-content-shadow-tooltip.html",
+      "id": "visual/hover-content-shadow-tooltip#fee",
+      "wcag": [
+        "1.4.13"
+      ],
+      "layer": "visual",
+      "description": "The fees tooltip inside the fee-info web component opens 8px below its button and closes as soon as the pointer leaves the button, so it disappears before the pointer reaches it.",
+      "rules": [
+        "visual/hover-content-not-hoverable"
+      ]
+    },
+    {
       "page": "visual/hover-content-timer.html",
       "id": "visual/hover-content-timer#1",
       "wcag": [
@@ -9693,9 +9729,9 @@
   "correctPatternNoise": [],
   "correctPatternPagesWithNoise": 0,
   "gaps": {
-    "scans": 945,
+    "scans": 947,
     "scansPartial": 0,
-    "pageViews": 1284,
+    "pageViews": 1286,
     "pageViewsWithGap": 0,
     "pageViewsPartial": 0,
     "partialByReason": {},

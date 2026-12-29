@@ -1,17 +1,17 @@
 # Clear A11Y benchmark
 
-Generated 2026-12-29T01:18:42.431Z. Fixture pages: 945 (504 correct-pattern).
+Generated 2026-12-29T19:01:49.511Z. Fixture pages: 947 (504 correct-pattern).
 
 | Metric | Value |
 |---|---|
-| Recall (any tier) | 98.3% (687/699) |
-| Precision of `violation` | 100.0% (230/230) |
-| Findings | 874 (violation 230, likely 402, needs-review 242) |
-| Precision of `likely` (reporting only) | 100.0% (402/402) |
+| Recall (any tier) | 98.3% (690/702) |
+| Precision of `violation` | 100.0% (232/232) |
+| Findings | 877 (violation 232, likely 403, needs-review 242) |
+| Precision of `likely` (reporting only) | 100.0% (403/403) |
 | Precision of `needs-review` (reporting only) | 98.8% (239/242) |
-| Review questions per page | mean 0.26, max 8 (`at/image-of-text.html`); 242 on 158 of 945 pages |
-| Instance recall | 98.3% (687/699) |
-| Recall by issue type | 98.6% (485/492) |
+| Review questions per page | mean 0.26, max 8 (`at/image-of-text.html`); 242 on 158 of 947 pages |
+| Instance recall | 98.3% (690/702) |
+| Recall by issue type | 98.6% (487/494) |
 | Noise on correct-pattern pages | 0 |
 
 ## Recall by expected layer
@@ -20,11 +20,11 @@ Generated 2026-12-29T01:18:42.431Z. Fixture pages: 945 (504 correct-pattern).
 |---|---|---|
 | ai | 50.0% | 9/18 |
 | at | 100.0% | 259/259 |
-| keyboard | 100.0% | 104/104 |
+| keyboard | 100.0% | 105/105 |
 | persona | 66.7% | 4/6 |
 | states | 100.0% | 76/76 |
 | static | 100.0% | 73/73 |
-| visual | 99.0% | 104/105 |
+| visual | 99.1% | 106/107 |
 | voice | 100.0% | 17/17 |
 | widgets | 100.0% | 41/41 |
 
@@ -33,12 +33,12 @@ Generated 2026-12-29T01:18:42.431Z. Fixture pages: 945 (504 correct-pattern).
 | Layer | Issues |
 |---|---|
 | at | 260 |
-| keyboard | 107 |
+| keyboard | 108 |
 | persona | 4 |
 | runner | 15 |
 | states | 80 |
 | static | 105 |
-| visual | 99 |
+| visual | 101 |
 | voice | 30 |
 | widgets | 49 |
 
@@ -68,7 +68,7 @@ An issue counts under every success criterion it lists, and as matched under a c
 | 1.4.10 | Reflow | 95.8% | 23/24 |
 | 1.4.11 | Non-text Contrast | 100.0% | 16/16 |
 | 1.4.12 | Text Spacing | 100.0% | 10/10 |
-| 1.4.13 | Content on Hover or Focus | 100.0% | 12/12 |
+| 1.4.13 | Content on Hover or Focus | 100.0% | 14/14 |
 | 2.1.1 | Keyboard | 98.2% | 55/56 |
 | 2.1.2 | No Keyboard Trap | 100.0% | 6/6 |
 | 2.1.4 | Character Key Shortcuts | 100.0% | 2/2 |
@@ -81,7 +81,7 @@ An issue counts under every success criterion it lists, and as matched under a c
 | 2.4.4 | Link Purpose (In Context) | 95.8% | 23/24 |
 | 2.4.5 | Multiple Ways | 100.0% | 2/2 |
 | 2.4.6 | Headings and Labels | 92.0% | 23/25 |
-| 2.4.7 | Focus Visible | 100.0% | 16/16 |
+| 2.4.7 | Focus Visible | 100.0% | 17/17 |
 | 2.4.11 | Focus Not Obscured (Minimum) | 100.0% | 1/1 |
 | 2.5.1 | Pointer Gestures | 100.0% | 1/1 |
 | 2.5.2 | Pointer Cancellation | 100.0% | 1/1 |
@@ -133,8 +133,8 @@ Precision of a tier = findings of that tier that match an expected issue ÷ all 
 
 | Tier | Precision | Matched / findings | Unmatched on barrier pages | On correct-pattern pages |
 |---|---|---|---|---|
-| violation | 100.0% | 230/230 | 0 | 0 |
-| likely | 100.0% | 402/402 | 0 | 0 |
+| violation | 100.0% | 232/232 | 0 | 0 |
+| likely | 100.0% | 403/403 | 0 | 0 |
 | needs-review | 98.8% | 239/242 | 3 | 0 |
 
 ### Precision by WCAG success criterion
@@ -163,7 +163,7 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 | 1.4.10 | Reflow | 100.0% (12/12) | 100.0% (7/7) | 100.0% (8/8) |
 | 1.4.11 | Non-text Contrast | – | 100.0% (18/18) | – |
 | 1.4.12 | Text Spacing | 100.0% (9/9) | 100.0% (1/1) | 100.0% (1/1) |
-| 1.4.13 | Content on Hover or Focus | 100.0% (6/6) | 100.0% (6/6) | – |
+| 1.4.13 | Content on Hover or Focus | 100.0% (7/7) | 100.0% (7/7) | – |
 | 2.1.1 | Keyboard | 100.0% (17/17) | 100.0% (39/39) | 78.6% (11/14) |
 | 2.1.2 | No Keyboard Trap | 100.0% (5/5) | – | 100.0% (1/1) |
 | 2.1.3 | Keyboard (No Exception) | – | – | 100.0% (1/1) |
@@ -176,7 +176,7 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 | 2.4.4 | Link Purpose (In Context) | 100.0% (5/5) | 100.0% (21/21) | 100.0% (6/6) |
 | 2.4.5 | Multiple Ways | – | – | 100.0% (2/2) |
 | 2.4.6 | Headings and Labels | – | 100.0% (10/10) | 100.0% (15/15) |
-| 2.4.7 | Focus Visible | 100.0% (8/8) | 100.0% (7/7) | 100.0% (3/3) |
+| 2.4.7 | Focus Visible | 100.0% (9/9) | 100.0% (7/7) | 100.0% (3/3) |
 | 2.4.11 | Focus Not Obscured (Minimum) | 100.0% (2/2) | – | – |
 | 2.5.1 | Pointer Gestures | – | – | 100.0% (8/8) |
 | 2.5.2 | Pointer Cancellation | – | 100.0% (2/2) | – |
@@ -225,7 +225,7 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 
 ## Gaps (ADR 0026)
 
-0 of 1284 page views (0.0%) had a gap; 0 page views in 0 of 945 scans would make a run partial.
+0 of 1286 page views (0.0%) had a gap; 0 page views in 0 of 947 scans would make a run partial.
 
 Too little text: 6 page views had too little text for a rule to judge (by rule: at/page-language-mismatch 6). Not counted as gaps: they don't make a run partial.
 
