@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-29T19:01:49.511Z",
-  "pages": 947,
-  "correctPatternPages": 504,
-  "expectedIssues": 702,
-  "matchedIssues": 690,
+  "generatedAt": "2026-12-29T22:13:18.247Z",
+  "pages": 952,
+  "correctPatternPages": 506,
+  "expectedIssues": 706,
+  "matchedIssues": 694,
   "recall": 0.983,
   "violation": {
     "total": 232,
@@ -12,11 +12,11 @@
     "precision": 1
   },
   "findings": {
-    "total": 877,
+    "total": 881,
     "byTier": {
       "violation": 232,
-      "likely": 403,
-      "needs-review": 242
+      "likely": 405,
+      "needs-review": 244
     }
   },
   "precisionByTier": {
@@ -28,15 +28,15 @@
       "precision": 1
     },
     "likely": {
-      "total": 403,
-      "matched": 403,
+      "total": 405,
+      "matched": 405,
       "unmatched": 0,
       "onCorrectPatternPages": 0,
       "precision": 1
     },
     "needs-review": {
-      "total": 242,
-      "matched": 239,
+      "total": 244,
+      "matched": 241,
       "unmatched": 3,
       "onCorrectPatternPages": 0,
       "precision": 0.988
@@ -220,8 +220,8 @@
     },
     "1.4.5": {
       "needs-review": {
-        "total": 9,
-        "matched": 9,
+        "total": 11,
+        "matched": 11,
         "precision": 1
       }
     },
@@ -263,8 +263,8 @@
         "precision": 1
       },
       "likely": {
-        "total": 1,
-        "matched": 1,
+        "total": 3,
+        "matched": 3,
         "precision": 1
       },
       "needs-review": {
@@ -688,22 +688,22 @@
     }
   },
   "questionsPerPage": {
-    "pages": 947,
-    "pagesWithQuestions": 158,
-    "questions": 242,
+    "pages": 952,
+    "pagesWithQuestions": 159,
+    "questions": 244,
     "mean": 0.256,
     "max": 8,
     "maxPage": "at/image-of-text.html"
   },
   "instanceRecall": {
-    "expected": 702,
-    "matched": 690,
+    "expected": 706,
+    "matched": 694,
     "recall": 0.983,
     "pageLevel": 0
   },
   "issueTypeRecall": {
-    "expected": 494,
-    "matched": 487,
+    "expected": 497,
+    "matched": 490,
     "recall": 0.986
   },
   "recallByKind": {
@@ -866,8 +866,8 @@
       "recall": 1
     },
     "1.4.5": {
-      "expected": 9,
-      "matched": 9,
+      "expected": 11,
+      "matched": 11,
       "recall": 1
     },
     "1.4.8": {
@@ -886,8 +886,8 @@
       "recall": 1
     },
     "1.4.12": {
-      "expected": 10,
-      "matched": 10,
+      "expected": 12,
+      "matched": 12,
       "recall": 1
     },
     "1.4.13": {
@@ -1078,8 +1078,8 @@
       "recall": 0.5
     },
     "at": {
-      "expected": 259,
-      "matched": 259,
+      "expected": 261,
+      "matched": 261,
       "recall": 1
     },
     "keyboard": {
@@ -1103,8 +1103,8 @@
       "recall": 1
     },
     "visual": {
-      "expected": 107,
-      "matched": 106,
+      "expected": 109,
+      "matched": 108,
       "recall": 0.991
     },
     "voice": {
@@ -1119,13 +1119,13 @@
     }
   },
   "foundBy": {
-    "at": 260,
+    "at": 262,
     "keyboard": 108,
     "persona": 4,
     "runner": 15,
     "states": 80,
     "static": 105,
-    "visual": 101,
+    "visual": 103,
     "voice": 30,
     "widgets": 49
   },
@@ -2096,6 +2096,30 @@
       "description": "A chart of visitor numbers is the only content of the main region but has alt=\"\", so screen reader users find the main region empty and miss what the chart shows.",
       "rules": [
         "at/image-hidden-informative"
+      ]
+    },
+    {
+      "page": "at/image-of-text-pixels.html",
+      "id": "at/image-of-text-pixels#1",
+      "wcag": [
+        "1.4.5"
+      ],
+      "layer": "at",
+      "description": "The autumn offer banner is a PNG picture of the words \"Autumn offer: 20% off all tents\", not styled text.",
+      "rules": [
+        "at/image-of-text"
+      ]
+    },
+    {
+      "page": "at/image-of-text-pixels.html",
+      "id": "at/image-of-text-pixels#2",
+      "wcag": [
+        "1.4.5"
+      ],
+      "layer": "at",
+      "description": "The \"The spring collection\" heading is a PNG picture of the words, not styled text.",
+      "rules": [
+        "at/image-of-text"
       ]
     },
     {
@@ -8205,6 +8229,18 @@
       ]
     },
     {
+      "page": "visual/text-spacing-generated-text.html",
+      "id": "visual/text-spacing-generated-text#1",
+      "wcag": [
+        "1.4.12"
+      ],
+      "layer": "visual",
+      "description": "The stock label is drawn by ::before in a box one tight line tall with overflow hidden; with the WCAG line height of 1.5 the label is cut off.",
+      "rules": [
+        "visual/text-spacing-clipped"
+      ]
+    },
+    {
       "page": "visual/text-spacing-inline-important.html",
       "id": "visual/text-spacing-inline-important#1",
       "wcag": [
@@ -8238,6 +8274,18 @@
       "description": "The style attribute locks the line height of this wrapping 20px text at 20px with !important, below the 30px (1.5 times the font size) people must be able to set.",
       "rules": [
         "visual/text-spacing-inline-important"
+      ]
+    },
+    {
+      "page": "visual/text-spacing-paragraph-blocks.html",
+      "id": "visual/text-spacing-paragraph-blocks#1",
+      "wcag": [
+        "1.4.12"
+      ],
+      "layer": "visual",
+      "description": "The care text is three paragraphs built from div elements in a card with a fixed height and overflow hidden; with the WCAG paragraph spacing of 2em after each paragraph the last one is cut off.",
+      "rules": [
+        "visual/text-spacing-clipped"
       ]
     },
     {
@@ -9729,9 +9777,9 @@
   "correctPatternNoise": [],
   "correctPatternPagesWithNoise": 0,
   "gaps": {
-    "scans": 947,
+    "scans": 952,
     "scansPartial": 0,
-    "pageViews": 1286,
+    "pageViews": 1291,
     "pageViewsWithGap": 0,
     "pageViewsPartial": 0,
     "partialByReason": {},
