@@ -1,0 +1,15 @@
+{
+  "page": "visual/text-spacing-generated-text.html",
+  "title": "Lantern: stock label drawn by CSS cut off under text spacing",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/text-spacing-generated-text#1",
+      "wcag": ["1.4.12"],
+      "selector": "#stock-badge",
+      "layer": "visual",
+      "description": "The stock label is drawn by ::before in a box one tight line tall with overflow hidden; with the WCAG line height of 1.5 the label is cut off.",
+      "ruleId": "visual/text-spacing-clipped"
+    }
+  ]
+}

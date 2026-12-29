@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rain jacket: care paragraphs and labels that grow with text spacing</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+      .card { max-width: 18rem; box-sizing: border-box; border: 1px solid #555; padding: 12px; margin-bottom: 16px; }
+      /* Correct pattern for visual/text-spacing-paragraph-blocks.html: the same three <div>
+         paragraphs, in a card with a minimum height instead of a fixed one. With the WCAG
+         paragraph spacing after each paragraph the card grows. */
+      #care-card { min-height: 12em; overflow: hidden; }
+      #care-card div { margin: 0; }
+      /* Short one-line <div>s in a box with a fixed height are not paragraphs: they are not given
+         paragraph spacing, and the box has room for the line, letter and word spacing. */
+      #staff-card { height: 7em; overflow: hidden; }
+      #staff-card div { margin: 0; }
+      /* List items that wrap onto two lines, in a list that grows: paragraph spacing on them
+         moves the text after the list down, and nothing is cut off. */
+      #tips { margin: 0 0 16px; padding-left: 1.25em; max-width: 18rem; }
+      /* Correct pattern for visual/text-spacing-generated-text.html: the label drawn by ::before
+         is in a box with a minimum height, so it grows with the WCAG line height. */
+      #stock-badge {
+        max-width: 12rem;
+        min-height: 1.2em;
+        line-height: 1.1;
+        overflow: hidden;
+        margin: 0 0 8px;
+      }
+      #stock-badge::before { content: attr(data-label) / ""; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Rain jacket</h1>
+      <h2>Care</h2>
+      <section id="care-card" class="card">
+        <div>Wash cold.<br />Use mild soap.</div>
+        <div>Hang in shade.<br />No tumble dryer.</div>
+        <div>Reproof yearly.<br />Store folded.</div>
+      </section>
+      <h2>Ask our staff</h2>
+      <div id="staff-card" class="card">
+        <div>Ana Ruiz</div>
+        <div>Store manager</div>
+      </div>
+      <h2>Tips</h2>
+      <ul id="tips">
+        <li>Close the zips<br />before washing.</li>
+        <li>Rinse out salt<br />after the beach.</li>
+      </ul>
+      <div id="stock-badge" data-label="Only 2 left"></div>
+      <span class="visually-hidden">Only 2 left</span>
+    </main>
+  </body>
+</html>
