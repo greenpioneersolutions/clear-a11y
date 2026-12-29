@@ -8,7 +8,7 @@ export const imageOfTextRule: RuleMeta = {
   tier: 'needs-review',
   title: 'Image that may show text',
   description:
-    "The markup says an image probably shows words: an SVG picture that draws text, a canvas a script drew a phrase on, a short wide image that is a link's, button's or heading's only content, a banner whose alt text is a sentence, or a file name that says it is text. Text in a picture can't be resized without blurring, recoloured, respaced, reflowed or translated, so people with low vision who change how text looks get none of it. Logos, brand names and text whose look is essential are allowed.",
+    "The markup says an image probably shows words: an SVG picture that draws text, a canvas a script drew a phrase on, a short wide image that is a link's, button's or heading's only content, a banner whose alt text is a sentence, a file name that says it is text, or a banner whose pixels look like printed words (few colours, two strong tones, lines of thin strokes). Text in a picture can't be resized without blurring, recoloured, respaced, reflowed or translated, so people with low vision who change how text looks get none of it. Logos, brand names and text whose look is essential are allowed.",
   fix: 'Use real text styled with CSS (web fonts, colours, backgrounds, shadows) instead of a picture of the words (technique C22). For a link, button or heading, put the words in the element and style them. Keep an image only for a logo or brand name, or when the particular look of the text is essential.',
 };
 
@@ -18,7 +18,13 @@ export const IMAGE_OF_TEXT_QUESTION =
 
 /** What told the engine an image probably shows text. */
 export type ImageOfTextSignal =
-  'svg-text' | 'sole-content' | 'sentence-alt' | 'file-name' | 'repeats-nearby' | 'canvas-text';
+  | 'svg-text'
+  | 'sole-content'
+  | 'sentence-alt'
+  | 'file-name'
+  | 'repeats-nearby'
+  | 'canvas-text'
+  | 'pixel-text';
 
 export interface ImageOfTextInput {
   /** The kind of element: `<img>`, `<input type="image">`, `<object>`, an SVG `<image>` or a CSS background image. */
@@ -235,6 +241,20 @@ const wide = (input: { width: number; height: number }, ratio: number) =>
   input.height > 0 && input.width >= input.height * ratio;
 
 /**
+ * True when an image is left out of at/image-of-text whatever it shows: too small to hold
+ * readable words, in a `<figure>`, the first image in the header, a logo, brand, chart, map,
+ * photo or screenshot by its alt, title, file name, id or class, linked home, or named after the
+ * site. A logo's or brand name's look is essential (Understanding 1.4.5).
+ */
+export function leftOut(input: ImageOfTextInput): boolean {
+  if (Math.min(input.width, input.height) < MIN_SIDE || input.width < MIN_WIDTH) return true;
+  if (input.inFigure || input.firstInHeader || isExempt(input)) return true;
+  const alt = (input.alt ?? '').replace(/\s+/g, ' ').trim();
+  if (input.linkedHome && plainWords(alt) !== 'home') return true;
+  return namesSite(alt, input.siteNames) || namesSite(input.title, input.siteNames);
+}
+
+/**
  * Pure analysis for at/image-of-text (1.4.5; ACT rule 0va7u6). Returns what suggests the image
  * shows text, or null. In order:
  *
@@ -254,11 +274,8 @@ const wide = (input: { width: number; height: number }, ratio: number) =>
  * look is essential is a person's call.
  */
 export function detectImageOfText(input: ImageOfTextInput): ImageOfTextHit | null {
-  if (Math.min(input.width, input.height) < MIN_SIDE || input.width < MIN_WIDTH) return null;
-  if (input.inFigure || input.firstInHeader || isExempt(input)) return null;
+  if (leftOut(input)) return null;
   const alt = (input.alt ?? '').replace(/\s+/g, ' ').trim();
-  if (input.linkedHome && plainWords(alt) !== 'home') return null;
-  if (namesSite(alt, input.siteNames) || namesSite(input.title, input.siteNames)) return null;
 
   const svgText = input.svgText.replace(/\s+/g, ' ').trim();
   if (letterCount(svgText) >= 2) return { signal: 'svg-text', text: svgText.slice(0, 200) };
@@ -289,6 +306,84 @@ export function detectImageOfText(input: ImageOfTextInput): ImageOfTextHit | nul
     return { signal: 'repeats-nearby', text: '' };
   }
   return null;
+}
+
+/** Widest an image scored from its pixels alone must be, as a multiple of its height: a banner. */
+const PIXEL_RATIO = 2;
+/** Smallest image scored from its pixels alone, in CSS pixels. */
+const PIXEL_MIN_WIDTH = 64;
+const PIXEL_MIN_HEIGHT = 16;
+/** Longest alt text read as the words an image shows. */
+const PIXEL_MAX_ALT_WORDS = 25;
+/** A pixel score at or above this asks about an image no markup signal caught. */
+export const PIXEL_TEXT_MIN = 0.7;
+/** A pixel score at or above this raises a markup signal's confidence; below `PIXEL_LOW`, lowers it. */
+export const PIXEL_HIGH = 0.6;
+export const PIXEL_LOW = 0.2;
+
+/**
+ * Words in an alt, title, file name, id or class that keep an image away from the pixel score:
+ * ornaments and dividers (thin strokes that can look like letters), and pictures of a screen,
+ * whose interface text is part of what the picture shows.
+ */
+const PIXEL_SKIP = new Set([
+  'decorative',
+  'decoration',
+  'ornament',
+  'ornamental',
+  'divider',
+  'separator',
+  'flourish',
+  'clipart',
+  'border',
+  'pattern',
+  'texture',
+  'screen',
+  'screens',
+  'capture',
+  'mockup',
+  'wireframe',
+  'preview',
+  'interface',
+  'dashboard',
+]);
+
+/**
+ * True when an image that no markup signal caught may be scored from its pixels (`pixel-text`):
+ * an `<img>` or `<input type="image">` that isn't left out (logos, brands, charts, photos,
+ * screenshots, figures, the header's first image, images linked home), banner-shaped (2:1 or
+ * wider, at least 64 × 16 CSS px), whose alt text is one to 25 words that read like the words
+ * shown rather than a description of a picture ("written", "lettering", "background") or of an
+ * ornament or a screen. Only then can the pixels say the alt is printed in the picture.
+ */
+export function pixelTextCandidate(input: ImageOfTextInput): boolean {
+  if (input.element !== 'img' && input.element !== 'input-image') return false;
+  if (input.width < PIXEL_MIN_WIDTH || input.height < PIXEL_MIN_HEIGHT) return false;
+  if (!wide(input, PIXEL_RATIO) || leftOut(input)) return false;
+  const alt = (input.alt ?? '').replace(/\s+/g, ' ').trim();
+  if (!hasWords(alt)) return false;
+  const altWords = words(alt);
+  if (altWords.length > PIXEL_MAX_ALT_WORDS || altWords.some((w) => DESCRIBES.has(w))) return false;
+  const names = [
+    ...altWords,
+    ...words(input.title),
+    ...fileNameWords(input.fileName),
+    ...fileNameWords(input.hints),
+  ];
+  return !names.some((w) => PIXEL_SKIP.has(w));
+}
+
+/**
+ * The confidence of an at/image-of-text finding once the image's pixels are scored (0 to 1, or
+ * null when they couldn't be read, such as a cross-origin image): a text-like score raises it by
+ * 0.1, a score that looks nothing like words lowers it by 0.1. The pixels only rank what the
+ * markup found; the tier stays `needs-review`.
+ */
+export function confidenceWithPixels(confidence: number, score: number | null): number {
+  if (score === null) return confidence;
+  const adjusted =
+    score >= PIXEL_HIGH ? confidence + 0.1 : score < PIXEL_LOW ? confidence - 0.1 : confidence;
+  return Math.round(Math.min(0.8, Math.max(0.3, adjusted)) * 100) / 100;
 }
 
 export interface CanvasTextInput {

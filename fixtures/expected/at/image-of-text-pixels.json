@@ -1,0 +1,23 @@
+{
+  "page": "at/image-of-text-pixels.html",
+  "title": "Trail Shop: autumn offers",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/image-of-text-pixels#1",
+      "wcag": ["1.4.5"],
+      "selector": "#autumn-offer",
+      "layer": "at",
+      "description": "The autumn offer banner is a PNG picture of the words \"Autumn offer: 20% off all tents\", not styled text.",
+      "ruleId": "at/image-of-text"
+    },
+    {
+      "id": "at/image-of-text-pixels#2",
+      "wcag": ["1.4.5"],
+      "selector": "#spring-collection",
+      "layer": "at",
+      "description": "The \"The spring collection\" heading is a PNG picture of the words, not styled text.",
+      "ruleId": "at/image-of-text"
+    }
+  ]
+}
