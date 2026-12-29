@@ -1,4 +1,10 @@
-import { getCdpSession, type CDPSession, type Page } from '@clear-a11y/browser';
+import {
+  getCdpSession,
+  readListeners,
+  uniqueListenerTypes,
+  type CDPSession,
+  type Page,
+} from '@clear-a11y/browser';
 import type { RawAxNode } from './ax-tree.js';
 
 const GROUP = 'clear-a11y-at';
@@ -72,8 +78,7 @@ export class Cdp {
   /** Event listener types attached directly to the element (including inline `on*` handlers). */
   async listenerTypes(objectId: string): Promise<string[]> {
     try {
-      const { listeners } = await this.session.send('DOMDebugger.getEventListeners', { objectId });
-      return [...new Set(listeners.map((l) => l.type))];
+      return uniqueListenerTypes(await readListeners(this.session, objectId));
     } catch {
       return [];
     }
