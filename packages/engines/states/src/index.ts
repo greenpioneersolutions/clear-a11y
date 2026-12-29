@@ -1,5 +1,14 @@
 export { createStatesEngine, ENGINE_NAME } from './lib/engine.js';
-export { discoverStates, tryCandidate, type DiscoverHooks } from './lib/discover.js';
+export {
+  discoverStates,
+  MAX_SKIPPED_CONTROLS,
+  surveyFlowControls,
+  tryCandidate,
+  uniqueSkipped,
+  withoutCommitLike,
+  type DiscoverHooks,
+  type SkippedControl,
+} from './lib/discover.js';
 export {
   planSwitches,
   switchedText,
@@ -31,8 +40,11 @@ export { visibleSetDiff, newTexts, type VisibleSetDiff } from './lib/visible-set
 export { classifyState, significant, type Candidate, type Revealed } from './lib/classify.js';
 export { invalidValueFor, type FieldInfo } from './lib/invalid-value.js';
 export {
+  COMMIT_PHRASES,
   DESTRUCTIVE_NAME,
+  isCommitLikeName,
   isDestructiveName,
+  nameWords,
   shouldAbort,
   sameDocument,
   installRouteGuard,

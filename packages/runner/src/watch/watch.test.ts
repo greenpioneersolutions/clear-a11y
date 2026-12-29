@@ -38,6 +38,9 @@ function fakeScanner(site: Record<string, string[]>) {
         errors: [],
       };
     },
+    async scanFlowStep() {
+      return { findings: [], pages: [], errors: [], enginesNotRun: [], skippedControls: [] };
+    },
     async close() {
       closed = true;
     },

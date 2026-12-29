@@ -150,6 +150,13 @@ export interface PageContext {
    * with `readsObservations` are guaranteed to run after every engine that records them.
    */
   observations?: () => readonly Observation[];
+  /**
+   * True when the page was reached by replaying a recorded flow (ADR 0035): it may act for a
+   * signed-in account, and loading its URL again doesn't bring the page back. Engines that click
+   * things never activate commit-like controls (pay, place order, delete...) on it. Absent on
+   * every other page.
+   */
+  flowStep?: boolean;
 }
 
 export interface Engine {

@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@clear-a11y/browser": "workspace:*",
+    "@clear-a11y/core": "workspace:*",
     "tslib": "catalog:"
   },
   "license": "Apache-2.0",

@@ -1,8 +1,12 @@
 import { z } from 'zod';
+import { FlowRunSchema, ScanResultSchema } from './report.js';
 import {
+  describeFlowStep,
+  describeFlowTarget,
   FLOW_LIMITS,
   FlowSchema,
   flowCssProblem,
+  playwrightPseudoClass,
   flowState,
   flowUrlProblem,
   formatFlowIssues,
@@ -317,6 +321,38 @@ describe('flowCssProblem', () => {
     expect(flowCssProblem('a'.repeat(501))).toMatch(/at most 500/);
   });
 
+  it('refuses Playwright-only pseudo-classes, so a flow cannot match text or run a regex', () => {
+    for (const css of [
+      'button:has-text("Pay")',
+      'p:text-matches("a+b")',
+      'span:TEXT("x")',
+      'li:text-is("One")',
+      'button:visible',
+      ':nth-match(li, 2)',
+      'div:light(span)',
+      'input:right-of(#name)',
+      'a:t\\65xt("x")',
+    ]) {
+      expect(flowCssProblem(css), css).toMatch(/Playwright pseudo-class|escaped/);
+    }
+    for (const css of [
+      'a:hover',
+      'li:nth-child(2)',
+      'input:not(:disabled)',
+      'p::before',
+      'a:has(img)',
+    ]) {
+      expect(flowCssProblem(css), css).toBeUndefined();
+    }
+    expect(playwrightPseudoClass(`${':a'.repeat(200)}:visible`)).toBe(':visible');
+  });
+
+  it('refuses CSS comments, which could hide a pseudo-class from the check', () => {
+    expect(flowCssProblem(':/**/text-matches("a")')).toMatch(/comments/);
+    expect(flowCssProblem('button:/* x */has-text("Pay")')).toMatch(/comments/);
+    expect(flowCssProblem('a /* note */')).toMatch(/comments/);
+  });
+
   it('runs in linear time on a long adversarial selector', () => {
     expect(flowCssProblem(`${'a'.repeat(400)}${' '.repeat(90)}=`)).toMatch(/not a Playwright/);
     expect(flowCssProblem(`${'a'.repeat(400)}${' '.repeat(90)}>`)).toBeUndefined();
@@ -370,5 +406,73 @@ describe('helpers', () => {
       expect.arrayContaining(['format', 'version', 'id', 'name', 'start', 'steps']),
     );
     expect(schema.additionalProperties).toBe(false);
+  });
+});
+
+describe('describeFlowStep', () => {
+  it('describes every step kind with placeholders as written, never resolved', () => {
+    expect(describeFlowTarget({ role: 'button', name: 'Sign in' })).toBe('button "Sign in"');
+    expect(describeFlowTarget({ css: '#email' })).toBe('css "#email"');
+    expect(
+      describeFlowStep({
+        do: 'type',
+        target: { label: 'Password' },
+        value: '${secret:shop-password}',
+      }),
+    ).toBe('type into label "Password": ${secret:shop-password}');
+    expect(describeFlowStep({ do: 'go', url: '/basket' })).toBe('go to /basket');
+    expect(describeFlowStep({ do: 'click', target: { text: 'Your account' } })).toBe(
+      'click text "Your account"',
+    );
+    expect(
+      describeFlowStep({ do: 'select', target: { label: 'Delivery' }, option: 'Standard' }),
+    ).toBe('select "Standard" in label "Delivery"');
+    expect(describeFlowStep({ do: 'check', target: { label: 'Terms' }, checked: false })).toBe(
+      'uncheck label "Terms"',
+    );
+    expect(describeFlowStep({ do: 'press', key: 'Enter' })).toBe('press Enter');
+    expect(describeFlowStep({ do: 'waitFor', url: '/basket' })).toBe(
+      'wait for the address to contain "/basket"',
+    );
+    expect(describeFlowStep({ do: 'scan', state: 'basket' })).toBe('scan "basket"');
+  });
+});
+
+describe('flow records in the scan result', () => {
+  it('accepts a flow run and keeps it in a parsed result', () => {
+    const run = {
+      id: 'shop',
+      name: 'Shop',
+      file: 'flows/shop.flow.json',
+      viewport: 'desktop',
+      status: 'stopped',
+      steps: [{ step: 1, description: 'scan "basket"' }],
+      stopped: { step: 2, reason: 'timed out after 10000 ms' },
+      scans: [
+        {
+          step: 1,
+          state: 'shop/basket',
+          status: 'scanned',
+          url: 'https://shop.test/basket',
+          enginesNotRun: ['engine-keyboard'],
+          skippedControls: [{ selector: '#order', name: 'Place order' }],
+        },
+        { step: 3, state: 'shop/review', status: 'not-scanned' },
+      ],
+    };
+    expect(FlowRunSchema.parse(run)).toEqual(run);
+    const result = ScanResultSchema.parse({
+      schemaVersion: 1,
+      tool: { name: 'clear-a11y', version: '0' },
+      startedAt: '',
+      finishedAt: '',
+      targets: [],
+      pages: [],
+      findings: [],
+      errors: [],
+      summary: { total: 0, byTier: {}, byEngine: {}, bySc: {} },
+      flows: [run],
+    });
+    expect(result.flows).toEqual([run]);
   });
 });

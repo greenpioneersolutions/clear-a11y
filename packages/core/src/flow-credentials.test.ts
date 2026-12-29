@@ -1,6 +1,9 @@
 import {
   REDACTED,
   createRedactionSet,
+  decodeEntities,
+  foldCase,
+  redactionForms,
   flowEnvNameProblem,
   flowPlaceholders,
   flowSecretNameProblem,
@@ -334,6 +337,87 @@ describe('createRedactionSet', () => {
 
   it('does nothing with no values', () => {
     expect(createRedactionSet([]).redact('anything')).toBe('anything');
+  });
+
+  describe('other forms of a value', () => {
+    it('matches a mixed-case value in text whose lower case changes length', () => {
+      const mixed = createRedactionSet([{ placeholder: 'p', value: 'Hunter22' }]);
+      expect(mixed.redact('İstanbul: Hunter22')).toBe(`İstanbul: ${REDACTED}`);
+      expect(mixed.redact('İstanbul HUNTER22 İ')).toBe(`İstanbul ${REDACTED} İ`);
+      const dotted = createRedactionSet([{ placeholder: 'p', value: 'İzmir-Pass' }]);
+      expect(dotted.redact('city İzmir-pass and İZMİR-PASS')).toBe(
+        `city ${REDACTED} and ${REDACTED}`,
+      );
+    });
+
+    it('keeps the length of the text when folding case', () => {
+      for (const s of ['İstanbul', 'ẞtraße', 'Hunter22', '\u{1F600}Ab']) {
+        expect(foldCase(s)).toHaveLength(s.length);
+      }
+      expect(foldCase('HuNtEr')).toBe('hunter');
+    });
+
+    it('matches markup that escapes some characters and leaves others raw', () => {
+      const amp = createRedactionSet([{ placeholder: 'p', value: "it's&me" }]);
+      expect(amp.redact(`<input value="it's&amp;me">`)).toBe(`<input value="${REDACTED}">`);
+      expect(amp.redact('<p>it&#39;s&me</p>')).toBe(`<p>${REDACTED}</p>`);
+      expect(amp.redact('<p>IT&#x27;S&#38;ME</p>')).toBe(`<p>${REDACTED}</p>`);
+      // A value that is itself entity-like text is still found as typed.
+      const literal = createRedactionSet([{ placeholder: 'p', value: 'a&amp;b-pass' }]);
+      expect(literal.redact('x a&amp;b-pass y')).toBe(`x ${REDACTED} y`);
+    });
+
+    it('decodes entities and maps each character back to its span', () => {
+      const { decoded, starts, ends } = decodeEntities('a&amp;b&#x1F600;&nbsp;');
+      expect(decoded).toBe('a&b\u{1F600}&nbsp;');
+      expect(starts.slice(0, 5)).toEqual([0, 1, 6, 7, 7]);
+      expect(ends.slice(0, 5)).toEqual([1, 6, 7, 16, 16]);
+      expect(decodeEntities('&#0;&#xD800;&#99999999;').decoded).toBe('&#0;&#xD800;&#99999999;');
+    });
+
+    const tricky = createRedactionSet([{ placeholder: 'p', value: `Tom & "Jerry's"  <pw>` }]);
+
+    it('matches the HTML-escaped form', () => {
+      expect(tricky.redact('value="Tom &amp; &quot;Jerry&#39;s&quot;  &lt;pw&gt;"')).toBe(
+        `value="${REDACTED}"`,
+      );
+      expect(tricky.redact('Tom &amp; &quot;Jerry&#x27;s&quot;  &lt;pw&gt;')).toBe(REDACTED);
+    });
+
+    it('matches the form-encoded form with + for spaces', () => {
+      const spaced = createRedactionSet([{ placeholder: 'p', value: 'correct horse battery' }]);
+      expect(spaced.redact('/login?pw=correct+horse+battery&x=1')).toBe(
+        `/login?pw=${REDACTED}&x=1`,
+      );
+    });
+
+    it('matches ignoring case, as text-transform shows it', () => {
+      expect(set.redact('SIGNED IN AS TESTER@EXAMPLE.TEST')).toBe(`SIGNED IN AS ${REDACTED}`);
+      expect(set.redact('Correct Horse')).toBe(REDACTED);
+    });
+
+    it('matches with runs of spaces collapsed', () => {
+      expect(tricky.redact(`Tom & "Jerry's" <pw>`)).toBe(REDACTED);
+    });
+
+    it('lists the forms, lower-cased', () => {
+      expect(redactionForms('A b&c')).toEqual(
+        expect.arrayContaining(['a b&c', 'a%20b%26c', 'a+b%26c', 'a b&amp;c']),
+      );
+    });
+
+    it('replaces the cut-off start of a value at the end of a truncated snippet', () => {
+      expect(set.redact('<input value="correct ho…')).toBe(`<input value="${REDACTED}…`);
+      expect(set.redact('<input value="CORRECT HO...')).toBe(`<input value="${REDACTED}...`);
+      // Fewer than 4 characters of the value, or no ellipsis: left as it is.
+      expect(set.redact('<input value="cor…')).toBe('<input value="cor…');
+      expect(set.redact('<p>it is correct ho')).toBe('<p>it is correct ho');
+    });
+
+    it('handles long adversarial snippets quickly', () => {
+      const long = `${'correct hors'.repeat(20_000)}correct h…`;
+      expect(set.redact(long).endsWith(`${REDACTED}…`)).toBe(true);
+    });
   });
 });
 

@@ -23,6 +23,13 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'Scan a source repo: lint, Storybook stories and an opt-in dev server, with findings mapped to files and lines.',
   },
   {
+    source: 'docs/flows.md',
+    slug: 'guides/flows',
+    title: 'Recorded flows (sign-in, checkout)',
+    description:
+      'Replay a sign-in, basket or checkout journey and scan the page at each step, with passwords kept out of the flow file and the report.',
+  },
+  {
     source: 'docs/mcp.md',
     slug: 'guides/mcp',
     title: 'Coding agents (MCP)',

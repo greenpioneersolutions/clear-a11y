@@ -134,6 +134,30 @@ describe('options', () => {
     expect(recommendNote({ recommend: true }, 'ollama')).toBeUndefined();
     expect(recommendNote({}, 'none')).toBeUndefined();
   });
+
+  it('--flow adds flow files to flows.files and keeps the rest of the flows section', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-flow-'));
+    const file = join(dir, 'c.json');
+    await writeFile(
+      file,
+      JSON.stringify({
+        flows: { files: ['a.flow.json'], allowOrigins: ['https://login.example.com'] },
+      }),
+    );
+    const config = await buildConfig({
+      config: file,
+      out: 'r',
+      format: ['json'],
+      screenshots: true,
+      flow: ['b.flow.json'],
+    });
+    expect(config.flows).toEqual({
+      files: ['a.flow.json', 'b.flow.json'],
+      allowOrigins: ['https://login.example.com'],
+    });
+    const none = await buildConfig({ out: 'r', format: ['json'], screenshots: true });
+    expect(none).not.toHaveProperty('flows');
+  });
 });
 
 describe('program', () => {

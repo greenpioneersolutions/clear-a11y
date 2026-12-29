@@ -26,7 +26,7 @@ import {
   type MenuControls,
 } from './language-switches.js';
 import { resolveStatesOptions, type StatesOptions, type StatesOptionsInput } from './options.js';
-import { DESTRUCTIVE_NAME, installRouteGuard, sameDocument } from './safety.js';
+import { DESTRUCTIVE_NAME, installRouteGuard, isCommitLikeName, sameDocument } from './safety.js';
 import { stateId, uniqueId } from './state-id.js';
 import { visibleSetDiff } from './visible-set-diff.js';
 
@@ -51,6 +51,66 @@ export interface DiscoverHooks {
    * first one that changes the page's text as a `language` state. The runner passes engine-at's.
    */
   languageTarget?: LanguageTargetOf;
+  /**
+   * Called once with the controls discovery left alone because their name is destructive or, on a
+   * flow page (`ctx.flowStep`), commit-like, so the report can list them.
+   */
+  skippedControls?: (controls: SkippedControl[]) => void;
+}
+
+/** A control discovery did not activate, and its accessible name (page text: untrusted). */
+export interface SkippedControl {
+  selector: string;
+  name: string;
+}
+
+/** Most skipped controls reported per page and viewport. */
+export const MAX_SKIPPED_CONTROLS = 50;
+
+/**
+ * Splits controls into those discovery may activate and those with a commit-like name
+ * (`isCommitLikeName`), which it never activates on a flow page. Pure.
+ */
+export function withoutCommitLike<T extends SkippedControl>(
+  controls: readonly T[],
+): { kept: T[]; skipped: SkippedControl[] } {
+  const kept: T[] = [];
+  const skipped: SkippedControl[] = [];
+  for (const c of controls) {
+    if (isCommitLikeName(c.name)) skipped.push({ selector: c.selector, name: c.name });
+    else kept.push(c);
+  }
+  return { kept, skipped };
+}
+
+/** One entry per selector, first name kept, at most `MAX_SKIPPED_CONTROLS`. Pure. */
+export function uniqueSkipped(controls: readonly SkippedControl[]): SkippedControl[] {
+  const bySelector = new Map<string, SkippedControl>();
+  for (const c of controls) if (!bySelector.has(c.selector)) bySelector.set(c.selector, c);
+  return [...bySelector.values()].slice(0, MAX_SKIPPED_CONTROLS);
+}
+
+/**
+ * The controls of a flow page that discovery would never activate (destructive or commit-like
+ * names), read without touching the page: no route guard, no clicks. For a flow step where
+ * discovery itself can't run yet because the page can't be reloaded (ADR 0035, section 4), so the
+ * report still lists what exploring will always leave alone.
+ */
+export async function surveyFlowControls(
+  ctx: PageContext,
+  overrides: StatesOptionsInput = {},
+): Promise<SkippedControl[]> {
+  const opts = resolveStatesOptions(ctx.config, overrides);
+  const { page } = ctx;
+  await ensureHelpers(page);
+  const destructive = DESTRUCTIVE_NAME.source;
+  const list = await page.evaluate(collectCandidates, { max: opts.maxCandidates, destructive });
+  const forms = await page.evaluate(collectForms, { max: opts.maxForms, destructive });
+  const commit = withoutCommitLike(list.candidates).skipped;
+  const formCommit = withoutCommitLike(
+    forms.forms.map((f) => ({ selector: f.submit, name: f.submitName })),
+  ).skipped;
+  return uniqueSkipped([...list.skipped, ...forms.skipped, ...commit, ...formCommit]);
 }
 
 /** Controls read per opened menu, at most. */
@@ -167,11 +227,26 @@ export async function discoverStates(
   await ensureHelpers(page);
 
   const destructive = DESTRUCTIVE_NAME.source;
-  const { candidates, skipped } = await page.evaluate(collectCandidates, {
+  const collected = await page.evaluate(collectCandidates, {
     max: opts.maxCandidates,
     destructive,
   });
-  const forms = await page.evaluate(collectForms, { max: opts.maxForms, destructive });
+  const collectedForms = await page.evaluate(collectForms, { max: opts.maxForms, destructive });
+  // On a flow page (possibly signed in) commit-like controls are never activated either (ADR 0035).
+  const flowCandidates = ctx.flowStep ? withoutCommitLike(collected.candidates) : undefined;
+  const flowForms = ctx.flowStep
+    ? collectedForms.forms.filter((f) => !isCommitLikeName(f.submitName))
+    : collectedForms.forms;
+  const candidates = flowCandidates?.kept ?? collected.candidates;
+  const skipped = [
+    ...collected.skipped,
+    ...(flowCandidates?.skipped ?? []),
+    ...collectedForms.forms
+      .filter((f) => !flowForms.includes(f))
+      .map((f) => ({ selector: f.submit, name: f.submitName })),
+  ];
+  const forms = { forms: flowForms, skipped: collectedForms.skipped };
+  hooks.skippedControls?.(uniqueSkipped([...skipped, ...forms.skipped]));
   // Language pickers are read on the page as loaded, before anything is clicked.
   const languageTarget = hooks.languageTarget;
   const pageLang = languageTarget ? await page.evaluate(readDocumentLang).catch(() => '') : '';
@@ -182,7 +257,10 @@ export async function discoverStates(
     : [];
   const menus: MenuControls[] = [];
   for (const s of [...skipped, ...forms.skipped]) {
-    log.info('states: not activating a control with a destructive name', { url, ...s });
+    log.info('states: not activating a control with a destructive or commit-like name', {
+      url,
+      ...s,
+    });
   }
 
   const states: StateDescriptor[] = [];

@@ -1,0 +1,245 @@
+import { nullArtifactSink, type Logger } from '@clear-a11y/browser';
+import {
+  describeFlowStep,
+  flowState,
+  parseFlow,
+  formatFlowIssues,
+  type ClearA11yConfig,
+  type Flow,
+  type FlowRun,
+  type FlowScanRecord,
+  type IncompletePage,
+  type RedactionSet,
+} from '@clear-a11y/core';
+import { flowPageOriginProblem, FlowStepError, replayFlow } from '@clear-a11y/crawler';
+import {
+  flowStopMessage,
+  flowViewports,
+  loadFlowFiles,
+  notStartedRun,
+  prepareFlows,
+  readFlowSecrets,
+  scanSteps,
+  secretNames,
+  shortValueWarnings,
+  type FlowFileProblem,
+  type PreparedFlow,
+} from './flows.js';
+import type { CollectedScan, Scanner } from './scan.js';
+
+/** Flows read, checked and resolved before the scan starts (ADR 0036: before the first step). */
+export interface FlowSetup {
+  prepared: PreparedFlow[];
+  /** Flow files that could not be read or aren't valid flows. */
+  problems: FlowFileProblem[];
+  redaction: RedactionSet;
+  /** Notes for the log: a missing secrets file, short values (placeholders named, never values). */
+  warnings: string[];
+}
+
+export interface FlowSetupInput {
+  config: Pick<ClearA11yConfig, 'flows'>;
+  /** Flows given inline: objects or JSON text (tests, and later the MCP server). */
+  inline?: readonly unknown[];
+  env: Readonly<Record<string, string | undefined>>;
+  cwd?: string;
+}
+
+/**
+ * Reads the named flow files (`config.flows.files`, which `--flow` adds to) and inline flows,
+ * reads the secrets file only when a flow uses `${secret:}`, and resolves every placeholder.
+ * Flows run only when named: nothing here looks for flow files.
+ */
+export async function setupFlows(input: FlowSetupInput): Promise<FlowSetup> {
+  const cwd = input.cwd ?? process.cwd();
+  const loaded = await loadFlowFiles(input.config.flows.files, cwd);
+  const flows: { flow: Flow; file?: string }[] = [...loaded.flows];
+  const problems = [...loaded.problems];
+  for (const [i, value] of (input.inline ?? []).entries()) {
+    const parsed = parseFlow(value);
+    const name = `inline flow ${i + 1}`;
+    if (!parsed.ok) {
+      problems.push({
+        file: name,
+        message: `not a valid flow:\n${formatFlowIssues(parsed.issues)}`,
+      });
+    } else if (flows.some((f) => f.flow.id === parsed.flow.id)) {
+      problems.push({ file: name, message: `flow id "${parsed.flow.id}" is already used` });
+    } else {
+      flows.push({ flow: parsed.flow });
+    }
+  }
+  const warnings: string[] = [];
+  const secrets = await readFlowSecrets(input.config.flows.secretsFile, secretNames(flows), cwd);
+  if (secrets.ok && secrets.warning) warnings.push(secrets.warning);
+  const { prepared, redaction } = prepareFlows(
+    flows,
+    { env: input.env, ...(secrets.ok ? { secrets: secrets.secrets } : {}) },
+    secrets.ok ? undefined : secrets.error,
+  );
+  warnings.push(...shortValueWarnings(redaction));
+  return { prepared, problems, redaction, warnings };
+}
+
+export interface RunFlowsOptions {
+  allowedOrigins: readonly string[];
+  log: Logger;
+  signal?: AbortSignal;
+}
+
+/**
+ * Replays each prepared flow at each of its viewports, from the start in a fresh browser context,
+ * scanning the page at every `scan` step (`Scanner.scanFlowStep`). A step that fails stops that
+ * flow there: scan steps already done keep their findings, the run records a scan error, and the
+ * flow record lists the remaining scan steps as not scanned. A failed step is never a finding.
+ */
+export async function runFlows(
+  scanner: Scanner,
+  setup: Pick<FlowSetup, 'prepared' | 'problems'>,
+  options: RunFlowsOptions,
+): Promise<{ collected: CollectedScan; runs: FlowRun[] }> {
+  const { config, session } = scanner;
+  const firstViewport = config.viewports[0]?.name ?? 'desktop';
+  const collected: CollectedScan = { findings: [], pages: [], errors: [], resolved: [] };
+  const incompletePages: IncompletePage[] = [];
+  const runs: FlowRun[] = [];
+
+  for (const problem of setup.problems) {
+    collected.errors.push({
+      url: problem.file,
+      state: 'default',
+      viewport: firstViewport,
+      engine: 'flow',
+      message: `${problem.file}: ${problem.message}`,
+    });
+  }
+
+  for (const prepared of setup.prepared) {
+    const { flow } = prepared;
+    const viewports = flowViewports(flow, config.viewports);
+    if (viewports.length === 0) {
+      const reason = `none of the flow's viewports (${(flow.viewports ?? []).join(', ')}) is configured`;
+      runs.push(notStartedRun(prepared, firstViewport, reason));
+      collected.errors.push(flowError(flow, firstViewport, flowStopMessage(flow, -1, reason)));
+      continue;
+    }
+    for (const viewport of viewports) {
+      if (prepared.problem !== undefined || prepared.values === undefined) {
+        const reason = prepared.problem ?? 'its values could not be resolved';
+        runs.push(notStartedRun(prepared, viewport.name, reason));
+        collected.errors.push(flowError(flow, viewport.name, flowStopMessage(flow, -1, reason)));
+        continue;
+      }
+      options.signal?.throwIfAborted();
+      options.log.info(`replaying flow "${flow.id}"`, { viewport: viewport.name });
+      const steps: FlowRun['steps'] = [];
+      const scans = new Map<number, FlowScanRecord>(
+        scanSteps(flow).map(({ step, index }) => [
+          index,
+          { step: index + 1, state: flowState(flow, step), status: 'not-scanned' },
+        ]),
+      );
+      const opened = await session
+        .newPage(viewport, { signedOut: flow.startSignedOut === true })
+        .catch((err: unknown) => {
+          const reason = `the browser could not open a page: ${err instanceof Error ? err.message : String(err)}`;
+          runs.push(notStartedRun(prepared, viewport.name, reason));
+          collected.errors.push(flowError(flow, viewport.name, flowStopMessage(flow, -1, reason)));
+          return undefined;
+        });
+      if (!opened) continue;
+      let lastUrl = flow.start;
+      try {
+        const result = await replayFlow(opened.page, flow, {
+          values: prepared.values,
+          allowedOrigins: options.allowedOrigins,
+          ...(options.signal ? { signal: options.signal } : {}),
+          deadline: Date.now() + flowBudgetMs(flow, config.timeoutMs),
+          onStep: (step, index) => {
+            steps.push({ step: index + 1, description: describeFlowStep(step) });
+            options.log.debug(`flow "${flow.id}" step ${index + 1}: ${describeFlowStep(step)}`);
+          },
+          onScan: async (step, index) => {
+            const state = flowState(flow, step);
+            const before = opened.page.url();
+            const r = await scanner.scanFlowStep(opened.page, {
+              state,
+              viewport,
+              // Screenshots of a flow that typed a value could show it: none are stored (ADR 0036).
+              ...(prepared.usesPlaceholders ? { artifacts: nullArtifactSink } : {}),
+            });
+            // A page that navigated while it was scanned (a late redirect) isn't the step the
+            // findings would be labelled with: they are dropped and the flow stops here.
+            const moved = pageChangedProblem(before, opened.page.url(), options.allowedOrigins);
+            if (moved) throw new FlowStepError(moved);
+            collected.findings.push(...r.findings);
+            collected.pages.push(...r.pages);
+            collected.errors.push(...r.errors);
+            collected.resolved.push(...(r.resolved ?? []));
+            incompletePages.push(...(r.incompletePages ?? []));
+            scans.set(index, {
+              step: index + 1,
+              state,
+              status: 'scanned',
+              url: opened.page.url(),
+              ...(r.enginesNotRun.length ? { enginesNotRun: r.enginesNotRun } : {}),
+              ...(r.skippedControls.length ? { skippedControls: r.skippedControls } : {}),
+            });
+          },
+        });
+        lastUrl = opened.page.url() || lastUrl;
+        const run: FlowRun = {
+          id: flow.id,
+          name: flow.name,
+          ...(prepared.file !== undefined ? { file: prepared.file } : {}),
+          viewport: viewport.name,
+          status: result.ok ? 'completed' : 'stopped',
+          steps,
+          ...(result.ok ? {} : { stopped: { step: result.step + 1, reason: result.reason } }),
+          scans: [...scans.values()],
+        };
+        runs.push(run);
+        if (!result.ok) {
+          const message = flowStopMessage(flow, result.step, result.reason);
+          options.log.warn(message);
+          collected.errors.push({ ...flowError(flow, viewport.name, message), url: lastUrl });
+        }
+      } finally {
+        await opened.close().catch(() => undefined);
+      }
+    }
+  }
+  if (incompletePages.length) collected.incompletePages = incompletePages;
+  return { collected, runs };
+}
+
+function flowError(flow: Flow, viewport: string, message: string) {
+  return { url: flow.start, state: flow.id, viewport, engine: 'flow', message };
+}
+
+/**
+ * How long one flow may take at one viewport, in milliseconds: `timeoutMs` (the limit for each
+ * page and state) once for its own steps and once per `scan` step, so flow time counts toward the
+ * same limit as the pages it scans (ADR 0035, section 5). Pure.
+ */
+export function flowBudgetMs(flow: Pick<Flow, 'steps'>, timeoutMs: number): number {
+  return timeoutMs * (1 + flow.steps.filter((s) => s.do === 'scan').length);
+}
+
+/**
+ * Why the findings of a scan step can't be kept: the page went to another address (not only
+ * another `#fragment`) or off the allowed origins while it was scanned. Pure.
+ */
+export function pageChangedProblem(
+  before: string,
+  after: string,
+  allowedOrigins: readonly string[],
+): string | undefined {
+  const off = flowPageOriginProblem(after, allowedOrigins);
+  if (off) return `while it was scanned, ${off}`;
+  const strip = (u: string) => u.split('#')[0] ?? u;
+  if (strip(before) !== strip(after)) {
+    return 'the page went to another address while it was scanned; its findings were not kept';
+  }
+  return undefined;
+}

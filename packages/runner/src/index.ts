@@ -1,6 +1,29 @@
 export * from './benchmark/index.js';
-export { scan, scanUrls, createScanner, VERSION } from './scan.js';
+export { scan, scanUrls, createScanner, sendsPageContent, VERSION } from './scan.js';
+export {
+  askGit,
+  flowStopMessage,
+  flowViewports,
+  formatFlowSummary,
+  loadFlowFiles,
+  prepareFlows,
+  readFlowSecrets,
+  redactFinding,
+  redactingLogger,
+  redactScanResult,
+  secretsFileGitProblem,
+  type GitAnswer,
+  type PreparedFlow,
+} from './flows.js';
+export {
+  flowBudgetMs,
+  pageChangedProblem,
+  runFlows,
+  setupFlows,
+  type FlowSetup,
+} from './flow-run.js';
 export type {
+  FlowStepScanResult,
   ScanOptions,
   ScanProgress,
   ScanUrlsOptions,

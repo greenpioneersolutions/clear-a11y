@@ -148,6 +148,40 @@ export function resolveFlowUrl(url: string, start: string): string {
   return new URL(url, start).href;
 }
 
+/** Pseudo-classes only Playwright's CSS engine understands (they match text, run regexes or measure layout). */
+export const PLAYWRIGHT_PSEUDO_CLASSES: readonly string[] = [
+  'text',
+  'text-is',
+  'text-matches',
+  'has-text',
+  'visible',
+  'nth-match',
+  'light',
+  'left-of',
+  'right-of',
+  'above',
+  'below',
+  'near',
+];
+
+/**
+ * The first Playwright-only pseudo-class in `css` (`:has-text(`, `:text-matches(`...), or
+ * undefined. Read by hand: after each `:` the name is read up to the first character that can't
+ * be part of it. A backslash inside a pseudo-class name (an escaped name) counts as one, since it
+ * could spell any of them.
+ */
+export function playwrightPseudoClass(css: string): string | undefined {
+  for (let i = css.indexOf(':'); i >= 0; i = css.indexOf(':', i + 1)) {
+    let j = i + 1;
+    if (css.charAt(j) === ':') continue; // a pseudo-element such as ::before
+    while (j < css.length && /[A-Za-z0-9-]/.test(css.charAt(j))) j++;
+    if (css.charAt(j) === '\\') return 'an escaped pseudo-class';
+    const name = css.slice(i + 1, j).toLowerCase();
+    if (PLAYWRIGHT_PSEUDO_CLASSES.includes(name)) return `:${name}`;
+  }
+  return undefined;
+}
+
 /**
  * Why `css` can't be used as a flow's CSS selector, or undefined when it can. The runner always
  * uses it as CSS; this also refuses the strings that would reach Playwright's other selector
@@ -168,6 +202,12 @@ export function flowCssProblem(css: string): string | undefined {
     head.startsWith("'")
   ) {
     return 'must be a CSS selector, not a Playwright selector (xpath=, text=, internal:...)';
+  }
+  // A comment between `:` and a name would hide a Playwright pseudo-class from the check below.
+  if (css.includes('/*')) return 'must not contain CSS comments (`/*`)';
+  const pseudo = playwrightPseudoClass(css);
+  if (pseudo) {
+    return `must be plain CSS; ${pseudo} is a Playwright pseudo-class (text and layout matching are not allowed)`;
   }
   return undefined;
 }
@@ -523,4 +563,42 @@ export function formatFlowIssues(issues: readonly FlowIssue[]): string {
 /** The page state a `scan` step gives its findings: `<flow id>/<state label>`. */
 export function flowState(flow: Pick<Flow, 'id'>, step: Pick<FlowScanStep, 'state'>): string {
   return `${flow.id}/${step.state}`;
+}
+
+/** A target as people read it in reports: `button "Sign in"`, `label "Email"`, `css "#email"`. */
+export function describeFlowTarget(target: FlowTarget): string {
+  if ('role' in target) return `${target.role} ${JSON.stringify(target.name)}`;
+  if ('label' in target) return `label ${JSON.stringify(target.label)}`;
+  if ('text' in target) return `text ${JSON.stringify(target.text)}`;
+  return `css ${JSON.stringify(target.css)}`;
+}
+
+/**
+ * One step as people read it in reports and logs. A `type` step shows its value as written in the
+ * flow file: a placeholder (`${secret:shop-password}`) or literal test data, never a resolved
+ * value (ADR 0036, section 4).
+ */
+export function describeFlowStep(step: FlowStep): string {
+  switch (step.do) {
+    case 'go':
+      return `go to ${step.url}`;
+    case 'click':
+      return `click ${describeFlowTarget(step.target)}`;
+    case 'type':
+      return `type into ${describeFlowTarget(step.target)}: ${step.value}`;
+    case 'select':
+      return `select ${JSON.stringify(step.option)} in ${describeFlowTarget(step.target)}`;
+    case 'check':
+      return `${step.checked === false ? 'uncheck' : 'check'} ${describeFlowTarget(step.target)}`;
+    case 'press':
+      return step.target
+        ? `press ${step.key} on ${describeFlowTarget(step.target)}`
+        : `press ${step.key}`;
+    case 'waitFor':
+      if (step.target) return `wait for ${describeFlowTarget(step.target)}`;
+      if (step.text !== undefined) return `wait for text ${JSON.stringify(step.text)}`;
+      return `wait for the address to contain ${JSON.stringify(step.url ?? '')}`;
+    case 'scan':
+      return `scan "${step.state}"`;
+  }
 }

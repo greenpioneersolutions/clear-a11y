@@ -1,6 +1,6 @@
 # @clear-a11y/crawler
 
-URL discovery for [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y). Breadth-first from the targets you list, limited to their origins by default, with include/exclude patterns and a page limit. It never crawls beyond what you asked for.
+URL discovery and recorded-flow replay for [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y). Breadth-first from the targets you list, limited to their origins by default, with include/exclude patterns and a page limit. It never crawls beyond what you asked for.
 
 ## Install
 
@@ -51,6 +51,31 @@ const urls = await crawl(
 - `sitemap: true` reads the `Sitemap:` lines of each origin's robots.txt (or `/sitemap.xml` when there are none), follows sitemap indexes, and queues the pages after the start targets. Only sitemaps and pages on the start origins are used; at most 10 sitemap files and 5,000 URLs. Gzipped sitemaps, and sitemaps not served as XML or text, are skipped.
 - `robots: true` skips discovered pages that robots.txt disallows for the `clear-a11y` agent (RFC 9309: the most specific group, longest matching rule, `Allow` wins a tie, `*` and `$` patterns). The start targets are always kept: you asked for them.
 - `browserTextSource` fetches through the browser, so the same network rules apply as to scanned pages. `parseRobots`, `robotsAllows`, `parseSitemap` and `sitemapUrls` are exported for other callers.
+
+## Replaying recorded flows
+
+`replayFlow(page, flow, options)` runs the steps of a validated recorded flow ([ADR 0035](../../docs/adr/0035-recorded-flow-format.md), [the flow format](../../docs/flows.md)) on a Playwright page and calls `onScan(step, index)` at each `scan` step, with the live page in that state:
+
+```ts
+import { flowAllowedOrigins, replayFlow } from '@clear-a11y/crawler';
+import { resolveFlowValues } from '@clear-a11y/core';
+
+const values = resolveFlowValues(flow, { env: process.env });
+if (values.ok) {
+  const result = await replayFlow(page, flow, {
+    values: values.values,
+    allowedOrigins: flowAllowedOrigins(['https://shop.example.test/']),
+    onScan: async (step) => console.log('scan', step.state, page.url()),
+  });
+  if (!result.ok) console.error(`step ${result.step + 1}: ${result.reason}`);
+}
+```
+
+- Every locator is built from the target's typed fields: `getByRole` with the exact name (ignoring case and spaces around it), `getByLabel`, `getByText`, or `css=` for CSS targets, which are checked again with `flowCssProblem`. Only visible elements count, and a target that matches none or several fails the step. No code from the flow runs.
+- The page's origin is checked before the first step, after every step and right before typing: landing anywhere outside `allowedOrigins` stops the flow (`flowPageOriginProblem`). A `go` to another origin is refused before it loads.
+- Literal text is never typed into a password, one-time-code or payment field (`literalIntoSecretFieldProblem` against the real field's `type` and `autocomplete`).
+- A failure reason names the step and its target, never a typed value; for a `type` step a Playwright message is never passed on (`stepFailureReason`).
+- `runFlowSteps(driver, flow, options)` takes a `FlowDriver` instead of a page, for tests and other hosts; `playwrightFlowDriver(page)` is the real one.
 
 ## Templates and WCAG-EM samples
 

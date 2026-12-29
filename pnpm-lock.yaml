@@ -632,6 +632,9 @@ importers:
       '@clear-a11y/browser':
         specifier: workspace:*
         version: link:../browser
+      '@clear-a11y/core':
+        specifier: workspace:*
+        version: link:../core
       tslib:
         specifier: 'catalog:'
         version: 2.9.1

@@ -1,0 +1,330 @@
+import { parseFlow, type Flow, type FlowFieldInfo, type FlowTarget } from '@clear-a11y/core';
+import {
+  exactTextPattern,
+  flowAllowedOrigins,
+  flowPageOriginProblem,
+  FlowStepError,
+  runFlowSteps,
+  stepFailureReason,
+  stepTimeout,
+  timeLeft,
+  webOrigin,
+  type FlowDriver,
+  type FlowElement,
+} from './flow-replay.js';
+
+const SECRET = 'correct-horse-battery';
+
+function flowOf(steps: unknown[], extra: Record<string, unknown> = {}): Flow {
+  const parsed = parseFlow({
+    format: 'clear-a11y-flow',
+    version: 1,
+    id: 'shop',
+    name: 'Shop',
+    start: 'https://shop.test/sign-in',
+    steps,
+    ...extra,
+  });
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues));
+  return parsed.flow;
+}
+
+/** A fake page: `nav` maps a clicked target's description to the address it lands on. */
+function fakeDriver(
+  options: {
+    nav?: Record<string, string>;
+    fields?: Record<string, FlowFieldInfo>;
+    fillError?: Error;
+    missing?: string[];
+  } = {},
+) {
+  let url = 'about:blank';
+  const log: string[] = [];
+  const key = (t: FlowTarget) => JSON.stringify(t);
+  const element = (target: FlowTarget): FlowElement => ({
+    async click() {
+      log.push(`click ${key(target)}`);
+      const to = options.nav?.[key(target)];
+      if (to) url = to;
+    },
+    async fill(value) {
+      if (options.fillError) throw options.fillError;
+      log.push(`fill ${key(target)} ${value}`);
+    },
+    async selectOption(option) {
+      log.push(`select ${option}`);
+    },
+    async setChecked(checked) {
+      log.push(`check ${checked}`);
+    },
+    async press(k) {
+      log.push(`press ${k} on ${key(target)}`);
+    },
+    async fieldInfo() {
+      return options.fields?.[key(target)] ?? { type: 'text', autocomplete: null };
+    },
+  });
+  const driver: FlowDriver = {
+    url: () => url,
+    async goto(to) {
+      log.push(`goto ${to}`);
+      url = to;
+    },
+    async find(target) {
+      if (options.missing?.includes(key(target))) throw new FlowStepError('no visible element');
+      return element(target);
+    },
+    waitForTarget: async () => undefined,
+    waitForText: async () => undefined,
+    waitForUrl: async () => undefined,
+    async press(k) {
+      log.push(`press ${k}`);
+    },
+    settle: async () => undefined,
+  };
+  return { driver, log, setUrl: (u: string) => (url = u) };
+}
+
+const allowed = ['https://shop.test'];
+
+describe('origins', () => {
+  it('reads web origins only', () => {
+    expect(webOrigin('https://shop.test/a?b#c')).toBe('https://shop.test');
+    expect(webOrigin('http://127.0.0.1:4173/x')).toBe('http://127.0.0.1:4173');
+    expect(webOrigin('about:blank')).toBeUndefined();
+    expect(webOrigin('javascript:alert(1)')).toBeUndefined();
+    expect(webOrigin('data:text/html,hi')).toBeUndefined();
+    expect(webOrigin('not a url')).toBeUndefined();
+  });
+
+  it('allows the targets’ origins and the config’s extra origins, once each', () => {
+    expect(
+      flowAllowedOrigins(
+        ['https://shop.test/', 'https://shop.test/basket', 'file:///etc/passwd'],
+        ['https://login.example.com'],
+      ),
+    ).toEqual(['https://shop.test', 'https://login.example.com']);
+  });
+
+  it('names the origin a page landed on when it is not allowed', () => {
+    expect(flowPageOriginProblem('https://shop.test/basket', allowed)).toBeUndefined();
+    expect(flowPageOriginProblem('https://evil.test/', allowed)).toContain('https://evil.test');
+    expect(flowPageOriginProblem('about:blank', allowed)).toContain('non-web address');
+  });
+});
+
+describe('step helpers', () => {
+  it('uses the default step timeout and caps it', () => {
+    expect(stepTimeout({})).toBe(10_000);
+    expect(stepTimeout({ timeoutMs: 2_000 })).toBe(2_000);
+    expect(stepTimeout({ timeoutMs: 120_000 })).toBe(60_000);
+  });
+
+  it('never passes on a Playwright message for a type step', () => {
+    const typeStep = {
+      do: 'type',
+      target: { label: 'Password' },
+      value: '${env:CLEAR_A11Y_FLOW_PW}',
+    } as const;
+    const leaky = new Error(`locator.fill("${SECRET}") failed`);
+    expect(stepFailureReason(typeStep, leaky)).toBe('could not type into the field');
+    expect(stepFailureReason(typeStep, leaky)).not.toContain(SECRET);
+    const timeout = Object.assign(new Error('Timeout 10000ms exceeded'), { name: 'TimeoutError' });
+    expect(stepFailureReason({ do: 'click', target: { text: 'Go' } }, timeout)).toBe(
+      'timed out after 10000 ms',
+    );
+    expect(
+      stepFailureReason({ do: 'click', target: { text: 'Go' } }, new FlowStepError('mine')),
+    ).toBe('mine');
+  });
+
+  it('matches exact text ignoring case and surrounding spaces, with special characters escaped', () => {
+    const re = exactTextPattern(' Pay (now)? ');
+    expect(re.test('pay (now)?')).toBe(true);
+    expect(re.test('  PAY (NOW)?  ')).toBe(true);
+    expect(re.test('Pay now')).toBe(false);
+    expect(re.test('Pay (now)? later')).toBe(false);
+    expect(exactTextPattern('a.b').test('axb')).toBe(false);
+  });
+
+  it('matches in linear time on long adversarial text', () => {
+    const re = exactTextPattern('a b');
+    const long = `${' '.repeat(50_000)}a b${' '.repeat(50_000)}x`;
+    expect(re.test(long)).toBe(false);
+  });
+});
+
+describe('runFlowSteps', () => {
+  const steps = [
+    { do: 'scan', state: 'sign-in' },
+    { do: 'type', target: { label: 'Email' }, value: 'reader@example.test' },
+    { do: 'type', target: { label: 'Password' }, value: '${env:CLEAR_A11Y_FLOW_SHOP_PASSWORD}' },
+    { do: 'click', target: { role: 'button', name: 'Sign in' } },
+    { do: 'scan', state: 'basket' },
+  ];
+  const values = new Map([
+    [1, 'reader@example.test'],
+    [2, SECRET],
+  ]);
+  const signIn = JSON.stringify({ role: 'button', name: 'Sign in' });
+  const password = JSON.stringify({ label: 'Password' });
+
+  it('runs every step, types the resolved values and calls back at each scan step', async () => {
+    const { driver, log } = fakeDriver({
+      nav: { [signIn]: 'https://shop.test/basket' },
+      fields: { [password]: { type: 'password', autocomplete: 'current-password' } },
+    });
+    const scans: string[] = [];
+    const done: number[] = [];
+    const result = await runFlowSteps(driver, flowOf(steps), {
+      values,
+      allowedOrigins: allowed,
+      onScan: async (step, i) => {
+        scans.push(`${i}:${step.state}:${driver.url()}`);
+      },
+      onStep: (_s, i) => done.push(i),
+    });
+    expect(result).toEqual({ ok: true });
+    expect(scans).toEqual([
+      '0:sign-in:https://shop.test/sign-in',
+      '4:basket:https://shop.test/basket',
+    ]);
+    expect(done).toEqual([0, 1, 2, 3, 4]);
+    expect(log).toContain(`fill ${password} ${SECRET}`);
+  });
+
+  it('stops at the first step that lands on another origin, before the next step runs', async () => {
+    const { driver } = fakeDriver({ nav: { [signIn]: 'https://evil.test/phish' } });
+    const scans: string[] = [];
+    const result = await runFlowSteps(driver, flowOf(steps), {
+      values,
+      allowedOrigins: allowed,
+      onScan: async (step) => {
+        scans.push(step.state);
+      },
+    });
+    expect(result).toMatchObject({ ok: false, step: 3 });
+    expect(result.ok ? '' : result.reason).toContain('https://evil.test');
+    expect(scans).toEqual(['sign-in']);
+  });
+
+  it('refuses a go step to another origin without loading it', async () => {
+    const { driver, log } = fakeDriver();
+    const result = await runFlowSteps(
+      driver,
+      flowOf([
+        { do: 'scan', state: 'a' },
+        { do: 'go', url: 'https://evil.test/' },
+      ]),
+      { values: new Map(), allowedOrigins: allowed, onScan: async () => undefined },
+    );
+    expect(result).toMatchObject({ ok: false, step: 1 });
+    expect(log).not.toContain('goto https://evil.test/');
+  });
+
+  it('refuses to start when the start URL is off-origin', async () => {
+    const { driver, log } = fakeDriver();
+    const result = await runFlowSteps(driver, flowOf(steps), {
+      values,
+      allowedOrigins: ['https://other.test'],
+      onScan: async () => undefined,
+    });
+    expect(result).toMatchObject({ ok: false, step: -1 });
+    expect(log).toEqual([]);
+  });
+
+  it('refuses literal text in a password field and types nothing there', async () => {
+    const { driver, log } = fakeDriver({
+      fields: { [password]: { type: 'password', autocomplete: null } },
+    });
+    const flow = flowOf([
+      { do: 'scan', state: 'a' },
+      { do: 'type', target: { label: 'Password' }, value: 'hunter22' },
+    ]);
+    const result = await runFlowSteps(driver, flow, {
+      values: new Map([[1, 'hunter22']]),
+      allowedOrigins: allowed,
+      onScan: async () => undefined,
+    });
+    expect(result).toMatchObject({ ok: false, step: 1 });
+    expect(result.ok ? '' : result.reason).toContain('placeholder');
+    expect(log.some((l) => l.startsWith('fill'))).toBe(false);
+  });
+
+  it('never puts the typed value in the reason when typing fails', async () => {
+    const { driver } = fakeDriver({ fillError: new Error(`fill "${SECRET}" failed`) });
+    const result = await runFlowSteps(driver, flowOf(steps), {
+      values,
+      allowedOrigins: allowed,
+      onScan: async () => undefined,
+    });
+    expect(result).toMatchObject({ ok: false, step: 1 });
+    expect(JSON.stringify(result)).not.toContain(SECRET);
+  });
+
+  it('stops when a target matches nothing, naming the target', async () => {
+    const { driver } = fakeDriver({ missing: [signIn] });
+    const result = await runFlowSteps(driver, flowOf(steps), {
+      values,
+      allowedOrigins: allowed,
+      onScan: async () => undefined,
+    });
+    expect(result).toEqual({ ok: false, step: 3, reason: 'no visible element' });
+  });
+
+  it('never calls back for a scan step on a page that went off the allowed origins', async () => {
+    const { driver, setUrl } = fakeDriver();
+    const scans: string[] = [];
+    const flow = flowOf([
+      { do: 'scan', state: 'a' },
+      { do: 'waitFor', text: 'Ready' },
+      { do: 'scan', state: 'b' },
+    ]);
+    // A late redirect lands while the wait step "runs"; the check after it and before the scan
+    // step both see it.
+    driver.waitForText = async () => {
+      setUrl('https://evil.test/');
+    };
+    const result = await runFlowSteps(driver, flow, {
+      values: new Map(),
+      allowedOrigins: allowed,
+      onScan: async (step) => {
+        scans.push(step.state);
+      },
+    });
+    expect(result).toMatchObject({ ok: false, step: 1 });
+    expect(scans).toEqual(['a']);
+  });
+
+  it('stops when the flow runs out of time, and cuts step timeouts to the time left', async () => {
+    const { driver } = fakeDriver();
+    let clock = 0;
+    const result = await runFlowSteps(driver, flowOf(steps), {
+      values,
+      allowedOrigins: allowed,
+      onScan: async () => {
+        clock += 5_000;
+      },
+      deadline: 4_000,
+      now: () => clock,
+    });
+    expect(result).toEqual({ ok: false, step: 1, reason: 'the flow ran out of time (timeoutMs)' });
+    expect(timeLeft({}, undefined, 0)).toBe(10_000);
+    expect(timeLeft({}, 3_000, 1_000)).toBe(2_000);
+    expect(timeLeft({ timeoutMs: 500 }, 3_000, 1_000)).toBe(500);
+    expect(timeLeft({}, 3_000, 9_000)).toBe(1);
+  });
+
+  it('stops between steps when the scan is aborted', async () => {
+    const { driver } = fakeDriver();
+    const controller = new AbortController();
+    controller.abort();
+    const result = await runFlowSteps(driver, flowOf(steps), {
+      values,
+      allowedOrigins: allowed,
+      onScan: async () => undefined,
+      signal: controller.signal,
+    });
+    expect(result).toMatchObject({ ok: false, step: 0, reason: 'the scan was stopped' });
+  });
+});

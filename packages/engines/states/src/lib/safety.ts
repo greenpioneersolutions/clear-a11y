@@ -11,6 +11,82 @@ export function isDestructiveName(name: string): boolean {
   return DESTRUCTIVE_NAME.test(name.replace(/\s+/g, ' '));
 }
 
+/**
+ * Phrases that commit something on a page reached by a recorded flow (ADR 0035, Consequences): a
+ * flow may be signed in, so exploring its pages must never pay, order, delete or send anything.
+ * Matched as whole words, ignoring case, against a control's accessible name. Each entry is one
+ * or more lower-case words.
+ */
+export const COMMIT_PHRASES: readonly string[] = [
+  'pay',
+  'buy',
+  'purchase',
+  'checkout',
+  'check out',
+  'place order',
+  'order now',
+  'confirm order',
+  'complete order',
+  'submit order',
+  'confirm purchase',
+  'complete purchase',
+  'confirm payment',
+  'make payment',
+  'send payment',
+  'send money',
+  'transfer',
+  'donate',
+  'subscribe',
+  'unsubscribe',
+  'book now',
+  'delete',
+  'remove',
+  'erase',
+  'destroy',
+  'deactivate',
+  'close account',
+  'cancel subscription',
+  'cancel membership',
+  'cancel order',
+  'cancel account',
+  'log out',
+  'sign out',
+];
+
+const MAX_NAME = 500;
+
+/** Lower-case words of `text` (letters and digits), read by hand: no regex over page text. */
+export function nameWords(text: string): string[] {
+  const words: string[] = [];
+  let word = '';
+  for (const ch of text.slice(0, MAX_NAME).toLowerCase()) {
+    if (/[\p{L}\p{N}]/u.test(ch)) word += ch;
+    else if (word) {
+      words.push(word);
+      word = '';
+    }
+  }
+  if (word) words.push(word);
+  return words;
+}
+
+const COMMIT_WORDS = COMMIT_PHRASES.map((p) => p.split(' '));
+
+/**
+ * True when a control's accessible name holds a commit-like phrase as whole words, ignoring case:
+ * "Place order", "Pay £20", "Remove item" and "DELETE" match; "Payment details" and "Removed" don't.
+ * Pure. The state explorer never activates such a control on a flow page.
+ */
+export function isCommitLikeName(name: string): boolean {
+  const words = nameWords(name);
+  return COMMIT_WORDS.some((phrase) => {
+    for (let i = 0; i + phrase.length <= words.length; i++) {
+      if (phrase.every((w, j) => words[i + j] === w)) return true;
+    }
+    return false;
+  });
+}
+
 export interface RequestInfo {
   method: string;
   url: string;

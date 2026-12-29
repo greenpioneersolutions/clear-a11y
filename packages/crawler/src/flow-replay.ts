@@ -1,0 +1,356 @@
+import { gotoAndSettle, type Locator, type Page } from '@clear-a11y/browser';
+import {
+  describeFlowTarget,
+  FLOW_LIMITS,
+  flowCssProblem,
+  literalIntoSecretFieldProblem,
+  resolveFlowUrl,
+  type Flow,
+  type FlowFieldInfo,
+  type FlowScanStep,
+  type FlowStep,
+  type FlowTarget,
+} from '@clear-a11y/core';
+
+/**
+ * Replays a recorded flow (ADR 0035): runs its steps on a live page and calls back at each `scan`
+ * step. The flow file is untrusted data: every locator is built here from the target's typed
+ * fields, no code from the flow runs, and the page must stay on an allowed origin.
+ */
+
+/** The origin of an http(s) URL (`https://shop.example`), or undefined for anything else. Pure. */
+export function webOrigin(url: string): string | undefined {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.origin : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The origins a flow may visit (ADR 0035, section 3): those of the run's targets plus the
+ * config's `flows.allowOrigins`. A flow file can't add to it. Pure.
+ */
+export function flowAllowedOrigins(
+  targets: readonly string[],
+  allowOrigins: readonly string[] = [],
+): string[] {
+  const origins = new Set<string>();
+  for (const url of [...targets, ...allowOrigins]) {
+    const origin = webOrigin(url);
+    if (origin) origins.add(origin);
+  }
+  return [...origins];
+}
+
+/** Why the page at `url` may not be used by a flow, or undefined when its origin is allowed. Pure. */
+export function flowPageOriginProblem(url: string, allowed: readonly string[]): string | undefined {
+  const origin = webOrigin(url);
+  if (origin && allowed.includes(origin)) return undefined;
+  return `the page is on ${origin ?? 'a non-web address'}, which is not one of the scan's targets or flows.allowOrigins`;
+}
+
+/** The step's time limit in milliseconds (ADR 0035: default 10 s, at most 60 s). Pure. */
+export function stepTimeout(step: Pick<FlowStep, 'timeoutMs'>): number {
+  return Math.min(step.timeoutMs ?? FLOW_LIMITS.defaultTimeoutMs, FLOW_LIMITS.maxTimeoutMs);
+}
+
+/** How long `settle` waits for a navigation a step may have started, in milliseconds. */
+export const NAVIGATION_WINDOW_MS = 750;
+
+/** A step failure whose message is safe to show: it names the step's target, never a value. */
+export class FlowStepError extends Error {
+  override name = 'FlowStepError';
+}
+
+/**
+ * Why a step failed, as a message safe for reports: our own `FlowStepError` text, a timeout, or a
+ * generic sentence. A Playwright message is never passed on for a `type` step, since its call
+ * log could quote the text it typed. Pure.
+ */
+export function stepFailureReason(step: FlowStep, err: unknown): string {
+  if (err instanceof FlowStepError) return err.message;
+  if (err instanceof Error && err.name === 'TimeoutError') {
+    return `timed out after ${stepTimeout(step)} ms`;
+  }
+  if (step.do === 'type') return 'could not type into the field';
+  const first = (err instanceof Error ? err.message : String(err)).split('\n')[0] ?? '';
+  return first.slice(0, 200) || `could not ${step.do}`;
+}
+
+/** One element found by a target, with the actions flow steps take on it. */
+export interface FlowElement {
+  click(timeoutMs: number): Promise<void>;
+  fill(value: string, timeoutMs: number): Promise<void>;
+  selectOption(option: string, timeoutMs: number): Promise<void>;
+  setChecked(checked: boolean, timeoutMs: number): Promise<void>;
+  press(key: string, timeoutMs: number): Promise<void>;
+  /** The attributes that decide whether the element is a field for a secret. */
+  fieldInfo(): Promise<FlowFieldInfo>;
+}
+
+/** What replaying needs from a browser page. `playwrightFlowDriver` is the real one. */
+export interface FlowDriver {
+  url(): string;
+  goto(url: string, timeoutMs: number): Promise<void>;
+  /** The one visible element the target names; throws `FlowStepError` for none or several. */
+  find(target: FlowTarget, timeoutMs: number): Promise<FlowElement>;
+  waitForTarget(target: FlowTarget, timeoutMs: number): Promise<void>;
+  waitForText(text: string, timeoutMs: number): Promise<void>;
+  waitForUrl(part: string, timeoutMs: number): Promise<void>;
+  press(key: string, timeoutMs: number): Promise<void>;
+  /** Waits briefly for a navigation a step started to load. Never throws. */
+  settle(timeoutMs: number): Promise<void>;
+}
+
+/** Escapes text for use as a literal inside a regular expression. */
+const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Exact text, ignoring case and spaces around it (ADR 0035, "Targets"). The text is trimmed and
+ * escaped, so the pattern is anchored literal text between optional spaces: linear to match.
+ */
+export function exactTextPattern(text: string): RegExp {
+  return new RegExp(`^\\s*${escapeRegExp(text.trim())}\\s*$`, 'i');
+}
+
+/**
+ * The Playwright locator for a target, built from its typed fields only. A `css` value is always
+ * used as CSS (`css=` prefix, checked again here), never as a Playwright selector string.
+ */
+export function targetLocator(page: Page, target: FlowTarget): Locator {
+  if ('role' in target) {
+    // The role is a validated ARIA token; Playwright's union type can't be narrowed from a string.
+    return page.getByRole(target.role as Parameters<Page['getByRole']>[0], {
+      name: exactTextPattern(target.name),
+    });
+  }
+  if ('label' in target) return page.getByLabel(exactTextPattern(target.label));
+  if ('text' in target) return page.getByText(exactTextPattern(target.text));
+  const problem = flowCssProblem(target.css);
+  if (problem) throw new FlowStepError(`css ${problem}`);
+  return page.locator(`css=${target.css}`);
+}
+
+/** The real driver, on a Playwright page. Only visible elements count as matches. */
+export function playwrightFlowDriver(page: Page): FlowDriver {
+  const visible = (target: FlowTarget) => targetLocator(page, target).filter({ visible: true });
+  const element = (loc: Locator): FlowElement => ({
+    click: (timeout) => loc.click({ timeout }),
+    fill: (value, timeout) => loc.fill(value, { timeout }),
+    selectOption: async (option, timeout) => {
+      await loc.selectOption(option, { timeout });
+    },
+    setChecked: (checked, timeout) => loc.setChecked(checked, { timeout }),
+    press: (key, timeout) => loc.press(key, { timeout }),
+    fieldInfo: () =>
+      loc.evaluate((el) => ({
+        type: el.getAttribute('type'),
+        autocomplete: el.getAttribute('autocomplete'),
+      })),
+  });
+  return {
+    url: () => page.url(),
+    goto: (url, timeout) => gotoAndSettle(page, url, timeout),
+    async find(target, timeout) {
+      const loc = visible(target);
+      try {
+        await loc.first().waitFor({ state: 'visible', timeout });
+      } catch {
+        throw new FlowStepError(`no visible element matches ${describeFlowTarget(target)}`);
+      }
+      const count = await loc.count();
+      if (count > 1) {
+        throw new FlowStepError(
+          `${count} visible elements match ${describeFlowTarget(target)}; a target must name one element`,
+        );
+      }
+      return element(loc.first());
+    },
+    async waitForTarget(target, timeout) {
+      await visible(target).first().waitFor({ state: 'visible', timeout });
+    },
+    async waitForText(text, timeout) {
+      await page.getByText(exactTextPattern(text)).filter({ visible: true }).first().waitFor({
+        state: 'visible',
+        timeout,
+      });
+    },
+    async waitForUrl(part, timeout) {
+      await page.waitForURL((u) => u.href.includes(part), { timeout });
+    },
+    // The keyboard has no timeout of its own; the step's settle wait follows.
+    press: (key) => page.keyboard.press(key),
+    async settle(timeout) {
+      // A click or key press can start a navigation a moment later (a script, a delayed
+      // redirect): give it a short window to start before waiting for the page to load, so the
+      // origin check after the step sees where the page went.
+      await page
+        .waitForEvent('framenavigated', {
+          predicate: (frame) => frame === page.mainFrame(),
+          timeout: Math.min(timeout, NAVIGATION_WINDOW_MS),
+        })
+        .catch(() => undefined);
+      await page
+        .waitForLoadState('load', { timeout: Math.min(timeout, 10_000) })
+        .catch(() => undefined);
+      await page
+        .waitForLoadState('networkidle', { timeout: Math.min(timeout, 2_000) })
+        .catch(() => undefined);
+    },
+  };
+}
+
+export interface ReplayFlowOptions {
+  /** The text each `type` step types, by step number from 0 (`resolveFlowValues(...).values`). */
+  values: ReadonlyMap<number, string>;
+  /** Origins the flow may be on (`flowAllowedOrigins`). */
+  allowedOrigins: readonly string[];
+  /**
+   * Called at each `scan` step with the live page, before the next step runs. Errors thrown here
+   * stop the flow like a failed step.
+   */
+  onScan: (step: FlowScanStep, index: number) => Promise<void>;
+  /** Called after each step that ran, with its number from 0. */
+  onStep?: (step: FlowStep, index: number) => void;
+  /** Stops the replay between steps. */
+  signal?: AbortSignal;
+  /**
+   * When the replay must end (epoch milliseconds): checked between steps, and each step's
+   * timeout is cut to the time left. The runner sets it from `timeoutMs` (ADR 0035, section 5).
+   */
+  deadline?: number;
+  /** The clock, for tests. Default `Date.now`. */
+  now?: () => number;
+}
+
+/** The step's timeout, cut to the time left before `deadline`. Pure. */
+export function timeLeft(
+  step: Pick<FlowStep, 'timeoutMs'>,
+  deadline: number | undefined,
+  now: number,
+): number {
+  const own = stepTimeout(step);
+  return deadline === undefined ? own : Math.max(1, Math.min(own, deadline - now));
+}
+
+export type ReplayFlowResult =
+  | { ok: true }
+  | {
+      ok: false;
+      /** The failed step's number from 0, or -1 when the flow could not start. */
+      step: number;
+      /** Safe to show: names the step and target, never a typed value. */
+      reason: string;
+    };
+
+/**
+ * Runs the flow's steps with `driver`. Stops at the first step that fails, that lands on an origin
+ * outside `allowedOrigins`, or that would type literal text into a password, one-time-code or
+ * payment field. The page's origin is checked before the first step, after every step, and again
+ * right before typing (ADR 0036, section 1), so a redirect can't receive a value.
+ */
+export async function runFlowSteps(
+  driver: FlowDriver,
+  flow: Flow,
+  options: ReplayFlowOptions,
+): Promise<ReplayFlowResult> {
+  const allowed = options.allowedOrigins;
+  const startProblem = flowPageOriginProblem(flow.start, allowed);
+  if (startProblem) return { ok: false, step: -1, reason: `start: ${startProblem}` };
+  try {
+    await driver.goto(flow.start, FLOW_LIMITS.defaultTimeoutMs);
+  } catch (err) {
+    const first = (err instanceof Error ? err.message : String(err)).split('\n')[0] ?? '';
+    return { ok: false, step: -1, reason: `could not open start: ${first.slice(0, 200)}` };
+  }
+  const landed = flowPageOriginProblem(driver.url(), allowed);
+  if (landed) return { ok: false, step: -1, reason: landed };
+
+  for (const [i, step] of flow.steps.entries()) {
+    if (options.signal?.aborted) return { ok: false, step: i, reason: 'the scan was stopped' };
+    const now = (options.now ?? Date.now)();
+    if (options.deadline !== undefined && now >= options.deadline) {
+      return { ok: false, step: i, reason: 'the flow ran out of time (timeoutMs)' };
+    }
+    try {
+      await runStep(driver, flow, step, i, options);
+    } catch (err) {
+      return { ok: false, step: i, reason: stepFailureReason(step, err) };
+    }
+    const off = flowPageOriginProblem(driver.url(), allowed);
+    if (off) return { ok: false, step: i, reason: off };
+    options.onStep?.(step, i);
+  }
+  return { ok: true };
+}
+
+async function runStep(
+  driver: FlowDriver,
+  flow: Flow,
+  step: FlowStep,
+  index: number,
+  options: ReplayFlowOptions,
+): Promise<void> {
+  const timeout = timeLeft(step, options.deadline, (options.now ?? Date.now)());
+  switch (step.do) {
+    case 'go': {
+      const url = resolveFlowUrl(step.url, flow.start);
+      const problem = flowPageOriginProblem(url, options.allowedOrigins);
+      if (problem) throw new FlowStepError(`go: ${problem}`);
+      await driver.goto(url, timeout);
+      return;
+    }
+    case 'click':
+      await (await driver.find(step.target, timeout)).click(timeout);
+      await driver.settle(timeout);
+      return;
+    case 'type': {
+      const value = options.values.get(index);
+      if (value === undefined) throw new FlowStepError('no value was resolved for this step');
+      const field = await driver.find(step.target, timeout);
+      const secretProblem = literalIntoSecretFieldProblem(step.value, await field.fieldInfo());
+      if (secretProblem) throw new FlowStepError(secretProblem);
+      // Checked again right before typing: a redirect since the last step must not get the value.
+      const off = flowPageOriginProblem(driver.url(), options.allowedOrigins);
+      if (off) throw new FlowStepError(off);
+      await field.fill(value, timeout);
+      return;
+    }
+    case 'select':
+      await (await driver.find(step.target, timeout)).selectOption(step.option, timeout);
+      await driver.settle(timeout);
+      return;
+    case 'check':
+      await (await driver.find(step.target, timeout)).setChecked(step.checked ?? true, timeout);
+      await driver.settle(timeout);
+      return;
+    case 'press':
+      if (step.target) await (await driver.find(step.target, timeout)).press(step.key, timeout);
+      else await driver.press(step.key, timeout);
+      await driver.settle(timeout);
+      return;
+    case 'waitFor':
+      if (step.target) await driver.waitForTarget(step.target, timeout);
+      else if (step.text !== undefined) await driver.waitForText(step.text, timeout);
+      else await driver.waitForUrl(step.url ?? '', timeout);
+      return;
+    case 'scan': {
+      // Never scan a page off the allowed origins, even one a late redirect reached.
+      const off = flowPageOriginProblem(driver.url(), options.allowedOrigins);
+      if (off) throw new FlowStepError(off);
+      await options.onScan(step, index);
+      return;
+    }
+  }
+}
+
+/** Replays `flow` on a Playwright page (see `runFlowSteps`). */
+export function replayFlow(
+  page: Page,
+  flow: Flow,
+  options: ReplayFlowOptions,
+): Promise<ReplayFlowResult> {
+  return runFlowSteps(playwrightFlowDriver(page), flow, options);
+}

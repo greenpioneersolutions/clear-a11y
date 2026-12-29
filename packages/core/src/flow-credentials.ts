@@ -297,17 +297,133 @@ export interface RedactionSet {
   readonly fieldValues: readonly string[];
   /** Placeholders whose values are too short to replace in free text (warn about these). */
   readonly shortPlaceholders: readonly string[];
-  /** `text` with every value (and its URL-encoded form) replaced by `[redacted]`. */
+  /** `text` with every value, in every form `redactionForms` lists, replaced by `[redacted]`. */
   redact(text: string): string;
   /** A copy of `value` with every string inside it redacted (objects and arrays, deeply). */
   redactDeep<T>(value: T): T;
 }
 
+/** `value` with the five characters HTML escapes replaced by their entities. */
+function htmlEscaped(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * The forms a value can take in page text, URLs and markup, case-folded (`foldCase`): as typed, URL-encoded,
+ * form-encoded (`+` for spaces), HTML-escaped, and with runs of spaces collapsed (as `innerText`
+ * and our snippets print them). Pure.
+ */
+export function redactionForms(value: string): string[] {
+  const forms = new Set<string>([value]);
+  try {
+    const encoded = encodeURIComponent(value);
+    forms.add(encoded);
+    forms.add(encoded.replace(/%20/g, '+'));
+  } catch {
+    // A lone surrogate can't be URL-encoded; the other forms are still redacted.
+  }
+  forms.add(htmlEscaped(value));
+  forms.add(htmlEscaped(value).replace(/&#39;/g, '&#x27;'));
+  const collapsed = value.trim().replace(/\s+/g, ' ');
+  if (collapsed.length >= MIN_REDACT_LENGTH) forms.add(collapsed);
+  return [...new Set([...forms].map(foldCase))];
+}
+
+/**
+ * `text` lower-cased one character at a time, keeping its length: a character whose lower case
+ * is longer (`İ` becomes `i` plus a combining dot) keeps only the first letter of it, or itself
+ * when that letter isn't a whole character. Matching folded text against folded values ignores
+ * case and keeps every index of the folded text an index of the original. Pure.
+ */
+export function foldCase(text: string): string {
+  let out = '';
+  for (const ch of text) {
+    const lower = ch.toLowerCase();
+    if (lower.length === ch.length) out += lower;
+    else if (ch.length === 1 && !isSurrogate(lower.charCodeAt(0))) out += lower.charAt(0);
+    else out += ch;
+  }
+  return out;
+}
+
+function isSurrogate(code: number): boolean {
+  return code >= 0xd800 && code <= 0xdfff;
+}
+
+/** The HTML entities markup uses for the characters it escapes, by name. */
+const NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+};
+
+/** One entity at the sticky position: a name above, a decimal or a hex code point. */
+const ENTITY = /&(?:([A-Za-z]{2,4})|#(\d{1,7})|#[xX]([0-9A-Fa-f]{1,6}));/y;
+
+/**
+ * `text` with its HTML entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;` and numeric ones)
+ * decoded, and for each code unit of the result the span of `text` it came from (`starts[k]` to
+ * `ends[k]`), so a match in the decoded text replaces the original characters. Markup mixes
+ * escaped and raw characters (`outerHTML` leaves `'` raw in attributes), which no single escaped
+ * form of a value covers. Pure.
+ */
+export function decodeEntities(text: string): {
+  decoded: string;
+  starts: number[];
+  ends: number[];
+} {
+  let decoded = '';
+  const starts: number[] = [];
+  const ends: number[] = [];
+  let i = 0;
+  while (i < text.length) {
+    let chunk = text.charAt(i);
+    let next = i + 1;
+    if (chunk === '&') {
+      ENTITY.lastIndex = i;
+      const m = ENTITY.exec(text);
+      if (m) {
+        let ch: string | undefined;
+        if (m[1] !== undefined) ch = NAMED_ENTITIES[m[1].toLowerCase()];
+        else {
+          const cp =
+            m[2] !== undefined ? Number.parseInt(m[2], 10) : Number.parseInt(m[3] ?? '', 16);
+          if (cp > 0 && cp <= 0x10ffff && !isSurrogate(cp)) ch = String.fromCodePoint(cp);
+        }
+        if (ch !== undefined) {
+          chunk = ch;
+          next = i + m[0].length;
+        }
+      }
+    }
+    for (let k = 0; k < chunk.length; k++) {
+      starts.push(i);
+      ends.push(next);
+    }
+    decoded += chunk;
+    i = next;
+  }
+  return { decoded, starts, ends };
+}
+
+/** Text that ends with an ellipsis: a snippet cut at a length cap. */
+const ELLIPSES = ['…', '...'];
+
 /**
  * Builds the redaction set from the values a run resolved. Values shorter than 4 characters are
- * still listed for field masking but are not replaced in free text. Replacement is one left-to-right
- * pass that tries longer values first, so a value inside another is never half-replaced and
- * `[redacted]` itself is never rewritten. No regex is built from a value.
+ * still listed for field masking but are not replaced in free text. Every form of each value
+ * (`redactionForms`) is matched ignoring case, since CSS `text-transform` changes the case of
+ * `innerText`. Replacement is one left-to-right pass that tries longer forms first, so a value
+ * inside another is never half-replaced and `[redacted]` itself is never rewritten. A text cut at
+ * a length cap (it ends with an ellipsis) whose end is the start of a value, at least 4
+ * characters of it, has that end replaced too. No regex is built from a value.
  */
 export function createRedactionSet(
   resolved: ReadonlyArray<{ placeholder: string; value: string }>,
@@ -319,30 +435,76 @@ export function createRedactionSet(
   const needles = new Set<string>();
   for (const v of fieldValues) {
     if (v.length < MIN_REDACT_LENGTH) continue;
-    needles.add(v);
-    try {
-      const encoded = encodeURIComponent(v);
-      if (encoded !== v) needles.add(encoded);
-    } catch {
-      // A lone surrogate can't be URL-encoded; the plain value is still redacted.
-    }
+    for (const form of redactionForms(v)) if (form.length >= MIN_REDACT_LENGTH) needles.add(form);
   }
   const sorted = [...needles].sort((a, b) => b.length - a.length);
 
+  /** Where a cut-off start of a value begins at the end of `core` (case-folded), or -1. */
+  const cutValueStart = (core: string): number => {
+    if (core.length < MIN_REDACT_LENGTH) return -1;
+    const last = core.slice(-MIN_REDACT_LENGTH);
+    let best = -1;
+    for (const n of sorted) {
+      for (let j = n.indexOf(last); j >= 0; j = n.indexOf(last, j + 1)) {
+        const k = j + MIN_REDACT_LENGTH;
+        if (k > core.length) break;
+        if (core.endsWith(n.slice(0, k))) {
+          const start = core.length - k;
+          if (best < 0 || start < best) best = start;
+        }
+      }
+    }
+    return best;
+  };
+
+  /** The first (longest) needle `hay` holds at `i`, or undefined. */
+  const needleAt = (hay: string, i: number): string | undefined =>
+    sorted.find((n) => hay.startsWith(n, i));
+
   const redact = (text: string): string => {
-    if (sorted.length === 0 || !sorted.some((n) => text.includes(n))) return text;
+    if (sorted.length === 0) return text;
+    // Same length as `text`, so its indexes are the text's.
+    const hay = foldCase(text);
+    // The text with its entities decoded, for markup that mixes escaped and raw characters.
+    const { decoded, starts, ends } = decodeEntities(text);
+    const decodedHay = decoded.length === text.length ? undefined : foldCase(decoded);
+    /** Decoded index of each original index where a decoded character starts. */
+    const decodedAt = new Map<number, number>();
+    if (decodedHay !== undefined) {
+      for (let k = decoded.length - 1; k >= 0; k--) decodedAt.set(starts[k] ?? 0, k);
+    }
+    const ellipsis = ELLIPSES.find((e) => hay.endsWith(e));
+    const tail = ellipsis ? cutValueStart(hay.slice(0, hay.length - ellipsis.length)) : -1;
+    if (
+      tail < 0 &&
+      !sorted.some((n) => hay.includes(n) || (decodedHay !== undefined && decodedHay.includes(n)))
+    ) {
+      return text;
+    }
+    const coreEnd = text.length - (ellipsis?.length ?? 0);
     let out = '';
     let i = 0;
     let plainStart = 0;
     while (i < text.length) {
-      const hit = sorted.find((n) => text.startsWith(n, i));
-      if (hit === undefined) {
-        i++;
+      const hit = needleAt(hay, i);
+      let end = hit !== undefined ? i + hit.length : -1;
+      const k = decodedAt.get(i);
+      if (decodedHay !== undefined && k !== undefined) {
+        const decodedHit = needleAt(decodedHay, k);
+        const decodedEnd =
+          decodedHit !== undefined ? (ends[k + decodedHit.length - 1] ?? text.length) : -1;
+        if (decodedEnd > end) end = decodedEnd;
+      }
+      if (end > i) {
+        out += text.slice(plainStart, i) + REDACTED;
+        i = end;
+        plainStart = i;
         continue;
       }
-      out += text.slice(plainStart, i) + REDACTED;
-      i += hit.length;
-      plainStart = i;
+      if (ellipsis && tail >= 0 && i >= tail && i < coreEnd) {
+        return out + text.slice(plainStart, i) + REDACTED + ellipsis;
+      }
+      i++;
     }
     return out + text.slice(plainStart);
   };

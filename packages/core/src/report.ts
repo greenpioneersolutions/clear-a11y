@@ -135,6 +135,57 @@ export const ScanSummarySchema = z.object({
 });
 export type ScanSummary = z.infer<typeof ScanSummarySchema>;
 
+/**
+ * A control the state explorer did not activate on a flow page because its accessible name looks
+ * like a commitment (pay, place order, delete...; ADR 0035, Consequences) or is destructive.
+ */
+export const SkippedControlSchema = z.object({
+  selector: z.string(),
+  /** The control's accessible name (page text: untrusted, redacted like findings). */
+  name: z.string(),
+});
+export type SkippedControl = z.infer<typeof SkippedControlSchema>;
+
+/** One `scan` step of a replayed flow (ADR 0035, section 5). */
+export const FlowScanRecordSchema = z.object({
+  /** Step number in the flow file, from 1. */
+  step: z.number().int().positive(),
+  /** The page state its findings carry: `<flow id>/<state label>`. */
+  state: z.string(),
+  /** `scanned`, or `not-scanned` when the flow stopped (or never started) before this step. */
+  status: z.enum(['scanned', 'not-scanned']),
+  /** The page's address when it was scanned. */
+  url: z.string().optional(),
+  /**
+   * Engines that did not run at this step because they need a fresh load of the page, which a
+   * flow step can't get from its URL yet. Each is also listed in `incompletePages`.
+   */
+  enginesNotRun: z.array(z.string()).optional(),
+  /** Controls the state explorer will never activate on this page (commit-like names). */
+  skippedControls: z.array(SkippedControlSchema).optional(),
+});
+export type FlowScanRecord = z.infer<typeof FlowScanRecordSchema>;
+
+/**
+ * One flow replayed at one viewport (ADR 0035, section 5): the steps run, where it stopped and
+ * why, and the state of each `scan` step. Typed values appear only as their placeholders.
+ */
+export const FlowRunSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  /** The flow file as named in the config or on the command line, when it came from a file. */
+  file: z.string().optional(),
+  viewport: z.string(),
+  /** `completed`, `stopped` at a failed step, or `not-started` (invalid file, missing values). */
+  status: z.enum(['completed', 'stopped', 'not-started']),
+  /** Each step that ran, described with placeholders only (`type into label "Password": ${secret:pw}`). */
+  steps: z.array(z.object({ step: z.number().int().positive(), description: z.string() })),
+  /** Where and why the flow stopped. Never holds a typed value. */
+  stopped: z.object({ step: z.number().int().nonnegative(), reason: z.string() }).optional(),
+  scans: z.array(FlowScanRecordSchema),
+});
+export type FlowRun = z.infer<typeof FlowRunSchema>;
+
 /** The canonical scan output. SARIF and HTML reports are derived from it. */
 export const ScanResultSchema = z.object({
   schemaVersion: z.literal(SCAN_RESULT_SCHEMA_VERSION),
@@ -200,6 +251,12 @@ export const ScanResultSchema = z.object({
       message: 'duplicate incomplete page',
     })
     .optional(),
+  /**
+   * Recorded flows the run replayed (ADR 0035): per flow and viewport, the steps run, where it
+   * stopped and the state of each `scan` step. Findings at a `scan` step carry the page state
+   * `<flow id>/<state label>`. Optional: omitted when no flow was named, and in older results.
+   */
+  flows: z.array(FlowRunSchema).optional(),
 });
 export type ScanResult = z.infer<typeof ScanResultSchema>;
 
