@@ -186,9 +186,9 @@ Section 4 says `restore` defaults to `"replay"`: at each `scan` step the runner 
 - **Make `"none"` the default.** Safest, but most flows (search, sign-in, form steps without a commitment) would lose the engines that change the page for no reason.
 - **Skip only the commit-like step during a replay.** The pages after it usually depend on it (no confirmation page without the order), so the replay would not reach the step.
 
-## Amendment 2 (Proposed, 2026-12-29): a configurable replay limit, so the state explorer, widgets and three join steps can run on flow steps
+## Amendment 2 (Accepted, 2026-12-29): a configurable replay limit, so the state explorer, widgets and three join steps can run on flow steps
 
-- Status: Proposed (2026-12-29), held for the maintainer; #119.
+- Status: Accepted (2026-12-29, accepted by the maintainer; #119).
 
 ### Context
 
@@ -227,7 +227,7 @@ Running everything on a typical checkout step would take about 55 replays per st
 - **(c) On flow steps, the state explorer explores only what it can reach without a reset, up to K states.** This cuts discovery's cost from one replay per changed candidate to about one per state kept, but it needs a small undo step: after a candidate, press Escape, move the pointer away, blur, and compare the visible set with the one it started from (`snapshot`, `visibleSetDiff`, which discovery already uses). The 4 replays each kept state needs to be scanned stay.
 - **(d) Keep them off and say so.** Safest and honest: the step's record already lists `enginesNotRun`. Signed-in pages that a URL can bring back (account settings, order history) can already be scanned with every engine by listing the URL and setting `auth.storageState`, which needs no replays. But checkout and multi-step forms, where state lives in the journey, stay unchecked for form errors, widgets and opened states.
 
-### Decision (proposed)
+### Decision
 
 Mostly (a), combined with (c). The default stays at 3, so nothing new runs unless the user raises the limit in their own config.
 
@@ -271,4 +271,4 @@ Mostly (a), combined with (c). The default stays at 3, so nothing new runs unles
 - **Let the flow file set its own limit.** Flow files are untrusted input (section 2). A file from a cloned repo shouldn't decide how many times a user's account signs in.
 - **Start replays from the live run's session** (cookies and storage after the sign-in) instead of from the start. That saves the sign-in, but it isn't a fresh context: the live run, the replays and the engines would share server-side session state, so one engine's changes leak into the next and into the live flow. It would also keep a signed-in session in memory that ADR 0036 doesn't cover. Users who want to skip the sign-in can already use `auth.storageState`.
 - **Share one replay among engines (b).** See the options above: not safe until engines prove they restore the page.
-- **Keep everything off (d).** Still the default behavior. The proposal only adds an opt-in.
+- **Keep everything off (d).** Still the default behavior. The amendment only adds an opt-in.
