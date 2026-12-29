@@ -1,45 +1,45 @@
 {
-  "generatedAt": "2026-12-28T21:47:49.222Z",
-  "pages": 939,
-  "correctPatternPages": 500,
-  "expectedIssues": 695,
-  "matchedIssues": 683,
+  "generatedAt": "2026-12-29T01:18:42.431Z",
+  "pages": 945,
+  "correctPatternPages": 504,
+  "expectedIssues": 699,
+  "matchedIssues": 687,
   "recall": 0.983,
   "violation": {
-    "total": 227,
-    "truePositive": 227,
+    "total": 230,
+    "truePositive": 230,
     "falsePositive": 0,
     "precision": 1
   },
   "findings": {
-    "total": 861,
+    "total": 874,
     "byTier": {
-      "violation": 227,
-      "likely": 396,
-      "needs-review": 238
+      "violation": 230,
+      "likely": 402,
+      "needs-review": 242
     }
   },
   "precisionByTier": {
     "violation": {
-      "total": 227,
-      "matched": 227,
+      "total": 230,
+      "matched": 230,
       "unmatched": 0,
       "onCorrectPatternPages": 0,
       "precision": 1
     },
     "likely": {
-      "total": 396,
-      "matched": 396,
+      "total": 402,
+      "matched": 402,
       "unmatched": 0,
       "onCorrectPatternPages": 0,
       "precision": 1
     },
     "needs-review": {
-      "total": 238,
-      "matched": 235,
+      "total": 242,
+      "matched": 239,
       "unmatched": 3,
       "onCorrectPatternPages": 0,
-      "precision": 0.987
+      "precision": 0.988
     }
   },
   "precisionBySc": {
@@ -292,8 +292,8 @@
         "precision": 1
       },
       "likely": {
-        "total": 36,
-        "matched": 36,
+        "total": 39,
+        "matched": 39,
         "precision": 1
       },
       "needs-review": {
@@ -515,13 +515,13 @@
     },
     "2.5.8": {
       "violation": {
-        "total": 19,
-        "matched": 19,
+        "total": 21,
+        "matched": 21,
         "precision": 1
       },
       "needs-review": {
-        "total": 1,
-        "matched": 1,
+        "total": 4,
+        "matched": 4,
         "precision": 1
       }
     },
@@ -645,8 +645,8 @@
     },
     "3.3.3": {
       "needs-review": {
-        "total": 3,
-        "matched": 3,
+        "total": 4,
+        "matched": 4,
         "precision": 1
       }
     },
@@ -659,13 +659,13 @@
     },
     "4.1.2": {
       "violation": {
-        "total": 71,
-        "matched": 71,
+        "total": 72,
+        "matched": 72,
         "precision": 1
       },
       "likely": {
-        "total": 44,
-        "matched": 44,
+        "total": 47,
+        "matched": 47,
         "precision": 1
       },
       "needs-review": {
@@ -688,22 +688,22 @@
     }
   },
   "questionsPerPage": {
-    "pages": 939,
-    "pagesWithQuestions": 157,
-    "questions": 238,
-    "mean": 0.253,
+    "pages": 945,
+    "pagesWithQuestions": 158,
+    "questions": 242,
+    "mean": 0.256,
     "max": 8,
     "maxPage": "at/image-of-text.html"
   },
   "instanceRecall": {
-    "expected": 695,
-    "matched": 683,
+    "expected": 699,
+    "matched": 687,
     "recall": 0.983,
     "pageLevel": 0
   },
   "issueTypeRecall": {
-    "expected": 489,
-    "matched": 482,
+    "expected": 492,
+    "matched": 485,
     "recall": 0.986
   },
   "recallByKind": {
@@ -736,8 +736,8 @@
     },
     "4.1.2": {
       "name": {
-        "expected": 32,
-        "matched": 32,
+        "expected": 33,
+        "matched": 33,
         "recall": 1
       },
       "role": {
@@ -896,8 +896,8 @@
       "recall": 1
     },
     "2.1.1": {
-      "expected": 55,
-      "matched": 54,
+      "expected": 56,
+      "matched": 55,
       "recall": 0.982
     },
     "2.1.2": {
@@ -991,8 +991,8 @@
       "recall": 1
     },
     "2.5.8": {
-      "expected": 7,
-      "matched": 7,
+      "expected": 9,
+      "matched": 9,
       "recall": 1
     },
     "3.1.1": {
@@ -1042,8 +1042,8 @@
     },
     "3.3.3": {
       "expected": 4,
-      "matched": 3,
-      "recall": 0.75
+      "matched": 4,
+      "recall": 1
     },
     "3.3.4": {
       "expected": 1,
@@ -1061,9 +1061,9 @@
       "recall": 1
     },
     "4.1.2": {
-      "expected": 105,
-      "matched": 104,
-      "recall": 0.99
+      "expected": 107,
+      "matched": 106,
+      "recall": 0.991
     },
     "4.1.3": {
       "expected": 25,
@@ -1073,9 +1073,9 @@
   },
   "byLayer": {
     "ai": {
-      "expected": 19,
-      "matched": 10,
-      "recall": 0.526
+      "expected": 18,
+      "matched": 9,
+      "recall": 0.5
     },
     "at": {
       "expected": 259,
@@ -1083,8 +1083,8 @@
       "recall": 1
     },
     "keyboard": {
-      "expected": 103,
-      "matched": 103,
+      "expected": 104,
+      "matched": 104,
       "recall": 1
     },
     "persona": {
@@ -1093,18 +1093,18 @@
       "recall": 0.667
     },
     "states": {
-      "expected": 75,
-      "matched": 75,
+      "expected": 76,
+      "matched": 76,
       "recall": 1
     },
     "static": {
-      "expected": 72,
-      "matched": 72,
+      "expected": 73,
+      "matched": 73,
       "recall": 1
     },
     "visual": {
-      "expected": 103,
-      "matched": 102,
+      "expected": 105,
+      "matched": 104,
       "recall": 0.99
     },
     "voice": {
@@ -1120,13 +1120,13 @@
   },
   "foundBy": {
     "at": 260,
-    "keyboard": 106,
+    "keyboard": 107,
     "persona": 4,
     "runner": 15,
     "states": 80,
-    "static": 104,
-    "visual": 97,
-    "voice": 29,
+    "static": 105,
+    "visual": 99,
+    "voice": 30,
     "widgets": 49
   },
   "matched": [
@@ -3911,6 +3911,18 @@
       "description": "Two columns of text are made with no-break spaces, so a screen reader reads a line of one column, then a line of the other (F33).",
       "rules": [
         "at/whitespace-layout"
+      ]
+    },
+    {
+      "page": "flow/shop-checkout.html",
+      "id": "flow/shop-checkout#1",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "The gift message field has no label: the text next to it is not connected, so screen readers announce only 'edit text'. The flow scans this step as shop/checkout.",
+      "rules": [
+        "static/label"
       ]
     },
     {
@@ -7850,6 +7862,44 @@
       ]
     },
     {
+      "page": "visual/target-size-click-listeners.html",
+      "id": "visual/target-size-click-listeners#icons",
+      "wcag": [
+        "2.5.8"
+      ],
+      "layer": "visual",
+      "description": "The photo's like, share and delete actions are 14px divs with click listeners, 2px apart: smaller than 24 by 24 CSS px with no spacing. Only their listeners show they are targets, so a person confirms it.",
+      "rules": [
+        "visual/target-size"
+      ]
+    },
+    {
+      "page": "visual/target-size-click-listeners.html",
+      "id": "visual/target-size-click-listeners#zoom",
+      "wcag": [
+        "2.5.8"
+      ],
+      "layer": "visual",
+      "description": "The zoom buttons inside the photo-tools web component's open shadow root are 16 by 16 CSS px and 2px apart.",
+      "rules": [
+        "visual/target-size"
+      ]
+    },
+    {
+      "page": "visual/target-size-click-listeners.html",
+      "id": "visual/target-size-click-listeners#keyboard",
+      "wcag": [
+        "2.1.1",
+        "4.1.2"
+      ],
+      "layer": "keyboard",
+      "description": "The photo's icon actions are divs with click listeners and no role: they can't be reached or activated with a keyboard, and voice software gives them no number.",
+      "rules": [
+        "keyboard/click-not-focusable",
+        "voice/hidden-from-numbers"
+      ]
+    },
+    {
       "page": "visual/target-size-custom-checkbox.html",
       "id": "visual/target-size-custom-checkbox#1",
       "wcag": [
@@ -8859,13 +8909,11 @@
         "3.3.3",
         "3.3.2"
       ],
-      "layer": "ai",
+      "layer": "states",
       "description": "When the date of birth is wrong or missing, the error says only \"Invalid date of birth.\" and does not say which format is expected, although the site knows it.",
       "rules": [
+        "states/error-suggestion-missing",
         "states/format-cue-missing"
-      ],
-      "uncited": [
-        "3.3.3"
       ]
     },
     {
@@ -9645,9 +9693,9 @@
   "correctPatternNoise": [],
   "correctPatternPagesWithNoise": 0,
   "gaps": {
-    "scans": 939,
+    "scans": 945,
     "scansPartial": 0,
-    "pageViews": 1275,
+    "pageViews": 1284,
     "pageViewsWithGap": 0,
     "pageViewsPartial": 0,
     "partialByReason": {},
