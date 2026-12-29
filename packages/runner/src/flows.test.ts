@@ -137,14 +137,32 @@ describe('secrets file', () => {
     expect(checkFailed).toEqual({ kind: 'error', message: 'fatal: bad' });
   });
 
-  const deps = (over: Partial<SecretsFileDeps> = {}): SecretsFileDeps & { reads: number } => {
+  interface FakeFile {
+    mode?: number;
+    missing?: boolean;
+  }
+  const deps = (
+    file: FakeFile = {},
+    over: Partial<SecretsFileDeps> = {},
+  ): SecretsFileDeps & { reads: number; opens: number; closes: number } => {
     const d = {
       reads: 0,
+      opens: 0,
+      closes: 0,
       askGit: async () => ({ kind: 'repo' as const, tracked: false, ignored: true }),
-      stat: async () => ({ mode: 0o100600, isFile: () => true }),
-      readFile: async () => {
-        d.reads++;
-        return JSON.stringify({ 'shop-password': SECRET, other: 'not-kept' });
+      open: async () => {
+        if (file.missing) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
+        d.opens++;
+        return {
+          stat: async () => ({ mode: file.mode ?? 0o100600, isFile: () => true }),
+          readText: async () => {
+            d.reads++;
+            return JSON.stringify({ 'shop-password': SECRET, other: 'not-kept' });
+          },
+          close: async () => {
+            d.closes++;
+          },
+        };
       },
       platform: 'linux' as NodeJS.Platform,
       ...over,
@@ -166,37 +184,54 @@ describe('secrets file', () => {
   });
 
   it('refuses a file others can read, except on Windows, and never quotes its contents', async () => {
-    const open = deps({ stat: async () => ({ mode: 0o100644, isFile: () => true }) });
+    const open = deps({ mode: 0o100644 });
     const refused = await readFlowSecrets('s.json', ['shop-password'], '/x', open);
     expect(refused).toMatchObject({ ok: false });
     expect(JSON.stringify(refused)).toContain('chmod 600');
     expect(JSON.stringify(refused)).not.toContain(SECRET);
     expect(open.reads).toBe(0);
-    const windows = deps({
-      stat: async () => ({ mode: 0o100644, isFile: () => true }),
-      platform: 'win32',
-    });
+    expect(open.closes).toBe(open.opens);
+    const windows = deps({ mode: 0o100644 }, { platform: 'win32' });
     expect(await readFlowSecrets('s.json', ['shop-password'], '/x', windows)).toMatchObject({
       ok: true,
     });
   });
 
   it('refuses a tracked file before reading it', async () => {
-    const tracked = deps({
-      askGit: async () => ({ kind: 'repo', tracked: true, ignored: false }),
-    });
+    const tracked = deps(
+      {},
+      { askGit: async () => ({ kind: 'repo', tracked: true, ignored: false }) },
+    );
     expect(await readFlowSecrets('s.json', ['shop-password'], '/x', tracked)).toMatchObject({
       ok: false,
     });
     expect(tracked.reads).toBe(0);
+    expect(tracked.closes).toBe(1);
+  });
+
+  it('checks and reads the file through one handle, then closes it', async () => {
+    const d = deps();
+    await readFlowSecrets('s.json', ['shop-password'], '/x', d);
+    expect({ opens: d.opens, reads: d.reads, closes: d.closes }).toEqual({
+      opens: 1,
+      reads: 1,
+      closes: 1,
+    });
+  });
+
+  it('refuses a file that fails to open for a reason other than its absence', async () => {
+    const denied = deps(
+      {},
+      { open: async () => Promise.reject(Object.assign(new Error('EACCES'), { code: 'EACCES' })) },
+    );
+    expect(await readFlowSecrets('s.json', ['shop-password'], '/x', denied)).toEqual({
+      ok: false,
+      error: 'the secrets file s.json could not be read',
+    });
   });
 
   it('reads a missing file as empty, with a warning', async () => {
-    const missing = deps({
-      stat: async () => {
-        throw new Error('ENOENT');
-      },
-    });
+    const missing = deps({ missing: true });
     expect(await readFlowSecrets('s.json', ['shop-password'], '/x', missing)).toMatchObject({
       ok: true,
       secrets: {},
@@ -205,7 +240,7 @@ describe('secrets file', () => {
   });
 
   it('warns when git is not installed', async () => {
-    const noGit = deps({ askGit: async () => ({ kind: 'no-git' }) });
+    const noGit = deps({}, { askGit: async () => ({ kind: 'no-git' }) });
     expect(await readFlowSecrets('s.json', ['shop-password'], '/x', noGit)).toMatchObject({
       ok: true,
       warning: expect.stringContaining('git was not found'),

@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { readFile, stat } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 import type { Logger } from '@clear-a11y/browser';
 import {
@@ -47,6 +48,40 @@ export interface FlowFileProblem {
   message: string;
 }
 
+/** An open file: checked and read through the same handle, so the path can't change in between. */
+export interface OpenedFile {
+  stat(): Promise<{ mode: number; size: number; isFile(): boolean }>;
+  readText(): Promise<string>;
+  close(): Promise<void>;
+}
+
+/**
+ * Opens `path` for reading without blocking on a FIFO or device (`O_NONBLOCK` where the platform
+ * has it). Everything after the open goes through the handle.
+ */
+export async function openForReading(path: string): Promise<OpenedFile> {
+  const fh = await open(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+  return {
+    stat: () => fh.stat(),
+    readText: () => fh.readFile('utf-8'),
+    close: () => fh.close(),
+  };
+}
+
+/** The text of a regular file of at most `maxBytes`, or 'too-large'. Throws when it can't be read. */
+async function readSmallFile(path: string, maxBytes: number): Promise<string | 'too-large'> {
+  const file = await openForReading(path);
+  try {
+    const info = await file.stat();
+    if (!info.isFile()) throw new Error('not a file');
+    if (info.size > maxBytes) return 'too-large';
+    const text = await file.readText();
+    return Buffer.byteLength(text, 'utf-8') > maxBytes ? 'too-large' : text;
+  } finally {
+    await file.close();
+  }
+}
+
 /** Reads and validates flow files. Errors name the file and the field, never file contents. */
 export async function loadFlowFiles(
   files: readonly string[],
@@ -59,16 +94,15 @@ export async function loadFlowFiles(
     const path = resolve(cwd, file);
     let text: string;
     try {
-      const info = await stat(path);
-      if (!info.isFile()) throw new Error('not a file');
-      if (info.size > FLOW_LIMITS.maxBytes) {
+      const read = await readSmallFile(path, FLOW_LIMITS.maxBytes);
+      if (read === 'too-large') {
         problems.push({
           file,
           message: `the flow file is larger than ${FLOW_LIMITS.maxBytes / 1024} KiB`,
         });
         continue;
       }
-      text = await readFile(path, 'utf-8');
+      text = read;
     } catch {
       problems.push({ file, message: 'the flow file could not be read' });
       continue;
@@ -169,15 +203,18 @@ export async function askGit(path: string, git: GitRun = runGit): Promise<GitAns
 
 export interface SecretsFileDeps {
   askGit: (path: string) => Promise<GitAnswer>;
-  stat: (path: string) => Promise<{ mode: number; isFile(): boolean }>;
-  readFile: (path: string) => Promise<string>;
+  /** Opens the file once; its mode is checked and its text read through the same handle. */
+  open: (path: string) => Promise<
+    Pick<OpenedFile, 'readText' | 'close'> & {
+      stat(): Promise<{ mode: number; isFile(): boolean }>;
+    }
+  >;
   platform: NodeJS.Platform;
 }
 
 const defaultSecretsDeps: SecretsFileDeps = {
   askGit: (path) => askGit(path),
-  stat: (path) => stat(path),
-  readFile: (path) => readFile(path, 'utf-8'),
+  open: (path) => openForReading(path),
   platform: process.platform,
 };
 
@@ -197,35 +234,51 @@ export async function readFlowSecrets(
   deps: SecretsFileDeps = defaultSecretsDeps,
 ): Promise<ReadSecretsResult> {
   if (keep.length === 0) return { ok: true, secrets: {} };
+  let gitWarning: string | undefined;
   const path = resolve(cwd, file);
-  let info: { mode: number; isFile(): boolean };
+  let handle: Awaited<ReturnType<SecretsFileDeps['open']>>;
   try {
-    info = await deps.stat(path);
-  } catch {
-    return { ok: true, secrets: {}, warning: `the secrets file ${file} does not exist` };
-  }
-  if (!info.isFile()) return { ok: false, error: `the secrets file ${file} is not a file` };
-  const git = await deps.askGit(path);
-  const gitProblem = secretsFileGitProblem(file, git);
-  if (gitProblem) return { ok: false, error: gitProblem };
-  if (deps.platform !== 'win32') {
-    const modeProblem = secretsFileModeProblem(info.mode, file);
-    if (modeProblem) return { ok: false, error: modeProblem };
+    handle = await deps.open(path);
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+      return { ok: true, secrets: {}, warning: `the secrets file ${file} does not exist` };
+    }
+    return { ok: false, error: `the secrets file ${file} could not be read` };
   }
   let text: string;
   try {
-    text = await deps.readFile(path);
-  } catch {
-    return { ok: false, error: `the secrets file ${file} could not be read` };
+    let info: { mode: number; isFile(): boolean };
+    try {
+      info = await handle.stat();
+    } catch {
+      return { ok: false, error: `the secrets file ${file} could not be read` };
+    }
+    if (!info.isFile()) return { ok: false, error: `the secrets file ${file} is not a file` };
+    const git = await deps.askGit(path);
+    const gitProblem = secretsFileGitProblem(file, git);
+    if (gitProblem) return { ok: false, error: gitProblem };
+    if (deps.platform !== 'win32') {
+      const modeProblem = secretsFileModeProblem(info.mode, file);
+      if (modeProblem) return { ok: false, error: modeProblem };
+    }
+    try {
+      text = await handle.readText();
+    } catch {
+      return { ok: false, error: `the secrets file ${file} could not be read` };
+    }
+    gitWarning =
+      git.kind === 'no-git'
+        ? `git was not found, so ${file} was not checked against .gitignore`
+        : undefined;
+  } finally {
+    await handle.close().catch(() => undefined);
   }
   const parsed = parseSecretsFile(text, keep);
   if (!parsed.ok) return { ok: false, error: `${file}: ${parsed.error}` };
   return {
     ok: true,
     secrets: parsed.secrets,
-    ...(git.kind === 'no-git'
-      ? { warning: `git was not found, so ${file} was not checked against .gitignore` }
-      : {}),
+    ...(gitWarning !== undefined ? { warning: gitWarning } : {}),
   };
 }
 

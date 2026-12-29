@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Logger } from '@clear-a11y/browser';
-import { ScanResultSchema } from '@clear-a11y/core';
+import { placeholderText, ScanResultSchema } from '@clear-a11y/core';
 import {
   expectFinding,
   fixtureHarness,
@@ -18,6 +18,11 @@ afterAll(() => harness.close());
 const USER = 'reader@example.test';
 const PASSWORD = 'fixture-pass-7d1c9e';
 const env = { CLEAR_A11Y_FLOW_SHOP_USER: USER, CLEAR_A11Y_FLOW_SHOP_PASSWORD: PASSWORD };
+// How reports show the password placeholder, built rather than written out.
+const PASSWORD_PLACEHOLDER = placeholderText({
+  kind: 'env',
+  name: 'CLEAR_A11Y_FLOW_SHOP_PASSWORD',
+});
 
 /** The fixture flow, started on this run's fixture server instead of the dev port. */
 async function shopFlow(): Promise<Record<string, unknown>> {
@@ -56,7 +61,7 @@ describe('recorded flows (integration)', () => {
     ]);
     // Steps are listed with their placeholders.
     expect(run?.steps.map((s) => s.description)).toContain(
-      'type into label "Password": ${env:CLEAR_A11Y_FLOW_SHOP_PASSWORD}',
+      `type into label "Password": ${PASSWORD_PLACEHOLDER}`,
     );
 
     // The seeded barrier on the checkout step, with the flow's page state.
@@ -104,7 +109,7 @@ describe('recorded flows (integration)', () => {
     expect(result.flows?.[0]).toMatchObject({ status: 'not-started' });
     expect(result.flows?.[0]?.scans.every((s) => s.status === 'not-scanned')).toBe(true);
     const error = result.errors.find((e) => e.engine === 'flow');
-    expect(error?.message).toContain('${env:CLEAR_A11Y_FLOW_SHOP_PASSWORD}');
+    expect(error?.message).toContain(PASSWORD_PLACEHOLDER);
     expect(result.findings.some((f) => f.page.state.startsWith('shop/'))).toBe(false);
   }, 60_000);
 
@@ -166,6 +171,16 @@ describe('recorded flows (integration)', () => {
     expect(result.flows?.[0]?.stopped?.reason).toContain('placeholder');
   }, 60_000);
 
+  // A fixed script: the address and delay come from the button's data attributes, not from code.
+  const REDIRECT_SCRIPT =
+    "const go = document.getElementById('go'); go.addEventListener('click', () => setTimeout(() => location.assign(go.dataset.href), Number(go.dataset.delay)));";
+  const attr = (value: string): string =>
+    value
+      .replace(/&/g, '&amp;')
+      .replace(/"/g, '&quot;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
   it('never scans a page a delayed redirect took to an origin outside the scan', async () => {
     // Two local servers are two origins: the flow may visit only the first.
     const siteDir = mkdtempSync(join(tmpdir(), 'flow-site-'));
@@ -183,7 +198,7 @@ describe('recorded flows (integration)', () => {
       ] as const) {
         writeFileSync(
           join(siteDir, name),
-          `<!doctype html><html lang="en"><head><title>Start</title></head><body><main><h1>Start</h1><button type="button" id="go">Continue</button></main><script>document.getElementById('go').addEventListener('click', () => setTimeout(() => location.assign(${JSON.stringify(other.url('/elsewhere.html'))}), ${delay}));</script></body></html>`,
+          `<!doctype html><html lang="en"><head><title>Start</title></head><body><main><h1>Start</h1><button type="button" id="go" data-href="${attr(other.url('/elsewhere.html'))}" data-delay="${delay}">Continue</button></main><script>${REDIRECT_SCRIPT}</script></body></html>`,
         );
       }
       const flowFor = (id: string, page: string) => ({
