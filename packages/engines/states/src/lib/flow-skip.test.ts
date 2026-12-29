@@ -21,6 +21,20 @@ describe('isCommitLikeName (flow pages, ADR 0035)', () => {
     'Checkout',
     'Sign out',
     'Remove: The Accessible Web',
+    'Order',
+    'Place your order',
+    'Cancel',
+    'Submit',
+    'Submit payment',
+    'Send',
+    'Confirm booking',
+    'Reserve',
+    'Book now',
+    'Clear basket',
+    'Reset',
+    'Discard draft',
+    'Logout',
+    'Pl\u200bace or\u200bder',
   ])('matches "%s"', (name) => {
     expect(isCommitLikeName(name)).toBe(true);
   });
@@ -36,8 +50,8 @@ describe('isCommitLikeName (flow pages, ADR 0035)', () => {
     'Sign in',
     'Your account',
     'Place',
-    'Order',
-    'Cancel',
+    'Orders',
+    'Booking history',
     '',
   ])('does not match "%s"', (name) => {
     expect(isCommitLikeName(name)).toBe(false);
@@ -47,6 +61,41 @@ describe('isCommitLikeName (flow pages, ADR 0035)', () => {
     expect(nameWords('Pay £20.00 — now!')).toEqual(['pay', '20', '00', 'now']);
     expect(nameWords('Überweisung senden')).toEqual(['überweisung', 'senden']);
     expect(nameWords('   ')).toEqual([]);
+    // Combining marks stay in their word, decomposed text is composed, zero-width marks vanish.
+    expect(nameWords('Cafe\u0301 menu')).toEqual(['café', 'menu']);
+    expect(nameWords('de\u200blete')).toEqual(['delete']);
+    expect(nameWords('or\u00adder now')).toEqual(['order', 'now']);
+  });
+
+  it('covers every word engine-at treats as unsafe to probe', () => {
+    for (const name of [
+      'Delete',
+      'Remove',
+      'Discard',
+      'Clear',
+      'Cancel',
+      'Unsubscribe',
+      'Subscribe',
+      'Sign out',
+      'Signout',
+      'Log out',
+      'Logout',
+      'Pay',
+      'Buy',
+      'Purchase',
+      'Order',
+      'Checkout',
+      'Send',
+      'Submit',
+      'Reset',
+      'Close account',
+      'Deactivate',
+      'Destroy',
+      'Erase',
+      'Transfer',
+    ]) {
+      expect(isCommitLikeName(name), name).toBe(true);
+    }
   });
 
   it('reads long adversarial names quickly and only their first 500 characters', () => {

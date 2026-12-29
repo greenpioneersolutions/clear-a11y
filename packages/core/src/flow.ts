@@ -612,52 +612,61 @@ export function describeFlowStep(step: FlowStep): string {
  * Phrases that commit something on a page reached by a recorded flow (ADR 0035, Consequences): a
  * flow may be signed in, so exploring its pages must never pay, order, delete or send anything.
  * Matched as whole words, ignoring case, against a control's accessible name. Each entry is one
- * or more lower-case words.
+ * or more lower-case words. It covers at least every word engine-at's probes treat as unsafe
+ * (`UNSAFE_CONTROL_NAME`), and leans to caution: a sign-in "Submit" matches too.
  */
 export const COMMIT_PHRASES: readonly string[] = [
   'pay',
+  'make payment',
   'buy',
   'purchase',
   'checkout',
   'check out',
-  'place order',
-  'order now',
-  'confirm order',
-  'complete order',
-  'submit order',
-  'confirm purchase',
-  'complete purchase',
-  'confirm payment',
-  'make payment',
-  'send payment',
-  'send money',
+  'order',
+  'send',
+  'submit',
+  'confirm',
+  'reserve',
+  'book',
   'transfer',
   'donate',
   'subscribe',
   'unsubscribe',
-  'book now',
   'delete',
   'remove',
+  'discard',
+  'clear',
+  'cancel',
+  'reset',
   'erase',
   'destroy',
   'deactivate',
   'close account',
-  'cancel subscription',
-  'cancel membership',
-  'cancel order',
-  'cancel account',
   'log out',
+  'logout',
   'sign out',
+  'signout',
 ];
 
 const MAX_NAME = 500;
 
-/** Lower-case words of `text` (letters and digits), read by hand: no regex over page text. */
+/** Characters with no width that could hide a word's split: dropped before a name is read. */
+const ZERO_WIDTH = new Set(['\u00ad', '\u200b', '\u200c', '\u200d', '\u2060', '\ufeff']);
+
+/**
+ * Lower-case words of `text`, read by hand: no regex over the whole page text. The text is
+ * normalized to NFC and zero-width characters are dropped first, so "Pl\u200bace order" and a
+ * decomposed "é" read as one word. A word is letters, digits and the combining marks inside it.
+ */
 export function nameWords(text: string): string[] {
   const words: string[] = [];
   let word = '';
-  for (const ch of text.slice(0, MAX_NAME).toLowerCase()) {
-    if (/[\p{L}\p{N}]/u.test(ch)) word += ch;
+  const clean = [...text.slice(0, MAX_NAME * 2).normalize('NFC')]
+    .filter((ch) => !ZERO_WIDTH.has(ch))
+    .join('')
+    .slice(0, MAX_NAME);
+  for (const ch of clean.toLowerCase()) {
+    if (/[\p{L}\p{N}]/u.test(ch) || (word && /\p{M}/u.test(ch))) word += ch;
     else if (word) {
       words.push(word);
       word = '';
@@ -671,10 +680,10 @@ const COMMIT_WORDS = COMMIT_PHRASES.map((p) => p.split(' '));
 
 /**
  * True when a control's accessible name holds a commit-like phrase as whole words, ignoring case:
- * "Place order", "Pay £20", "Remove item" and "DELETE" match; "Payment details" and "Removed" don't.
- * Pure. On a flow page the state explorer never activates such a control, engines that press
- * controls skip it, and a flow whose own steps press one makes no replays by default (ADR 0035,
- * Amendment 1, Proposed).
+ * "Place order", "Pay £20", "Remove item", "Submit" and "DELETE" match; "Payment details" and
+ * "Removed" don't. Pure. On a flow page the state explorer never activates such a control,
+ * engines that press controls skip it, and a flow whose own steps press one makes no replays by
+ * default (ADR 0035, Amendment 1, Proposed).
  */
 export function isCommitLikeName(name: string): boolean {
   const words = nameWords(name);
@@ -695,17 +704,98 @@ function targetName(target: FlowTarget): string | undefined {
 }
 
 /**
- * The first step before step `index` (from 0) that presses a control with a commit-like name
- * (`isCommitLikeName`): a `click`, or a `press` on a target. Its number from 0, or undefined.
- * Replaying the flow up to a later `scan` step would press it again (place another order, sign in
- * again), so by default no replay is made for such a step (ADR 0035, Amendment 1, Proposed). A
- * `css` target has no name to judge and doesn't count. Pure.
+ * What the live run read from the element a `click` or targeted `press` step acted on, just
+ * before it acted: its name (accessible name parts and text), and whether it is a form field
+ * (a text field, select, text area or other input that isn't a button), where Enter submits the
+ * form. Read from the page, so it is untrusted data: only ever compared, never shown.
  */
-export function commitLikeStepBefore(flow: Pick<Flow, 'steps'>, index: number): number | undefined {
+export interface FlowControlSeen {
+  name?: string;
+  field: boolean;
+}
+
+/** Roles of targets that name a form field, where Enter or Space may submit the form. */
+const FIELD_ROLES = new Set([
+  'textbox',
+  'searchbox',
+  'combobox',
+  'spinbutton',
+  'listbox',
+  'slider',
+  'checkbox',
+  'radio',
+  'switch',
+]);
+
+/** Keys that activate the focused control: Enter and Space. */
+const activatesControl = (key: string): boolean =>
+  key === 'Enter' || key === 'Space' || key === ' ';
+
+/** Why a step may commit something, for `flowStepRisk`. */
+export type FlowStepRisk = { kind: 'commit'; reason: string } | { kind: 'unknown'; reason: string };
+
+/**
+ * Whether replaying `step` could commit something (ADR 0035, Amendment 1, Proposed). It fails
+ * closed: a step is `unknown` when the check can't tell. Pure.
+ * - A `click` is `commit` when its target's name or the name the live run read (`seen`) is
+ *   commit-like, and `unknown` when there is no name at all (a `css` target with nothing read).
+ * - A `press` with no target is `unknown`: the key goes to whatever has focus.
+ * - A targeted `press` of a key other than Enter or Space activates nothing and is harmless.
+ *   Enter or Space on a form field is `unknown` (Enter submits the form); on any other control it
+ *   is judged by name like a click.
+ * - Other steps (`go`, `type`, `select`, `check`, `waitFor`, `scan`) are harmless here.
+ */
+export function flowStepRisk(step: FlowStep, seen?: FlowControlSeen): FlowStepRisk | undefined {
+  let target: FlowTarget;
+  if (step.do === 'press') {
+    if (!step.target) {
+      return { kind: 'unknown', reason: 'presses a key without a target, on whatever has focus' };
+    }
+    target = step.target;
+    if (!activatesControl(step.key)) return undefined;
+    // Either sign of a field counts: the live run's reading or the file's target.
+    const field =
+      seen?.field === true ||
+      'label' in target ||
+      ('role' in target && FIELD_ROLES.has(target.role));
+    if (field) {
+      return {
+        kind: 'unknown',
+        reason: `presses ${step.key} in a form field, which can submit the form`,
+      };
+    }
+  } else if (step.do === 'click') {
+    target = step.target;
+  } else {
+    return undefined;
+  }
+  const names = [targetName(target), seen?.name]
+    .map((n) => n?.trim() ?? '')
+    .filter((n) => n.length > 0);
+  if (names.some(isCommitLikeName)) {
+    return { kind: 'commit', reason: 'presses a control that looks like a commitment' };
+  }
+  if (names.length === 0) {
+    return { kind: 'unknown', reason: 'presses a control whose name could not be read' };
+  }
+  return undefined;
+}
+
+/**
+ * The first step before step `index` (from 0) that replaying could commit something with
+ * (`flowStepRisk`), judged on the names the live run read (`seen`, by step number from 0) and the
+ * flow file's targets. Replaying the flow up to a later `scan` step would press it again (place
+ * another order), so by default no replay is made for such a step (ADR 0035, Amendment 1,
+ * Proposed). Its number from 0 and why, or undefined. Pure.
+ */
+export function riskyStepBefore(
+  flow: Pick<Flow, 'steps'>,
+  index: number,
+  seen?: ReadonlyMap<number, FlowControlSeen>,
+): (FlowStepRisk & { index: number }) | undefined {
   for (const [i, step] of flow.steps.slice(0, Math.max(0, index)).entries()) {
-    const target = step.do === 'click' || step.do === 'press' ? step.target : undefined;
-    const name = target ? targetName(target) : undefined;
-    if (name !== undefined && isCommitLikeName(name)) return i;
+    const risk = flowStepRisk(step, seen?.get(i));
+    if (risk) return { ...risk, index: i };
   }
   return undefined;
 }

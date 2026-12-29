@@ -1,9 +1,10 @@
 import type { BrowserSession, Engine, Logger, OpenedPage, Page } from '@clear-a11y/browser';
 import {
-  commitLikeStepBefore,
   describeFlowStep,
   familyOfEngine,
+  riskyStepBefore,
   type Flow,
+  type FlowControlSeen,
   type Viewport,
 } from '@clear-a11y/core';
 import {
@@ -75,24 +76,31 @@ export interface StepReplays {
 
 /**
  * The replays the `scan` step at `index` (from 0) may make (ADR 0035, section 4). None with
- * `"restore": "none"`. None by default when an earlier step presses a control with a commit-like
- * name (`commitLikeStepBefore`): each replay would press it again, placing another order or
- * signing in once more (Amendment 1, Proposed). A flow file that sets `"restore": "replay"`
- * explicitly gets its replays anyway. Pure.
+ * `"restore": "none"`. None by default when an earlier step could commit something on a replay
+ * (`riskyStepBefore`): it presses a control with a commit-like name, so each replay would press it
+ * again and place another order; or the check can't tell, because no name could be read, a key
+ * goes to whatever has focus, or Enter lands in a form field (Amendment 1, Proposed). `seen` holds
+ * what the live run read from each control it pressed. A flow file that sets
+ * `"restore": "replay"` explicitly gets its replays anyway. Pure.
  */
 export function stepReplays(
   flow: Pick<Flow, 'restore' | 'steps'>,
   index: number,
   limit: number,
+  seen?: ReadonlyMap<number, FlowControlSeen>,
 ): StepReplays {
   if (flow.restore === 'none') return { replays: 0, skipped: 'the flow sets "restore": "none"' };
   if (flow.restore === undefined) {
-    const commit = commitLikeStepBefore(flow, index);
-    const step = commit === undefined ? undefined : flow.steps[commit];
-    if (commit !== undefined && step) {
+    const risk = riskyStepBefore(flow, index, seen);
+    const step = risk === undefined ? undefined : flow.steps[risk.index];
+    if (risk !== undefined && step) {
+      const why =
+        risk.kind === 'commit'
+          ? 'a replay would press it again'
+          : 'it can’t be told whether a replay would commit something';
       return {
         replays: 0,
-        skipped: `step ${commit + 1} (${describeFlowStep(step)}) presses a control that looks like a commitment, and a replay would press it again; set "restore": "replay" in the flow file to replay it anyway`,
+        skipped: `step ${risk.index + 1} (${describeFlowStep(step)}) ${risk.reason}, and ${why}; set "restore": "replay" in the flow file to replay it anyway`,
       };
     }
   }
@@ -136,6 +144,12 @@ export function mayRestore(left: number, keptForLater: number): boolean {
 export interface StepRestore {
   /** Replays this step may still make. */
   readonly left: number;
+  /**
+   * Starts the step's replay clock (`budgetMs` from now). The scan calls it once the engines on
+   * the live page are done, so their time isn't taken from the replays. The first `restore`
+   * starts it when nothing has.
+   */
+  start(): void;
   /** One replay: a fresh page at this step, or undefined when none is left or the replay failed. */
   restore(): Promise<Page | undefined>;
   /**
@@ -171,10 +185,10 @@ export interface StepRestorerInput {
   /** Replays allowed for this step (`stepReplays`). */
   limit: number;
   /**
-   * The step's replay deadline (epoch milliseconds, `stepReplayBudgetMs` from when the step's scan
-   * starts): no replay starts after it, and it cuts each replayed step's timeout.
+   * The time the step's replays may take (`stepReplayBudgetMs`), from `start()`: no replay starts
+   * after it runs out, and it cuts each replayed step's timeout.
    */
-  deadline?: number;
+  budgetMs?: number;
   signal?: AbortSignal;
   log: Logger;
   /** Replays the steps; `replayFlow` by default (tests pass a fake). */
@@ -216,6 +230,10 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
   const upToStep: Flow = { ...input.flow, steps: input.flow.steps.slice(0, input.index) };
   let used = 0;
   let closed = false;
+  let deadline: number | undefined;
+  const start = (): void => {
+    if (deadline === undefined && input.budgetMs !== undefined) deadline = now() + input.budgetMs;
+  };
 
   const fail = async (page: OpenedPage | undefined, reason: string): Promise<undefined> => {
     failures.push(reason);
@@ -238,7 +256,7 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
       values: input.values,
       allowedOrigins: input.allowedOrigins,
       ...(input.signal ? { signal: input.signal } : {}),
-      ...(input.deadline !== undefined ? { deadline: input.deadline } : {}),
+      ...(deadline !== undefined ? { deadline } : {}),
       // Earlier scan steps are passed through, not scanned again.
       onScan: async () => undefined,
       now,
@@ -258,9 +276,11 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
       return used;
     },
     failures,
+    start,
     async restore() {
       if (closed || used >= input.limit || input.signal?.aborted) return undefined;
-      if (input.deadline !== undefined && now() >= input.deadline) {
+      start();
+      if (deadline !== undefined && now() >= deadline) {
         failures.push('the flow ran out of time (timeoutMs)');
         return undefined;
       }

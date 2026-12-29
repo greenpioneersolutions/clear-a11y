@@ -496,7 +496,9 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       await runEngine(engine, ctxFor(page), out, { config, log });
     }
     // Engines that change the page each get a fresh replay of the step, never the live page the
-    // flow goes on from, and never a reload of its address (ADR 0035, section 4).
+    // flow goes on from, and never a reload of its address (ADR 0035, section 4). The replays'
+    // own clock starts now, after the live engines, so their time isn't taken from the replays.
+    restorer?.start();
     for (const [i, engine] of plan.replayed.entries()) {
       const fresh = restorer ? await restorer.restore() : undefined;
       if (!restorer || !fresh) {

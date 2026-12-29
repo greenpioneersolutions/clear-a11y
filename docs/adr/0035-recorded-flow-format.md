@@ -152,7 +152,7 @@ The converter is a follow-up, not part of the first flow PRs.
 - **YAML instead of JSON.** Easier to write by hand, but it adds a parser, and its implicit typing turns values like `no` or `0123` into something else. JSON with a published JSON Schema gives editor completion and matches the config file.
 - **Find flow files automatically** (for example everything under `flows/`). Convenient, but it would run files a person didn't choose, which matters when the repo isn't theirs. Naming flows explicitly costs one line of config.
 
-## Amendment 1 (Proposed, 2026-12-29): no replays by default after a step that presses a commit-like control
+## Amendment 1 (Proposed, 2026-12-29): no replays by default after a step that presses a commit-like control, or one the check can't judge
 
 - Status: Proposed (2026-12-29, #119, PR #473). Held for the maintainer; PR #473 is not merged until this is accepted or changed.
 
@@ -162,7 +162,11 @@ Section 4 says `restore` defaults to `"replay"`: at each `scan` step the runner 
 
 ### Decision
 
-- **The default becomes per step.** When the flow file doesn't set `restore`, a `scan` step gets no replays if any step before it presses a control whose name looks like a commitment: a `click`, or a `press` on a target, whose role name, label or text matches the commit-like word list (`isCommitLikeName`, `COMMIT_PHRASES`, now in `@clear-a11y/core` with the flow format). A `css` target has no name to judge and doesn't count. Steps before the first such step are replayed as before.
+- **The default becomes per step, and fails closed.** When the flow file doesn't set `restore`, a `scan` step gets no replays if any step before it could commit something on a replay (`flowStepRisk`, `riskyStepBefore` in `@clear-a11y/core`):
+  - **commit:** a `click`, or a `press` of Enter or Space on a target, where the target's role name, label or text, or the name the live run read from the element it acted on, matches the commit-like word list (`isCommitLikeName`, `COMMIT_PHRASES`, now in `@clear-a11y/core` with the flow format). During the live run the replay reads each clicked or pressed element's name parts (aria-label, aria-labelledby, text, a button input's value, alt text, title) and whether it is a form field, just before acting. Page data is only compared, never logged or reported.
+  - **unknown:** no name could be read (a `css` target, and nothing read from the element); a `press` with no target (the key goes to whatever has focus); or Enter or Space on a form field (a text field, select or other input that isn't a button), where Enter submits the form.
+  - Steps before the first such step are replayed as before. Keys other than Enter and Space on a target, and `go`, `type`, `select`, `check` and `waitFor` steps, don't count.
+- **The word list** covers at least every word engine-at's probes treat as unsafe (`UNSAFE_CONTROL_NAME`: order, send, submit, cancel, clear, reset and the rest), plus confirm, reserve and book. Single words match as whole words, ignoring case, after the name is normalized to NFC and zero-width characters are dropped. It leans to caution: a sign-in button named "Submit" loses replays by default too, and the flow file can set `"restore": "replay"`.
 - **Recorded, not silent.** The engines that change the page are then listed in the step's `enginesNotRun` and in `incompletePages` (`incomplete`, ADR 0026), the step's record says why in a new optional `replaysSkipped` field of `ScanResult.flows[].scans[]`, and the run logs a warning naming the step (with its target, never a typed value).
 - **An explicit `"restore": "replay"`** in the flow file keeps the replays at every step, for journeys whose commit-like steps are safe to repeat (a test shop that accepts any number of orders). `"restore": "none"` is unchanged.
 - **Engines on flow pages.** The rule the state explorer follows also applies to every engine that runs on a flow page or a replay of one: controls with commit-like names are not pressed (engine-visual's reflow toggles and carousel buttons), and an exit key the page advises is not pressed on such a control or in a text field when it ends in Enter or Space (engine-keyboard's trap check). The work skipped is reported as `incomplete` for its rule.
@@ -170,9 +174,11 @@ Section 4 says `restore` defaults to `"replay"`: at each `scan` step the runner 
 ### Consequences
 
 - A flow like `fixtures/flows/shop-checkout.flow.json`, which presses "Check out" before its last `scan` step, gets no replays at that step by default: the keyboard, visual and accessibility-tree engines don't run there unless the flow sets `"restore": "replay"`.
-- Signing in isn't a commitment, so sign-in steps are still replayed: up to 3 times per `scan` step and viewport. For an account that locks after repeated sign-ins, the docs say to start from `auth.storageState` (ADR 0036, section 3) or set `"restore": "none"`.
+- Signing in isn't a commitment, so a sign-in button named "Sign in" or "Log in" is still replayed: up to 3 times per `scan` step and viewport. For an account that locks after repeated sign-ins, the docs say to start from `auth.storageState` (ADR 0036, section 3) or set `"restore": "none"`.
 - The word list is shared, so a change to it (a new phrase, a language) changes the state explorer, the engines and the replay default together.
-- Public API, additive: `commitLikeStepBefore`, `COMMIT_PHRASES`, `isCommitLikeName` and `nameWords` from `@clear-a11y/core` (engine-states re-exports the last three), and `replaysSkipped` in the flow scan record.
+- Flows that submit a form with Enter in a field, press keys without a target or click `css` targets lose replays after those steps by default. That is deliberate: the check can't see what they do.
+- Each `scan` step's replays have their own time, `timeoutMs` per replay, counted from when the engines on the live page finish.
+- Public API, additive: `flowStepRisk`, `riskyStepBefore`, `FlowControlSeen`, `COMMIT_PHRASES`, `isCommitLikeName` and `nameWords` from `@clear-a11y/core` (engine-states re-exports the last three); `FlowElement.describe` and `ReplayFlowOptions.onControl` in `@clear-a11y/crawler`; and `replaysSkipped` in the flow scan record.
 
 ### Alternatives considered
 

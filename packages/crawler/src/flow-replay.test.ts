@@ -1,4 +1,10 @@
-import { parseFlow, type Flow, type FlowFieldInfo, type FlowTarget } from '@clear-a11y/core';
+import {
+  parseFlow,
+  type Flow,
+  type FlowControlSeen,
+  type FlowFieldInfo,
+  type FlowTarget,
+} from '@clear-a11y/core';
 import {
   exactTextPattern,
   flowAllowedOrigins,
@@ -36,6 +42,8 @@ function fakeDriver(
     fields?: Record<string, FlowFieldInfo>;
     fillError?: Error;
     missing?: string[];
+    seen?: Record<string, FlowControlSeen>;
+    unreadable?: string[];
   } = {},
 ) {
   let url = 'about:blank';
@@ -62,6 +70,10 @@ function fakeDriver(
     },
     async fieldInfo() {
       return options.fields?.[key(target)] ?? { type: 'text', autocomplete: null };
+    },
+    async describe() {
+      if (options.unreadable?.includes(key(target))) throw new Error('detached');
+      return options.seen?.[key(target)] ?? { name: 'Continue', field: false };
     },
   });
   const driver: FlowDriver = {
@@ -326,5 +338,53 @@ describe('runFlowSteps', () => {
       signal: controller.signal,
     });
     expect(result).toMatchObject({ ok: false, step: 0, reason: 'the scan was stopped' });
+  });
+
+  it('reads what each click and targeted press acts on, before it acts', async () => {
+    const order = JSON.stringify({ css: '#go' });
+    const field = JSON.stringify({ label: 'Search' });
+    const { driver } = fakeDriver({
+      seen: {
+        [order]: { name: 'Place order', field: false },
+        [field]: { field: true },
+      },
+    });
+    const seen: Array<[number, FlowControlSeen]> = [];
+    const result = await runFlowSteps(
+      driver,
+      flowOf([
+        { do: 'click', target: { css: '#go' } },
+        { do: 'press', target: { label: 'Search' }, key: 'Enter' },
+        { do: 'press', key: 'Enter' },
+        { do: 'type', target: { label: 'Email' }, value: 'reader@example.test' },
+        { do: 'scan', state: 'after' },
+      ]),
+      {
+        values: new Map([[3, 'reader@example.test']]),
+        allowedOrigins: allowed,
+        onScan: async () => undefined,
+        onControl: (i, c) => seen.push([i, c]),
+      },
+    );
+    expect(result).toEqual({ ok: true });
+    expect(seen).toEqual([
+      [0, { name: 'Place order', field: false }],
+      [1, { field: true }],
+    ]);
+  });
+
+  it('leaves out a control it could not read, and still runs the step', async () => {
+    const go = JSON.stringify({ css: '#go' });
+    const { driver, log } = fakeDriver({ unreadable: [go] });
+    const seen: number[] = [];
+    const result = await runFlowSteps(driver, flowOf([{ do: 'click', target: { css: '#go' } }]), {
+      values: new Map(),
+      allowedOrigins: allowed,
+      onScan: async () => undefined,
+      onControl: (i) => seen.push(i),
+    });
+    expect(result).toEqual({ ok: true });
+    expect(seen).toEqual([]);
+    expect(log).toContain(`click ${go}`);
   });
 });

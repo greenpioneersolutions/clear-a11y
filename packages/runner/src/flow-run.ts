@@ -7,6 +7,7 @@ import {
   formatFlowIssues,
   type ClearA11yConfig,
   type Flow,
+  type FlowControlSeen,
   type FlowRun,
   type FlowScanRecord,
   type IncompletePage,
@@ -162,6 +163,10 @@ export async function runFlows(
       if (!opened) continue;
       let lastUrl = flow.start;
       const values = prepared.values;
+      // What each click and targeted press acted on in this live run, by step number from 0: the
+      // names that decide whether a step may be replayed (Amendment 1, Proposed). Page data, only
+      // compared, never logged or reported.
+      const seen = new Map<number, FlowControlSeen>();
       try {
         // `deadline` moves later after a scan step whose replays took time: replay work has its
         // own budget per step (`stepReplayBudgetMs`), so it never eats the later steps' time.
@@ -171,6 +176,9 @@ export async function runFlows(
           allowedOrigins: options.allowedOrigins,
           ...(options.signal ? { signal: options.signal } : {}),
           deadline: Date.now() + flowBudgetMs(flow, config.timeoutMs),
+          onControl: (index, control) => {
+            seen.set(index, control);
+          },
           onStep: (step, index) => {
             steps.push({ step: index + 1, description: describeFlowStep(step) });
             options.log.debug(`flow "${flow.id}" step ${index + 1}: ${describeFlowStep(step)}`);
@@ -181,8 +189,9 @@ export async function runFlows(
             const scanStart = Date.now();
             // Fresh copies of this step for the engines that change the page: the flow replayed
             // from its start in a new browser context, a few times at most (ADR 0035, section 4),
-            // and none when an earlier step pressed a commit-like control (Amendment 1, Proposed).
-            const plan = stepReplays(flow, index, FLOW_LIMITS.maxReplaysPerScan);
+            // and none when an earlier step pressed a commit-like control or one the check can't
+            // judge (Amendment 1, Proposed).
+            const plan = stepReplays(flow, index, FLOW_LIMITS.maxReplaysPerScan, seen);
             if (plan.skipped && plan.replays === 0 && flow.restore === undefined) {
               options.log.warn(
                 `flow "${flow.id}" step ${index + 1}: no replays of this step: ${plan.skipped}`,
@@ -197,7 +206,8 @@ export async function runFlows(
               values,
               allowedOrigins: options.allowedOrigins,
               limit: plan.replays,
-              deadline: scanStart + stepReplayBudgetMs(plan.replays, config.timeoutMs),
+              // The clock starts once the live engines are done (`StepRestore.start`).
+              budgetMs: stepReplayBudgetMs(plan.replays, config.timeoutMs),
               ...(options.signal ? { signal: options.signal } : {}),
               log: options.log,
             });

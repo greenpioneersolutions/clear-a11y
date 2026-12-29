@@ -1,5 +1,5 @@
 import type { BrowserSession, Logger, OpenedPage, Page } from '@clear-a11y/browser';
-import { FLOW_LIMITS, parseFlow, type Flow } from '@clear-a11y/core';
+import { FLOW_LIMITS, parseFlow, type Flow, type FlowControlSeen } from '@clear-a11y/core';
 import type { ReplayFlowOptions, ReplayFlowResult } from '@clear-a11y/crawler';
 import {
   createStepRestorer,
@@ -137,11 +137,100 @@ describe('replay budget', () => {
       ).replays;
     expect(at({ role: 'link', name: 'Check out' })).toBe(0);
     expect(at({ text: 'Pay now' })).toBe(0);
-    expect(at({ label: 'Delete my account' }, 'press')).toBe(0);
-    // Not commit-like, or no name to judge.
+    expect(at({ role: 'button', name: 'Delete my account' }, 'press')).toBe(0);
+    // Whole words engine-at's probes treat as unsafe, plus confirm, reserve and book.
+    for (const name of [
+      'Place your order',
+      'Submit payment',
+      'Submit',
+      'Send',
+      'Confirm booking',
+      'Reserve',
+      'Book a table',
+      'Clear basket',
+      'Cancel',
+    ]) {
+      expect(at({ role: 'button', name }), name).toBe(0);
+    }
+    // Not commit-like.
     expect(at({ role: 'button', name: 'Sign in' })).toBe(3);
     expect(at({ role: 'link', name: 'Payment details' })).toBe(3);
-    expect(at({ css: '#place-order' })).toBe(3);
+    expect(at({ role: 'button', name: 'Continue' }, 'press')).toBe(3);
+  });
+
+  it('fails closed for steps whose effect it cannot see', () => {
+    const after = (step: Record<string, unknown>, seen?: Map<number, FlowControlSeen>) =>
+      stepReplays(flowOf({ steps: [step, { do: 'scan', state: 'after' }] }), 1, 3, seen);
+    // A css target with no name read in the live run.
+    const css = after({ do: 'click', target: { css: '#go' } });
+    expect(css.replays).toBe(0);
+    expect(css.skipped).toContain('name could not be read');
+    // A key press with no target goes to whatever has focus.
+    const loose = after({ do: 'press', key: 'Enter' });
+    expect(loose.replays).toBe(0);
+    expect(loose.skipped).toContain('without a target');
+    expect(after({ do: 'press', key: 'Tab' }).replays).toBe(0);
+    // Enter or Space in a form field submits the form.
+    for (const target of [{ label: 'Search' }, { role: 'combobox', name: 'Country' }]) {
+      const field = after({ do: 'press', key: 'Enter', target });
+      expect(field.replays).toBe(0);
+      expect(field.skipped).toContain('form field');
+    }
+    expect(
+      after(
+        { do: 'press', key: 'Space', target: { css: '#q' } },
+        new Map([[0, { name: 'Search', field: true }]]),
+      ).replays,
+    ).toBe(0);
+    // Keys that activate nothing are harmless on a target.
+    expect(after({ do: 'press', key: 'Escape', target: { label: 'Search' } }).replays).toBe(3);
+    // Any of them is replayed when the file asks for it.
+    expect(
+      stepReplays(
+        flowOf({
+          steps: [
+            { do: 'press', key: 'Enter' },
+            { do: 'scan', state: 'after' },
+          ],
+          restore: 'replay',
+        }),
+        1,
+        3,
+      ).replays,
+    ).toBe(3);
+  });
+
+  it('judges a step by the name the live run read from the control it pressed', () => {
+    const after = (seen: FlowControlSeen) =>
+      stepReplays(
+        flowOf({
+          steps: [
+            { do: 'click', target: { css: '#go' } },
+            { do: 'scan', state: 'after' },
+          ],
+        }),
+        1,
+        3,
+        new Map([[0, seen]]),
+      );
+    expect(after({ name: 'Place order', field: false }).replays).toBe(0);
+    expect(after({ name: 'Pl\u200bace ord\u00ader', field: false }).replays).toBe(0);
+    expect(after({ name: 'Show more', field: false }).replays).toBe(3);
+    expect(after({ field: false }).replays).toBe(0);
+    // A harmless file name doesn't hide a commit-like name read from the page.
+    expect(
+      stepReplays(
+        flowOf({
+          steps: [
+            { do: 'click', target: { text: 'Next' } },
+            { do: 'scan', state: 'after' },
+          ],
+        }),
+        1,
+        3,
+        new Map([[0, { name: 'Next | Confirm and pay', field: false }]]),
+      ).replays,
+    ).toBe(0);
   });
 
   it("gives each step's replays their own budget, outside the flow's deadline", () => {
@@ -283,7 +372,7 @@ describe('createStepRestorer', () => {
   it('starts no replay once the flow is out of time or the scan was stopped', async () => {
     const { session, opened } = fakeSession('https://shop.test/basket');
     const replay = async (): Promise<ReplayFlowResult> => ({ ok: true });
-    const late = restorerFor({ session, deadline: 1_000, now: () => 2_000 }, replay);
+    const late = restorerFor({ session, budgetMs: 0, now: () => 2_000 }, replay);
     expect(await late.restore()).toBeUndefined();
     expect(late.failures).toEqual(['the flow ran out of time (timeoutMs)']);
     const controller = new AbortController();
@@ -293,13 +382,38 @@ describe('createStepRestorer', () => {
     expect(opened).toEqual([]);
   });
 
+  it('starts the replay clock when the live engines are done, not when the step began', async () => {
+    const { session } = fakeSession('https://shop.test/basket');
+    let clock = 0;
+    const deadlines: Array<number | undefined> = [];
+    const restorer = restorerFor(
+      { session, budgetMs: 30_000, now: () => clock },
+      async (_p, _f, o) => {
+        deadlines.push(o.deadline);
+        return { ok: true };
+      },
+    );
+    // The live engines took 25 s: the replays still get their whole 30 s from here.
+    clock = 25_000;
+    restorer.start();
+    clock = 50_000;
+    expect(await restorer.restore()).toBeDefined();
+    clock = 54_000;
+    expect(await restorer.restore()).toBeDefined();
+    expect(deadlines).toEqual([55_000, 55_000]);
+    clock = 55_000;
+    expect(await restorer.restore()).toBeUndefined();
+    expect(restorer.failures).toContain('the flow ran out of time (timeoutMs)');
+    await restorer.close();
+  });
+
   it('passes the flow guards to every replay', async () => {
     const { session } = fakeSession('https://shop.test/basket');
     const values = new Map([[1, 'typed']]);
     const controller = new AbortController();
     let seen: ReplayFlowOptions | undefined;
     const restorer = restorerFor(
-      { session, values, deadline: 50_000, signal: controller.signal, now: () => 0 },
+      { session, values, budgetMs: 50_000, signal: controller.signal, now: () => 0 },
       async (_page, _flow, options) => {
         seen = options;
         return { ok: true };
