@@ -27,11 +27,13 @@ People who magnify the screen: the popup can cover exactly the text they are try
 5. **Escape.** With pointer and focus unchanged, it presses Escape. If the content is still visible, that's a `violation`.
 6. **Covered content on screen.** For content that stayed, it hides the content for a moment and captures the area it covers. If text or a control is drawn there, the cover is confirmed. If the capture shows nothing there, the finding is `likely` instead of `violation`.
 
+**Web components.** Trigger discovery also looks inside open shadow roots: the rules in each root's own `<style>` elements and adopted style sheets (`:host(:hover) .tip`, `:host(:focus-within) .tip`, and `:hover` or `:focus` rules on elements inside the root), a hidden `role="tooltip"` in the root (its host, when the tooltip is the root's top element), and `aria-describedby` resolved inside the same root, as the browser does. Opening, Escape, the pointer path and the clock work the same when the trigger or the content is inside a shadow root. Such findings name the element as `host >>> path` (for example `#plan-help >>> #plan-trigger`), the same form `visual/target-size` uses. Closed shadow roots can't be read by page scripts, so they aren't searched; when an element with its own hover or focus listener sits in one, the page view is reported incomplete for the three hover rules (ADR 0026), so a finding there is never taken as fixed.
+
 While a trigger is tested, the page's timers run on a controlled clock (see [`visual/hover-content-not-persistent`](hover-content-not-persistent.md)), main-frame navigations are held back and `window.open` does nothing, so a focus handler can't take the page away.
 
 With screenshots on, the finding has a crop of the trigger with its content shown (`evidence.screenshot`) and a crop of the covered area without the content (`evidence.data.beforeScreenshot`).
 
-**Limits.** Triggers inside shadow roots and triggers styled from cross-origin stylesheets (which can't be read) may be missed unless a listener or ARIA attribute gives them away. Browser-native `title` tooltips are exempt (the browser controls them) and not tested.
+**Limits.** Triggers inside closed shadow roots, and triggers styled from cross-origin stylesheets (which can't be read), may be missed unless a listener or ARIA attribute gives them away. Browser-native `title` tooltips are exempt (the browser controls them) and not tested.
 
 ## How to fix
 
@@ -57,4 +59,5 @@ CSS-only `:hover` tooltips can't do this on their own; add the small script, or 
 - Barrier: [`fixtures/site/visual/hover-content-many-icons.html`](../../../fixtures/site/visual/hover-content-many-icons.html) (one failing help icon after eight working ones) and its [correct pattern](../../../fixtures/site/visual/hover-content-many-icons-ok.html)
 - Barrier: [`fixtures/site/visual/hover-content-escape-focus.html`](../../../fixtures/site/visual/hover-content-escape-focus.html) (Escape works after hover, not after focus) and its [correct pattern](../../../fixtures/site/visual/hover-content-escape-focus-ok.html)
 - Barrier: [`fixtures/site/visual/hover-content-flyout-nav.html`](../../../fixtures/site/visual/hover-content-flyout-nav.html) (CSS fly-out menu) and its [correct pattern](../../../fixtures/site/visual/hover-content-flyout-nav-ok.html)
+- Barrier: [`fixtures/site/visual/hover-content-shadow-tooltip.html`](../../../fixtures/site/visual/hover-content-shadow-tooltip.html) (a web component's `:host(:hover)` tooltip over the next paragraph) and its [correct pattern](../../../fixtures/site/visual/hover-content-shadow-tooltip-ok.html)
 - Correct pattern: [`fixtures/site/visual/hover-content-exempt-ok.html`](../../../fixtures/site/visual/hover-content-exempt-ok.html) (a `title` tooltip, and content that pushes the page down)

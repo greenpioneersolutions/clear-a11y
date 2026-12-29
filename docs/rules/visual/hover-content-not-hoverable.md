@@ -20,7 +20,7 @@ People who use screen magnifiers: the popup is often outside the magnified area,
 
 ## How it's measured
 
-Uses the triggers and the open step from [`visual/hover-content-not-dismissible`](hover-content-not-dismissible.md), in hover mode only (focus has no pointer to move). Content that already hid itself isn't tested (see [`visual/hover-content-not-persistent`](hover-content-not-persistent.md)).
+Uses the triggers and the open step from [`visual/hover-content-not-dismissible`](hover-content-not-dismissible.md), in hover mode only (focus has no pointer to move). Content that already hid itself isn't tested (see [`visual/hover-content-not-persistent`](hover-content-not-persistent.md)). Trigger discovery includes open shadow roots (web components); closed shadow roots can't be read and aren't searched (details on that page).
 
 After reopening the content, the engine measures the trigger's box and the content's box:
 
@@ -58,4 +58,5 @@ Or close after a short delay that is cancelled when the pointer enters the popup
 - Barrier: [`fixtures/site/visual/hover-content-not-hoverable.html`](../../../fixtures/site/visual/hover-content-not-hoverable.html)
 - Correct pattern: [`fixtures/site/visual/hover-content-not-hoverable-ok.html`](../../../fixtures/site/visual/hover-content-not-hoverable-ok.html)
 - Barrier (`violation`): [`fixtures/site/visual/hover-content-bootstrap-tooltip.html`](../../../fixtures/site/visual/hover-content-bootstrap-tooltip.html) (a Bootstrap-style tooltip with no gap, removed on the button's `mouseleave`) and its [correct pattern](../../../fixtures/site/visual/hover-content-bootstrap-tooltip-ok.html)
+- Barrier: [`fixtures/site/visual/hover-content-shadow-tooltip.html`](../../../fixtures/site/visual/hover-content-shadow-tooltip.html) (a script tooltip inside a web component, 8px below its button) and its [correct pattern](../../../fixtures/site/visual/hover-content-shadow-tooltip-ok.html)
 - Barrier: [`fixtures/site/visual/hover-content-popover.html`](../../../fixtures/site/visual/hover-content-popover.html) (a Popper-style popover 8px away) and its [correct pattern](../../../fixtures/site/visual/hover-content-popover-ok.html), which waits for the pointer

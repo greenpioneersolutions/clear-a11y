@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: help tooltips inside web components</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .field { margin: 24px 0 4px; }
+      .field + p { margin-top: 4px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Plan settings</h1>
+      <!-- Correct pattern for visual/hover-content-shadow-tooltip.html: the same design-system
+           tooltip, revealed by `:host(:hover)` and `:host(:focus-within)` rules in its open shadow
+           root. Escape closes it while the pointer or focus stays (a "dismissed" class on the host
+           until the pointer or focus leaves), it sits right under its button so the pointer can
+           move onto it, and it has no timer. -->
+      <div class="field">
+        <plan-help id="plan-help">
+          <template shadowrootmode="open">
+            <style>
+              :host { display: inline-flex; position: relative; vertical-align: top; }
+              button {
+                min-height: 32px; padding: 0 8px; font: inherit; color: #1a1a1a;
+                background: #ffffff; border: 1px solid #1a1a1a; border-radius: 4px; cursor: pointer;
+              }
+              button:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+              .tip {
+                display: none; position: absolute; top: 100%; left: 0; z-index: 1;
+                width: 280px; max-width: calc(100vw - 48px); box-sizing: border-box;
+                padding: 8px; color: #ffffff; background: #1a1a1a;
+              }
+            </style>
+            <button id="plan-trigger" type="button" aria-describedby="plan-tip">About storage plans</button>
+            <span id="plan-tip" class="tip" role="tooltip">Your plan sets how much space your team shares. Files in the bin still count until the bin is emptied.</span>
+          </template>
+        </plan-help>
+      </div>
+      <p>Changing your plan takes effect at once. Space you no longer pay for stays readable, but you can't add files to it until you free some up.</p>
+
+      <!-- Correct pattern: a script tooltip inside another web component. The hover area is a
+           wrapper around the button and the tooltip, the tooltip touches the button, and Escape
+           closes it. -->
+      <div class="field">
+        <fee-info id="fee-info">
+          <template shadowrootmode="open">
+            <style>
+              :host { display: inline-flex; }
+              .wrap { display: inline-flex; position: relative; }
+              button {
+                min-height: 32px; padding: 0 8px; font: inherit; color: #1a1a1a;
+                background: #ffffff; border: 1px solid #1a1a1a; border-radius: 4px; cursor: pointer;
+              }
+              button:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+              .tip {
+                position: absolute; top: 100%; left: 0; z-index: 1;
+                width: 280px; max-width: calc(100vw - 48px); box-sizing: border-box;
+                padding: 8px; color: #ffffff; background: #1a1a1a;
+              }
+              .tip[hidden] { display: none; }
+            </style>
+            <span class="wrap">
+              <button id="fee-trigger" type="button" aria-describedby="fee-tip">About fees</button>
+              <span id="fee-tip" class="tip" role="tooltip" hidden>Fees are taken on the first day of each billing period, in the currency of your billing address.</span>
+            </span>
+          </template>
+        </fee-info>
+      </div>
+      <p>Invoices are sent to the billing contact. You can download earlier invoices from the billing page at any time.</p>
+    </main>
+    <script>
+      const plan = document.getElementById('plan-help');
+      if (plan.shadowRoot) {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(
+          ':host(:hover:not(.dismissed)) .tip, :host(:focus-within:not(.dismissed)) .tip { display: block; }',
+        );
+        plan.shadowRoot.adoptedStyleSheets = [sheet];
+        const restore = () => { plan.classList.remove('dismissed'); };
+        plan.addEventListener('mouseleave', restore);
+        plan.addEventListener('focusout', restore);
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && (plan.matches(':hover') || plan.matches(':focus-within')))
+            plan.classList.add('dismissed');
+        });
+      }
+      const feeRoot = document.getElementById('fee-info').shadowRoot;
+      if (feeRoot) {
+        const wrap = feeRoot.querySelector('.wrap');
+        const tip = feeRoot.getElementById('fee-tip');
+        const show = () => { tip.hidden = false; };
+        const hide = () => { tip.hidden = true; };
+        wrap.addEventListener('mouseenter', show);
+        wrap.addEventListener('mouseleave', hide);
+        wrap.addEventListener('focusin', show);
+        wrap.addEventListener('focusout', hide);
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hide(); });
+      }
+    </script>
+  </body>
+</html>

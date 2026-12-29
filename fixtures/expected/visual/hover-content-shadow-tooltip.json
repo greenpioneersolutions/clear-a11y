@@ -1,0 +1,23 @@
+{
+  "page": "visual/hover-content-shadow-tooltip.html",
+  "title": "Plan settings: help tooltips inside web components",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/hover-content-shadow-tooltip#plan",
+      "wcag": ["1.4.13"],
+      "selector": "#plan-help >>> #plan-trigger | #plan-help | #plan-help >>> #plan-tip",
+      "layer": "visual",
+      "description": "The storage plan tooltip inside the plan-help web component appears on hover and focus through :host(:hover) and :host(:focus-within) rules in its shadow root, covers the paragraph below, and Escape does not close it.",
+      "ruleId": "visual/hover-content-not-dismissible"
+    },
+    {
+      "id": "visual/hover-content-shadow-tooltip#fee",
+      "wcag": ["1.4.13"],
+      "selector": "#fee-info >>> #fee-trigger | #fee-info | #fee-info >>> #fee-tip",
+      "layer": "visual",
+      "description": "The fees tooltip inside the fee-info web component opens 8px below its button and closes as soon as the pointer leaves the button, so it disappears before the pointer reaches it.",
+      "ruleId": "visual/hover-content-not-hoverable"
+    }
+  ]
+}
