@@ -3,6 +3,18 @@ export { toText, retestText } from './text.js';
 export { diffToText, type DiffTextOptions } from './diff-text.js';
 export { toMarkdownSummary, type MarkdownSummaryOptions } from './markdown/summary.js';
 export { escapeMarkdown, markdownCode, markdownLink } from './markdown/escape.js';
+export { flowsMarkdown, type FlowsMarkdownOptions } from './markdown/flows.js';
+export {
+  engineNotRunReason,
+  flowCounts,
+  flowSarifProperties,
+  flowView,
+  flowViews,
+  type FlowEngineGap,
+  type FlowScanCoverage,
+  type FlowScanView,
+  type FlowView,
+} from './flows.js';
 export {
   writeReports,
   parseFormats,
