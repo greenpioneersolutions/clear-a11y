@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import {
   createPageContext,
+  documentResponseOf,
   fileArtifactSink,
   gotoAndSettle,
   launchBrowser,
@@ -18,7 +19,6 @@ import {
 } from '@clear-a11y/browser';
 import {
   checkedRecords,
-  familyOfEngine,
   IncompletePageReasonSchema,
   resolveConfig,
   resolveWithPasses,
@@ -45,6 +45,7 @@ import {
   readPageLinks,
 } from '@clear-a11y/crawler';
 import { runFlows, setupFlows } from './flow-run.js';
+import { mayRestore, planFlowStep, sendsPageContent, type StepRestore } from './flow-restore.js';
 import { redactingLogger, redactScanResult } from './flows.js';
 import {
   dropStateDuplicates,
@@ -192,7 +193,11 @@ export interface PageScanResult {
 
 /** What `scanFlowStep` adds to a page scan: what didn't run and what exploring leaves alone. */
 export interface FlowStepScanResult extends PageScanResult {
-  /** Engines that need a fresh load of the page and so didn't run (listed in `incompletePages`). */
+  /**
+   * Engines that didn't run at the step, or whose findings there were dropped (listed in
+   * `incompletePages`): those that send page content to a model, state discovery, engines that
+   * change the page without `runsOnFlowSteps`, and those left without a replay of the step.
+   */
   enginesNotRun: string[];
   /** Controls the state explorer never activates on this page (commit-like or destructive names). */
   skippedControls: SkippedControl[];
@@ -204,29 +209,25 @@ export interface Scanner {
   engines: Engine[];
   scanUrl(url: string): Promise<PageScanResult>;
   /**
-   * Scans a page a recorded flow reached, in place, as the page state `state` (`<flow id>/<label>`,
-   * ADR 0035). Only engines that read the page run, on the live page, so the flow can go on from
-   * it. Engines that need a fresh load of the page (every engine that changes it, state discovery
-   * and the steps that join engines) can't get one from a flow step's URL yet: each is recorded in
-   * `incompletePages` (`incomplete`) and listed in `enginesNotRun`, so the report shows the gap
-   * instead of counting it as checked. `artifacts` overrides the screenshot sink (flows that typed
-   * a value store none).
+   * Scans a page a recorded flow reached as the page state `state` (`<flow id>/<label>`, ADR 0035).
+   * Engines that only read the page run on the live page, so the flow can go on from it. Engines
+   * that change the page and declare `runsOnFlowSteps` each run on a fresh replay of the step from
+   * `restorer` (ADR 0035, section 4), with `ctx.restore` for any further clean copy, within the
+   * step's replay limit (`planFlowStep`). The rest (engines that send page content to a model, other
+   * engines that change the page, those left without a replay, state discovery and the steps that
+   * join engines) are recorded in `incompletePages` (`incomplete`) and listed in `enginesNotRun`,
+   * so the report shows the gap instead of counting it as checked. Without `restorer` no engine
+   * that changes the page runs (`"restore": "none"`). `artifacts` overrides the screenshot sink
+   * (flows that typed a value store none).
    */
   scanFlowStep(
     page: Page,
-    input: { state: string; viewport: Viewport; artifacts?: ArtifactSink },
+    input: { state: string; viewport: Viewport; artifacts?: ArtifactSink; restorer?: StepRestore },
   ): Promise<FlowStepScanResult>;
   close(): Promise<void>;
 }
 
-/**
- * True for engines that send page content (DOM text, screenshots) to a model: the opt-in `ai` and
- * `persona` families. They don't run on flow steps yet (ADR 0036, section 4).
- */
-export function sendsPageContent(engine: string): boolean {
-  const family = familyOfEngine(engine);
-  return family === 'ai' || family === 'persona';
-}
+export { sendsPageContent };
 
 const DEFAULT_STATE: DiscoveredState = { id: 'default', meta: { kind: 'default' } };
 
@@ -450,9 +451,9 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
 
   async function scanFlowStep(
     page: Page,
-    input: { state: string; viewport: Viewport; artifacts?: ArtifactSink },
+    input: { state: string; viewport: Viewport; artifacts?: ArtifactSink; restorer?: StepRestore },
   ): Promise<FlowStepScanResult> {
-    const { state, viewport } = input;
+    const { state, viewport, restorer } = input;
     const url = page.url();
     const out: PageScanResult = { findings: [], pages: [], errors: [], passes: [] };
     out.pages.push({
@@ -462,44 +463,96 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       title: await page.title().catch(() => ''),
     });
     let observations: Observation[] = [];
-    const ctxFor = (
-      recordPass?: PageContext['recordPass'],
-      reportIncomplete?: PageContext['reportIncomplete'],
-    ) =>
-      createPageContext({
-        page,
-        url,
-        viewport,
-        config,
-        state,
-        stateMeta: { kind: 'flow' },
-        artifacts: input.artifacts ?? artifacts,
-        log,
-        flowStep: true,
-        ...(recordPass ? { recordPass } : {}),
-        ...(reportIncomplete ? { reportIncomplete } : {}),
-        recordObservation: (o) => {
-          if (observations.length < MAX_OBSERVATIONS) observations.push(o);
-        },
-        observations: () => observations,
-      });
+    const ctxFor =
+      (p: Page, restore?: PageContext['restore']) =>
+      (
+        recordPass?: PageContext['recordPass'],
+        reportIncomplete?: PageContext['reportIncomplete'],
+      ) =>
+        createPageContext({
+          page: p,
+          url,
+          viewport,
+          config,
+          state,
+          stateMeta: { kind: 'flow' },
+          artifacts: input.artifacts ?? artifacts,
+          log,
+          flowStep: true,
+          ...(restore ? { restore } : {}),
+          ...(recordPass ? { recordPass } : {}),
+          ...(reportIncomplete ? { reportIncomplete } : {}),
+          recordObservation: (o) => {
+            if (observations.length < MAX_OBSERVATIONS) observations.push(o);
+          },
+          observations: () => observations,
+        });
     observations = [];
     // Engines that send page content to a model (AI judges, personas) never see a flow page until
     // their requests are redacted before they are sent (ADR 0036, section 4).
-    const local = readOnly.filter((e) => !sendsPageContent(e.name));
-    for (const engine of local.filter((e) => !e.readsObservations)) {
-      await runEngine(engine, ctxFor, out, { config, log });
+    const plan = planFlowStep(engines, restorer?.left ?? 0);
+    const notRun = plan.notRun.map((e) => e.name);
+    for (const engine of plan.live.filter((e) => !e.readsObservations)) {
+      await runEngine(engine, ctxFor(page), out, { config, log });
     }
-    for (const engine of local.filter((e) => e.readsObservations)) {
-      await runEngine(engine, ctxFor, out, { config, log });
+    // Engines that change the page each get a fresh replay of the step, never the live page the
+    // flow goes on from, and never a reload of its address (ADR 0035, section 4).
+    for (const [i, engine] of plan.replayed.entries()) {
+      const fresh = restorer ? await restorer.restore() : undefined;
+      if (!restorer || !fresh) {
+        notRun.push(engine.name);
+        continue;
+      }
+      const used: Page[] = [fresh];
+      // Replays kept for the engines after this one aren't given to its own restore calls.
+      const keptForLater = plan.replayed.length - i - 1;
+      const own: PageScanResult = { findings: [], pages: [], errors: [], passes: [] };
+      await runEngine(
+        engine,
+        (recordPass, reportIncomplete) => {
+          const ctx: PageContext = ctxFor(fresh, async () => {
+            if (!mayRestore(restorer.left, keptForLater)) return undefined;
+            const next = await restorer.restore();
+            if (!next) return undefined;
+            used.push(next);
+            ctx.page = next;
+            const response = documentResponseOf(next);
+            if (response) ctx.documentResponse = response;
+            else delete ctx.documentResponse;
+            return next;
+          })(recordPass, reportIncomplete);
+          return ctx;
+        },
+        own,
+        { config, log },
+      );
+      // A replayed page that left the allowed origins while the engine worked: nothing it read
+      // there is kept.
+      const left = used.map((p) => restorer.pageProblem(p)).find((p) => p !== undefined);
+      if (left) {
+        log.warn(`${engine.name}: findings at flow step ${state} dropped`, { message: left });
+        out.errors.push({
+          url,
+          state,
+          viewport: viewport.name,
+          engine: engine.name,
+          message: `findings dropped: while it worked on a replay of the step, ${left}`,
+        });
+        notRun.push(engine.name);
+        continue;
+      }
+      out.findings.push(...own.findings);
+      out.errors.push(...own.errors);
+      out.passes?.push(...(own.passes ?? []));
+      if (own.incompletePages?.length) (out.incompletePages ??= []).push(...own.incompletePages);
     }
-    // No fresh load of a flow step yet (replaying it is a later part of #119): record the gap.
+    for (const engine of plan.live.filter((e) => e.readsObservations)) {
+      await runEngine(engine, ctxFor(page), out, { config, log });
+    }
+    // State discovery (one fresh page per state, each needing a replay) and the steps that join
+    // engines don't run at flow steps: record the gap.
     const enginesNotRun = [
-      ...new Set([
-        ...readOnly.filter((e) => sendsPageContent(e.name)).map((e) => e.name),
-        ...mutating.map((e) => e.name),
-        ...(discover !== noStates ? [STATES_ENGINE] : []),
-      ]),
+      ...new Set([...notRun, ...(discover !== noStates ? [STATES_ENGINE] : [])]),
     ];
     for (const engine of enginesNotRun) {
       (out.incompletePages ??= []).push({
@@ -513,7 +566,7 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     // What exploring will always leave alone here, read without touching the page.
     const skippedControls =
       discover !== noStates
-        ? await surveyFlowControls(ctxFor()).catch((): SkippedControl[] => [])
+        ? await surveyFlowControls(ctxFor(page)()).catch((): SkippedControl[] => [])
         : [];
     const { findings, resolved } = resolveWithPasses(
       dropStateDuplicates(out.findings),

@@ -75,9 +75,16 @@ export async function recordLoadWindows(
 
 /**
  * Runs the F52 check on `ctx.url` within `budgetMs` and returns the finding to add, if any. A
- * load that fails is reported as `incomplete` for the rule.
+ * load that fails is reported as `incomplete` for the rule. On a recorded flow's step
+ * (`ctx.flowStep`) the page can't be loaded again by its address, and a replay of the flow
+ * (`ctx.restore`) loads every page before the step too, so what the step's own load opened can't
+ * be told apart: the check is skipped and reported as `incomplete` (ADR 0035, section 4).
  */
 export async function checkWindowsOnLoad(ctx: PageContext, budgetMs: number): Promise<Draft[]> {
+  if (ctx.flowStep) {
+    ctx.reportIncomplete?.('incomplete', { ruleId: windowOpenedOnLoadRule.id });
+    return [];
+  }
   const input = await recordLoadWindows(ctx.page, ctx.url, Math.max(1_000, budgetMs));
   if (!input) {
     ctx.reportIncomplete?.('incomplete', { ruleId: windowOpenedOnLoadRule.id });

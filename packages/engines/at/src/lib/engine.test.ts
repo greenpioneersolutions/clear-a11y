@@ -9,6 +9,18 @@ describe('createAtEngine', () => {
     expect(engine.name).toBe(ENGINE_NAME);
     expect(engine.mutatesPage).toBeUndefined();
   });
+
+  it('runs on a recorded flow step, where it only reads the page (ADR 0035)', () => {
+    expect(createAtEngine().runsOnFlowSteps).toBe(true);
+    // A flow step never starts the probes, which load the page's address again.
+    expect(phasesFor({ state: 'shop/checkout', stateMeta: { kind: 'flow' } })).toEqual({
+      tree: true,
+      titles: false,
+      buttons: false,
+      forms: false,
+      replay: false,
+    });
+  });
 });
 
 describe('phasesFor', () => {

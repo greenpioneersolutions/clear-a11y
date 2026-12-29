@@ -1,6 +1,7 @@
 import { nullArtifactSink, type Logger } from '@clear-a11y/browser';
 import {
   describeFlowStep,
+  FLOW_LIMITS,
   flowState,
   parseFlow,
   formatFlowIssues,
@@ -25,6 +26,7 @@ import {
   type FlowFileProblem,
   type PreparedFlow,
 } from './flows.js';
+import { createStepRestorer, replaysPerScan } from './flow-restore.js';
 import type { CollectedScan, Scanner } from './scan.js';
 
 /** Flows read, checked and resolved before the scan starts (ADR 0036: before the first step). */
@@ -149,12 +151,14 @@ export async function runFlows(
         });
       if (!opened) continue;
       let lastUrl = flow.start;
+      const values = prepared.values;
+      const deadline = Date.now() + flowBudgetMs(flow, config.timeoutMs);
       try {
         const result = await replayFlow(opened.page, flow, {
-          values: prepared.values,
+          values,
           allowedOrigins: options.allowedOrigins,
           ...(options.signal ? { signal: options.signal } : {}),
-          deadline: Date.now() + flowBudgetMs(flow, config.timeoutMs),
+          deadline,
           onStep: (step, index) => {
             steps.push({ step: index + 1, description: describeFlowStep(step) });
             options.log.debug(`flow "${flow.id}" step ${index + 1}: ${describeFlowStep(step)}`);
@@ -162,12 +166,40 @@ export async function runFlows(
           onScan: async (step, index) => {
             const state = flowState(flow, step);
             const before = opened.page.url();
-            const r = await scanner.scanFlowStep(opened.page, {
-              state,
+            // Fresh copies of this step for the engines that change the page: the flow replayed
+            // from its start in a new browser context, a few times at most (ADR 0035, section 4).
+            const restorer = createStepRestorer({
+              session,
+              flow,
+              index,
               viewport,
-              // Screenshots of a flow that typed a value could show it: none are stored (ADR 0036).
-              ...(prepared.usesPlaceholders ? { artifacts: nullArtifactSink } : {}),
+              stepUrl: before,
+              values,
+              allowedOrigins: options.allowedOrigins,
+              limit: replaysPerScan(flow, FLOW_LIMITS.maxReplaysPerScan),
+              deadline,
+              ...(options.signal ? { signal: options.signal } : {}),
+              log: options.log,
             });
+            let r: Awaited<ReturnType<Scanner['scanFlowStep']>>;
+            try {
+              r = await scanner.scanFlowStep(opened.page, {
+                state,
+                viewport,
+                // Screenshots of a flow that typed a value could show it: none are stored (ADR 0036).
+                ...(prepared.usesPlaceholders ? { artifacts: nullArtifactSink } : {}),
+                restorer,
+              });
+            } finally {
+              // Every context a replay opened is closed before the flow goes on.
+              await restorer.close();
+            }
+            if (restorer.failures.length) {
+              options.log.warn(
+                `flow "${flow.id}" step ${index + 1}: ${restorer.failures.length} replay(s) of the step failed`,
+                { reasons: restorer.failures },
+              );
+            }
             // A page that navigated while it was scanned (a late redirect) isn't the step the
             // findings would be labelled with: they are dropped and the flow stops here.
             const moved = pageChangedProblem(before, opened.page.url(), options.allowedOrigins);
@@ -219,11 +251,14 @@ function flowError(flow: Flow, viewport: string, message: string) {
 
 /**
  * How long one flow may take at one viewport, in milliseconds: `timeoutMs` (the limit for each
- * page and state) once for its own steps and once per `scan` step, so flow time counts toward the
- * same limit as the pages it scans (ADR 0035, section 5). Pure.
+ * page and state) once for its own steps, and per `scan` step once for the engines on the live page
+ * plus once per replay the step may make for the engines that change the page, so flow time counts
+ * toward the same limit as the pages it scans (ADR 0035, section 5). Pure.
  */
-export function flowBudgetMs(flow: Pick<Flow, 'steps'>, timeoutMs: number): number {
-  return timeoutMs * (1 + flow.steps.filter((s) => s.do === 'scan').length);
+export function flowBudgetMs(flow: Pick<Flow, 'steps' | 'restore'>, timeoutMs: number): number {
+  const scans = flow.steps.filter((s) => s.do === 'scan').length;
+  const replays = replaysPerScan(flow, FLOW_LIMITS.maxReplaysPerScan);
+  return timeoutMs * (1 + scans * (1 + replays));
 }
 
 /**

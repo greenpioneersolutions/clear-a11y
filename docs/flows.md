@@ -1,6 +1,6 @@
 # Recorded flows
 
-> **Runnable, with one gap.** `clear-a11y scan <url> --flow <file>` replays a flow and scans the page at each of its `scan` steps. At a flow step, only the engines that read the page without changing it run for now (axe-core and the voice engine). AI judges and personas don't run at flow steps either, even with a provider set: a flow page can show what the flow typed, and redacting it before a request is sent isn't built yet. The engines that change the page (keyboard, visual, accessibility tree, widgets, state explorer) need a fresh copy of the page, which a flow step can't get from its address; replaying the flow to rebuild it comes in a later part of [#119](https://github.com/greenpioneersolutions/clear-a11y/issues/119). The report lists them as not run at that step, so it never reads as if they checked it. The design is in [ADR 0035](adr/0035-recorded-flow-format.md) (the format) and [ADR 0036](adr/0036-flow-credentials.md) (credentials).
+> **Runnable.** `clear-a11y scan <url> --flow <file>` replays a flow and scans the page at each of its `scan` steps. The engines that only read the page (axe-core, the voice engine) run on the live page. The keyboard, visual and accessibility-tree engines change the page, so they run on a copy of the step rebuilt by replaying the flow from its start, at most 3 replays per step (see [Engines that change the page](#engines-that-change-the-page)). The state explorer, the widgets engine, AI judges and personas don't run at flow steps yet, and the report lists them as not run there, so it never reads as if they checked it. The design is in [ADR 0035](adr/0035-recorded-flow-format.md) (the format) and [ADR 0036](adr/0036-flow-credentials.md) (credentials).
 
 A recorded flow describes a journey through a site, such as "sign in, add a book to the basket, check out", so a scan can reach pages that need a form filled in or a button pressed. A flow is a small JSON file, conventionally named `*.flow.json`. It is data, not code: it lists steps, and Clear A11Y decides how to carry each one out.
 
@@ -35,11 +35,21 @@ clear-a11y scan https://shop.example.test/ --flow flows/checkout.flow.json
 - `--flow` can be repeated, and adds to `flows.files` in the config. Only the flows you name run.
 - The URLs you list are scanned first, as always. Then each flow runs from its `start`, in a fresh browser context, once per viewport (or per viewport in its own `viewports` list). Flows don't start a crawl.
 - The flow may only visit the origins of the URLs you list and the origins in `flows.allowOrigins`. If a step lands anywhere else, the flow stops there and nothing on that page is scanned or typed into. The origin is checked after every step, again just before each `type` step fills a field, and on both sides of a `scan` step: if the page moves to another address while it is being scanned (a delayed redirect, for example), that step's findings are dropped and the flow stops. After a click or a key press the flow waits briefly (up to 750 ms) for a navigation that started, then for the page to load.
-- Flow time counts against the run's time limit: each flow, at each viewport, gets `timeoutMs` once for its steps plus once per `scan` step. When that runs out the flow stops between steps with the reason "the flow ran out of time (timeoutMs)", and each step's own timeout is cut to what is left.
+- Flow time counts against the run's time limit: each flow, at each viewport, gets `timeoutMs` once for its steps plus, per `scan` step, once for the live page and once per replay of the step it may make. When that runs out the flow stops between steps with the reason "the flow ran out of time (timeoutMs)", and each step's own timeout is cut to what is left.
 - Findings at a `scan` step get the page state `<flow id>/<state>`, for example `checkout/basket`, so their ids stay the same from run to run while the flow keeps its id and labels.
 - Every placeholder is resolved before the first step. If one is missing, that flow doesn't start: the report has a scan error naming the placeholder, and the flow's scan steps are listed as not scanned, so a fork's CI run without secrets shows a gap instead of a pass.
 
 Run flows against a test or staging account, never a real customer's: a flow acts as whatever account it signs in as.
+
+### Engines that change the page
+
+Loading the address of step 7 of a checkout usually doesn't bring back step 7. So engines that change the page (they press keys, move the pointer, resize the window) never run on the live page the flow goes on from, and never reload a step's address. Instead, each one gets its own copy of the step: the flow is replayed from its `start` up to that `scan` step in a fresh browser context.
+
+- **At most 3 replays per `scan` step**, because each replay repeats the journey and whatever it does (signing in, adding to a basket). The keyboard, visual and accessibility-tree engines get one each, in that order. An engine that needs another clean copy of the page for one of its checks gets one only from replays the other engines don't need; otherwise it skips that check and the report marks the engine as not finished on that page (`incompletePages`).
+- **`"restore": "none"`** in the flow file turns replays off, for journeys whose steps must not be repeated (a real payment, an email sent). Then the engines that change the page don't run at its steps, and the report lists them in the step's `enginesNotRun` and in `incompletePages`.
+- **Each replay keeps the flow's guards.** It may only visit the allowed origins (checked before it starts, after each step and when it ends), it must end at the same address the flow reached (a replay that ends anywhere else isn't used), it types values only where the flow itself would, it shares the flow's time budget, and it stores no screenshots when the flow typed a value. A replay that fails is closed and still counts toward the 3. Every browser context a replay opened is closed when the step's scan ends.
+- **Some checks stay on the page's own load.** Checks that need a fresh load per control (the keyboard engine's pointer and overlay probes, the accessibility-tree engine's button and form probes, the widgets engine's keyboard contracts, the motion check) only run on a listed URL's default state, as before. The keyboard engine's check for a window opened while the page loads (F52) is reported as not finished at a flow step: a replay loads every page of the flow before the step, so the step's own load can't be watched alone.
+- **What doesn't run.** The state explorer (it would need a replay per state it opens), the widgets engine, the runner's checks that join two engines, AI judges and personas (which would send the page to a model before redaction of requests exists) don't run at flow steps. The report lists each in the step's `enginesNotRun`.
 
 ### What the report shows
 
@@ -56,20 +66,14 @@ The JSON report has a `flows` list. For each flow and viewport it holds the step
       "state": "checkout/review",
       "status": "scanned",
       "url": "https://shop.example.test/checkout",
-      "enginesNotRun": [
-        "engine-keyboard",
-        "engine-visual",
-        "engine-at",
-        "engine-widgets",
-        "engine-states"
-      ],
+      "enginesNotRun": ["engine-widgets", "engine-states"],
       "skippedControls": [{ "selector": "#place-order", "name": "Place order" }]
     }
   ]
 }
 ```
 
-- `enginesNotRun`: engines that didn't run at this step: those that need a fresh load of the page, and AI judges and personas (which would send the page to a model). Each is also in `incompletePages`, so a diff or a retest doesn't count their earlier findings as fixed.
+- `enginesNotRun`: engines that didn't run at this step: engines that change the page and can't run on a replay of the step yet (the state explorer, the widgets engine), engines left without a replay (`"restore": "none"`, all 3 used, or a replay that failed or ended somewhere else), and AI judges and personas (which would send the page to a model). Each is also in `incompletePages`, so a diff or a retest doesn't count their earlier findings as fixed.
 - `skippedControls`: controls the state explorer will never press on this page, because their accessible name looks like a commitment or a destructive action. The words are matched as whole words, ignoring case: pay, buy, purchase, checkout, check out, place order, order now, confirm order, complete order, submit order, confirm purchase, complete purchase, confirm payment, make payment, send payment, send money, transfer, donate, subscribe, unsubscribe, book now, delete, remove, erase, destroy, deactivate, close account, cancel subscription, cancel membership, cancel order, cancel account, log out and sign out. A flow's own steps can still press such a control: the person who wrote the flow chose that step.
 - A step that fails (a target not found or matching more than one element, a timeout, another origin) stops the flow. Scan steps already done keep their findings, the run records a scan error with the flow id, the step number and the reason, and the remaining scan steps are listed as not scanned. A failed step is never a finding: the tool can't tell a barrier from a flow that is out of date.
 
@@ -179,7 +183,7 @@ console.log(result.flows);
 
 ## Not yet
 
-- Rebuilding a flow step for the engines that change the page (`restore`, ADR 0035 section 4): they skip flow steps for now, as described above.
+- The state explorer, the widgets engine and the runner's checks that join two engines at flow steps (each would need more replays than a step allows).
 - Masking the typed fields in screenshots instead of storing none.
 - AI judges and personas at flow steps: they need the page redacted before a request is sent.
 - The HTML report's view of a flow as a list of steps (the JSON report has it), and flows in the MCP server, the server API and the desktop app.

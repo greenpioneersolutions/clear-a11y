@@ -1,8 +1,8 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Logger } from '@clear-a11y/browser';
-import { placeholderText, ScanResultSchema } from '@clear-a11y/core';
+import type { Engine, Logger } from '@clear-a11y/browser';
+import { createFinding, placeholderText, ScanResultSchema } from '@clear-a11y/core';
 import {
   expectFinding,
   fixtureHarness,
@@ -69,7 +69,8 @@ describe('recorded flows (integration)', () => {
       result.findings.filter((f) => f.page.state === 'shop/checkout'),
       { ruleId: 'static/label', selector: '#gift-message' },
     );
-    // The sign-in and basket steps are correct patterns.
+    // The sign-in and basket steps have nothing for axe-core (the basket's barrier is the keyboard
+    // engine's, tested below).
     expect(
       result.findings.filter(
         (f) => f.page.state === 'shop/sign-in' || f.page.state === 'shop/basket',
@@ -96,6 +97,118 @@ describe('recorded flows (integration)', () => {
     expect(JSON.stringify(result)).not.toContain(PASSWORD);
     expect(log.lines.join('\n')).not.toContain(PASSWORD);
   }, 120_000);
+
+  it('runs the keyboard engine on a replay of each step and finds the basket step’s barrier', async () => {
+    const base = await harness.baseUrl();
+    const log = memoryLog();
+    const result = await scan({
+      targets: [new URL('flow/ok.html', base).href],
+      only: ['static', 'keyboard'],
+      flows: [await shopFlow()],
+      flowEnv: env,
+      log,
+      config: { output: { screenshots: false } },
+    });
+    const run = result.flows?.[0];
+    expect(run).toMatchObject({ id: 'shop', status: 'completed' });
+    // The keyboard engine changes the page: it ran on a fresh replay of each step (ADR 0035,
+    // section 4), never on the live page the flow went on from.
+    for (const s of run?.scans ?? []) {
+      expect(s.status, s.state).toBe('scanned');
+      expect(s.enginesNotRun ?? [], s.state).not.toContain('engine-keyboard');
+    }
+    // The barrier is on the basket, reached only after signing in.
+    const basket = expectFinding(
+      result.findings.filter((f) => f.page.state === 'shop/basket'),
+      { ruleId: 'keyboard/focus-not-visible', selector: '#check-out', engine: 'engine-keyboard' },
+    );
+    expect(basket.page.url).toBe(new URL('flow/shop-basket.html', base).href);
+    expect(
+      result.findings.filter(
+        (f) => f.page.state === 'shop/sign-in' && f.engine === 'engine-keyboard',
+      ),
+    ).toEqual([]);
+    // Each replay typed the password again: it still appears nowhere.
+    expect(JSON.stringify(result)).not.toContain(PASSWORD);
+    expect(log.lines.join('\n')).not.toContain(PASSWORD);
+  }, 180_000);
+
+  it('runs no engine that changes the page with "restore": "none", and records the gap', async () => {
+    const base = await harness.baseUrl();
+    const result = await scan({
+      targets: [new URL('flow/ok.html', base).href],
+      only: ['static', 'keyboard'],
+      flows: [{ ...(await shopFlow()), restore: 'none' }],
+      flowEnv: env,
+      config: { output: { screenshots: false } },
+    });
+    const basket = result.flows?.[0]?.scans.find((s) => s.state === 'shop/basket');
+    expect(basket?.status).toBe('scanned');
+    expect(basket?.enginesNotRun).toContain('engine-keyboard');
+    expect(result.incompletePages).toContainEqual(
+      expect.objectContaining({
+        state: 'shop/basket',
+        engine: 'engine-keyboard',
+        reason: 'incomplete',
+      }),
+    );
+    expect(
+      result.findings.filter(
+        (f) => f.page.state.startsWith('shop/') && f.engine === 'engine-keyboard',
+      ),
+    ).toEqual([]);
+  }, 120_000);
+
+  it('gives an engine’s own ctx.restore a fresh page at the same step, within the limit', async () => {
+    const base = await harness.baseUrl();
+    // A test engine that asks for three more copies of the step: the runner's replay for its
+    // first page leaves two of the step's three.
+    const probe: Engine = {
+      name: 'engine-restore-probe',
+      mutatesPage: true,
+      runsOnFlowSteps: true,
+      async run(ctx) {
+        if (!ctx.flowStep) return [];
+        const first = ctx.page;
+        const urls: string[] = [];
+        let swapped = true;
+        for (let i = 0; i < 3; i++) {
+          const page = await ctx.restore?.();
+          urls.push(page ? page.url() : 'none');
+          if (page && (ctx.page !== page || page === first)) swapped = false;
+        }
+        return [
+          createFinding({
+            ruleId: 'test/restore-probe',
+            wcag: ['4.1.2'],
+            tier: 'likely',
+            confidence: 0.5,
+            engine: 'engine-restore-probe',
+            page: { url: ctx.url, state: ctx.state, viewport: ctx.viewport.name },
+            target: { selector: 'html' },
+            message: 'Restore probe.',
+            evidence: { data: { urls, swapped, first: first.url() } },
+          }),
+        ];
+      },
+    };
+    const result = await scan({
+      targets: [new URL('flow/ok.html', base).href],
+      engines: [probe],
+      states: false,
+      flows: [await shopFlow()],
+      flowEnv: env,
+      config: { output: { screenshots: false } },
+    });
+    const basketUrl = new URL('flow/shop-basket.html', base).href;
+    const found = result.findings.find((f) => f.page.state === 'shop/basket');
+    expect(found?.evidence.data).toEqual({
+      urls: [basketUrl, basketUrl, 'none'],
+      swapped: true,
+      first: basketUrl,
+    });
+    expect(JSON.stringify(result)).not.toContain(PASSWORD);
+  }, 180_000);
 
   it('does not start a flow whose placeholder is missing, and names the placeholder', async () => {
     const base = await harness.baseUrl();

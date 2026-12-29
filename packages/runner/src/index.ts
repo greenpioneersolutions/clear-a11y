@@ -16,6 +16,17 @@ export {
   type PreparedFlow,
 } from './flows.js';
 export {
+  createStepRestorer,
+  mayRestore,
+  planFlowStep,
+  replayedPageProblem,
+  replaysPerScan,
+  type FlowStepPlan,
+  type StepRestore,
+  type StepRestorer,
+  type StepRestorerInput,
+} from './flow-restore.js';
+export {
   flowBudgetMs,
   pageChangedProblem,
   runFlows,

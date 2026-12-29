@@ -33,6 +33,10 @@ export function createVisualEngine(): Engine {
   const hoverMemory = new HoverMemory();
   return {
     name: ENGINE_NAME,
+    // On a recorded flow's step (state `<flow>/<label>`) only the checks that restore what they
+    // change run; the motion check, the only one that loads the page again, is default-state only.
+    // So it never loads a flow step's address (ADR 0035, section 4).
+    runsOnFlowSteps: true,
     async run(ctx: PageContext): Promise<Finding[]> {
       const config = parseVisualConfig(ctx.config.visual);
       const deadline = Date.now() + Math.max(5_000, ctx.config.timeoutMs * BUDGET_SHARE);

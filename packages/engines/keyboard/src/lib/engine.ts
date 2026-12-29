@@ -1,6 +1,6 @@
 import {
   captureElement,
-  gotoAndSettle,
+  reloadPageView,
   type Engine,
   type Page,
   type PageContext,
@@ -471,6 +471,10 @@ export function createKeyboardEngine(): Engine {
     name: ENGINE_NAME,
     // Presses keys, blurs, closes overlays and follows skip links: needs its own page load.
     mutatesPage: true,
+    // On a recorded flow's step it never loads the address again: its resets go through
+    // `reloadPageView` (a replay of the step from `ctx.restore`), and the load-time window check,
+    // which can't be watched through a replay, is reported as not done (ADR 0035, section 4).
+    runsOnFlowSteps: true,
     run: (ctx) => runKeyboard(ctx),
   };
 }
@@ -478,7 +482,8 @@ export function createKeyboardEngine(): Engine {
 async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   const started = Date.now();
   const options = parseKeyboardOptions(ctx.config.keyboard);
-  const { page } = ctx;
+  // A reset (`reloadPageView`) on a flow step brings a new page: re-read `ctx.page` after one.
+  let { page } = ctx;
   const out = new Findings(
     ctx,
     { url: ctx.url, state: ctx.state, viewport: ctx.viewport.name },
@@ -501,6 +506,7 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
       ctx.reportIncomplete?.('incomplete');
       return out.list;
     }
+    page = ctx.page;
   }
   const overlayState = isOverlayKind(meta?.kind);
   let overlaySelector: string | null = null;
@@ -513,6 +519,7 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
       return out.list;
     }
     overlaySelector = reopened;
+    page = ctx.page;
   }
 
   const measures = new Map<number, FocusMeasure>();
@@ -1037,9 +1044,11 @@ async function replayState(ctx: PageContext): Promise<boolean> {
   if (!replay) return false;
   for (let attempt = 1; attempt <= REOPEN_ATTEMPTS; attempt++) {
     try {
-      await gotoAndSettle(ctx.page, ctx.url, ctx.config.timeoutMs);
-      await replay(ctx.page);
-      await preparePage(ctx.page);
+      // On a flow step: a replay of the step (`ctx.restore`), or none left.
+      const page = await reloadPageView(ctx);
+      if (!page) return false;
+      await replay(page);
+      await preparePage(page);
       return true;
     } catch (err) {
       ctx.log.warn('could not replay state', { state: ctx.state, attempt, error: String(err) });
@@ -1194,10 +1203,12 @@ async function checkOverlay(
   const reopen = async (): Promise<OverlayInfo | null | typeof STATE_LOST> => {
     for (let attempt = 1; ; attempt++) {
       try {
-        await gotoAndSettle(page, ctx.url, ctx.config.timeoutMs);
-        await replay(page);
-        await preparePage(page);
-        return await findOverlay(page, trigger);
+        // On a flow step: a replay of the step (`ctx.restore`), which becomes `ctx.page`.
+        const fresh = await reloadPageView(ctx);
+        if (!fresh) return STATE_LOST;
+        await replay(fresh);
+        await preparePage(fresh);
+        return await findOverlay(fresh, trigger);
       } catch (err) {
         ctx.log.warn('could not replay overlay state', {
           state: ctx.state,
@@ -2699,16 +2710,22 @@ async function settleBypassToggle(
   pressed: { collapsed: boolean; saved: SavedStorage | null },
   out: Findings,
 ): Promise<void> {
-  const { page } = ctx;
-  const base = page.url().replace(/#.*$/, '');
-  if (pressed.saved) await restoreStorage(page, pressed.saved).catch(() => undefined);
-  await gotoAndSettle(page, base, ctx.config.timeoutMs)
-    .then(() => preparePage(page))
-    .catch((err: unknown) =>
-      ctx.log.debug('reload after bypass toggle failed', { error: String(err) }),
-    );
+  const base = ctx.page.url().replace(/#.*$/, '');
+  if (pressed.saved) await restoreStorage(ctx.page, pressed.saved).catch(() => undefined);
+  // On a flow step: a replay of the step (`ctx.restore`), which becomes `ctx.page`. Without one
+  // the page stays as the press left it, and the checks after this one are reported as not done.
+  const fresh = await reloadPageView(ctx, base)
+    .then(async (p) => {
+      if (p) await preparePage(p);
+      return p;
+    })
+    .catch((err: unknown) => {
+      ctx.log.debug('reload after bypass toggle failed', { error: String(err) });
+      return ctx.page;
+    });
+  if (!fresh) ctx.reportIncomplete?.('incomplete');
   if (pressed.collapsed) {
-    recordMechanismPass(ctx, await page.evaluate(documentSelector).catch(() => 'html'), {
+    recordMechanismPass(ctx, await ctx.page.evaluate(documentSelector).catch(() => 'html'), {
       mechanism: 'toggle',
       toggle: pending.toggle,
       collapsedStops: pending.block.length,

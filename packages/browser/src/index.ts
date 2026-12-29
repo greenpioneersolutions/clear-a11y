@@ -14,6 +14,7 @@ export {
   gotoAndSettle,
   isSameDocument,
   createPageContext,
+  reloadPageView,
   getCdpSession,
   VIEWPORTS,
 } from './session.js';

@@ -21,6 +21,10 @@ describe('createKeyboardEngine', () => {
     expect(engine.name).toBe(ENGINE_NAME);
     expect(engine.mutatesPage).toBe(true);
   });
+
+  it('runs on recorded flow steps, resetting through ctx.restore (ADR 0035)', () => {
+    expect(createKeyboardEngine().runsOnFlowSteps).toBe(true);
+  });
 });
 
 describe('Findings cap', () => {

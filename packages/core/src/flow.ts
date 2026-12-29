@@ -39,6 +39,11 @@ export const FLOW_LIMITS = {
   defaultTimeoutMs: 10_000,
   /** Most time a step may take, in milliseconds. */
   maxTimeoutMs: 60_000,
+  /**
+   * Most replays of the flow per `scan` step, to rebuild the step for engines that change the page
+   * (ADR 0035, section 4). Each replay repeats the journey's side effects, so it stays small.
+   */
+  maxReplaysPerScan: 3,
 } as const;
 
 /** The step kinds of flow format version 1. */
