@@ -1,17 +1,17 @@
 # Clear A11Y benchmark
 
-Generated 2026-12-30T03:10:26.914Z. Fixture pages: 957 (508 correct-pattern).
+Generated 2026-12-30T06:12:02.771Z. Fixture pages: 961 (510 correct-pattern).
 
 | Metric | Value |
 |---|---|
-| Recall (any tier) | 98.3% (697/709) |
-| Precision of `violation` | 100.0% (232/232) |
-| Findings | 884 (violation 232, likely 408, needs-review 244) |
-| Precision of `likely` (reporting only) | 100.0% (408/408) |
+| Recall (any tier) | 98.3% (699/711) |
+| Precision of `violation` | 100.0% (233/233) |
+| Findings | 886 (violation 233, likely 409, needs-review 244) |
+| Precision of `likely` (reporting only) | 100.0% (409/409) |
 | Precision of `needs-review` (reporting only) | 98.8% (241/244) |
-| Review questions per page | mean 0.26, max 8 (`at/image-of-text.html`); 244 on 159 of 957 pages |
-| Instance recall | 98.3% (697/709) |
-| Recall by issue type | 98.6% (493/500) |
+| Review questions per page | mean 0.25, max 8 (`at/image-of-text.html`); 244 on 159 of 961 pages |
+| Instance recall | 98.3% (699/711) |
+| Recall by issue type | 98.6% (495/502) |
 | Noise on correct-pattern pages | 0 |
 
 ## Recall by expected layer
@@ -24,7 +24,7 @@ Generated 2026-12-30T03:10:26.914Z. Fixture pages: 957 (508 correct-pattern).
 | persona | 66.7% | 4/6 |
 | states | 100.0% | 76/76 |
 | static | 100.0% | 73/73 |
-| visual | 99.1% | 111/112 |
+| visual | 99.1% | 113/114 |
 | voice | 100.0% | 17/17 |
 | widgets | 100.0% | 41/41 |
 
@@ -38,7 +38,7 @@ Generated 2026-12-30T03:10:26.914Z. Fixture pages: 957 (508 correct-pattern).
 | runner | 15 |
 | states | 80 |
 | static | 105 |
-| visual | 106 |
+| visual | 108 |
 | voice | 30 |
 | widgets | 49 |
 
@@ -67,8 +67,8 @@ An issue counts under every success criterion it lists, and as matched under a c
 | 1.4.8 | Visual Presentation | 100.0% | 1/1 |
 | 1.4.10 | Reflow | 95.8% | 23/24 |
 | 1.4.11 | Non-text Contrast | 100.0% | 16/16 |
-| 1.4.12 | Text Spacing | 100.0% | 14/14 |
-| 1.4.13 | Content on Hover or Focus | 100.0% | 15/15 |
+| 1.4.12 | Text Spacing | 100.0% | 15/15 |
+| 1.4.13 | Content on Hover or Focus | 100.0% | 16/16 |
 | 2.1.1 | Keyboard | 98.2% | 55/56 |
 | 2.1.2 | No Keyboard Trap | 100.0% | 6/6 |
 | 2.1.4 | Character Key Shortcuts | 100.0% | 2/2 |
@@ -133,8 +133,8 @@ Precision of a tier = findings of that tier that match an expected issue ÷ all 
 
 | Tier | Precision | Matched / findings | Unmatched on barrier pages | On correct-pattern pages |
 |---|---|---|---|---|
-| violation | 100.0% | 232/232 | 0 | 0 |
-| likely | 100.0% | 408/408 | 0 | 0 |
+| violation | 100.0% | 233/233 | 0 | 0 |
+| likely | 100.0% | 409/409 | 0 | 0 |
 | needs-review | 98.8% | 241/244 | 3 | 0 |
 
 ### Precision by WCAG success criterion
@@ -162,8 +162,8 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 | 1.4.8 | Visual Presentation | – | – | 100.0% (1/1) |
 | 1.4.10 | Reflow | 100.0% (12/12) | 100.0% (7/7) | 100.0% (8/8) |
 | 1.4.11 | Non-text Contrast | – | 100.0% (18/18) | – |
-| 1.4.12 | Text Spacing | 100.0% (9/9) | 100.0% (5/5) | 100.0% (1/1) |
-| 1.4.13 | Content on Hover or Focus | 100.0% (7/7) | 100.0% (8/8) | – |
+| 1.4.12 | Text Spacing | 100.0% (10/10) | 100.0% (5/5) | 100.0% (1/1) |
+| 1.4.13 | Content on Hover or Focus | 100.0% (7/7) | 100.0% (9/9) | – |
 | 2.1.1 | Keyboard | 100.0% (17/17) | 100.0% (39/39) | 78.6% (11/14) |
 | 2.1.2 | No Keyboard Trap | 100.0% (5/5) | – | 100.0% (1/1) |
 | 2.1.3 | Keyboard (No Exception) | – | – | 100.0% (1/1) |
@@ -225,7 +225,7 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 
 ## Gaps (ADR 0026)
 
-0 of 1298 page views (0.0%) had a gap; 0 page views in 0 of 957 scans would make a run partial.
+0 of 1303 page views (0.0%) had a gap; 0 page views in 0 of 961 scans would make a run partial.
 
 Too little text: 6 page views had too little text for a rule to judge (by rule: at/page-language-mismatch 6). Not counted as gaps: they don't make a run partial.
 
