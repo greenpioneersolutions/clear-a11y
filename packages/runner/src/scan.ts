@@ -669,7 +669,7 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
         out.errors.push(...own.errors);
         out.passes?.push(...(own.passes ?? []));
         if (own.incompletePages?.length) (out.incompletePages ??= []).push(...own.incompletePages);
-        // The replay guard stopped a request the page sent, or a page it would have gone to, on
+        // The replay guard stopped a request, a navigation, a new page or a WebSocket message set off by
         // what the engine did: the engine didn't see what would have followed, so it didn't
         // finish there (ADR 0035, Amendment 2).
         const guarded = restorer.blocked > blockedBefore;

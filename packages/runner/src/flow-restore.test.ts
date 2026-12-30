@@ -446,6 +446,7 @@ function restorerFor(
     replay,
     // The fake pages have no routes: the real guard is tested in @clear-a11y/browser.
     guard: async () => undefined,
+    prepare: async () => undefined,
     ...overrides,
   });
 }
@@ -535,6 +536,9 @@ describe('createStepRestorer', () => {
     const restorer = restorerFor(
       {
         session,
+        prepare: async () => {
+          order.push('prepare');
+        },
         guard: async (_page, allowed, onBlocked) => {
           order.push(`guard ${allowed.join(' ')}`);
           block = onBlocked;
@@ -546,7 +550,11 @@ describe('createStepRestorer', () => {
       },
     );
     expect(await restorer.restore()).toBeDefined();
-    expect(order).toEqual(['journey', 'guard https://shop.test/basket https://shop.test/basket']);
+    expect(order).toEqual([
+      'prepare',
+      'journey',
+      'guard https://shop.test/basket https://shop.test/basket',
+    ]);
     // What the guard stops on a replay is counted for the scan.
     expect(restorer.blocked).toBe(0);
     block?.();

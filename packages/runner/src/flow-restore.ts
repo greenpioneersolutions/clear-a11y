@@ -1,5 +1,6 @@
 import {
   guardReplayPage,
+  prepareReplayContext,
   type BrowserSession,
   type Engine,
   type Logger,
@@ -291,8 +292,8 @@ export interface StepRestore {
    */
   release(page: Page): Promise<void>;
   /**
-   * Requests and navigations the replay guard stopped on this step's replays so far: the page
-   * acting on what an engine did (`guardReplayPage`). The scan compares it before and after each
+   * What the replay guard stopped on this step's replays so far (requests, navigations, new pages,
+   * WebSocket messages; `guardReplayPage`). The scan compares it before and after each
    * engine, and records the engine as not finished when it grew.
    */
   readonly blocked: number;
@@ -332,6 +333,8 @@ export interface StepRestorerInput {
   log: Logger;
   /** Puts the request guard on a replayed page; `guardReplayPage` by default (tests pass a fake). */
   guard?: (page: Page, allowed: readonly string[], onBlocked: () => void) => Promise<unknown>;
+  /** Prepares a replay's context before its journey; `prepareReplayContext` by default. */
+  prepare?: (context: OpenedPage['context']) => Promise<unknown>;
   /** Replays the steps; `replayFlow` by default (tests pass a fake). */
   replay?: (page: Page, flow: Flow, options: ReplayFlowOptions) => Promise<ReplayFlowResult>;
   now?: () => number;
@@ -373,6 +376,7 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
   let failed = 0;
   let blocked = 0;
   const guard = input.guard ?? guardReplayPage;
+  const prepare = input.prepare ?? prepareReplayContext;
   let closed = false;
   let deadline: number | undefined;
   const start = (): void => {
@@ -402,6 +406,12 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
     if (!page) return undefined;
     opened.push(page);
     if (closed) return fail(page, 'the step had finished');
+    // Before the journey: WebSocket messages can be turned off at hand-off (`guardReplayPage`).
+    const prepared = await prepare(page.context).then(
+      () => true,
+      () => false,
+    );
+    if (!prepared) return fail(page, 'the replay could not be prepared for the request guard');
     const result = await replay(page.page, upToStep, {
       values: input.values,
       allowedOrigins: input.allowedOrigins,

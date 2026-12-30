@@ -21,6 +21,7 @@ export {
 export type { BrowserSession, LaunchOptions, OpenedPage } from './session.js';
 export {
   guardReplayPage,
+  prepareReplayContext,
   replayGuardAction,
   type GuardedRequest,
   type ReplayGuard,

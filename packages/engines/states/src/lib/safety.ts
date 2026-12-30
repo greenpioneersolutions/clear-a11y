@@ -57,17 +57,21 @@ export function sameDocument(a: string, b: string): boolean {
   return withoutHash(a) === withoutHash(b);
 }
 
-const guarded = new WeakMap<Page, string>();
+type RouteHandler = Parameters<Page['route']>[1];
+/** The URL each page is guarded for, and the handler, so only that handler is ever removed. */
+const guarded = new WeakMap<Page, { url: string; handler: RouteHandler }>();
 
 /**
  * Installs the route guard on `page` for `pageUrl` (idempotent). It stays for the life of the page,
  * so engines that run on a replayed state cannot post data or navigate away either.
  */
 export async function installRouteGuard(page: Page, pageUrl: string): Promise<void> {
-  if (guarded.get(page) === pageUrl) return;
-  if (guarded.has(page)) await page.unroute('**/*').catch(() => undefined);
-  guarded.set(page, pageUrl);
-  await page.route('**/*', async (route) => {
+  const current = guarded.get(page);
+  if (current?.url === pageUrl) return;
+  // Only this guard's own handler: other routes on the page (another engine's guard, the replay
+  // guard's counting) stay.
+  if (current) await page.unroute('**/*', current.handler).catch(() => undefined);
+  const handler: RouteHandler = async (route) => {
     const req = route.request();
     let isMainFrame = false;
     try {
@@ -88,5 +92,7 @@ export async function installRouteGuard(page: Page, pageUrl: string): Promise<vo
         ? route.fulfill({ status: 204, body: '' })
         : route.abort('blockedbyclient');
     await done.catch(() => undefined);
-  });
+  };
+  guarded.set(page, { url: pageUrl, handler });
+  await page.route('**/*', handler);
 }

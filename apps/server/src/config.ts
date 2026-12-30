@@ -34,7 +34,7 @@ export interface ServerConfig {
   maxTimeoutMs: number;
   /**
    * Cap on `config.flows.maxReplaysPerScan` (ADR 0035, Amendment 2): each replay repeats a
-   * flow's journey, sign-in included, on the operator's browser. 3 (the default) unless raised.
+   * flow's journey, sign-in included, on the operator's browser. 3 by default; 0 to 50.
    */
   maxFlowReplaysPerScan: number;
   /** POST /scans per client IP per minute. 0 disables the limit. */
@@ -101,7 +101,7 @@ const EnvSchema = z.object({
   CLEAR_A11Y_MAX_TARGETS: int(1, 100).default(20),
   CLEAR_A11Y_MAX_PAGES: int(1, 1000).default(50),
   CLEAR_A11Y_MAX_TIMEOUT_MS: int(1000, 600_000).default(120_000),
-  CLEAR_A11Y_MAX_FLOW_REPLAYS: int(3, 50).default(3),
+  CLEAR_A11Y_MAX_FLOW_REPLAYS: int(0, 50).default(3),
   RATE_LIMIT_PER_MINUTE: int(0, 100_000).default(30),
   CLEAR_A11Y_MAX_BODY_BYTES: int(1024, 10_000_000).default(100_000),
   CLEAR_A11Y_ANALYTICS_RETENTION_DAYS: int(0, 36_500).default(0),

@@ -336,12 +336,18 @@ describe('recorded flows (integration)', () => {
       '/settings.html':
         head +
         '<body><main><h1>Settings</h1><button type="button" id="shipping" aria-expanded="false" aria-controls="shipping-panel">Shipping options</button>' +
-        '<div id="shipping-panel" hidden><p>Standard or express.</p></div></main>' +
+        '<div id="shipping-panel" hidden><p>Standard or express.</p></div>' +
+        // A search form that posts into a new tab, and a link that signs out in a new tab: what a
+        // page opens from a press must be guarded too, not only the page itself.
+        '<form id="search" action="/search" method="post" target="_blank"><label>Search <input name="q" value="boots"></label> <button type="submit">Find</button></form>' +
+        '<p><a id="out" href="/logout" target="_blank">Sign out everywhere</a></p></main>' +
         "<script>const b = document.getElementById('shipping'); b.addEventListener('click', () => { fetch('/save', { method: 'POST', body: 'opened' }).catch(() => undefined); const p = document.getElementById('shipping-panel'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); });</script>" +
         '</body></html>',
     };
     const posts: string[] = [];
+    const logouts: string[] = [];
     const server = createServer((req, res) => {
+      if ((req.url ?? '').startsWith('/logout')) logouts.push(req.url ?? '');
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         posts.push(`${req.method} ${req.url}`);
         res.writeHead(204).end();
@@ -357,9 +363,24 @@ describe('recorded flows (integration)', () => {
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     try {
+      // A test engine that submits the new-tab form and follows the new-tab link on the replay.
+      const popupProbe: Engine = {
+        name: 'engine-popup-probe',
+        mutatesPage: true,
+        runsOnFlowSteps: true,
+        async run(ctx) {
+          if (!ctx.flowStep) return [];
+          await ctx.page
+            .evaluate(() => (document.getElementById('search') as HTMLFormElement).requestSubmit())
+            .catch(() => undefined);
+          await ctx.page.click('#out', { timeout: 2_000 }).catch(() => undefined);
+          await ctx.page.waitForTimeout(500);
+          return [];
+        },
+      };
       const result = await scan({
         targets: [`${origin}/start.html`],
-        engines: [createWidgetsEngine()],
+        engines: [createWidgetsEngine(), popupProbe],
         states: false,
         flows: [
           {
@@ -380,8 +401,17 @@ describe('recorded flows (integration)', () => {
       const step = result.flows?.[0]?.scans.find((x) => x.state === 'account/settings');
       expect(step?.status).toBe('scanned');
       expect(step?.enginesNotRun ?? []).not.toContain('engine-widgets');
-      // The disclosure was pressed on a replay, and its POST never reached the server.
+      // The disclosure was pressed on a replay, the form was posted into a new tab and the link
+      // was followed into one: nothing reached the server.
       expect(posts).toEqual([]);
+      expect(logouts).toEqual([]);
+      expect(result.incompletePages).toContainEqual(
+        expect.objectContaining({
+          state: 'account/settings',
+          engine: 'engine-popup-probe',
+          reason: 'incomplete',
+        }),
+      );
       // The guard stopped what the press set off, so the engine is recorded as not finished there.
       expect(result.incompletePages).toContainEqual(
         expect.objectContaining({

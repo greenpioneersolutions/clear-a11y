@@ -1,23 +1,37 @@
-import type { Page, Route } from 'playwright';
+import type { BrowserContext, Page, Route } from 'playwright';
 import { isSameDocument } from './session.js';
 
 /**
  * The request guard on every replay of a recorded flow's step (ADR 0035, Amendment 2). A replay
  * page may act for a signed-in account, and engines and joined checks press keys and click on it,
- * so once the replay's own journey has run the runner puts this guard on the page before any
- * engine sees it: requests other than GET and HEAD are aborted, main-frame navigations to another
- * document are answered with an empty `204` (the browser stays on the page), and `window.open`
- * does nothing. The same rules as engine-widgets' press guard and engine-keyboard's overlay probe.
- * Engines may add their own guards on top; theirs run first.
+ * so once the replay's own journey has run the runner puts this guard on the replay's browser
+ * context (each replay has its own) before any engine sees the page:
+ *
+ * - requests other than GET and HEAD are aborted, from any page or frame of the context;
+ * - navigations of any frame to another document are answered with an empty `204`, so the page
+ *   and its frames stay where they are;
+ * - every page opened from then on (a `target=_blank` link or form, `window.open`) is closed at
+ *   once, and `window.open` does nothing;
+ * - WebSocket messages are dropped (`prepareReplayContext` wraps `send` before the journey, and
+ *   the guard turns the wrapper on).
+ *
+ * The same rules as engine-widgets' press guard and engine-keyboard's overlay probe. Engines may
+ * add their own page routes on top; page routes run before context routes.
+ *
+ * What the guard stops is counted (`ReplayGuard.blocked`), so the runner can record an engine
+ * that set it off as not finished: a blocked request, a frame kept from navigating, a page closed,
+ * a WebSocket message dropped. Requests Playwright types as `ping` (`navigator.sendBeacon`,
+ * `<a ping>`) are aborted without counting, because telemetry and heartbeats go out on their own
+ * or on any click and would mark every engine as not finished.
  */
 
 /** What the guard does with one request. */
 export type ReplayGuardAction =
-  /** Aborted: it would change something, or it is a beacon sent somewhere else. */
+  /** Aborted without counting: telemetry (`ping`). */
   | 'abort'
-  /** Aborted, and counted: it was sent to the page's own origin. */
+  /** Aborted, and counted: a request that could change something. */
   | 'abort-counted'
-  /** Answered with an empty 204, and counted: the page would have left for another document. */
+  /** Answered with an empty 204, and counted: a frame would have gone to another document. */
   | 'stay'
   /** Let through to the next handler. */
   | 'pass';
@@ -26,58 +40,85 @@ export type ReplayGuardAction =
 export interface GuardedRequest {
   method: string;
   url: string;
-  /** A navigation of the page's main frame. */
-  mainFrameNavigation: boolean;
+  /** A navigation of a frame (the main frame, an iframe, or a new page's). */
+  navigation: boolean;
+  /** Playwright's `resourceType()`: `ping` for `sendBeacon` and `<a ping>`. */
+  resourceType?: string;
 }
 
-const origin = (url: string): string | undefined => {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return undefined;
-  }
-};
-
 /**
- * What the guard does with `req` on a page at `pageUrl` that may stay on `allowed` documents.
- * A non-GET request to the page's own origin is counted, because it is the page acting on what an
- * engine did (a form submitted, a setting saved); one sent elsewhere is aborted without counting,
- * because analytics beacons go out on any click. Pure.
+ * What the guard does with `req`, when frames may stay on the `allowed` documents (the step's
+ * address and where the replay landed). Pure.
  */
 export function replayGuardAction(
   req: GuardedRequest,
-  pageUrl: string,
   allowed: readonly string[],
 ): ReplayGuardAction {
   const method = req.method.toUpperCase();
   if (method !== 'GET' && method !== 'HEAD') {
-    const own = origin(pageUrl);
-    return own !== undefined && origin(req.url) === own ? 'abort-counted' : 'abort';
+    return req.resourceType === 'ping' ? 'abort' : 'abort-counted';
   }
-  if (req.mainFrameNavigation && !allowed.some((u) => isSameDocument(u, req.url))) return 'stay';
+  if (req.navigation && !allowed.some((u) => isSameDocument(u, req.url))) return 'stay';
   return 'pass';
 }
 
-/** Runs in the page: `window.open` does nothing, so a pressed control can't open a window. */
-function stubWindowOpen(): void {
+declare global {
+  interface Window {
+    /** Set once a replay is handed to the engines: WebSocket messages are dropped from then on. */
+    __ca11yReplayGuarded?: boolean;
+    /** Tells the runner the guard dropped something in the page (a WebSocket message). */
+    __ca11yReplayBlocked?: () => Promise<void>;
+  }
+}
+
+/**
+ * Runs in every document of a replay's context, before its scripts: WebSocket messages are sent
+ * only until the replay is handed over (`__ca11yReplayGuarded`), then dropped and counted.
+ */
+function wrapWebSocketSend(): void {
+  const proto = window.WebSocket?.prototype;
+  if (!proto) return;
+  const send = proto.send;
+  // A plain assignment: a page library that wraps `send` itself still works, and still calls this.
+  proto.send = function guardedSend(this: WebSocket, data: Parameters<WebSocket['send']>[0]) {
+    if (window.__ca11yReplayGuarded === true) {
+      void window.__ca11yReplayBlocked?.().catch(() => undefined);
+      return;
+    }
+    send.call(this, data);
+  };
+}
+
+/** Runs in every document once the replay is handed over. */
+function setGuarded(): void {
+  window.__ca11yReplayGuarded = true;
   window.open = () => null;
 }
 
+/**
+ * Prepares a fresh replay context before the journey runs: WebSocket `send` is wrapped in every
+ * document, so the guard can turn it off at hand-off without touching what the journey does.
+ */
+export async function prepareReplayContext(context: BrowserContext): Promise<void> {
+  await context.addInitScript(wrapWebSocketSend);
+}
+
 export interface ReplayGuard {
-  /** Requests and navigations the guard stopped that the page made itself (counted ones). */
+  /** What the guard stopped so far (requests, navigations, pages, WebSocket messages). */
   readonly blocked: number;
 }
 
 /**
- * Puts the replay guard on `page` (and `window.open` stubbed on its context), allowing it to stay
- * on the `allowed` documents (the step's address and where the replay landed). `onBlocked` is
- * called for every counted request or navigation.
+ * Puts the replay guard on `page`'s browser context (see above), allowing frames to stay on the
+ * `allowed` documents. Pages already open (the journey's own) are left as they are; pages opened
+ * from now on are closed at once. `onBlocked` is called for everything counted.
  */
 export async function guardReplayPage(
   page: Page,
   allowed: readonly string[],
   onBlocked?: () => void,
 ): Promise<ReplayGuard> {
+  const context = page.context();
   let blocked = 0;
   const count = () => {
     blocked++;
@@ -85,19 +126,13 @@ export async function guardReplayPage(
   };
   const handler = async (route: Route): Promise<void> => {
     const req = route.request();
-    let mainFrame = false;
-    try {
-      mainFrame = req.frame() === page.mainFrame();
-    } catch {
-      // Service worker requests have no frame (service workers are blocked on replays anyway).
-    }
     const action = replayGuardAction(
       {
         method: req.method(),
         url: req.url(),
-        mainFrameNavigation: mainFrame && req.isNavigationRequest(),
+        navigation: req.isNavigationRequest(),
+        resourceType: req.resourceType(),
       },
-      page.url(),
       allowed,
     );
     if (action === 'abort' || action === 'abort-counted') {
@@ -110,9 +145,17 @@ export async function guardReplayPage(
       await route.fallback().catch(() => undefined);
     }
   };
-  await page.route('**/*', handler);
-  await page.context().addInitScript(stubWindowOpen);
-  await page.evaluate(stubWindowOpen).catch(() => undefined);
+  await context.route('**/*', handler);
+  // From the hand-off on, a page opened by the page (or anything else) is closed at once.
+  context.on('page', (opened) => {
+    count();
+    void opened.close().catch(() => undefined);
+  });
+  await context.exposeBinding('__ca11yReplayBlocked', () => count());
+  await context.addInitScript(setGuarded);
+  for (const p of context.pages()) {
+    for (const frame of p.frames()) await frame.evaluate(setGuarded).catch(() => undefined);
+  }
   return {
     get blocked() {
       return blocked;
