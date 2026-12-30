@@ -128,6 +128,16 @@ describe('skipped controls', () => {
     expect(skipped).toEqual([{ selector: '#order', name: 'Place order' }]);
   });
 
+  it('never keeps a control whose name is empty, and lists only commit-like ones', () => {
+    const { kept, skipped } = withoutCommitLike([
+      { selector: '#icon', name: '', reason: 'button' },
+      { selector: '#blank', name: '   ', reason: 'toggle' },
+      { selector: '#more', name: 'Show more', reason: 'toggle' },
+    ]);
+    expect(kept.map((c) => c.selector)).toEqual(['#more']);
+    expect(skipped).toEqual([]);
+  });
+
   it('keeps one entry per selector, at most the cap', () => {
     const many = Array.from({ length: MAX_SKIPPED_CONTROLS + 10 }, (_, i) => ({
       selector: `#b${i}`,

@@ -12,8 +12,25 @@ export interface DiscoveredState {
   verify?: (page: Page) => Promise<boolean>;
 }
 
-/** Finds the hidden states of a page (menus, dialogs, error states) that engines should also see. */
-export type StateDiscoverer = (ctx: PageContext) => Promise<DiscoveredState[]>;
+/** What the runner adds when it explores a recorded flow's step (ADR 0035, Amendment 2). */
+export interface FlowDiscoveryHooks {
+  /**
+   * Asked before each reset while exploring a flow step (each reset is a replay of the journey),
+   * with the number of states kept so far: false keeps the replays left for scanning them, and
+   * discovery stops and reports `cap`.
+   */
+  mayReset?: (statesKept: number) => boolean;
+}
+
+/**
+ * Finds the hidden states of a page (menus, dialogs, error states) that engines should also see.
+ * `runsOnFlowSteps` says it never loads `ctx.url` again on a flow step (it resets through
+ * `ctx.restore`), so the runner may run it there (ADR 0035, Amendment 2).
+ */
+export type StateDiscoverer = ((
+  ctx: PageContext,
+  flow?: FlowDiscoveryHooks,
+) => Promise<DiscoveredState[]>) & { runsOnFlowSteps?: boolean };
 
 export const noStates: StateDiscoverer = async () => [];
 
@@ -28,8 +45,8 @@ export interface StateExplorerOptions {
 
 /** engine-states' explorer, mapped to the runner's state contract. */
 export function createStateExplorer(options: StateExplorerOptions = {}): StateDiscoverer {
-  return async (ctx) => {
-    const hooks: DiscoverHooks = {};
+  const explore: StateDiscoverer = async (ctx, flow) => {
+    const hooks: DiscoverHooks = { ...(flow?.mayReset ? { mayReset: flow.mayReset } : {}) };
     if (options.languageSwitches !== false) {
       const picker = await loadLanguageSwitchPicker();
       if (picker) hooks.languageTarget = picker;
@@ -47,6 +64,9 @@ export function createStateExplorer(options: StateExplorerOptions = {}): StateDi
       verify: (page: Page) => d.verify(page),
     }));
   };
+  // engine-states' explorer resets a flow step only through `ctx.restore` (`reloadPageView`).
+  explore.runsOnFlowSteps = true;
+  return explore;
 }
 
 /** The default discoverer: engine-states' explorer, language switchers included. */

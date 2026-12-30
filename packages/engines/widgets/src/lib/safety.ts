@@ -85,14 +85,17 @@ export class PressGuard {
   navigations = 0;
   private saved: SavedStorage | null = null;
   private readonly base: string;
-  private readonly route: Parameters<Page['route']>[1];
+  /** The page the route is on: on a flow step each fresh page is a new one (a replay). */
+  private routed: { page: Page; route: Parameters<Page['route']>[1] } | null = null;
 
   private constructor(private readonly drv: Driver) {
-    const page = drv.page;
     // The address the page landed on (after a redirect it differs from the one requested).
-    this.base = page.url();
-    const allowed = [drv.ctx.url, this.base];
-    this.route = async (route) => {
+    this.base = drv.page.url();
+  }
+
+  private routeFor(page: Page): Parameters<Page['route']>[1] {
+    const allowed = [this.drv.ctx.url, this.base];
+    return async (route) => {
       const req = route.request();
       const method = req.method().toUpperCase();
       if (method !== 'GET' && method !== 'HEAD') {
@@ -118,25 +121,48 @@ export class PressGuard {
     };
   }
 
+  /** Puts the route on `page`, taking it off the page it was on. */
+  private async guard(page: Page): Promise<void> {
+    if (this.routed?.page === page) return;
+    await this.unguard();
+    const route = this.routeFor(page);
+    this.routed = { page, route };
+    await page.route('**/*', route);
+  }
+
+  private async unguard(): Promise<void> {
+    const routed = this.routed;
+    this.routed = null;
+    if (routed) await routed.page.unroute('**/*', routed.route).catch(() => undefined);
+  }
+
   /** Installs the guard on the driver's page. Call `dispose()` when done. */
   static async install(drv: Driver): Promise<PressGuard> {
     await drv.fresh();
     const guard = new PressGuard(drv);
     const page = drv.page;
-    guard.saved = await page
-      .context()
-      .cookies()
-      .then(async (cookies) => ({ cookies, ...(await page.evaluate(readStorage)) }))
-      .catch(() => null);
-    await page.route('**/*', guard.route);
+    // On a recorded flow's step every fresh page is a replay in a new browser context (ADR 0035,
+    // section 4): there is nothing to put back, and one context's cookies never go into another.
+    guard.saved = drv.ctx.flowStep
+      ? null
+      : await page
+          .context()
+          .cookies()
+          .then(async (cookies) => ({ cookies, ...(await page.evaluate(readStorage)) }))
+          .catch(() => null);
+    await guard.guard(page);
     await page.evaluate(stubWindowOpen).catch(() => undefined);
     return guard;
   }
 
-  /** Puts storage back, then a fresh load of the page with `window.open` stubbed. */
+  /**
+   * Puts storage back, then a fresh load of the page (a replay on a flow step, guarded like the
+   * first) with `window.open` stubbed.
+   */
   async fresh(): Promise<void> {
     await this.restore();
     await this.drv.fresh();
+    await this.guard(this.drv.page);
     await this.drv.page.evaluate(stubWindowOpen).catch(() => undefined);
   }
 
@@ -146,7 +172,7 @@ export class PressGuard {
   }
 
   async dispose(): Promise<void> {
-    await this.drv.page.unroute('**/*', this.route).catch(() => undefined);
+    await this.unguard();
     await this.restore();
     // Whatever the last action left behind, the next script starts from a clean load.
     this.drv.touch();

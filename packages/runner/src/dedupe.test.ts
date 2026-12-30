@@ -486,6 +486,29 @@ describe('withTimeout', () => {
     );
     await expect(withTimeout(Promise.resolve(1), 10, 'fast')).resolves.toBe(1);
   });
+
+  it('waits longer by the time spent waiting for flow replays (ADR 0035, Amendment 2)', async () => {
+    vi.useFakeTimers();
+    try {
+      let waited = 0;
+      let settled = false;
+      const run = withTimeout(new Promise(() => undefined), 100, 'engine', () => waited).catch(
+        (err: unknown) => {
+          settled = true;
+          throw err;
+        },
+      );
+      run.catch(() => undefined);
+      waited = 50;
+      await vi.advanceTimersByTimeAsync(100);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(50);
+      expect(settled).toBe(true);
+      await expect(run).rejects.toThrow(/engine timed out after 100ms/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('groupDefaultSizeTargets (one default-size question per page view, #207)', () => {

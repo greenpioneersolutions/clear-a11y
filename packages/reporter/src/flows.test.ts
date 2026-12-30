@@ -3,6 +3,7 @@ import { sampleFlowsResult, sampleResult } from '../test/sample.js';
 import {
   engineNotRunReason,
   flowCounts,
+  replaysSaid,
   flowSarifProperties,
   flowView,
   flowViews,
@@ -66,7 +67,7 @@ describe('flowViews', () => {
     const gaps = checkout?.scans[0]?.enginesNotRun ?? [];
     expect(gaps.map((g) => g.engine)).toEqual(['engine-keyboard', 'engine-states', 'ai-alt-text']);
     expect(gaps[0]?.reason).toMatch(/changes the page.*no replay was made/);
-    expect(gaps[1]?.reason).toMatch(/exploring states/);
+    expect(gaps[1]?.reason).toMatch(/changes the page.*no replay was made/);
     expect(gaps[2]?.reason).toMatch(/sends page content to a model/);
   });
 
@@ -163,10 +164,73 @@ describe('flowViews', () => {
 
 describe('engineNotRunReason', () => {
   it('explains a page-changing engine with no replay available', () => {
-    expect(engineNotRunReason('engine-widgets', {})).toMatch(/none was available to it/);
+    const reason = engineNotRunReason('engine-widgets', {});
+    expect(reason).toMatch(/^it changes the page, so it needs a replay of this step/);
+    expect(reason).toMatch(/none was left for it, or its replay failed/);
   });
   it('explains personas like AI judges', () => {
     expect(engineNotRunReason('persona-screen-reader', {})).toMatch(/model/);
+  });
+  it('names the setting that would run it when the replays ran out (Amendment 2)', () => {
+    const reason = engineNotRunReason('engine-states', {
+      replays: { limit: 3, used: 3, failed: 0 },
+    });
+    expect(reason).toMatch(/none was left for it \(3 at this step\)/);
+    expect(reason).toContain('flows.maxReplaysPerScan');
+    expect(
+      engineNotRunReason('engine-widgets', { replays: { limit: 0, used: 0, failed: 0 } }),
+    ).toMatch(/flows\.maxReplaysPerScan is 0/);
+  });
+  it("says what the runner's joined checks are", () => {
+    expect(engineNotRunReason('hover-links', {})).toMatch(
+      /^it is the check of links shown on hover/,
+    );
+    expect(engineNotRunReason('tab-walk-zoom', {})).toMatch(/Tab walk at 400% zoom/);
+    expect(engineNotRunReason('bypass-navigation', {})).toMatch(/skip repeated navigation/);
+  });
+});
+
+describe('replays of a scan step (ADR 0035, Amendment 2)', () => {
+  it('says how many replays were used of the limit, and how many failed', () => {
+    expect(replaysSaid({ limit: 3, used: 2, failed: 0 }, 0)).toBe('2 of 3 replays used');
+    expect(replaysSaid({ limit: 1, used: 1, failed: 1 }, 0)).toBe(
+      '1 of 1 replay used, 1 of them failed',
+    );
+  });
+
+  it('names the setting when the limit was reached and engines did not run', () => {
+    expect(replaysSaid({ limit: 3, used: 3, failed: 0 }, 2)).toBe(
+      '3 of 3 replays used. A higher flows.maxReplaysPerScan in your configuration would run more engines here',
+    );
+    expect(replaysSaid({ limit: 0, used: 0, failed: 0 }, 0)).toBe('No replays at this step');
+  });
+
+  it('shows the replays on the step view, with no hint when replays were skipped', () => {
+    const [checkout, signIn] = flowViews(sampleFlowsResult());
+    expect(signIn?.scans[0]?.replays).toEqual({ limit: 3, used: 3, failed: 1 });
+    expect(signIn?.scans[0]?.replaysSaid).toBe('3 of 3 replays used, 1 of them failed');
+    expect(checkout?.scans[0]?.replaysSaid).toBe('No replays at this step');
+  });
+
+  it("counts findings of states opened at the step as the step's", () => {
+    const run: FlowRun = {
+      id: 'f',
+      name: 'F',
+      viewport: 'desktop',
+      status: 'completed',
+      steps: [],
+      scans: [{ step: 2, state: 'f/a', status: 'scanned' }],
+    };
+    const base = sampleFlowsResult().findings[0]!;
+    const at = (state: string) => ({ ...base, page: { ...base.page, state, viewport: 'desktop' } });
+    const view = flowView(run, 1, {
+      findings: [at('f/a'), at('f/a>dialog:open#terms'), at('f/ab'), at('f/b')],
+      errors: [],
+    });
+    expect(view.scans[0]?.findings.map((f) => f.page.state)).toEqual([
+      'f/a',
+      'f/a>dialog:open#terms',
+    ]);
   });
 });
 

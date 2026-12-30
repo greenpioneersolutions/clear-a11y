@@ -28,7 +28,7 @@ import {
   shortValueWarnings,
   type SecretsFileDeps,
 } from './flows.js';
-import { flowBudgetMs, pageChangedProblem } from './flow-run.js';
+import { flowBudgetMs, pageChangedProblem, replayWarning } from './flow-run.js';
 import { sendsPageContent } from './scan.js';
 
 const SECRET = 'correct-horse-battery';
@@ -428,5 +428,38 @@ describe('flow steps', () => {
     expect(sendsPageContent('engine-static')).toBe(false);
     expect(sendsPageContent('engine-voice')).toBe(false);
     expect(sendsPageContent('engine-pdf')).toBe(false);
+  });
+});
+
+describe('replay warning before the run (ADR 0035, Amendment 2)', () => {
+  it('says nothing at the default limit of 3 or lower', () => {
+    expect(replayWarning(flowOf(), 3, 2)).toBeUndefined();
+    expect(replayWarning(flowOf(), 0, 2)).toBeUndefined();
+  });
+
+  it('names the flow and the most replays: viewports x replayable scan steps x limit', () => {
+    const warning = replayWarning(flowOf(), 20, 2);
+    expect(warning).toContain('flow "shop"');
+    expect(warning).toContain('up to 40 times');
+    expect(warning).toContain('flows.maxReplaysPerScan is 20');
+  });
+
+  it('warns that a sign-in repeats when the flow types into a field, never quoting the value', () => {
+    const warning = replayWarning(flowOf(), 10, 1) ?? '';
+    expect(warning).toContain('sign-in is repeated');
+    expect(warning).not.toContain('CLEAR_A11Y_FLOW_SHOP_USER');
+    expect(warning).not.toContain(SECRET);
+    const noTyping = flowOf(
+      flowJson('browse', [
+        { do: 'click', target: { role: 'link', name: 'Shop' } },
+        { do: 'scan', state: 'shop' },
+      ]),
+    );
+    expect(replayWarning(noTyping, 10, 1)).not.toContain('sign-in');
+  });
+
+  it('says nothing when no step may replay', () => {
+    expect(replayWarning(flowOf({ ...flowJson(), restore: 'none' }), 20, 2)).toBeUndefined();
+    expect(replayWarning(flowOf(), 20, 0)).toBeUndefined();
   });
 });

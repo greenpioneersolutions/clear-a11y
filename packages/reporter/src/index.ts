@@ -10,6 +10,8 @@ export {
   flowSarifProperties,
   flowView,
   flowViews,
+  REPLAY_SETTING,
+  replaysSaid,
   type FlowEngineGap,
   type FlowScanCoverage,
   type FlowScanView,

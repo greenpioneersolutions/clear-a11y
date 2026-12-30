@@ -1,7 +1,12 @@
 import {
   captureElement,
   captureElementPng,
+  deadlineIn,
   ensureHelpers,
+  isOwnPageState,
+  pastDeadline,
+  reloadPageView,
+  restoreWaitMs,
   toPlaywrightSelector,
   type Engine,
   type Page,
@@ -14,7 +19,7 @@ import { formAction, submitAndObserve, type FormMode, type SubmitObservation } f
 import { collectRenderedSuggestionFields } from './suggestion-in-page.js';
 import { mergeCandidates, type InputCandidate } from './custom-controls.js';
 import type { StateAction } from './descriptor.js';
-import { tryCandidate, type CandidateResult } from './discover.js';
+import { tryCandidate, withoutCommitLike, type CandidateResult } from './discover.js';
 import {
   INPUT_READ_LIMIT,
   MAX_INPUT_OPENERS,
@@ -45,6 +50,8 @@ import {
 } from './in-page.js';
 import { resolveStatesOptions, type StatesOptions } from './options.js';
 import { DESTRUCTIVE_NAME, installRouteGuard, sameDocument } from './safety.js';
+import { NoFreshPage, pressableHere, stateLabel, unlessNoFreshPage } from './flow-step.js';
+import { valueForEvidence } from './field-values.js';
 import {
   collectTypingFields,
   readFieldLabels,
@@ -180,7 +187,8 @@ interface Explorer {
  * do, so the first true means the budget cut this page short: it tells the runner once.
  */
 function outOfTime(ex: Explorer): boolean {
-  if (Date.now() <= ex.deadline) return false;
+  // Waiting for a replay of a flow step isn't the engine's own time (ADR 0035, Amendment 2).
+  if (!pastDeadline(ex.ctx, ex.deadline)) return false;
   if (!ex.cut) {
     ex.cut = true;
     ex.ctx.reportIncomplete?.('time-budget');
@@ -188,8 +196,27 @@ function outOfTime(ex: Explorer): boolean {
   return true;
 }
 
+/**
+ * The page back as it loaded: loaded again on an ordinary page; on a recorded flow's step a replay
+ * of the journey (`reloadPageView`, which makes it `ctx.page`), route-guarded like the first.
+ * Throws `NoFreshPage` when the step has no replay left for this engine.
+ */
+async function resetPage(ex: Explorer): Promise<void> {
+  if (!ex.ctx.flowStep) {
+    await reload(ex.page, ex.url, ex.ctx.config.timeoutMs);
+    return;
+  }
+  const page = await reloadPageView(ex.ctx);
+  if (!page) throw new NoFreshPage();
+  ex.page = page;
+  // A replay is a new browser context: the guard goes on its page too, so a form submitted on it
+  // is never sent and a link never leaves the step.
+  await installRouteGuard(page, ex.url);
+  await ensureHelpers(page);
+}
+
 async function fresh(ex: Explorer): Promise<void> {
-  if (ex.dirty) await reload(ex.page, ex.url, ex.ctx.config.timeoutMs);
+  if (ex.dirty) await resetPage(ex);
   ex.dirty = true;
 }
 
@@ -220,7 +247,11 @@ function finding(
     tier: input.tier,
     confidence: input.tier === 'violation' ? 0.9 : 0.7,
     engine: ENGINE_NAME,
-    page: { url: ex.ctx.url, state: input.state, viewport: ex.ctx.viewport.name },
+    page: {
+      url: ex.ctx.url,
+      state: stateLabel(ex.ctx, input.state),
+      viewport: ex.ctx.viewport.name,
+    },
     target: { selector: input.selector, ...(input.name ? { name: input.name } : {}) },
     evidence: { ...(input.html ? { html: input.html } : {}), data: input.data },
     message: input.message,
@@ -402,7 +433,7 @@ async function checkImageSwaps(ex: Explorer, candidates: readonly Candidate[]): 
     )
     .map((c) => c.selector);
   if (pressable.length === 0 || outOfTime(ex)) return;
-  if (ex.dirty) await reload(ex.page, ex.url, ex.ctx.config.timeoutMs);
+  if (ex.dirty) await resetPage(ex);
   ex.dirty = false;
   const controls = await ex.page
     .evaluate(imageSwapControls, { selectors: pressable, max: MAX_IMAGE_SWAP_CONTROLS })
@@ -1067,6 +1098,9 @@ async function canvasStrokes(
   ex: Explorer,
   selectors: string[],
 ): Promise<CanvasStroke[][] | undefined> {
+  // A flow step can't be loaded again with the recorder installed (a replay is a new browser
+  // context): line styles stay unknown there.
+  if (ex.ctx.flowStep) return undefined;
   let script: { dispose(): Promise<void> } | undefined;
   try {
     script = await ex.page.addInitScript(installCanvasStrokeRecorder);
@@ -1231,10 +1265,12 @@ async function checkCharts(ex: Explorer): Promise<void> {
 
 /** Submits each form empty and with invalid values, then checks how errors are identified. */
 async function checkForms(ex: Explorer): Promise<void> {
-  const { forms } = await ex.page.evaluate(collectForms, {
+  const collected = await ex.page.evaluate(collectForms, {
     max: ex.opts.maxForms,
     destructive: DESTRUCTIVE_NAME.source,
   });
+  // On a flow page a form whose submit control is commit-like ("Place order") is never submitted.
+  const forms = pressableHere(collected.forms, ex.ctx.flowStep, (f) => f.submitName);
   const formatChecked = new Set<string>();
   for (const form of forms) {
     // states/error-suggestion-missing: what the empty submit found waits for the invalid submit,
@@ -1482,7 +1518,10 @@ async function checkRenderedSuggestions(ex: Explorer): Promise<void> {
             expects: hit.constraint.words,
             errorText: hit.message,
             errorSelector: f.errors.map((e) => e.selector),
-            value: f.value,
+            // Never on a flow step, never for a password or card field (field-values.ts).
+            ...(valueForEvidence(f, ex.ctx.flowStep) !== undefined
+              ? { value: valueForEvidence(f, ex.ctx.flowStep) }
+              : {}),
           },
         }),
       );
@@ -1629,9 +1668,7 @@ async function checkTypedLabels(ex: Explorer): Promise<void> {
         error: String(err),
       });
     }
-    if (!sameDocument(ex.page.url(), ex.url)) {
-      await reload(ex.page, ex.url, ex.ctx.config.timeoutMs);
-    }
+    if (!sameDocument(ex.page.url(), ex.url)) await resetPage(ex);
   }
 }
 
@@ -1729,7 +1766,7 @@ async function openForInput(ex: Explorer, state: InputState | null): Promise<boo
     await fresh(ex);
     return true;
   }
-  await reload(ex.page, ex.url, ex.ctx.config.timeoutMs);
+  await resetPage(ex);
   ex.dirty = true;
   try {
     await performAction(ex.page, state.action, ex.opts);
@@ -1759,7 +1796,12 @@ async function readControls(
     ex.ctx.log.debug('states: control not changed (destructive name)', { ...s });
   }
   return {
-    inputs: mergeCandidates(collected.inputs, collected.custom, DESTRUCTIVE_NAME, INPUT_READ_LIMIT),
+    // On a flow page a control with a commit-like name ("Confirm order") is never changed.
+    inputs: pressableHere(
+      mergeCandidates(collected.inputs, collected.custom, DESTRUCTIVE_NAME, INPUT_READ_LIMIT),
+      ex.ctx.flowStep,
+      (c) => c.name,
+    ),
     hidden: collected.hidden,
     truncated: collected.truncated,
   };
@@ -1845,7 +1887,7 @@ async function withInputCrop(
   state: InputState | null,
 ): Promise<Finding> {
   if (!ex.ctx.config.output.screenshots) return f;
-  if (!(await openForInput(ex, state).catch(() => false))) return f;
+  if (!(await openForInput(ex, state).catch(unlessNoFreshPage(false)))) return f;
   run.crops++;
   const shot = await captureElement(
     ex.ctx,
@@ -1870,7 +1912,7 @@ async function focusAloneMoves(
   state: InputState | null,
 ): Promise<boolean> {
   if (!needsFocusOnlyPass(change.kind) || !change.detail || outOfTime(ex)) return false;
-  if (!(await openForInput(ex, state).catch(() => false))) return false;
+  if (!(await openForInput(ex, state).catch(unlessNoFreshPage(false)))) return false;
   ex.dirty = true;
   const seen = await probeFocusOnly(ex.page, input, ex.opts).catch(() => undefined);
   return seen !== undefined && focusAloneMoved(change.detail, seen);
@@ -1893,7 +1935,7 @@ async function probeControls(
       ex.ctx.log.debug('states: input budget used up', { remaining: input.selector });
       return 'engine';
     }
-    const stop = inputStop(Date.now(), run.deadline, run.probed, ex.opts.maxInputs);
+    const stop = inputStop(inputNow(ex), run.deadline, run.probed, ex.opts.maxInputs);
     if (stop) {
       for (const rest of inputs.slice(i)) {
         if (!run.seen.has(rest.selector)) {
@@ -1944,7 +1986,9 @@ async function probeOpenedStates(ex: Explorer, run: InputRun): Promise<ProbeEnd>
       max: ex.opts.maxCandidates,
       destructive: DESTRUCTIVE_NAME.source,
     })
-    .catch(() => ({ candidates: [] as Candidate[] }));
+    .catch(() => ({ candidates: [] as Candidate[] }))
+    // On a flow page a commit-like control is never pressed to open a state.
+    .then((r) => (ex.ctx.flowStep ? { candidates: withoutCommitLike(r.candidates).kept } : r));
   const linked = await ex.page
     .evaluate(
       openersOfHiddenInputs,
@@ -1958,7 +2002,7 @@ async function probeOpenedStates(ex: Explorer, run: InputRun): Promise<ProbeEnd>
     .catch(() => [] as boolean[]);
   for (const opener of pickStateOpeners(candidates, linked, MAX_INPUT_OPENERS)) {
     if (outOfTime(ex)) return 'engine';
-    const stop = inputStop(Date.now(), run.deadline, run.probed, ex.opts.maxInputs);
+    const stop = inputStop(inputNow(ex), run.deadline, run.probed, ex.opts.maxInputs);
     if (stop) return stop;
     await fresh(ex);
     const result = await tryCandidate(ex.page, ex.url, opener, ex.opts).catch(
@@ -1991,14 +2035,17 @@ async function probeOpenedStates(ex: Explorer, run: InputRun): Promise<ProbeEnd>
  * one time budget (`inputBudgetMs`) and one cap (`maxInputs`); controls left over are reported as
  * not checked for this rule (ADR 0026).
  */
+/** The clock for the 3.2.2 probe's budget: time spent waiting for replays of a flow step left out. */
+const inputNow = (ex: Explorer): number => Date.now() - restoreWaitMs(ex.ctx);
+
 async function checkInputs(ex: Explorer): Promise<void> {
   if (ex.opts.maxInputs === 0) return;
-  if (ex.dirty) await reload(ex.page, ex.url, ex.ctx.config.timeoutMs);
+  if (ex.dirty) await resetPage(ex);
   ex.dirty = false;
   const read = await readControls(ex);
   if (!read) return;
   const run: InputRun = {
-    deadline: Date.now() + ex.opts.inputBudgetMs,
+    deadline: inputNow(ex) + ex.opts.inputBudgetMs,
     probed: 0,
     seen: new Set(),
     unprobed: [],
@@ -2039,8 +2086,11 @@ async function checkInputs(ex: Explorer): Promise<void> {
 export function createStatesEngine(): Engine {
   return {
     name: ENGINE_NAME,
+    // On a recorded flow's step every reset is a replay (`ctx.restore`), never a load of its
+    // address, and commit-like controls are never pressed (ADR 0035, Amendment 2).
+    runsOnFlowSteps: true,
     async run(ctx: PageContext): Promise<Finding[]> {
-      if (ctx.state !== 'default') return [];
+      if (!isOwnPageState(ctx)) return [];
       const opts = resolveStatesOptions(ctx.config);
       const page = ctx.page;
       const url = page.url();
@@ -2051,30 +2101,48 @@ export function createStatesEngine(): Engine {
         page,
         url,
         opts,
-        deadline: Date.now() + opts.budgetMs,
+        deadline: deadlineIn(ctx, opts.budgetMs),
         cut: false,
         dirty: false,
         findings: new Map(),
         crops: 0,
       };
-      const { candidates } = await page.evaluate(collectCandidates, {
+      const collected = await page.evaluate(collectCandidates, {
         max: opts.maxCandidates,
         destructive: DESTRUCTIVE_NAME.source,
       });
+      // On a flow page (possibly signed in) commit-like controls are never pressed (ADR 0035).
+      const candidates = ctx.flowStep
+        ? withoutCommitLike(collected.candidates).kept
+        : collected.candidates;
+      // A check that needs a reset at a flow step with no replay left stops there, and its rules
+      // are reported `cap` (Amendment 2); the checks after it still run when they need no reset.
+      const capped = async (rules: readonly RuleMeta[], check: () => Promise<unknown>) => {
+        try {
+          await check();
+        } catch (err) {
+          if (!(err instanceof NoFreshPage)) throw err;
+          if (rules.length === 0) ctx.reportIncomplete?.('cap');
+          for (const rule of rules) ctx.reportIncomplete?.('cap', { ruleId: rule.id });
+        }
+      };
       await checkColorCues(ex);
       await checkCharts(ex);
       const red = await checkRenderedErrors(ex);
       await checkRenderedMessages(ex, red);
       await checkHiddenErrors(ex);
       await checkRenderedSuggestions(ex);
-      await checkExpanded(ex, candidates);
-      await checkImageSwaps(ex, candidates);
-      await checkFocusLoss(ex, candidates);
-      if (ex.dirty) await reload(page, url, ctx.config.timeoutMs);
-      ex.dirty = false;
-      await checkForms(ex);
-      await checkTypedLabels(ex);
-      await checkInputs(ex);
+      await capped([expandedStateMismatchRule], () => checkExpanded(ex, candidates));
+      await capped([altNotUpdatedRule], () => checkImageSwaps(ex, candidates));
+      await capped([focusLostAfterChangeRule], () => checkFocusLoss(ex, candidates));
+      // Form submits report several rules: a cap there covers the engine's findings on the page.
+      await capped([], async () => {
+        if (ex.dirty) await resetPage(ex);
+        ex.dirty = false;
+        await checkForms(ex);
+      });
+      await capped([vanishingLabelRule], () => checkTypedLabels(ex));
+      await capped([contextChangeOnInputRule], () => checkInputs(ex));
       return [...ex.findings.values()];
     },
   };

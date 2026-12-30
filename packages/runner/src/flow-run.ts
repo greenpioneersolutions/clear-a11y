@@ -35,6 +35,8 @@ import {
 import {
   createStepRestorer,
   flowDeadlineExtensionMs,
+  flowTypes,
+  mostReplaysPerViewport,
   stepReplayBudgetMs,
   stepReplays,
 } from './flow-restore.js';
@@ -127,9 +129,13 @@ export async function runFlows(
     });
   }
 
+  // Replays per `scan` step and viewport: only the user's config sets it (ADR 0035, Amendment 2).
+  const replayLimit = config.flows.maxReplaysPerScan;
   for (const prepared of setup.prepared) {
     const { flow } = prepared;
     const viewports = flowViewports(flow, config.viewports);
+    const warning = replayWarning(flow, replayLimit, viewports.length);
+    if (warning && prepared.problem === undefined) options.log.warn(warning);
     if (viewports.length === 0) {
       const reason = `none of the flow's viewports (${(flow.viewports ?? []).join(', ')}) is configured`;
       runs.push(notStartedRun(prepared, firstViewport, reason));
@@ -191,7 +197,7 @@ export async function runFlows(
             // from its start in a new browser context, a few times at most (ADR 0035, section 4),
             // and none when an earlier step pressed a commit-like control or one the check can't
             // judge (Amendment 1).
-            const plan = stepReplays(flow, index, FLOW_LIMITS.maxReplaysPerScan, seen);
+            const plan = stepReplays(flow, index, replayLimit, seen);
             if (plan.skipped && plan.replays === 0 && flow.restore === undefined) {
               options.log.warn(
                 `flow "${flow.id}" step ${index + 1}: no replays of this step: ${plan.skipped}`,
@@ -254,6 +260,7 @@ export async function runFlows(
               ...(r.enginesNotRun.length ? { enginesNotRun: r.enginesNotRun } : {}),
               ...(plan.skipped ? { replaysSkipped: plan.skipped } : {}),
               ...(r.skippedControls.length ? { skippedControls: r.skippedControls } : {}),
+              replays: { limit: plan.replays, used: restorer.used, failed: restorer.failed },
             });
           },
         };
@@ -282,6 +289,27 @@ export async function runFlows(
   }
   if (incompletePages.length) collected.incompletePages = incompletePages;
   return { collected, runs };
+}
+
+/**
+ * The log line before a flow runs when it may replay more than the default 3 times at a step
+ * (ADR 0035, Amendment 2): the flow, the most replays it may make in the run (viewports × the
+ * `scan` steps a replay may be made for × the limit), and, when it types into a field, that each
+ * replay repeats the sign-in. Names the flow by id only, never a typed value. Undefined when the
+ * limit is the default or lower, or the flow can make no replay. Pure.
+ */
+export function replayWarning(
+  flow: Pick<Flow, 'id' | 'restore' | 'steps'>,
+  limit: number,
+  viewports: number,
+): string | undefined {
+  if (limit <= FLOW_LIMITS.defaultReplaysPerScan || viewports <= 0) return undefined;
+  const most = viewports * mostReplaysPerViewport(flow, limit);
+  if (most === 0) return undefined;
+  const signIn = flowTypes(flow)
+    ? ' Each replay repeats the journey from its start, including what it types, so a sign-in is repeated each time: use a test account, or start from `auth.storageState`.'
+    : ' Each replay repeats the journey from its start.';
+  return `flow "${flow.id}" may be replayed up to ${most} times in this run (flows.maxReplaysPerScan is ${limit}).${signIn}`;
 }
 
 function flowError(flow: Flow, viewport: string, message: string) {

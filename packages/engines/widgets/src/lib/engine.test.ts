@@ -1,5 +1,11 @@
 import { parseWidgetsConfig } from './config.js';
-import { createWidgetsEngine, ENGINE_NAME, planWidgets, runsInState } from './engine.js';
+import {
+  contractRules,
+  createWidgetsEngine,
+  ENGINE_NAME,
+  planWidgets,
+  runsInState,
+} from './engine.js';
 import { WIDGET_KINDS } from './types.js';
 
 describe('createWidgetsEngine', () => {
@@ -7,6 +13,8 @@ describe('createWidgetsEngine', () => {
     const engine = createWidgetsEngine();
     expect(engine.name).toBe(ENGINE_NAME);
     expect(engine.mutatesPage).not.toBe(false);
+    // It resets a flow step only through ctx.restore (ADR 0035, Amendment 2).
+    expect(engine.runsOnFlowSteps).toBe(true);
   });
 });
 
@@ -15,6 +23,27 @@ describe('runsInState', () => {
     expect(runsInState({ state: 'default' })).toBe(true);
     expect(runsInState({ state: 'default', stateMeta: { kind: 'default' } })).toBe(true);
     expect(runsInState({ state: 'dialog:open#x', stateMeta: { kind: 'dialog' } })).toBe(false);
+  });
+
+  it('runs at a recorded flow step, its page’s own state, never in a state opened there', () => {
+    expect(runsInState({ state: 'shop/basket', stateMeta: { kind: 'flow' } })).toBe(true);
+    expect(runsInState({ state: 'shop/basket>dialog:open#x', stateMeta: { kind: 'dialog' } })).toBe(
+      false,
+    );
+  });
+});
+
+describe('contractRules', () => {
+  it('names the engine rules a stopped script leaves unchecked', () => {
+    expect(contractRules('disclosure')).toEqual(['widgets/disclosure-keyboard']);
+    expect(contractRules('menu-button')).toContain('widgets/menu-keyboard');
+    expect(contractRules('tabs')).toEqual(
+      expect.arrayContaining(['widgets/tabs-keyboard', 'widgets/tabs-selected-state']),
+    );
+    for (const kind of WIDGET_KINDS) {
+      expect(contractRules(kind), kind).not.toContain('widgets/widget-relationships');
+      for (const id of contractRules(kind)) expect(id.startsWith('widgets/'), id).toBe(true);
+    }
   });
 });
 

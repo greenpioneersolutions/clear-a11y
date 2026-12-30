@@ -85,6 +85,42 @@ describe('createHoverLinkCheck', () => {
     await createHoverLinkCheck(deps).run(ctxIn('default', report));
     expect(report).toHaveBeenCalledWith('time-budget', { ruleId: HOVER_LINK_RULE_ID });
   });
+
+  it('runs at a recorded flow step and names itself for the step’s record (ADR 0035, Amendment 2)', async () => {
+    const deps: HoverLinkCheckDeps = {
+      precheck: async () => true,
+      discover: vi.fn(async () => ({ menus: [menu], cut: false })),
+      check: vi.fn(async (ctx: PageContext) => [finding(ctx)]),
+    };
+    const step = createHoverLinkCheck(deps);
+    const flow = {
+      ...ctxIn('shop/basket'),
+      stateMeta: { kind: 'flow' },
+      flowStep: true,
+    } as unknown as PageContext;
+    expect(step.runsOnFlowSteps).toBe(true);
+    expect(step.flowName).toBe('hover-links');
+    expect(step.ruleIds).toEqual([HOVER_LINK_RULE_ID]);
+    expect(await step.worthRunning(flow)).toBe(true);
+    expect((await step.run(flow)).map((f) => f.page.state)).toEqual(['shop/basket']);
+  });
+
+  it('reports a cap, and skips the keyboard half, when a hover left a flow step with no replay left', async () => {
+    const report = vi.fn();
+    const deps: HoverLinkCheckDeps = {
+      precheck: async () => true,
+      discover: async () => ({ menus: [menu], cut: false, capped: true }),
+      check: vi.fn(async () => []),
+    };
+    const flow = {
+      ...ctxIn('shop/basket', report),
+      stateMeta: { kind: 'flow' },
+      flowStep: true,
+    } as unknown as PageContext;
+    expect(await createHoverLinkCheck(deps).run(flow)).toEqual([]);
+    expect(deps.check).not.toHaveBeenCalled();
+    expect(report).toHaveBeenCalledWith('cap', { ruleId: HOVER_LINK_RULE_ID });
+  });
 });
 
 describe("the step's cost", () => {

@@ -23,7 +23,11 @@ const AiSectionSchema = AiOptionsSchema.strict();
 /** `config.native` keys an app scan request sets at its top level instead (`appId`, ...). */
 const NATIVE_TOP_LEVEL_KEYS = ['appId', 'platform', 'screens'] as const;
 
-type Policy = Pick<ServerConfig, 'maxTargets' | 'maxPages' | 'maxTimeoutMs' | 'aiKeyEnvs'>;
+type Policy = Pick<ServerConfig, 'maxTargets' | 'maxPages' | 'maxTimeoutMs' | 'aiKeyEnvs'> &
+  Partial<Pick<ServerConfig, 'maxFlowReplaysPerScan'>>;
+
+/** Replays per flow `scan` step a request may ask for when the operator set no cap (core's default). */
+const DEFAULT_FLOW_REPLAYS = 3;
 
 /**
  * The POST /scans body: the queue's `ScanJobPayload` (http(s) targets, or `kind: "app"` with an
@@ -38,7 +42,7 @@ export function createScanRequestSchema(policy: Policy) {
     const config = (body.config ?? {}) as Record<string, unknown> & {
       targets?: string[];
       auth?: { storageState?: string };
-      flows?: { files?: unknown; secretsFile?: unknown };
+      flows?: { files?: unknown; secretsFile?: unknown; maxReplaysPerScan?: number };
       output?: { dir?: string };
       crawl?: { maxPages?: number; sameOrigin?: boolean };
       timeoutMs?: number;
@@ -128,6 +132,15 @@ export function createScanRequestSchema(policy: Policy) {
       issue(
         ['config', 'flows', 'secretsFile'],
         'is not accepted over the API (there is no secrets file on the server)',
+      );
+    }
+    // Each replay repeats a flow's journey (a sign-in included) on this server's browser: a
+    // request may not ask for more than the operator allows (ADR 0035, Amendment 2).
+    const maxReplays = policy.maxFlowReplaysPerScan ?? DEFAULT_FLOW_REPLAYS;
+    if ((config.flows?.maxReplaysPerScan ?? 0) > maxReplays) {
+      issue(
+        ['config', 'flows', 'maxReplaysPerScan'],
+        `at most ${maxReplays} on this server (CLEAR_A11Y_MAX_FLOW_REPLAYS)`,
       );
     }
     if (config.analytics?.endpoint) {

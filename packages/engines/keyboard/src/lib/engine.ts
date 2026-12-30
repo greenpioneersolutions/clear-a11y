@@ -8,6 +8,7 @@ import {
 } from '@clear-a11y/browser';
 import {
   createFinding,
+  isSafeToActivateOnFlow,
   type Evidence,
   type FocusStop,
   type Finding,
@@ -2608,7 +2609,7 @@ async function followSkipLinks(
   // Only from the top, and only when the page leaves something to settle: a question about the
   // block, or no landmark and no heading at all (axe asks about `bypass` then).
   if (fromTop && !unverified && (draft || (!structure.hasMainLandmark && !structure.hasHeadings))) {
-    const toggle = await findBlockToggle(page, ahead, facts);
+    const toggle = await findBlockToggle(page, ahead, facts, ctx.flowStep);
     if (toggle) return { ...toggle, draft, presses };
   }
   if (draft) {
@@ -2679,6 +2680,7 @@ async function findBlockToggle(
   page: Page,
   ahead: readonly string[],
   facts: readonly LeadingStopFacts[],
+  flowStep?: boolean,
 ): Promise<{ toggle: string; block: string[] } | null> {
   for (let t = 0; t < Math.min(HOP_WINDOW, ahead.length - 1); t++) {
     const selector = ahead[t] as string;
@@ -2687,6 +2689,8 @@ async function findBlockToggle(
     const block = ahead.slice(found.start, found.start + found.length);
     const toggle = await page.evaluate(toggleFacts, [selector, block] as [string, string[]]);
     if (!toggle || !isBlockToggleCandidate(toggle)) continue;
+    // On a recorded flow's page nothing commit-like or nameless is pressed (ADR 0035, Amendment 2).
+    if (flowStep === true && !isSafeToActivateOnFlow(toggle.name)) continue;
     if (!(await page.evaluate(safeToPress, selector))) continue;
     // A control that names what it hides (`aria-controls`): its block is the stops in there, not
     // the content links that follow the menu.

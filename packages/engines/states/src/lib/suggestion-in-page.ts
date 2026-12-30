@@ -26,7 +26,10 @@ export interface RenderedSuggestionField {
   shown: string;
   /** The visible error messages tied to the field. */
   errors: { selector: string; text: string }[];
-  /** The field's current value (at most 80 characters). */
+  /**
+   * The field's current value (at most 80 characters); empty for a password, one-time code or
+   * card field (`isSensitiveField`).
+   */
   value: string;
   html: string;
 }
@@ -170,7 +173,19 @@ export function collectRenderedSuggestionFields(args: {
           selector: H.selector(x),
           text: clean(x.textContent ?? '').slice(0, 300),
         })),
-        value: el.value.slice(0, 80),
+        // A secret's value is never read out of the page (see field-values.ts).
+        value:
+          type === 'password' ||
+          (attr('autocomplete') ?? '')
+            .toLowerCase()
+            .split(/\s+/)
+            .some(
+              (t) =>
+                ['one-time-code', 'current-password', 'new-password'].includes(t) ||
+                t.startsWith('cc-'),
+            )
+            ? ''
+            : el.value.slice(0, 80),
         html: H.snippet(el),
       });
     }

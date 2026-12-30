@@ -1,4 +1,13 @@
-import { ensureHelpers, type Page, type PageContext } from '@clear-a11y/browser';
+import {
+  deadlineIn,
+  ensureHelpers,
+  pastDeadline,
+  reloadPageView,
+  type Page,
+  type PageContext,
+  type Snapshot,
+  type VisibleSetDiff,
+} from '@clear-a11y/browser';
 import { describe, performAction, reload, snapshot } from './actions.js';
 import {
   classifyState,
@@ -26,7 +35,13 @@ import {
   type MenuControls,
 } from './language-switches.js';
 import { resolveStatesOptions, type StatesOptions, type StatesOptionsInput } from './options.js';
-import { DESTRUCTIVE_NAME, installRouteGuard, isCommitLikeName, sameDocument } from './safety.js';
+import {
+  DESTRUCTIVE_NAME,
+  installRouteGuard,
+  isCommitLikeName,
+  isSafeToActivateOnFlow,
+  sameDocument,
+} from './safety.js';
 import { stateId, uniqueId } from './state-id.js';
 import { visibleSetDiff } from './visible-set-diff.js';
 
@@ -56,6 +71,53 @@ export interface DiscoverHooks {
    * flow page (`ctx.flowStep`), commit-like, so the report can list them.
    */
   skippedControls?: (controls: SkippedControl[]) => void;
+  /**
+   * On a recorded flow's step (`ctx.flowStep`), asked before each reset (a replay of the journey)
+   * with the number of states kept so far: false stops exploring, so the replays left can scan
+   * those states, and discovery reports `cap` (ADR 0035, Amendment 2). Without it every reset the
+   * step's share allows is taken.
+   */
+  mayReset?: (statesKept: number) => boolean;
+}
+
+/** Most states discovery keeps on a recorded flow's step (ADR 0035, Amendment 2). */
+export const FLOW_MAX_STATES = 3;
+
+/** The most states discovery keeps: `maxStates`, and at most `FLOW_MAX_STATES` on a flow step. Pure. */
+export function statesLimit(maxStates: number, flowStep: boolean | undefined): number {
+  return flowStep === true ? Math.min(maxStates, FLOW_MAX_STATES) : maxStates;
+}
+
+/**
+ * True when the page shows what it showed before a candidate was tried: nothing became visible
+ * and nothing went away. On a flow step discovery then goes on without a reset. Pure.
+ */
+export function undone(diff: Pick<VisibleSetDiff, 'added' | 'removed'>): boolean {
+  return diff.added.length === 0 && diff.removed.length === 0;
+}
+
+/**
+ * On a flow step, tries to undo a candidate without a reset (ADR 0035, Amendment 2): Escape, the
+ * pointer moved away, focus cleared, then the visible set compared with `baseline`, the page as it
+ * was before anything was tried. True when the page is back as it was.
+ */
+async function undoCandidate(
+  page: Page,
+  url: string,
+  baseline: Snapshot,
+  opts: StatesOptions,
+): Promise<boolean> {
+  try {
+    await page.keyboard.press('Escape');
+    await page.mouse.move(0, 0);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur?.());
+    if (opts.settleMs > 0) await page.waitForTimeout(opts.settleMs);
+    if (!sameDocument(page.url(), url)) return false;
+    const now = await snapshot(page, opts.maxElements);
+    return undone(visibleSetDiff(baseline.visible, now.visible));
+  } catch {
+    return false;
+  }
 }
 
 /** A control discovery did not activate, and its accessible name (page text: untrusted). */
@@ -68,8 +130,10 @@ export interface SkippedControl {
 export const MAX_SKIPPED_CONTROLS = 50;
 
 /**
- * Splits controls into those discovery may activate and those with a commit-like name
- * (`isCommitLikeName`), which it never activates on a flow page. Pure.
+ * Splits controls into those discovery may activate on a flow page and those with a commit-like
+ * name (`isCommitLikeName`), which it never activates there. Controls whose name can't be read
+ * (empty) are in neither: they aren't activated either (`isSafeToActivateOnFlow`), and the report's
+ * list of skipped controls names only commit-like ones. Pure.
  */
 export function withoutCommitLike<T extends SkippedControl>(
   controls: readonly T[],
@@ -78,7 +142,7 @@ export function withoutCommitLike<T extends SkippedControl>(
   const skipped: SkippedControl[] = [];
   for (const c of controls) {
     if (isCommitLikeName(c.name)) skipped.push({ selector: c.selector, name: c.name });
-    else kept.push(c);
+    else if (isSafeToActivateOnFlow(c.name)) kept.push(c);
   }
   return { kept, skipped };
 }
@@ -218,13 +282,19 @@ export async function discoverStates(
   hooks: DiscoverHooks = {},
 ): Promise<StateDescriptor[]> {
   const opts = resolveStatesOptions(ctx.config, overrides);
-  if (opts.maxStates === 0) return [];
+  const maxStates = statesLimit(opts.maxStates, ctx.flowStep);
+  if (maxStates === 0) return [];
   if (opts.viewports && !opts.viewports.includes(ctx.viewport.name)) return [];
-  const { page, log } = ctx;
+  const { log } = ctx;
+  let page = ctx.page;
   const url = page.url();
-  const deadline = Date.now() + opts.budgetMs;
+  // Waiting for a replay of a flow step isn't discovery's own time (ADR 0035, Amendment 2).
+  const deadline = deadlineIn(ctx, opts.budgetMs);
   await installRouteGuard(page, url);
   await ensureHelpers(page);
+  // On a flow step, what the page showed before anything was tried: after each candidate it is
+  // undone without a reset when it can be (Amendment 2).
+  const baseline = ctx.flowStep ? await snapshot(page, opts.maxElements) : undefined;
 
   const destructive = DESTRUCTIVE_NAME.source;
   const collected = await page.evaluate(collectCandidates, {
@@ -235,7 +305,7 @@ export async function discoverStates(
   // On a flow page (possibly signed in) commit-like controls are never activated either (ADR 0035).
   const flowCandidates = ctx.flowStep ? withoutCommitLike(collected.candidates) : undefined;
   const flowForms = ctx.flowStep
-    ? collectedForms.forms.filter((f) => !isCommitLikeName(f.submitName))
+    ? collectedForms.forms.filter((f) => isSafeToActivateOnFlow(f.submitName))
     : collectedForms.forms;
   const candidates = flowCandidates?.kept ?? collected.candidates;
   const skipped = [
@@ -286,17 +356,44 @@ export async function discoverStates(
     }
   };
   // Only the deadline is a gap (ADR 0026): `maxStates` is a count cap the config chose. The
-  // runner tags the report with engine-states and the page's base state.
+  // runner tags the report with engine-states and the page's base state. On a flow step, running
+  // out of replays to reset with is a gap too (`cap`, Amendment 2).
   let cut = false;
+  let capped = false;
   const exhausted = () => {
-    if (states.length >= opts.maxStates) return true;
-    if (Date.now() <= deadline) return false;
+    if (capped || states.length >= maxStates) return true;
+    if (!pastDeadline(ctx, deadline)) return false;
     if (!cut) {
       cut = true;
       ctx.reportIncomplete?.('time-budget');
     }
     return true;
   };
+  /**
+   * The page as it loaded, for the next candidate: loaded again on an ordinary page; on a flow
+   * step a replay of the journey (`reloadPageView`, route-guarded like the first), when the
+   * runner's `mayReset` and the step's replays allow. False, with `cap` reported, when not.
+   */
+  const reset = async (): Promise<boolean> => {
+    if (!ctx.flowStep) {
+      await reload(page, url, ctx.config.timeoutMs);
+      return true;
+    }
+    const fresh =
+      hooks.mayReset && !hooks.mayReset(states.length) ? undefined : await reloadPageView(ctx);
+    if (!fresh) {
+      if (!capped) ctx.reportIncomplete?.('cap');
+      capped = true;
+      return false;
+    }
+    page = fresh;
+    await installRouteGuard(page, url);
+    await ensureHelpers(page);
+    return true;
+  };
+  /** After a candidate on a flow step: still changed unless it could be undone in place. */
+  const settle = async (changed: boolean): Promise<boolean> =>
+    changed && baseline ? !(await undoCandidate(page, url, baseline, opts)) : changed;
 
   let dirty = false;
   for (const [i, candidate] of candidates.entries()) {
@@ -304,12 +401,15 @@ export async function discoverStates(
       stop('candidate controls', candidates.length - i);
       break;
     }
-    if (dirty) await reload(page, url, ctx.config.timeoutMs);
+    if (dirty && !(await reset())) break;
     const result = await tryCandidate(page, url, candidate, opts).catch((): CandidateResult => ({
       dirty: true,
     }));
     dirty = result.dirty;
-    if (!result.found) continue;
+    if (!result.found) {
+      dirty = await settle(dirty);
+      continue;
+    }
     const { action, revealed } = result.found;
     const { kind, target } = classifyState(candidate, action.type, revealed);
     const content = revealed.map((r) => r.selector);
@@ -333,17 +433,22 @@ export async function discoverStates(
       if (controls.length)
         menus.push({ open: action, via: candidate.name || candidate.selector, controls });
     }
+    dirty = await settle(dirty);
   }
 
   if (languageTarget) {
     const plans = planSwitches(menus, selectOptions, pageLang || null, languageTarget);
     if (plans.length && !exhausted()) {
       const found = await findLanguageSwitch(
-        page,
+        async () => {
+          // Each plan starts from the page as it loaded; on a flow step a clean page needs no replay.
+          if ((dirty || !ctx.flowStep) && !(await reset())) return undefined;
+          dirty = true;
+          return page;
+        },
         url,
         plans,
         opts,
-        ctx.config.timeoutMs,
         exhausted,
       );
       dirty = true;
@@ -375,9 +480,11 @@ export async function discoverStates(
       stop('form submissions', formRuns.length - i);
       break;
     }
-    if (dirty) await reload(page, url, ctx.config.timeoutMs);
+    if (dirty && !(await reset())) break;
     dirty = true;
     const obs = await submitAndObserve(page, url, form, action, opts).catch(() => undefined);
+    // On a flow step a submit that changed nothing visible needs no reset (Amendment 2).
+    dirty = await settle(dirty);
     if (!obs || obs.navigated) continue;
     const invalidFields = obs.fields
       .filter((f) => f.ariaInvalid === 'true' && f.ariaInvalidBefore !== 'true')

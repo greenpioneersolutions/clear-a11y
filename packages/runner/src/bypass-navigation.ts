@@ -1,4 +1,4 @@
-import type { Engine, PageContext } from '@clear-a11y/browser';
+import { isOwnPageState, type Engine, type PageContext } from '@clear-a11y/browser';
 import { createFinding, type Finding, type FocusStop } from '@clear-a11y/core';
 import { ENGINE_NAME as AT_ENGINE } from '@clear-a11y/engine-at';
 import type { NavigationJump, NavigationJumps } from '@clear-a11y/engine-at/screen-reader-nav';
@@ -271,9 +271,12 @@ export interface BypassNavigationDeps {
 }
 
 /** True for the default state at the scan's first viewport. Pure. */
-export function firstDefaultView(ctx: Pick<PageContext, 'state' | 'viewport' | 'config'>): boolean {
+export function firstDefaultView(
+  ctx: Pick<PageContext, 'state' | 'stateMeta' | 'viewport' | 'config'>,
+): boolean {
   const first = ctx.config.viewports[0];
-  return ctx.state === 'default' && (!first || first.name === ctx.viewport.name);
+  // A recorded flow's step is that page's own state (ADR 0035, Amendment 2).
+  return isOwnPageState(ctx) && (!first || first.name === ctx.viewport.name);
 }
 
 /**
@@ -285,6 +288,11 @@ export function createBypassNavigationCheck(deps: BypassNavigationDeps): CrossEn
   return {
     name: RUNNER_ENGINE,
     mutatesPage: true,
+    // It presses Tab and moves a virtual screen reader, never activates anything, and never resets
+    // the page, so it runs on a replay of a flow step as it does on a fresh load (Amendment 2).
+    runsOnFlowSteps: true,
+    flowName: 'bypass-navigation',
+    ruleIds: [BYPASS_NAVIGATION_RULE],
     async worthRunning(ctx) {
       return firstDefaultView(ctx) && deps.precheck(ctx);
     },

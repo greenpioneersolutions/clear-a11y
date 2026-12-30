@@ -114,7 +114,7 @@ function searchDocs(
       title: 'Recorded flows',
       subtitle: count(result.flows.length, 'flow run'),
       href: '#flows',
-      text: 'flow steps replay stopped finished partly checked engines not run',
+      text: 'flow steps replay replays used limit stopped finished partly checked engines not run',
     });
   if (result.retest)
     views.push({

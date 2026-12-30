@@ -1,4 +1,11 @@
-import { captureElement, type Engine, type PageContext } from '@clear-a11y/browser';
+import {
+  captureElement,
+  deadlineIn,
+  isOwnPageState,
+  pastDeadline,
+  type Engine,
+  type PageContext,
+} from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
 import { rules } from '../rules/index.js';
 import { parseWidgetsConfig, type WidgetsConfig } from './config.js';
@@ -16,7 +23,9 @@ import { runTabs } from './contracts/tabs.js';
 import { runTree } from './contracts/tree.js';
 import { runUnmarked } from './contracts/unmarked.js';
 import { detectWidgets, type Detection } from './detect.js';
-import { Driver } from './driver.js';
+import { Driver, NoFreshPage } from './driver.js';
+import { KEYBOARD_CONTRACTS } from './contracts/index.js';
+import { widgetRelationshipsRule } from '../rules/widget-relationships.js';
 import { checkPageRelationships } from './schema/index.js';
 import { ENGINE_NAME } from './engine-name.js';
 import { problemsToFindings } from './findings.js';
@@ -48,10 +57,22 @@ const MAX_SCREENSHOTS = 5;
 
 /**
  * Widget scripts start from a fresh load of the page, so they give the same answer in every
- * state. They run once per page/viewport, in the default state, to avoid duplicate findings.
+ * state. They run once per page/viewport, in the page's own state, to avoid duplicate findings:
+ * the default state, or a recorded flow's step, where every fresh load is a replay of the journey
+ * (ADR 0035, Amendment 2).
  */
 export function runsInState(ctx: Pick<PageContext, 'state' | 'stateMeta'>): boolean {
-  return ctx.state === 'default' && (!ctx.stateMeta || ctx.stateMeta.kind === 'default');
+  return isOwnPageState(ctx);
+}
+
+/**
+ * The engine's rules a widget kind's script reports (the relationship rule is read before any
+ * script runs), for `incompletePages` when a flow step stops the script. Pure.
+ */
+export function contractRules(kind: WidgetKind): string[] {
+  return KEYBOARD_CONTRACTS[kind].ruleIds.filter(
+    (id) => id.startsWith('widgets/') && id !== widgetRelationshipsRule.id,
+  );
 }
 
 /** Pure: which detected widgets to drive, honoring `contracts` and `maxPerKind`. */
@@ -78,18 +99,22 @@ export function planWidgets(detection: Detection, config: WidgetsConfig): Widget
 export function createWidgetsEngine(): Engine {
   return {
     name: ENGINE_NAME,
+    // On a recorded flow's step every fresh load is a replay (`ctx.restore`), never a load of its
+    // address, and no commit-like control is pressed (ADR 0035, Amendment 2).
+    runsOnFlowSteps: true,
     async run(ctx: PageContext): Promise<Finding[]> {
       if (!runsInState(ctx)) return [];
       const config = parseWidgetsConfig(ctx.config.widgets);
       const drv = new Driver(ctx);
       await drv.fresh();
       const detection = await detectWidgets(ctx.page);
-      const deadline = Date.now() + config.budgetMs;
+      // Waiting for a replay of a flow step isn't the engine's own time (Amendment 2).
+      const deadline = deadlineIn(ctx, config.budgetMs);
       // Checked only before work that would otherwise run, so the first true means the budget cut
       // this page short: tell the runner once (ADR 0026).
       let cut = false;
       const outOfTime = () => {
-        if (Date.now() <= deadline) return false;
+        if (!pastDeadline(ctx, deadline)) return false;
         if (!cut) {
           cut = true;
           ctx.reportIncomplete?.('time-budget');
@@ -109,8 +134,10 @@ export function createWidgetsEngine(): Engine {
           ctx.log.info('engine-widgets: time budget used up, skipping remaining widgets');
           break;
         }
+        drv.clearStop();
+        let found: Problem[] = [];
         try {
-          problems.push(...(await CONTRACTS[widget.kind](drv, widget)));
+          found = await CONTRACTS[widget.kind](drv, widget);
         } catch (err) {
           ctx.log.debug('engine-widgets: widget script failed', {
             kind: widget.kind,
@@ -118,8 +145,36 @@ export function createWidgetsEngine(): Engine {
             error: String(err),
           });
         }
+        const stopped = drv.stoppedBy();
+        if (stopped) {
+          // A flow step stopped the script: a commit-like control it would have pressed, or no
+          // replay left. What it saw so far isn't a verdict (ADR 0035, Amendments 1 and 2).
+          const reason = stopped instanceof NoFreshPage ? 'cap' : 'incomplete';
+          for (const ruleId of contractRules(widget.kind)) {
+            ctx.reportIncomplete?.(reason, { ruleId });
+          }
+          ctx.log.debug('engine-widgets: script stopped on a flow step', {
+            kind: widget.kind,
+            selector: widget.selector,
+            reason,
+          });
+          continue;
+        }
+        problems.push(...found);
       }
-      if (config.contracts.includes('dialog') && config.maxDialogProbes > 0) {
+      const probing =
+        config.contracts.includes('dialog') &&
+        config.maxDialogProbes > 0 &&
+        detection.orphanDialogs.length > 0;
+      if (probing && ctx.flowStep) {
+        // The probe presses Enter on buttons it knows nothing about ("Archive", "Add to cart"),
+        // so it never runs on a page a recorded flow reached, which may act for a signed-in
+        // account: the dialogs it would have opened are left unchecked (ADR 0035, Amendment 2).
+        for (const ruleId of contractRules('dialog')) {
+          ctx.reportIncomplete?.('incomplete', { ruleId });
+        }
+      } else if (probing && !drv.stoppedBy()) {
+        const refused = drv.refused;
         problems.push(
           ...(await probeOrphanDialogs(
             drv,
@@ -129,7 +184,16 @@ export function createWidgetsEngine(): Engine {
             outOfTime,
           )),
         );
+        const stopped = drv.stoppedBy();
+        if (drv.refused > refused || stopped) {
+          for (const ruleId of contractRules('dialog')) {
+            ctx.reportIncomplete?.(stopped instanceof NoFreshPage ? 'cap' : 'incomplete', {
+              ruleId,
+            });
+          }
+        }
       }
+      drv.clearStop();
 
       const findings = problemsToFindings(
         problems,
@@ -147,6 +211,8 @@ async function addEvidence(drv: Driver, findings: Finding[]): Promise<void> {
   try {
     await drv.fresh();
   } catch {
+    // No fresh copy (a flow step with no replay left): the findings keep their own evidence.
+    drv.clearStop();
     return;
   }
   let shots = 0;

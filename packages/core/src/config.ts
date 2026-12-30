@@ -3,6 +3,7 @@ import { AnalyticsConfigSchema } from './analytics.js';
 import { TierSchema } from './finding.js';
 import { FixConfigSchema } from './fix.js';
 import { DEFAULT_FLOW_SECRETS_FILE } from './flow-credentials.js';
+import { FLOW_LIMITS } from './flow.js';
 import { TicketsConfigSchema } from './tickets.js';
 
 export const ViewportSchema = z.object({
@@ -424,6 +425,15 @@ export const ConfigSchema = z.object({
         .default(DEFAULT_FLOW_SECRETS_FILE)
         .describe(
           'Local JSON file of names and values for `${secret:name}` placeholders in flows. It must be ignored by git and readable only by you.',
+        ),
+      maxReplaysPerScan: z
+        .number()
+        .int()
+        .min(0)
+        .max(FLOW_LIMITS.maxReplaysPerScan)
+        .default(FLOW_LIMITS.defaultReplaysPerScan)
+        .describe(
+          `How many times a flow may be replayed from its start at each \`scan\` step and viewport, to give the engines that change the page (keyboard, visual, accessibility tree, then the state explorer, widgets and the runner's joined checks) a fresh copy of the step. From 0 to ${FLOW_LIMITS.maxReplaysPerScan}, default ${FLOW_LIMITS.defaultReplaysPerScan}. Each replay repeats the journey, including any sign-in, so raise it only for a test account; about 20 lets the state explorer and widgets run, about 45 covers a typical checkout step. Only your config can set it; a flow file can't.`,
         ),
     })
     .prefault({})

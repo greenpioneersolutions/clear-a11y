@@ -20,6 +20,22 @@ export {
 } from './session.js';
 export type { BrowserSession, LaunchOptions, OpenedPage } from './session.js';
 export {
+  guardReplayPage,
+  prepareReplayContext,
+  replayGuardAction,
+  type GuardedRequest,
+  type ReplayGuard,
+  type ReplayGuardAction,
+} from './replay-guard.js';
+export {
+  deadlineIn,
+  isOwnPageState,
+  pastDeadline,
+  restoreWaitMs,
+  timedRestore,
+  timeLeftMs,
+} from './restore-wait.js';
+export {
   documentResponseFrom,
   documentResponseOf,
   recordDocumentResponse,

@@ -1,4 +1,10 @@
-import type { Engine, PageContext } from '@clear-a11y/browser';
+import {
+  deadlineIn,
+  isOwnPageState,
+  timeLeftMs,
+  type Engine,
+  type PageContext,
+} from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
 import {
   checkHoverLinks,
@@ -34,7 +40,10 @@ export interface HoverLinkCheckDeps {
    */
   precheck(ctx: PageContext): Promise<boolean>;
   /** Hovers the page's triggers and returns the links each one showed (engine-states). */
-  discover(ctx: PageContext, budgetMs: number): Promise<{ menus: HoverLinkMenu[]; cut: boolean }>;
+  discover(
+    ctx: PageContext,
+    budgetMs: number,
+  ): Promise<{ menus: HoverLinkMenu[]; cut: boolean; capped?: boolean }>;
   /** Tries to reach those links from the keyboard and reports the ones it can't (engine-keyboard). */
   check(ctx: PageContext, menus: readonly HoverLinkMenu[], budgetMs: number): Promise<Finding[]>;
 }
@@ -49,6 +58,16 @@ const defaultDeps: HoverLinkCheckDeps = {
 export interface CrossEngineStep extends Engine {
   /** Read-only test on the already loaded page; false skips the step and its page load. */
   worthRunning(ctx: PageContext): Promise<boolean>;
+  /**
+   * The step's name in a flow step's `enginesNotRun` (`hover-links`), for steps that declare
+   * `runsOnFlowSteps` (ADR 0035, Amendment 2): their `name` is the engine their findings name.
+   */
+  flowName?: string;
+  /**
+   * The rules the step reports: a flow step where it got no replay, or ran out of its share,
+   * lists them in `incompletePages` under the step's `name`.
+   */
+  ruleIds?: readonly string[];
 }
 
 /**
@@ -67,18 +86,28 @@ export function createHoverLinkCheck(deps: HoverLinkCheckDeps = defaultDeps): Cr
   return {
     name: KEYBOARD_ENGINE,
     mutatesPage: true,
+    // On a flow step it resets only through `ctx.restore` (ADR 0035, Amendment 2).
+    runsOnFlowSteps: true,
+    flowName: 'hover-links',
+    ruleIds: [HOVER_LINK_RULE_ID],
     async worthRunning(ctx) {
-      return ctx.state === 'default' && deps.precheck(ctx);
+      return isOwnPageState(ctx) && deps.precheck(ctx);
     },
     async run(ctx) {
-      if (ctx.state !== 'default') return [];
+      if (!isOwnPageState(ctx)) return [];
       const budget = hoverStepBudgetMs(ctx.config.timeoutMs);
-      const deadline = Date.now() + budget;
-      const { menus, cut } = await deps.discover(ctx, Math.floor(budget * DISCOVERY_SHARE));
+      const deadline = deadlineIn(ctx, budget);
+      const { menus, cut, capped } = await deps.discover(ctx, Math.floor(budget * DISCOVERY_SHARE));
       // Only this rule's findings can be missing when hovering ran out of time (ADR 0026).
       if (cut) ctx.reportIncomplete?.('time-budget', { ruleId: HOVER_LINK_RULE_ID });
+      if (capped) {
+        // A flow step left by a hover, with no replay left to bring it back (Amendment 2).
+        ctx.reportIncomplete?.('cap', { ruleId: HOVER_LINK_RULE_ID });
+        return [];
+      }
       if (!menus.length) return [];
-      const left = deadline - Date.now();
+      // Waiting for a replay of a flow step isn't the step's own time (Amendment 2).
+      const left = timeLeftMs(ctx, deadline);
       if (left <= 0) {
         if (!cut) ctx.reportIncomplete?.('time-budget', { ruleId: HOVER_LINK_RULE_ID });
         return [];

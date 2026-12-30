@@ -321,6 +321,7 @@ export function sampleFlowsResult(): ScanResult {
             enginesNotRun: ['engine-keyboard', 'engine-states', 'ai-alt-text'],
             replaysSkipped:
               'step 2 (click button "Place order") presses a control whose name looks like it commits something',
+            replays: { limit: 0, used: 0, failed: 0 },
             skippedControls: [{ selector: '#pay', name: 'Pay now' }],
           },
           { step: 6, state: 'checkout/paid', status: 'not-scanned' },
@@ -341,6 +342,7 @@ export function sampleFlowsResult(): ScanResult {
             state: 'sign-in/account',
             status: 'scanned',
             url: 'http://127.0.0.1:4173/account.html',
+            replays: { limit: 3, used: 3, failed: 1 },
           },
         ],
       },

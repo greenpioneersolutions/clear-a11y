@@ -1,5 +1,5 @@
 import type { Page } from '@clear-a11y/browser';
-import { performAction, reload, snapshot } from './actions.js';
+import { performAction, snapshot } from './actions.js';
 import type { StepAction } from './descriptor.js';
 import type { SelectSwitchControl, SwitchControl } from './language-in-page.js';
 import type { StatesOptions } from './options.js';
@@ -141,20 +141,22 @@ export function switchLabel(plan: SwitchPlan): string {
 /**
  * Tries each plan on a freshly loaded page (open the menu, then choose; or choose the option) and
  * returns the first that keeps the page on this document and changes its text, with a sample of
- * the new text. Stops when `exhausted()` says the budget is used up.
+ * the new text. `fresh` gives the page as it loaded (reloaded, or on a recorded flow's step a
+ * replay of the journey), or undefined when none is left, which ends the search. Stops when
+ * `exhausted()` says the budget is used up.
  */
 export async function findLanguageSwitch(
-  page: Page,
+  fresh: () => Promise<Page | undefined>,
   url: string,
   plans: readonly SwitchPlan[],
   opts: StatesOptions,
-  timeoutMs: number,
   exhausted: () => boolean,
 ): Promise<{ plan: SwitchPlan; sample: string } | null> {
   for (const plan of plans) {
     if (exhausted()) return null;
+    const page = await fresh();
+    if (!page) return null;
     try {
-      await reload(page, url, timeoutMs);
       if (plan.open) await performAction(page, plan.open, opts);
       const before = await snapshot(page, opts.maxElements);
       await performAction(page, plan.choose, opts);

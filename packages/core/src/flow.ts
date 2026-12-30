@@ -40,10 +40,14 @@ export const FLOW_LIMITS = {
   /** Most time a step may take, in milliseconds. */
   maxTimeoutMs: 60_000,
   /**
-   * Most replays of the flow per `scan` step, to rebuild the step for engines that change the page
-   * (ADR 0035, section 4). Each replay repeats the journey's side effects, so it stays small.
+   * Default replays of the flow per `scan` step and viewport, to rebuild the step for engines that
+   * change the page (ADR 0035, section 4). Each replay repeats the journey's side effects (a
+   * sign-in, a basket kept on the server), so it stays small. `flows.maxReplaysPerScan` in the
+   * user's config sets it (Amendment 2); a flow file can't.
    */
-  maxReplaysPerScan: 3,
+  defaultReplaysPerScan: 3,
+  /** The most `flows.maxReplaysPerScan` may be (ADR 0035, Amendment 2). */
+  maxReplaysPerScan: 50,
 } as const;
 
 /** The step kinds of flow format version 1. */
@@ -693,6 +697,18 @@ export function isCommitLikeName(name: string): boolean {
     }
     return false;
   });
+}
+
+/**
+ * True when a control may be activated (clicked, or pressed with Enter or Space) on a page a
+ * recorded flow reached, which may act for a signed-in account: its accessible name has words
+ * and none of them is a commit-like phrase (`isCommitLikeName`). An empty name, or one with no
+ * letters or digits, is unreadable, and an unreadable control is never activated there
+ * (ADR 0035, Amendments 1 and 2). Pure.
+ */
+export function isSafeToActivateOnFlow(name: string | null | undefined): boolean {
+  const text = name ?? '';
+  return nameWords(text).length > 0 && !isCommitLikeName(text);
 }
 
 /** The words a target names its element by (role name, label or text); none for a `css` target. */

@@ -1,4 +1,5 @@
 import { gotoAndSettle, isSameDocument, type PageContext } from '@clear-a11y/browser';
+import { isSafeToActivateOnFlow } from '@clear-a11y/core';
 import { DOUBLE_CLICK_KEYS, type DoubleClickKey } from '../rules/double-click-only.js';
 import { unsafeToPress } from './behavior-overlay.js';
 import { restoreStorage, saveStorage } from './overlay-probe.js';
@@ -213,8 +214,12 @@ export async function probePointerActions(
     doubleClicks: new Map(),
     outOfTime: false,
   };
+  // On a recorded flow's page (it runs only in a page's own state today, but stays safe if that
+  // changes) nothing commit-like or nameless is pressed either (ADR 0035, Amendment 2).
+  const pressable = (name: string) =>
+    !unsafeToPress(name) && (ctx.flowStep !== true || isSafeToActivateOnFlow(name));
   const safe = <T extends { name: string }>(items: readonly T[]) =>
-    items.filter((i) => !unsafeToPress(i.name));
+    items.filter((i) => pressable(i.name));
   const clickList = safe(clicks);
   const dblList = safe(doubleClicks);
   if (options.maxProbes <= 0 || (!clickList.length && !dblList.length)) return result;
@@ -258,7 +263,7 @@ export async function probePointerActions(
           ? DOUBLE_CLICK_KEYS.map((key) => ({ key, focusTarget: d.focusTarget as string }))
           : []),
         ...d.nearbyControls
-          .filter((c) => !unsafeToPress(c.name))
+          .filter((c) => pressable(c.name))
           .map((c) => ({ key: 'Enter' as const, focusTarget: c.selector, control: c.selector })),
       ];
       for (const t of tries) {

@@ -1,4 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Engine, Logger } from '@clear-a11y/browser';
@@ -9,6 +11,7 @@ import {
   fixturesDir,
   startStaticServer,
 } from '@clear-a11y/test-utils';
+import { createWidgetsEngine } from '@clear-a11y/engine-widgets';
 import { scan } from '../src/index.js';
 
 const harness = fixtureHarness();
@@ -73,14 +76,17 @@ describe('recorded flows (integration)', () => {
     // engine's, tested below).
     expect(
       result.findings.filter(
-        (f) => f.page.state === 'shop/sign-in' || f.page.state === 'shop/basket',
+        (f) =>
+          f.engine === 'engine-static' &&
+          (f.page.state === 'shop/sign-in' || f.page.state === 'shop/basket'),
       ),
     ).toEqual([]);
 
     // The explorer never presses "Place order" on a flow page, and the report says so.
     const checkout = run?.scans.find((s) => s.state === 'shop/checkout');
     expect(checkout?.skippedControls?.map((c) => c.name)).toContain('Place order');
-    // Engines that need a fresh load of the page didn't run there, and the gap is recorded.
+    // The flow pressed "Check out" before this step, so no replay is made here (Amendment 1): the
+    // state explorer, which needs replays, didn't run there, and the gap is recorded.
     expect(checkout?.enginesNotRun).toContain('engine-states');
     expect(result.incompletePages).toContainEqual(
       expect.objectContaining({
@@ -223,6 +229,202 @@ describe('recorded flows (integration)', () => {
     });
     expect(JSON.stringify(result)).not.toContain(PASSWORD);
   }, 180_000);
+
+  it('runs engine-widgets at a later flow step with a higher flows.maxReplaysPerScan, and lists it not run at the default', async () => {
+    const siteDir = mkdtempSync(join(tmpdir(), 'flow-widgets-'));
+    const site = await startStaticServer({ root: siteDir });
+    try {
+      const head = (title: string) =>
+        '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' +
+        title +
+        '</title><style>:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }</style></head>';
+      writeFileSync(
+        join(siteDir, 'start.html'),
+        head('Shoe shop') +
+          '<body><main><h1>Shoe shop</h1><p><a href="/faq.html">Questions</a></p></main></body></html>',
+      );
+      // The seeded barrier of fixtures/site/widgets/disclosure-keyboard.html: a div "button" that
+      // listens only for clicks, so Enter and Space do nothing (2.1.1).
+      writeFileSync(
+        join(siteDir, 'faq.html'),
+        head('Shoe questions') +
+          '<body><main><h1>Shoe questions</h1><h2><div id="returns-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="returns-panel">Can I return worn shoes?</div></h2>' +
+          '<div id="returns-panel" hidden><p>Yes, within 30 days.</p></div></main>' +
+          "<script>const b = document.getElementById('returns-toggle'); b.addEventListener('click', () => { const p = document.getElementById('returns-panel'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); });</script>" +
+          '</body></html>',
+      );
+      // Three engines that change the page and run on flow steps, ahead of engine-widgets in
+      // replay order (Amendment 2): at the default limit of 3 they take every replay.
+      const noop = (name: string): Engine => ({
+        name,
+        mutatesPage: true,
+        runsOnFlowSteps: true,
+        run: async () => [],
+      });
+      const flow = {
+        format: 'clear-a11y-flow',
+        version: 1,
+        id: 'faq-flow',
+        name: 'Questions',
+        start: site.url('/start.html'),
+        steps: [
+          { do: 'scan', state: 'start' },
+          { do: 'click', target: { role: 'link', name: 'Questions' } },
+          { do: 'scan', state: 'faq' },
+        ],
+      };
+      const run = (maxReplaysPerScan?: number) =>
+        scan({
+          targets: [site.url('/start.html')],
+          engines: [
+            noop('engine-test-one'),
+            noop('engine-test-two'),
+            noop('engine-test-three'),
+            createWidgetsEngine(),
+          ],
+          states: false,
+          flows: [flow],
+          flowEnv: {},
+          config: {
+            output: { screenshots: false },
+            ...(maxReplaysPerScan !== undefined ? { flows: { maxReplaysPerScan } } : {}),
+          },
+        });
+      const onFaq = (r: Awaited<ReturnType<typeof run>>) =>
+        r.findings.filter((f) => f.page.state === 'faq-flow/faq' && f.engine === 'engine-widgets');
+
+      const byDefault = await run();
+      const faqDefault = byDefault.flows?.[0]?.scans.find((x) => x.state === 'faq-flow/faq');
+      expect(faqDefault?.status).toBe('scanned');
+      expect(faqDefault?.enginesNotRun).toContain('engine-widgets');
+      expect(faqDefault?.replays).toEqual({ limit: 3, used: 3, failed: 0 });
+      expect(byDefault.incompletePages).toContainEqual(
+        expect.objectContaining({
+          state: 'faq-flow/faq',
+          engine: 'engine-widgets',
+          reason: 'incomplete',
+        }),
+      );
+      expect(onFaq(byDefault)).toEqual([]);
+
+      const raised = await run(10);
+      const faq = raised.flows?.[0]?.scans.find((x) => x.state === 'faq-flow/faq');
+      expect(faq?.enginesNotRun ?? []).not.toContain('engine-widgets');
+      expect(faq?.replays?.limit).toBe(10);
+      expect(faq?.replays?.used).toBeGreaterThanOrEqual(4);
+      const found = expectFinding(onFaq(raised), {
+        ruleId: 'widgets/disclosure-keyboard',
+        selector: '#returns-toggle',
+        engine: 'engine-widgets',
+      });
+      expect(found.page.url).toBe(site.url('/faq.html'));
+    } finally {
+      await site.close();
+      rmSync(siteDir, { recursive: true, force: true });
+    }
+  }, 180_000);
+
+  it('lets no request that changes something leave a replay page, whatever an engine presses', async () => {
+    // A site whose disclosure saves a setting with a POST when it is opened. The flow never
+    // presses it; engine-widgets presses Enter and Space on it on a replay of the step.
+    const head =
+      '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Account</title><style>:focus-visible { outline: 3px solid #1a5fb4; }</style></head>';
+    const pages: Record<string, string> = {
+      '/start.html':
+        head +
+        '<body><main><h1>Account</h1><p><a href="/settings.html">Settings</a></p></main></body></html>',
+      '/settings.html':
+        head +
+        '<body><main><h1>Settings</h1><button type="button" id="shipping" aria-expanded="false" aria-controls="shipping-panel">Shipping options</button>' +
+        '<div id="shipping-panel" hidden><p>Standard or express.</p></div>' +
+        // A search form that posts into a new tab, and a link that signs out in a new tab: what a
+        // page opens from a press must be guarded too, not only the page itself.
+        '<form id="search" action="/search" method="post" target="_blank"><label>Search <input name="q" value="boots"></label> <button type="submit">Find</button></form>' +
+        '<p><a id="out" href="/logout" target="_blank">Sign out everywhere</a></p></main>' +
+        "<script>const b = document.getElementById('shipping'); b.addEventListener('click', () => { fetch('/save', { method: 'POST', body: 'opened' }).catch(() => undefined); const p = document.getElementById('shipping-panel'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); });</script>" +
+        '</body></html>',
+    };
+    const posts: string[] = [];
+    const logouts: string[] = [];
+    const server = createServer((req, res) => {
+      if ((req.url ?? '').startsWith('/logout')) logouts.push(req.url ?? '');
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        posts.push(`${req.method} ${req.url}`);
+        res.writeHead(204).end();
+        return;
+      }
+      const body = pages[(req.url ?? '/').split('?')[0] ?? '/'];
+      if (body === undefined) {
+        res.writeHead(404).end();
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(body);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    try {
+      // A test engine that submits the new-tab form and follows the new-tab link on the replay.
+      const popupProbe: Engine = {
+        name: 'engine-popup-probe',
+        mutatesPage: true,
+        runsOnFlowSteps: true,
+        async run(ctx) {
+          if (!ctx.flowStep) return [];
+          await ctx.page
+            .evaluate(() => (document.getElementById('search') as HTMLFormElement).requestSubmit())
+            .catch(() => undefined);
+          await ctx.page.click('#out', { timeout: 2_000 }).catch(() => undefined);
+          await ctx.page.waitForTimeout(500);
+          return [];
+        },
+      };
+      const result = await scan({
+        targets: [`${origin}/start.html`],
+        engines: [createWidgetsEngine(), popupProbe],
+        states: false,
+        flows: [
+          {
+            format: 'clear-a11y-flow',
+            version: 1,
+            id: 'account',
+            name: 'Account settings',
+            start: `${origin}/start.html`,
+            steps: [
+              { do: 'click', target: { role: 'link', name: 'Settings' } },
+              { do: 'scan', state: 'settings' },
+            ],
+          },
+        ],
+        flowEnv: {},
+        config: { output: { screenshots: false }, flows: { maxReplaysPerScan: 10 } },
+      });
+      const step = result.flows?.[0]?.scans.find((x) => x.state === 'account/settings');
+      expect(step?.status).toBe('scanned');
+      expect(step?.enginesNotRun ?? []).not.toContain('engine-widgets');
+      // The disclosure was pressed on a replay, the form was posted into a new tab and the link
+      // was followed into one: nothing reached the server.
+      expect(posts).toEqual([]);
+      expect(logouts).toEqual([]);
+      expect(result.incompletePages).toContainEqual(
+        expect.objectContaining({
+          state: 'account/settings',
+          engine: 'engine-popup-probe',
+          reason: 'incomplete',
+        }),
+      );
+      // The guard stopped what the press set off, so the engine is recorded as not finished there.
+      expect(result.incompletePages).toContainEqual(
+        expect.objectContaining({
+          state: 'account/settings',
+          engine: 'engine-widgets',
+          reason: 'incomplete',
+        }),
+      );
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  }, 120_000);
 
   it('does not start a flow whose placeholder is missing, and names the placeholder', async () => {
     const base = await harness.baseUrl();

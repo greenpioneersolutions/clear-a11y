@@ -162,11 +162,12 @@ export interface PageContext {
    * section 4): the runner replays the flow from its start up to this `scan` step in a fresh browser
    * context, makes the new page `ctx.page`, and returns it. Use it instead of loading `url` again,
    * which doesn't bring a flow step back (`reloadPageView` does this for you). It returns undefined
-   * when there is no copy to give: the flow says `"restore": "none"`, the step's replays (at most
-   * `FLOW_LIMITS.maxReplaysPerScan`, shared with the runner's own) are used up, or the replay failed
+   * when there is no copy to give: the flow says `"restore": "none"`, the engine's share of the
+   * step's replays (`flows.maxReplaysPerScan`, ADR 0035 Amendment 2) is used up, or the replay failed
    * or left the scan's origins. Then skip the work that needed the clean page and report it with
    * `reportIncomplete`. The runner closes every page it returns when the step's scan ends. Absent on
-   * every other page.
+   * every other page. Time spent waiting for it doesn't count toward the engine's own budget: check
+   * deadlines with `pastDeadline(ctx, deadline)`.
    */
   restore?: () => Promise<Page | undefined>;
 }

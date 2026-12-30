@@ -1,7 +1,10 @@
 import {
+  deadlineIn,
   ensureHelpers,
   findHoverTriggers,
   isSameDocument,
+  pastDeadline,
+  reloadPageView,
   type HoverTrigger,
   type Page,
   type PageContext,
@@ -44,6 +47,11 @@ export interface HoverMenuDiscovery {
   triggers: number;
   /** The time budget ran out before every trigger was hovered. */
   cut: boolean;
+  /**
+   * On a recorded flow's step, a hover left the page and no replay was left to bring the step back
+   * (ADR 0035, Amendment 2): the triggers after it weren't hovered.
+   */
+  capped?: boolean;
 }
 
 /**
@@ -144,14 +152,16 @@ export async function discoverHoverMenus(
   if (opts.viewports && !opts.viewports.includes(ctx.viewport.name)) {
     return { menus: [], triggers: 0, cut: false };
   }
-  const { page } = ctx;
+  let page = ctx.page;
   const url = page.url();
-  const deadline = Date.now() + (budgetMs ?? Math.floor(ctx.config.timeoutMs * 0.3));
+  // Waiting for a replay of a flow step isn't the hover's own time (ADR 0035, Amendment 2).
+  const deadline = deadlineIn(ctx, budgetMs ?? Math.floor(ctx.config.timeoutMs * 0.3));
   let cut = false;
+  let capped = false;
   const triggers = await findHoverTriggers(page, { ...MENU_TRIGGERS, max: maxTriggers });
   const menus: HoverMenu[] = [];
   for (const trigger of triggers) {
-    if (Date.now() > deadline) {
+    if (pastDeadline(ctx, deadline)) {
       cut = true;
       break;
     }
@@ -162,7 +172,13 @@ export async function discoverHoverMenus(
       await page.locator(trigger.selector).first().hover({ timeout: opts.candidateTimeoutMs });
       if (opts.settleMs > 0) await page.waitForTimeout(opts.settleMs);
       if (!isSameDocument(page.url(), url)) {
-        await reload(page, url, ctx.config.timeoutMs);
+        // The hover left the page. On a flow step, the step comes back only by a replay.
+        const fresh = await backToPage(ctx, page, url);
+        if (!fresh) {
+          capped = true;
+          break;
+        }
+        page = fresh;
         continue;
       }
       const after = await snapshot(page, opts.maxElements);
@@ -180,5 +196,25 @@ export async function discoverHoverMenus(
     }
   }
   await rest(page).catch(() => undefined);
-  return { menus: uniqueMenus(menus), triggers: triggers.length, cut };
+  return {
+    menus: uniqueMenus(menus),
+    triggers: triggers.length,
+    cut,
+    ...(capped ? { capped } : {}),
+  };
+}
+
+/**
+ * The page back at `url` after a hover left it: loaded again on an ordinary page, a replay on a
+ * recorded flow's step (`reloadPageView`, which also makes it `ctx.page`). Undefined when the
+ * step has no replay left.
+ */
+async function backToPage(ctx: PageContext, page: Page, url: string): Promise<Page | undefined> {
+  if (!ctx.flowStep) {
+    await reload(page, url, ctx.config.timeoutMs);
+    return page;
+  }
+  const fresh = await reloadPageView(ctx);
+  if (fresh) await ensureHelpers(fresh);
+  return fresh;
 }

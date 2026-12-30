@@ -11,6 +11,7 @@ import {
   flowUrlProblem,
   formatFlowIssues,
   isFlowKey,
+  isSafeToActivateOnFlow,
   parseFlow,
   resolveFlowUrl,
   type FlowIssue,
@@ -406,6 +407,16 @@ describe('helpers', () => {
       expect.arrayContaining(['format', 'version', 'id', 'name', 'start', 'steps']),
     );
     expect(schema.additionalProperties).toBe(false);
+  });
+});
+
+describe('isSafeToActivateOnFlow', () => {
+  it('refuses commit-like names and names that cannot be read', () => {
+    expect(isSafeToActivateOnFlow('Show details')).toBe(true);
+    expect(isSafeToActivateOnFlow('Place order')).toBe(false);
+    expect(isSafeToActivateOnFlow('Submit')).toBe(false);
+    for (const unreadable of ['', '   ', '\u200b', '→', null, undefined])
+      expect(isSafeToActivateOnFlow(unreadable)).toBe(false);
   });
 });
 

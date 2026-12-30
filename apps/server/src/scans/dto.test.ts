@@ -26,6 +26,23 @@ describe('createScanRequestSchema', () => {
     ]);
   });
 
+  it('caps flows.maxReplaysPerScan at 3 unless the operator raised it', () => {
+    expect(issues({ targets: [target], config: { flows: { maxReplaysPerScan: 3 } } })).toEqual([]);
+    expect(issues({ targets: [target], config: { flows: { maxReplaysPerScan: 20 } } })).toEqual([
+      'config.flows.maxReplaysPerScan: at most 3 on this server (CLEAR_A11Y_MAX_FLOW_REPLAYS)',
+    ]);
+    const raised = createScanRequestSchema({
+      maxTargets: 3,
+      maxPages: 10,
+      maxTimeoutMs: 60_000,
+      aiKeyEnvs: [],
+      maxFlowReplaysPerScan: 20,
+    });
+    expect(
+      raised.safeParse({ targets: [target], config: { flows: { maxReplaysPerScan: 20 } } }).success,
+    ).toBe(true);
+  });
+
   it.each([
     [{ auth: { storageState: '/etc/shadow' } }, 'config.auth.storageState'],
     [{ flows: { files: ['/etc/app.flow.json'] } }, 'config.flows.files'],
