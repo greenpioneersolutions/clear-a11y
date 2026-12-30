@@ -1,4 +1,4 @@
-import { findHoverTriggers, type Page } from '@clear-a11y/browser';
+import { findHoverTriggers, VIEWPORTS, withZoom, type Page } from '@clear-a11y/browser';
 import { compareTiers, type Tier } from '@clear-a11y/core';
 import {
   classifyDismissible,
@@ -8,6 +8,7 @@ import {
   classifyHoverable,
   hoverContentNotHoverableRule,
 } from '../rules/hover-content-not-hoverable.js';
+import { classifyOffScreen, hoverContentOffScreenRule } from '../rules/hover-content-off-screen.js';
 import {
   classifyPersistent,
   hoverContentNotPersistentRule,
@@ -25,6 +26,16 @@ import {
   type Point,
 } from './hover-analysis.js';
 import { advanceClock, holdClock, releaseClock } from './hover-clock.js';
+import {
+  hoverZoomLayouts,
+  isCutOff,
+  offScreenPart,
+  onScreenPart,
+  pickZoomedCut,
+  type HoverZoomLayout,
+  type OffScreenPart,
+  type ViewportSize,
+} from './hover-zoom.js';
 import { markHoverListeners } from './hover-listeners.js';
 import { decodePng } from './png.js';
 import type { HoverTrigger, NewContent } from './probe.js';
@@ -46,11 +57,16 @@ const LEAVE_VIRTUAL_MS = 1_000;
 const TRIGGER_COST_MS = 3_500;
 /** Triggers read before grouping, per trigger tested (at least 40). */
 const POOL_FACTOR = 8;
+/** Time a zoomed layout needs before its first trigger: the resize and the page settling. */
+const ZOOM_LAYOUT_MS = 1_500;
+/** Rough cost of opening one trigger's content again in a zoomed layout and measuring it. */
+const ZOOM_TRIGGER_MS = 1_200;
 
 const HOVER_RULES = [
   hoverContentNotDismissibleRule,
   hoverContentNotHoverableRule,
   hoverContentNotPersistentRule,
+  hoverContentOffScreenRule,
 ];
 
 const probe = <T>(page: Page, fn: () => T): Promise<T> => page.evaluate(fn);
@@ -413,11 +429,15 @@ async function checkMode(
  * Hoverable, hover mode only (#211 item 4): the pointer moves from the trigger onto the content.
  * When the two boxes touch, the path stays inside them (`pointerPath`) and hit tests along it are
  * taken first; then content that vanishes is proven not hoverable.
+ *
+ * With `onScreen` (the zoomed pass, #211 lead 2) the pointer aims at the part of the content
+ * inside that viewport, so it never leaves the screen.
  */
 async function checkHoverable(
   run: VisualRun,
   t: HoverTrigger,
   base: Record<string, unknown>,
+  onScreen?: ViewportSize,
 ): Promise<Result | undefined> {
   const { page } = run.ctx;
   await reset(page);
@@ -425,7 +445,8 @@ async function checkHoverable(
   const target = opened?.content[0];
   if (!opened?.point || !target) return undefined;
   const [triggerBox] = await boxesNow(page, [t.id]);
-  const [contentBox] = await boxesNow(page, [target.id]);
+  const [fullBox] = await boxesNow(page, [target.id]);
+  const contentBox = fullBox && onScreen ? onScreenPart(fullBox, onScreen) : fullBox;
   if (!triggerBox || !contentBox) return undefined;
   const path = pointerPath(triggerBox, contentBox, opened.point);
   const contentIds = opened.content.map((c) => c.id);
@@ -535,7 +556,7 @@ async function testTrigger(
   t: HoverTrigger,
   base: Record<string, unknown>,
   tested: Tested[],
-): Promise<void> {
+): Promise<boolean> {
   const { page } = run.ctx;
   const isCopy = async (shown: number[]): Promise<boolean> => {
     const same = tested.filter(
@@ -552,7 +573,7 @@ async function testTrigger(
   const hover = await attempt(run, t, 'hover', () => checkMode(run, t, 'hover', base, isCopy));
   if (hover?.duplicate) {
     run.ctx.log.debug('engine-visual: hover trigger repeats a tested one', { trigger: t.selector });
-    return;
+    return false;
   }
   if (hover?.shown) tested.push({ id: t.id, shown: hover.shown });
   await reset(page);
@@ -565,6 +586,7 @@ async function testTrigger(
     const hoverable = await attempt(run, t, 'hoverable', () => checkHoverable(run, t, base));
     await emit(run, t, 'hoverable', worst([hoverable]));
   }
+  return !!(hover?.shown?.length || focus?.shown?.length);
 }
 
 /** Runs one step of a trigger's test; a failure is logged and loses only that step's results. */
@@ -586,6 +608,232 @@ async function attempt<T>(
   }
 }
 
+// --- The magnifier case (#211 lead 2) ----------------------------------------------------------
+
+/** One trigger's content opened again in a zoomed layout, and found partly off screen. */
+interface ZoomedResult {
+  kind: HoverZoomLayout['kind'];
+  layout: HoverZoomLayout;
+  part: OffScreenPart;
+  axis: 'x' | 'y';
+  mode: HoverMode;
+  tier: Tier;
+  content: string;
+  shot?: Uint8Array;
+  hoverable?: Result;
+}
+
+/**
+ * Opens the trigger's content again in the zoomed layout the page shows (hover mode, else focus
+ * mode) and measures how much of it falls outside the viewport (`offScreenPart`). Content partly
+ * off screen in hover mode gets the hoverable check in the same layout, aimed at its part on
+ * screen: when that proves the content closes (F95), the finding is a `violation`.
+ */
+async function measureZoomed(
+  run: VisualRun,
+  t: HoverTrigger,
+  layout: HoverZoomLayout,
+  base: Record<string, unknown>,
+  refresh: () => Promise<void>,
+): Promise<ZoomedResult | undefined> {
+  const { page } = run.ctx;
+  let mode: HoverMode = 'hover';
+  let opened = await open(run, t, mode);
+  if (!opened) {
+    await reset(page);
+    mode = 'focus';
+    opened = await open(run, t, mode);
+  }
+  if (!opened) return undefined;
+  const ids = opened.content.map((c) => c.id);
+  const ink = await page.evaluate((list) => window.__ca11yVisual.hoverInk(list), ids);
+  if (!ink) return undefined;
+  const extent = await probe(page, () => window.__ca11yVisual.pageExtent());
+  const viewport = { width: extent.width, height: extent.height };
+  const axis = extent.vertical ? 'y' : 'x';
+  const part = offScreenPart(ink, viewport, axis);
+  if (!isCutOff(part)) return undefined;
+  const content = opened.content.map((c) => c.selector).join(', ');
+  const shot = await shownShot(run, t, opened.content);
+  // A screenshot may have put the page's own pixel ratio back.
+  await refresh();
+  let hoverable: Result | undefined;
+  if (mode === 'hover' && !run.outOfTime(TRIGGER_COST_MS / 3)) {
+    hoverable = await attempt(run, t, 'zoomed hoverable', () =>
+      checkHoverable(run, t, base, viewport),
+    );
+    await refresh();
+  }
+  const tier = classifyOffScreen({ cutOff: true, hoverable: hoverable?.tier }) ?? 'likely';
+  return {
+    kind: layout.kind,
+    layout,
+    part,
+    axis,
+    mode,
+    tier,
+    content,
+    ...(shot ? { shot } : {}),
+    ...(hoverable ? { hoverable } : {}),
+  };
+}
+
+const dimsOf = (l: { width: number; height: number }) => `${l.width} × ${l.height}`;
+
+/** Where the zoomed finding was measured, as the start of its message. */
+function zoomedWhere(layout: HoverZoomLayout): string {
+  return layout.kind === 'zoom' && layout.window
+    ? `At 200% zoom of a ${dimsOf(layout.window)} window (the page gets ${dimsOf(layout)} CSS px)`
+    : `At ${layout.width} CSS px wide (400% zoom)`;
+}
+
+async function emitOffScreen(
+  run: VisualRun,
+  t: HoverTrigger,
+  base: Record<string, unknown>,
+  results: readonly ZoomedResult[],
+): Promise<void> {
+  const r = pickZoomedCut(results, (c) => (c.tier === 'violation' ? 0 : 1));
+  if (!r) return;
+  const { part } = r;
+  const [startEdge, endEdge, extent] =
+    r.axis === 'x' ? ['left', 'right', 'wide'] : ['top', 'bottom', 'tall'];
+  const side =
+    part.before > 0 && part.after > 0
+      ? 'past both edges of the screen'
+      : part.before > 0
+        ? `past the ${startEdge} edge of the screen`
+        : `past the ${endEdge} edge of the screen`;
+  const larger = part.larger
+    ? ` is ${Math.round(part.size)}px ${extent}, more than the ${part.span}px screen, and`
+    : '';
+  const proof =
+    r.tier === 'violation'
+      ? ' Moving the pointer onto it closes it, although the pointer never leaves the trigger or the content, so the rest cannot be brought into view while it is open.'
+      : '';
+  const message = `${zoomedWhere(r.layout)}, content that appears when ${how(r.mode)} ${t.selector} (${r.content})${larger} runs ${Math.round(part.hidden)}px ${side}. People who zoom in or use a screen magnifier can't read all of it.${proof}`;
+  const screenshot = await run.saveShot(hoverContentOffScreenRule.id.replace('/', '-'), r.shot);
+  const h = r.hoverable?.data;
+  await run.emit(hoverContentOffScreenRule, {
+    selector: t.selector,
+    tier: r.tier,
+    message,
+    evidence: {
+      ...(screenshot ? { screenshot } : {}),
+      data: {
+        ...base,
+        content: r.content,
+        mode: r.mode,
+        layout: `${r.layout.width}x${r.layout.height}`,
+        ...(r.layout.window
+          ? { window: `${r.layout.window.width}x${r.layout.window.height}` }
+          : {}),
+        offScreenPx: part.hidden,
+        offScreenBefore: part.before,
+        offScreenAfter: part.after,
+        contentPx: part.size,
+        viewportPx: part.span,
+        largerThanViewport: part.larger,
+        layoutsCut: results.map((x) => `${x.layout.width}x${x.layout.height}`),
+        ...(h
+          ? {
+              hoverable: r.hoverable?.tier,
+              gapPx: h['gapPx'],
+              pathInsideBoxes: h['pathInsideBoxes'],
+              pathPointsOffTarget: h['pathPointsOffTarget'],
+            }
+          : {}),
+      },
+    },
+  });
+}
+
+/**
+ * SC 1.4.13 for people who zoom (#211 lead 2): opens the content of each trigger whose content
+ * showed at full size again in the 200% zoom layout (`zoomLayouts`, through `withZoom`) and in the
+ * 320 × 256 reflow viewport, and reports content partly off screen there
+ * (`visual/hover-content-off-screen`). Only triggers the full-size pass tested are opened, so the
+ * trigger cap holds; each layout and each trigger is weighed against the time budget first. A
+ * layout where the page itself scrolls sideways is left to the reflow checks and marks the page
+ * view incomplete for the rule (ADR 0026). The viewport is put back afterwards.
+ */
+async function checkZoomedHover(
+  run: VisualRun,
+  triggers: readonly HoverTrigger[],
+  base: Record<string, unknown>,
+): Promise<void> {
+  const { page, viewport } = run.ctx;
+  const layouts = hoverZoomLayouts(viewport, VIEWPORTS.reflow);
+  if (!triggers.length || !layouts.length) return;
+  const found = new Map<HoverTrigger, ZoomedResult[]>();
+  const measureAll = async (layout: HoverZoomLayout, refresh: () => Promise<void>) => {
+    await reset(page);
+    const extent = await probe(page, () => window.__ca11yVisual.pageExtent());
+    const sideways = extent.vertical
+      ? extent.scrollHeight > extent.height + 1
+      : extent.scrollWidth > extent.width + 1;
+    if (sideways) {
+      run.ctx.log.debug('engine-visual: page scrolls sideways in a zoomed layout', {
+        layout: `${layout.width}x${layout.height}`,
+      });
+      run.ctx.reportIncomplete?.('incomplete', { ruleId: hoverContentOffScreenRule.id });
+      return;
+    }
+    for (const t of triggers) {
+      if (run.outOfTime(ZOOM_TRIGGER_MS)) break;
+      try {
+        const r = await measureZoomed(
+          run,
+          t,
+          layout,
+          { ...base, trigger: t.selector, source: t.source },
+          refresh,
+        );
+        if (r) found.set(t, [...(found.get(t) ?? []), r]);
+      } catch (err) {
+        run.ctx.log.warn('engine-visual: zoomed hover check failed on a trigger', {
+          trigger: t.selector,
+          layout: `${layout.width}x${layout.height}`,
+          error: String(err),
+        });
+      } finally {
+        await reset(page);
+      }
+    }
+  };
+  try {
+    for (const layout of layouts) {
+      if (run.outOfTime(ZOOM_LAYOUT_MS + ZOOM_TRIGGER_MS)) break;
+      if (layout.kind === 'zoom' && layout.window) {
+        // Browser zoom: half the CSS px and twice the device pixel ratio, as text resize does.
+        const zoomed = await withZoom(
+          page,
+          2,
+          async (zoom) => {
+            await measureAll(layout, zoom.refresh);
+            return true;
+          },
+          { window: layout.window, settle: (p) => settle(p, SETTLE_MS) },
+        );
+        if (zoomed) continue;
+      }
+      // The reflow viewport, or no CDP (not Chromium): the narrower viewport alone.
+      await page.setViewportSize({ width: layout.width, height: layout.height });
+      await settle(page, SETTLE_MS);
+      await measureAll(layout, async () => undefined);
+    }
+  } catch (err) {
+    run.ctx.log.warn('engine-visual: zoomed hover check failed', { error: String(err) });
+  } finally {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height }).catch(() => 0);
+    await page.evaluate(() => window.scrollTo(0, 0)).catch(() => 0);
+    await settle(page, SETTLE_MS);
+  }
+  for (const [t, results] of found) {
+    await emitOffScreen(run, t, { ...base, trigger: t.selector, source: t.source }, results);
+  }
+}
+
 /**
  * Hover and focus triggers on the page, at most `pool`: the shared discovery in
  * `@clear-a11y/browser` (stylesheet rules, `aria-describedby`, tooltip data attributes, navigation
@@ -594,7 +842,7 @@ async function attempt<T>(
  * navigation). A failed read of one source leaves the others.
  *
  * A hover or focus listener inside a closed shadow root is a trigger whose content page scripts
- * can't read: the page view is then reported incomplete for the three rules (ADR 0026), so a
+ * can't read: the page view is then reported incomplete for the hover rules (ADR 0026), so a
  * finding there is never taken as fixed.
  */
 export async function discoverHoverTriggers(run: VisualRun, pool: number): Promise<HoverTrigger[]> {
@@ -704,6 +952,8 @@ export async function checkHoverContent(
   ];
   const tested: Tested[] = [];
   const done = new Set<string>();
+  /** Triggers whose content showed, in hover or focus mode: opened again when zoomed. */
+  const showed: HoverTrigger[] = [];
   await heldInPlace(page, async () => {
     await reset(page);
     for (const t of order) {
@@ -713,7 +963,8 @@ export async function checkHoverContent(
       }
       done.add(t.signature);
       try {
-        await testTrigger(run, t, { ...base, trigger: t.selector, source: t.source }, tested);
+        if (await testTrigger(run, t, { ...base, trigger: t.selector, source: t.source }, tested))
+          showed.push(t);
       } catch (err) {
         // One trigger that fails (a page that navigates or throws) leaves the others.
         run.ctx.log.warn('engine-visual: hover check failed on a trigger', {
@@ -724,6 +975,8 @@ export async function checkHoverContent(
         await reset(page);
       }
     }
+    // The magnifier case (#211 lead 2), inside the same trigger cap and time budget.
+    await checkZoomedHover(run, showed, base);
   });
   memory?.record(run.ctx, done);
 }

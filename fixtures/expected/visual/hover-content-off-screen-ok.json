@@ -1,0 +1,6 @@
+{
+  "page": "visual/hover-content-off-screen-ok.html",
+  "title": "Checkout: delivery tooltip fits the screen when zoomed",
+  "correctPattern": true,
+  "issues": []
+}

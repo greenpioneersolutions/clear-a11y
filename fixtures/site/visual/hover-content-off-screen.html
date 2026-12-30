@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Checkout: delivery tooltip runs off the screen when zoomed</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      .summary {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      .summary p { margin: 0; }
+      .info { position: relative; display: inline-block; }
+      #delivery-info { min-height: 32px; font: inherit; }
+      /*
+        Seeded barrier (1.4.13, the magnifier case): the tooltip has a fixed width and always opens
+        to the right of its button. At 1280 px it fits; at 200% zoom (640 CSS px) it runs past the
+        right edge of the screen, and at 320 CSS px it is wider than the screen.
+      */
+      #delivery-tip {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        z-index: 1;
+        width: 22rem;
+        box-sizing: border-box;
+        padding: 8px;
+        color: #ffffff;
+        background: #1a1a1a;
+      }
+      #delivery-tip[hidden] { display: none; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Checkout</h1>
+      <div class="summary">
+        <p>Your basket holds the Ridge trail shoes.</p>
+        <div class="info" id="delivery">
+          <button id="delivery-info" type="button" aria-describedby="delivery-tip">Delivery options</button>
+          <div id="delivery-tip" role="tooltip" hidden>
+            Standard delivery arrives in three to five working days. Express delivery arrives the next working day when you order before noon.
+          </div>
+        </div>
+      </div>
+      <p>Pick a delivery option on the next page. You can change it until the parcel leaves our warehouse.</p>
+    </main>
+    <script>
+      // The tooltip stays while the pointer is over the button or the tooltip, closes on Escape
+      // and has no timer: only its fixed width and placement fail when the page is zoomed.
+      const wrap = document.getElementById('delivery');
+      const tip = document.getElementById('delivery-tip');
+      wrap.addEventListener('mouseenter', () => { tip.hidden = false; });
+      wrap.addEventListener('mouseleave', () => { tip.hidden = true; });
+      wrap.addEventListener('focusin', () => { tip.hidden = false; });
+      wrap.addEventListener('focusout', () => { tip.hidden = true; });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') tip.hidden = true; });
+    </script>
+  </body>
+</html>

@@ -188,7 +188,8 @@ describe('engine-visual time budget', () => {
     }));
     const other = fakeRun(spent(), []);
     await checkHoverContent(other.run, discovered(kinds));
-    expect(other.reports).toEqual(['cap', 'cap', 'cap', 'time-budget']);
+    // One per hover rule: dismissible, hoverable, persistent and off screen (#211 lead 2).
+    expect(other.reports).toEqual(['cap', 'cap', 'cap', 'cap', 'time-budget']);
   });
 });
 

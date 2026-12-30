@@ -145,6 +145,8 @@ const OK_PAGES = [
   // #211 lead 1: tooltips inside web components (`:host(:hover)` rules in an adopted style sheet,
   // and a script tooltip in an open shadow root) that close on Escape and can be hovered.
   'visual/hover-content-shadow-tooltip-ok.html',
+  // #211 lead 2: a tooltip that ends at its row's edge and wraps to fit at 200% zoom and 320 px.
+  'visual/hover-content-off-screen-ok.html',
   // Found by scanning the docs site (S15): inline links wrapping across lines were compared by
   // their bounding boxes, and a hover-revealed heading anchor "covered" only the heading's padding.
   'visual/wrapped-links-ok.html',
@@ -1620,6 +1622,31 @@ describe('engine-visual (integration)', () => {
       expectNoFinding(findings, { ruleId: 'visual/hover-content-not-persistent' });
       // The host repeats its button's tooltip: the same component, tested once.
       expect(findings.filter((f) => f.target.selector === '#plan-help')).toEqual([]);
+    });
+
+    // #211 lead 2: the magnifier case, measured again in the zoomed layouts.
+    it('finds a tooltip that runs off the screen at 200% zoom and at 320 px (likely)', async () => {
+      const fx = await harness.open('visual/hover-content-off-screen.html');
+      const findings = await createVisualEngine().run(fx.ctx);
+      const f = expectFinding(findings, {
+        ruleId: 'visual/hover-content-off-screen',
+        selector: '#delivery-info',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.wcag).toEqual(['1.4.13']);
+      expect(f.evidence.data?.['layoutsCut']).toEqual(['640x400', '320x256']);
+      expect(f.evidence.data).toMatchObject({ layout: '640x400', content: '#delivery-tip' });
+      expect(Number(f.evidence.data?.['offScreenPx'])).toBeGreaterThan(100);
+      // The tooltip can be hovered, closes on Escape and stays: nothing else on the page fails.
+      expect(findings.map((x) => x.ruleId)).toEqual(['visual/hover-content-off-screen']);
+      // The viewport is put back afterwards.
+      expect(fx.page.viewportSize()).toEqual({ width: 1280, height: 800 });
+      await fx.close();
+    });
+
+    it('opens the content again in the zoomed layouts only within the trigger cap', async () => {
+      const findings = await scan('visual/hover-content-off-screen.html', { maxHoverTriggers: 0 });
+      expectNoFinding(findings, { ruleId: 'visual/hover-content-off-screen' });
     });
 
     // #211 item 5: a CSS fly-out menu.
