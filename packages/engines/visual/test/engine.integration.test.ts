@@ -76,6 +76,10 @@ const OK_PAGES = [
   // #212 item 5 follow-up: a label drawn by ::before in a row that wraps, and one in a web
   // component's box with a minimum height.
   'visual/text-spacing-generated-overlap-ok.html',
+  // #212 item 6: a one-line name with an ellipsis whose box leaves room for the spacing, and a
+  // card script that shortens the summary only past six lines at the line height in use.
+  'visual/text-spacing-truncated-ok.html',
+  'visual/text-spacing-starts-clipping-ok.html',
   'visual/text-overlap-ok.html',
   // #198: px fonts with line heights as tight as the text (W3C BAD's tickets page): with font
   // sizes forced to double, the line heights double too, and touching line boxes aren't overlap.
@@ -560,6 +564,14 @@ describe('engine-visual (integration)', () => {
       });
       expect(f.tier).toBe('needs-review');
       expect(f.question).toMatch(/another way/);
+    });
+
+    it('finds a box that only starts clipping once the spacing is on (#212)', async () => {
+      const f = expectFinding(await scan('visual/text-spacing-starts-clipping.html'), {
+        ruleId: 'visual/text-spacing-clipped',
+        selector: '#summary',
+      });
+      expect(f.tier).toBe('violation');
     });
 
     it('puts back every style attribute and shadow root style it changed', async () => {
