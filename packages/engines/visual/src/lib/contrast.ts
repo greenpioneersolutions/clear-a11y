@@ -124,9 +124,18 @@ export function viewportClip(box: Box, pad: number, bounds: Box): Box | undefine
   return r - x >= 2 && btm - y >= 2 ? { x, y, width: r - x, height: btm - y } : undefined;
 }
 
+/**
+ * Hides the text caret for a capture. Playwright's own `caret: 'hide'` sets an inline caret-color
+ * on every field and clears it afterwards, which leaves an empty `style=""` on fields that had no
+ * style attribute; a style sheet that Playwright adds for the shot and removes after it doesn't.
+ */
+const HIDE_CARET = 'input, textarea, [contenteditable] { caret-color: transparent !important; }';
+
 /** A region of the viewport as it is on screen, in viewport coordinates. */
 export async function viewportShot(page: Page, clip: Box): Promise<RgbaImage> {
-  return decodePng(await page.screenshot({ clip, animations: 'disabled', caret: 'hide' }));
+  return decodePng(
+    await page.screenshot({ clip, animations: 'disabled', caret: 'initial', style: HIDE_CARET }),
+  );
 }
 
 /**
