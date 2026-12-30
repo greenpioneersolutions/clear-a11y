@@ -1,12 +1,15 @@
 import {
+  deadlineIn,
   ensureHelpers,
   gotoAndSettle,
   isSameDocument,
+  pastDeadline,
+  reloadPageView,
   type Page,
   type PageContext,
   type PageHelpers,
 } from '@clear-a11y/browser';
-import { createFinding, type Finding } from '@clear-a11y/core';
+import { createFinding, isCommitLikeName, type Finding } from '@clear-a11y/core';
 import {
   detectHoverLinkUnreachable,
   hoverLinkMessage,
@@ -187,6 +190,15 @@ export function linksOpen(links: string[]): boolean[] {
   });
 }
 
+/**
+ * True when Enter and Space must not be pressed on the menu's entry point for this check: on a
+ * recorded flow's page (`flowStep`) when its name is commit-like and not already left alone as
+ * unsafe ("Place order", `isCommitLikeName`). Pure.
+ */
+export function pressBlockedOnFlow(flowStep: boolean | undefined, name: string): boolean {
+  return flowStep === true && isCommitLikeName(name) && !unsafeToPress(name);
+}
+
 /** Pointer away, focus cleared and open menus asked to close, so the next try starts clean. */
 async function settleClosed(page: Page, settleMs: number): Promise<void> {
   await page.mouse.move(0, 0);
@@ -214,44 +226,81 @@ export async function checkHoverLinks(
   menus: readonly HoverLinkMenu[],
   options: HoverReachOptions = {},
 ): Promise<Finding[]> {
-  const { page } = ctx;
   const settleMs = options.settleMs ?? 150;
-  const deadline = Date.now() + (options.budgetMs ?? Math.floor(ctx.config.timeoutMs * 0.5));
-  const url = page.url();
+  // Waiting for a replay of a flow step isn't this check's own time (ADR 0035, Amendment 2).
+  const deadline = deadlineIn(ctx, options.budgetMs ?? Math.floor(ctx.config.timeoutMs * 0.5));
+  const url = ctx.page.url();
   const findings: Finding[] = [];
-  const guard = pressGuard(page, url);
-  await page.route('**/*', guard);
-  await page.addInitScript(() => {
-    window.open = () => null;
-  });
-  await page.evaluate(() => {
-    window.open = () => null;
-  });
+  const guarded: { page: Page; guard: ReturnType<typeof pressGuard> }[] = [];
+  // The guard goes on every page the check uses: on a flow step a reset is a replay in a new
+  // browser context (`reloadPageView`), so each new page gets its own.
+  const protect = async (page: Page) => {
+    const guard = pressGuard(page, url);
+    guarded.push({ page, guard });
+    await page.route('**/*', guard);
+    await page.addInitScript(() => {
+      window.open = () => null;
+    });
+    await page.evaluate(() => {
+      window.open = () => null;
+    });
+  };
+  await protect(ctx.page);
   try {
-    await checkMenus(ctx, menus, { settleMs, deadline, url, findings });
+    await checkMenus(ctx, menus, { settleMs, deadline, url, findings, protect });
   } finally {
-    await page.unroute('**/*', guard).catch(() => undefined);
+    for (const { page, guard } of guarded) await page.unroute('**/*', guard).catch(() => undefined);
   }
   return findings;
+}
+
+/**
+ * The page back at `url`: loaded again on an ordinary page; on a recorded flow's step a replay of
+ * the journey (`reloadPageView`, which makes it `ctx.page`), guarded like the first. False when the
+ * step has no replay left.
+ */
+async function freshPage(
+  ctx: PageContext,
+  url: string,
+  protect: (page: Page) => Promise<void>,
+): Promise<boolean> {
+  if (!ctx.flowStep) {
+    await gotoAndSettle(ctx.page, url, ctx.config.timeoutMs);
+    return true;
+  }
+  const page = await reloadPageView(ctx);
+  if (!page) return false;
+  await protect(page);
+  return true;
 }
 
 async function checkMenus(
   ctx: PageContext,
   menus: readonly HoverLinkMenu[],
-  run: { settleMs: number; deadline: number; url: string; findings: Finding[] },
+  run: {
+    settleMs: number;
+    deadline: number;
+    url: string;
+    findings: Finding[];
+    protect: (page: Page) => Promise<void>;
+  },
 ): Promise<void> {
-  const { page } = ctx;
-  const { settleMs, deadline, url, findings } = run;
+  const { settleMs, deadline, url, findings, protect } = run;
   let dirty = false;
   for (const menu of menus) {
-    if (Date.now() > deadline) {
+    if (pastDeadline(ctx, deadline)) {
       ctx.reportIncomplete?.('time-budget', { ruleId: hoverLinkUnreachableRule.id });
       break;
     }
-    if (dirty || !isSameDocument(page.url(), url)) {
-      await gotoAndSettle(page, url, ctx.config.timeoutMs);
+    if (dirty || !isSameDocument(ctx.page.url(), url)) {
+      if (!(await freshPage(ctx, url, protect))) {
+        // A flow step with no replay left: the menus after this one aren't checked.
+        ctx.reportIncomplete?.('cap', { ruleId: hoverLinkUnreachableRule.id });
+        break;
+      }
       dirty = false;
     }
+    const page = ctx.page;
     await ensureHelpers(page);
     await settleClosed(page, settleMs);
     const selectors = menu.links.map((l) => l.selector);
@@ -272,6 +321,12 @@ async function checkMenus(
       trigger: menu.trigger,
       links: factSelectors,
     });
+    if (entry.selector && pressBlockedOnFlow(ctx.flowStep, entry.name)) {
+      // A flow page may act for a signed-in account: Enter and Space are never pressed on a
+      // commit-like control there, so this menu isn't judged (ADR 0035, Amendments 1 and 2).
+      ctx.reportIncomplete?.('incomplete', { ruleId: hoverLinkUnreachableRule.id });
+      continue;
+    }
     const keys: HoverKey[] = entry.selector
       ? keysToTry({ ...entry, unsafe: unsafeToPress(entry.name) })
       : [];
@@ -292,10 +347,12 @@ async function checkMenus(
       }
     };
     let outOfTime = false;
+    // Set when a press left a flow step (Amendment 2).
+    let left: 'replayed' | 'no-replay' | undefined;
     for (const key of keys) {
       if (!pending() || !entry.selector) break;
       // Out of time between keys: the links not reached yet are unproven, not unreachable.
-      if (Date.now() > deadline) {
+      if (pastDeadline(ctx, deadline)) {
         outOfTime = true;
         break;
       }
@@ -312,9 +369,15 @@ async function checkMenus(
       await page.keyboard.press(key);
       if (settleMs > 0) await page.waitForTimeout(settleMs);
       if (!isSameDocument(page.url(), url)) {
-        await gotoAndSettle(page, url, ctx.config.timeoutMs);
-        await ensureHelpers(page);
-        continue;
+        if (!ctx.flowStep) {
+          await gotoAndSettle(page, url, ctx.config.timeoutMs);
+          await ensureHelpers(page);
+          continue;
+        }
+        // The press left a flow step: this menu's other keys aren't tried, and the next menu
+        // starts on a replay of the step, or nothing more is checked when none is left.
+        left = (await freshPage(ctx, url, protect)) ? 'replayed' : 'no-replay';
+        break;
       }
       await markFocus();
       const after = await page.evaluate(linksOpen, factSelectors);
@@ -325,6 +388,14 @@ async function checkMenus(
       await walkTabs();
     }
 
+    if (left !== undefined) {
+      ctx.reportIncomplete?.(left === 'no-replay' ? 'cap' : 'incomplete', {
+        ruleId: hoverLinkUnreachableRule.id,
+      });
+      if (left === 'no-replay') break;
+      dirty = false;
+      continue;
+    }
     if (outOfTime && pending()) {
       ctx.reportIncomplete?.('time-budget', { ruleId: hoverLinkUnreachableRule.id });
       break;

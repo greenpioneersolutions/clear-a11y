@@ -268,6 +268,30 @@ describe('firstDefaultView', () => {
     expect(firstDefaultView(ctx('default', MOBILE))).toBe(false);
     expect(firstDefaultView(ctx('menu-open'))).toBe(false);
   });
+
+  it('runs at a recorded flow step, its page’s own state (ADR 0035, Amendment 2)', () => {
+    const flow = (viewport = DESKTOP) =>
+      ({
+        state: 'shop/basket',
+        stateMeta: { kind: 'flow' },
+        viewport,
+        config: { viewports: [DESKTOP, MOBILE] },
+      }) as unknown as PageContext;
+    expect(firstDefaultView(flow())).toBe(true);
+    expect(firstDefaultView(flow(MOBILE))).toBe(false);
+    const opened = {
+      state: 'shop/basket>menu:open#nav',
+      stateMeta: { kind: 'menu' },
+      viewport: DESKTOP,
+      config: { viewports: [DESKTOP] },
+    } as unknown as PageContext;
+    expect(firstDefaultView(opened)).toBe(false);
+    const step = createBypassNavigationCheck(
+      {} as Parameters<typeof createBypassNavigationCheck>[0],
+    );
+    expect(step.runsOnFlowSteps).toBe(true);
+    expect(step.flowName).toBe('bypass-navigation');
+  });
 });
 
 describe('createBypassNavigationCheck', () => {

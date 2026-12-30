@@ -20,6 +20,14 @@ export {
 } from './session.js';
 export type { BrowserSession, LaunchOptions, OpenedPage } from './session.js';
 export {
+  deadlineIn,
+  isOwnPageState,
+  pastDeadline,
+  restoreWaitMs,
+  timedRestore,
+  timeLeftMs,
+} from './restore-wait.js';
+export {
   documentResponseFrom,
   documentResponseOf,
   recordDocumentResponse,

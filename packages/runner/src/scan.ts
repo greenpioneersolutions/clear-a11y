@@ -6,6 +6,7 @@ import {
   gotoAndSettle,
   launchBrowser,
   nullArtifactSink,
+  restoreWaitMs,
   silentLogger,
   type ArtifactSink,
   type EgressOptions,
@@ -45,7 +46,16 @@ import {
   readPageLinks,
 } from '@clear-a11y/crawler';
 import { runFlows, setupFlows } from './flow-run.js';
-import { mayRestore, planFlowStep, sendsPageContent, type StepRestore } from './flow-restore.js';
+import {
+  carriedAfter,
+  discoveryMayReset,
+  FLOW_MAX_STATES,
+  mayRestore,
+  planFlowStep,
+  sendsPageContent,
+  slotAllowance,
+  type StepRestore,
+} from './flow-restore.js';
 import { redactingLogger, redactScanResult } from './flows.js';
 import {
   dropStateDuplicates,
@@ -63,6 +73,7 @@ import {
   surveyFlowControls,
   type SkippedControl,
 } from '@clear-a11y/engine-states';
+import { ENGINE_NAME as WIDGETS_ENGINE } from '@clear-a11y/engine-widgets';
 import {
   createStateExplorer,
   noStates,
@@ -456,15 +467,23 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     const { state, viewport, restorer } = input;
     const url = page.url();
     const out: PageScanResult = { findings: [], pages: [], errors: [], passes: [] };
-    out.pages.push({
+    const scanned: ScannedPage = {
       url,
       viewport: viewport.name,
       states: [state],
       title: await page.title().catch(() => ''),
-    });
-    let observations: Observation[] = [];
+    };
+    out.pages.push(scanned);
+    /** A page context on `p`: the step itself, or (with `opened`) a state opened on a replay of it. */
     const ctxFor =
-      (p: Page, restore?: PageContext['restore']) =>
+      (
+        p: Page,
+        options: {
+          observations: Observation[];
+          restore?: PageContext['restore'];
+          opened?: DiscoveredState;
+        },
+      ) =>
       (
         recordPass?: PageContext['recordPass'],
         reportIncomplete?: PageContext['reportIncomplete'],
@@ -474,89 +493,353 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
           url,
           viewport,
           config,
-          state,
-          stateMeta: { kind: 'flow' },
+          // States opened at a flow step are written under it (ADR 0035, section 4).
+          state: options.opened ? `${state}>${options.opened.id}` : state,
+          stateMeta: options.opened ? options.opened.meta : { kind: 'flow' },
           artifacts: input.artifacts ?? artifacts,
           log,
           flowStep: true,
-          ...(restore ? { restore } : {}),
+          ...(options.restore ? { restore: options.restore } : {}),
           ...(recordPass ? { recordPass } : {}),
           ...(reportIncomplete ? { reportIncomplete } : {}),
           recordObservation: (o) => {
-            if (observations.length < MAX_OBSERVATIONS) observations.push(o);
+            if (options.observations.length < MAX_OBSERVATIONS) options.observations.push(o);
           },
-          observations: () => observations,
+          observations: () => options.observations,
         });
-    observations = [];
+    const liveObservations: Observation[] = [];
+    const live = (p: Page) => ctxFor(p, { observations: liveObservations });
+    // The joined checks that run on replays (hover links, the Tab walk at zoom, bypass
+    // navigation), asked on the live page, read-only, whether the page needs them.
+    const joinSteps = crossEngine.filter((s) => s.runsOnFlowSteps === true);
+    const worth = joinSteps.length ? await stepsWorthRunning(joinSteps, live(page)()) : [];
+    // State discovery runs on a replay when the discoverer resets only through `ctx.restore`.
+    const discoveryOnFlow = discover !== noStates && discover.runsOnFlowSteps === true;
     // Engines that send page content to a model (AI judges, personas) never see a flow page until
     // their requests are redacted before they are sent (ADR 0036, section 4).
-    const plan = planFlowStep(engines, restorer?.left ?? 0);
-    const notRun = plan.notRun.map((e) => e.name);
+    const plan = planFlowStep(engines, restorer?.left ?? 0, {
+      discovery: discoveryOnFlow,
+      steps: worth,
+    });
+    const notRun: string[] = plan.notRun.map((e) => e.name);
+    /** Records an engine or joined check that didn't run here (or whose findings were dropped). */
+    const notRunHere = (label: string, engine: string, ruleIds?: readonly string[]) => {
+      notRun.push(label);
+      for (const ruleId of ruleIds?.length ? ruleIds : [undefined]) {
+        (out.incompletePages ??= []).push({
+          url,
+          state,
+          viewport: viewport.name,
+          engine,
+          reason: 'incomplete',
+          ...(ruleId ? { ruleId } : {}),
+        });
+      }
+    };
+    if (discover !== noStates && !discoveryOnFlow) notRun.push(STATES_ENGINE);
+    if (plan.discoveryNotRun) notRun.push(STATES_ENGINE);
+    for (const step of plan.stepsNotRun) {
+      notRunHere(step.flowName ?? step.name, step.name, step.ruleIds);
+    }
     for (const engine of plan.live.filter((e) => !e.readsObservations)) {
-      await runEngine(engine, ctxFor(page), out, { config, log });
+      await runEngine(engine, live(page), out, { config, log });
     }
     // Engines that change the page each get a fresh replay of the step, never the live page the
     // flow goes on from, and never a reload of its address (ADR 0035, section 4). The replays'
     // own clock starts now, after the live engines, so their time isn't taken from the replays.
     restorer?.start();
-    for (const [i, engine] of plan.replayed.entries()) {
-      const fresh = restorer ? await restorer.restore() : undefined;
-      if (!restorer || !fresh) {
-        notRun.push(engine.name);
-        continue;
+    // Each slot may use its first page, its share, and what the slots before it left (Amendment 2).
+    let carried = 0;
+    // Engines in opened states: those that got a replay here, except engine-states (it explores
+    // from the step itself) and engine-widgets (its scripts run in a page's own state only).
+    const stateEngines = plan.slots.flatMap((slot) =>
+      slot.kind === 'engine' &&
+      slot.engine.name !== STATES_ENGINE &&
+      slot.engine.name !== WIDGETS_ENGINE
+        ? [slot.engine]
+        : [],
+    );
+    for (const slot of plan.slots) {
+      if (!restorer) break;
+      const allowance = slotAllowance(slot.share, carried);
+      const before = restorer.used;
+      const usedHere = () => restorer.used - before;
+      let refused = false;
+      /** A replay for this slot's own reset, within its allowance. */
+      const replay = async (): Promise<Page | undefined> => {
+        if (!mayRestore(usedHere(), allowance, restorer.left)) {
+          refused = true;
+          return undefined;
+        }
+        return restorer.restore();
+      };
+      if (slot.kind === 'discovery') {
+        await exploreOnReplay(replay, () => allowance - usedHere());
+      } else {
+        const engine = slot.kind === 'engine' ? slot.engine : slot.step;
+        const label = slot.kind === 'step' ? (slot.step.flowName ?? slot.step.name) : engine.name;
+        const ruleIds = slot.kind === 'step' ? slot.step.ruleIds : undefined;
+        const own = await runOnReplay(engine, replay);
+        if (own === 'no-page') notRunHere(label, engine.name, ruleIds);
+        else if (own === 'dropped') notRunHere(label, engine.name, ruleIds);
+        else if (refused && !own.reportedIncomplete) {
+          // It asked for a replay past its share and didn't say what it left: a cap (ADR 0026).
+          for (const ruleId of ruleIds?.length ? ruleIds : [undefined]) {
+            (out.incompletePages ??= []).push({
+              url,
+              state,
+              viewport: viewport.name,
+              engine: engine.name,
+              reason: 'cap',
+              ...(ruleId ? { ruleId } : {}),
+            });
+          }
+        }
       }
+      carried = carriedAfter(allowance, usedHere());
+    }
+    for (const engine of plan.live.filter((e) => e.readsObservations)) {
+      await runEngine(engine, live(page), out, { config, log });
+    }
+
+    /**
+     * Runs one engine or joined check on a fresh replay of the step, with `ctx.restore` for its own
+     * resets (`replay`, which keeps it within its allowance). Its findings are dropped when a page
+     * it used left the allowed origins or the step's address. Every page it used is released.
+     */
+    async function runOnReplay(
+      engine: Engine,
+      replay: () => Promise<Page | undefined>,
+      opened?: { state: DiscoveredState; observations: Observation[] },
+    ): Promise<'no-page' | 'dropped' | { reportedIncomplete: boolean }> {
+      if (!restorer) return 'no-page';
+      const fresh = await replay();
+      if (!fresh) return 'no-page';
       const used: Page[] = [fresh];
-      // Replays kept for the engines after this one aren't given to its own restore calls.
-      const keptForLater = plan.replayed.length - i - 1;
       const own: PageScanResult = { findings: [], pages: [], errors: [], passes: [] };
-      await runEngine(
-        engine,
-        (recordPass, reportIncomplete) => {
-          const ctx: PageContext = ctxFor(fresh, async () => {
-            if (!mayRestore(restorer.left, keptForLater)) return undefined;
-            const next = await restorer.restore();
+      try {
+        if (opened && !(await openState(fresh, opened.state))) return 'no-page';
+        await runEngine(
+          engine,
+          (recordPass, reportIncomplete) => {
+            const ctx: PageContext = ctxFor(fresh, {
+              observations: opened?.observations ?? [],
+              ...(opened ? { opened: opened.state } : {}),
+              restore: async () => {
+                const next = await replay();
+                if (!next) return undefined;
+                used.push(next);
+                ctx.page = next;
+                const response = documentResponseOf(next);
+                if (response) ctx.documentResponse = response;
+                else delete ctx.documentResponse;
+                return next;
+              },
+            })(recordPass, reportIncomplete);
+            return ctx;
+          },
+          own,
+          { config, log },
+        );
+        // A replayed page that left the allowed origins while the engine worked: nothing it read
+        // there is kept.
+        const left = used.map((p) => restorer.pageProblem(p)).find((p) => p !== undefined);
+        if (left) {
+          const where = opened ? `${state}>${opened.state.id}` : state;
+          log.warn(`${engine.name}: findings at flow step ${where} dropped`, { message: left });
+          out.errors.push({
+            url,
+            state: where,
+            viewport: viewport.name,
+            engine: engine.name,
+            message: `findings dropped: while it worked on a replay of the step, ${left}`,
+          });
+          return 'dropped';
+        }
+        out.findings.push(...own.findings);
+        out.errors.push(...own.errors);
+        out.passes?.push(...(own.passes ?? []));
+        if (own.incompletePages?.length) (out.incompletePages ??= []).push(...own.incompletePages);
+        return { reportedIncomplete: (own.incompletePages?.length ?? 0) > 0 };
+      } finally {
+        // Each replay's browser context is closed once the engine is done with it.
+        for (const p of used) await restorer.release(p);
+      }
+    }
+
+    /** Re-opens a discovered state on a replay of the step (`replay`, then `verify`). */
+    async function openState(p: Page, opened: DiscoveredState): Promise<boolean> {
+      try {
+        if (opened.meta.replay) await opened.meta.replay(p);
+        if (opened.verify && !(await opened.verify(p)))
+          throw new Error('state did not verify after replay');
+        return true;
+      } catch (err) {
+        out.errors.push({
+          url,
+          state: `${state}>${opened.id}`,
+          viewport: viewport.name,
+          engine: 'runner',
+          message: `could not replay state: ${err instanceof Error ? err.message : String(err)}`,
+        });
+        return false;
+      }
+    }
+
+    /**
+     * State discovery on a replay of the step (ADR 0035, Amendment 2): it explores there, undoing
+     * each candidate without a reset when it can, and takes another replay only while what stays
+     * in its allowance still scans the states it kept (`discoveryMayReset`). Each state kept (at
+     * most `FLOW_MAX_STATES`) is then scanned on its own replays, with the state re-opened on top
+     * of the journey: read-only engines on one, and each engine in `stateEngines` on its own.
+     * States the allowance can't cover are reported `cap` for engine-states.
+     */
+    async function exploreOnReplay(
+      replay: () => Promise<Page | undefined>,
+      allowanceLeft: () => number,
+    ): Promise<void> {
+      if (!restorer) return;
+      const first = await replay();
+      if (!first) {
+        notRun.push(STATES_ENGINE);
+        return;
+      }
+      const used: Page[] = [first];
+      const perState = 1 + stateEngines.length;
+      // Discovery cut short (its deadline, or no replay left to reset with) left states
+      // unexplored: recorded once for the step as engine-states (ADR 0026).
+      let discovering = true;
+      const cutDiscovery: NonNullable<PageContext['reportIncomplete']> = (reason) => {
+        if (!discovering || !IncompletePageReasonSchema.safeParse(reason).success) return;
+        discovering = false;
+        (out.incompletePages ??= []).push({
+          url,
+          state,
+          viewport: viewport.name,
+          engine: STATES_ENGINE,
+          reason,
+        });
+      };
+      let found: DiscoveredState[] = [];
+      try {
+        const ctx: PageContext = ctxFor(first, {
+          observations: [],
+          restore: async () => {
+            const next = await replay();
             if (!next) return undefined;
             used.push(next);
             ctx.page = next;
-            const response = documentResponseOf(next);
-            if (response) ctx.documentResponse = response;
-            else delete ctx.documentResponse;
             return next;
-          })(recordPass, reportIncomplete);
-          return ctx;
-        },
-        own,
-        { config, log },
-      );
-      // A replayed page that left the allowed origins while the engine worked: nothing it read
-      // there is kept.
-      const left = used.map((p) => restorer.pageProblem(p)).find((p) => p !== undefined);
-      if (left) {
-        log.warn(`${engine.name}: findings at flow step ${state} dropped`, { message: left });
+          },
+        })(undefined, cutDiscovery);
+        found = await withTimeout(
+          discover(ctx, {
+            mayReset: (kept) => discoveryMayReset(allowanceLeft(), perState, kept),
+          }),
+          config.timeoutMs,
+          'state discovery',
+          () => restoreWaitMs(ctx),
+        );
+        const left = used.map((p) => restorer.pageProblem(p)).find((p) => p !== undefined);
+        if (left) {
+          out.errors.push({
+            url,
+            state,
+            viewport: viewport.name,
+            engine: 'state-discovery',
+            message: `states dropped: while it explored a replay of the step, ${left}`,
+          });
+          found = [];
+        }
+      } catch (err) {
         out.errors.push({
           url,
           state,
           viewport: viewport.name,
-          engine: engine.name,
-          message: `findings dropped: while it worked on a replay of the step, ${left}`,
+          engine: 'state-discovery',
+          message: err instanceof Error ? err.message : String(err),
         });
-        notRun.push(engine.name);
-        continue;
+      } finally {
+        discovering = false;
+        for (const p of used) await restorer.release(p);
       }
-      out.findings.push(...own.findings);
-      out.errors.push(...own.errors);
-      out.passes?.push(...(own.passes ?? []));
-      if (own.incompletePages?.length) (out.incompletePages ??= []).push(...own.incompletePages);
+      for (const opened of found.slice(0, FLOW_MAX_STATES)) {
+        if (allowanceLeft() < perState) {
+          // Not enough replays left to scan this state with every engine: it isn't scanned.
+          (out.incompletePages ??= []).push({
+            url,
+            state,
+            viewport: viewport.name,
+            engine: STATES_ENGINE,
+            reason: 'cap',
+          });
+          break;
+        }
+        await scanOpenedState(opened, replay);
+      }
     }
-    for (const engine of plan.live.filter((e) => e.readsObservations)) {
-      await runEngine(engine, ctxFor(page), out, { config, log });
+
+    /** One state found at the step, scanned on replays of it with the state re-opened. */
+    async function scanOpenedState(
+      opened: DiscoveredState,
+      replay: () => Promise<Page | undefined>,
+    ): Promise<void> {
+      if (!restorer) return;
+      const where = `${state}>${opened.id}`;
+      const shared = await replay();
+      if (!shared) return;
+      const observations: Observation[] = [];
+      try {
+        if (!(await openState(shared, opened))) return;
+        scanned.states.push(where);
+        const view = ctxFor(shared, { observations, opened });
+        for (const engine of plan.live.filter((e) => !e.readsObservations)) {
+          await runEngine(engine, view, out, { config, log });
+        }
+        for (const engine of stateEngines) {
+          const own = await runOnReplay(engine, replay, { state: opened, observations });
+          if (own === 'no-page' || own === 'dropped') {
+            (out.incompletePages ??= []).push({
+              url,
+              state: where,
+              viewport: viewport.name,
+              engine: engine.name,
+              reason: own === 'no-page' ? 'cap' : 'incomplete',
+            });
+          }
+        }
+        for (const engine of plan.live.filter((e) => e.readsObservations)) {
+          await runEngine(engine, view, out, { config, log });
+        }
+        const left = restorer.pageProblem(shared);
+        if (left) {
+          // The state's own page left the step: what read-only engines read there is dropped.
+          out.findings = out.findings.filter((f) => f.page.state !== where);
+          out.errors.push({
+            url,
+            state: where,
+            viewport: viewport.name,
+            engine: 'runner',
+            message: `findings dropped: while it was scanned on a replay of the step, ${left}`,
+          });
+        }
+      } finally {
+        await restorer.release(shared);
+      }
     }
-    // State discovery (one fresh page per state, each needing a replay) and the steps that join
-    // engines don't run at flow steps: record the gap.
-    const enginesNotRun = [
-      ...new Set([...notRun, ...(discover !== noStates ? [STATES_ENGINE] : [])]),
-    ];
+
+    const enginesNotRun = [...new Set(notRun)];
     for (const engine of enginesNotRun) {
+      // Joined checks were recorded with their rules above, and engines whose replay failed too.
+      if (joinSteps.some((s) => (s.flowName ?? s.name) === engine)) continue;
+      const recorded = (out.incompletePages ?? []).some(
+        (e) =>
+          e.engine === engine &&
+          e.state === state &&
+          e.reason === 'incomplete' &&
+          e.ruleId === undefined,
+      );
+      if (recorded) continue;
       (out.incompletePages ??= []).push({
         url,
         state,
@@ -565,10 +848,14 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
         reason: 'incomplete',
       });
     }
+    // engine-states' entries on the step cover the states opened there (as `default` does on an
+    // ordinary page).
+    if (out.incompletePages)
+      out.incompletePages = expandStatesIncomplete(out.incompletePages, scanned, state);
     // What exploring will always leave alone here, read without touching the page.
     const skippedControls =
       discover !== noStates
-        ? await surveyFlowControls(ctxFor(page)()).catch((): SkippedControl[] => [])
+        ? await surveyFlowControls(live(page)()).catch((): SkippedControl[] => [])
         : [];
     const { findings, resolved } = resolveWithPasses(
       dropStateDuplicates(out.findings),

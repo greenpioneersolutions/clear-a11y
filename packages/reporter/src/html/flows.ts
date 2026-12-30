@@ -80,6 +80,9 @@ function renderScan(
     ...(scan.replaysSkipped !== undefined
       ? [fact('Replays skipped', escapeHtml(sentence(scan.replaysSkipped)))]
       : []),
+    ...(scan.replaysSaid !== undefined
+      ? [fact('Replays', escapeHtml(sentence(scan.replaysSaid)))]
+      : []),
     ...(scan.skippedControls.length
       ? [
           fact(

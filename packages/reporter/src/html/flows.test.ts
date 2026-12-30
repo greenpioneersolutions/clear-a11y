@@ -93,6 +93,11 @@ describe('toHtml with recorded flows', () => {
     expect(section).toContain('<li>“Pay now” <code>#pay</code></li>');
   });
 
+  it('says how many replays of a step were used, of its limit (ADR 0035, Amendment 2)', () => {
+    expect(section).toContain('<dt>Replays</dt><dd>3 of 3 replays used, 1 of them failed.</dd>');
+    expect(section).toContain('<dt>Replays</dt><dd>No replays at this step.</dd>');
+  });
+
   it('gives a not-scanned step no findings count', () => {
     const step6 = section.slice(section.indexOf('flow-1-step-6-h'));
     expect(step6.slice(0, step6.indexOf('</li>'))).not.toContain('<dt>Findings</dt>');

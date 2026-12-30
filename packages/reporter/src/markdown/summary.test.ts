@@ -197,6 +197,7 @@ describe('flowsMarkdown', () => {
       '  - Did not finish: `engine-at`, because it ran out of its time budget\\.',
     );
     expect(md).toContain('  - Replays skipped: step 2');
+    expect(md).toContain('  - Replays: 3 of 3 replays used, 1 of them failed\\.');
     expect(md).toContain('"Pay now" (`#pay`)');
     expect(md).toContain('- Step 6, state `checkout/paid`: Not scanned');
   });

@@ -1,4 +1,4 @@
-import type { Engine, Logger, PageContext } from '@clear-a11y/browser';
+import { restoreWaitMs, type Engine, type Logger, type PageContext } from '@clear-a11y/browser';
 import { PassRecordSchema, type ClearA11yConfig, type Finding } from '@clear-a11y/core';
 import type { IncompletePage, ScanError, ScannedPage, PassRecord } from '@clear-a11y/core';
 import { createIncompleteRecorder } from './incomplete-recorder.js';
@@ -50,7 +50,10 @@ export async function runEngine(
   }, reportIncomplete);
   try {
     out.findings.push(
-      ...(await withTimeout(engine.run(ctx), options.config.timeoutMs, engine.name)),
+      // Time spent waiting for replays of a flow step isn't the engine's own (Amendment 2).
+      ...(await withTimeout(engine.run(ctx), options.config.timeoutMs, engine.name, () =>
+        restoreWaitMs(ctx),
+      )),
     );
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

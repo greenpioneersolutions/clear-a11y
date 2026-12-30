@@ -18,7 +18,7 @@ import {
  * Rebuilding a recorded flow's `scan` step for the engines that change the page (ADR 0035,
  * section 4). Loading a flow step's address again usually doesn't bring the step back, so the
  * runner replays the flow from its start up to the step, in a fresh browser context, at most
- * `FLOW_LIMITS.maxReplaysPerScan` times per step. Every replay keeps the guards of the flow itself:
+ * `flows.maxReplaysPerScan` times per step and viewport (default 3, ADR 0035 Amendment 2). Every replay keeps the guards of the flow itself:
  * the allowed origins (checked before, during and after it), the flow's time budget, its abort
  * signal, and the resolved values typed only through `replayFlow`'s checks.
  */
@@ -34,37 +34,164 @@ export function sendsPageContent(engine: string): boolean {
 
 type PlannedEngine = Pick<Engine, 'name' | 'mutatesPage' | 'runsOnFlowSteps'>;
 
+/**
+ * Engines that get their first page after every other engine that runs on flow steps, in this
+ * order (ADR 0035, Amendment 2): keyboard, visual and the accessibility tree first (as before),
+ * then the state explorer's own checks and the widget contracts, which need many more resets.
+ */
+export const LATE_FLOW_ENGINES: readonly string[] = ['engine-states', 'engine-widgets'];
+
+/** Most opened states state discovery keeps at a flow step (Amendment 2). */
+export const FLOW_MAX_STATES = 3;
+
+/** Something that gets replays of a flow step: an engine, state discovery or a joined check. */
+export type FlowReplaySlot<E, S> =
+  | { kind: 'engine'; engine: E; share: number }
+  | { kind: 'discovery'; share: number }
+  | { kind: 'step'; step: S; share: number };
+
 /** Which engines run at a flow step, and where. */
-export interface FlowStepPlan<E extends PlannedEngine> {
+export interface FlowStepPlan<E extends PlannedEngine, S = never> {
   /** Read-only engines, on the live flow page. */
   live: E[];
-  /** Engines that change the page, each on its own fresh replay of the step, in this order. */
-  replayed: E[];
+  /**
+   * Engines that change the page, then state discovery, then the joined checks, each with its first
+   * page (a fresh replay of the step) and its `share` of the replays left after the first pages,
+   * in the order they run.
+   */
+  slots: FlowReplaySlot<E, S>[];
   /** Engines that don't run at the step (reported in `enginesNotRun` and `incompletePages`). */
   notRun: E[];
+  /** State discovery would run here but got no first page. */
+  discoveryNotRun: boolean;
+  /** Joined checks that would run here but got no first page. */
+  stepsNotRun: S[];
 }
 
 /**
- * Decides which engines run at a flow step. Read-only engines run on the live page. Engines that
- * change the page and declare `runsOnFlowSteps` get one replay each, in engine order, while
- * `replays` lasts; the replays left after them are what those engines' own `ctx.restore` calls may
- * use. Engines that send page content to a model never run there, nor do engines that change the
- * page without `runsOnFlowSteps`. With `replays` 0 (`"restore": "none"`), no engine that changes
- * the page runs. Pure.
+ * Engines that run on flow steps in the order they get replays: engine order, except
+ * `LATE_FLOW_ENGINES`, which come last in that list's order. Pure.
  */
-export function planFlowStep<E extends PlannedEngine>(
+export function flowReplayOrder<E extends { name: string }>(engines: readonly E[]): E[] {
+  const rank = (e: E) => LATE_FLOW_ENGINES.indexOf(e.name) + 1;
+  return engines
+    .map((engine, i) => ({ engine, i }))
+    .sort((a, b) => rank(a.engine) - rank(b.engine) || a.i - b.i)
+    .map((x) => x.engine);
+}
+
+/**
+ * Each of `granted` slots' share of the replays `limit` leaves after their first pages: an equal
+ * share, the remainder one each to the first slots. Pure.
+ */
+export function replayShares(granted: number, limit: number): number[] {
+  if (granted <= 0) return [];
+  const left = Math.max(0, Math.floor(limit) - granted);
+  const base = Math.floor(left / granted);
+  const extra = left % granted;
+  return Array.from({ length: granted }, (_, i) => base + (i < extra ? 1 : 0));
+}
+
+/**
+ * Decides what runs at a flow step (ADR 0035, section 4 and Amendment 2). Read-only engines run on
+ * the live page. Engines that send page content to a model never run there, nor do engines that
+ * change the page without `runsOnFlowSteps`. The rest, in `flowReplayOrder`, then state discovery
+ * (`discovery`), then the joined checks worth running (`steps`, in their order), each get their
+ * first page while `replays` lasts; the replays left after the first pages are shared equally
+ * among them (`replayShares`). With `replays` 0 (`"restore": "none"`, or a commit-like step
+ * before), none of them runs. Pure.
+ */
+export function planFlowStep<E extends PlannedEngine, S = never>(
   engines: readonly E[],
   replays: number,
-): FlowStepPlan<E> {
-  const plan: FlowStepPlan<E> = { live: [], replayed: [], notRun: [] };
+  extra: { discovery?: boolean; steps?: readonly S[] } = {},
+): FlowStepPlan<E, S> {
+  const plan: FlowStepPlan<E, S> = {
+    live: [],
+    slots: [],
+    notRun: [],
+    discoveryNotRun: false,
+    stepsNotRun: [],
+  };
+  const replayed: E[] = [];
   for (const engine of engines) {
     if (sendsPageContent(engine.name)) plan.notRun.push(engine);
     else if (engine.mutatesPage === false) plan.live.push(engine);
-    else if (engine.runsOnFlowSteps === true && plan.replayed.length < replays)
-      plan.replayed.push(engine);
+    else if (engine.runsOnFlowSteps === true) replayed.push(engine);
     else plan.notRun.push(engine);
   }
+  type Wanted = { kind: 'engine'; engine: E } | { kind: 'discovery' } | { kind: 'step'; step: S };
+  const wanted: Wanted[] = [
+    ...flowReplayOrder(replayed).map((engine) => ({ kind: 'engine' as const, engine })),
+    ...(extra.discovery ? [{ kind: 'discovery' as const }] : []),
+    ...(extra.steps ?? []).map((step) => ({ kind: 'step' as const, step })),
+  ];
+  const limit = Math.max(0, Math.floor(replays));
+  const granted = wanted.slice(0, limit);
+  const shares = replayShares(granted.length, limit);
+  plan.slots = granted.map((w, i) => ({ ...w, share: shares[i] ?? 0 }));
+  for (const w of wanted.slice(limit)) {
+    if (w.kind === 'engine') plan.notRun.push(w.engine);
+    else if (w.kind === 'discovery') plan.discoveryNotRun = true;
+    else plan.stepsNotRun.push(w.step);
+  }
   return plan;
+}
+
+/**
+ * The replays a slot may make in all: its first page, its share, and what the slots before it
+ * left unused (a share left unused passes to the next). Pure.
+ */
+export function slotAllowance(share: number, carried: number): number {
+  return 1 + Math.max(0, share) + Math.max(0, carried);
+}
+
+/** What a slot that made `used` replays passes to the next one. Pure. */
+export function carriedAfter(allowance: number, used: number): number {
+  return Math.max(0, allowance - used);
+}
+
+/**
+ * Whether a slot's own `ctx.restore` call may replay now: it has made fewer than its allowance
+ * (`slotAllowance`), and the step has replays left. Pure.
+ */
+export function mayRestore(usedBySlot: number, allowance: number, left: number): boolean {
+  return usedBySlot < allowance && left > 0;
+}
+
+/**
+ * Whether state discovery may take another replay to reset the page while it explores: only when
+ * what stays in its allowance after that reset still scans every state kept so far, each needing
+ * `perState` replays (its own page and one per engine that runs in opened states). Pure.
+ */
+export function discoveryMayReset(
+  allowanceLeft: number,
+  perState: number,
+  statesKept: number,
+): boolean {
+  return allowanceLeft - 1 >= Math.max(0, perState) * Math.max(0, statesKept);
+}
+
+/**
+ * The most replays a flow may make in a run at one viewport, for the log before the run: the
+ * `scan` steps a replay may be made for (no `"restore": "none"`, and none of Amendment 1's
+ * commit-like or unreadable steps before them, as far as the flow file shows) times the limit. The
+ * live run may find a commit-like name on a control and make fewer. Pure.
+ */
+export function mostReplaysPerViewport(
+  flow: Pick<Flow, 'restore' | 'steps'>,
+  limit: number,
+): number {
+  let n = 0;
+  flow.steps.forEach((step, index) => {
+    if (step.do === 'scan') n += stepReplays(flow, index, limit).replays;
+  });
+  return n;
+}
+
+/** True when the flow types into a field: each replay repeats that, usually a sign-in. Pure. */
+export function flowTypes(flow: Pick<Flow, 'steps'>): boolean {
+  return flow.steps.some((step) => step.do === 'type');
 }
 
 /** How many replays a `scan` step may make, and why none when it may make none. */
@@ -132,18 +259,12 @@ export function flowDeadlineExtensionMs(
   return Math.min(past, stepReplayBudgetMs(replays, timeoutMs) + timeoutMs);
 }
 
-/**
- * Whether an engine's own `ctx.restore` call may replay now: only replays not kept for the engines
- * still waiting for their first page are given out. Pure.
- */
-export function mayRestore(left: number, keptForLater: number): boolean {
-  return left > keptForLater;
-}
-
 /** What a scan step needs from its restorer. */
 export interface StepRestore {
   /** Replays this step may still make. */
   readonly left: number;
+  /** Replays made so far, failed ones included. */
+  readonly used: number;
   /**
    * Starts the step's replay clock (`budgetMs` from now). The scan calls it once the engines on
    * the live page are done, so their time isn't taken from the replays. The first `restore`
@@ -157,12 +278,17 @@ export interface StepRestore {
    * or undefined.
    */
   pageProblem(page: Page): string | undefined;
+  /**
+   * Closes the browser context of a page this restorer returned, once whoever used it is done, so
+   * a step with many replays doesn't keep them all open. `close()` closes the rest.
+   */
+  release(page: Page): Promise<void>;
 }
 
 /** A step's restorer, with the cleanup the flow runner calls when the step's scan ends. */
 export interface StepRestorer extends StepRestore {
-  /** Replays made so far, failed ones included. */
-  readonly used: number;
+  /** Replays made that didn't give a usable page. */
+  readonly failed: number;
   /** Why each failed replay failed (safe to show: no typed values). */
   readonly failures: readonly string[];
   /**
@@ -229,6 +355,7 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
   const failures: string[] = [];
   const upToStep: Flow = { ...input.flow, steps: input.flow.steps.slice(0, input.index) };
   let used = 0;
+  let failed = 0;
   let closed = false;
   let deadline: number | undefined;
   const start = (): void => {
@@ -237,6 +364,7 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
 
   const fail = async (page: OpenedPage | undefined, reason: string): Promise<undefined> => {
     failures.push(reason);
+    failed++;
     input.log.debug(`flow "${input.flow.id}" step ${input.index + 1}: replay failed: ${reason}`);
     if (page) await page.close().catch(() => undefined);
     return undefined;
@@ -247,6 +375,7 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
       .newPage(input.viewport, { signedOut: input.flow.startSignedOut === true })
       .catch((err: unknown) => {
         failures.push(`the browser could not open a page: ${String(err).split('\n')[0]}`);
+        failed++;
         return undefined;
       });
     if (!page) return undefined;
@@ -275,6 +404,9 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
     get used() {
       return used;
     },
+    get failed() {
+      return failed;
+    },
     failures,
     start,
     async restore() {
@@ -295,6 +427,13 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
     },
     pageProblem(page) {
       return replayedPageProblem(page.url(), input.stepUrl, input.allowedOrigins);
+    },
+    async release(page) {
+      const i = opened.findIndex((p) => p.page === page);
+      const found = opened[i];
+      if (!found) return;
+      opened.splice(i, 1);
+      await found.close().catch(() => undefined);
     },
     async close() {
       closed = true;

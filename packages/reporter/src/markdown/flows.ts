@@ -29,6 +29,8 @@ function scanLines(scan: FlowScanView, maxControls: number): string[] {
     );
   if (scan.replaysSkipped !== undefined)
     out.push(`  - Replays skipped: ${escapeMarkdown(sentence(scan.replaysSkipped), 500)}`);
+  if (scan.replaysSaid !== undefined)
+    out.push(`  - Replays: ${escapeMarkdown(sentence(scan.replaysSaid), 300)}`);
   if (scan.skippedControls.length) {
     const shown = scan.skippedControls.slice(0, maxControls);
     const more = scan.skippedControls.length - shown.length;

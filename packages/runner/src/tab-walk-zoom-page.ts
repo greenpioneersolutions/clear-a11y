@@ -1,6 +1,6 @@
 import {
   ensureHelpers,
-  gotoAndSettle,
+  reloadPageView,
   withTextSize,
   type Page,
   type PageContext,
@@ -401,6 +401,7 @@ export const zoomWalkPageDeps: ZoomWalkDeps = {
     }
   },
   async reload(ctx) {
-    await gotoAndSettle(ctx.page, ctx.url, ctx.config.timeoutMs);
+    // On a recorded flow's step a replay of the journey, never a load of its address (Amendment 2).
+    return (await reloadPageView(ctx)) !== undefined;
   },
 };

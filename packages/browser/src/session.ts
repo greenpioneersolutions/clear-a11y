@@ -1,4 +1,5 @@
 import type { ClearA11yConfig, Viewport } from '@clear-a11y/core';
+import { timedRestore } from './restore-wait.js';
 import {
   chromium,
   type Browser,
@@ -176,7 +177,7 @@ export function createPageContext(input: {
     ...(input.recordObservation ? { recordObservation: input.recordObservation } : {}),
     ...(input.observations ? { observations: input.observations } : {}),
     ...(input.flowStep ? { flowStep: true } : {}),
-    ...(input.restore ? { restore: input.restore } : {}),
+    ...(input.restore ? { restore: timedRestore(input.restore) } : {}),
   };
 }
 

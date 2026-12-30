@@ -40,10 +40,14 @@ export const FLOW_LIMITS = {
   /** Most time a step may take, in milliseconds. */
   maxTimeoutMs: 60_000,
   /**
-   * Most replays of the flow per `scan` step, to rebuild the step for engines that change the page
-   * (ADR 0035, section 4). Each replay repeats the journey's side effects, so it stays small.
+   * Default replays of the flow per `scan` step and viewport, to rebuild the step for engines that
+   * change the page (ADR 0035, section 4). Each replay repeats the journey's side effects (a
+   * sign-in, a basket kept on the server), so it stays small. `flows.maxReplaysPerScan` in the
+   * user's config sets it (Amendment 2); a flow file can't.
    */
-  maxReplaysPerScan: 3,
+  defaultReplaysPerScan: 3,
+  /** The most `flows.maxReplaysPerScan` may be (ADR 0035, Amendment 2). */
+  maxReplaysPerScan: 50,
 } as const;
 
 /** The step kinds of flow format version 1. */

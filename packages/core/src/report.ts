@@ -157,17 +157,30 @@ export const FlowScanRecordSchema = z.object({
   /** The page's address when it was scanned. */
   url: z.string().optional(),
   /**
-   * Engines that did not run at this step: engines that change the page and can't run on a replay
-   * of the step, engines left without one, and engines that would send the page to a model. Each
-   * is also listed in `incompletePages`.
+   * Engines and runner steps that did not run at this step: engines that change the page and can't
+   * run on a replay of the step, engines and steps left without one (state discovery is listed as
+   * `engine-states`; the joined checks as `hover-links`, `tab-walk-zoom` and `bypass-navigation`),
+   * and engines that would send the page to a model. Each is also listed in `incompletePages`.
    */
   enginesNotRun: z.array(z.string()).optional(),
   /**
    * Why no replay of this step was made for the engines that change the page (ADR 0035,
    * section 4): the flow sets `"restore": "none"`, or, by default, an earlier step presses a
-   * control with a commit-like name (Amendment 1, Proposed). Never holds a typed value.
+   * control with a commit-like name (Amendment 1). Never holds a typed value.
    */
   replaysSkipped: z.string().optional(),
+  /**
+   * The step's replays (ADR 0035, Amendment 2): `limit` is how many it was allowed
+   * (`flows.maxReplaysPerScan`, or 0 when replays were skipped), `used` how many it made, failed
+   * ones included, and `failed` how many of those didn't give a usable page.
+   */
+  replays: z
+    .object({
+      limit: z.number().int().nonnegative(),
+      used: z.number().int().nonnegative(),
+      failed: z.number().int().nonnegative(),
+    })
+    .optional(),
   /** Controls the state explorer will never activate on this page (commit-like names). */
   skippedControls: z.array(SkippedControlSchema).optional(),
 });

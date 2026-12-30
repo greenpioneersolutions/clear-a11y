@@ -2,13 +2,21 @@ import type { BrowserSession, Logger, OpenedPage, Page } from '@clear-a11y/brows
 import { FLOW_LIMITS, parseFlow, type Flow, type FlowControlSeen } from '@clear-a11y/core';
 import type { ReplayFlowOptions, ReplayFlowResult } from '@clear-a11y/crawler';
 import {
+  carriedAfter,
   createStepRestorer,
+  discoveryMayReset,
   flowDeadlineExtensionMs,
+  flowReplayOrder,
+  flowTypes,
   mayRestore,
+  mostReplaysPerViewport,
   planFlowStep,
   replayedPageProblem,
+  replayShares,
+  slotAllowance,
   stepReplayBudgetMs,
   stepReplays,
+  type FlowReplaySlot,
   type StepRestorerInput,
 } from './flow-restore.js';
 
@@ -57,11 +65,19 @@ describe('planFlowStep', () => {
     engine('persona-keyboard-only', true, true),
   ];
   const names = (list: { name: string }[]) => list.map((e) => e.name);
+  const slotNames = <S extends { name: string }>(
+    slots: FlowReplaySlot<{ name: string }, S>[],
+  ): string[] =>
+    slots.map((s) =>
+      s.kind === 'engine' ? s.engine.name : s.kind === 'step' ? s.step.name : 'discovery',
+    );
+  const shares = (slots: { share: number }[]) => slots.map((s) => s.share);
 
   it('runs read-only engines live and gives one replay each to engines that change the page', () => {
-    const plan = planFlowStep(engines, FLOW_LIMITS.maxReplaysPerScan);
+    const plan = planFlowStep(engines, FLOW_LIMITS.defaultReplaysPerScan);
     expect(names(plan.live)).toEqual(['engine-static', 'engine-voice']);
-    expect(names(plan.replayed)).toEqual(['engine-keyboard', 'engine-visual', 'engine-at']);
+    expect(slotNames(plan.slots)).toEqual(['engine-keyboard', 'engine-visual', 'engine-at']);
+    expect(shares(plan.slots)).toEqual([0, 0, 0]);
     // Engines that change the page without runsOnFlowSteps, and engines that send page content
     // to a model, never run at a flow step.
     expect(names(plan.notRun)).toEqual([
@@ -74,23 +90,158 @@ describe('planFlowStep', () => {
 
   it('leaves the engines past the replay limit not run, in engine order', () => {
     const plan = planFlowStep(engines, 1);
-    expect(names(plan.replayed)).toEqual(['engine-keyboard']);
+    expect(slotNames(plan.slots)).toEqual(['engine-keyboard']);
     expect(names(plan.notRun)).toContain('engine-visual');
     expect(names(plan.notRun)).toContain('engine-at');
   });
 
   it('runs no engine that changes the page with "restore": "none"', () => {
     const plan = planFlowStep(engines, stepReplays(flowOf({ restore: 'none' }), 2, 3).replays);
-    expect(plan.replayed).toEqual([]);
+    expect(plan.slots).toEqual([]);
     expect(names(plan.live)).toEqual(['engine-static', 'engine-voice']);
     expect(names(plan.notRun)).toContain('engine-keyboard');
   });
 });
 
+describe('replay allocation (ADR 0035, Amendment 2)', () => {
+  // The default engines as the registry orders them, now that engine-states and engine-widgets
+  // run on flow steps.
+  const defaults = [
+    engine('engine-static', false),
+    engine('engine-keyboard', true, true),
+    engine('engine-states', true, true),
+    engine('engine-visual', true, true),
+    engine('engine-at', true, true),
+    engine('engine-widgets', true, true),
+    engine('engine-voice', false),
+  ];
+  const steps = [{ name: 'hover-links' }, { name: 'tab-walk-zoom' }, { name: 'bypass-navigation' }];
+  const names = (list: { name: string }[]) => list.map((e) => e.name);
+  const slotNames = (slots: FlowReplaySlot<{ name: string }, { name: string }>[]): string[] =>
+    slots.map((s) =>
+      s.kind === 'engine' ? s.engine.name : s.kind === 'step' ? s.step.name : 'discovery',
+    );
+
+  it('orders keyboard, visual and at first, then states, then widgets', () => {
+    expect(names(flowReplayOrder(defaults.filter((e) => e.runsOnFlowSteps)))).toEqual([
+      'engine-keyboard',
+      'engine-visual',
+      'engine-at',
+      'engine-states',
+      'engine-widgets',
+    ]);
+    // Other engines keep their engine order, before the two late ones.
+    expect(
+      names(
+        flowReplayOrder([engine('engine-widgets'), engine('engine-x'), engine('engine-states')]),
+      ),
+    ).toEqual(['engine-x', 'engine-states', 'engine-widgets']);
+  });
+
+  it('changes nothing with the default 3: keyboard, visual and at run, the rest are listed', () => {
+    const plan = planFlowStep(defaults, 3, { discovery: true, steps });
+    expect(slotNames(plan.slots)).toEqual(['engine-keyboard', 'engine-visual', 'engine-at']);
+    expect(plan.slots.map((s) => s.share)).toEqual([0, 0, 0]);
+    expect(names(plan.notRun)).toEqual(['engine-states', 'engine-widgets']);
+    expect(plan.discoveryNotRun).toBe(true);
+    expect(names(plan.stepsNotRun)).toEqual(['hover-links', 'tab-walk-zoom', 'bypass-navigation']);
+  });
+
+  it('gives first pages in order, then state discovery, then the joined checks', () => {
+    const plan = planFlowStep(defaults, 7, { discovery: true, steps });
+    expect(slotNames(plan.slots)).toEqual([
+      'engine-keyboard',
+      'engine-visual',
+      'engine-at',
+      'engine-states',
+      'engine-widgets',
+      'discovery',
+      'hover-links',
+    ]);
+    expect(plan.slots.map((s) => s.share)).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    expect(plan.discoveryNotRun).toBe(false);
+    expect(names(plan.stepsNotRun)).toEqual(['tab-walk-zoom', 'bypass-navigation']);
+  });
+
+  it('shares the replays left after the first pages equally, the remainder to the first', () => {
+    const plan = planFlowStep(defaults, 20, { discovery: true, steps });
+    expect(plan.slots).toHaveLength(9);
+    // 20 - 9 first pages = 11 left: 1 each, and 2 more to the first two.
+    expect(plan.slots.map((s) => s.share)).toEqual([2, 2, 1, 1, 1, 1, 1, 1, 1]);
+    const total = plan.slots.reduce((n, s) => n + 1 + s.share, 0);
+    expect(total).toBe(20);
+  });
+
+  it('runs nothing that changes the page with a limit of 0', () => {
+    const plan = planFlowStep(defaults, 0, { discovery: true, steps });
+    expect(plan.slots).toEqual([]);
+    expect(names(plan.notRun)).toContain('engine-keyboard');
+    expect(plan.discoveryNotRun).toBe(true);
+    expect(plan.stepsNotRun).toHaveLength(3);
+  });
+
+  it('uses every replay of the 50 most', () => {
+    const plan = planFlowStep(defaults, FLOW_LIMITS.maxReplaysPerScan, { discovery: true, steps });
+    expect(FLOW_LIMITS.maxReplaysPerScan).toBe(50);
+    expect(plan.slots.reduce((n, s) => n + 1 + s.share, 0)).toBe(50);
+    // 50 - 9 = 41: 4 each, and 5 more to the first five.
+    expect(plan.slots.map((s) => s.share)).toEqual([5, 5, 5, 5, 5, 4, 4, 4, 4]);
+  });
+
+  it('splits shares by a pure rule', () => {
+    expect(replayShares(0, 10)).toEqual([]);
+    expect(replayShares(3, 3)).toEqual([0, 0, 0]);
+    expect(replayShares(3, 2)).toEqual([0, 0, 0]);
+    expect(replayShares(4, 10)).toEqual([2, 2, 1, 1]);
+  });
+
+  it('passes a share left unused to the next slot', () => {
+    // keyboard: first page and share 2, used only its first page.
+    const first = slotAllowance(2, 0);
+    expect(first).toBe(3);
+    const carried = carriedAfter(first, 1);
+    expect(carried).toBe(2);
+    // visual: its own first page and share 1, plus the 2 keyboard left.
+    expect(slotAllowance(1, carried)).toBe(4);
+    expect(carriedAfter(4, 9)).toBe(0);
+  });
+
+  it('lets a slot restore only within its allowance, while the step has replays left', () => {
+    expect(mayRestore(1, 3, 10)).toBe(true);
+    expect(mayRestore(3, 3, 10)).toBe(false);
+    expect(mayRestore(1, 3, 0)).toBe(false);
+  });
+
+  it('keeps the replays the kept states need before discovery resets again', () => {
+    // 9 left in its allowance, 4 per state (its page, keyboard, visual, at).
+    expect(discoveryMayReset(9, 4, 2)).toBe(true);
+    expect(discoveryMayReset(8, 4, 2)).toBe(false);
+    expect(discoveryMayReset(1, 4, 0)).toBe(true);
+    expect(discoveryMayReset(0, 4, 0)).toBe(false);
+  });
+
+  it('counts the most replays a flow may make, for the log before the run', () => {
+    // Two scan steps, neither after a commit-like step: 10 replays each.
+    expect(mostReplaysPerViewport(flowOf(), 10)).toBe(20);
+    expect(mostReplaysPerViewport(flowOf({ restore: 'none' }), 10)).toBe(0);
+    expect(flowTypes(flowOf())).toBe(false);
+    expect(
+      flowTypes(
+        flowOf({
+          steps: [
+            { do: 'type', target: { label: 'Search' }, value: 'socks' },
+            { do: 'scan', state: 'basket' },
+          ],
+        }),
+      ),
+    ).toBe(true);
+  });
+});
+
 describe('replay budget', () => {
   it('allows 3 replays per scan step unless the flow says "restore": "none"', () => {
-    expect(FLOW_LIMITS.maxReplaysPerScan).toBe(3);
-    expect(stepReplays(flowOf(), 2, FLOW_LIMITS.maxReplaysPerScan)).toEqual({ replays: 3 });
+    expect(FLOW_LIMITS.defaultReplaysPerScan).toBe(3);
+    expect(stepReplays(flowOf(), 2, FLOW_LIMITS.defaultReplaysPerScan)).toEqual({ replays: 3 });
     expect(stepReplays(flowOf({ restore: 'replay' }), 2, 3)).toEqual({ replays: 3 });
     expect(stepReplays(flowOf({ restore: 'none' }), 2, 3)).toEqual({
       replays: 0,
@@ -110,7 +261,7 @@ describe('replay budget', () => {
     });
 
   it('makes no replays by default after a step that presses a commit-like control', () => {
-    const plan = stepReplays(placeOrder(), 3, FLOW_LIMITS.maxReplaysPerScan);
+    const plan = stepReplays(placeOrder(), 3, FLOW_LIMITS.defaultReplaysPerScan);
     expect(plan.replays).toBe(0);
     expect(plan.skipped).toContain('step 2');
     expect(plan.skipped).toContain('Place order');
@@ -245,13 +396,6 @@ describe('replay budget', () => {
     expect(flowDeadlineExtensionMs(10_000, 3, 30_000)).toBe(0);
   });
 
-  it("keeps the replays the later engines' first pages need", () => {
-    // Two engines still waiting: only a third replay may go to this engine's own restore call.
-    expect(mayRestore(3, 2)).toBe(true);
-    expect(mayRestore(2, 2)).toBe(false);
-    expect(mayRestore(0, 0)).toBe(false);
-  });
-
   it('accepts a replayed page only on an allowed origin at the address the flow reached', () => {
     const allowed = ['https://shop.test'];
     expect(
@@ -367,6 +511,33 @@ describe('createStepRestorer', () => {
     expect(await broken.restore()).toBeUndefined();
     expect(failing.opened[0]?.closed).toBe(true);
     expect(broken.failures[0]).toBe('step 2: no visible element matches button "Sign in"');
+  });
+
+  it('counts failed replays apart from used ones, for the step record', async () => {
+    const failing = fakeSession('https://shop.test/basket');
+    let n = 0;
+    const restorer = restorerFor({ session: failing.session }, async () =>
+      n++ === 0 ? { ok: false, step: 1, reason: 'timed out' } : { ok: true },
+    );
+    expect(await restorer.restore()).toBeUndefined();
+    expect(await restorer.restore()).toBeDefined();
+    expect(restorer.used).toBe(2);
+    expect(restorer.failed).toBe(1);
+    await restorer.close();
+  });
+
+  it('closes a released replay at once and only once', async () => {
+    const { session, opened } = fakeSession('https://shop.test/basket');
+    const restorer = restorerFor({ session }, async () => ({ ok: true }));
+    const page = await restorer.restore();
+    expect(page).toBeDefined();
+    await restorer.release(page as Page);
+    expect(opened[0]?.closed).toBe(true);
+    // Releasing it again, or a page the restorer never opened, does nothing.
+    await restorer.release(page as Page);
+    await restorer.release({ url: () => 'x' } as unknown as Page);
+    expect(restorer.used).toBe(1);
+    await restorer.close();
   });
 
   it('starts no replay once the flow is out of time or the scan was stopped', async () => {

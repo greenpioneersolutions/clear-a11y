@@ -12,6 +12,7 @@ import {
   MAX_LOSS_FINDINGS,
   nameKey,
   pickToggles,
+  pressableToggles,
   reflowTabStopLostRule,
   stopSight,
   tabWalkZoomRules,
@@ -435,7 +436,7 @@ describe('createZoomWalkCheck', () => {
       toggles: vi.fn(async () => []),
       open: vi.fn(async () => true),
       reachable: vi.fn(async () => new Set<string>()),
-      reload: vi.fn(async () => undefined),
+      reload: vi.fn(async () => true),
       ...over,
     };
   };
@@ -620,5 +621,62 @@ describe('createZoomWalkCheck', () => {
     expect(report).toHaveBeenCalledWith('incomplete', { ruleId: reflowTabStopLostRule.id });
     // The page is loaded again before the next layout.
     expect(deps.reload).toHaveBeenCalledTimes(1);
+  });
+  describe('on a recorded flow step (ADR 0035, Amendment 2)', () => {
+    const flowCtx = (report = vi.fn()): PageContext =>
+      ({
+        ...ctxIn('shop/basket', {}, report),
+        stateMeta: { kind: 'flow' },
+        flowStep: true,
+      }) as unknown as PageContext;
+
+    it('runs at the flow step as the page’s own state', async () => {
+      const deps = depsWith();
+      const step = createZoomWalkCheck(deps);
+      expect(step.runsOnFlowSteps).toBe(true);
+      expect(step.flowName).toBe('tab-walk-zoom');
+      expect(step.ruleIds).toEqual([reflowTabStopLostRule.id, textResizeTabStopLostRule.id]);
+      expect(await step.worthRunning(flowCtx())).toBe(true);
+      expect(await step.run(flowCtx())).toHaveLength(1);
+    });
+
+    it('never presses a commit-like control, and reports the rule incomplete instead', async () => {
+      const report = vi.fn();
+      const narrow = walkOf([
+        stop('#home', 'Home'),
+        stop('#order', 'Place order', { role: 'button' }),
+      ]);
+      const deps = depsWith({
+        walks: [base, narrow, base],
+        toggles: vi.fn(async () => [{ selector: '#order', name: 'Place order', toggle: true }]),
+      });
+      expect(await createZoomWalkCheck(deps).run(flowCtx(report))).toEqual([]);
+      expect(deps.open).not.toHaveBeenCalled();
+      expect(report).toHaveBeenCalledWith('incomplete', { ruleId: reflowTabStopLostRule.id });
+    });
+
+    it('reports a layout cap when no replay is left to reset the page', async () => {
+      const report = vi.fn();
+      const narrow = walkOf([stop('#home', 'Home'), stop('#menu', 'Menu', { role: 'button' })]);
+      const deps = depsWith({
+        walks: [base, narrow, base],
+        toggles: vi.fn(async () => [{ selector: '#menu', name: 'Menu', toggle: true }]),
+        reachable: vi.fn(async () => new Set(['#help'])),
+        reload: vi.fn(async () => false),
+      });
+      expect(await createZoomWalkCheck(deps).run(flowCtx(report))).toEqual([]);
+      expect(deps.reload).toHaveBeenCalledTimes(1);
+      expect(deps.walk).toHaveBeenCalledTimes(2);
+      expect(report).toHaveBeenCalledWith('cap', { ruleId: textResizeTabStopLostRule.id });
+    });
+  });
+
+  it('keeps every toggle off a flow page, and drops commit-like ones on it', () => {
+    const facts = [
+      { selector: '#menu', name: 'Menu', toggle: true },
+      { selector: '#pay', name: 'Pay now', toggle: true },
+    ];
+    expect(pressableToggles(facts, undefined)).toHaveLength(2);
+    expect(pressableToggles(facts, true).map((f) => f.selector)).toEqual(['#menu']);
   });
 });

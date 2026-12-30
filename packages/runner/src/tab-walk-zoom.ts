@@ -1,6 +1,14 @@
-import type { Engine, PageContext } from '@clear-a11y/browser';
+import {
+  deadlineIn,
+  isOwnPageState,
+  pastDeadline,
+  timeLeftMs,
+  type Engine,
+  type PageContext,
+} from '@clear-a11y/browser';
 import {
   createFinding,
+  isCommitLikeName,
   type ClearA11yConfig,
   type Finding,
   type FocusStop,
@@ -264,6 +272,18 @@ export function pickToggles(facts: readonly ToggleFact[], max = MAX_TOGGLES): To
     )
     .slice(0, max)
     .map(({ f }) => f);
+}
+
+/**
+ * The new stops that may be pressed here: on a recorded flow's page (`flowStep`, which may act for
+ * a signed-in account) never one with a commit-like name ("Place order", `isCommitLikeName`,
+ * ADR 0035 Amendments 1 and 2). Pure.
+ */
+export function pressableToggles(
+  facts: readonly ToggleFact[],
+  flowStep: boolean | undefined,
+): ToggleFact[] {
+  return flowStep === true ? facts.filter((f) => !isCommitLikeName(f.name)) : [...facts];
 }
 
 /** The tier for a loss: covered, or new controls that may lead to it, need a person (pure). */
@@ -537,8 +557,11 @@ export interface ZoomWalkDeps {
   open(ctx: PageContext, selector: string): Promise<boolean>;
   /** The losses that the keyboard can now reach (by selector, or a control with the same name), by selector. */
   reachable(ctx: PageContext, losses: readonly TabStopLoss[]): Promise<Set<string>>;
-  /** Loads the page again, after toggles were opened. */
-  reload(ctx: PageContext): Promise<void>;
+  /**
+   * Loads the page again, after toggles were opened (`reloadPageView`: a replay on a flow step).
+   * False when no fresh copy is left (the step's share of replays is used up).
+   */
+  reload(ctx: PageContext): Promise<boolean>;
 }
 
 /**
@@ -553,18 +576,23 @@ export function createZoomWalkCheck(deps: ZoomWalkDeps): CrossEngineStep {
   return {
     name: RUNNER_ENGINE,
     mutatesPage: true,
+    // On a flow step its reset between layouts is a replay (`reloadPageView`, Amendment 2).
+    runsOnFlowSteps: true,
+    flowName: 'tab-walk-zoom',
+    ruleIds: [RULE_OF.reflow.id, RULE_OF['text-size'].id],
     async worthRunning(ctx) {
-      if (ctx.state !== 'default') return false;
+      if (!isOwnPageState(ctx)) return false;
       const options = zoomWalkOptions(ctx.config);
       if (!options.maxStops || !modesFor(ctx, options).length) return false;
       return deps.precheck(ctx);
     },
     async run(ctx) {
-      if (ctx.state !== 'default') return [];
+      if (!isOwnPageState(ctx)) return [];
       const options = zoomWalkOptions(ctx.config);
       const modes = modesFor(ctx, options);
       if (!options.maxStops || !modes.length) return [];
-      const deadline = Date.now() + zoomWalkBudgetMs(ctx.config.timeoutMs);
+      // Waiting for a replay of a flow step isn't the step's own time (Amendment 2).
+      const deadline = deadlineIn(ctx, zoomWalkBudgetMs(ctx.config.timeoutMs));
       const report = (reason: 'time-budget' | 'cap' | 'incomplete', mode: ZoomMode) =>
         ctx.reportIncomplete?.(reason, { ruleId: RULE_OF[mode].id });
       const started = Date.now();
@@ -580,12 +608,16 @@ export function createZoomWalkCheck(deps: ZoomWalkDeps): CrossEngineStep {
       const findings: Finding[] = [];
       let dirty = false;
       for (const mode of modes) {
-        if (deadline - Date.now() < perWalk) {
+        if (timeLeftMs(ctx, deadline) < perWalk) {
           report('time-budget', mode);
           continue;
         }
         if (dirty) {
-          await deps.reload(ctx);
+          if (!(await deps.reload(ctx))) {
+            // A flow step with no replay left: this layout isn't walked.
+            report('cap', mode);
+            continue;
+          }
           dirty = false;
         }
         const found = await deps.inMode(ctx, mode, async () => {
@@ -603,10 +635,19 @@ export function createZoomWalkCheck(deps: ZoomWalkDeps): CrossEngineStep {
             : [];
           let open = cmp.losses;
           const opened: string[] = [];
-          for (const t of pickToggles(facts)) {
+          // On a flow page, a commit-like control is never pressed; it may lead to the rest.
+          const pressable = pressableToggles(facts, ctx.flowStep);
+          if (pressable.length < facts.filter((f) => f.toggle).length) {
+            const skipped = facts.filter((f) => f.toggle && !pressable.includes(f));
+            if (pickToggles(skipped).length) {
+              report('incomplete', mode);
+              return [];
+            }
+          }
+          for (const t of pickToggles(pressable)) {
             if (!open.length) break;
             // A control left unopened may lead to the rest: report nothing rather than guess.
-            if (Date.now() > deadline) {
+            if (pastDeadline(ctx, deadline)) {
               report('time-budget', mode);
               return [];
             }

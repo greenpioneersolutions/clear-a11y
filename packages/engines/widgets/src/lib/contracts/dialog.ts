@@ -3,7 +3,7 @@ import {
   evaluateDialog,
   type DialogObservation,
 } from '../../rules/dialog-initial-focus.js';
-import type { Driver } from '../driver.js';
+import { CommitLikeControl, type Driver } from '../driver.js';
 import type { KeyboardContract, Problem, Widget } from '../types.js';
 
 const OPEN_KEY = 'Enter';
@@ -105,6 +105,10 @@ export async function probeOrphanDialogs(
     } catch {
       // The button navigated away or detached: try the next one.
     }
+    // On a flow page a button with a commit-like name isn't pressed: skip it and go on. The engine
+    // reports the rule incomplete (`drv.refused`). No replay left stops the probes.
+    if (drv.stoppedBy() instanceof CommitLikeControl) drv.clearStop();
+    else if (drv.stoppedBy()) break;
   }
   return problems;
 }

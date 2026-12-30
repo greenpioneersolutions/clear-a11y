@@ -135,7 +135,23 @@ describe('flows section', () => {
       files: [],
       allowOrigins: [],
       secretsFile: '.clear-a11y/secrets.json',
+      maxReplaysPerScan: 3,
     });
+  });
+
+  it('accepts a replay limit from 0 to 50 and refuses anything else (ADR 0035, Amendment 2)', () => {
+    for (const n of [0, 1, 3, 20, 50]) {
+      expect(
+        resolveConfig({ flows: { maxReplaysPerScan: n } }).flows.maxReplaysPerScan,
+        `${n}`,
+      ).toBe(n);
+    }
+    for (const n of [-1, 51, 2.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => resolveConfig({ flows: { maxReplaysPerScan: n } }), `${n}`).toThrow();
+    }
+    expect(() =>
+      resolveConfig({ flows: { maxReplaysPerScan: '10' as unknown as number } }),
+    ).toThrow();
   });
 
   it('accepts http and https origins in allowOrigins', () => {

@@ -49,6 +49,13 @@ export interface FlowScanView {
   enginesIncomplete: FlowEngineGap[];
   /** Why no replay of this step was made for the engines that change the page. */
   replaysSkipped?: string;
+  /** Replays of this step: the limit it had, how many were made and how many failed. */
+  replays?: { limit: number; used: number; failed: number };
+  /**
+   * The replays in words: "2 of 3 replays used", with the failed ones and, when engines did not
+   * run, the setting that would run them (ADR 0035, Amendment 2).
+   */
+  replaysSaid?: string;
   /** Controls the state explorer never activates on this page, by accessible name. */
   skippedControls: SkippedControl[];
   /** Scan errors recorded at this step. */
@@ -86,28 +93,53 @@ export function sentence(text: string): string {
   return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
 }
 
-const STATES_ENGINE = 'engine-states';
+/** The setting that sets how many replays each scan step may make (ADR 0035, Amendment 2). */
+export const REPLAY_SETTING = 'flows.maxReplaysPerScan';
+
+/** The runner's checks that join engines, as `enginesNotRun` names them, in words. */
+const JOIN_STEPS: Readonly<Record<string, string>> = {
+  'hover-links': 'the check of links shown on hover',
+  'tab-walk-zoom': 'the Tab walk at 400% zoom and with larger text',
+  'bypass-navigation': 'the check for a way to skip repeated navigation',
+};
 
 /**
- * Why an engine listed in a scan step's `enginesNotRun` did not run there. The record names the
- * engine only, so the reason follows the runner's rules (`planFlowStep`, ADR 0035 section 4,
- * ADR 0036 section 4). Pure.
+ * Why an engine (or one of the runner's joined checks) listed in a scan step's `enginesNotRun`
+ * did not run there. The record names it only, so the reason follows the runner's rules
+ * (`planFlowStep`, ADR 0035 section 4 and Amendment 2, ADR 0036 section 4). Pure.
  */
 export function engineNotRunReason(
   engine: string,
-  scan: Pick<FlowScanRecord, 'replaysSkipped'>,
+  scan: Pick<FlowScanRecord, 'replaysSkipped' | 'replays'>,
 ): string {
   const family = familyOfEngine(engine);
   if (family === 'ai' || family === 'persona') {
     return 'it sends page content to a model, and flow pages are never sent to one';
   }
-  if (engine === STATES_ENGINE) {
-    return 'exploring states needs a fresh copy of the page for each state, so it does not run at flow steps';
-  }
+  const what = JOIN_STEPS[engine];
+  const it = what ? `it is ${what}, which changes the page` : 'it changes the page';
   if (scan.replaysSkipped !== undefined) {
-    return 'it changes the page, so it needs a replay of this step, and no replay was made';
+    return `${it}, so it needs a replay of this step, and no replay was made`;
   }
-  return 'it changes the page, so it needs a replay of this step, and none was available to it (it does not run at flow steps, the replay limit was reached, or a replay failed)';
+  if (scan.replays?.limit === 0) {
+    return `${it}, so it needs a replay of this step, and ${REPLAY_SETTING} is 0`;
+  }
+  const limit = scan.replays ? ` (${scan.replays.limit} at this step)` : '';
+  return `${it}, so it needs a replay of this step, and none was left for it${limit}, or its replay failed, or it does not run at flow steps. When the replays ran out, raising ${REPLAY_SETTING} in your configuration runs it`;
+}
+
+/** A scan step's replays in words (ADR 0035, Amendment 2). Pure. */
+export function replaysSaid(
+  replays: { limit: number; used: number; failed: number },
+  notRun: number,
+): string {
+  const hint =
+    notRun > 0 && replays.used >= replays.limit
+      ? `. A higher ${REPLAY_SETTING} in your configuration would run more engines here`
+      : '';
+  if (replays.limit === 0) return `No replays at this step${hint}`;
+  const failed = replays.failed ? `, ${replays.failed} of them failed` : '';
+  return `${replays.used} of ${plural(replays.limit, 'replay')} used${failed}${hint}`;
 }
 
 const INCOMPLETE_REASON: Readonly<Record<IncompletePageReason, string>> = {
@@ -130,13 +162,28 @@ function scanView(
   scan: FlowScanRecord,
   result: Pick<ScanResult, 'findings' | 'errors' | 'incompletePages'>,
 ): FlowScanView {
+  // States opened at the step are written under it: `checkout/basket>dialog:open#terms`.
   const here = (p: { state: string; viewport: string }) =>
-    p.state === scan.state && p.viewport === run.viewport;
+    (p.state === scan.state || p.state.startsWith(`${scan.state}>`)) && p.viewport === run.viewport;
   const base = {
     step: scan.step,
     state: scan.state,
     ...(scan.url !== undefined ? { url: scan.url } : {}),
     ...(scan.replaysSkipped !== undefined ? { replaysSkipped: scan.replaysSkipped } : {}),
+    ...(scan.replays !== undefined
+      ? {
+          replays: { ...scan.replays },
+          replaysSaid: replaysSaid(
+            scan.replays,
+            // Engines that send page content to a model never run here, whatever the limit, and
+            // a step with no replay made (Amendment 1) gets none from a higher limit either.
+            (scan.replaysSkipped !== undefined ? [] : (scan.enginesNotRun ?? [])).filter((e) => {
+              const family = familyOfEngine(e);
+              return family !== 'ai' && family !== 'persona';
+            }).length,
+          ),
+        }
+      : {}),
     skippedControls: [...(scan.skippedControls ?? [])],
   };
   if (scan.status === 'not-scanned') {
@@ -289,6 +336,7 @@ export function flowSarifProperties(views: readonly FlowView[]) {
       ...(s.enginesNotRun.length ? { enginesNotRun: s.enginesNotRun } : {}),
       ...(s.enginesIncomplete.length ? { enginesIncomplete: s.enginesIncomplete } : {}),
       ...(s.replaysSkipped !== undefined ? { replaysSkipped: s.replaysSkipped } : {}),
+      ...(s.replays !== undefined ? { replays: s.replays } : {}),
       ...(s.skippedControls.length ? { skippedControls: s.skippedControls } : {}),
     })),
   }));
