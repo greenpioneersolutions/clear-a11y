@@ -273,9 +273,9 @@ Mostly (a), combined with (c). The default stays at 3, so nothing new runs unles
 - **Share one replay among engines (b).** See the options above: not safe until engines prove they restore the page.
 - **Keep everything off (d).** Still the default behavior. The amendment only adds an opt-in.
 
-## Amendment 3 (Proposed, 2026-12-30): masked screenshots on flow steps, in place of "no screenshots stored"
+## Amendment 3 (Accepted, 2026-12-30): masked screenshots on flow steps, in place of "no screenshots stored"
 
-- Status: Proposed (2026-12-30; #119). Held for the maintainer: the pull request that carries it also carries the code.
+- Status: Accepted (2026-12-30, accepted by the maintainer; #119).
 
 ### Context
 
