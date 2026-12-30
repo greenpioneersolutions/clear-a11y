@@ -77,11 +77,20 @@
     <script>
       // The eight help icons above are correct: each tooltip opens on hover and focus, stays
       // while the pointer is on the icon or the tooltip, closes on Escape and has no timer.
+      // An open tooltip moves left by as much as it would run past the right edge of the screen
+      // (with an 8px margin), like the shift option of positioning libraries, so it fits when the
+      // page is zoomed too (#211 lead 2).
+      const show = (tip) => {
+        tip.hidden = false;
+        tip.style.left = '0px';
+        const over = tip.getBoundingClientRect().right - (document.documentElement.clientWidth - 8);
+        if (over > 0) tip.style.left = `${-over}px`;
+      };
       for (const wrap of document.querySelectorAll('.tip-wrap')) {
         const tip = wrap.querySelector('.tip');
-        wrap.addEventListener('mouseenter', () => { tip.hidden = false; });
+        wrap.addEventListener('mouseenter', () => { show(tip); });
         wrap.addEventListener('mouseleave', () => { tip.hidden = true; });
-        wrap.addEventListener('focusin', () => { tip.hidden = false; });
+        wrap.addEventListener('focusin', () => { show(tip); });
         wrap.addEventListener('focusout', () => { tip.hidden = true; });
       }
       document.addEventListener('keydown', (event) => {
@@ -93,9 +102,9 @@
       // nothing closes it except moving the pointer or focus away: it ignores Escape.
       const exportWrap = document.querySelector('.legacy-wrap');
       const exportTip = document.getElementById('tip-export');
-      exportWrap.addEventListener('mouseenter', () => { exportTip.hidden = false; });
+      exportWrap.addEventListener('mouseenter', () => { show(exportTip); });
       exportWrap.addEventListener('mouseleave', () => { exportTip.hidden = true; });
-      exportWrap.addEventListener('focusin', () => { exportTip.hidden = false; });
+      exportWrap.addEventListener('focusin', () => { show(exportTip); });
       exportWrap.addEventListener('focusout', () => { exportTip.hidden = true; });
     </script>
   </body>

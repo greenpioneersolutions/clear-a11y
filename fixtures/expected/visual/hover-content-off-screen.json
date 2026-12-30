@@ -1,0 +1,15 @@
+{
+  "page": "visual/hover-content-off-screen.html",
+  "title": "Checkout: delivery tooltip runs off the screen when zoomed",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/hover-content-off-screen#1",
+      "wcag": ["1.4.13"],
+      "selector": "#delivery-info | #delivery | #delivery-tip",
+      "layer": "visual",
+      "description": "The delivery tooltip has a fixed width and always opens to the right of its button. It fits at full size, but at 200% zoom it runs past the right edge of the screen and at 320 CSS px it is wider than the screen, so people who zoom in can't read all of it.",
+      "ruleId": "visual/hover-content-off-screen"
+    }
+  ]
+}
