@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rain shell: summary that a script shortens only when it is much longer</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Correct pattern (1.4.12): the same card script as the seeded page, but its limit counts
+         lines at the line height in use (six of them), not a fixed height sized for the tight
+         line height. With WCAG text spacing the lines get taller and the summary wraps onto more
+         of them, and the limit grows with them, so the three or four lines of this summary are
+         never cut off. Monospace and a width in ch keep the line breaks the same on every
+         platform's fonts. */
+      #summary {
+        font-family: ui-monospace, monospace;
+        width: 26ch;
+        max-width: 100%;
+        margin: 0 0 8px;
+        line-height: 1.25;
+      }
+      #summary.clamped { height: 6lh; overflow: hidden; }
+      .price { margin: 0; font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Rain shell</h1>
+      <p id="summary">Packs into a pocket, has taped seams and a hood that rolls away.</p>
+      <p class="price">Price: 89 euros</p>
+    </main>
+    <script>
+      // Shortens the summary only when it runs past six lines at the line height in use.
+      const summary = document.getElementById('summary');
+      const clamp = () => {
+        const limit = 6 * parseFloat(getComputedStyle(summary).lineHeight);
+        summary.classList.toggle('clamped', summary.scrollHeight > limit + 1);
+      };
+      new ResizeObserver(clamp).observe(summary);
+    </script>
+  </body>
+</html>

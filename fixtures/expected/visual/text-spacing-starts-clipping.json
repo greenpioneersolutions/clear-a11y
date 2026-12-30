@@ -1,0 +1,15 @@
+{
+  "page": "visual/text-spacing-starts-clipping.html",
+  "title": "Rain shell: summary cut off by a script once text spacing makes it taller",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/text-spacing-starts-clipping#1",
+      "wcag": ["1.4.12"],
+      "selector": "#summary",
+      "layer": "visual",
+      "description": "The summary doesn't clip as written. A script fixes its height and hides the overflow once it grows taller than four times its font size, so with the WCAG line height of 1.5 the box starts clipping and cuts through the third line.",
+      "ruleId": "visual/text-spacing-clipped"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "page": "visual/text-spacing-starts-clipping-ok.html",
+  "title": "Rain shell: summary that a script shortens only when it is much longer",
+  "correctPattern": true,
+  "issues": []
+}

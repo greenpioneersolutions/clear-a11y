@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rain shell: summary cut off by a script once text spacing makes it taller</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Seeded barrier (1.4.12): the summary has no fixed height and doesn't hide its overflow, so
+         it isn't clipping anything as written. A script keeps product cards even: when a summary
+         grows taller than four times its font size, it adds .clamped, which fixes the height and
+         hides the overflow. Three lines at the tight line height of 1.25 are 3.75em, under the
+         limit. With WCAG text spacing (line height 1.5) the same three lines are 4.5em, so the
+         script clamps the box and cuts through the third line. The box only starts clipping after
+         the spacing is applied. Monospace and a width in ch keep the line breaks the same on every
+         platform's fonts: at most 24 characters a line in 26ch. The limit is in em, so text
+         enlarged to 200% (1.4.4) keeps its three lines under it. */
+      #summary {
+        font-family: ui-monospace, monospace;
+        width: 26ch;
+        max-width: 100%;
+        margin: 0 0 8px;
+        line-height: 1.25;
+      }
+      #summary.clamped { height: 4em; overflow: hidden; }
+      .price { margin: 0; font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Rain shell</h1>
+      <p id="summary">Packs into a pocket, has taped seams and a hood that rolls away.</p>
+      <p class="price">Price: 89 euros</p>
+    </main>
+    <script>
+      // Cuts the summary to four times its font size when it is taller. It never makes room for
+      // wider spacing, and nothing on the page shows the rest of the text.
+      const summary = document.getElementById('summary');
+      const clamp = () => {
+        const limit = 4 * parseFloat(getComputedStyle(summary).fontSize);
+        summary.classList.toggle('clamped', summary.scrollHeight > limit + 1);
+      };
+      new ResizeObserver(clamp).observe(summary);
+    </script>
+  </body>
+</html>
