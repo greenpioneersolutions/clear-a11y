@@ -164,7 +164,9 @@ describe('flowViews', () => {
 
 describe('engineNotRunReason', () => {
   it('explains a page-changing engine with no replay available', () => {
-    expect(engineNotRunReason('engine-widgets', {})).toMatch(/none was available to it/);
+    const reason = engineNotRunReason('engine-widgets', {});
+    expect(reason).toMatch(/^it changes the page, so it needs a replay of this step/);
+    expect(reason).toMatch(/none was left for it, or its replay failed/);
   });
   it('explains personas like AI judges', () => {
     expect(engineNotRunReason('persona-screen-reader', {})).toMatch(/model/);

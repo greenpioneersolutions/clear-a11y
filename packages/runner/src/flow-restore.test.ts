@@ -667,22 +667,55 @@ describe('createStepRestorer', () => {
 
   it('closes a replay still running when the step ends', async () => {
     const { session, opened } = fakeSession('https://shop.test/basket');
+    let started: () => void = () => undefined;
+    const running = new Promise<void>((resolve) => {
+      started = resolve;
+    });
     let finish: () => void = () => undefined;
     const restorer = restorerFor(
       { session },
       () =>
         new Promise<ReplayFlowResult>((resolve) => {
           finish = () => resolve({ ok: true });
+          started();
         }),
     );
     const pending = restorer.restore();
-    // Let the fake session open its page before the step ends.
-    await Promise.resolve();
-    await Promise.resolve();
+    // The journey is running when the step ends.
+    await running;
     const closing = restorer.close();
     finish();
     await closing;
     expect(await pending).toBeUndefined();
     expect(opened.every((o) => o.closed)).toBe(true);
+  });
+
+  it('does not wait forever on a replay that never ends once its context is closed', async () => {
+    vi.useFakeTimers();
+    try {
+      const { session, opened } = fakeSession('https://shop.test/basket');
+      let started: () => void = () => undefined;
+      const running = new Promise<void>((resolve) => {
+        started = resolve;
+      });
+      const restorer = restorerFor({ session }, () => {
+        started();
+        return new Promise<ReplayFlowResult>(() => undefined);
+      });
+      void restorer.restore();
+      await running;
+      let done = false;
+      const closing = restorer.close().then(() => {
+        done = true;
+      });
+      // Its context is closed at once; the step then waits a bounded time, not forever.
+      await vi.advanceTimersByTimeAsync(0);
+      expect(opened.every((o) => o.closed)).toBe(true);
+      await vi.advanceTimersByTimeAsync(5_000);
+      await closing;
+      expect(done).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

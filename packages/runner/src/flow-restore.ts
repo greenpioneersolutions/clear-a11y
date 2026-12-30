@@ -342,6 +342,25 @@ export interface StepRestorerInput {
 
 const withoutHash = (url: string): string => url.split('#')[0] ?? url;
 
+/** The longest `close()` waits for replays still running once their contexts are closed. */
+const CLOSE_WAIT_MS = 2_000;
+
+/** Waits until every promise settled, or `ms` passed, whichever comes first. */
+async function settledWithin(promises: readonly Promise<unknown>[], ms: number): Promise<void> {
+  if (!promises.length) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, ms);
+    // Never keeps the process alive on its own.
+    if (typeof timer === 'object' && 'unref' in timer) timer.unref();
+  });
+  try {
+    await Promise.race([Promise.allSettled(promises).then(() => undefined), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Why a replayed page can't stand in for the flow's step, or undefined when it can: it must be on
  * an allowed origin and at the address the flow reached (ignoring the `#fragment`). Pure.
@@ -481,7 +500,11 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
     },
     async close() {
       closed = true;
-      await Promise.allSettled([...running]);
+      // Contexts first: a replay still running in one then fails at its next step, so the step
+      // never waits on a journey that is stuck (a hung page, a fake that never answers).
+      await Promise.allSettled(opened.map((p) => p.close()));
+      await settledWithin([...running], CLOSE_WAIT_MS);
+      // Anything opened while that ran (a replay between `newPage` and its `closed` check).
       await Promise.allSettled(opened.map((p) => p.close()));
     },
   };
