@@ -1,35 +1,35 @@
 {
-  "generatedAt": "2026-12-30T03:10:26.914Z",
-  "pages": 957,
-  "correctPatternPages": 508,
-  "expectedIssues": 709,
-  "matchedIssues": 697,
+  "generatedAt": "2026-12-30T06:12:02.771Z",
+  "pages": 961,
+  "correctPatternPages": 510,
+  "expectedIssues": 711,
+  "matchedIssues": 699,
   "recall": 0.983,
   "violation": {
-    "total": 232,
-    "truePositive": 232,
+    "total": 233,
+    "truePositive": 233,
     "falsePositive": 0,
     "precision": 1
   },
   "findings": {
-    "total": 884,
+    "total": 886,
     "byTier": {
-      "violation": 232,
-      "likely": 408,
+      "violation": 233,
+      "likely": 409,
       "needs-review": 244
     }
   },
   "precisionByTier": {
     "violation": {
-      "total": 232,
-      "matched": 232,
+      "total": 233,
+      "matched": 233,
       "unmatched": 0,
       "onCorrectPatternPages": 0,
       "precision": 1
     },
     "likely": {
-      "total": 408,
-      "matched": 408,
+      "total": 409,
+      "matched": 409,
       "unmatched": 0,
       "onCorrectPatternPages": 0,
       "precision": 1
@@ -258,8 +258,8 @@
     },
     "1.4.12": {
       "violation": {
-        "total": 9,
-        "matched": 9,
+        "total": 10,
+        "matched": 10,
         "precision": 1
       },
       "likely": {
@@ -280,8 +280,8 @@
         "precision": 1
       },
       "likely": {
-        "total": 8,
-        "matched": 8,
+        "total": 9,
+        "matched": 9,
         "precision": 1
       }
     },
@@ -688,22 +688,22 @@
     }
   },
   "questionsPerPage": {
-    "pages": 957,
+    "pages": 961,
     "pagesWithQuestions": 159,
     "questions": 244,
-    "mean": 0.255,
+    "mean": 0.254,
     "max": 8,
     "maxPage": "at/image-of-text.html"
   },
   "instanceRecall": {
-    "expected": 709,
-    "matched": 697,
+    "expected": 711,
+    "matched": 699,
     "recall": 0.983,
     "pageLevel": 0
   },
   "issueTypeRecall": {
-    "expected": 500,
-    "matched": 493,
+    "expected": 502,
+    "matched": 495,
     "recall": 0.986
   },
   "recallByKind": {
@@ -886,13 +886,13 @@
       "recall": 1
     },
     "1.4.12": {
-      "expected": 14,
-      "matched": 14,
+      "expected": 15,
+      "matched": 15,
       "recall": 1
     },
     "1.4.13": {
-      "expected": 15,
-      "matched": 15,
+      "expected": 16,
+      "matched": 16,
       "recall": 1
     },
     "2.1.1": {
@@ -1103,8 +1103,8 @@
       "recall": 1
     },
     "visual": {
-      "expected": 112,
-      "matched": 111,
+      "expected": 114,
+      "matched": 113,
       "recall": 0.991
     },
     "voice": {
@@ -1125,7 +1125,7 @@
     "runner": 15,
     "states": 80,
     "static": 105,
-    "visual": 106,
+    "visual": 108,
     "voice": 30,
     "widgets": 49
   },
@@ -7297,6 +7297,18 @@
       ]
     },
     {
+      "page": "visual/hover-content-off-screen-mid-width.html",
+      "id": "visual/hover-content-off-screen-mid-width#1",
+      "wcag": [
+        "1.4.13"
+      ],
+      "layer": "visual",
+      "description": "The security code help tooltip is placed for wide screens: it is 28rem wide and opens to the right of its button. It fits at full size, at 200% zoom of a 1280 px window and in the phone layout below 400 px, but at 200% zoom of a 1024 x 640 window (512 CSS px) it runs past the right edge of the screen, so people who zoom in can't read all of it.",
+      "rules": [
+        "visual/hover-content-off-screen"
+      ]
+    },
+    {
       "page": "visual/hover-content-off-screen.html",
       "id": "visual/hover-content-off-screen#1",
       "wcag": [
@@ -8320,6 +8332,18 @@
       ],
       "layer": "visual",
       "description": "The care text is three paragraphs built from div elements in a card with a fixed height and overflow hidden; with the WCAG paragraph spacing of 2em after each paragraph the last one is cut off.",
+      "rules": [
+        "visual/text-spacing-clipped"
+      ]
+    },
+    {
+      "page": "visual/text-spacing-starts-clipping.html",
+      "id": "visual/text-spacing-starts-clipping#1",
+      "wcag": [
+        "1.4.12"
+      ],
+      "layer": "visual",
+      "description": "The summary doesn't clip as written. A script fixes its height and hides the overflow once it grows taller than four times its font size, so with the WCAG line height of 1.5 the box starts clipping and cuts through the third line.",
       "rules": [
         "visual/text-spacing-clipped"
       ]
@@ -9813,9 +9837,9 @@
   "correctPatternNoise": [],
   "correctPatternPagesWithNoise": 0,
   "gaps": {
-    "scans": 957,
+    "scans": 961,
     "scansPartial": 0,
-    "pageViews": 1298,
+    "pageViews": 1303,
     "pageViewsWithGap": 0,
     "pageViewsPartial": 0,
     "partialByReason": {},
