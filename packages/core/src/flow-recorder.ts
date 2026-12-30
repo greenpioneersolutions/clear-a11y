@@ -10,7 +10,12 @@ import {
   type FlowIssue,
   type FlowTarget,
 } from './flow.js';
-import { MIN_REDACT_LENGTH, placeholderText } from './flow-credentials.js';
+import {
+  foldCase,
+  MIN_REDACT_LENGTH,
+  placeholderText,
+  redactionForms,
+} from './flow-credentials.js';
 
 /**
  * Converts a Chrome DevTools Recorder export into a recorded flow (ADR 0035, section 6).
@@ -21,10 +26,15 @@ import { MIN_REDACT_LENGTH, placeholderText } from './flow-credentials.js';
  *
  * Typed text is the main risk: a recording stores what was typed, passwords included, and a
  * converted flow gets committed. So every `change` step's text is replaced by a `${secret:name}`
- * placeholder (ADR 0036), never copied (ADR 0035, section 6). Typed values are also kept out of
- * selectors, URLs, names and notes, and the whole result is checked for them before it is
- * returned. Fields that look secret (by their selectors) or text that looks like a card number or
- * a token are searched for down to 3 characters, other text down to 4 (`MIN_REDACT_LENGTH`).
+ * placeholder (ADR 0036), never copied (ADR 0035, section 6). Typed values (each `change` value,
+ * character keys pressed one at a time, and the joined text of `change` steps in a row, such as a
+ * one-time code split over six boxes) are also kept out of selectors, URLs, names and hints, in
+ * every form `redactionForms` lists and URL-decoded, and every string the flow took from the
+ * recording is checked for them before it is returned. Fields that look secret (by their
+ * selectors) or text that looks like a card number or a token are searched for down to 3
+ * characters, other text down to 4 (`MIN_REDACT_LENGTH`). Fragments are dropped from addresses,
+ * and an address with a query parameter that looks like a credential (`token`, `code`...) is not
+ * copied.
  *
  * Steps the flow format can't express (other tabs or frames, `customStep`, a click with no usable
  * selector...) become TODO steps: `{ "do": "TODO", ... }`. `parseFlow` refuses a flow with a TODO
@@ -407,22 +417,114 @@ const typeName = (step: Json): string => {
   return t;
 };
 
-/** A typed value withheld from the flow, and how short it may be and still be searched for. */
-interface Withheld {
-  lower: string;
-  forms: string[];
+/** Query parameter words that suggest the value is a credential (a magic link, a reset code). */
+const SECRET_PARAM_WORDS = [
+  'token',
+  'code',
+  'key',
+  'auth',
+  'session',
+  'sid',
+  'sig',
+  'signature',
+  'password',
+  'pass',
+  'otp',
+  'nonce',
+  'state',
+  'jwt',
+  'ticket',
+  'magic',
+  'secret',
+];
+/** Parts of a query parameter name that suggest a credential wherever they appear. */
+const SECRET_PARAM_PARTS = ['token', 'passw', 'secret', 'auth', 'session', 'signature', 'jwt'];
+
+/**
+ * The first query parameter of `url` whose name looks like a credential (`token`, `code`,
+ * `access_token`, `sessionId`...), as a name safe to print, or undefined. Never its value.
+ */
+export function secretQueryParam(url: URL): string | undefined {
+  for (const name of new Set([...url.searchParams.keys()].slice(0, 100))) {
+    const lower = name.toLowerCase();
+    const secret =
+      recorderWords(name).some((w) => SECRET_PARAM_WORDS.includes(w)) ||
+      SECRET_PARAM_PARTS.some((p) => lower.includes(p));
+    if (!secret) continue;
+    let safe = name.length <= 40;
+    for (const ch of name) {
+      const ok =
+        (ch >= 'a' && ch <= 'z') ||
+        (ch >= 'A' && ch <= 'Z') ||
+        (ch >= '0' && ch <= '9') ||
+        ch === '_' ||
+        ch === '-' ||
+        ch === '.';
+      if (!ok) safe = false;
+    }
+    return safe ? `"${name}"` : 'a parameter';
+  }
+  return undefined;
 }
 
-function withheldForms(value: string): Withheld {
-  const lower = value.toLowerCase();
-  const forms = new Set<string>([lower]);
-  try {
-    forms.add(encodeURIComponent(value).toLowerCase());
-    forms.add(encodeURIComponent(value).replace(/%20/g, '+').toLowerCase());
-  } catch {
-    // A lone surrogate can't be URI-encoded; the plain form is still checked.
+/** Steps that may sit between the parts of one value typed across several steps. */
+const BETWEEN_PARTS = ['keyDown', 'keyUp', 'click'];
+
+/**
+ * Every value typed in the recording that must stay out of the flow, with the shortest length
+ * searched for: each `change` value, each run of character keys pressed one at a time (joined),
+ * and the joined text of `change` steps in a row (a one-time code split over six boxes).
+ * Secret-looking fields and values are searched for down to 3 characters, others down to 4.
+ */
+function typedValuesOf(rawSteps: readonly Json[]): { value: string; min: number }[] {
+  const out: { value: string; min: number }[] = [];
+  let keys = '';
+  let parts: string[] = [];
+  let partsSecret = false;
+  const flushKeys = () => {
+    if (keys.trim().length > 0) out.push({ value: keys, min: 3 });
+    keys = '';
+  };
+  const flushParts = () => {
+    if (parts.length > 1)
+      out.push({ value: parts.join(''), min: partsSecret ? 3 : MIN_REDACT_LENGTH });
+    parts = [];
+    partsSecret = false;
+  };
+  for (const step of rawSteps) {
+    const type = step['type'];
+    const key = typeof step['key'] === 'string' ? step['key'] : '';
+    if (type === 'keyUp' || (type === 'keyDown' && MODIFIERS.includes(key))) continue;
+    if (type === 'keyDown' && isPrintableKey(key)) {
+      keys += key;
+      continue;
+    }
+    flushKeys();
+    if (type === 'change' && typeof step['value'] === 'string') {
+      const value = step['value'];
+      const secret = looksSecretField(selectorStrings(step).plain) || looksSecretValue(value);
+      out.push({ value, min: secret ? 3 : MIN_REDACT_LENGTH });
+      parts.push(value);
+      partsSecret ||= secret || value.trim().length < MIN_REDACT_LENGTH;
+      continue;
+    }
+    if (typeof type === 'string' && BETWEEN_PARTS.includes(type)) continue;
+    flushParts();
   }
-  return { lower, forms: [...forms] };
+  flushKeys();
+  flushParts();
+  return out;
+}
+
+/** The case-folded forms of each value (`redactionForms`), long enough to search for. */
+function withheldForms(values: readonly { value: string; min: number }[]): string[] {
+  const forms = new Set<string>();
+  for (const { value, min } of values) {
+    const trimmed = value.trim();
+    if (trimmed.length < min) continue;
+    for (const form of redactionForms(trimmed)) if (form.length >= min) forms.add(form);
+  }
+  return [...forms];
 }
 
 /**
@@ -445,24 +547,21 @@ export function recorderToFlow(
     warnings.push(step === undefined ? { message } : { step, message });
 
   // 1. Decide, before anything is written, which typed values stay out of the flow.
-  const withheld: Withheld[] = [];
+  const withheld = withheldForms(typedValuesOf(rawSteps));
   const secretField = new Map<number, boolean>();
-  const typedValues: { index: number; value: string; secret: boolean }[] = [];
   rawSteps.forEach((step, index) => {
-    if (step['type'] !== 'change' || typeof step['value'] !== 'string') return;
-    const value = step['value'];
-    const sels = selectorStrings(step).plain;
-    const secret = looksSecretField(sels);
-    secretField.set(index, secret);
-    typedValues.push({ index, value, secret: secret || looksSecretValue(value) });
+    if (step['type'] === 'change')
+      secretField.set(index, looksSecretField(selectorStrings(step).plain));
   });
-  for (const tv of typedValues) {
-    const min = tv.secret ? 3 : MIN_REDACT_LENGTH;
-    if (tv.value.trim().length >= min) withheld.push(withheldForms(tv.value.trim()));
-  }
+  const holds = (s: string): boolean => {
+    const folded = foldCase(s);
+    return withheld.some((f) => folded.includes(f));
+  };
+  /** True when `s`, or `s` URL-decoded (with `+` as a space too), holds a typed value. */
   const leaks = (s: string): boolean => {
-    const lower = s.toLowerCase();
-    return withheld.some((w) => w.forms.some((f) => lower.includes(f)));
+    if (holds(s)) return true;
+    if (!s.includes('%') && !s.includes('+')) return false;
+    return holds(decodeURIComponentSafe(s)) || holds(decodeURIComponentSafe(s.replace(/\+/g, ' ')));
   };
 
   // 2. Walk the steps.
@@ -472,7 +571,14 @@ export function recorderToFlow(
   const placeholderFor = new Map<string, string>();
   const usedNames = new Set<string>();
   const usedStates = new Set<string>();
+  /** Strings of targets named in warnings, for the last check. */
+  const shownTargets: string[] = [];
+  const show = (t: FlowTarget): string => {
+    shownTargets.push(...targetStrings(t));
+    return describeTarget(t);
+  };
   let start: string | undefined;
+  let firstNavigateProblem: string | undefined;
   let scans = 0;
   let scansCapped = false;
   let addedScans = 0;
@@ -623,30 +729,42 @@ export function recorderToFlow(
         return;
       }
       case 'navigate': {
-        const url = typeof step['url'] === 'string' ? step['url'] : '';
-        const problem = flowUrlProblem(url);
-        if (problem || leaks(url)) {
+        const raw = typeof step['url'] === 'string' ? step['url'] : '';
+        const problem = flowUrlProblem(raw);
+        let reason: string | undefined;
+        let u: URL | undefined;
+        if (problem) {
+          reason = `it ${problem}`;
+        } else {
+          u = new URL(raw);
+          // A fragment can carry a token (`#access_token=`) and is never needed to load the page.
+          u.hash = '';
+          const param = secretQueryParam(u);
+          if (leaks(u.href)) reason = 'it holds text typed in the recording';
+          else if (param) {
+            reason = `its query parameter ${leaks(param) ? 'a parameter' : param} looks like a credential (a token, code or session id)`;
+          }
+        }
+        if (reason || !u) {
+          if (start === undefined && !firstNavigateProblem) firstNavigateProblem = reason;
           todo(
             index,
             step,
-            leaks(url)
-              ? 'Recorder navigate step whose address holds typed text, which was not copied. Replace it with a go step.'
-              : `Recorder navigate step whose address can't be used: it ${problem}.`,
+            `Recorder navigate step whose address can't be copied: ${reason ?? 'it is not a URL'}. Replace it with a go step to an address without it.`,
           );
           return;
         }
         if (start === undefined) {
-          start = url;
-          addScan(url, 'start');
+          start = u.href;
+          addScan(u.href, 'start');
           return;
         }
-        const u = new URL(url);
         const s = new URL(start);
         steps.push({
           do: 'go',
-          url: u.origin === s.origin ? `${u.pathname}${u.search}${u.hash}` : url,
+          url: u.origin === s.origin ? `${u.pathname}${u.search}` : u.href,
         });
-        addScan(url, `step-${n}`);
+        addScan(u.href, `step-${n}`);
         return;
       }
       case 'click':
@@ -657,7 +775,7 @@ export function recorderToFlow(
           todo(
             index,
             step,
-            `Recorder ${type} with the ${String(button).slice(0, 20)} mouse button. Flows click with the primary button only; replace or remove this step.`,
+            `Recorder ${type} with the ${buttonName(button)} mouse button. Flows click with the primary button only; replace or remove this step.`,
             sels,
           );
           return;
@@ -675,12 +793,12 @@ export function recorderToFlow(
         }
         if (type === 'doubleClick') {
           warn(
-            `doubleClick on ${describeTarget(picked.target)} became one click: flows have no double click.`,
+            `doubleClick on ${show(picked.target)} became one click: flows have no double click.`,
             n,
           );
         }
         if (typeof step['duration'] === 'number' && step['duration'] > 0) {
-          warn(`The long press on ${describeTarget(picked.target)} became a plain click.`, n);
+          warn(`The long press on ${show(picked.target)} became a plain click.`, n);
         }
         steps.push({ do: 'click', target: picked.target, ...timeoutOf(step) });
         afterNavigation(index, step);
@@ -730,7 +848,7 @@ export function recorderToFlow(
         }
         if ('role' in picked.target && ['combobox', 'listbox'].includes(picked.target.role)) {
           warn(
-            `${describeTarget(picked.target)} may be a drop-down list. If it is a <select>, change this step to a select step with the option's visible text.`,
+            `${show(picked.target)} may be a drop-down list. If it is a <select>, change this step to a select step with the option's visible text.`,
             n,
           );
         }
@@ -789,7 +907,7 @@ export function recorderToFlow(
       case 'hover': {
         const picked = pickTarget(selectorStrings(step).plain, false, leaks);
         warn(
-          `hover${picked.target ? ` on ${describeTarget(picked.target)}` : ''} was dropped: flows don't hover. If the next step needs what the hover shows, change the flow to click or press a key instead.`,
+          `hover${picked.target ? ` on ${show(picked.target)}` : ''} was dropped: flows don't hover. If the next step needs what the hover shows, change the flow to click or press a key instead.`,
           n,
         );
         return;
@@ -821,7 +939,7 @@ export function recorderToFlow(
           step['properties'] !== undefined;
         if (extra) {
           warn(
-            `waitForElement on ${describeTarget(picked.target)} became a wait until it is visible; its count, attribute and property conditions were dropped.`,
+            `waitForElement on ${show(picked.target)} became a wait until it is visible; its count, attribute and property conditions were dropped.`,
             n,
           );
         }
@@ -857,7 +975,9 @@ export function recorderToFlow(
 
   if (start === undefined) {
     throw new RecorderConversionError(
-      'The recording has no navigate step with an http:// or https:// address, so the flow has nowhere to start. Record from a page load.',
+      firstNavigateProblem
+        ? `The recording's first page load can't be the flow's start because its address can't be copied: ${firstNavigateProblem}. No later page load could start the flow either. Record again from a page whose address doesn't need it, or write the flow's start by hand.`
+        : 'The recording has no navigate step, so the flow has nowhere to start. Record from a page load.',
     );
   }
   const last = steps[steps.length - 1];
@@ -897,12 +1017,13 @@ export function recorderToFlow(
   // 3. The flow file.
   const title = typeof recording['title'] === 'string' ? recording['title'] : '';
   const titleText = plain(title);
+  const nameFromTitle = titleText !== undefined && !leaks(titleText);
   const name =
-    titleText && !leaks(titleText) ? titleText : 'Recorded flow (from Chrome DevTools Recorder)';
+    nameFromTitle && titleText ? titleText : 'Recorded flow (from Chrome DevTools Recorder)';
   let id = options.id ?? '';
   if (!id) {
-    id = slug(titleText && !leaks(titleText) ? titleText : '', FLOW_LIMITS.maxLabel);
-    if (!id) id = 'recorded-flow';
+    id = slug(nameFromTitle && titleText ? titleText : '', FLOW_LIMITS.maxLabel);
+    if (!id || leaks(id)) id = 'recorded-flow';
   }
   const flow: ConvertedFlow = {
     format: FLOW_FORMAT,
@@ -919,12 +1040,11 @@ export function recorderToFlow(
     );
   }
 
-  // 4. A last check: no withheld value anywhere in what is returned.
-  // Numbers (step numbers, timeouts) are left out: they are the converter's, not typed text.
-  const everything = JSON.stringify({ flow, warnings }, (_key, v: unknown) =>
-    typeof v === 'number' ? undefined : v,
-  ).toLowerCase();
-  if (withheld.some((w) => w.forms.some((f) => everything.includes(f)))) {
+  // 4. A last check: no typed value in any string the flow took from the recording (addresses,
+  // target names, labels, texts and CSS, hints, the title), checked as raw strings. Keys, our own
+  // wording and numbers are left out: they can't hold typed text, and a typed "name" or "123"
+  // would otherwise match them.
+  if ([...recordedStrings(flow, nameFromTitle), ...shownTargets].some(leaks)) {
     throw new RecorderConversionError(
       'Typed text from the recording appears elsewhere in it (a page address, a label or the title), so no flow was written. Convert a recording made with different test data.',
     );
@@ -939,6 +1059,37 @@ export function recorderToFlow(
     valid: parsed.ok,
     issues: parsed.ok ? [] : parsed.issues,
   };
+}
+
+/** A Recorder mouse button, named from a fixed list so no recording text reaches a note. */
+function buttonName(button: unknown): string {
+  return typeof button === 'string' &&
+    ['secondary', 'auxiliary', 'back', 'forward'].includes(button)
+    ? button
+    : 'non-primary';
+}
+
+/** The strings of a target, as taken from the recording. */
+function targetStrings(t: FlowTarget): string[] {
+  if ('role' in t) return [t.role, t.name];
+  if ('label' in t) return [t.label];
+  if ('text' in t) return [t.text];
+  return [t.css];
+}
+
+/** Every string in the flow that was taken from the recording (not the converter's own words). */
+function recordedStrings(flow: ConvertedFlow, nameFromTitle: boolean): string[] {
+  const out = [flow.start, ...(nameFromTitle ? [flow.name] : [])];
+  for (const s of flow.steps) {
+    if (s.do === RECORDER_TODO) out.push(...(s.recordedSelectors ?? []));
+    else if (s.do === 'go') out.push(s.url);
+    else if (s.do === 'waitFor') {
+      if (s.url !== undefined) out.push(s.url);
+      if (s.text !== undefined) out.push(s.text);
+      if (s.target) out.push(...targetStrings(s.target));
+    } else if (s.do !== 'scan' && 'target' in s && s.target) out.push(...targetStrings(s.target));
+  }
+  return out;
 }
 
 function decodeURIComponentSafe(s: string): string {

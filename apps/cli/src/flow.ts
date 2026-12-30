@@ -1,4 +1,4 @@
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { open, realpath, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import {
   formatFlowIssues,
@@ -26,6 +26,54 @@ export function defaultFlowPath(recording: string): string {
   const ext = extname(recording);
   const stem = basename(recording, ext.toLowerCase() === '.json' ? ext : '');
   return join(dirname(recording), `${stem}.flow.json`);
+}
+
+/**
+ * Reads the recording through one file handle: the size is checked on the handle and at most
+ * the limit plus one byte is read, so a file that changes between the check and the read can't
+ * get past the limit.
+ */
+export async function readRecordingFile(path: string, shown: string): Promise<string> {
+  const handle = await open(path, 'r');
+  try {
+    const info = await handle.stat();
+    if (!info.isFile()) throw new Error(`${shown} is not a file.`);
+    const tooLarge = () =>
+      new Error(
+        `${shown} is larger than ${RECORDER_LIMITS.maxBytes / 1024} KiB; record a shorter journey.`,
+      );
+    if (info.size > RECORDER_LIMITS.maxBytes) throw tooLarge();
+    const buffer = Buffer.alloc(RECORDER_LIMITS.maxBytes + 1);
+    let length = 0;
+    while (length < buffer.length) {
+      const { bytesRead } = await handle.read(buffer, length, buffer.length - length, length);
+      if (bytesRead === 0) break;
+      length += bytesRead;
+    }
+    if (length > RECORDER_LIMITS.maxBytes) throw tooLarge();
+    return buffer.subarray(0, length).toString('utf-8');
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * True when `out` would be the recording itself: both paths resolved through symbolic links (the
+ * output by its folder, since it may not exist yet), compared ignoring case on macOS and Windows,
+ * whose file systems usually ignore it.
+ */
+export async function samePath(recording: string, out: string): Promise<boolean> {
+  const real = async (p: string): Promise<string> => {
+    try {
+      return await realpath(p);
+    } catch {
+      return p;
+    }
+  };
+  const a = await real(recording);
+  const b = join(await real(dirname(out)), basename(out));
+  const fold = process.platform === 'darwin' || process.platform === 'win32';
+  return fold ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
 
 /** What `clear-a11y flow import` prints after writing the flow. */
@@ -79,19 +127,12 @@ export function addFlowCommand(program: Command, io: Io): void {
     .action(async (recordingArg: string, flags: FlowImportFlags) => {
       const cwd = io.cwd ?? process.cwd();
       const recording = resolve(cwd, recordingArg);
-      const info = await stat(recording);
-      if (!info.isFile()) throw new Error(`${recordingArg} is not a file.`);
-      if (info.size > RECORDER_LIMITS.maxBytes)
-        throw new Error(
-          `${recordingArg} is larger than ${RECORDER_LIMITS.maxBytes / 1024} KiB; record a shorter journey.`,
-        );
+      const text = await readRecordingFile(recording, recordingArg);
       const out = flags.out ? resolve(cwd, flags.out) : defaultFlowPath(recording);
-      if (out === recording) throw new Error('The flow would overwrite the recording; pass --out.');
+      if (await samePath(recording, out))
+        throw new Error('The flow would overwrite the recording; pass --out.');
 
-      const result = recorderToFlow(
-        await readFile(recording, 'utf-8'),
-        flags.id ? { id: flags.id } : {},
-      );
+      const result = recorderToFlow(text, flags.id ? { id: flags.id } : {});
       try {
         await writeFile(out, JSON.stringify(result.flow, null, 2) + '\n', {
           flag: flags.force ? 'w' : 'wx',

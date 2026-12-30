@@ -442,6 +442,157 @@ describe('recorderToFlow: selectors a flow cannot use', () => {
   });
 });
 
+describe('recorderToFlow: text typed across steps, encoded text and secrets in addresses', () => {
+  const base = (steps: Record<string, unknown>[]) => ({
+    title: 'Shop',
+    steps: [{ type: 'navigate', url: 'https://shop.example.test/sign-in' }, ...steps],
+  });
+  const click = (selectors: string[][]) => ({
+    type: 'click',
+    target: 'main',
+    selectors,
+    offsetX: 1,
+    offsetY: 1,
+  });
+
+  it('withholds a password typed one key at a time when it shows up in a later address', () => {
+    const steps: Record<string, unknown>[] = [click([['aria/Password'], ['#password']])];
+    for (const key of 'hunter22') {
+      steps.push({ type: 'keyDown', target: 'main', key });
+      steps.push({ type: 'keyUp', target: 'main', key });
+    }
+    steps.push(
+      { type: 'keyDown', target: 'main', key: 'Enter' },
+      { type: 'navigate', url: 'https://shop.example.test/welcome?u=hunter22' },
+      click([['text/Hi hunter22'], ['#hi']]),
+    );
+    const r = recorderToFlow(base(steps));
+    expect(JSON.stringify(r)).not.toContain('hunter22');
+    expect(r.flow.steps).toContainEqual({ do: 'click', target: { css: '#hi' } });
+  });
+
+  it('withholds a one-time code split over six boxes when its joined value shows up later', () => {
+    const steps: Record<string, unknown>[] = [];
+    '481592'.split('').forEach((digit, i) => {
+      steps.push({
+        type: 'change',
+        target: 'main',
+        value: digit,
+        selectors: [[`aria/Digit ${i + 1}`], [`#d${i + 1}`]],
+      });
+    });
+    steps.push(
+      { type: 'navigate', url: 'https://shop.example.test/verified?c=481592' },
+      click([['text/Code 481592 accepted'], ['#ok']]),
+    );
+    const r = recorderToFlow(base(steps));
+    expect(JSON.stringify(r)).not.toContain('481592');
+    expect(r.flow.steps).toContainEqual({ do: 'click', target: { css: '#ok' } });
+    expect(r.todos).toBe(1);
+  });
+
+  it('finds a typed value in its encoded forms in a later address', () => {
+    const r = recorderToFlow(
+      base([
+        { type: 'change', target: 'main', value: 'Hunter2!', selectors: [['aria/Password']] },
+        { type: 'navigate', url: 'https://shop.example.test/next?r=hunter2%21' },
+        { type: 'navigate', url: "https://shop.example.test/next?r=Hunter2!'" },
+      ]),
+    );
+    expect(r.todos).toBe(2);
+    expect(JSON.stringify(r).toLowerCase()).not.toContain('hunter2');
+  });
+
+  it('drops fragments, and refuses addresses with a parameter that looks like a credential', () => {
+    const r = recorderToFlow(
+      base([
+        { type: 'navigate', url: 'https://shop.example.test/search?lang=en#section-2' },
+        {
+          type: 'navigate',
+          url: 'https://shop.example.test/login?lang=en&magic_token=abc123secret#x',
+        },
+        { type: 'navigate', url: 'https://shop.example.test/cb?sessionId=s3ss10n' },
+        { type: 'navigate', url: 'https://shop.example.test/done#access_token=xyz789tok' },
+      ]),
+    );
+    expect(r.flow.steps).toContainEqual({ do: 'go', url: '/search?lang=en' });
+    expect(r.flow.steps).toContainEqual({ do: 'go', url: '/done' });
+    expect(r.todos).toBe(2);
+    const text = JSON.stringify(r);
+    for (const secret of ['abc123secret', 's3ss10n', 'xyz789tok', 'section-2'])
+      expect(text).not.toContain(secret);
+    expect(r.warnings.some((w) => w.message.includes('"magic_token"'))).toBe(true);
+    expect(r.warnings.some((w) => w.message.includes('"sessionId"'))).toBe(true);
+  });
+
+  it('explains why the first address cannot be the start, without the value', () => {
+    let message = '';
+    try {
+      recorderToFlow({
+        steps: [
+          { type: 'navigate', url: 'https://shop.example.test/reset?code=Zq81pX' },
+          { type: 'click', selectors: [['aria/Reset[role="button"]']] },
+        ],
+      });
+    } catch (err) {
+      message = (err as Error).message;
+    }
+    expect(message).toContain('first page load');
+    expect(message).toContain('"code"');
+    expect(message).not.toContain('Zq81pX');
+
+    message = '';
+    try {
+      recorderToFlow({
+        steps: [
+          { type: 'navigate', url: 'https://admin.example.test/' },
+          { type: 'change', value: 'admin', selectors: [['aria/User name']] },
+        ],
+      });
+    } catch (err) {
+      message = (err as Error).message;
+    }
+    expect(message).toContain('first page load');
+    expect(message).toContain('typed in the recording');
+    expect(message).not.toContain('admin');
+  });
+
+  it('does not refuse typed words that also appear in its own wording or keys', () => {
+    const r = recorderToFlow({
+      title: 'Notes',
+      steps: [
+        { type: 'navigate', url: 'https://notes.example.test/' },
+        { type: 'change', value: 'flow', selectors: [['aria/Topic']] },
+        { type: 'change', value: 'name', selectors: [['aria/Title']] },
+        { type: 'change', value: 'text', selectors: [['aria/Body']] },
+        { type: 'change', value: 'clear', selectors: [['aria/Mode']] },
+        { type: 'change', value: '123', selectors: [['aria/CVV']] },
+        click([['aria/Save[role="button"]']]),
+      ],
+    });
+    expect(r.valid).toBe(true);
+    expect(r.placeholders).toEqual([
+      '${secret:topic}',
+      '${secret:title}',
+      '${secret:body}',
+      '${secret:mode}',
+      '${secret:cvv}',
+    ]);
+  });
+
+  it('checks values with quotes and backslashes as raw text', () => {
+    const value = 'pa"ss\\wo\'rd';
+    const r = recorderToFlow(
+      base([
+        { type: 'change', target: 'main', value, selectors: [['aria/Password']] },
+        click([[`aria/Hello ${value}[role="button"]`], ['#hello']]),
+      ]),
+    );
+    expect(r.flow.steps).toContainEqual({ do: 'click', target: { css: '#hello' } });
+    expect(JSON.stringify(r)).not.toContain(JSON.stringify(value).slice(1, -1));
+  });
+});
+
 describe('recorderToFlow: customStep and steps in other tabs or frames', () => {
   it('refuses a customStep without copying it', () => {
     const r = recorderToFlow({
@@ -525,12 +676,13 @@ describe('recorderToFlow: limits and malformed input', () => {
   });
 
   it('refuses a recording with no page load to start from', () => {
+    expect(() => recorderToFlow({ steps: [{ type: 'scroll' }] })).toThrow(/nowhere to start/);
     expect(() =>
       recorderToFlow({ steps: [{ type: 'navigate', url: 'javascript:alert(1)' }] }),
-    ).toThrow(/nowhere to start/);
+    ).toThrow(/first page load .*http:\/\/ or https:\/\//);
     expect(() =>
       recorderToFlow({ steps: [{ type: 'navigate', url: 'file:///etc/passwd' }] }),
-    ).toThrow(/nowhere to start/);
+    ).toThrow(/first page load/);
   });
 
   it('refuses a recording whose flow would have more than 200 steps', () => {

@@ -1,8 +1,8 @@
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseFlow, RECORDER_LIMITS } from '@clear-a11y/core';
-import { defaultFlowPath } from './flow.js';
+import { defaultFlowPath, readRecordingFile, samePath } from './flow.js';
 import { run } from './program.js';
 
 const PASSWORD = 'correct-horse-battery-staple';
@@ -124,6 +124,33 @@ describe('clear-a11y flow import', () => {
   it('refuses a bad --id', async () => {
     const { exec } = await setup();
     expect(await exec(['flow', 'import', 'sign-in.json', '--id', 'no spaces'])).not.toBe(0);
+  });
+});
+
+describe('readRecordingFile and samePath', () => {
+  it('reads a file up to the limit through one handle and refuses one over it', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-flow-read-'));
+    await writeFile(join(dir, 'ok.json'), '{"steps":[]}');
+    await writeFile(join(dir, 'big.json'), 'x'.repeat(RECORDER_LIMITS.maxBytes + 1));
+    expect(await readRecordingFile(join(dir, 'ok.json'), 'ok.json')).toBe('{"steps":[]}');
+    await expect(readRecordingFile(join(dir, 'big.json'), 'big.json')).rejects.toThrow(
+      /larger than/,
+    );
+    await expect(readRecordingFile(dir, 'dir')).rejects.toThrow(/not a file/);
+  });
+
+  it('sees the recording behind a symbolic link or a roundabout path', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'clear-a11y-flow-same-'));
+    await writeFile(join(dir, 'rec.json'), '{}');
+    await symlink(join(dir, 'rec.json'), join(dir, 'link.json'));
+    expect(await samePath(join(dir, 'rec.json'), join(dir, 'link.json'))).toBe(true);
+    expect(await samePath(join(dir, 'rec.json'), join(dir, 'other.flow.json'))).toBe(false);
+  });
+
+  it('refuses an --out that is the recording', async () => {
+    const { err, exec } = await setup();
+    expect(await exec(['flow', 'import', 'sign-in.json', '-o', 'sub/../sign-in.json'])).toBe(2);
+    expect(err.join('')).toContain('overwrite the recording');
   });
 });
 

@@ -406,6 +406,16 @@ describe('createRedactionSet', () => {
       );
     });
 
+    it("lists the strict and HTML form encodings, which also encode ! ' ( ) * ~", () => {
+      expect(redactionForms("Hunter2! (it's) ~*")).toEqual(
+        expect.arrayContaining([
+          'hunter2%21%20%28it%27s%29%20%7e%2a',
+          'hunter2%21+%28it%27s%29+%7e%2a',
+          'hunter2%21+%28it%27s%29+%7e*',
+        ]),
+      );
+    });
+
     it('replaces the cut-off start of a value at the end of a truncated snippet', () => {
       expect(set.redact('<input value="correct ho…')).toBe(`<input value="${REDACTED}…`);
       expect(set.redact('<input value="CORRECT HO...')).toBe(`<input value="${REDACTED}...`);
