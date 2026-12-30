@@ -145,6 +145,13 @@ describe('readRecordingFile and samePath', () => {
     await symlink(join(dir, 'rec.json'), join(dir, 'link.json'));
     expect(await samePath(join(dir, 'rec.json'), join(dir, 'link.json'))).toBe(true);
     expect(await samePath(join(dir, 'rec.json'), join(dir, 'other.flow.json'))).toBe(false);
+    expect(await samePath(join(dir, 'rec.json'), `${dir}/sub/../rec.json`)).toBe(true);
+    // A folder reached through a symbolic link, with an output that doesn't exist yet.
+    await symlink(dir, `${dir}-alias`);
+    expect(await samePath(join(dir, 'rec.json'), join(`${dir}-alias`, 'rec.json'))).toBe(true);
+    expect(await samePath(join(dir, 'rec.json'), join(`${dir}-alias`, 'new.flow.json'))).toBe(
+      false,
+    );
   });
 
   it('refuses an --out that is the recording', async () => {

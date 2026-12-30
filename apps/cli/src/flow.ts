@@ -62,16 +62,20 @@ export async function readRecordingFile(path: string, shown: string): Promise<st
  * output by its folder, since it may not exist yet), compared ignoring case on macOS and Windows,
  * whose file systems usually ignore it.
  */
-export async function samePath(recording: string, out: string): Promise<boolean> {
-  const real = async (p: string): Promise<string> => {
+export async function samePath(recordingPath: string, outPath: string): Promise<boolean> {
+  const recording = resolve(recordingPath);
+  const out = resolve(outPath);
+  const real = async (p: string): Promise<string | undefined> => {
     try {
       return await realpath(p);
     } catch {
-      return p;
+      return undefined;
     }
   };
-  const a = await real(recording);
-  const b = join(await real(dirname(out)), basename(out));
+  const a = (await real(recording)) ?? recording;
+  // An output that exists (possibly a symbolic link to the recording) is resolved itself; one
+  // that doesn't exist yet is resolved through its folder.
+  const b = (await real(out)) ?? join((await real(dirname(out))) ?? dirname(out), basename(out));
   const fold = process.platform === 'darwin' || process.platform === 'win32';
   return fold ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
