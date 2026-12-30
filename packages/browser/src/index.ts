@@ -99,6 +99,7 @@ export { captureElement, captureElementPng, padRect, toPlaywrightSelector } from
 export {
   createScreenshotMasking,
   isMaskedInputType,
+  markClosedShadowHosts,
   markMaskedCopy,
   maskedArtifactSink,
   maskFieldSelector,
@@ -106,10 +107,14 @@ export {
   SCREENSHOT_MASK_ATTRIBUTE,
   SCREENSHOT_MASK_COLOR,
   SCREENSHOT_MASK_LIMITS,
+  SCREENSHOT_MASK_MAX_BOXES,
   SCREENSHOT_MASK_TIMEOUT_MS,
+  SCREENSHOT_MASK_WORK_BUDGET,
   takeScreenshot,
   textMaskTargets,
   UNMASKED_INPUT_TYPES,
+  type ClosedShadowHostMarker,
+  type ClosedShadowHostMarks,
   type ScreenshotMaskingOptions,
   type TextTree,
 } from './screenshot-mask.js';

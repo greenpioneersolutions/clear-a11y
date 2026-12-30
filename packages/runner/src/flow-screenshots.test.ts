@@ -1,8 +1,10 @@
 import { createRedactionSet } from '@clear-a11y/core';
 import {
+  compactText,
   flowScreenshotMasking,
   maskingSummary,
   SECRET_TEXT_WINDOW,
+  secretMatcher,
   showsSecret,
 } from './flow-screenshots.js';
 
@@ -13,6 +15,8 @@ const redaction = createRedactionSet([
   { placeholder: '${env:CLEAR_A11Y_FLOW_USER}', value: EMAIL },
   { placeholder: '${secret:pass}', value: PASSPHRASE },
   { placeholder: '${secret:pin}', value: '42' },
+  { placeholder: '${secret:card}', value: '4242424242424242' },
+  { placeholder: '${secret:phone}', value: '02079460000' },
 ]);
 
 describe('showsSecret', () => {
@@ -33,8 +37,28 @@ describe('showsSecret', () => {
     expect(showsSecret(redaction, 'Signed in as reader@exa…')).toBe(true);
   });
 
+  it('finds a value the page shows reformatted: grouped, bracketed or split over lines', () => {
+    expect(showsSecret(redaction, 'Card: 4242 4242 4242 4242')).toBe(true);
+    expect(showsSecret(redaction, 'Card: 4242-4242-4242-4242')).toBe(true);
+    expect(showsSecret(redaction, 'Phone: (020) 7946-0000')).toBe(true);
+    expect(showsSecret(redaction, 'Phone: 020/7946.0000')).toBe(true);
+    // A flex row that puts each part of the address in its own box.
+    expect(showsSecret(redaction, 'reader\n@example.test')).toBe(true);
+    expect(showsSecret(redaction, 'READER @ EXAMPLE . TEST')).toBe(true);
+  });
+
+  it('does not match a value whose text is under 4 characters once separators are removed', () => {
+    const short = createRedactionSet([{ placeholder: '${secret:x}', value: '1-2-3' }]);
+    expect(secretMatcher(short)('Step 123 of 4')).toBe(false);
+  });
+
+  it('compacts text by removing whitespace and separators, ignoring case', () => {
+    expect(compactText(' (020) 7946-0000 / A.B ')).toBe('02079460000ab');
+  });
+
   it('does not match ordinary text, or values too short to match in text', () => {
     expect(showsSecret(redaction, 'Your basket: 42 items')).toBe(false);
+    expect(showsSecret(redaction, 'Card ending 4242')).toBe(false);
     expect(showsSecret(redaction, 'reader at example dot test')).toBe(false);
     expect(showsSecret(redaction, '')).toBe(false);
   });
@@ -55,7 +79,7 @@ describe('showsSecret', () => {
 
   it('stays fast on long adversarial text', () => {
     // Whitespace runs, near-misses of the value and entity-like text, half a million characters.
-    const text = `${' \n\t'.repeat(60_000)}${'reader@example.tes '.repeat(10_000)}${'&#'.repeat(50_000)}`;
+    const text = `${' \n\t'.repeat(60_000)}${'reader@example.tes '.repeat(10_000)}${'&#'.repeat(50_000)}${'4242 '.repeat(3)}`;
     expect(showsSecret(redaction, text)).toBe(false);
   });
 });

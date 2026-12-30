@@ -287,17 +287,25 @@ Since #473 and Amendment 2, engine-keyboard, engine-visual, engine-at, engine-st
 
 Replace that guard with ADR 0036's masking, on the live page and on every replay of a `scan` step of a flow that types a value from a placeholder:
 
-- **What is masked** (Playwright's `mask`, solid black, drawn before any crop): every field that could hold typed text (each `<input>` except buttons, checkboxes, radios and hidden inputs; `<textarea>`; `<select>`; `contenteditable`; the `textbox` and `searchbox` roles), whether or not the flow typed into it; every element whose text shows a value of the run's redaction set, matched as redaction matches (ignoring case, encoded forms, a cut-off start, runs of whitespace as one), the smallest element that holds the whole value; and embedded documents (`iframe`, `frame`, `object`, `embed`) whole. The text is read from the page and matched in the runner, so values never go into the page.
-- **No mask, no screenshot.** If the mask can't be computed (an error, more than 3 seconds, or a page over 20,000 elements or 500,000 characters of text), the screenshot isn't taken. The page's text is read again right after each shot, and the image is dropped when an element then shows a value without the mark.
+- **What is masked** (Playwright's `mask`, solid black, drawn before any crop): every field that could hold typed text (each `<input>` except buttons, checkboxes, radios and hidden inputs; `<textarea>`; `<select>`; `contenteditable`; the `textbox` and `searchbox` roles), whether or not the flow typed into it; the text of every element that shows a value of the run's redaction set, matched as redaction matches (ignoring case, encoded forms, a cut-off start, runs of whitespace as one) and also with whitespace and ` - . ( ) /` removed on both sides, counting a button's `value` and an image's `alt` as text: the smallest element that holds the whole value, plus a box over each piece of its text that lies outside that element's own box; and embedded documents (`iframe`, `frame`, `object`, `embed`) and hosts of closed shadow roots (found over CDP) whole. The text is read from the page and matched in the runner, so values never go into the page.
+- **No mask, no screenshot.** If the mask can't be computed (an error, more than 3 seconds, a page over 20,000 elements or 500,000 characters of text, more than 10 million characters of matching, a box that doesn't land on its text, or a closed shadow root's host with no box of its own), the screenshot isn't taken. The page is read again right after each shot, and the image is dropped unless every piece of text that then shows a value lies inside a masked box and every closed shadow root's host is marked.
 - **Only masked images are stored.** The step's artifact sink stores only images taken with the mask (or a copy made only from one), and drops anything else. A capture an engine takes another way, such as a raw `page.screenshot` or a CDP capture, is dropped by construction, not by trusting each engine. Captures measured for their pixels (engine-keyboard's focus crops, engine-visual's covered area) stay unmasked for the measurement and are therefore not stored on these steps.
 - Every other guard in Amendment 2's list stays as it is.
 
 ### Consequences
 
 - Findings on flow steps get screenshots again, with typed fields and shown values painted over. A finding about a field has the field black in its crop.
-- A value drawn in an image, a canvas or a video, written by CSS `content`, or inside a closed shadow root isn't found; neither is a second copy of a value that starts in an element's own text and ends in a child that shows the value too, whose first characters can stay visible. As ADR 0036 says, redaction is a safety net, not a guarantee; the docs say to use test accounts with test data.
+- **What masking can't cover**, listed in the docs too:
+  - **Partial reveals.** A site that shows only part of a value ("card ending 1234", "•••• 1234", "r…@example.test") isn't matched; only the whole value, or its start cut off before an ellipsis, is.
+  - **Short values.** Values under 4 characters (a card security code, a PIN) shown in text aren't matched, as for redaction; only the fields they were typed into are masked.
+  - **Values that aren't page text.** A value drawn into an image, a canvas, a video or an SVG image, written by CSS `content`, rendered by a plug-in, or changed beyond case, encoding and separators (spelled out, reordered, translated) isn't found.
+  - **A second copy inside a match.** A copy of a value that starts in an element's own text and ends in a child that shows the value too can leave its first characters visible.
+  - **Fields and text inside closed shadow roots** are covered only by masking the whole host, so a finding there has no visible evidence of its own.
+
+  As ADR 0036 says, redaction is a safety net, not a guarantee; the docs say to use test accounts with test data.
+
 - `PageContext` gains an optional `screenshotMasking`, and `@clear-a11y/browser` exports `takeScreenshot`, `createScreenshotMasking`, `maskedArtifactSink` and `markMaskedCopy` (additive). The Finding schema and `ScanResult` don't change.
-- Each screenshot on such a step costs two extra reads of the page's text (a few milliseconds each on typical pages).
+- Each screenshot on such a step costs two extra reads of the page's text and two CDP reads of the DOM (a few milliseconds each on typical pages).
 
 ### Alternatives considered
 

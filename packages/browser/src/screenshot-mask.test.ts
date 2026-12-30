@@ -12,6 +12,7 @@ import {
   takeScreenshot,
   textMaskTargets,
   UNMASKED_INPUT_TYPES,
+  type ClosedShadowHostMarker,
   type TextTree,
 } from './screenshot-mask.js';
 import type { PageContext, ScreenshotMasking } from './types.js';
@@ -74,8 +75,9 @@ describe('isMaskedInputType', () => {
     for (const type of UNMASKED_INPUT_TYPES) expect(isMaskedInputType(type), type).toBe(false);
   });
 
-  it('masks an unusual spelling, the safe side', () => {
-    expect(isMaskedInputType('BUTTON')).toBe(true);
+  it('reads the type ignoring case, as HTML selectors match it, and masks any other spelling', () => {
+    expect(isMaskedInputType('BUTTON')).toBe(false);
+    expect(isMaskedInputType('Checkbox')).toBe(false);
     expect(isMaskedInputType(' checkbox')).toBe(true);
   });
 });
@@ -157,6 +159,26 @@ describe('textMaskTargets', () => {
     expect(textMaskTargets(t, has)).toEqual([depth - 1]);
   });
 
+  it('stops with a mask error once its work budget is spent', () => {
+    // A deep chain whose every level holds the whole text: depth × text characters to check.
+    const t: TextTree = {
+      parents: [],
+      starts: [],
+      ends: [],
+      texts: [`${'x'.repeat(10_000)} ${SECRET}`],
+      owners: [],
+      truncated: false,
+    };
+    for (let i = 0; i < 1_000; i++) {
+      t.parents.push(i - 1);
+      t.starts.push(0);
+      t.ends.push(1);
+    }
+    t.owners.push(999);
+    expect(() => textMaskTargets(t, has, 1_000_000)).toThrow(ScreenshotMaskError);
+    expect(textMaskTargets(t, has, 100_000_000)).toEqual([999]);
+  });
+
   it('ignores parent indexes that point forward or out of range', () => {
     const t: TextTree = {
       parents: [5, 0],
@@ -171,12 +193,16 @@ describe('textMaskTargets', () => {
 });
 
 /**
- * A fake page whose `evaluateHandle` runs the real in-page callbacks on fake elements. With several
- * trees, each read of the page gets the next one (the last one repeats): the page changing.
+ * A fake page. Its `evaluateHandle` returns the trees given (each read of the page gets the next
+ * one, the last one repeats: the page changing). The in-page masking step (`maskInPage`, which
+ * measures text boxes in a real browser and is covered by the runner's integration tests) is
+ * simulated: `cover` marks the targets, `check` passes when every target is marked, `uncover`
+ * takes the marks off.
  */
 function fakePage(
   texts: TextTree | TextTree[],
   screenshot: (options?: unknown) => Promise<Buffer> = vi.fn(async () => Buffer.from([1, 2, 3])),
+  cover: { ok: boolean; reason?: string } = { ok: true },
 ) {
   const trees = Array.isArray(texts) ? texts : [texts];
   const attrs = new Map<number, Map<string, string>>();
@@ -191,10 +217,26 @@ function fakePage(
     removeAttribute: (k: string) => attrs.get(i)?.delete(k),
   }));
   const dispose = vi.fn(async () => undefined);
+  const modes: string[] = [];
   let reads = 0;
+  type MaskArgs = { mode: string; targets: number[]; attr: string; nonce: string };
   const handleFor = (t: TextTree) => ({
-    evaluate: async (fn: (h: unknown, a?: unknown) => unknown, arg?: unknown) =>
-      fn({ els, tree: t }, arg),
+    evaluate: async (fn: (h: unknown, a?: unknown) => unknown, arg?: unknown) => {
+      const a = arg as MaskArgs | undefined;
+      if (a && typeof a === 'object' && 'mode' in a) {
+        modes.push(a.mode);
+        if (a.mode === 'cover') {
+          for (const i of a.targets) els[i]?.setAttribute(a.attr, a.nonce);
+          return cover;
+        }
+        if (a.mode === 'check') {
+          return { ok: a.targets.every((i) => els[i]?.getAttribute(a.attr) === a.nonce) };
+        }
+        for (const i of a.targets) els[i]?.removeAttribute(a.attr);
+        return { ok: true };
+      }
+      return fn({ els, tree: t }, arg);
+    },
     dispose,
   });
   const locator = vi.fn((selector: string) => ({ selector }));
@@ -211,51 +253,81 @@ function fakePage(
     page: page as unknown as Page,
     raw: page,
     attrs,
+    modes,
     handle: { dispose },
     locator,
     screenshot,
   };
 }
 
+/** No closed shadow roots on the fake pages (the CDP lookup needs a real browser). */
+const noClosedHosts: ClosedShadowHostMarker = async () => ({
+  verify: async () => true,
+  cleanup: async () => undefined,
+});
+const masker = (extra: Partial<Parameters<typeof createScreenshotMasking>[0]> = {}) =>
+  createScreenshotMasking({ matchesText: has, closedShadowHosts: noClosedHosts, ...extra });
+const unmarked = (fake: ReturnType<typeof fakePage>) =>
+  [...fake.attrs.values()].every((m) => m.size === 0);
+
 describe('createScreenshotMasking', () => {
-  it('masks the fields and marks the elements that show a value, then takes the marks off', async () => {
+  it('masks the fields, marks and covers the elements that show a value, then takes it all off', async () => {
     const t = tree([[['Hello'], [`Signed in as ${SECRET}`]]]);
     const fake = fakePage(t);
-    const masking = createScreenshotMasking({ matchesText: has });
-    const mask = await masking.prepare(fake.page);
+    const mask = await masker().prepare(fake.page);
     expect(fake.locator).toHaveBeenCalledWith(maskFieldSelector());
     const marked = fake.attrs.get(3)?.get(SCREENSHOT_MASK_ATTRIBUTE);
     expect(marked).toMatch(/^[0-9a-f]{16}$/);
     expect(fake.locator).toHaveBeenCalledWith(`[${SCREENSHOT_MASK_ATTRIBUTE}="${marked}"]`);
     expect(mask.locators).toHaveLength(2);
+    expect(fake.modes).toEqual(['cover']);
     // The values never enter the page: only element indexes and a random mark go in.
     expect(JSON.stringify(fake.raw.evaluateHandle.mock.calls)).not.toContain(SECRET);
     await mask.cleanup();
-    expect(fake.attrs.get(3)?.has(SCREENSHOT_MASK_ATTRIBUTE)).toBe(false);
+    expect(fake.modes).toEqual(['cover', 'uncover']);
+    expect(unmarked(fake)).toBe(true);
     expect(fake.handle.dispose).toHaveBeenCalled();
   });
 
-  it('masks only the fields, and changes nothing on the page, when no text shows a value', async () => {
+  it('changes nothing on the page when no text shows a value', async () => {
     const fake = fakePage(tree([[['Hello']]]));
-    const mask = await createScreenshotMasking({ matchesText: has }).prepare(fake.page);
-    expect(mask.locators).toHaveLength(1);
+    const mask = await masker().prepare(fake.page);
     expect(fake.attrs.size).toBe(0);
+    expect(fake.modes).toEqual([]);
+    await mask.cleanup();
+    expect(fake.handle.dispose).toHaveBeenCalled();
+  });
+
+  it('refuses, leaving nothing behind, when text showing a value can not be covered', async () => {
+    const fake = fakePage(tree([[[SECRET]]]), undefined, { ok: false, reason: 'transformed' });
+    await expect(masker().prepare(fake.page)).rejects.toThrow(/can't be masked: transformed/);
+    expect(unmarked(fake)).toBe(true);
     expect(fake.handle.dispose).toHaveBeenCalled();
   });
 
   it('refuses a page with more text than it can check', async () => {
     const t = { ...tree([[['Hello']]]), truncated: true };
     const fake = fakePage(t);
-    await expect(createScreenshotMasking({ matchesText: has }).prepare(fake.page)).rejects.toThrow(
-      ScreenshotMaskError,
-    );
+    await expect(masker().prepare(fake.page)).rejects.toThrow(ScreenshotMaskError);
     expect(fake.handle.dispose).toHaveBeenCalled();
+  });
+
+  it('refuses when the closed shadow roots can not be marked, and takes the text marks off', async () => {
+    const fake = fakePage(tree([[[SECRET]]]));
+    const failing: ClosedShadowHostMarker = async () => {
+      throw new ScreenshotMaskError('a closed shadow root has no box of its own to mask');
+    };
+    await expect(masker({ closedShadowHosts: failing }).prepare(fake.page)).rejects.toThrow(
+      /closed shadow root/,
+    );
+    expect(unmarked(fake)).toBe(true);
   });
 
   it('gives up when finding what to mask takes too long', async () => {
     const page = { evaluateHandle: () => new Promise(() => undefined), locator: () => ({}) };
-    const masking = createScreenshotMasking({ matchesText: has, timeoutMs: 20 });
-    await expect(masking.prepare(page as unknown as Page)).rejects.toThrow(/took over 20 ms/);
+    await expect(masker({ timeoutMs: 20 }).prepare(page as unknown as Page)).rejects.toThrow(
+      /took over 20 ms/,
+    );
   });
 
   it('wraps any other failure as a mask error', async () => {
@@ -265,9 +337,7 @@ describe('createScreenshotMasking', () => {
       },
       locator: () => ({}),
     };
-    await expect(
-      createScreenshotMasking({ matchesText: has }).prepare(page as unknown as Page),
-    ).rejects.toThrow(ScreenshotMaskError);
+    await expect(masker().prepare(page as unknown as Page)).rejects.toThrow(ScreenshotMaskError);
   });
 });
 
@@ -280,9 +350,9 @@ describe('takeScreenshot', () => {
     expect(fake.raw.evaluateHandle).not.toHaveBeenCalled();
   });
 
-  it('adds the mask and its colour on a flow step, and remembers the image as masked', async () => {
+  it('adds the mask and its colour on a flow step, checks it after, and remembers the image', async () => {
     const fake = fakePage(tree([[[SECRET]]]));
-    const masking = createScreenshotMasking({ matchesText: has });
+    const masking = masker();
     const png = await takeScreenshot(
       { page: fake.page, screenshotMasking: masking },
       { clip: { x: 0, y: 0, width: 10, height: 10 } },
@@ -294,17 +364,17 @@ describe('takeScreenshot', () => {
         mask: [expect.objectContaining({ selector: maskFieldSelector() }), expect.anything()],
       }),
     );
+    expect(fake.modes).toEqual(['cover', 'check', 'uncover']);
     expect(masking.isMasked(png)).toBe(true);
     expect(masking.stats.masked).toBe(1);
-    // The marks are off again after the screenshot.
-    expect([...fake.attrs.values()].every((m) => m.size === 0)).toBe(true);
+    expect(unmarked(fake)).toBe(true);
   });
 
   it('drops the screenshot when the page starts showing a value while it is taken', async () => {
     const before = tree([[['Hello'], ['Not signed in']]]);
     const after = tree([[['Hello'], [`Signed in as ${SECRET}`]]]);
     const fake = fakePage([before, after]);
-    const masking = createScreenshotMasking({ matchesText: has });
+    const masking = masker();
     await expect(takeScreenshot({ page: fake.page, screenshotMasking: masking })).rejects.toThrow(
       ScreenshotMaskError,
     );
@@ -312,10 +382,23 @@ describe('takeScreenshot', () => {
     expect(masking.stats).toMatchObject({ masked: 0, failed: 1 });
   });
 
-  it('keeps the screenshot when the marked element still shows the value afterwards', async () => {
+  it('drops the screenshot when a closed shadow root is no longer marked after it', async () => {
+    const fake = fakePage(tree([[['Hello']]]));
+    const masking = masker({
+      closedShadowHosts: async () => ({
+        verify: async () => false,
+        cleanup: async () => undefined,
+      }),
+    });
+    await expect(takeScreenshot({ page: fake.page, screenshotMasking: masking })).rejects.toThrow(
+      ScreenshotMaskError,
+    );
+  });
+
+  it('keeps the screenshot when the covered element still shows the value afterwards', async () => {
     const shown = tree([[['Hello'], [`Signed in as ${SECRET}`]]]);
     const fake = fakePage([shown, shown]);
-    const masking = createScreenshotMasking({ matchesText: has });
+    const masking = masker();
     const png = await takeScreenshot({ page: fake.page, screenshotMasking: masking });
     expect(masking.isMasked(png)).toBe(true);
     // Two reads of the page: before the shot and after it.
@@ -325,7 +408,7 @@ describe('takeScreenshot', () => {
   it('takes nothing when the mask fails', async () => {
     const screenshot = vi.fn(async () => Buffer.from([1]));
     const masking: ScreenshotMasking = {
-      ...createScreenshotMasking({ matchesText: has }),
+      ...masker(),
       prepare: async () => {
         throw new ScreenshotMaskError('no');
       },
@@ -343,11 +426,10 @@ describe('takeScreenshot', () => {
         throw new Error('boom');
       }),
     );
-    const masking = createScreenshotMasking({ matchesText: has });
-    await expect(takeScreenshot({ page: fake.page, screenshotMasking: masking })).rejects.toThrow(
+    await expect(takeScreenshot({ page: fake.page, screenshotMasking: masker() })).rejects.toThrow(
       'boom',
     );
-    expect([...fake.attrs.values()].every((m) => m.size === 0)).toBe(true);
+    expect(unmarked(fake)).toBe(true);
     expect(fake.handle.dispose).toHaveBeenCalled();
   });
 });

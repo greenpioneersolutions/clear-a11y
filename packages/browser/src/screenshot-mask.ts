@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type { JSHandle, Locator, Page, PageScreenshotOptions } from 'playwright';
+import type { CDPSession, JSHandle, Locator, Page, PageScreenshotOptions } from 'playwright';
 import type {
   ArtifactSink,
   Logger,
@@ -11,10 +11,11 @@ import type {
 /**
  * Screenshot masking on recorded-flow steps (ADR 0036, section 4). When a flow typed a value from
  * a placeholder, every screenshot taken on its pages covers, in a solid colour, every form field
- * that could hold typed text and every element whose text shows one of the values, before the image
- * is cropped or saved. A screenshot whose mask can't be computed is never taken, and the artifact
- * sink of those pages stores only images taken with the mask (`maskedArtifactSink`), so an engine
- * that captures pixels another way (a raw `page.screenshot`, a CDP capture) has them dropped.
+ * that could hold typed text, every host of a closed shadow root, and the text of every element
+ * that shows one of the values, before the image is cropped or saved. A screenshot whose mask
+ * can't be computed is never taken, and the artifact sink of those pages stores only images taken
+ * with the mask (`maskedArtifactSink`), so an engine that captures pixels another way (a raw
+ * `page.screenshot`, a CDP capture) has them dropped.
  */
 
 /** The mask colour: solid black, the usual colour of a redaction. */
@@ -29,14 +30,25 @@ export const SCREENSHOT_MASK_TIMEOUT_MS = 3_000;
  */
 export const SCREENSHOT_MASK_LIMITS = { maxElements: 20_000, maxChars: 500_000 } as const;
 
-/** The attribute that marks, for one screenshot, the elements whose text shows a value. */
+/**
+ * Most characters of text `textMaskTargets` hands to the matcher for one read of the page. The
+ * matcher runs synchronously and a timeout can't interrupt it, so the walk stops itself here and
+ * the screenshot isn't taken.
+ */
+export const SCREENSHOT_MASK_WORK_BUDGET = 10_000_000;
+
+/** Most boxes drawn over text that lies outside its element's own box, per screenshot. */
+export const SCREENSHOT_MASK_MAX_BOXES = 500;
+
+/** The attribute that marks, for one screenshot, what is masked besides the fields. */
 export const SCREENSHOT_MASK_ATTRIBUTE = 'data-clear-a11y-mask';
 
 /**
- * Input types that never show text a person typed: buttons show their own label, checkboxes and
- * radios only their state, hidden inputs nothing. Every other input type is masked, including
- * types the browser doesn't know (they behave as text fields). Matched exactly as written in the
- * attribute, so an unusual spelling (`type="BUTTON"`) is masked too: masking more is the safe side.
+ * Input types that never show text a person typed: buttons show their own label (their `value`,
+ * which is matched against the values like text), checkboxes and radios only their state, hidden
+ * inputs nothing. Every other input type is masked, including types the browser doesn't know
+ * (they behave as text fields). In HTML documents `[type=…]` selectors match ignoring ASCII case,
+ * so `type="BUTTON"` is a button here too; any other spelling (`type=" checkbox"`) is masked.
  */
 export const UNMASKED_INPUT_TYPES = [
   'button',
@@ -50,14 +62,14 @@ export const UNMASKED_INPUT_TYPES = [
 
 /** True when an `<input>` with this `type` attribute (null when absent) is masked. Pure. */
 export function isMaskedInputType(type: string | null | undefined): boolean {
-  return !(UNMASKED_INPUT_TYPES as readonly string[]).includes(type ?? '');
+  return !(UNMASKED_INPUT_TYPES as readonly string[]).includes((type ?? '').toLowerCase());
 }
 
 /**
  * The CSS selector of everything masked as a field on a flow page: inputs that can hold typed
  * text, text areas, selects, editable regions, custom text boxes, and embedded documents (frames,
  * objects), which are masked whole because their text isn't read. Playwright's CSS engine pierces
- * open shadow roots. Pure.
+ * open shadow roots; hosts of closed shadow roots are found over CDP and masked whole. Pure.
  */
 export function maskFieldSelector(): string {
   const input = `input${UNMASKED_INPUT_TYPES.map((t) => `:not([type="${t}"])`).join('')}`;
@@ -78,7 +90,8 @@ export function maskFieldSelector(): string {
 /**
  * The page's text as read for masking: elements in document order (open shadow roots before the
  * host's own children) and their text nodes. An element's text is `texts` from `starts[i]` to
- * `ends[i]`, joined. `truncated` is set when the page has more than the limits allow.
+ * `ends[i]`, joined. A button input's `value` and an image's `alt` (shown when it doesn't load)
+ * count as text of that element. `truncated` is set when the page has more than the limits allow.
  */
 export interface TextTree {
   /** For each element: its parent's index, or -1 at the top. */
@@ -94,16 +107,29 @@ export interface TextTree {
 
 /**
  * The elements to mask for showing a value: each element whose text matches and none of whose
- * child elements' text does (the smallest box that holds the whole value, also when the value is
- * split across child elements), and the element holding each text node that matches on its own
+ * child elements' text does (the smallest element that holds the whole value, also when the value
+ * is split across child elements), and the element holding each text node that matches on its own
  * (`matches` may accept a text cut short with an ellipsis that its parent's longer text doesn't).
- * Element indexes in document order. Pure.
+ * Element indexes in document order. Throws `ScreenshotMaskError` once more than `budget`
+ * characters went to `matches`. Pure.
  *
  * An element whose child already shows the value is not masked itself, so a second copy of the
  * value that starts in the element's own text and ends inside that child shows its first
  * characters. Redaction is a safety net, not a guarantee (ADR 0036, section 4).
  */
-export function textMaskTargets(tree: TextTree, matches: (text: string) => boolean): number[] {
+export function textMaskTargets(
+  tree: TextTree,
+  matches: (text: string) => boolean,
+  budget = SCREENSHOT_MASK_WORK_BUDGET,
+): number[] {
+  let spent = 0;
+  const test = (text: string) => {
+    spent += text.length;
+    if (spent > budget) {
+      throw new ScreenshotMaskError(`the page's text took over ${budget} characters to check`);
+    }
+    return matches(text);
+  };
   const n = tree.parents.length;
   const children: number[][] = Array.from({ length: n }, () => []);
   const roots: number[] = [];
@@ -115,16 +141,16 @@ export function textMaskTargets(tree: TextTree, matches: (text: string) => boole
   const textOf = (i: number) => tree.texts.slice(tree.starts[i] ?? 0, tree.ends[i] ?? 0).join('');
   const out = new Set<number>();
   // An element's text holds each child's, so only children of a matching element can match.
-  const stack = roots.filter((r) => matches(textOf(r)));
+  const stack = roots.filter((r) => test(textOf(r)));
   while (stack.length) {
     const i = stack.pop() ?? 0;
-    const hits = (children[i] ?? []).filter((c) => matches(textOf(c)));
+    const hits = (children[i] ?? []).filter((c) => test(textOf(c)));
     if (hits.length === 0) out.add(i);
     else stack.push(...hits);
   }
   for (let t = 0; t < tree.texts.length; t++) {
     const owner = tree.owners[t] ?? -1;
-    if (owner >= 0 && owner < n && matches(tree.texts[t] ?? '')) out.add(owner);
+    if (owner >= 0 && owner < n && test(tree.texts[t] ?? '')) out.add(owner);
   }
   return [...out].sort((a, b) => a - b);
 }
@@ -132,6 +158,8 @@ export function textMaskTargets(tree: TextTree, matches: (text: string) => boole
 interface CollectedTree {
   els: Element[];
   tree: TextTree;
+  /** The boxes `maskInPage` drew, while they are on the page. */
+  container?: HTMLElement;
 }
 
 /**
@@ -161,6 +189,13 @@ function collectTextTree(limits: { maxElements: number; maxChars: number }): Col
     truncated: false,
   };
   let chars = 0;
+  const addText = (data: string, owner: number): boolean => {
+    chars += data.length;
+    if (chars > limits.maxChars) return false;
+    tree.texts.push(data);
+    tree.owners.push(owner);
+    return true;
+  };
   type Item = { node: Node; parent: number } | { exit: number };
   const stack: Item[] = [{ node: document.documentElement, parent: -1 }];
   while (stack.length) {
@@ -171,19 +206,16 @@ function collectTextTree(limits: { maxElements: number; maxChars: number }): Col
     }
     const { node, parent } = item;
     if (node.nodeType === Node.TEXT_NODE) {
-      const data = (node as Text).data;
-      chars += data.length;
-      if (chars > limits.maxChars) {
+      if (!addText((node as Text).data, parent)) {
         tree.truncated = true;
         break;
       }
-      tree.texts.push(data);
-      tree.owners.push(parent);
       continue;
     }
     if (node.nodeType !== Node.ELEMENT_NODE) continue;
     const el = node as Element;
-    if (skip.has(el.tagName.toUpperCase())) continue;
+    const tag = el.tagName.toUpperCase();
+    if (skip.has(tag)) continue;
     if (els.length >= limits.maxElements) {
       tree.truncated = true;
       break;
@@ -193,6 +225,19 @@ function collectTextTree(limits: { maxElements: number; maxChars: number }): Col
     tree.parents.push(parent);
     tree.starts.push(tree.texts.length);
     tree.ends.push(tree.texts.length);
+    // Text drawn from attributes: a button input's label and an image's alt text (shown when the
+    // image doesn't load).
+    const type = (el.getAttribute('type') ?? '').toLowerCase();
+    let own = '';
+    if (tag === 'INPUT' && (type === 'button' || type === 'submit' || type === 'reset')) {
+      own = (el as HTMLInputElement).value;
+    } else if (tag === 'IMG' || (tag === 'INPUT' && type === 'image')) {
+      own = el.getAttribute('alt') ?? '';
+    }
+    if (own && !addText(own, index)) {
+      tree.truncated = true;
+      break;
+    }
     stack.push({ exit: index });
     const kids: Node[] = [];
     if (el.shadowRoot) kids.push(...Array.from(el.shadowRoot.childNodes));
@@ -203,6 +248,177 @@ function collectTextTree(limits: { maxElements: number; maxChars: number }): Col
     }
   }
   return { els, tree };
+}
+
+interface MaskInPageArgs {
+  mode: 'cover' | 'check' | 'uncover';
+  /** Element indexes (in the handle's `els`) whose text shows a value. */
+  targets: number[];
+  attr: string;
+  nonce: string;
+  color: string;
+  maxBoxes: number;
+}
+
+/**
+ * Runs in the page, on a handle from `collectTextTree`.
+ *
+ * - `cover`: marks each target (Playwright paints its box) and, for each piece of its text the box
+ *   doesn't hold (a `display: contents` element has no box, `nowrap` text can run past it, a child
+ *   can be positioned outside it), draws a box of the mask colour over that piece, in one absolutely
+ *   positioned container. Each box is measured after it is drawn; a box that didn't land where the
+ *   text is (a transformed page) refuses the shot.
+ * - `check`: true when every piece of every target's text lies inside a marked box, measured now.
+ * - `uncover`: takes the boxes and marks off.
+ *
+ * The text's pieces are the client rects of a range over the element's contents and over every
+ * open shadow root inside it, cut to the document's scroll area (nothing outside it is captured).
+ */
+function maskInPage(h: CollectedTree, a: MaskInPageArgs): { ok: boolean; reason?: string } {
+  const tol = 1;
+  const scrollW = document.documentElement.scrollWidth;
+  const scrollH = document.documentElement.scrollHeight;
+  type Box = { left: number; top: number; right: number; bottom: number };
+  /** `r` (viewport coordinates) cut to the document's scroll area, or null when nothing is left. */
+  const clipToDocument = (r: Box): Box | null => {
+    const left = Math.max(r.left, -window.scrollX);
+    const top = Math.max(r.top, -window.scrollY);
+    const right = Math.min(r.right, scrollW - window.scrollX);
+    const bottom = Math.min(r.bottom, scrollH - window.scrollY);
+    return right - left > 0 && bottom - top > 0 ? { left, top, right, bottom } : null;
+  };
+  const inside = (r: Box, b: Box) =>
+    r.left >= b.left - tol &&
+    r.top >= b.top - tol &&
+    r.right <= b.right + tol &&
+    r.bottom <= b.bottom + tol;
+  const hasArea = (b: DOMRect) => b.width > 0 && b.height > 0;
+  /** The pieces of `el`'s text on screen, or null when its subtree is too large to read. */
+  const textRects = (el: Element): Box[] | null => {
+    const out: Box[] = [];
+    const add = (node: Node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const q of Array.from(range.getClientRects())) {
+        if (q.width <= 0 || q.height <= 0) continue;
+        const c = clipToDocument(q);
+        if (c) out.push(c);
+      }
+    };
+    add(el);
+    const walk: Element[] = [el];
+    let seen = 0;
+    while (walk.length) {
+      if (++seen > 5_000) return null;
+      const e = walk.pop() as Element;
+      if (e.shadowRoot) {
+        add(e.shadowRoot);
+        walk.push(...Array.from(e.shadowRoot.children));
+      }
+      walk.push(...Array.from(e.children));
+    }
+    return out;
+  };
+  const setImportant = (el: HTMLElement, styles: Record<string, string>) => {
+    for (const [k, v] of Object.entries(styles)) el.style.setProperty(k, v, 'important');
+  };
+
+  if (a.mode === 'uncover') {
+    h.container?.remove();
+    delete h.container;
+    for (const i of a.targets) {
+      const el = h.els[i];
+      if (el?.getAttribute(a.attr) === a.nonce) el.removeAttribute(a.attr);
+    }
+    return { ok: true };
+  }
+
+  if (a.mode === 'check') {
+    const boxes: Box[] = [];
+    for (const el of h.els) {
+      if (el.getAttribute(a.attr) !== a.nonce) continue;
+      const b = el.getBoundingClientRect();
+      if (hasArea(b)) boxes.push(b);
+    }
+    for (const i of a.targets) {
+      const el = h.els[i];
+      if (!el) return { ok: false, reason: 'an element changed' };
+      const rects = textRects(el);
+      if (!rects) return { ok: false, reason: 'too many elements to check' };
+      // Text drawn from an attribute (a button's label, an image's alt) is inside the element's box.
+      if (rects.length === 0 && hasArea(el.getBoundingClientRect())) {
+        if (el.getAttribute(a.attr) !== a.nonce) return { ok: false, reason: 'not marked' };
+      }
+      for (const r of rects) {
+        if (!boxes.some((b) => inside(r, b))) return { ok: false, reason: 'text outside the mask' };
+      }
+    }
+    return { ok: true };
+  }
+
+  // cover
+  const pending: { r: Box; m: HTMLElement }[] = [];
+  for (const i of a.targets) {
+    const el = h.els[i];
+    if (!el) return { ok: false, reason: 'an element is gone' };
+    el.setAttribute(a.attr, a.nonce);
+    const own = el.getBoundingClientRect();
+    const rects = textRects(el);
+    if (!rects) return { ok: false, reason: 'too many elements to cover' };
+    for (const r of rects) {
+      if (hasArea(own) && inside(r, own)) continue;
+      if (pending.length >= a.maxBoxes) return { ok: false, reason: 'too many boxes to draw' };
+      const m = document.createElement('div');
+      m.setAttribute(a.attr, a.nonce);
+      pending.push({ r, m });
+    }
+  }
+  if (pending.length === 0) return { ok: true };
+  const container = document.createElement('div');
+  setImportant(container, {
+    position: 'absolute',
+    display: 'block',
+    left: '0px',
+    top: '0px',
+    width: '0px',
+    height: '0px',
+    margin: '0px',
+    padding: '0px',
+    border: '0px',
+    overflow: 'visible',
+    transform: 'none',
+    'pointer-events': 'none',
+    'z-index': '2147483647',
+  });
+  document.documentElement.appendChild(container);
+  h.container = container;
+  const origin = container.getBoundingClientRect();
+  for (const { r, m } of pending) {
+    setImportant(m, {
+      position: 'absolute',
+      display: 'block',
+      'box-sizing': 'border-box',
+      margin: '0px',
+      padding: '0px',
+      border: '0px',
+      transform: 'none',
+      left: `${r.left - origin.left}px`,
+      top: `${r.top - origin.top}px`,
+      width: `${r.right - r.left}px`,
+      height: `${r.bottom - r.top}px`,
+      background: a.color,
+      opacity: '1',
+      visibility: 'visible',
+      'pointer-events': 'none',
+    });
+    container.appendChild(m);
+  }
+  for (const { r, m } of pending) {
+    if (!inside(r, m.getBoundingClientRect())) {
+      return { ok: false, reason: 'a box did not land on the text' };
+    }
+  }
+  return { ok: true };
 }
 
 /** Thrown when a mask can't be computed: the screenshot is not taken. */
@@ -233,68 +449,179 @@ async function readTextTree(
   }
 }
 
+/** The marks on hosts of closed shadow roots for one screenshot (`ScreenshotMaskingOptions`). */
+export interface ClosedShadowHostMarks {
+  /** True when every host of a closed shadow root on the page now carries the mark. */
+  verify(): Promise<boolean>;
+  cleanup(): Promise<void>;
+}
+
+/** Finds and marks every host of a closed shadow root on `page` with `attr="nonce"`. */
+export type ClosedShadowHostMarker = (
+  page: Page,
+  attr: string,
+  nonce: string,
+) => Promise<ClosedShadowHostMarks>;
+
+interface CdpNode {
+  backendNodeId: number;
+  attributes?: string[];
+  children?: CdpNode[];
+  shadowRoots?: CdpNode[];
+  shadowRootType?: string;
+}
+
 /**
- * Finds what to mask on `page` now: the field selector, plus the elements whose text matches,
- * marked with a one-off attribute value that `cleanup` removes. Throws when the page's text is
- * larger than `limits`. The text is matched here, in Node, so the values never enter the page.
- * `verify` reads the page again after the screenshot: every element that then shows a value must
- * carry the mark, or the screenshot is dropped (text that changed while it was taken).
+ * The default `ClosedShadowHostMarker`: the page's own script can't see into a closed shadow root,
+ * and neither can Playwright's selectors, so its fields, frames and text can't be masked one by
+ * one. Over CDP (`DOM.getDocument` with `pierce`) each host of a closed root is found and marked,
+ * so the host is masked whole, as frames are. A host shown with `display: contents` has no box of
+ * its own to mask: the screenshot is refused. Frames' documents are skipped (masked whole).
+ */
+export const markClosedShadowHosts: ClosedShadowHostMarker = async (page, attr, nonce) => {
+  const cdp: CDPSession = await page.context().newCDPSession(page);
+  const group = `clear-a11y-mask-${nonce}`;
+  const objectIds: string[] = [];
+  const find = async (): Promise<CdpNode[]> => {
+    const { root } = (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })) as {
+      root: CdpNode;
+    };
+    const hosts: CdpNode[] = [];
+    const stack: CdpNode[] = [root];
+    while (stack.length) {
+      const node = stack.pop() as CdpNode;
+      if (node.shadowRoots?.some((r) => r.shadowRootType === 'closed')) hosts.push(node);
+      stack.push(...(node.children ?? []), ...(node.shadowRoots ?? []));
+    }
+    return hosts;
+  };
+  const cleanup = async () => {
+    try {
+      for (const objectId of objectIds) {
+        await cdp
+          .send('Runtime.callFunctionOn', {
+            objectId,
+            functionDeclaration:
+              'function (a, n) { if (this.getAttribute(a) === n) this.removeAttribute(a); }',
+            arguments: [{ value: attr }, { value: nonce }],
+          })
+          .catch(() => undefined);
+      }
+      await cdp.send('Runtime.releaseObjectGroup', { objectGroup: group }).catch(() => undefined);
+    } finally {
+      await cdp.detach().catch(() => undefined);
+    }
+  };
+  try {
+    for (const host of await find()) {
+      const { object } = await cdp.send('DOM.resolveNode', {
+        backendNodeId: host.backendNodeId,
+        objectGroup: group,
+      });
+      if (!object.objectId) throw new ScreenshotMaskError('a closed shadow root could not be read');
+      objectIds.push(object.objectId);
+      const { result } = await cdp.send('Runtime.callFunctionOn', {
+        objectId: object.objectId,
+        functionDeclaration:
+          'function (a, n) { if (getComputedStyle(this).display === "contents") return false; this.setAttribute(a, n); return true; }',
+        arguments: [{ value: attr }, { value: nonce }],
+        returnByValue: true,
+      });
+      if (result.value !== true) {
+        throw new ScreenshotMaskError('a closed shadow root has no box of its own to mask');
+      }
+    }
+  } catch (err) {
+    await cleanup();
+    throw err;
+  }
+  return {
+    verify: async () => {
+      for (const host of await find()) {
+        const a = host.attributes ?? [];
+        let marked = false;
+        for (let i = 0; i + 1 < a.length; i += 2)
+          if (a[i] === attr && a[i + 1] === nonce) marked = true;
+        if (!marked) return false;
+      }
+      return true;
+    },
+    cleanup,
+  };
+};
+
+/**
+ * Finds what to mask on `page` now and marks it for one screenshot: the field selector; the hosts of
+ * closed shadow roots (`closedHosts`); the elements whose text matches, with boxes of the mask
+ * colour over any part of their text their own box doesn't hold (`maskInPage`). Throws, leaving
+ * nothing on the page, when any of it can't be done. The text is matched here, in Node, so the
+ * values never enter the page. `verify` reads the page again after the screenshot: every piece of
+ * text that then shows a value must lie inside a marked box, and every closed host must be marked,
+ * or the screenshot is dropped.
  */
 async function prepareMask(
   page: Page,
   matchesText: (text: string) => boolean,
   limits: { maxElements: number; maxChars: number },
+  color: string,
+  closedHosts: ClosedShadowHostMarker,
 ): Promise<PreparedMask> {
-  const locators: Locator[] = [page.locator(maskFieldSelector())];
+  const nonce = randomBytes(8).toString('hex');
+  const attr = SCREENSHOT_MASK_ATTRIBUTE;
+  const base = { attr, nonce, color, maxBoxes: SCREENSHOT_MASK_MAX_BOXES };
+  const locators: Locator[] = [
+    page.locator(maskFieldSelector()),
+    page.locator(`[${attr}="${nonce}"]`),
+  ];
   const { handle, tree } = await readTextTree(page, limits);
-  const targets = textMaskTargets(tree, matchesText);
-  const args = {
-    targets,
-    attr: SCREENSHOT_MASK_ATTRIBUTE,
-    nonce: randomBytes(8).toString('hex'),
+  let targets: number[] = [];
+  let hosts: ClosedShadowHostMarks | undefined;
+  const cleanup = async () => {
+    try {
+      await handle
+        .evaluate(maskInPage, { ...base, mode: 'uncover' as const, targets })
+        .catch(() => undefined);
+      await hosts?.cleanup().catch(() => undefined);
+    } finally {
+      await handle.dispose().catch(() => undefined);
+    }
   };
+  try {
+    targets = textMaskTargets(tree, matchesText);
+    if (targets.length) {
+      const covered = await handle.evaluate(maskInPage, {
+        ...base,
+        mode: 'cover' as const,
+        targets,
+      });
+      if (!covered.ok) {
+        throw new ScreenshotMaskError(
+          `the text showing a value can't be masked: ${covered.reason}`,
+        );
+      }
+    }
+    hosts = await closedHosts(page, attr, nonce);
+  } catch (err) {
+    await cleanup();
+    throw err;
+  }
   const verify = async (): Promise<boolean> => {
+    if (hosts && !(await hosts.verify())) return false;
     const again = await readTextTree(page, limits);
     try {
       const now = textMaskTargets(again.tree, matchesText);
       if (now.length === 0) return true;
-      return await again.handle.evaluate(
-        (h, a) => a.now.every((i) => h.els[i]?.getAttribute(a.attr) === a.nonce),
-        { now, attr: args.attr, nonce: args.nonce },
-      );
+      const checked = await again.handle.evaluate(maskInPage, {
+        ...base,
+        mode: 'check' as const,
+        targets: now,
+      });
+      return checked.ok;
     } finally {
       await again.handle.dispose().catch(() => undefined);
     }
   };
-  if (targets.length === 0) {
-    await handle.dispose().catch(() => undefined);
-    return { locators, verify, cleanup: async () => undefined };
-  }
-  try {
-    await handle.evaluate((h, a) => {
-      for (const i of a.targets) h.els[i]?.setAttribute(a.attr, a.nonce);
-    }, args);
-  } catch (err) {
-    await handle.dispose().catch(() => undefined);
-    throw err;
-  }
-  locators.push(page.locator(`[${SCREENSHOT_MASK_ATTRIBUTE}="${args.nonce}"]`));
-  return {
-    locators,
-    verify,
-    cleanup: async () => {
-      try {
-        await handle.evaluate((h, a) => {
-          for (const i of a.targets) {
-            const el = h.els[i];
-            if (el?.getAttribute(a.attr) === a.nonce) el.removeAttribute(a.attr);
-          }
-        }, args);
-      } finally {
-        await handle.dispose().catch(() => undefined);
-      }
-    },
-  };
+  return { locators, verify, cleanup };
 }
 
 /** `work`, or a `ScreenshotMaskError` once `ms` pass; `late` gets a result that comes after. */
@@ -324,6 +651,8 @@ export interface ScreenshotMaskingOptions {
   color?: string;
   timeoutMs?: number;
   limits?: { maxElements: number; maxChars: number };
+  /** Marks hosts of closed shadow roots. Default `markClosedShadowHosts` (CDP, Chromium only). */
+  closedShadowHosts?: ClosedShadowHostMarker;
 }
 
 /**
@@ -335,12 +664,14 @@ export function createScreenshotMasking(options: ScreenshotMaskingOptions): Scre
   const timeoutMs = options.timeoutMs ?? SCREENSHOT_MASK_TIMEOUT_MS;
   const limits = options.limits ?? SCREENSHOT_MASK_LIMITS;
   const stats = { masked: 0, failed: 0, dropped: [] as string[] };
+  const color = options.color ?? SCREENSHOT_MASK_COLOR;
+  const closedHosts = options.closedShadowHosts ?? markClosedShadowHosts;
   return {
-    color: options.color ?? SCREENSHOT_MASK_COLOR,
+    color,
     stats,
     async prepare(page) {
       const mask = await withMaskTimeout(
-        prepareMask(page, options.matchesText, limits),
+        prepareMask(page, options.matchesText, limits, color, closedHosts),
         timeoutMs,
         'finding what to mask',
         // A mask finished after the timeout still marked the page: take the marks off.
@@ -364,8 +695,9 @@ export function createScreenshotMasking(options: ScreenshotMaskingOptions): Scre
 /**
  * Takes a screenshot of `page` (default `ctx.page`). On a flow step with masking
  * (`ctx.screenshotMasking`) it adds the mask, and throws `ScreenshotMaskError`, returning nothing,
- * when the mask can't be computed or the page shows a value outside it right after the shot. Everywhere else it is `page.screenshot(options)`. Use it for
- * every screenshot that may be saved as evidence; a capture only measured for its pixels (contrast,
+ * when the mask can't be computed or the page shows a value outside it right after the shot.
+ * Everywhere else it is `page.screenshot(options)`. Use it for every screenshot that may be saved
+ * as evidence; a capture only measured for its pixels (contrast,
  * focus indicators) uses `page.screenshot` so the mask doesn't change the measurement, and is
  * dropped if it is saved on a flow step.
  */
