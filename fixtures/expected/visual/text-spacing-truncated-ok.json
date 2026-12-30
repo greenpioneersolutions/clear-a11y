@@ -1,0 +1,6 @@
+{
+  "page": "visual/text-spacing-truncated-ok.html",
+  "title": "Orders: one-line item name with room for text spacing",
+  "correctPattern": true,
+  "issues": []
+}

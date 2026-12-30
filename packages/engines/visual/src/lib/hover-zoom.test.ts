@@ -5,15 +5,37 @@ import {
   offScreenPart,
   onScreenPart,
   pickZoomedCut,
+  triggersForLayout,
   type ZoomedCut,
 } from './hover-zoom.js';
 
 const reflow = { width: 320, height: 256 };
 
 describe('hoverZoomLayouts', () => {
-  it('opens the content at 200% zoom of the scan window, then at 320 × 256', () => {
+  it('opens the content at 200% zoom of the scan window, at 320 × 256, then at 512 × 320', () => {
     expect(hoverZoomLayouts({ width: 1280, height: 800 }, reflow)).toEqual([
       { kind: 'zoom', width: 640, height: 400, window: { width: 1280, height: 800 } },
+      { kind: 'reflow', width: 320, height: 256 },
+      {
+        kind: 'zoom',
+        width: 512,
+        height: 320,
+        window: { width: 1024, height: 640 },
+        extra: true,
+      },
+    ]);
+  });
+
+  it('reuses the 512 × 320 layout text resize checks, and marks only it extra', () => {
+    const layouts = hoverZoomLayouts({ width: 1440, height: 900 }, reflow);
+    expect(layouts.map((l) => `${l.width}x${l.height}`)).toEqual(['720x450', '320x256', '512x320']);
+    expect(layouts.map((l) => !!l.extra)).toEqual([false, false, true]);
+  });
+
+  it('has no 512 × 320 layout when the first zoom layout is no wider than it', () => {
+    // 1024 × 640: 200% zoom gives 512 × 320 already.
+    expect(hoverZoomLayouts({ width: 1024, height: 640 }, reflow)).toEqual([
+      { kind: 'zoom', width: 512, height: 320, window: { width: 1024, height: 640 } },
       { kind: 'reflow', width: 320, height: 256 },
     ]);
   });
@@ -26,6 +48,21 @@ describe('hoverZoomLayouts', () => {
 
   it('has nothing to add for a viewport 320 px wide or narrower', () => {
     expect(hoverZoomLayouts({ width: 320, height: 640 }, reflow)).toEqual([]);
+  });
+});
+
+describe('triggersForLayout', () => {
+  const zoom = { kind: 'zoom' as const, width: 640, height: 400 };
+  const small = { kind: 'zoom' as const, width: 512, height: 320, extra: true };
+  const cut = new Set(['b']);
+
+  it('opens every trigger in the main layouts', () => {
+    expect(triggersForLayout(zoom, ['a', 'b', 'c'], (t) => cut.has(t))).toEqual(['a', 'b', 'c']);
+  });
+
+  it('opens only content that fit so far in the extra 512 × 320 layout', () => {
+    expect(triggersForLayout(small, ['a', 'b', 'c'], (t) => cut.has(t))).toEqual(['a', 'c']);
+    expect(triggersForLayout(small, ['b'], (t) => cut.has(t))).toEqual([]);
   });
 });
 

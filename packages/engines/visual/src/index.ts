@@ -73,6 +73,7 @@ export {
   isCutOff,
   offScreenPart,
   onScreenPart,
+  triggersForLayout,
   type HoverZoomLayout,
   type OffScreenPart,
 } from './lib/hover-zoom.js';

@@ -1,0 +1,15 @@
+{
+  "page": "visual/hover-content-off-screen-mid-width.html",
+  "title": "Payment: security code help runs off the screen in a zoomed small window",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/hover-content-off-screen-mid-width#1",
+      "wcag": ["1.4.13"],
+      "selector": "#cvc-help | #cvc-help-wrap | #cvc-tip",
+      "layer": "visual",
+      "description": "The security code help tooltip is placed for wide screens: it is 28rem wide and opens to the right of its button. It fits at full size, at 200% zoom of a 1280 px window and in the phone layout below 400 px, but at 200% zoom of a 1024 x 640 window (512 CSS px) it runs past the right edge of the screen, so people who zoom in can't read all of it.",
+      "ruleId": "visual/hover-content-off-screen"
+    }
+  ]
+}
