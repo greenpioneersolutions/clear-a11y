@@ -14,6 +14,7 @@ import { incomingLinkTitleRules } from './incoming-link-titles.js';
 import { tabWalkZoomRules } from './tab-walk-zoom.js';
 import { consistencyRules } from './consistency.js';
 import { multipleWaysRules } from './multiple-ways.js';
+import { formJourneyRules } from './form-journey.js';
 
 /**
  * Rule metadata from every registered engine, sorted by id. Reporters take this as input (they
@@ -27,6 +28,9 @@ export function allRules(): RuleMeta[] {
     // and engine-visual run (#197, #198).
     ...tabWalkZoomRules,
     ...statesRules,
+    // Forms followed from step to step (3.3.7 asked again, 3.3.4 no review or undo): the runner's
+    // site pass and flow pass, run when engine-states runs (#119).
+    ...formJourneyRules,
     ...visualRules,
     ...atRules,
     // Title rules that compare pages: the runner's site pass, run when engine-at runs (#203).

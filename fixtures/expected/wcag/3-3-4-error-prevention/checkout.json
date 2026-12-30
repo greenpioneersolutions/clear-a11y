@@ -7,8 +7,9 @@
       "id": "wcag/3-3-4-error-prevention/checkout#1",
       "wcag": ["3.3.4"],
       "selector": "#pay-now",
-      "layer": "persona",
-      "description": "Pressing \"Pay £184.00 now\" places a financial commitment immediately: no review or confirmation step, and the confirmation page says the order cannot be cancelled."
+      "layer": "states",
+      "description": "Pressing \"Pay £184.00 now\" places a financial commitment immediately: no review or confirmation step, and the confirmation page says the order cannot be cancelled.",
+      "ruleId": "states/error-prevention-missing"
     }
   ]
 }

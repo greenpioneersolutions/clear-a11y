@@ -5,6 +5,7 @@ import { repeatedBlockPass, type PageControlNames } from '../repeated-blocks.js'
 import { linkDestinationPass } from '../link-destinations.js';
 import { siteConsistencyPass, type PageConsistencyView } from '../consistency.js';
 import { multipleWaysPass } from '../multiple-ways.js';
+import { formJourneyPass, type PageFormView } from '../form-journey.js';
 import { pagePathOf } from './match.js';
 
 /**
@@ -26,15 +27,16 @@ export function pageSets(expected: readonly Pick<ExpectedPage, 'page'>[]): Map<s
 /**
  * The benchmark scans fixture pages one at a time, so the checks that compare a scan's pages
  * (`siteTitlePass`, `incomingLinkTitlePass`, `repeatedBlockPass`, `linkDestinationPass`,
- * `siteConsistencyPass`, `multipleWaysPass`) never see
+ * `siteConsistencyPass`, `multipleWaysPass`, `formJourneyPass`) never see
  * two pages. This runs them on each page set, as if the set's pages were one scan in file order
  * (the order `collectScan` runs them in), and puts the findings back under the page each one is
  * reported on (findings the repeated-block and link-destination passes settle are dropped). `viewsByPage` holds
  * each page's title views (`PageScanResult.titleViews`), `namesByPage` its control names
  * (`PageScanResult.controlNames`) and `linksByPage` its links (`PageScanResult.pageLinks`), keyed
  * by page path, and `consistencyByPage` its links, buttons and navigations
- * (`PageScanResult.consistencyViews`), which the consistency and 2.4.5 passes read. Pages outside
- * sets are untouched. Pure:
+ * (`PageScanResult.consistencyViews`), which the consistency and 2.4.5 passes read, and
+ * `formsByPage` its forms (`PageScanResult.formViews`), which the journey pass (3.3.7, 3.3.4)
+ * follows from page to page. Pages outside sets are untouched. Pure:
  * returns a new map.
  */
 export function applySitePasses(
@@ -45,6 +47,7 @@ export function applySitePasses(
   namesByPage: ReadonlyMap<string, readonly PageControlNames[]> = new Map(),
   linksByPage: ReadonlyMap<string, readonly PageLinksView[]> = new Map(),
   consistencyByPage: ReadonlyMap<string, readonly PageConsistencyView[]> = new Map(),
+  formsByPage: ReadonlyMap<string, readonly PageFormView[]> = new Map(),
 ): Map<string, Finding[]> {
   const out = new Map<string, Finding[]>([...byPage].map(([k, v]) => [k, [...v]]));
   for (const pages of pageSets(expected).values()) {
@@ -56,7 +59,11 @@ export function applySitePasses(
     const bypassed = repeatedBlockPass(titled, names).findings;
     const linked = linkDestinationPass(bypassed, views).findings;
     const consistency = pages.flatMap((p) => consistencyByPage.get(p) ?? []);
-    const passed = multipleWaysPass(siteConsistencyPass(linked, consistency), consistency);
+    const forms = pages.flatMap((p) => formsByPage.get(p) ?? []);
+    const passed = formJourneyPass(
+      multipleWaysPass(siteConsistencyPass(linked, consistency), consistency),
+      forms,
+    );
     for (const p of pages) out.set(p, []);
     for (const f of passed) {
       const key = pagePathOf(f.page.url, baseUrl);

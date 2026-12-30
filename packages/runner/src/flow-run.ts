@@ -41,6 +41,7 @@ import {
   stepReplays,
 } from './flow-restore.js';
 import type { CollectedScan, Scanner } from './scan.js';
+import { flowFormJourneyFindings, type PageFormView } from './form-journey.js';
 
 /** Flows read, checked and resolved before the scan starts (ADR 0036: before the first step). */
 export interface FlowSetup {
@@ -173,6 +174,9 @@ export async function runFlows(
       // names that decide whether a step may be replayed (Amendment 1). Page data, only
       // compared, never logged or reported.
       const seen = new Map<number, FlowControlSeen>();
+      // The forms of each step scanned in this run, in the flow's order: the journey the 3.3.7 and
+      // 3.3.4 checks follow once the run ends (`flowFormJourneyFindings`).
+      const formSteps: PageFormView[] = [];
       try {
         // `deadline` moves later after a scan step whose replays took time: replay work has its
         // own budget per step (`stepReplayBudgetMs`), so it never eats the later steps' time.
@@ -248,6 +252,7 @@ export async function runFlows(
             const moved = pageChangedProblem(before, opened.page.url(), options.allowedOrigins);
             if (moved) throw new FlowStepError(moved);
             collected.findings.push(...r.findings);
+            formSteps.push(...(r.formViews ?? []));
             collected.pages.push(...r.pages);
             collected.errors.push(...r.errors);
             collected.resolved.push(...(r.resolved ?? []));
@@ -266,6 +271,8 @@ export async function runFlows(
         };
         const result = await replayFlow(opened.page, flow, flowOptions);
         lastUrl = opened.page.url() || lastUrl;
+        // Steps scanned before a stop still form a journey: their forms are followed too.
+        collected.findings.push(...flowFormJourneyFindings(formSteps));
         const run: FlowRun = {
           id: flow.id,
           name: flow.name,

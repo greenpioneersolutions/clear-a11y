@@ -106,6 +106,8 @@ import {
 } from './consistency.js';
 import { readConsistencyView } from './consistency-page.js';
 import { multipleWaysPass } from './multiple-ways.js';
+import { formJourneyCheckEnabled, formJourneyPass, type PageFormView } from './form-journey.js';
+import { readFormJourneyView } from './form-journey-page.js';
 import { withTimeout } from './timeout.js';
 import { createZoomWalkCheck, foldTabWalkLosses, zoomWalkCheckEnabled } from './tab-walk-zoom.js';
 import { zoomWalkPageDeps } from './tab-walk-zoom-page.js';
@@ -200,6 +202,12 @@ export interface PageScanResult {
    * one way to find its pages (`multipleWaysPass`: 2.4.5).
    */
   consistencyViews?: PageConsistencyView[];
+  /**
+   * The page's forms and controls, read once in the default state of the first viewport (and on
+   * the live page of each flow `scan` step) when engine-states runs. `collectScan` follows forms
+   * from page to page (`formJourneyPass`: 3.3.7, 3.3.4, #119); `runFlows` follows a flow's steps.
+   */
+  formViews?: PageFormView[];
 }
 
 /** What `scanFlowStep` adds to a page scan: what didn't run and what exploring leaves alone. */
@@ -281,6 +289,8 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
   const blockChecks = repeatedBlockCheckEnabled(engines);
   // Navigation, names and help compared across pages after the scan (siteConsistencyPass, #119).
   const consistencyChecks = consistencyCheckEnabled(engines);
+  // Forms followed from page to page after the scan, and along flows (formJourneyPass, #119).
+  const formChecks = formJourneyCheckEnabled(engines);
   // Menus opened at 320 px with engine-states to settle or raise visual's lost-content questions (#197).
   const reflowMenus = reflowMenuCheckEnabled(engines, statesEnabled);
   const crossEngine: CrossEngineStep[] = [
@@ -365,6 +375,12 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     if (consistencyChecks && viewport === config.viewports[0]) {
       const view = await readConsistencyView(base.page, url, viewport.name).catch(() => undefined);
       if (view) (out.consistencyViews ??= []).push(view);
+    }
+    if (formChecks && viewport === config.viewports[0]) {
+      const view = await readFormJourneyView(base.page, url, viewport.name, DEFAULT_STATE.id).catch(
+        () => undefined,
+      );
+      if (view) (out.formViews ??= []).push(view);
     }
     if (discover !== noStates) {
       // Discovery clicks, hovers and submits: give it its own page so the default state stays
@@ -540,6 +556,14 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     if (plan.discoveryNotRun) notRun.push(STATES_ENGINE);
     for (const step of plan.stepsNotRun) {
       notRunHere(step.flowName ?? step.name, step.name, step.ruleIds);
+    }
+    // The step's forms, read on the live page before any engine: `runFlows` follows them along the
+    // flow (3.3.7, 3.3.4). Only reads; whether a field holds a value is read, never the value.
+    if (formChecks) {
+      const view = await readFormJourneyView(page, url, viewport.name, state).catch(
+        () => undefined,
+      );
+      if (view) out.formViews = [view];
     }
     for (const engine of plan.live.filter((e) => !e.readsObservations)) {
       await runEngine(engine, live(page), out, { config, log });
@@ -1043,6 +1067,7 @@ export async function collectScan(
   const pageLinks: PageLinksView[] = [];
   const controlNames: PageControlNames[] = [];
   const consistencyViews: PageConsistencyView[] = [];
+  const formViews: PageFormView[] = [];
   const progress = (p: ScanProgress) => {
     try {
       options.onProgress?.(p);
@@ -1063,6 +1088,7 @@ export async function collectScan(
     pageLinks.push(...(r.pageLinks ?? []));
     controlNames.push(...(r.controlNames ?? []));
     consistencyViews.push(...(r.consistencyViews ?? []));
+    formViews.push(...(r.formViews ?? []));
     all.checked?.push(...checkedRecords(r.passes ?? []));
     incompletePages.push(...(r.incompletePages ?? []));
   }
@@ -1090,9 +1116,14 @@ export async function collectScan(
   all.resolved.push(...linked.resolved);
   // Navigation order, names and help compared across the pages of each site, then whether the
   // linked pages of each site offer a navigation block, search or site map (2.4.5) (#119).
-  const findings = consistencyCheckEnabled(scanner.engines)
+  const consistent = consistencyCheckEnabled(scanner.engines)
     ? multipleWaysPass(siteConsistencyPass(linked.findings, consistencyViews), consistencyViews)
     : linked.findings;
+  // Forms followed from the page they are on to the scanned page they submit to: information
+  // asked again (3.3.7) and commitments with no review or undo (3.3.4) (#119).
+  const findings = formJourneyCheckEnabled(scanner.engines)
+    ? formJourneyPass(consistent, formViews)
+    : consistent;
   return {
     ...all,
     findings: finalizeFindings(findings),
