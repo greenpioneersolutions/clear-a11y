@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Weekend offer: card component cuts off its CSS label under text spacing</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      offer-card { display: block; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Weekend offer</h1>
+      <!-- Seeded barrier (1.4.12, #212 item 5 follow-up): inside a web component's open shadow
+           root (declarative, so no script is needed), the offer label's words are drawn by
+           ::before from a data attribute, in a box one tight line tall with overflow hidden. The
+           WCAG line height of 1.5 makes the line taller than the box, so the label is cut off. The
+           box holds no text in the HTML, so this is found by measuring it with its generated text
+           turned on and off, with the rule that turns it off added to the shadow root (likely).
+           The HTML has a visually hidden copy of the label and the CSS text has an empty
+           alternative. -->
+      <offer-card id="offer-card">
+        <template shadowrootmode="open">
+          <style>
+            .card { box-sizing: border-box; max-width: 18rem; border: 1px solid #555; padding: 12px; }
+            .card h2 { margin: 0 0 8px; font-size: 1.25rem; }
+            .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+            #offer-badge { max-width: 12rem; height: 1.2em; line-height: 1.1; overflow: hidden; margin: 0; }
+            #offer-badge::before { content: attr(data-label) / ""; font-weight: 600; }
+          </style>
+          <div class="card">
+            <h2>Camping lantern</h2>
+            <div id="offer-badge" data-label="Free delivery"></div>
+            <span class="visually-hidden">Free delivery</span>
+          </div>
+        </template>
+      </offer-card>
+    </main>
+  </body>
+</html>

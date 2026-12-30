@@ -125,6 +125,11 @@ export interface TextBox {
    * popover, or the element an expanded control opens), or undefined for page content.
    */
   layer?: number;
+  /**
+   * The box holds words drawn by CSS `::before`/`::after` content, on an element with no text in
+   * the HTML (a label or badge made of generated content; #212 item 5).
+   */
+  generated?: true;
 }
 
 const pairKey = (a: number, b: number): string => (a < b ? `${a}|${b}` : `${b}|${a}`);

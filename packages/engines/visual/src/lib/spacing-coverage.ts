@@ -1,11 +1,13 @@
 import type { Tier } from '@clear-a11y/core';
 import { hiddenOverflow, type ClassifiedClip, type ClipMeasure } from './clipping.js';
+import { newOverlaps, type TextBox } from './geometry.js';
 
 /**
  * Wider text coverage for SC 1.4.12 (#212 item 5): text the W3C text-spacing bookmarklet doesn't
  * reach exactly. The bookmarklet gives only `<p>` its 2em paragraph spacing, so blocks built from
  * `<div>` or `<li>` that work as paragraphs are measured in a second pass; and boxes whose only
- * text is drawn by CSS `::before`/`::after` are measured with that text turned on and off.
+ * text is drawn by CSS `::before`/`::after` are measured with that text turned on and off, and
+ * text drawn that way is checked for running into other text.
  * Findings from either are never `violation`: they go beyond the bookmarklet's exact behavior.
  */
 
@@ -94,4 +96,33 @@ export function confirmGeneratedClips(
     const yUndone = c.extra.y <= minExtra || hw.y <= hb.y + minExtra;
     return xUndone && yUndone;
   });
+}
+
+/** A new overlap of generated text: the generated box, and the text or control it runs into. */
+export interface GeneratedOverlap {
+  text: TextBox;
+  other: TextBox;
+}
+
+/**
+ * Pure (#212 item 5): text drawn by CSS `::before`/`::after` (`generated` boxes) that runs into
+ * other text or a control once the spacing is applied, and didn't before. The same comparison as
+ * the exact pass (`newOverlaps`: no element is compared with its own ancestors or descendants, nor
+ * an open popup with the page under it), over the text boxes with the generated boxes added.
+ * Only pairs with one generated side are kept: overlaps between text in the HTML are the exact
+ * pass's, and two pieces of generated text, such as numbered markers drawn next to each other,
+ * hide no text in the HTML.
+ */
+export function generatedOverlaps(
+  before: { boxes: readonly TextBox[]; generated: readonly TextBox[] },
+  after: { boxes: readonly TextBox[]; generated: readonly TextBox[] },
+  min = 2,
+): GeneratedOverlap[] {
+  return newOverlaps(
+    [...before.boxes, ...before.generated],
+    [...after.boxes, ...after.generated],
+    min,
+  )
+    .filter(({ a, b }) => !!a.generated !== !!b.generated)
+    .map(({ a, b }) => (a.generated ? { text: a, other: b } : { text: b, other: a }));
 }

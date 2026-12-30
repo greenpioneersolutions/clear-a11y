@@ -1,6 +1,8 @@
 import { classifyNewClips, type ClipMeasure } from './clipping.js';
+import type { Box, TextBox } from './geometry.js';
 import {
   confirmGeneratedClips,
+  generatedOverlaps,
   paragraphBlocks,
   widenedTier,
   type ParagraphCandidate,
@@ -126,5 +128,91 @@ describe('confirmGeneratedClips', () => {
     const already = classifyNewClips([m(4, 40, 50)], [m(4, 40, 80)], { cutTier: 'likely' });
     expect(confirmGeneratedClips(already, [m(4, 40, 50)])).toHaveLength(1);
     expect(confirmGeneratedClips(already, [m(4, 40, 70)])).toEqual([]);
+  });
+});
+
+describe('generatedOverlaps (#212 item 5)', () => {
+  const r = (x: number, y = 0, width = 60, height = 20): Box => ({ x, y, width, height });
+  const text = (id: number, rects: Box[], over: Partial<TextBox> = {}): TextBox => ({
+    id,
+    selector: `#t${id}`,
+    kind: 'text',
+    rects,
+    ancestors: [],
+    ...over,
+  });
+  const gen = (id: number, rects: Box[], over: Partial<TextBox> = {}): TextBox =>
+    text(id, rects, { selector: `#g${id}`, generated: true, ...over });
+
+  it('finds generated text that runs into text in the HTML once spaced', () => {
+    const found = generatedOverlaps(
+      { boxes: [text(1, [r(84)])], generated: [gen(2, [r(0, 0, 77)])] },
+      { boxes: [text(1, [r(84)])], generated: [gen(2, [r(0, 0, 95)])] },
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]?.text.selector).toBe('#g2');
+    expect(found[0]?.other.selector).toBe('#t1');
+  });
+
+  it('puts the generated side first whichever id is lower', () => {
+    const found = generatedOverlaps(
+      { boxes: [text(9, [r(84)])], generated: [gen(2, [r(0, 0, 77)])] },
+      { boxes: [text(9, [r(84)])], generated: [gen(2, [r(0, 0, 95)])] },
+    );
+    expect(found.map((o) => [o.text.id, o.other.id])).toEqual([[2, 9]]);
+  });
+
+  it('finds generated text that runs into a control', () => {
+    const control = text(1, [r(84)], { kind: 'control', selector: '#buy' });
+    const found = generatedOverlaps(
+      { boxes: [control], generated: [gen(2, [r(0, 0, 77)])] },
+      { boxes: [control], generated: [gen(2, [r(0, 0, 95)])] },
+    );
+    expect(found.map((o) => o.other.selector)).toEqual(['#buy']);
+  });
+
+  it('leaves out an overlap that was there before the spacing', () => {
+    expect(
+      generatedOverlaps(
+        { boxes: [text(1, [r(50)])], generated: [gen(2, [r(0, 0, 77)])] },
+        { boxes: [text(1, [r(50)])], generated: [gen(2, [r(0, 0, 95)])] },
+      ),
+    ).toEqual([]);
+  });
+
+  it('leaves out overlaps between text in the HTML (the exact pass reports those)', () => {
+    expect(
+      generatedOverlaps(
+        { boxes: [text(1, [r(84)]), text(2, [r(0, 0, 77)])], generated: [] },
+        { boxes: [text(1, [r(84)]), text(2, [r(0, 0, 95)])], generated: [] },
+      ),
+    ).toEqual([]);
+  });
+
+  it('leaves out two pieces of generated text, such as markers drawn next to each other', () => {
+    expect(
+      generatedOverlaps(
+        { boxes: [], generated: [gen(1, [r(84)]), gen(2, [r(0, 0, 77)])] },
+        { boxes: [], generated: [gen(1, [r(84)]), gen(2, [r(0, 0, 95)])] },
+      ),
+    ).toEqual([]);
+  });
+
+  it('never compares generated text with the text inside its own element', () => {
+    expect(
+      generatedOverlaps(
+        { boxes: [text(1, [r(84)], { ancestors: [2] })], generated: [gen(2, [r(0, 0, 77)])] },
+        { boxes: [text(1, [r(84)], { ancestors: [2] })], generated: [gen(2, [r(0, 0, 95)])] },
+      ),
+    ).toEqual([]);
+  });
+
+  it('leaves out generated text that is new after the spacing', () => {
+    expect(
+      generatedOverlaps(
+        { boxes: [text(1, [r(84)])], generated: [] },
+        { boxes: [text(1, [r(84)])], generated: [gen(2, [r(0, 0, 95)])] },
+      ),
+    ).toEqual([]);
   });
 });
