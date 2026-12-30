@@ -3,8 +3,16 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Engine, Logger } from '@clear-a11y/browser';
-import { createFinding, placeholderText, ScanResultSchema } from '@clear-a11y/core';
+import {
+  captureElement,
+  memoryArtifactSink,
+  padRect,
+  takeScreenshot,
+  type Engine,
+  type Logger,
+} from '@clear-a11y/browser';
+import { createFinding, placeholderText, ScanResultSchema, type Rect } from '@clear-a11y/core';
+import { decodePng } from '@clear-a11y/engine-visual';
 import {
   expectFinding,
   fixtureHarness,
@@ -228,6 +236,201 @@ describe('recorded flows (integration)', () => {
       first: basketUrl,
     });
     expect(JSON.stringify(result)).not.toContain(PASSWORD);
+  }, 180_000);
+
+  it('masks typed fields and shown values in screenshots of a flow step, and stores no unmasked capture', async () => {
+    const siteDir = mkdtempSync(join(tmpdir(), 'flow-mask-'));
+    const site = await startStaticServer({ root: siteDir });
+    try {
+      // The page shows the typed email back, whole and split across two elements (ADR 0036,
+      // section 4: "any element whose visible text contains a redacted value").
+      writeFileSync(
+        join(siteDir, 'sign-in.html'),
+        '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in</title>' +
+          '<style>body { font: 16px/1.5 system-ui, sans-serif; margin: 1rem; background: #fff; color: #1a1a1a; } input { box-sizing: border-box; max-width: 100%; font: inherit; padding: 6px; border: 1px solid #555; background: #fff; color: #1a1a1a; } :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }</style></head>' +
+          '<body><main><h1>Sign in</h1>' +
+          '<p><label for="email">Email</label> <input id="email" type="email" autocomplete="email"></p>' +
+          '<p><label for="password">Password</label> <input id="password" type="password" autocomplete="current-password"></p>' +
+          '<p id="echo">Not signed in</p>' +
+          '<p id="split">Account: <b id="split-a"></b><span id="split-b"></span></p>' +
+          '</main><script>' +
+          "const email = document.getElementById('email');" +
+          "email.addEventListener('input', () => { const v = email.value; const at = v.indexOf('@');" +
+          "document.getElementById('echo').textContent = 'Signed in as ' + v;" +
+          "document.getElementById('split-a').textContent = v.slice(0, at + 1);" +
+          "document.getElementById('split-b').textContent = v.slice(at + 1); });" +
+          '</script></body></html>',
+      );
+      const flow = {
+        format: 'clear-a11y-flow',
+        version: 1,
+        id: 'mask',
+        name: 'Fill in the sign-in form',
+        start: site.url('/sign-in.html'),
+        steps: [
+          {
+            do: 'type',
+            target: { label: 'Email' },
+            value: placeholderText({ kind: 'env', name: 'CLEAR_A11Y_FLOW_SHOP_USER' }),
+          },
+          { do: 'type', target: { label: 'Password' }, value: PASSWORD_PLACEHOLDER },
+          { do: 'scan', state: 'filled' },
+        ],
+      };
+      const selectors = ['#email', '#password', '#echo', '#split'];
+      // Test engines that save evidence the way the engines do: element crops (`captureElement`),
+      // a full-page capture with `takeScreenshot`, and a raw `page.screenshot` that must be
+      // dropped. One reads the live step, one gets a replay of it.
+      const probe = (name: string, mutatesPage: boolean): Engine => ({
+        name,
+        mutatesPage,
+        ...(mutatesPage ? { runsOnFlowSteps: true } : {}),
+        async run(ctx) {
+          if (!ctx.flowStep) return [];
+          const page = ctx.page;
+          const size = await page.evaluate(() => ({
+            width: document.documentElement.scrollWidth,
+            height: document.documentElement.scrollHeight,
+            sx: window.scrollX,
+            sy: window.scrollY,
+          }));
+          const crops: Record<string, { path: string; box: Rect | null }> = {};
+          for (const sel of selectors) {
+            const b = await page.locator(sel).boundingBox();
+            const box = b
+              ? { x: b.x + size.sx, y: b.y + size.sy, width: b.width, height: b.height }
+              : null;
+            crops[sel] = { path: (await captureElement(ctx, sel, `${name}${sel}`)) ?? '', box };
+          }
+          const full = await ctx.artifacts.save(
+            `${name}-full`,
+            await takeScreenshot(ctx, { fullPage: true }),
+          );
+          const raw = await ctx.artifacts.save(
+            `${name}-raw`,
+            await page.screenshot({ fullPage: true }),
+          );
+          return [
+            createFinding({
+              ruleId: 'test/mask-probe',
+              wcag: ['4.1.2'],
+              tier: 'likely',
+              confidence: 0.5,
+              engine: name,
+              page: { url: ctx.url, state: ctx.state, viewport: ctx.viewport.name },
+              target: { selector: 'html' },
+              message: 'Mask probe.',
+              evidence: { data: { crops, full, raw, size } },
+            }),
+          ];
+        },
+      });
+      const artifacts = memoryArtifactSink();
+      const log = memoryLog();
+      const result = await scan({
+        targets: [site.url('/sign-in.html')],
+        engines: [probe('engine-mask-live', false), probe('engine-mask-replay', true)],
+        states: false,
+        flows: [flow],
+        flowEnv: env,
+        artifacts,
+        log,
+        config: { output: { screenshots: true } },
+      });
+      expect(result.flows?.[0]?.scans).toEqual([
+        expect.objectContaining({ state: 'mask/filled', status: 'scanned' }),
+      ]);
+
+      /** Every pixel inside `rect` (device pixels, 2 px in from each edge) is the mask colour. */
+      const allMasked = (
+        img: ReturnType<typeof decodePng>,
+        rect: { x: number; y: number; width: number; height: number },
+      ) => {
+        let checked = 0;
+        for (let y = Math.ceil(rect.y) + 2; y < Math.floor(rect.y + rect.height) - 2; y++) {
+          for (let x = Math.ceil(rect.x) + 2; x < Math.floor(rect.x + rect.width) - 2; x++) {
+            const i = (y * img.width + x) * 4;
+            const [r = 255, g = 255, b = 255] = img.data.subarray(i, i + 3);
+            if (r > 8 || g > 8 || b > 8) return false;
+            checked++;
+          }
+        }
+        return checked > 0;
+      };
+      const hasLight = (img: ReturnType<typeof decodePng>) =>
+        img.data.some((v, i) => i % 4 === 0 && v > 200);
+
+      for (const engine of ['engine-mask-live', 'engine-mask-replay']) {
+        const found = result.findings.find(
+          (f) => f.engine === engine && f.page.state === 'mask/filled',
+        );
+        const data = found?.evidence.data as
+          | {
+              crops: Record<string, { path: string; box: Rect | null }>;
+              full: string;
+              raw: string;
+              size: { width: number; height: number };
+            }
+          | undefined;
+        expect(data, engine).toBeDefined();
+        if (!data) continue;
+        // The raw capture wasn't taken with the mask: it is dropped, not stored.
+        expect(data.raw, engine).toBe('');
+        for (const sel of selectors) {
+          const { path, box } = data.crops[sel] ?? { path: '', box: null };
+          expect(path, `${engine} ${sel}`).not.toBe('');
+          expect(box, `${engine} ${sel}`).not.toBeNull();
+          const bytes = artifacts.files.get(path);
+          expect(bytes, `${engine} ${sel}`).toBeDefined();
+          if (!bytes || !box) continue;
+          const img = decodePng(bytes);
+          const clip = padRect(box, 16, data.size);
+          const scale = img.width / clip.width;
+          const inCrop = {
+            x: (box.x - clip.x) * scale,
+            y: (box.y - clip.y) * scale,
+            width: box.width * scale,
+            height: box.height * scale,
+          };
+          // The field or the text showing the value is painted over; the rest of the crop isn't.
+          expect(allMasked(img, inCrop), `${engine} ${sel}`).toBe(true);
+          expect(hasLight(img), `${engine} ${sel}`).toBe(true);
+        }
+        const fullBytes = artifacts.files.get(data.full);
+        expect(fullBytes, engine).toBeDefined();
+        if (fullBytes) {
+          const img = decodePng(fullBytes);
+          const scale = img.width / data.size.width;
+          for (const sel of selectors) {
+            const box = data.crops[sel]?.box;
+            if (!box) continue;
+            const rect = {
+              x: box.x * scale,
+              y: box.y * scale,
+              width: box.width * scale,
+              height: box.height * scale,
+            };
+            expect(allMasked(img, rect), `${engine} full ${sel}`).toBe(true);
+          }
+          expect(hasLight(img), engine).toBe(true);
+        }
+      }
+      expect([...artifacts.files.keys()].filter((k) => k.includes('-raw'))).toEqual([]);
+      // Neither value is in any stored artifact, the result or the log.
+      for (const [key, bytes] of artifacts.files) {
+        const buf = Buffer.from(bytes);
+        expect(buf.includes(USER), key).toBe(false);
+        expect(buf.includes(PASSWORD), key).toBe(false);
+      }
+      expect(JSON.stringify(result)).not.toContain(PASSWORD);
+      expect(JSON.stringify(result)).not.toContain(USER);
+      expect(log.lines.join('\n')).not.toContain(PASSWORD);
+      // The step's log line counts the masked screenshots and the dropped raw ones.
+      expect(log.lines.join('\n')).toContain('not stored because they were taken without the mask');
+    } finally {
+      await site.close();
+      rmSync(siteDir, { recursive: true, force: true });
+    }
   }, 180_000);
 
   it('runs engine-widgets at a later flow step with a higher flows.maxReplaysPerScan, and lists it not run at the default', async () => {

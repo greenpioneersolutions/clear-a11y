@@ -314,7 +314,9 @@ async function coveredArea(
   const ids = covering.map((c) => c.id);
   await page.evaluate((list) => window.__ca11yVisual.setLifted(list, true), ids);
   try {
-    const grab = await run.grabViewportArea(area, 0);
+    // Measured for drawn text or controls: no mask (it would change the pixels). On a flow step
+    // that typed a value it is not stored as evidence (ADR 0036, section 4).
+    const grab = await run.grabViewportArea(area, 0, false);
     if (!grab) return undefined;
     const img = decodePng(grab.png);
     // The capture is in device pixels: scale the trigger's CSS box to them.

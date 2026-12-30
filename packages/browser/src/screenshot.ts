@@ -1,4 +1,5 @@
 import type { Rect } from '@clear-a11y/core';
+import { takeScreenshot } from './screenshot-mask.js';
 import type { PageContext } from './types.js';
 
 /** Pads a rect and clamps it to the page, for evidence crops that show some context. */
@@ -22,7 +23,8 @@ export function toPlaywrightSelector(selector: string): string {
  * PNG bytes of a screenshot crop around the first element matching `selector` (CSS, or
  * `deepSelector` notation), without saving it. For engines that add to the crop before saving it
  * (engine-states puts a grayscale copy next to it). Undefined when screenshots are off or the
- * element isn't visible.
+ * element isn't visible. On a flow step with masking (`ctx.screenshotMasking`) the capture is
+ * masked, and undefined when the mask can't be computed (ADR 0036, section 4).
  */
 export async function captureElementPng(
   ctx: PageContext,
@@ -50,7 +52,7 @@ export async function captureElementPng(
     // caret 'initial': hiding the caret makes Playwright set and then clear an inline caret-color on
     // every input, which leaves `style=""` behind. Live scans (the extension, the Playwright fixture)
     // must not change the page they read.
-    return await ctx.page.screenshot({
+    return await takeScreenshot(ctx, {
       clip,
       fullPage: true,
       animations: 'disabled',

@@ -7,6 +7,8 @@ export type {
   Observation,
   PageHelpers,
   PassInput,
+  PreparedMask,
+  ScreenshotMasking,
   StateMeta,
 } from './types.js';
 export {
@@ -94,6 +96,23 @@ export type {
 export { consoleLogger, silentLogger } from './logger.js';
 export { fileArtifactSink, memoryArtifactSink, nullArtifactSink } from './artifacts.js';
 export { captureElement, captureElementPng, padRect, toPlaywrightSelector } from './screenshot.js';
+export {
+  createScreenshotMasking,
+  isMaskedInputType,
+  markMaskedCopy,
+  maskedArtifactSink,
+  maskFieldSelector,
+  ScreenshotMaskError,
+  SCREENSHOT_MASK_ATTRIBUTE,
+  SCREENSHOT_MASK_COLOR,
+  SCREENSHOT_MASK_LIMITS,
+  SCREENSHOT_MASK_TIMEOUT_MS,
+  takeScreenshot,
+  textMaskTargets,
+  UNMASKED_INPUT_TYPES,
+  type ScreenshotMaskingOptions,
+  type TextTree,
+} from './screenshot-mask.js';
 export {
   CLICK_EVENTS,
   listenerNodeIds,
