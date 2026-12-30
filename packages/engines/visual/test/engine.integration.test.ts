@@ -1715,9 +1715,33 @@ describe('engine-visual (integration)', () => {
       expect(f.evidence.data?.['layoutsCut']).toEqual(['640x400', '320x256']);
       expect(f.evidence.data).toMatchObject({ layout: '640x400', content: '#delivery-tip' });
       expect(Number(f.evidence.data?.['offScreenPx'])).toBeGreaterThan(100);
+      // A crop of the tooltip open in the zoomed layout.
+      expect(f.evidence.screenshot).toMatch(/^memory:/);
       // The tooltip can be hovered, closes on Escape and stays: nothing else on the page fails.
       expect(findings.map((x) => x.ruleId)).toEqual(['visual/hover-content-off-screen']);
       // The viewport is put back afterwards.
+      expect(fx.page.viewportSize()).toEqual({ width: 1280, height: 800 });
+      await fx.close();
+    });
+
+    it('finds a tooltip that only runs off the screen at 512 × 320 (200% of 1024 × 640)', async () => {
+      const fx = await harness.open('visual/hover-content-off-screen-mid-width.html');
+      const findings = await createVisualEngine().run(fx.ctx);
+      const f = expectFinding(findings, {
+        ruleId: 'visual/hover-content-off-screen',
+        selector: '#cvc-help',
+      });
+      expect(f.tier).toBe('likely');
+      // It fits at 640 × 400 and in the phone layout at 320 px: only the extra layout cuts it.
+      expect(f.evidence.data?.['layoutsCut']).toEqual(['512x320']);
+      expect(f.evidence.data).toMatchObject({
+        layout: '512x320',
+        window: '1024x640',
+        content: '#cvc-tip',
+      });
+      expect(Number(f.evidence.data?.['offScreenPx'])).toBeGreaterThanOrEqual(8);
+      expect(f.message).toContain('200% zoom of a 1024 × 640 window');
+      expect(findings.map((x) => x.ruleId)).toEqual(['visual/hover-content-off-screen']);
       expect(fx.page.viewportSize()).toEqual({ width: 1280, height: 800 });
       await fx.close();
     });

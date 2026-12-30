@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Payment: security code help runs off the screen in a zoomed small window</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      .label-row {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+      .help { position: relative; display: inline-block; }
+      #cvc-help { min-height: 32px; font: inherit; }
+      #cvc { display: block; box-sizing: border-box; max-width: 100%; margin-top: 4px; font: inherit; }
+      /*
+        Seeded barrier (1.4.13, the magnifier case): the help tooltip is placed for wide screens.
+        It is 28rem wide and opens to the right of its button. It fits at 1280 px and at 200% zoom
+        of that window (640 CSS px), and a phone layout below 400 px lines it up with the row. In
+        between, at 200% zoom of a 1024 x 640 window (512 CSS px), it runs past the right edge of
+        the screen.
+      */
+      #cvc-tip {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        z-index: 1;
+        width: 28rem;
+        box-sizing: border-box;
+        padding: 8px;
+        color: #ffffff;
+        background: #1a1a1a;
+      }
+      #cvc-tip[hidden] { display: none; }
+      @media (max-width: 400px) {
+        /* Phone layout: the row places the tooltip, which spans the row. */
+        .help { position: static; }
+        #cvc-tip { right: 0; width: auto; }
+      }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Payment</h1>
+      <p>Enter the code from your card to confirm the payment.</p>
+      <div class="label-row">
+        <label for="cvc">Security code</label>
+        <span class="help" id="cvc-help-wrap">
+          <button id="cvc-help" type="button" aria-describedby="cvc-tip">What is this?</button>
+          <span id="cvc-tip" role="tooltip" hidden>
+            The security code is the three digits printed on the back of your card, next to the signature strip.
+          </span>
+        </span>
+      </div>
+      <input id="cvc" type="text" inputmode="numeric" autocomplete="cc-csc" size="6" />
+    </main>
+    <script>
+      // The tooltip stays while the pointer is over the button or the tooltip, closes on Escape
+      // and has no timer: only its placement fails, and only at in-between widths.
+      const wrap = document.getElementById('cvc-help-wrap');
+      const tip = document.getElementById('cvc-tip');
+      wrap.addEventListener('mouseenter', () => { tip.hidden = false; });
+      wrap.addEventListener('mouseleave', () => { tip.hidden = true; });
+      wrap.addEventListener('focusin', () => { tip.hidden = false; });
+      wrap.addEventListener('focusout', () => { tip.hidden = true; });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') tip.hidden = true; });
+    </script>
+  </body>
+</html>
