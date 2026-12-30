@@ -86,6 +86,16 @@ An `app://<appId>` target scans an iOS or Android app instead of a web page. `<a
 
 Details: [docs/native.md](../../docs/native.md).
 
+## Recorded flows
+
+`clear-a11y scan <url> --flow flows/checkout.flow.json` replays a recorded journey (sign in, add to basket, check out) and scans the page at each of its `scan` steps. Turn a Chrome DevTools Recorder export into a flow file with:
+
+```sh
+clear-a11y flow import checkout.json -o flows/checkout.flow.json   # also: flow convert
+```
+
+Offline, and nothing in the recording runs. Typed text is never copied (each field gets a `${secret:name}` placeholder), steps a flow can't express become TODO steps that keep the flow from running until you fix them (exit code `1`), and an existing file is only overwritten with `--force`. Details: [Recorded flows](https://greenpioneersolutions.github.io/clear-a11y/guides/flows/).
+
 ## Report formats
 
 `--format` takes a comma-separated list (default `json`). Files are written to `--out` (default `.clear-a11y`):

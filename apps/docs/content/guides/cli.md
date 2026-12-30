@@ -178,6 +178,16 @@ Flags override the file. Every option is listed in the [configuration reference]
 
 Save a logged-in session with Playwright (a storage-state file) and point `auth.storageState` at it in the config file. Never commit that file: it contains your session cookies.
 
+## Recorded flows (sign-in, checkout)
+
+`--flow flows/checkout.flow.json` replays a recorded journey after the listed URLs and scans the page at each of its `scan` steps. To make a flow from a recording in Chrome DevTools' Recorder panel (Export > JSON):
+
+```sh
+clear-a11y flow import checkout.json -o flows/checkout.flow.json
+```
+
+The conversion is offline and nothing in the recording runs. Typed text is never copied: each field gets a `${secret:name}` placeholder. Steps a flow can't express are written as TODO steps, and the flow won't run until you replace them (the command exits `1`). Read the flow before you use it. Details: [Recorded flows](/guides/flows/).
+
 ## Review findings on the live page
 
 `clear-a11y review` opens the scanned pages in a real browser window and highlights each finding, so a tester can agree or disagree in one keystroke, log issues the scan missed and export an audit report:

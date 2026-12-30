@@ -94,6 +94,7 @@ import { addAiCommand } from './ai-check.js';
 import { addConnectCommand } from './connect.js';
 import { addCoverageCommand } from './coverage.js';
 import { addSampleCommand } from './sample.js';
+import { addFlowCommand } from './flow.js';
 import { addReviewCommand } from './review.js';
 import { ticketReviewLookup } from './ticket-review.js';
 import { addHistoryCommand, scanIndexOption } from './history.js';
@@ -579,6 +580,7 @@ export function createProgram(io: Io = processIo): Command {
   addHistoryCommand(program, io);
   addCoverageCommand(program, io);
   addSampleCommand(program, io);
+  addFlowCommand(program, io);
 
   program
     .command('watch')

@@ -130,7 +130,7 @@ Other recordings are turned into our format by an explicit, offline conversion t
 
 - `clear-a11y flow import <recording.json>` converts a **Chrome DevTools Recorder** export. Recorder steps map to ours (`navigate` to `go`, `click` to `click`, `change` to `type` or `select`, `keyDown` to `press`, `waitForElement` to `waitFor`). From Recorder's alternative selectors it keeps `aria/` ones as role and name targets, and CSS ones as `css`. `xpath/`, `pierce/` and `text/` selectors without an equivalent, `customStep`, and steps in other frames or tabs are refused with a message naming the step. Typed text is replaced by placeholders (ADR 0036), never copied. The converter adds `scan` steps after each navigation for the person to rename or remove.
 
-The converter is a follow-up, not part of the first flow PRs.
+The converter is a follow-up, not part of the first flow PRs. (Done in #119: `clear-a11y flow import`, also called `flow convert`, with the conversion in `recorderToFlow` in `@clear-a11y/core`; see [Recorded flows](../flows.md). A refused step is written into the flow as a TODO step that validation refuses, so the file can't run until a person replaces it, and the command prints a warning naming the step.)
 
 ## Consequences
 

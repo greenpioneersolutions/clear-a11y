@@ -59,6 +59,8 @@ describe('describeProgram', () => {
       'history prune',
       'coverage',
       'sample',
+      'flow',
+      'flow import',
       'watch',
       'diff',
       'issues',
