@@ -324,6 +324,14 @@ export function redactionForms(value: string): string[] {
     const encoded = encodeURIComponent(value);
     forms.add(encoded);
     forms.add(encoded.replace(/%20/g, '+'));
+    // RFC 3986 strict and HTML form encoding (`URLSearchParams`) also encode ! ' ( ) * and ~.
+    const strict = encoded.replace(
+      /[!'()*~]/g,
+      (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+    );
+    forms.add(strict);
+    forms.add(strict.replace(/%20/g, '+'));
+    forms.add(new URLSearchParams({ v: value }).toString().slice(2));
   } catch {
     // A lone surrogate can't be URL-encoded; the other forms are still redacted.
   }

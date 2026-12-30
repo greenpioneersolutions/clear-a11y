@@ -172,6 +172,47 @@ A placeholder is the whole value. Write `$${` for literal text that contains `${
 
 **Values never reach a report.** Every value resolved from a placeholder is replaced with `[redacted]` in findings (before the finding id is computed, so ids don't change when a password does), errors, the flow record, run events and the log. Matching ignores case and also covers the value's URL-encoded form (with `%20` or `+` for spaces), its HTML-escaped form (also in markup that escapes some characters and leaves others raw, since entities are decoded before matching), and the value with its runs of spaces collapsed to one. A text cut short with `…` or `...` whose end is the start of a value (4 characters or more) has that end replaced too. Values shorter than 4 characters are not replaced in text (they would mangle ordinary words), and the run warns about them by placeholder. A flow that types a value from a placeholder stores no screenshots at its scan steps, since a screenshot could show the value. A value the site itself shows inside an image or a canvas can't be found; use test accounts with test data.
 
+## Converting a Chrome DevTools Recorder recording
+
+You don't have to write a flow by hand. Record the journey in Chrome, then convert the recording into a flow file and read it before you use it. The conversion is offline and nothing in the recording runs: Clear A11Y never replays a Recorder file directly.
+
+1. **Record.** In Chrome, open DevTools, then the **Recorder** panel (More tools > Recorder). Start a new recording, go through the journey (sign in, add to basket, check out) and stop. Use a test account with made-up data.
+2. **Export.** In the Recorder panel, choose **Export > JSON** and save the file, for example `checkout.json`.
+3. **Convert.**
+
+   ```sh
+   clear-a11y flow import checkout.json -o flows/checkout.flow.json
+   ```
+
+   `clear-a11y flow convert` does the same. Without `-o` the flow is written beside the recording as `checkout.flow.json`. An existing file is never overwritten unless you pass `--force`. `--id <id>` sets the flow id (by default it comes from the recording's title).
+
+4. **Review.** The command prints a warning for every step it changed, dropped or couldn't convert. Read the flow, check each target, rename the scan steps, and set the placeholders it lists. Then run it with `clear-a11y scan <url> --flow flows/checkout.flow.json`.
+
+**Typed text is never copied.** A recording stores everything you typed, passwords included, and a flow file gets committed. So every field's text becomes a `${secret:name}` placeholder named after the field (`${secret:password}`, `${secret:email}`), and the command lists them. Put the values in `.clear-a11y/secrets.json`, or change a placeholder to `${env:CLEAR_A11Y_FLOW_<NAME>}` for CI ([Passwords never go in the file](#passwords-never-go-in-the-file)). The command also names the fields that look secret (their selectors mention a password, passcode, PIN, one-time code, payment card with `cc-` autocomplete, CVV, IBAN, SSN, token or secret): use a test account for those, never a real one. Literal test data that isn't secret, such as a search term, can be typed back into the flow by hand once you have read it. Typed text is also kept out of every selector, address, name and hint in the flow, including text typed one key at a time and a code split over several boxes (their joined value), in its URL-encoded and HTML-escaped forms too: a selector or address that contains it isn't used, and if it still turned up in anything taken from the recording the command would refuse to write the file.
+
+**Addresses.** The part after `#` is always dropped (it can carry a token, as in `#access_token=`). A page load whose address has a query parameter that looks like a credential (`token`, `code`, `key`, `auth`, `session`, `sig`, `password`, `otp`, `nonce`, `state`, `jwt`, `ticket`, `magic` and the like, as in a magic sign-in link) becomes a TODO step, with a warning naming the parameter but never its value. Other parameters are kept. If the first page load can't be used, and no later one can start the flow, the command says why and writes nothing.
+
+**How steps map.**
+
+| Recorder step                                                         | Flow step                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `navigate`                                                            | The first one is the flow's `start`; later ones are `go` steps (relative to `start` on the same origin).                                                                                                                                         |
+| `click`                                                               | `click`. A `doubleClick` becomes one click and a long press a plain click, with a warning. A right or middle click is a TODO.                                                                                                                    |
+| `change`                                                              | `type`, with a placeholder. A field Recorder names as a `combobox` or `listbox` gets a warning: if it is a `<select>`, change the step to `select`.                                                                                              |
+| `keyDown`                                                             | `press`, for the keys a flow supports (`Enter`, `Tab`, `Escape`, the arrow keys and so on). Character keys pressed one by one are not copied (they could spell a password) and become one TODO. Key combinations are a TODO. `keyUp` is ignored. |
+| `waitForElement`                                                      | `waitFor` the target. Count, attribute and property conditions are dropped with a warning; a wait for an element to go away is dropped.                                                                                                          |
+| `setViewport`, `scroll`, `hover`, `close`, `emulateNetworkConditions` | Dropped, with a warning. The flow runs at your configured viewports and scrolls to what it acts on; it can't hover.                                                                                                                              |
+| `waitForExpression`                                                   | Dropped, with a warning. Its JavaScript is not copied: flows never run code.                                                                                                                                                                     |
+| `customStep`, steps in another tab or a frame, unknown steps          | A TODO step.                                                                                                                                                                                                                                     |
+
+**Selectors.** From each step's alternative selectors the converter picks, in this order: an `aria/` selector with a role, as a role and name target; an `aria/` selector without a role, as a label (for typing) or a text target; a `text/` selector, as a text target; an XPath of the form `//*[@id="x"]`, as the CSS `#x`; then a plain CSS selector that the flow format accepts. `pierce/` selectors, other XPath and selector chains into shadow roots are never used, because a flow can't reach into a shadow root.
+
+**Scan steps.** The converter adds a `scan` step at the start, after each navigation (a `navigate`, or a click or key press that Recorder saw navigate, preceded by a `waitFor` on the new address) and at the end, labelled from the page's address (`sign-in`, `basket`). Rename them, remove the ones you don't need, and add more where the page changes without a navigation, such as an open dialog or a form error.
+
+**TODO steps.** A step the flow format can't express is written as `{ "do": "TODO", "recordedStep": 7, "recordedType": "click", "note": "..." }`, with the step's selectors as a hint when they hold no typed text. A flow with a TODO step fails validation, so it can't run until you replace or remove each one, and the command exits with code 1. A recording that can't be converted at all (not JSON, not a Recorder export, larger than 1 MiB or 1,000 steps, no page load to start from, or a flow over 200 steps) is refused with exit code 2 and no file is written.
+
+In code, `recorderToFlow(recordingJson, { id })` from `@clear-a11y/core` returns `{ flow, warnings, todos, placeholders, valid, issues }`.
+
 ## Limits
 
 Flow files are untrusted input, like page content. Before anything runs, the whole file is checked:
@@ -229,5 +270,4 @@ console.log(result.flows);
 - Masking the typed fields in screenshots instead of storing none.
 - AI judges and personas at flow steps: they need the page redacted before a request is sent.
 - Running flows from the MCP server, the server API and the desktop app.
-- `clear-a11y flow import` for Chrome DevTools Recorder exports.
 - Checks across the steps of a flow (3.3.7 Redundant Entry, 3.3.4 Error Prevention).

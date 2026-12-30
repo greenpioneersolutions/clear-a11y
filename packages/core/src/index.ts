@@ -5,6 +5,7 @@ export * from './wcag.js';
 export * from './config.js';
 export * from './flow.js';
 export * from './flow-credentials.js';
+export * from './flow-recorder.js';
 export * from './expected.js';
 export { stableHash } from './hash.js';
 export * from './report.js';

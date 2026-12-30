@@ -161,7 +161,7 @@ describe('options', () => {
 });
 
 describe('program', () => {
-  it('defines scan, retest, report, review, connect, ai, history, coverage, sample, watch, diff, issues, fix, bench, explain and analytics commands', () => {
+  it('defines scan, retest, report, review, connect, ai, history, coverage, sample, flow, watch, diff, issues, fix, bench, explain and analytics commands', () => {
     expect(createProgram().commands.map((c) => c.name())).toEqual([
       'scan',
       'retest',
@@ -172,6 +172,7 @@ describe('program', () => {
       'history',
       'coverage',
       'sample',
+      'flow',
       'watch',
       'diff',
       'issues',
@@ -186,6 +187,8 @@ describe('program', () => {
     expect(ai?.commands.map((c) => c.name())).toEqual(['check']);
     const history = createProgram().commands.find((c) => c.name() === 'history');
     expect(history?.commands.map((c) => c.name())).toEqual(['prune']);
+    const flow = createProgram().commands.find((c) => c.name() === 'flow');
+    expect(flow?.commands.map((c) => c.name())).toEqual(['import']);
   });
 
   it('still requires --site and --expected for bench itself', async () => {
