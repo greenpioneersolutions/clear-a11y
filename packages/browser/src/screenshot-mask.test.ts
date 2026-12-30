@@ -9,9 +9,11 @@ import {
   ScreenshotMaskError,
   SCREENSHOT_MASK_ATTRIBUTE,
   SCREENSHOT_MASK_COLOR,
+  scrollToShow,
   takeScreenshot,
   textMaskTargets,
   UNMASKED_INPUT_TYPES,
+  viewportClip,
   type ClosedShadowHostMarker,
   type TextTree,
 } from './screenshot-mask.js';
@@ -405,6 +407,16 @@ describe('takeScreenshot', () => {
     expect(fake.raw.evaluateHandle).toHaveBeenCalledTimes(2);
   });
 
+  it('refuses a full-page capture without a clip on a masked step', async () => {
+    const fake = fakePage(tree([[['Hello']]]));
+    const masking = masker();
+    await expect(
+      takeScreenshot({ page: fake.page, screenshotMasking: masking }, { fullPage: true }),
+    ).rejects.toThrow(/full-page screenshots are not taken/);
+    expect(fake.screenshot).not.toHaveBeenCalled();
+    expect(masking.stats.failed).toBe(1);
+  });
+
   it('takes nothing when the mask fails', async () => {
     const screenshot = vi.fn(async () => Buffer.from([1]));
     const masking: ScreenshotMasking = {
@@ -431,6 +443,39 @@ describe('takeScreenshot', () => {
     );
     expect(unmarked(fake)).toBe(true);
     expect(fake.handle.dispose).toHaveBeenCalled();
+  });
+});
+
+describe('scrollToShow and viewportClip', () => {
+  const view = { width: 800, height: 600 };
+
+  it('scrolls a clip to the middle of the viewport, never before the page starts', () => {
+    expect(scrollToShow({ x: 0, y: 2000, width: 200, height: 100 }, view)).toEqual({
+      x: 0,
+      y: 1750,
+    });
+    expect(scrollToShow({ x: 10, y: 20, width: 100, height: 50 }, view)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('turns a page clip into a viewport clip once scrolled, or refuses one that does not fit', () => {
+    const clip = { x: 10, y: 2000, width: 200, height: 100 };
+    expect(viewportClip(clip, { x: 0, y: 1750 }, view)).toEqual({
+      x: 10,
+      y: 250,
+      width: 200,
+      height: 100,
+    });
+    // Taller than the viewport.
+    expect(viewportClip({ ...clip, height: 700 }, { x: 0, y: 1900 }, view)).toBeUndefined();
+    // The page couldn't scroll far enough.
+    expect(viewportClip(clip, { x: 0, y: 1000 }, view)).toBeUndefined();
+    // Half a pixel of rounding is cut off, not refused.
+    expect(viewportClip({ x: -0.4, y: 0, width: 100, height: 50 }, { x: 0, y: 0 }, view)).toEqual({
+      x: 0,
+      y: 0,
+      width: 99.6,
+      height: 50,
+    });
   });
 });
 

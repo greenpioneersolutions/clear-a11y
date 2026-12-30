@@ -279,8 +279,8 @@ describe('recorded flows (integration)', () => {
       };
       const selectors = ['#email', '#password', '#echo', '#split'];
       // Test engines that save evidence the way the engines do: element crops (`captureElement`),
-      // a full-page capture with `takeScreenshot`, and a raw `page.screenshot` that must be
-      // dropped. One reads the live step, one gets a replay of it.
+      // a viewport capture with `takeScreenshot` (a full-page one is refused on a masked step), and
+      // a raw `page.screenshot` that must be dropped. One reads the live step, one gets a replay of it.
       const probe = (name: string, mutatesPage: boolean): Engine => ({
         name,
         mutatesPage,
@@ -302,9 +302,10 @@ describe('recorded flows (integration)', () => {
               : null;
             crops[sel] = { path: (await captureElement(ctx, sel, `${name}${sel}`)) ?? '', box };
           }
-          const full = await ctx.artifacts.save(
-            `${name}-full`,
-            await takeScreenshot(ctx, { fullPage: true }),
+          const full = await ctx.artifacts.save(`${name}-full`, await takeScreenshot(ctx));
+          const fullRefused = await takeScreenshot(ctx, { fullPage: true }).then(
+            () => false,
+            () => true,
           );
           const raw = await ctx.artifacts.save(
             `${name}-raw`,
@@ -320,7 +321,7 @@ describe('recorded flows (integration)', () => {
               page: { url: ctx.url, state: ctx.state, viewport: ctx.viewport.name },
               target: { selector: 'html' },
               message: 'Mask probe.',
-              evidence: { data: { crops, full, raw, size } },
+              evidence: { data: { crops, full, fullRefused, raw, size } },
             }),
           ];
         },
@@ -368,6 +369,7 @@ describe('recorded flows (integration)', () => {
           | {
               crops: Record<string, { path: string; box: Rect | null }>;
               full: string;
+              fullRefused: boolean;
               raw: string;
               size: { width: number; height: number };
             }
@@ -396,6 +398,8 @@ describe('recorded flows (integration)', () => {
           expect(allMasked(img, inCrop), `${engine} ${sel}`).toBe(true);
           expect(hasLight(img), `${engine} ${sel}`).toBe(true);
         }
+        // A full-page capture lays the page out again, away from the masks: refused on this step.
+        expect(data.fullRefused, engine).toBe(true);
         const fullBytes = artifacts.files.get(data.full);
         expect(fullBytes, engine).toBeDefined();
         if (fullBytes) {

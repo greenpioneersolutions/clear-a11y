@@ -80,21 +80,25 @@ function unmaskedPixels(img: Image, box: Box): number {
 
 const hasLight = (img: Image) => img.data.some((v, i) => i % 4 === 0 && v > 200);
 
-/** A full-page masked screenshot; each selector's text boxes must be painted over. */
+/** A masked screenshot of the viewport; each selector's text boxes must be painted over. */
 async function expectMasked(page: Page, selectors: string[]): Promise<void> {
   const boxes = new Map<string, Box[]>();
   for (const sel of selectors) boxes.set(sel, await textBoxes(page, sel));
   const masking = flowScreenshotMasking(redaction);
-  const png = await takeScreenshot({ page, screenshotMasking: masking }, { fullPage: true });
+  const png = await takeScreenshot({ page, screenshotMasking: masking });
   const img = decodePng(png);
-  const width = await page.evaluate(() => document.documentElement.scrollWidth);
-  const scale = img.width / width;
+  const view = await page.evaluate(() => ({
+    width: window.innerWidth,
+    sx: window.scrollX,
+    sy: window.scrollY,
+  }));
+  const scale = img.width / view.width;
   for (const [sel, list] of boxes) {
     expect(list.length, sel).toBeGreaterThan(0);
     for (const b of list) {
       const scaled = {
-        x: b.x * scale,
-        y: b.y * scale,
+        x: (b.x - view.sx) * scale,
+        y: (b.y - view.sy) * scale,
         width: b.width * scale,
         height: b.height * scale,
       };
@@ -160,6 +164,79 @@ describe('flow-step screenshot masking (integration)', () => {
         "const i = document.createElement('input'); i.value = 'typed in a closed root'; r.append(i);</script>",
     );
     await expectMasked(page, ['#host']);
+  }, 60_000);
+
+  it('refuses a shot when a closed shadow root draws content outside its host', async () => {
+    // An autocomplete list inside a closed component, showing the typed email below the host.
+    const page = await pageWith(
+      '<div id="host" style="position: relative; width: 240px; height: 30px"></div>' +
+        "<script>const r = document.getElementById('host').attachShadow({ mode: 'closed' });" +
+        "const l = document.createElement('div'); l.textContent = 'Suggestion: ' + 'reader@' + 'example.test';" +
+        "l.style.cssText = 'position: absolute; top: 40px; left: 0; width: 300px'; r.append(l);</script>",
+    );
+    const masking = flowScreenshotMasking(redaction);
+    await expect(takeScreenshot({ page, screenshotMasking: masking })).rejects.toThrow(
+      /closed shadow root can't be masked: it draws content outside its host/,
+    );
+    expect(masking.stats.failed).toBe(1);
+    expect(
+      await page.evaluate(() => document.querySelectorAll('[data-clear-a11y-mask]').length),
+    ).toBe(0);
+  }, 60_000);
+
+  it('refuses a shot when a 0×0 closed shadow host renders positioned children', async () => {
+    const page = await pageWith(
+      '<div id="host" style="position: relative; width: 0; height: 0"></div>' +
+        "<script>const r = document.getElementById('host').attachShadow({ mode: 'closed' });" +
+        "const i = document.createElement('input'); i.value = 'typed in a closed root';" +
+        "i.style.cssText = 'position: absolute; top: 10px; left: 10px'; r.append(i);</script>",
+    );
+    const masking = flowScreenshotMasking(redaction);
+    await expect(takeScreenshot({ page, screenshotMasking: masking })).rejects.toThrow(
+      /closed shadow root/,
+    );
+  }, 60_000);
+
+  it('masks a sticky header and overflowing text in an element crop of a scrolled page', async () => {
+    // The secret text is pure red and nothing else on the page is, so any red pixel in the crop is
+    // an unmasked piece of it. A blue square in the header proves the header is in the crop.
+    const page = await pageWith(
+      '<header style="position: sticky; top: 0; z-index: 1; background: #fff; padding: 4px">' +
+        '<span style="display: inline-block; width: 20px; height: 20px; background: #0000ff"></span> ' +
+        `<span id="who" style="color: #ff0000">Signed in as ${EMAIL}</span></header>` +
+        '<div style="height: 1500px"></div>' +
+        '<div id="t" style="width: 300px; height: 540px; border: 1px solid #888">' +
+        `<div style="width: 40px; white-space: nowrap; color: #ff0000; margin-top: 480px">Hi ${EMAIL}</div>` +
+        '</div><div style="height: 800px"></div>',
+    );
+    await page.evaluate(() => window.scrollTo(0, 1200));
+    const masking = flowScreenshotMasking(redaction);
+    const ctx = {
+      page,
+      url: page.url(),
+      state: 'test',
+      viewport: { name: 'test', width: 800, height: 600 },
+      config: resolveConfig({ output: { screenshots: true } }),
+      artifacts: { save: async () => '' },
+      log: silentLogger,
+      screenshotMasking: masking,
+    } as PageContext;
+    const png = await captureElementPng(ctx, '#t');
+    expect(png).toBeDefined();
+    if (!png) return;
+    const img = decodePng(png);
+    let red = 0;
+    let blue = 0;
+    for (let i = 0; i < img.data.length; i += 4) {
+      const [r = 0, g = 0, b = 0] = img.data.subarray(i, i + 3);
+      if (r > 180 && g < 90 && b < 90) red++;
+      if (b > 180 && r < 90 && g < 90) blue++;
+    }
+    expect(blue).toBeGreaterThan(0);
+    expect(red).toBe(0);
+    expect(masking.isMasked(png)).toBe(true);
+    // The page's own scroll position is put back.
+    expect(await page.evaluate(() => window.scrollY)).toBe(1200);
   }, 60_000);
 
   it('masks a field below the fold in an element crop of a page already scrolled', async () => {

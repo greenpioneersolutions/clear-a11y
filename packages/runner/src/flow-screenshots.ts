@@ -7,11 +7,15 @@ import { foldCase, MIN_REDACT_LENGTH, type RedactionSet } from '@clear-a11y/core
  */
 export const SECRET_TEXT_WINDOW = 20_000;
 
-/** Whitespace and the separators pages put inside numbers and addresses: ` - . ( ) /`. */
-const SEPARATORS = /[\s\-.()/]+/g;
+/**
+ * Whitespace, the separators pages put inside numbers and addresses (` - . ( ) /`), and invisible
+ * characters that split text without showing: soft hyphen (U+00AD), zero-width space, non-joiner
+ * and joiner (U+200B to U+200D), word joiner (U+2060) and the byte order mark (U+FEFF).
+ */
+const SEPARATORS = /[\s\-.()/\u00AD\u200B-\u200D\u2060\uFEFF]+/g;
 
 /**
- * `text` case-folded with whitespace and separators removed, so `4242 4242 4242 4242`,
+ * `text` case-folded with whitespace, separators and invisible characters removed, so `4242 4242 4242 4242`,
  * `(020) 7946-0000` or `jane` and `@x.com` laid out on two lines compare equal to the value as
  * typed. One character class under one quantifier: linear. Pure.
  */

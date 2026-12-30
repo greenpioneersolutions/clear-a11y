@@ -110,12 +110,15 @@ export {
   SCREENSHOT_MASK_MAX_BOXES,
   SCREENSHOT_MASK_TIMEOUT_MS,
   SCREENSHOT_MASK_WORK_BUDGET,
+  scrollToShow,
   takeScreenshot,
   textMaskTargets,
   UNMASKED_INPUT_TYPES,
+  viewportClip,
   type ClosedShadowHostMarker,
   type ClosedShadowHostMarks,
   type ScreenshotMaskingOptions,
+  type ScrollPoint,
   type TextTree,
 } from './screenshot-mask.js';
 export {

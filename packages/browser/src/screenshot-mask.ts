@@ -35,7 +35,7 @@ export const SCREENSHOT_MASK_LIMITS = { maxElements: 20_000, maxChars: 500_000 }
  * matcher runs synchronously and a timeout can't interrupt it, so the walk stops itself here and
  * the screenshot isn't taken.
  */
-export const SCREENSHOT_MASK_WORK_BUDGET = 10_000_000;
+export const SCREENSHOT_MASK_WORK_BUDGET = 2_000_000;
 
 /** Most boxes drawn over text that lies outside its element's own box, per screenshot. */
 export const SCREENSHOT_MASK_MAX_BOXES = 500;
@@ -451,7 +451,10 @@ async function readTextTree(
 
 /** The marks on hosts of closed shadow roots for one screenshot (`ScreenshotMaskingOptions`). */
 export interface ClosedShadowHostMarks {
-  /** True when every host of a closed shadow root on the page now carries the mark. */
+  /**
+   * True when every host of a closed shadow root on the page now carries the mark and the root
+   * still draws nothing outside its host's box.
+   */
   verify(): Promise<boolean>;
   cleanup(): Promise<void>;
 }
@@ -465,35 +468,110 @@ export type ClosedShadowHostMarker = (
 
 interface CdpNode {
   backendNodeId: number;
-  attributes?: string[];
   children?: CdpNode[];
   shadowRoots?: CdpNode[];
   shadowRootType?: string;
 }
 
 /**
+ * Runs in the page over CDP, with `this` a closed shadow root: refuses (returns why) when its host
+ * is shown with `display: contents`, or when anything the root renders (text, elements, open roots
+ * inside it) lies outside the host's own box, such as a dropdown, a tooltip or a fixed toast, or
+ * children of a 0×0 host. Rects are cut to the document's scroll area first (nothing outside it is
+ * captured). With `mark` it marks the host; without, it checks the host is still marked. Returns
+ * 'ok' otherwise.
+ */
+function closedRootProblem(this: ShadowRoot, attr: string, nonce: string, mark: boolean): string {
+  const host = this.host;
+  const tol = 1;
+  if (getComputedStyle(host).display === 'contents')
+    return 'its host is shown with display: contents';
+  const own = host.getBoundingClientRect();
+  const scrollW = document.documentElement.scrollWidth;
+  const scrollH = document.documentElement.scrollHeight;
+  const rects: DOMRect[] = [];
+  const add = (node: Node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    rects.push(...Array.from(range.getClientRects()));
+  };
+  add(this);
+  const walk: Element[] = Array.from(this.children);
+  let seen = 0;
+  while (walk.length) {
+    if (++seen > 5_000) return 'it has too many elements to measure';
+    const e = walk.pop() as Element;
+    rects.push(e.getBoundingClientRect());
+    if (e.shadowRoot) {
+      add(e.shadowRoot);
+      walk.push(...Array.from(e.shadowRoot.children));
+    }
+    walk.push(...Array.from(e.children));
+  }
+  for (const q of rects) {
+    if (q.width <= 0 || q.height <= 0) continue;
+    const left = Math.max(q.left, -window.scrollX);
+    const top = Math.max(q.top, -window.scrollY);
+    const right = Math.min(q.right, scrollW - window.scrollX);
+    const bottom = Math.min(q.bottom, scrollH - window.scrollY);
+    if (right - left <= 0 || bottom - top <= 0) continue;
+    if (
+      left < own.left - tol ||
+      top < own.top - tol ||
+      right > own.right + tol ||
+      bottom > own.bottom + tol
+    ) {
+      return 'it draws content outside its host';
+    }
+  }
+  if (mark) host.setAttribute(attr, nonce);
+  else if (host.getAttribute(attr) !== nonce) return 'its host is not marked';
+  return 'ok';
+}
+
+/**
  * The default `ClosedShadowHostMarker`: the page's own script can't see into a closed shadow root,
  * and neither can Playwright's selectors, so its fields, frames and text can't be masked one by
- * one. Over CDP (`DOM.getDocument` with `pierce`) each host of a closed root is found and marked,
- * so the host is masked whole, as frames are. A host shown with `display: contents` has no box of
- * its own to mask: the screenshot is refused. Frames' documents are skipped (masked whole).
+ * one. Over CDP (`DOM.getDocument` with `pierce`) each closed root is found and its host marked, so
+ * the host is masked whole, as frames are. The root is resolved over CDP and measured
+ * (`closedRootProblem`): a host with no box of its own (`display: contents`), or a root that draws
+ * anything outside its host's box, refuses the screenshot. `verify` measures every closed root
+ * again. Frames' documents are skipped (masked whole). Needs CDP: in other browsers it throws, and
+ * the screenshot isn't taken.
  */
 export const markClosedShadowHosts: ClosedShadowHostMarker = async (page, attr, nonce) => {
   const cdp: CDPSession = await page.context().newCDPSession(page);
   const group = `clear-a11y-mask-${nonce}`;
   const objectIds: string[] = [];
-  const find = async (): Promise<CdpNode[]> => {
+  const problemFn = String(closedRootProblem);
+  /** Every closed shadow root on the page. */
+  const findRoots = async (): Promise<CdpNode[]> => {
     const { root } = (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })) as {
       root: CdpNode;
     };
-    const hosts: CdpNode[] = [];
+    const roots: CdpNode[] = [];
     const stack: CdpNode[] = [root];
     while (stack.length) {
       const node = stack.pop() as CdpNode;
-      if (node.shadowRoots?.some((r) => r.shadowRootType === 'closed')) hosts.push(node);
+      for (const r of node.shadowRoots ?? []) if (r.shadowRootType === 'closed') roots.push(r);
       stack.push(...(node.children ?? []), ...(node.shadowRoots ?? []));
     }
-    return hosts;
+    return roots;
+  };
+  /** `closedRootProblem` on one root, resolved into `objectGroup`. */
+  const measure = async (root: CdpNode, objectGroup: string, mark: boolean) => {
+    const { object } = await cdp.send('DOM.resolveNode', {
+      backendNodeId: root.backendNodeId,
+      objectGroup,
+    });
+    if (!object.objectId) throw new ScreenshotMaskError('a closed shadow root could not be read');
+    const { result } = await cdp.send('Runtime.callFunctionOn', {
+      objectId: object.objectId,
+      functionDeclaration: problemFn,
+      arguments: [{ value: attr }, { value: nonce }, { value: mark }],
+      returnByValue: true,
+    });
+    return { objectId: object.objectId, problem: result.value as unknown };
   };
   const cleanup = async () => {
     try {
@@ -502,7 +580,7 @@ export const markClosedShadowHosts: ClosedShadowHostMarker = async (page, attr, 
           .send('Runtime.callFunctionOn', {
             objectId,
             functionDeclaration:
-              'function (a, n) { if (this.getAttribute(a) === n) this.removeAttribute(a); }',
+              'function (a, n) { const h = this.host; if (h.getAttribute(a) === n) h.removeAttribute(a); }',
             arguments: [{ value: attr }, { value: nonce }],
           })
           .catch(() => undefined);
@@ -513,22 +591,11 @@ export const markClosedShadowHosts: ClosedShadowHostMarker = async (page, attr, 
     }
   };
   try {
-    for (const host of await find()) {
-      const { object } = await cdp.send('DOM.resolveNode', {
-        backendNodeId: host.backendNodeId,
-        objectGroup: group,
-      });
-      if (!object.objectId) throw new ScreenshotMaskError('a closed shadow root could not be read');
-      objectIds.push(object.objectId);
-      const { result } = await cdp.send('Runtime.callFunctionOn', {
-        objectId: object.objectId,
-        functionDeclaration:
-          'function (a, n) { if (getComputedStyle(this).display === "contents") return false; this.setAttribute(a, n); return true; }',
-        arguments: [{ value: attr }, { value: nonce }],
-        returnByValue: true,
-      });
-      if (result.value !== true) {
-        throw new ScreenshotMaskError('a closed shadow root has no box of its own to mask');
+    for (const root of await findRoots()) {
+      const { objectId, problem } = await measure(root, group, true);
+      objectIds.push(objectId);
+      if (problem !== 'ok') {
+        throw new ScreenshotMaskError(`a closed shadow root can't be masked: ${String(problem)}`);
       }
     }
   } catch (err) {
@@ -537,14 +604,17 @@ export const markClosedShadowHosts: ClosedShadowHostMarker = async (page, attr, 
   }
   return {
     verify: async () => {
-      for (const host of await find()) {
-        const a = host.attributes ?? [];
-        let marked = false;
-        for (let i = 0; i + 1 < a.length; i += 2)
-          if (a[i] === attr && a[i + 1] === nonce) marked = true;
-        if (!marked) return false;
+      const checkGroup = `${group}-check`;
+      try {
+        for (const root of await findRoots()) {
+          if ((await measure(root, checkGroup, false)).problem !== 'ok') return false;
+        }
+        return true;
+      } finally {
+        await cdp
+          .send('Runtime.releaseObjectGroup', { objectGroup: checkGroup })
+          .catch(() => undefined);
       }
-      return true;
     },
     cleanup,
   };
@@ -696,6 +766,9 @@ export function createScreenshotMasking(options: ScreenshotMaskingOptions): Scre
  * Takes a screenshot of `page` (default `ctx.page`). On a flow step with masking
  * (`ctx.screenshotMasking`) it adds the mask, and throws `ScreenshotMaskError`, returning nothing,
  * when the mask can't be computed or the page shows a value outside it right after the shot.
+ * There a full-page capture with a `clip` is taken from the viewport instead: the window is
+ * scrolled so the clip is in view and put back afterwards. A full-page capture without a clip, or a
+ * clip larger than the viewport, isn't taken.
  * Everywhere else it is `page.screenshot(options)`. Use it for every screenshot that may be saved
  * as evidence; a capture only measured for its pixels (contrast,
  * focus indicators) uses `page.screenshot` so the mask doesn't change the measurement, and is
@@ -708,32 +781,106 @@ export async function takeScreenshot(
 ): Promise<Buffer> {
   const masking = ctx.screenshotMasking;
   if (!masking) return page.screenshot(options);
-  let mask: PreparedMask;
+  let restore: ScrollPoint | undefined;
   try {
-    mask = await masking.prepare(page);
-  } catch (err) {
-    masking.stats.failed++;
-    throw err;
-  }
-  try {
-    const png = await page.screenshot({
-      ...options,
-      mask: [...(options.mask ?? []), ...mask.locators],
-      maskColor: masking.color,
-    });
-    // Text that came to show a value while the screenshot was taken: drop it.
-    if (!(await mask.verify())) {
-      masking.stats.failed++;
-      throw new ScreenshotMaskError(
-        'the page changed what it shows while the screenshot was taken',
-      );
+    let shot = options;
+    if (options.fullPage) {
+      // Chromium lays the page out again for a full-page capture, so fixed, sticky and vh-sized
+      // content can move away from masks measured before it. On a masked step the area is
+      // scrolled into view and captured from the viewport, in the layout the masks are measured in.
+      if (!options.clip) {
+        throw new ScreenshotMaskError('full-page screenshots are not taken on a masked flow step');
+      }
+      const before = await page.evaluate(() => ({
+        x: window.scrollX,
+        y: window.scrollY,
+        width: window.visualViewport?.width ?? window.innerWidth,
+        height: window.visualViewport?.height ?? window.innerHeight,
+      }));
+      restore = { x: before.x, y: before.y };
+      const now = await scrollPageTo(page, scrollToShow(options.clip, before));
+      const clip = viewportClip(options.clip, now, before);
+      if (!clip) {
+        throw new ScreenshotMaskError('the area is larger than the viewport on a masked flow step');
+      }
+      const { fullPage: _fullPage, ...rest } = options;
+      shot = { ...rest, clip };
     }
-    masking.vouch(png);
-    masking.stats.masked++;
-    return png;
+    const mask = await masking.prepare(page);
+    try {
+      const png = await page.screenshot({
+        ...shot,
+        mask: [...(shot.mask ?? []), ...mask.locators],
+        maskColor: masking.color,
+      });
+      // Text that came to show a value while the screenshot was taken: drop it.
+      if (!(await mask.verify())) {
+        throw new ScreenshotMaskError(
+          'the page changed what it shows while the screenshot was taken',
+        );
+      }
+      masking.vouch(png);
+      masking.stats.masked++;
+      return png;
+    } finally {
+      await mask.cleanup().catch(() => undefined);
+    }
+  } catch (err) {
+    if (err instanceof ScreenshotMaskError) masking.stats.failed++;
+    throw err;
   } finally {
-    await mask.cleanup().catch(() => undefined);
+    if (restore) await scrollPageTo(page, restore).catch(() => undefined);
   }
+}
+
+/** A scroll position, in CSS px. */
+export interface ScrollPoint {
+  x: number;
+  y: number;
+}
+
+/** Scrolls the window at once (ignoring `scroll-behavior: smooth`) and returns where it ended. */
+async function scrollPageTo(page: Page, to: ScrollPoint): Promise<ScrollPoint> {
+  return page.evaluate((p) => {
+    window.scrollTo({ left: p.x, top: p.y, behavior: 'instant' });
+    return { x: window.scrollX, y: window.scrollY };
+  }, to);
+}
+
+/**
+ * Where to scroll so `clip` (page coordinates) sits in the middle of a viewport of `view`'s size,
+ * never above or left of the page's start. Pure.
+ */
+export function scrollToShow(
+  clip: { x: number; y: number; width: number; height: number },
+  view: { width: number; height: number },
+): ScrollPoint {
+  return {
+    x: Math.max(0, Math.floor(clip.x - (view.width - clip.width) / 2)),
+    y: Math.max(0, Math.floor(clip.y - (view.height - clip.height) / 2)),
+  };
+}
+
+/**
+ * `clip` (page coordinates) in viewport coordinates once the window is scrolled to `scroll`, or
+ * undefined when it doesn't lie whole inside a viewport of `view`'s size (half a pixel of rounding
+ * is allowed, then cut off). Pure.
+ */
+export function viewportClip(
+  clip: { x: number; y: number; width: number; height: number },
+  scroll: ScrollPoint,
+  view: { width: number; height: number },
+): { x: number; y: number; width: number; height: number } | undefined {
+  const tol = 0.5;
+  const x = clip.x - scroll.x;
+  const y = clip.y - scroll.y;
+  if (x < -tol || y < -tol || x + clip.width > view.width + tol) return undefined;
+  if (y + clip.height > view.height + tol) return undefined;
+  const left = Math.max(0, x);
+  const top = Math.max(0, y);
+  const width = Math.min(x + clip.width, view.width) - left;
+  const height = Math.min(y + clip.height, view.height) - top;
+  return width > 0 && height > 0 ? { x: left, y: top, width, height } : undefined;
 }
 
 /**

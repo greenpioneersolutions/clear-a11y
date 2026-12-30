@@ -45,6 +45,9 @@ describe('showsSecret', () => {
     // A flex row that puts each part of the address in its own box.
     expect(showsSecret(redaction, 'reader\n@example.test')).toBe(true);
     expect(showsSecret(redaction, 'READER @ EXAMPLE . TEST')).toBe(true);
+    // Invisible characters a page puts inside a value to let it wrap.
+    expect(showsSecret(redaction, 'reader@\u200Bexample.test')).toBe(true);
+    expect(showsSecret(redaction, 're\u00ADader@exam\u2060ple\u200C.te\u200Dst\uFEFF')).toBe(true);
   });
 
   it('does not match a value whose text is under 4 characters once separators are removed', () => {
@@ -54,6 +57,7 @@ describe('showsSecret', () => {
 
   it('compacts text by removing whitespace and separators, ignoring case', () => {
     expect(compactText(' (020) 7946-0000 / A.B ')).toBe('02079460000ab');
+    expect(compactText('a\u00ADb\u200Bc\u200Cd\u200De\u2060f\uFEFFg')).toBe('abcdefg');
   });
 
   it('does not match ordinary text, or values too short to match in text', () => {
