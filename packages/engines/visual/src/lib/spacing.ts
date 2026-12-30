@@ -28,7 +28,13 @@ import { round, type VisualRun } from './context.js';
 import type { TextBox } from './geometry.js';
 import { measureLayout, settle, type LayoutSnapshot } from './layout.js';
 import { declaredClipStyles } from './matched-styles.js';
-import { confirmGeneratedClips, paragraphBlocks, widenedTier } from './spacing-coverage.js';
+import {
+  confirmGeneratedClips,
+  generatedOverlaps,
+  paragraphBlocks,
+  widenedTier,
+  type GeneratedOverlap,
+} from './spacing-coverage.js';
 
 /** Inline spacing declarations measured, and findings reported, per page view. */
 const MAX_INLINE_MEASURES = 200;
@@ -48,6 +54,8 @@ const CONTROL_PASS_MS = 3_000;
 const MAX_PARAGRAPH_CANDIDATES = 400;
 const MAX_WIDENED_FINDINGS = 10;
 const WIDENED_PASS_MS = 1_500;
+/** Elements with text drawn by `::before`/`::after` measured for overlap, per page view. */
+const MAX_GENERATED_BOXES = 100;
 
 const SPACED: Record<SpacingProperty, string> = {
   'letter-spacing': 'letters',
@@ -217,10 +225,14 @@ async function emitOverlap(
   options: { coverage?: Coverage; beforeShot?: string } = {},
 ): Promise<void> {
   const { coverage = 'exact', beforeShot } = options;
+  const what =
+    coverage === 'generated-text'
+      ? `the text drawn by the CSS ::before or ::after content of ${text.selector}`
+      : `text in ${text.selector}`;
   await run.emit(textSpacingClippedRule, {
     selector: text.selector,
     tier: 'likely',
-    message: `${APPLIED[coverage]}, text in ${text.selector} overlaps ${other.kind === 'control' ? 'the control' : 'the text in'} ${other.selector}, so parts of it can't be read.`,
+    message: `${APPLIED[coverage]}, ${what} overlaps ${other.kind === 'control' ? 'the control' : 'the text in'} ${other.selector}, so parts of it can't be read.`,
     evidence: {
       data: {
         overlap: other.selector,
@@ -354,35 +366,88 @@ async function reportSpacedLayout(
   return reported;
 }
 
+/** What the generated-text passes measured, before and with the spacing (#212 item 5). */
+interface GeneratedMeasures {
+  clipsBefore: readonly ClipMeasure[];
+  clipsAfter: readonly ClipMeasure[];
+  boxesBefore: readonly TextBox[];
+  boxesAfter: readonly TextBox[];
+}
+
 /**
- * Wider coverage (#212 item 5): clipping boxes whose only text is drawn by `::before`/`::after`
- * (the default clipping measure looks for text nodes and passes them by). A box that hides more
- * with the spacing is measured again with its generated text turned off: kept only when that
- * undoes the extra hidden content, so the lost content is that text. Never `violation`.
+ * Clipping boxes whose only text is drawn by `::before`/`::after` (the default clipping measure
+ * looks for text nodes and passes them by). A box that hides more with the spacing is measured
+ * again with its generated text turned off: kept only when that undoes the extra hidden content,
+ * so the lost content is that text.
  */
-async function reportGeneratedClips(
+async function generatedClips(
   run: VisualRun,
-  before: readonly ClipMeasure[],
-  after: readonly ClipMeasure[],
-  reported: Set<string>,
-): Promise<void> {
-  const fresh = classifyNewClips(before, after, { cutTier: 'likely', wholeLine: true })
+  m: GeneratedMeasures,
+  reported: ReadonlySet<string>,
+): Promise<ClassifiedClip[]> {
+  const fresh = classifyNewClips(m.clipsBefore, m.clipsAfter, {
+    cutTier: 'likely',
+    wholeLine: true,
+  })
     .filter((c) => !reported.has(c.after.selector))
     .slice(0, MAX_WIDENED_FINDINGS);
-  if (!fresh.length || run.outOfTime(WIDENED_PASS_MS)) return;
+  if (!fresh.length) return [];
   const without = await run.ctx.page.evaluate(
     (ids) => window.__ca11yVisual.clipsWithoutGenerated(ids),
     fresh.map((c) => c.after.id),
   );
-  const confirmed = confirmGeneratedClips(fresh, without);
-  if (!confirmed.length) return;
-  const declared = await causesFor(run, confirmed);
-  for (const c of confirmed) {
+  return confirmGeneratedClips(fresh, without);
+}
+
+/**
+ * Wider coverage (#212 item 5): text drawn by `::before`/`::after`, on the page and in open shadow
+ * roots. (1) Clipping boxes that cut it off (`generatedClips`). (2) Elements whose only text is
+ * generated (a label or badge made of CSS content) that run into other text or a control once the
+ * spacing is applied (`generatedOverlaps`), compared like the exact pass's overlaps. Both get a
+ * crop from before the spacing, like the exact pass's findings. Never `violation`. Leaves the
+ * spacing on.
+ */
+async function reportGeneratedText(
+  run: VisualRun,
+  base: LayoutSnapshot,
+  after: LayoutSnapshot,
+  m: GeneratedMeasures,
+  reported: Set<string>,
+  setSpacing: (on: boolean) => Promise<void>,
+): Promise<void> {
+  if (run.outOfTime(WIDENED_PASS_MS)) return;
+  const clips = await generatedClips(run, m, reported);
+  const clipped = new Set(clips.map((c) => c.after.selector));
+  const overlaps: GeneratedOverlap[] = generatedOverlaps(
+    { boxes: base.boxes, generated: m.boxesBefore },
+    { boxes: after.boxes, generated: m.boxesAfter },
+  )
+    .filter((o) => !reported.has(o.text.selector) && !clipped.has(o.text.selector))
+    .filter((o, i, list) => list.findIndex((x) => x.text.id === o.text.id) === i)
+    .slice(0, MAX_WIDENED_FINDINGS);
+  if (!clips.length && !overlaps.length) return;
+  const declared = await causesFor(run, clips);
+  const before = await beforeShots(
+    run,
+    [...clips.map((c) => c.after.selector), ...overlaps.map((o) => o.text.selector)],
+    setSpacing,
+  );
+  for (const c of clips) {
+    const beforeShot = before.get(c.after.selector);
     await emitClip(run, c, declared.get(c.after.id), {
       coverage: 'generated-text',
       tier: widenedTier(c),
+      ...(beforeShot ? { beforeShot } : {}),
     });
     reported.add(c.after.selector);
+  }
+  for (const o of overlaps) {
+    const beforeShot = before.get(o.text.selector);
+    await emitOverlap(run, o, {
+      coverage: 'generated-text',
+      ...(beforeShot ? { beforeShot } : {}),
+    });
+    reported.add(o.text.selector);
   }
 }
 
@@ -444,8 +509,9 @@ async function reportParagraphSpacing(
  * inline `!important`), then look for new clipping or overlap, name the CSS that clips, and add
  * crops from before and after the spacing. (c) Hit-test the page's controls before and after the
  * spacing: one pushed out of a clipping box or covered has lost its function (#212). (d) Wider
- * coverage, never `violation` (#212 item 5): text drawn by `::before`/`::after` in clipping boxes,
- * and the 2em paragraph spacing on `<div>`/`<li>` blocks that work as paragraphs.
+ * coverage, never `violation` (#212 item 5): text drawn by `::before`/`::after` that clipping
+ * boxes cut off or that runs into other text, also in open shadow roots, and the 2em paragraph
+ * spacing on `<div>`/`<li>` blocks that work as paragraphs.
  */
 export async function checkTextSpacing(run: VisualRun, base: LayoutSnapshot): Promise<void> {
   const { page } = run.ctx;
@@ -453,6 +519,9 @@ export async function checkTextSpacing(run: VisualRun, base: LayoutSnapshot): Pr
   // The baseline: which elements show text, so boxes that only start clipping count (#212).
   const rendered = new Set(await page.evaluate(() => window.__ca11yVisual.renderedTextIds()));
   const generatedBefore = await page.evaluate(() => window.__ca11yVisual.clipping(true));
+  const generatedBoxes = () =>
+    page.evaluate((max) => window.__ca11yVisual.generatedTextBoxes(max), MAX_GENERATED_BOXES);
+  const boxesBefore = run.outOfTime(WIDENED_PASS_MS) ? [] : await generatedBoxes();
   const setSpacing = async (on: boolean) => {
     await page.evaluate((v) => window.__ca11yVisual.setTextSpacing(v), on);
   };
@@ -460,9 +529,15 @@ export async function checkTextSpacing(run: VisualRun, base: LayoutSnapshot): Pr
   await setSpacing(true);
   try {
     const after = await measureLayout(page);
-    const generatedAfter = await page.evaluate(() => window.__ca11yVisual.clipping(true));
+    const generated: GeneratedMeasures = {
+      clipsBefore: generatedBefore,
+      clipsAfter: await page.evaluate(() => window.__ca11yVisual.clipping(true)),
+      boxesBefore,
+      // Nothing to compare when no element showed generated text before the spacing.
+      boxesAfter: boxesBefore.length ? await generatedBoxes() : [],
+    };
     const reported = await reportSpacedLayout(run, base, after, rendered, atRest, setSpacing);
-    await reportGeneratedClips(run, generatedBefore, generatedAfter, reported);
+    await reportGeneratedText(run, base, after, generated, reported, setSpacing);
     await reportParagraphSpacing(run, after, rendered, reported);
   } finally {
     await setSpacing(false);

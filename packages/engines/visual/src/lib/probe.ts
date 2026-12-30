@@ -357,14 +357,15 @@ export interface VisualProbe {
    * Elements that clip their content (`overflow: hidden | clip`) and hold visible text, with how
    * much they hide. Walks open shadow roots and same-origin frames (`__ca11yComposed`).
    *
-   * With `generatedOnly` (#212 item 5), instead the clipping boxes of the top document and its
-   * same-origin frames that hold no text nodes but show words drawn by CSS `::before`/`::after`
-   * (on the box or inside it): the text the default call can't see.
+   * With `generatedOnly` (#212 item 5), instead the clipping boxes that hold no text nodes but show
+   * words drawn by CSS `::before`/`::after` (on the box or inside it): the text the default call
+   * can't see. These are found in open shadow roots and same-origin frames too.
    */
   clipping(generatedOnly?: boolean): ClipMeasure[];
   /**
    * The clipping boxes with these probe ids, measured with the generated text (`::before` and
-   * `::after` content) of each box and everything inside it turned off, then turned on again.
+   * `::after` content) of each box and everything inside it turned off, then turned on again. The
+   * rule that turns it off goes in each box's own document or open shadow root.
    */
   clipsWithoutGenerated(ids: number[]): ClipMeasure[];
   /**
@@ -384,6 +385,14 @@ export interface VisualProbe {
    * top page and cut to where the frame shows it.
    */
   textBoxes(maxText: number, maxControls: number): TextBox[];
+  /**
+   * Boxes of the words drawn by CSS `::before`/`::after` on up to `max` elements that have no text
+   * in the HTML, on themselves or inside them (a label or badge made of generated content), as
+   * `generated` text boxes in page coordinates, for the text-spacing overlap check (#212 item 5).
+   * Controls are left out (`textBoxes` measures them as controls), and so is fixed content. Walks
+   * open shadow roots and same-origin frames.
+   */
+  generatedTextBoxes(max: number): TextBox[];
   /**
    * Up to `max` spacing properties (letter-spacing, word-spacing, line-height) that a style
    * attribute declares with `!important` on an element with visible text of its own, with the used
@@ -522,8 +531,8 @@ export interface VisualProbe {
    */
   pathMisses(points: { x: number; y: number }[], triggerId: number, contentIds: number[]): number;
   /**
-   * Hides the elements with `visibility: hidden` (true) or puts their own inline visibility back
-   * (false), for a capture of what they cover.
+   * Hides the elements with `visibility: hidden` (true) or puts their style attributes back
+   * exactly as they were (false), for a capture of what they cover.
    */
   setLifted(ids: number[], lifted: boolean): void;
   /** For each trigger, whether it contains another of the list (a wrapper around a trigger). */
@@ -793,6 +802,18 @@ export function installVisualProbe(): void {
   /** An HTML element, from any frame (`instanceof HTMLElement` is false across realms). */
   const isHtml = (el: Element): el is HTMLElement =>
     el.namespaceURI === 'http://www.w3.org/1999/xhtml';
+  /**
+   * Puts an element's style attribute back exactly as it was before a check changed its inline
+   * style: removed when there was none (`null`), else the original text. Chromium writes an inline
+   * style changed through `el.style` back to the attribute lazily, so a `removeAttribute` right
+   * after such a change can be undone later, leaving an empty `style=""` the page never had.
+   * Reading the attribute first writes the pending change, so the removal sticks.
+   */
+  const restoreStyleAttr = (el: Element, attr: string | null): void => {
+    if (el.getAttribute('style') === attr) return;
+    if (attr === null) el.removeAttribute('style');
+    else el.setAttribute('style', attr);
+  };
 
   /** How much a clipping box hides now, or undefined when it doesn't clip. */
   const clipMeasure = (el: HTMLElement, selector: string): ClipMeasure | undefined => {
@@ -816,15 +837,17 @@ export function installVisualProbe(): void {
     };
   };
 
+  /** The element's `::before` or `::after` draws text with words. */
+  const generatedWords = (el: Element, which: '::before' | '::after'): boolean => {
+    const pcs = C.view(el).getComputedStyle(el, which);
+    const content = pcs.content;
+    if (!content || content === 'none' || content === 'normal') return false;
+    if (pcs.display === 'none' || pcs.visibility !== 'visible') return false;
+    return hasWords(generatedText(content, (n) => el.getAttribute(n)));
+  };
   /** Generated text (`::before`/`::after` content) with words, on the element itself. */
   const ownGeneratedWords = (el: Element): boolean =>
-    (['::before', '::after'] as const).some((which) => {
-      const pcs = C.view(el).getComputedStyle(el, which);
-      const content = pcs.content;
-      if (!content || content === 'none' || content === 'normal') return false;
-      if (pcs.display === 'none' || pcs.visibility !== 'visible') return false;
-      return hasWords(generatedText(content, (n) => el.getAttribute(n)));
-    });
+    generatedWords(el, '::before') || generatedWords(el, '::after');
   /** Elements looked at inside a clipping box for generated text. */
   const MAX_GENERATED_SCAN = 50;
   /** The box or one of its first descendants shows generated text with words. */
@@ -842,8 +865,6 @@ export function installVisualProbe(): void {
       if (!isHtml(el)) continue;
       if (el.matches('input, select, textarea, iframe, frame, video, canvas, img')) continue;
       if (el.closest('svg')) continue;
-      // Generated text is turned off with a document style sheet, which can't reach shadow roots.
-      if (generatedOnly && C.root(el) !== el.ownerDocument) continue;
       const cs = C.style(el);
       if (!clips(cs.overflowX) && !clips(cs.overflowY)) continue;
       if (el.clientWidth <= 2 || el.clientHeight <= 2) continue;
@@ -870,11 +891,28 @@ export function installVisualProbe(): void {
     const boxes = ids
       .map((id) => byId.get(id))
       .filter((el): el is HTMLElement => !!el && el.isConnected && isHtml(el));
+    // The rule goes in each box's own root: its document (a frame has its own), or the open shadow
+    // root it is in, which a document style sheet doesn't reach. The box's generated text and that
+    // of everything inside it in the same root are turned off.
     const styles: Element[] = [];
-    for (const doc of new Set(boxes.map((el) => el.ownerDocument))) {
+    const sheets: { root: ShadowRoot; sheet: CSSStyleSheet }[] = [];
+    for (const root of new Set(boxes.map((el) => C.root(el)))) {
+      const doc = root.nodeType === 9 ? (root as Document) : (root.ownerDocument ?? document);
+      if (root.nodeType !== 9) {
+        try {
+          const sheet = new (doc.defaultView ?? window).CSSStyleSheet();
+          sheet.replaceSync(GENERATED_OFF_CSS);
+          const shadow = root as ShadowRoot;
+          shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, sheet];
+          sheets.push({ root: shadow, sheet });
+          continue;
+        } catch {
+          // No constructable style sheets: a <style> element in the shadow root instead.
+        }
+      }
       const s = doc.createElement('style');
       s.textContent = GENERATED_OFF_CSS;
-      (doc.head ?? doc.documentElement).appendChild(s);
+      (root.nodeType === 9 ? (doc.head ?? doc.documentElement) : root).appendChild(s);
       styles.push(s);
     }
     const out: ClipMeasure[] = [];
@@ -888,6 +926,8 @@ export function installVisualProbe(): void {
     } finally {
       for (const el of boxes) el.removeAttribute(GENERATED_OFF);
       for (const s of styles) s.remove();
+      for (const { root, sheet } of sheets)
+        root.adoptedStyleSheets = root.adoptedStyleSheets.filter((x) => x !== sheet);
     }
     return out;
   };
@@ -958,7 +998,7 @@ export function installVisualProbe(): void {
    * coordinates: moved by its frames' offset and cut to where its frame shows it. Undefined when
    * the frame doesn't show that part.
    */
-  const topPageBox = (el: Element, r: DOMRect | DOMRectReadOnly): Box | undefined => {
+  const topPageBox = (el: Element, r: Box): Box | undefined => {
     const f = C.frame(el);
     const b: Box = { x: r.x + f.x, y: r.y + f.y, width: r.width, height: r.height };
     const shown = f.bounds ? intersect(b, f.bounds) : b;
@@ -1097,6 +1137,78 @@ export function installVisualProbe(): void {
     return out;
   };
 
+  /** Elements looked at for generated text boxes, so a very large page stays quick. */
+  const MAX_GENERATED_LOOKS = 3_000;
+  /**
+   * Where an element's `::before` or `::after` draws its text, in page coordinates and cut to the
+   * box that clips it. A positioned pseudo-element has a box of its own (`generatedBox`); text in
+   * the flow fills the element, whose line fragments are used when it is inline. A block with a
+   * fixed size lets its text run past its edge (overflow visible), as far as its scrollable
+   * overflow reaches, so that part counts too.
+   */
+  const generatedTextRects = (el: HTMLElement, which: '::before' | '::after'): Box[] => {
+    const pcs = C.view(el).getComputedStyle(el, which);
+    if (pcs.position === 'fixed') return [];
+    let boxes: Box[];
+    if (pcs.position === 'absolute') {
+      const b = generatedBox(el, which);
+      boxes = b ? [b] : [];
+    } else if (C.style(el).display === 'inline') {
+      boxes = Array.from(el.getClientRects());
+    } else {
+      const r = el.getBoundingClientRect();
+      boxes = [
+        {
+          x: r.x,
+          y: r.y,
+          width: Math.max(r.width, el.clientLeft + el.scrollWidth),
+          height: Math.max(r.height, el.clientTop + el.scrollHeight),
+        },
+      ];
+    }
+    const clip = clipBoxOf(el);
+    return boxes
+      .filter((b) => b.width >= 1 && b.height >= 1)
+      .map((b) => {
+        const t = topPageBox(el, b);
+        return t && clip ? intersect(t, clip) : t;
+      })
+      .filter((b): b is Box => !!b);
+  };
+  const generatedTextBoxes = (max: number): TextBox[] => {
+    renderCache.clear();
+    fixedCache.clear();
+    const out: TextBox[] = [];
+    let looked = 0;
+    for (const el of C.elements()) {
+      if (out.length >= max || looked >= MAX_GENERATED_LOOKS) break;
+      if (!isHtml(el) || SKIP_TEXT.has(el.tagName) || el.closest('svg')) continue;
+      if (el.matches(INTERACTIVE) || ownText(el).length) continue;
+      looked++;
+      const parts = (['::before', '::after'] as const).filter((w) => generatedWords(el, w));
+      if (!parts.length) continue;
+      if (!H.isVisible(el) || !isRendered(el) || inFixed(el) || hasVisibleText(el)) continue;
+      const selector = C.selector(el);
+      if (!selector) continue;
+      const rects = parts.flatMap((w) => generatedTextRects(el, w));
+      if (!rects.length) continue;
+      out.push(
+        withLayer(
+          {
+            id: idOf(el),
+            selector,
+            kind: 'text',
+            rects,
+            ancestors: ancestorIds(el),
+            generated: true,
+          },
+          el,
+        ),
+      );
+    }
+    return out;
+  };
+
   const SPACING_PROPS = ['letter-spacing', 'word-spacing', 'line-height'] as const;
   /** Tops of the element's own text lines, in its viewport, sorted, one per line. */
   const lineTops = (el: Element, texts: Text[]): number[] => {
@@ -1192,15 +1304,12 @@ export function installVisualProbe(): void {
   };
   const paragraphAttrs = new Map<HTMLElement, string | null>();
   const setParagraphSpacing = (ids: number[] | null) => {
-    for (const [el, attr] of paragraphAttrs) {
-      if (attr === null) el.removeAttribute('style');
-      else el.setAttribute('style', attr);
-    }
+    for (const [el, attr] of paragraphAttrs) restoreStyleAttr(el, attr);
     paragraphAttrs.clear();
     for (const id of ids ?? []) {
       const el = byId.get(id);
       if (!el || !el.isConnected || !isHtml(el)) continue;
-      paragraphAttrs.set(el, el.getAttribute('style'));
+      if (!paragraphAttrs.has(el)) paragraphAttrs.set(el, el.getAttribute('style'));
       el.style.setProperty('margin-bottom', '2em', 'important');
     }
   };
@@ -3467,7 +3576,8 @@ export function installVisualProbe(): void {
     }
     return misses;
   };
-  const lifted = new Map<Element, [string, string]>();
+  /** The raw style attribute of each lifted element (null when there was none). */
+  const lifted = new Map<HTMLElement, string | null>();
   const wrapsOther = (list: number[]): boolean[] =>
     list.map((id) => {
       const el = byId.get(id);
@@ -3490,18 +3600,11 @@ export function installVisualProbe(): void {
       const el = byId.get(id) as HTMLElement | undefined;
       if (!el?.style) continue;
       if (lift) {
-        if (!lifted.has(el))
-          lifted.set(el, [
-            el.style.getPropertyValue('visibility'),
-            el.style.getPropertyPriority('visibility'),
-          ]);
+        if (!lifted.has(el)) lifted.set(el, el.getAttribute('style'));
         el.style.setProperty('visibility', 'hidden', 'important');
-      } else {
-        const prev = lifted.get(el);
+      } else if (lifted.has(el)) {
+        restoreStyleAttr(el, lifted.get(el) ?? null);
         lifted.delete(el);
-        if (prev && prev[0]) el.style.setProperty('visibility', prev[0], prev[1]);
-        else el.style.removeProperty('visibility');
-        if (el.getAttribute('style') === '') el.removeAttribute('style');
       }
     }
   };
@@ -3775,10 +3878,7 @@ export function installVisualProbe(): void {
     });
   };
   const restoreFonts = () => {
-    for (const [e, attr] of savedFonts) {
-      if (attr === null) e.removeAttribute('style');
-      else e.setAttribute('style', attr);
-    }
+    for (const [e, attr] of savedFonts) restoreStyleAttr(e, attr);
     savedFonts.clear();
   };
 
@@ -3915,13 +4015,13 @@ export function installVisualProbe(): void {
   ];
   const spacingStyles: Element[] = [];
   const spacingSheets: { root: ShadowRoot; sheet: CSSStyleSheet }[] = [];
-  const spacingAttrs = new Map<HTMLElement, string>();
+  const spacingAttrs = new Map<HTMLElement, string | null>();
   const setTextSpacing = (on: boolean) => {
     document.getElementById(SPACING_ID)?.remove();
     for (const s of spacingStyles.splice(0)) s.remove();
     for (const { root, sheet } of spacingSheets.splice(0))
       root.adoptedStyleSheets = root.adoptedStyleSheets.filter((x) => x !== sheet);
-    for (const [el, attr] of spacingAttrs) el.setAttribute('style', attr);
+    for (const [el, attr] of spacingAttrs) restoreStyleAttr(el, attr);
     spacingAttrs.clear();
     if (!on) return;
     const s = document.createElement('style');
@@ -3955,7 +4055,7 @@ export function installVisualProbe(): void {
       for (const [prop, value, only] of SPACING_INLINE) {
         if (only && el.localName !== only) continue;
         if (el.style.getPropertyPriority(prop) !== 'important') continue;
-        if (!spacingAttrs.has(el)) spacingAttrs.set(el, el.getAttribute('style') ?? '');
+        if (!spacingAttrs.has(el)) spacingAttrs.set(el, el.getAttribute('style'));
         el.style.setProperty(prop, value, 'important');
       }
     }
@@ -4278,6 +4378,7 @@ export function installVisualProbe(): void {
     renderedTextIds,
     fontSizes,
     textBoxes,
+    generatedTextBoxes,
     inlineSpacing,
     element,
     reflow,
