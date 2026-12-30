@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-29T22:13:18.247Z",
-  "pages": 952,
-  "correctPatternPages": 506,
-  "expectedIssues": 706,
-  "matchedIssues": 694,
+  "generatedAt": "2026-12-30T03:10:26.914Z",
+  "pages": 957,
+  "correctPatternPages": 508,
+  "expectedIssues": 709,
+  "matchedIssues": 697,
   "recall": 0.983,
   "violation": {
     "total": 232,
@@ -12,10 +12,10 @@
     "precision": 1
   },
   "findings": {
-    "total": 881,
+    "total": 884,
     "byTier": {
       "violation": 232,
-      "likely": 405,
+      "likely": 408,
       "needs-review": 244
     }
   },
@@ -28,8 +28,8 @@
       "precision": 1
     },
     "likely": {
-      "total": 405,
-      "matched": 405,
+      "total": 408,
+      "matched": 408,
       "unmatched": 0,
       "onCorrectPatternPages": 0,
       "precision": 1
@@ -263,8 +263,8 @@
         "precision": 1
       },
       "likely": {
-        "total": 3,
-        "matched": 3,
+        "total": 5,
+        "matched": 5,
         "precision": 1
       },
       "needs-review": {
@@ -280,8 +280,8 @@
         "precision": 1
       },
       "likely": {
-        "total": 7,
-        "matched": 7,
+        "total": 8,
+        "matched": 8,
         "precision": 1
       }
     },
@@ -688,22 +688,22 @@
     }
   },
   "questionsPerPage": {
-    "pages": 952,
+    "pages": 957,
     "pagesWithQuestions": 159,
     "questions": 244,
-    "mean": 0.256,
+    "mean": 0.255,
     "max": 8,
     "maxPage": "at/image-of-text.html"
   },
   "instanceRecall": {
-    "expected": 706,
-    "matched": 694,
+    "expected": 709,
+    "matched": 697,
     "recall": 0.983,
     "pageLevel": 0
   },
   "issueTypeRecall": {
-    "expected": 497,
-    "matched": 490,
+    "expected": 500,
+    "matched": 493,
     "recall": 0.986
   },
   "recallByKind": {
@@ -886,13 +886,13 @@
       "recall": 1
     },
     "1.4.12": {
-      "expected": 12,
-      "matched": 12,
+      "expected": 14,
+      "matched": 14,
       "recall": 1
     },
     "1.4.13": {
-      "expected": 14,
-      "matched": 14,
+      "expected": 15,
+      "matched": 15,
       "recall": 1
     },
     "2.1.1": {
@@ -1103,8 +1103,8 @@
       "recall": 1
     },
     "visual": {
-      "expected": 109,
-      "matched": 108,
+      "expected": 112,
+      "matched": 111,
       "recall": 0.991
     },
     "voice": {
@@ -1125,7 +1125,7 @@
     "runner": 15,
     "states": 80,
     "static": 105,
-    "visual": 103,
+    "visual": 106,
     "voice": 30,
     "widgets": 49
   },
@@ -7297,6 +7297,18 @@
       ]
     },
     {
+      "page": "visual/hover-content-off-screen.html",
+      "id": "visual/hover-content-off-screen#1",
+      "wcag": [
+        "1.4.13"
+      ],
+      "layer": "visual",
+      "description": "The delivery tooltip has a fixed width and always opens to the right of its button. It fits at full size, but at 200% zoom it runs past the right edge of the screen and at 320 CSS px it is wider than the screen, so people who zoom in can't read all of it.",
+      "rules": [
+        "visual/hover-content-off-screen"
+      ]
+    },
+    {
       "page": "visual/hover-content-popover.html",
       "id": "visual/hover-content-popover#1",
       "wcag": [
@@ -8226,6 +8238,30 @@
       "rules": [
         "visual/text-spacing-clipped",
         "visual/text-spacing-control-lost"
+      ]
+    },
+    {
+      "page": "visual/text-spacing-generated-overlap.html",
+      "id": "visual/text-spacing-generated-overlap#1",
+      "wcag": [
+        "1.4.12"
+      ],
+      "layer": "visual",
+      "description": "The stock label is drawn by ::before and the product name sits a fixed distance after it; with the WCAG letter and word spacing the label runs into the name.",
+      "rules": [
+        "visual/text-spacing-clipped"
+      ]
+    },
+    {
+      "page": "visual/text-spacing-generated-shadow.html",
+      "id": "visual/text-spacing-generated-shadow#1",
+      "wcag": [
+        "1.4.12"
+      ],
+      "layer": "visual",
+      "description": "Inside the offer card's open shadow root, the offer label is drawn by ::before in a box one tight line tall with overflow hidden; with the WCAG line height of 1.5 the label is cut off.",
+      "rules": [
+        "visual/text-spacing-clipped"
       ]
     },
     {
@@ -9777,9 +9813,9 @@
   "correctPatternNoise": [],
   "correctPatternPagesWithNoise": 0,
   "gaps": {
-    "scans": 952,
+    "scans": 957,
     "scansPartial": 0,
-    "pageViews": 1291,
+    "pageViews": 1298,
     "pageViewsWithGap": 0,
     "pageViewsPartial": 0,
     "partialByReason": {},

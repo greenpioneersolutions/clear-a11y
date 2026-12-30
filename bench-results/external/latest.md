@@ -1,14 +1,14 @@
 # Clear A11Y external benchmark
 
-Generated 2026-12-29T22:29:39.859Z. Test material we did not write: 4 source(s), 710 scored pages (344 passing examples), 445 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
+Generated 2026-12-30T03:26:12.149Z. Test material we did not write: 4 source(s), 710 scored pages (344 passing examples), 445 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
 
 | Source | Pages (passing) | Recall (any tier) | Precision of `violation` | Noise on passing pages | Findings outside the source's scope | Excluded list items |
 |---|---|---|---|---|---|---|
-| [W3C ACT Rules test cases](https://www.w3.org/WAI/standards-guidelines/act/rules/) | 605 (333) | 91.9% (250/272) | 100.0% (193/193) | 11 of 333 pages (12 findings) | 516 | 33 |
+| [W3C ACT Rules test cases](https://www.w3.org/WAI/standards-guidelines/act/rules/) | 605 (333) | 91.9% (250/272) | 100.0% (193/193) | 11 of 333 pages (12 findings) | 515 | 33 |
 | [GDS accessibility tool audit test pages](https://github.com/alphagov/accessibility-tool-audit) | 78 (0) | 96.3% (78/81) | 100.0% (34/34) | n/a (no passing pages) | 26 | 61 |
 | [GOV.UK Design System patterns (input purpose)](https://design-system.service.gov.uk/) | 19 (7) | 100.0% (19/19) | n/a (0/0) | 0 of 7 pages (0 findings) | 6 | 0 |
 | [W3C WAI Before and After Demonstration (BAD)](https://www.w3.org/WAI/demos/bad/) | 8 (4) | 86.3% (63/73) | 100.0% (176/176) | 0 of 4 pages (0 findings) | 56 | 37 |
-| **All external sources** | 710 (344) | 92.1% (410/445) | 100.0% (403/403) | 11 of 344 pages (12 findings) | 604 | 131 |
+| **All external sources** | 710 (344) | 92.1% (410/445) | 100.0% (403/403) | 11 of 344 pages (12 findings) | 603 | 131 |
 
 Findings: 668 counted (violation 403, likely 83, needs-review 182).
 
