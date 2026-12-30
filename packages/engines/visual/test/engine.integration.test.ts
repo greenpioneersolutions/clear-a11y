@@ -73,6 +73,9 @@ const OK_PAGES = [
   // #212 item 5: div paragraphs in a card that grows, short one-line divs in a fixed box, wrapped
   // list items, and a label drawn by ::before in a box with a minimum height.
   'visual/text-spacing-wider-ok.html',
+  // #212 item 5 follow-up: a label drawn by ::before in a row that wraps, and one in a web
+  // component's box with a minimum height.
+  'visual/text-spacing-generated-overlap-ok.html',
   'visual/text-overlap-ok.html',
   // #198: px fonts with line heights as tight as the text (W3C BAD's tickets page): with font
   // sizes forced to double, the line heights double too, and touching line boxes aren't overlap.
@@ -627,22 +630,61 @@ describe('engine-visual (integration)', () => {
       expect(f.message).toContain('::before or ::after');
     });
 
+    it('finds a label drawn by ::before that runs into the text after it (#212 item 5)', async () => {
+      const f = expectFinding(await scan('visual/text-spacing-generated-overlap.html'), {
+        ruleId: 'visual/text-spacing-clipped',
+        selector: '#stock-tag',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ coverage: 'generated-text', overlap: '#shoe-name' });
+      expect(f.evidence.data?.['beforeScreenshot']).toEqual(expect.any(String));
+      expect(f.message).toContain('::before or ::after');
+    });
+
+    it('measures a label drawn by ::before inside an open shadow root (#212 item 5)', async () => {
+      const f = expectFinding(await scan('visual/text-spacing-generated-shadow.html'), {
+        ruleId: 'visual/text-spacing-clipped',
+        selector: '#offer-card >>> #offer-badge',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ coverage: 'generated-text' });
+      expect(f.evidence.data?.['beforeScreenshot']).toEqual(expect.any(String));
+    });
+
     it('puts back the paragraph blocks and generated text it changed', async () => {
       const fx = await harness.open('visual/text-spacing-paragraph-blocks.html');
       await createVisualEngine().run(fx.ctx);
       // What the wider passes change: an inline margin on the paragraph blocks, and the marker and
-      // style element that turn generated text off. (Other checks leave an empty style="" behind,
-      // which sets nothing; that is not what this test is about.)
+      // style element that turn generated text off. None of the page's elements had a style
+      // attribute, and none has one afterwards, not even an empty one.
       const left = await fx.page.evaluate(() => ({
-        margins: Array.from(document.querySelectorAll<HTMLElement>('#care-card div')).filter(
-          (d) => d.style.marginBottom !== '',
-        ).length,
+        styled: document.querySelectorAll('[style]').length,
         markers: document.querySelectorAll('[data-ca11y-generated-off]').length,
         offStyles: Array.from(document.querySelectorAll('style')).filter((s) =>
           (s.textContent ?? '').includes('data-ca11y-generated-off'),
         ).length,
       }));
-      expect(left).toEqual({ margins: 0, markers: 0, offStyles: 0 });
+      expect(left).toEqual({ styled: 0, markers: 0, offStyles: 0 });
+      await fx.close();
+    });
+
+    it('takes the generated-text rule out of the shadow root again', async () => {
+      const fx = await harness.open('visual/text-spacing-generated-shadow.html');
+      await createVisualEngine().run(fx.ctx);
+      const left = await fx.page.evaluate(() => {
+        const root = document.getElementById('offer-card')?.shadowRoot;
+        const off = (css: string) => css.includes('data-ca11y-generated-off');
+        return {
+          sheets: (root?.adoptedStyleSheets ?? []).filter((sheet) =>
+            Array.from(sheet.cssRules).some((r) => off(r.cssText)),
+          ).length,
+          styles: Array.from(root?.querySelectorAll('style') ?? []).filter((st) =>
+            off(st.textContent ?? ''),
+          ).length,
+          markers: root?.querySelectorAll('[data-ca11y-generated-off]').length,
+        };
+      });
+      expect(left).toEqual({ sheets: 0, styles: 0, markers: 0 });
       await fx.close();
     });
 
@@ -654,6 +696,30 @@ describe('engine-visual (integration)', () => {
         fontSize: document.documentElement.style.fontSize,
       }));
       expect(left).toEqual({ style: false, fontSize: '' });
+      await fx.close();
+    });
+  });
+
+  describe('leaves the page as it found it', () => {
+    // Every check that sets inline styles (text resize, text spacing, paragraph spacing, the hover
+    // lift) puts each style attribute back exactly, and screenshots hide the caret without inline
+    // styles: no attribute is added, changed or left empty (Chromium writes an inline style back to
+    // the attribute lazily, which once left style="" on the root and every field).
+    it.each([
+      // The page #477 found empty style attributes on.
+      'visual/text-spacing-clipped-ok.html',
+      // Fields: the contrast shots hide their caret.
+      'visual/placeholder-contrast-ok.html',
+      // Style attributes with !important: given the spacing inline, then put back as written.
+      'visual/text-spacing-inline-important.html',
+      // Content on hover, lifted for a capture of what it covers.
+      'visual/hover-content-not-persistent-ok.html',
+    ])('%s', async (path) => {
+      const fx = await harness.open(path);
+      const body = () => fx.page.evaluate(() => document.body.outerHTML);
+      const before = await body();
+      await createVisualEngine().run(fx.ctx);
+      expect(await body()).toBe(before);
       await fx.close();
     });
   });

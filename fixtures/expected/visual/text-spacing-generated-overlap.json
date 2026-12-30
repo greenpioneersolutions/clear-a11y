@@ -1,0 +1,15 @@
+{
+  "page": "visual/text-spacing-generated-overlap.html",
+  "title": "Trail shoes: stock label drawn by CSS runs into the name under text spacing",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/text-spacing-generated-overlap#1",
+      "wcag": ["1.4.12"],
+      "selector": "#stock-tag",
+      "layer": "visual",
+      "description": "The stock label is drawn by ::before and the product name sits a fixed distance after it; with the WCAG letter and word spacing the label runs into the name.",
+      "ruleId": "visual/text-spacing-clipped"
+    }
+  ]
+}

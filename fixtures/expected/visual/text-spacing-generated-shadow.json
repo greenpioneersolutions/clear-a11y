@@ -1,0 +1,15 @@
+{
+  "page": "visual/text-spacing-generated-shadow.html",
+  "title": "Weekend offer: card component cuts off its CSS label under text spacing",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/text-spacing-generated-shadow#1",
+      "wcag": ["1.4.12"],
+      "selector": "#offer-card >>> #offer-badge",
+      "layer": "visual",
+      "description": "Inside the offer card's open shadow root, the offer label is drawn by ::before in a box one tight line tall with overflow hidden; with the WCAG line height of 1.5 the label is cut off.",
+      "ruleId": "visual/text-spacing-clipped"
+    }
+  ]
+}

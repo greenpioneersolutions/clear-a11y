@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail shoes: CSS labels that make room under text spacing</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+      offer-card { display: block; }
+      /* Correct pattern for visual/text-spacing-generated-overlap.html: the label drawn by ::before
+         and the product name share a row that wraps, with a gap between them. When the spacing
+         makes the label wider, the name moves along instead of being covered. */
+      .product { display: flex; flex-wrap: wrap; gap: 0 0.75em; max-width: 18rem; margin: 0 0 16px; font: 16px/1.5 monospace; }
+      #stock-tag::before { content: attr(data-label) / ""; }
+      #shoe-name { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Trail shoes</h1>
+      <div class="product">
+        <span id="stock-tag" data-label="In stock"></span>
+        <span class="visually-hidden">In stock:</span>
+        <p id="shoe-name">Ridge 3</p>
+      </div>
+      <!-- Correct pattern for visual/text-spacing-generated-shadow.html: the label drawn by
+           ::before inside the component's open shadow root is in a box with a minimum height, so it
+           grows with the WCAG line height. -->
+      <offer-card id="offer-card">
+        <template shadowrootmode="open">
+          <style>
+            .card { box-sizing: border-box; max-width: 18rem; border: 1px solid #555; padding: 12px; }
+            .card h2 { margin: 0 0 8px; font-size: 1.25rem; }
+            .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+            #offer-badge { max-width: 12rem; min-height: 1.2em; line-height: 1.1; overflow: hidden; margin: 0; }
+            #offer-badge::before { content: attr(data-label) / ""; font-weight: 600; }
+          </style>
+          <div class="card">
+            <h2>Camping lantern</h2>
+            <div id="offer-badge" data-label="Free delivery"></div>
+            <span class="visually-hidden">Free delivery</span>
+          </div>
+        </template>
+      </offer-card>
+    </main>
+  </body>
+</html>
