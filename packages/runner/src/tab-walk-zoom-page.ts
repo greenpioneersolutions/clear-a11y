@@ -152,7 +152,14 @@ function toggleFacts({
 }: {
   selectors: string[];
   losses: { selector: string; name: string }[];
-}): { selector: string; name: string; toggle: boolean; reveals: number; menuLike: boolean }[] {
+}): {
+  selector: string;
+  name: string;
+  toggle: boolean;
+  reveals: number;
+  menuLike: boolean;
+  submitsForm: boolean;
+}[] {
   const h = window.__clearA11y;
   const leadsOn =
     /\b(menu|more|back|nav|navigation|show|open|expand|list|links|categories|filters?)\b/i;
@@ -202,7 +209,15 @@ function toggleFacts({
   };
   return selectors.map((selector) => {
     const el = h?.query(selector) ?? null;
-    if (!el) return { selector, name: '', toggle: false, reveals: 0, menuLike: false };
+    if (!el)
+      return {
+        selector,
+        name: '',
+        toggle: false,
+        reveals: 0,
+        menuLike: false,
+        submitsForm: false,
+      };
     const name = nameOf(el).slice(0, 120);
     const popup = el.getAttribute('aria-haspopup');
     const details =
@@ -229,7 +244,19 @@ function toggleFacts({
       el.hasAttribute('popovertarget') ||
       el.hasAttribute('commandfor') ||
       (button && (el.hasAttribute('aria-controls') || leadsOn.test(name)));
-    return { selector, name, toggle, reveals: revealed(targets), menuLike: menuWords.test(name) };
+    // Pressing it would submit its form (a button's `type` defaults to `submit`).
+    const submitsForm =
+      (el instanceof HTMLButtonElement || el instanceof HTMLInputElement) &&
+      (el.type === 'submit' || el.type === 'image') &&
+      el.form !== null;
+    return {
+      selector,
+      name,
+      toggle,
+      reveals: revealed(targets),
+      menuLike: menuWords.test(name),
+      submitsForm,
+    };
   });
 }
 

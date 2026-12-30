@@ -699,6 +699,18 @@ export function isCommitLikeName(name: string): boolean {
   });
 }
 
+/**
+ * True when a control may be activated (clicked, or pressed with Enter or Space) on a page a
+ * recorded flow reached, which may act for a signed-in account: its accessible name has words
+ * and none of them is a commit-like phrase (`isCommitLikeName`). An empty name, or one with no
+ * letters or digits, is unreadable, and an unreadable control is never activated there
+ * (ADR 0035, Amendments 1 and 2). Pure.
+ */
+export function isSafeToActivateOnFlow(name: string | null | undefined): boolean {
+  const text = name ?? '';
+  return nameWords(text).length > 0 && !isCommitLikeName(text);
+}
+
 /** The words a target names its element by (role name, label or text); none for a `css` target. */
 function targetName(target: FlowTarget): string | undefined {
   if ('role' in target) return target.name;

@@ -7,6 +7,10 @@ describe('pressBlockedOnFlow (ADR 0035, Amendments 1 and 2)', () => {
     expect(pressBlockedOnFlow(undefined, 'Submit')).toBe(false);
     expect(pressBlockedOnFlow(false, 'Confirm booking')).toBe(false);
     expect(pressBlockedOnFlow(true, 'Services')).toBe(false);
+    // A name that can't be read can't be judged: not pressed either.
+    expect(pressBlockedOnFlow(true, '')).toBe(true);
+    expect(pressBlockedOnFlow(true, '  ')).toBe(true);
+    expect(pressBlockedOnFlow(false, '')).toBe(false);
   });
 
   it('leaves names already left alone as unsafe to the unsafe rule', () => {

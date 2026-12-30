@@ -1,4 +1,4 @@
-import { isCommitLikeName } from './safety.js';
+import { isSafeToActivateOnFlow } from './safety.js';
 
 /**
  * engine-states on a recorded flow's step (ADR 0035, section 4 and Amendment 2). The step is the
@@ -40,12 +40,15 @@ export function stateLabel(ctx: { state: string; flowStep?: boolean }, state: st
 
 /**
  * The items the engine may press or change here: all of them off flow pages; on a flow page
- * (`flowStep`) none whose name is commit-like ("Place order", "Pay", `isCommitLikeName`). Pure.
+ * (`flowStep`) none whose name is commit-like ("Place order", "Pay") or empty
+ * (`isSafeToActivateOnFlow`). Pure.
  */
 export function pressableHere<T>(
   items: readonly T[],
   flowStep: boolean | undefined,
   nameOf: (item: T) => string,
 ): T[] {
-  return flowStep === true ? items.filter((item) => !isCommitLikeName(nameOf(item))) : [...items];
+  return flowStep === true
+    ? items.filter((item) => isSafeToActivateOnFlow(nameOf(item)))
+    : [...items];
 }

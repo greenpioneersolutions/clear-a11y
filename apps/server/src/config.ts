@@ -32,6 +32,11 @@ export interface ServerConfig {
   maxPages: number;
   /** Cap on `config.timeoutMs`. */
   maxTimeoutMs: number;
+  /**
+   * Cap on `config.flows.maxReplaysPerScan` (ADR 0035, Amendment 2): each replay repeats a
+   * flow's journey, sign-in included, on the operator's browser. 3 (the default) unless raised.
+   */
+  maxFlowReplaysPerScan: number;
   /** POST /scans per client IP per minute. 0 disables the limit. */
   rateLimitPerMinute: number;
   /** JSON body limit in bytes. */
@@ -96,6 +101,7 @@ const EnvSchema = z.object({
   CLEAR_A11Y_MAX_TARGETS: int(1, 100).default(20),
   CLEAR_A11Y_MAX_PAGES: int(1, 1000).default(50),
   CLEAR_A11Y_MAX_TIMEOUT_MS: int(1000, 600_000).default(120_000),
+  CLEAR_A11Y_MAX_FLOW_REPLAYS: int(3, 50).default(3),
   RATE_LIMIT_PER_MINUTE: int(0, 100_000).default(30),
   CLEAR_A11Y_MAX_BODY_BYTES: int(1024, 10_000_000).default(100_000),
   CLEAR_A11Y_ANALYTICS_RETENTION_DAYS: int(0, 36_500).default(0),
@@ -215,6 +221,7 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     maxTargets: e.CLEAR_A11Y_MAX_TARGETS,
     maxPages: e.CLEAR_A11Y_MAX_PAGES,
     maxTimeoutMs: e.CLEAR_A11Y_MAX_TIMEOUT_MS,
+    maxFlowReplaysPerScan: e.CLEAR_A11Y_MAX_FLOW_REPLAYS,
     rateLimitPerMinute: e.RATE_LIMIT_PER_MINUTE,
     maxBodyBytes: e.CLEAR_A11Y_MAX_BODY_BYTES,
     analyticsRetentionDays: e.CLEAR_A11Y_ANALYTICS_RETENTION_DAYS,

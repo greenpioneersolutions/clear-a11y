@@ -51,6 +51,7 @@ import {
 import { resolveStatesOptions, type StatesOptions } from './options.js';
 import { DESTRUCTIVE_NAME, installRouteGuard, sameDocument } from './safety.js';
 import { NoFreshPage, pressableHere, stateLabel, unlessNoFreshPage } from './flow-step.js';
+import { valueForEvidence } from './field-values.js';
 import {
   collectTypingFields,
   readFieldLabels,
@@ -1517,7 +1518,10 @@ async function checkRenderedSuggestions(ex: Explorer): Promise<void> {
             expects: hit.constraint.words,
             errorText: hit.message,
             errorSelector: f.errors.map((e) => e.selector),
-            value: f.value,
+            // Never on a flow step, never for a password or card field (field-values.ts).
+            ...(valueForEvidence(f, ex.ctx.flowStep) !== undefined
+              ? { value: valueForEvidence(f, ex.ctx.flowStep) }
+              : {}),
           },
         }),
       );

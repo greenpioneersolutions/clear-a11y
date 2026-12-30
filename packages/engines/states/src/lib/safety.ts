@@ -13,7 +13,12 @@ export function isDestructiveName(name: string): boolean {
 
 // The commit-like word list lives in core (ADR 0035): the runner checks a flow's own steps with it,
 // and every engine that presses controls on a flow page skips the same names.
-export { COMMIT_PHRASES, isCommitLikeName, nameWords } from '@clear-a11y/core';
+export {
+  COMMIT_PHRASES,
+  isCommitLikeName,
+  isSafeToActivateOnFlow,
+  nameWords,
+} from '@clear-a11y/core';
 
 export interface RequestInfo {
   method: string;

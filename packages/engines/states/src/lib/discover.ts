@@ -35,7 +35,13 @@ import {
   type MenuControls,
 } from './language-switches.js';
 import { resolveStatesOptions, type StatesOptions, type StatesOptionsInput } from './options.js';
-import { DESTRUCTIVE_NAME, installRouteGuard, isCommitLikeName, sameDocument } from './safety.js';
+import {
+  DESTRUCTIVE_NAME,
+  installRouteGuard,
+  isCommitLikeName,
+  isSafeToActivateOnFlow,
+  sameDocument,
+} from './safety.js';
 import { stateId, uniqueId } from './state-id.js';
 import { visibleSetDiff } from './visible-set-diff.js';
 
@@ -124,8 +130,10 @@ export interface SkippedControl {
 export const MAX_SKIPPED_CONTROLS = 50;
 
 /**
- * Splits controls into those discovery may activate and those with a commit-like name
- * (`isCommitLikeName`), which it never activates on a flow page. Pure.
+ * Splits controls into those discovery may activate on a flow page and those with a commit-like
+ * name (`isCommitLikeName`), which it never activates there. Controls whose name can't be read
+ * (empty) are in neither: they aren't activated either (`isSafeToActivateOnFlow`), and the report's
+ * list of skipped controls names only commit-like ones. Pure.
  */
 export function withoutCommitLike<T extends SkippedControl>(
   controls: readonly T[],
@@ -134,7 +142,7 @@ export function withoutCommitLike<T extends SkippedControl>(
   const skipped: SkippedControl[] = [];
   for (const c of controls) {
     if (isCommitLikeName(c.name)) skipped.push({ selector: c.selector, name: c.name });
-    else kept.push(c);
+    else if (isSafeToActivateOnFlow(c.name)) kept.push(c);
   }
   return { kept, skipped };
 }
@@ -297,7 +305,7 @@ export async function discoverStates(
   // On a flow page (possibly signed in) commit-like controls are never activated either (ADR 0035).
   const flowCandidates = ctx.flowStep ? withoutCommitLike(collected.candidates) : undefined;
   const flowForms = ctx.flowStep
-    ? collectedForms.forms.filter((f) => !isCommitLikeName(f.submitName))
+    ? collectedForms.forms.filter((f) => isSafeToActivateOnFlow(f.submitName))
     : collectedForms.forms;
   const candidates = flowCandidates?.kept ?? collected.candidates;
   const skipped = [

@@ -162,7 +162,18 @@ export function createWidgetsEngine(): Engine {
         }
         problems.push(...found);
       }
-      if (config.contracts.includes('dialog') && config.maxDialogProbes > 0 && !drv.stoppedBy()) {
+      const probing =
+        config.contracts.includes('dialog') &&
+        config.maxDialogProbes > 0 &&
+        detection.orphanDialogs.length > 0;
+      if (probing && ctx.flowStep) {
+        // The probe presses Enter on buttons it knows nothing about ("Archive", "Add to cart"),
+        // so it never runs on a page a recorded flow reached, which may act for a signed-in
+        // account: the dialogs it would have opened are left unchecked (ADR 0035, Amendment 2).
+        for (const ruleId of contractRules('dialog')) {
+          ctx.reportIncomplete?.('incomplete', { ruleId });
+        }
+      } else if (probing && !drv.stoppedBy()) {
         const refused = drv.refused;
         problems.push(
           ...(await probeOrphanDialogs(

@@ -444,6 +444,8 @@ function restorerFor(
     limit: 3,
     log: silent,
     replay,
+    // The fake pages have no routes: the real guard is tested in @clear-a11y/browser.
+    guard: async () => undefined,
     ...overrides,
   });
 }
@@ -524,6 +526,63 @@ describe('createStepRestorer', () => {
     expect(restorer.used).toBe(2);
     expect(restorer.failed).toBe(1);
     await restorer.close();
+  });
+
+  it('guards every replayed page after its journey, before anything uses it', async () => {
+    const { session } = fakeSession('https://shop.test/basket');
+    const order: string[] = [];
+    let block: (() => void) | undefined;
+    const restorer = restorerFor(
+      {
+        session,
+        guard: async (_page, allowed, onBlocked) => {
+          order.push(`guard ${allowed.join(' ')}`);
+          block = onBlocked;
+        },
+      },
+      async () => {
+        order.push('journey');
+        return { ok: true };
+      },
+    );
+    expect(await restorer.restore()).toBeDefined();
+    expect(order).toEqual(['journey', 'guard https://shop.test/basket https://shop.test/basket']);
+    // What the guard stops on a replay is counted for the scan.
+    expect(restorer.blocked).toBe(0);
+    block?.();
+    block?.();
+    expect(restorer.blocked).toBe(2);
+    await restorer.close();
+  });
+
+  it('never hands out a replay the guard could not be set on, and blocks service workers', async () => {
+    const opened: Array<{ closed: boolean; options: unknown }> = [];
+    const session: Pick<BrowserSession, 'newPage'> = {
+      async newPage(_viewport, options) {
+        const entry = { closed: false, options };
+        opened.push(entry);
+        return {
+          page: { url: () => 'https://shop.test/basket' } as unknown as Page,
+          context: {} as OpenedPage['context'],
+          close: async () => {
+            entry.closed = true;
+          },
+        };
+      },
+    };
+    const restorer = restorerFor(
+      {
+        session,
+        guard: async () => {
+          throw new Error('route failed');
+        },
+      },
+      async () => ({ ok: true }),
+    );
+    expect(await restorer.restore()).toBeUndefined();
+    expect(restorer.failures[0]).toContain('request guard');
+    expect(opened[0]?.closed).toBe(true);
+    expect(opened[0]?.options).toMatchObject({ blockServiceWorkers: true });
   });
 
   it('closes a released replay at once and only once', async () => {

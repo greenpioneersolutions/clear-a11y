@@ -14,6 +14,9 @@ describe('engine-states on flow steps (ADR 0035, Amendment 2)', () => {
     const items = [{ name: 'Place order' }, { name: 'Show details' }, { name: 'Pay now' }];
     expect(pressableHere(items, true, (i) => i.name).map((i) => i.name)).toEqual(['Show details']);
     expect(pressableHere(items, false, (i) => i.name)).toHaveLength(3);
+    // A name that is empty after trimming can't be judged, so it isn't pressed either.
+    const blank = [{ name: '' }, { name: '  ' }, { name: 'Next' }];
+    expect(pressableHere(blank, true, (i) => i.name).map((i) => i.name)).toEqual(['Next']);
     expect(pressableHere(items, undefined, (i) => i.name)).toHaveLength(3);
   });
 

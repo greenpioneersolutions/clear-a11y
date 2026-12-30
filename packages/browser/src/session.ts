@@ -57,8 +57,13 @@ export interface BrowserSession {
   /**
    * Opens a fresh, isolated page at the given viewport (new context: no shared cookies or focus).
    * `signedOut` starts it without the session's storage state (a flow's `startSignedOut`).
+   * `blockServiceWorkers` blocks service workers (replays of a flow step, whose request guard
+   * would not see their requests).
    */
-  newPage(viewport: Viewport, options?: { signedOut?: boolean }): Promise<OpenedPage>;
+  newPage(
+    viewport: Viewport,
+    options?: { signedOut?: boolean; blockServiceWorkers?: boolean },
+  ): Promise<OpenedPage>;
   /** Present when launched with `egress`: the guard's refused requests. */
   egress?: Pick<EgressGuard, 'blocked'>;
   close(): Promise<void>;
@@ -94,6 +99,8 @@ export async function launchBrowser(options: LaunchOptions = {}): Promise<Browse
           ? { storageState: options.storageState }
           : {}),
         reducedMotion: 'reduce',
+        // Route guards don't see a service worker's requests: replays of a flow step block them.
+        ...(pageOptions?.blockServiceWorkers ? { serviceWorkers: 'block' as const } : {}),
         // Engines inject helpers and axe-core; sites with a strict CSP would otherwise block them.
         bypassCSP: true,
         locale: 'en-US',

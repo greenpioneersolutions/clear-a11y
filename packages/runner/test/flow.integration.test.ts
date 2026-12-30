@@ -1,4 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Engine, Logger } from '@clear-a11y/browser';
@@ -321,6 +323,78 @@ describe('recorded flows (integration)', () => {
       rmSync(siteDir, { recursive: true, force: true });
     }
   }, 180_000);
+
+  it('lets no request that changes something leave a replay page, whatever an engine presses', async () => {
+    // A site whose disclosure saves a setting with a POST when it is opened. The flow never
+    // presses it; engine-widgets presses Enter and Space on it on a replay of the step.
+    const head =
+      '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Account</title><style>:focus-visible { outline: 3px solid #1a5fb4; }</style></head>';
+    const pages: Record<string, string> = {
+      '/start.html':
+        head +
+        '<body><main><h1>Account</h1><p><a href="/settings.html">Settings</a></p></main></body></html>',
+      '/settings.html':
+        head +
+        '<body><main><h1>Settings</h1><button type="button" id="shipping" aria-expanded="false" aria-controls="shipping-panel">Shipping options</button>' +
+        '<div id="shipping-panel" hidden><p>Standard or express.</p></div></main>' +
+        "<script>const b = document.getElementById('shipping'); b.addEventListener('click', () => { fetch('/save', { method: 'POST', body: 'opened' }).catch(() => undefined); const p = document.getElementById('shipping-panel'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); });</script>" +
+        '</body></html>',
+    };
+    const posts: string[] = [];
+    const server = createServer((req, res) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        posts.push(`${req.method} ${req.url}`);
+        res.writeHead(204).end();
+        return;
+      }
+      const body = pages[(req.url ?? '/').split('?')[0] ?? '/'];
+      if (body === undefined) {
+        res.writeHead(404).end();
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(body);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    try {
+      const result = await scan({
+        targets: [`${origin}/start.html`],
+        engines: [createWidgetsEngine()],
+        states: false,
+        flows: [
+          {
+            format: 'clear-a11y-flow',
+            version: 1,
+            id: 'account',
+            name: 'Account settings',
+            start: `${origin}/start.html`,
+            steps: [
+              { do: 'click', target: { role: 'link', name: 'Settings' } },
+              { do: 'scan', state: 'settings' },
+            ],
+          },
+        ],
+        flowEnv: {},
+        config: { output: { screenshots: false }, flows: { maxReplaysPerScan: 10 } },
+      });
+      const step = result.flows?.[0]?.scans.find((x) => x.state === 'account/settings');
+      expect(step?.status).toBe('scanned');
+      expect(step?.enginesNotRun ?? []).not.toContain('engine-widgets');
+      // The disclosure was pressed on a replay, and its POST never reached the server.
+      expect(posts).toEqual([]);
+      // The guard stopped what the press set off, so the engine is recorded as not finished there.
+      expect(result.incompletePages).toContainEqual(
+        expect.objectContaining({
+          state: 'account/settings',
+          engine: 'engine-widgets',
+          reason: 'incomplete',
+        }),
+      );
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  }, 120_000);
 
   it('does not start a flow whose placeholder is missing, and names the placeholder', async () => {
     const base = await harness.baseUrl();

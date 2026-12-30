@@ -1,5 +1,5 @@
 import { ensureHelpers, type Page, type PageContext } from '@clear-a11y/browser';
-import { isCommitLikeName } from '@clear-a11y/core';
+import { isSafeToActivateOnFlow } from '@clear-a11y/core';
 
 /**
  * Thrown on a recorded flow's step when the step has no replay left for this engine (its share of
@@ -182,12 +182,12 @@ export class Driver {
 
   /**
    * On a recorded flow's page, throws `CommitLikeControl` when `name` (the control's name parts)
-   * is commit-like, before anything is pressed.
+   * is commit-like or empty (`isSafeToActivateOnFlow`), before anything is pressed.
    */
   private async refuseCommitLike(read: () => Promise<string>): Promise<boolean> {
     if (!this.ctx.flowStep) return true;
     const name = await read().catch(() => undefined);
-    if (name !== undefined && isCommitLikeName(name)) this.halt(new CommitLikeControl());
+    if (name !== undefined && !isSafeToActivateOnFlow(name)) this.halt(new CommitLikeControl());
     // False when the name couldn't be read: the caller doesn't act on what it can't judge.
     return name !== undefined;
   }

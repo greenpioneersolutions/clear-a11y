@@ -679,4 +679,14 @@ describe('createZoomWalkCheck', () => {
     expect(pressableToggles(facts, undefined)).toHaveLength(2);
     expect(pressableToggles(facts, true).map((f) => f.selector)).toEqual(['#menu']);
   });
+
+  it('drops nameless toggles and buttons that would submit their form on a flow page', () => {
+    const facts = [
+      { selector: '#menu', name: 'Menu', toggle: true },
+      { selector: '#icon', name: '', toggle: true },
+      { selector: '#more', name: 'More filters', toggle: true, submitsForm: true },
+    ];
+    expect(pressableToggles(facts, true).map((f) => f.selector)).toEqual(['#menu']);
+    expect(pressableToggles(facts, false)).toHaveLength(3);
+  });
 });

@@ -92,6 +92,18 @@ describe('Driver on a recorded flow step (ADR 0035, Amendments 1 and 2)', () => 
     expect(pressed).toEqual([]);
   });
 
+  it('neither presses Enter on nor clicks a control whose name is empty', async () => {
+    for (const empty of ['', '   ']) {
+      const { ctx, pressed, clicked } = fakeCtx(empty, true);
+      const drv = new Driver(ctx, 0);
+      await expect(drv.press('Enter')).rejects.toBeInstanceOf(CommitLikeControl);
+      drv.clearStop();
+      await expect(drv.click('#icon')).rejects.toBeInstanceOf(CommitLikeControl);
+      expect(pressed).toEqual([]);
+      expect(clicked).toEqual([]);
+    }
+  });
+
   it('presses anything off flow pages, where the destructive-name rules apply instead', async () => {
     const { ctx, pressed } = fakeCtx('Delete', false);
     const drv = new Driver(ctx, 0);

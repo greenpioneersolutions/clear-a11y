@@ -9,7 +9,7 @@ import {
   type PageContext,
   type PageHelpers,
 } from '@clear-a11y/browser';
-import { createFinding, isCommitLikeName, type Finding } from '@clear-a11y/core';
+import { createFinding, isSafeToActivateOnFlow, type Finding } from '@clear-a11y/core';
 import {
   detectHoverLinkUnreachable,
   hoverLinkMessage,
@@ -192,11 +192,11 @@ export function linksOpen(links: string[]): boolean[] {
 
 /**
  * True when Enter and Space must not be pressed on the menu's entry point for this check: on a
- * recorded flow's page (`flowStep`) when its name is commit-like and not already left alone as
- * unsafe ("Place order", `isCommitLikeName`). Pure.
+ * recorded flow's page (`flowStep`) when its name is commit-like or empty
+ * (`isSafeToActivateOnFlow`) and it isn't already left alone as unsafe. Pure.
  */
 export function pressBlockedOnFlow(flowStep: boolean | undefined, name: string): boolean {
-  return flowStep === true && isCommitLikeName(name) && !unsafeToPress(name);
+  return flowStep === true && !isSafeToActivateOnFlow(name) && !unsafeToPress(name);
 }
 
 /** Pointer away, focus cleared and open menus asked to close, so the next try starts clean. */

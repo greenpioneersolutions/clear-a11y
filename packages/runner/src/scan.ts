@@ -579,7 +579,7 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
         const engine = slot.kind === 'engine' ? slot.engine : slot.step;
         const label = slot.kind === 'step' ? (slot.step.flowName ?? slot.step.name) : engine.name;
         const ruleIds = slot.kind === 'step' ? slot.step.ruleIds : undefined;
-        const own = await runOnReplay(engine, replay);
+        const own = await runOnReplay(engine, replay, undefined, ruleIds);
         if (own === 'no-page') notRunHere(label, engine.name, ruleIds);
         else if (own === 'dropped') notRunHere(label, engine.name, ruleIds);
         else if (refused && !own.reportedIncomplete) {
@@ -611,12 +611,17 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       engine: Engine,
       replay: () => Promise<Page | undefined>,
       opened?: { state: DiscoveredState; observations: Observation[] },
+      ruleIds?: readonly string[],
     ): Promise<'no-page' | 'dropped' | { reportedIncomplete: boolean }> {
       if (!restorer) return 'no-page';
       const fresh = await replay();
       if (!fresh) return 'no-page';
       const used: Page[] = [fresh];
       const own: PageScanResult = { findings: [], pages: [], errors: [], passes: [] };
+      // Set once the engine is done: a replay it asked for that arrives later (it timed out while
+      // the replay ran) is closed at once instead of staying open until the step ends.
+      let finished = false;
+      const blockedBefore = restorer.blocked;
       try {
         if (opened && !(await openState(fresh, opened.state))) return 'no-page';
         await runEngine(
@@ -628,6 +633,10 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
               restore: async () => {
                 const next = await replay();
                 if (!next) return undefined;
+                if (finished) {
+                  await restorer.release(next);
+                  return undefined;
+                }
                 used.push(next);
                 ctx.page = next;
                 const response = documentResponseOf(next);
@@ -660,8 +669,27 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
         out.errors.push(...own.errors);
         out.passes?.push(...(own.passes ?? []));
         if (own.incompletePages?.length) (out.incompletePages ??= []).push(...own.incompletePages);
-        return { reportedIncomplete: (own.incompletePages?.length ?? 0) > 0 };
+        // The replay guard stopped a request the page sent, or a page it would have gone to, on
+        // what the engine did: the engine didn't see what would have followed, so it didn't
+        // finish there (ADR 0035, Amendment 2).
+        const guarded = restorer.blocked > blockedBefore;
+        if (guarded) {
+          const where = opened ? `${state}>${opened.state.id}` : state;
+          log.debug(`${engine.name}: the replay guard stopped a request at flow step ${where}`);
+          for (const ruleId of ruleIds?.length ? ruleIds : [undefined]) {
+            (out.incompletePages ??= []).push({
+              url,
+              state: where,
+              viewport: viewport.name,
+              engine: engine.name,
+              reason: 'incomplete',
+              ...(ruleId ? { ruleId } : {}),
+            });
+          }
+        }
+        return { reportedIncomplete: guarded || (own.incompletePages?.length ?? 0) > 0 };
       } finally {
+        finished = true;
         // Each replay's browser context is closed once the engine is done with it.
         for (const p of used) await restorer.release(p);
       }
@@ -706,6 +734,9 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       }
       const used: Page[] = [first];
       const perState = 1 + stateEngines.length;
+      const blockedBefore = restorer.blocked;
+      // Set once discovery is done: a replay that arrives later is closed at once.
+      let finished = false;
       // Discovery cut short (its deadline, or no replay left to reset with) left states
       // unexplored: recorded once for the step as engine-states (ADR 0026).
       let discovering = true;
@@ -727,6 +758,10 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
           restore: async () => {
             const next = await replay();
             if (!next) return undefined;
+            if (finished) {
+              await restorer.release(next);
+              return undefined;
+            }
             used.push(next);
             ctx.page = next;
             return next;
@@ -761,7 +796,19 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
         });
       } finally {
         discovering = false;
+        finished = true;
         for (const p of used) await restorer.release(p);
+      }
+      if (restorer.blocked > blockedBefore) {
+        // The replay guard stopped what a candidate set off: states it would have led to weren't
+        // seen, so discovery didn't finish here.
+        (out.incompletePages ??= []).push({
+          url,
+          state,
+          viewport: viewport.name,
+          engine: STATES_ENGINE,
+          reason: 'incomplete',
+        });
       }
       for (const opened of found.slice(0, FLOW_MAX_STATES)) {
         if (allowanceLeft() < perState) {

@@ -1,4 +1,11 @@
-import type { BrowserSession, Engine, Logger, OpenedPage, Page } from '@clear-a11y/browser';
+import {
+  guardReplayPage,
+  type BrowserSession,
+  type Engine,
+  type Logger,
+  type OpenedPage,
+  type Page,
+} from '@clear-a11y/browser';
 import {
   describeFlowStep,
   familyOfEngine,
@@ -283,6 +290,12 @@ export interface StepRestore {
    * a step with many replays doesn't keep them all open. `close()` closes the rest.
    */
   release(page: Page): Promise<void>;
+  /**
+   * Requests and navigations the replay guard stopped on this step's replays so far: the page
+   * acting on what an engine did (`guardReplayPage`). The scan compares it before and after each
+   * engine, and records the engine as not finished when it grew.
+   */
+  readonly blocked: number;
 }
 
 /** A step's restorer, with the cleanup the flow runner calls when the step's scan ends. */
@@ -317,6 +330,8 @@ export interface StepRestorerInput {
   budgetMs?: number;
   signal?: AbortSignal;
   log: Logger;
+  /** Puts the request guard on a replayed page; `guardReplayPage` by default (tests pass a fake). */
+  guard?: (page: Page, allowed: readonly string[], onBlocked: () => void) => Promise<unknown>;
   /** Replays the steps; `replayFlow` by default (tests pass a fake). */
   replay?: (page: Page, flow: Flow, options: ReplayFlowOptions) => Promise<ReplayFlowResult>;
   now?: () => number;
@@ -356,6 +371,8 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
   const upToStep: Flow = { ...input.flow, steps: input.flow.steps.slice(0, input.index) };
   let used = 0;
   let failed = 0;
+  let blocked = 0;
+  const guard = input.guard ?? guardReplayPage;
   let closed = false;
   let deadline: number | undefined;
   const start = (): void => {
@@ -372,7 +389,11 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
 
   async function once(): Promise<Page | undefined> {
     const page = await input.session
-      .newPage(input.viewport, { signedOut: input.flow.startSignedOut === true })
+      .newPage(input.viewport, {
+        signedOut: input.flow.startSignedOut === true,
+        // A service worker's requests would pass the request guard unseen.
+        blockServiceWorkers: true,
+      })
       .catch((err: unknown) => {
         failures.push(`the browser could not open a page: ${String(err).split('\n')[0]}`);
         failed++;
@@ -394,6 +415,16 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
     const problem = replayedPageProblem(page.page.url(), input.stepUrl, input.allowedOrigins);
     if (problem) return fail(page, problem);
     if (closed) return fail(page, 'the step had finished');
+    // The journey is done: from here nothing the engines do may send a request that changes
+    // something or leave the page (ADR 0035, Amendment 2). Set before any engine sees the page.
+    const guarded = await guard(page.page, [input.stepUrl, page.page.url()], () => {
+      blocked++;
+    }).then(
+      () => true,
+      () => false,
+    );
+    if (!guarded) return fail(page, 'the request guard could not be set on the replay');
+    if (closed) return fail(page, 'the step had finished');
     return page.page;
   }
 
@@ -406,6 +437,9 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
     },
     get failed() {
       return failed;
+    },
+    get blocked() {
+      return blocked;
     },
     failures,
     start,

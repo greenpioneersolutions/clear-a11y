@@ -8,7 +8,7 @@ import {
 } from '@clear-a11y/browser';
 import {
   createFinding,
-  isCommitLikeName,
+  isSafeToActivateOnFlow,
   type ClearA11yConfig,
   type Finding,
   type FocusStop,
@@ -251,6 +251,8 @@ export interface ToggleFact {
   reveals?: number;
   /** Its name says it opens a menu or more ("Menu", "Navigation", "More"). */
   menuLike?: boolean;
+  /** A submit button (or `type` left at its `submit` default) inside a form: pressing submits it. */
+  submitsForm?: boolean;
 }
 
 /**
@@ -276,14 +278,16 @@ export function pickToggles(facts: readonly ToggleFact[], max = MAX_TOGGLES): To
 
 /**
  * The new stops that may be pressed here: on a recorded flow's page (`flowStep`, which may act for
- * a signed-in account) never one with a commit-like name ("Place order", `isCommitLikeName`,
- * ADR 0035 Amendments 1 and 2). Pure.
+ * a signed-in account) never one whose name is commit-like or empty (`isSafeToActivateOnFlow`),
+ * and never a button that would submit its form (ADR 0035, Amendments 1 and 2). Pure.
  */
 export function pressableToggles(
   facts: readonly ToggleFact[],
   flowStep: boolean | undefined,
 ): ToggleFact[] {
-  return flowStep === true ? facts.filter((f) => !isCommitLikeName(f.name)) : [...facts];
+  return flowStep === true
+    ? facts.filter((f) => isSafeToActivateOnFlow(f.name) && f.submitsForm !== true)
+    : [...facts];
 }
 
 /** The tier for a loss: covered, or new controls that may lead to it, need a person (pure). */
