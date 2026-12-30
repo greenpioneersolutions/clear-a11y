@@ -19,7 +19,7 @@ All four are vendored in `fixtures/external/` with their licenses, and scanned o
 
 ### Latest run
 
-Deterministic engines, no AI provider (the default), 2026-12-29, `main` at `7239f5a` (the External benchmark workflow's `bench-results-external` artifact, committed in `bench-results/external/latest.md`):
+Deterministic engines, no AI provider (the default), 2026-12-30, `main` at `af1d7d2` (the External benchmark workflow's `bench-results-external` artifact, committed in `bench-results/external/latest.md`):
 
 | Source              | Pages (passing) | Recall (any tier)   | Precision of `violation`      | Noise on passing pages         |
 | ------------------- | --------------- | ------------------- | ----------------------------- | ------------------------------ |
@@ -30,7 +30,7 @@ Deterministic engines, no AI provider (the default), 2026-12-29, `main` at `7239
 | **All external**    | 710 (344)       | **92.1% (410/445)** | **100% (403/403)**            | 11 of 344 pages (12 findings)  |
 | axe-core layer only | 710 (344)       | 51.2% (228/445)     | 100% (409/409)                | 12 of 344 pages (137 findings) |
 
-The axe-core-only row is a labelled run of the same workflow on `7239f5a` and the same four sources (`engines=static`, `label=axe-only`; artifact `bench-results-external-axe-only`, committed in `bench-results/external/axe-only.md`), so every row covers the same pages. By source, the axe-core layer alone finds 65.8% (179/272) of the ACT issues, 35.8% (29/81) of GDS, 27.4% (20/73) of BAD and none of the 19 GOV.UK patterns issues: it checks that an `autocomplete` token is valid, not that it is there or names the right purpose.
+The axe-core-only row is a labelled run of the same workflow on `af1d7d2` and the same four sources (`engines=static`, `label=axe-only`; artifact `bench-results-external-axe-only`, committed in `bench-results/external/axe-only.md`), so every row covers the same pages. By source, the axe-core layer alone finds 65.8% (179/272) of the ACT issues, 35.8% (29/81) of GDS, 27.4% (20/73) of BAD and none of the 19 GOV.UK patterns issues: it checks that an `autocomplete` token is valid, not that it is there or names the right purpose.
 
 ### Run of 7 December 2026
 
