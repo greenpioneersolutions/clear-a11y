@@ -78,11 +78,20 @@
       // Correct pattern (1.4.13): every help icon, including the export one that is styled
       // differently, opens its tooltip on hover and focus, keeps it open while the pointer is on
       // the icon or the tooltip, closes it on Escape, and has no timer.
+      // An open tooltip moves left by as much as it would run past the right edge of the screen
+      // (with an 8px margin), like the shift option of positioning libraries, so it fits when the
+      // page is zoomed too (#211 lead 2).
+      const show = (tip) => {
+        tip.hidden = false;
+        tip.style.left = '0px';
+        const over = tip.getBoundingClientRect().right - (document.documentElement.clientWidth - 8);
+        if (over > 0) tip.style.left = `${-over}px`;
+      };
       for (const wrap of document.querySelectorAll('.tip-wrap')) {
         const tip = wrap.querySelector('.tip');
-        wrap.addEventListener('mouseenter', () => { tip.hidden = false; });
+        wrap.addEventListener('mouseenter', () => { show(tip); });
         wrap.addEventListener('mouseleave', () => { tip.hidden = true; });
-        wrap.addEventListener('focusin', () => { tip.hidden = false; });
+        wrap.addEventListener('focusin', () => { show(tip); });
         wrap.addEventListener('focusout', () => { tip.hidden = true; });
       }
       document.addEventListener('keydown', (event) => {

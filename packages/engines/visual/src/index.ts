@@ -68,4 +68,12 @@ export {
   type TriggerPick,
 } from './lib/hover-analysis.js';
 export { installHoverClock, type ClockHost, type HoverClock } from './lib/hover-clock.js';
+export {
+  hoverZoomLayouts,
+  isCutOff,
+  offScreenPart,
+  onScreenPart,
+  type HoverZoomLayout,
+  type OffScreenPart,
+} from './lib/hover-zoom.js';
 export { rules } from './rules/index.js';

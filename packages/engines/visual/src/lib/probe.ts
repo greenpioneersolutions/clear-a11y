@@ -636,6 +636,24 @@ export interface VisualProbe {
   snapshotVisible(): void;
   newlyVisible(): NewContent[];
   visibleIds(ids: number[]): boolean[];
+  /**
+   * What hover content shows, for the zoomed 1.4.13 check (#211 lead 2): the union of the
+   * rendered text line boxes and of the images, SVG, canvases and form controls inside these
+   * elements (open shadow roots included), in viewport coordinates. Visually hidden text (clipped
+   * to a pixel) doesn't count. Elements in frames are left out. Undefined when nothing shows.
+   */
+  hoverInk(ids: number[]): Box | undefined;
+  /**
+   * The viewport without scrollbars, the document's scroll size, and whether the root element is
+   * in a vertical writing mode, for the zoomed 1.4.13 check.
+   */
+  pageExtent(): {
+    width: number;
+    height: number;
+    scrollWidth: number;
+    scrollHeight: number;
+    vertical: boolean;
+  };
 }
 
 declare global {
@@ -4107,6 +4125,74 @@ export function installVisualProbe(): void {
       return !!el && el.isConnected && shown(el);
     });
 
+  /** Nodes read per call of `hoverInk`: a fly-out holding a whole sitemap stays cheap. */
+  const MAX_INK_NODES = 3_000;
+  const INK_BOXES = 'img, svg, canvas, video, input, select, textarea, button, meter, progress';
+  const hoverInk = (ids: number[]): Box | undefined => {
+    renderCache.clear();
+    let x1 = Infinity;
+    let y1 = Infinity;
+    let x2 = -Infinity;
+    let y2 = -Infinity;
+    const add = (r: DOMRect) => {
+      if (r.width < 1 || r.height < 1) return;
+      x1 = Math.min(x1, r.left);
+      y1 = Math.min(y1, r.top);
+      x2 = Math.max(x2, r.right);
+      y2 = Math.max(y2, r.bottom);
+    };
+    let read = 0;
+    for (const id of ids) {
+      const root = byId.get(id);
+      if (!root || !root.isConnected || root.ownerDocument !== document) continue;
+      const stack: Node[] = [root];
+      while (stack.length && read < MAX_INK_NODES) {
+        const n = stack.pop() as Node;
+        read++;
+        if (n.nodeType === Node.TEXT_NODE) {
+          const parent = n.parentElement;
+          if (!parent || !(n.textContent ?? '').trim()) continue;
+          if (!isRendered(parent) || !H.isVisible(parent)) continue;
+          const range = document.createRange();
+          range.selectNodeContents(n);
+          for (const r of Array.from(range.getClientRects())) add(r);
+          continue;
+        }
+        if (n.nodeType !== Node.ELEMENT_NODE) continue;
+        const el = n as Element;
+        if (SKIP_TEXT.has(el.tagName)) continue;
+        if (el.matches(INK_BOXES)) {
+          if (isRendered(el) && H.isVisible(el)) add(el.getBoundingClientRect());
+          // An image or a drawing is one box; a button's text is read as text.
+          if (!el.matches('button')) continue;
+        }
+        // A box that scrolls its own content shows the rest when scrolled: its box is what must
+        // fit, not the lines inside it.
+        const ox = C.style(el).overflowX;
+        if ((ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 1) {
+          if (isRendered(el) && H.isVisible(el)) add(el.getBoundingClientRect());
+          continue;
+        }
+        const sr = (el as HTMLElement).shadowRoot;
+        if (sr) for (const c of Array.from(sr.childNodes)) stack.push(c);
+        for (const c of Array.from(el.childNodes)) stack.push(c);
+      }
+    }
+    if (!(x2 > x1) || !(y2 > y1)) return undefined;
+    return { x: x1, y: y1, width: x2 - x1, height: y2 - y1 };
+  };
+  const pageExtent = () => {
+    const root = document.documentElement;
+    const mode = getComputedStyle(root).writingMode;
+    return {
+      width: root.clientWidth,
+      height: root.clientHeight,
+      scrollWidth: root.scrollWidth,
+      scrollHeight: root.scrollHeight,
+      vertical: mode.startsWith('vertical') || mode.startsWith('sideways'),
+    };
+  };
+
   // --- SC 1.4.1: links told apart from the text around them by color alone ---------------------
   const isInlineBox = (el: Element) => {
     const d = getComputedStyle(el).display;
@@ -4355,6 +4441,8 @@ export function installVisualProbe(): void {
     snapshotVisible,
     newlyVisible,
     visibleIds,
+    hoverInk,
+    pageExtent,
   };
   Object.defineProperty(window, '__ca11yVisual', { value: probe, configurable: true });
 }

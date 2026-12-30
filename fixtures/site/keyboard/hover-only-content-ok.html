@@ -14,7 +14,7 @@
       .hint-wrap:hover .hint-text,
       .hint-wrap:focus-within .hint-text { display: block; }
       .term { font: inherit; color: inherit; background: none; border: 0; border-bottom: 2px dotted #1a1a1a; padding: 0; cursor: help; position: relative; }
-      .tooltip { position: absolute; left: 0; top: 100%; z-index: 1; width: 260px; padding: 8px; background: #1a1a1a; color: #fff; font-size: 14px; text-align: left; }
+      .tooltip { position: absolute; left: 0; top: 100%; z-index: 1; width: 260px; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 8px; background: #1a1a1a; color: #fff; font-size: 14px; text-align: left; }
       :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
     </style>
   </head>
@@ -50,6 +50,11 @@
           tip.setAttribute('role', 'tooltip');
           tip.textContent = el.getAttribute('data-bs-title');
           el.append(tip);
+          // Moves left by as much as it would run past the right edge of the screen (8px margin),
+          // so it also fits at 200% zoom and at 320 px: this page is about keyboard access, not
+          // 1.4.13 (#211 lead 2).
+          const over = tip.getBoundingClientRect().right - (document.documentElement.clientWidth - 8);
+          if (over > 0) tip.style.left = `${-over}px`;
         };
         const hide = () => {
           tip?.remove();
