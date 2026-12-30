@@ -45,6 +45,7 @@ The score runs from 0 to 1. It never makes a finding a `violation`, and on its o
 The rule leaves out:
 
 - **Logos and brand names.** Images whose alt text, title, file name, `id` or `class` says logo (or `brand` in a class, as in `navbar-brand`), images linked to the home page (unless the alt is just "Home", a navigation item), the first image in the page's header, and images whose alt is the site's name (from `og:site_name`, `application-name` or the page title).
+- **Brand marks and unreadable alt text, for the pixel score (signal 7).** A one-word `<img>` no taller than 32 pixels: the size of a logo or a partner's or social network's mark, which is far more often a logotype than a picture of words that could be text. And alt text that is a file name, a URL or a placeholder ("bbc-blocks-dark.png", "banner"), which says nothing about the words shown; [`at/alt-text-suspicious`](alt-text-suspicious.md) asks about it under 1.1.1.
 - **Charts, maps, diagrams, photos and screenshots,** by those words, and every image inside a `<figure>`, in this first version. A screenshot of an interface is full of text, and its pixels score high: put it in a `<figure>` or say "screenshot" in its alt text, title, file name or class, and the rule leaves it out.
 - **Canvases that look like charts, games or gauges:** short labels and scores ("Rated 4.8 of 5"), more than six strings, or three or more mostly with digits.
 - **Images too small for words:** under 12 pixels on a side, or narrower than 32 pixels.
@@ -65,7 +66,11 @@ People with low vision who enlarge text, change its colours, fonts or spacing, o
 
 ## How to fix
 
-Write the words as text and style them with CSS (technique [C22](https://www.w3.org/WAI/WCAG22/Techniques/css/C22)). Web fonts, colours, backgrounds, borders, rounded corners and shadows cover almost every design that used to need a picture.
+First answer the question: is this image mostly words, and could those words be real text? If it is a logo, a brand name, or text whose particular look is the point, it may stay an image (see "The logo and essential exceptions" below). Otherwise, replace the picture with text. Keep the same words in the same order, so nothing is lost for screen reader users who heard the alt text.
+
+### Real text styled with CSS (C22)
+
+Write the words as text and style them with CSS (technique [C22](https://www.w3.org/WAI/WCAG22/Techniques/css/C22)). Web fonts, colours, backgrounds, borders, rounded corners and shadows cover almost every design that used to need a picture. Navigation drawn as tabs and a heading in a display face:
 
 ```html
 <style>
@@ -89,15 +94,135 @@ Write the words as text and style them with CSS (technique [C22](https://www.w3.
 <h2 class="heading-art">New arrivals</h2>
 ```
 
-For a button, put the words in the button and keep any icon as decoration: `<button><svg aria-hidden="true">…</svg> Buy a gift card</button>`. For text drawn on a canvas, put it in HTML over or beside the canvas.
+A sale or delivery banner: the words go in the element, and any texture or photo behind them stays a CSS background with no words in it. Keep the text colour at a contrast ratio of at least 4.5:1 against every part of the background it sits on.
 
-**The logo exception.** A logo or brand name may stay an image: its exact look is the point. Give it alt text that names the brand (and says where the link goes, if it is linked). The same goes for text whose look is essential, such as a sample of a typeface or a scan of a signed letter.
+```html
+<style>
+  .strip {
+    box-sizing: border-box;
+    max-width: 600px;
+    padding: 8px 24px;
+    background: #1a4f8b url(texture.png);
+    color: #fff;
+    font:
+      bold 1.25rem/1.3 Georgia,
+      serif;
+    text-shadow: 0 1px 2px #000;
+  }
+</style>
+<p class="strip">Free delivery on orders over £50</p>
+```
+
+Give the box padding and a `max-width`, not a fixed width and height, so the text can grow, wrap and take new spacing.
+
+### Buttons and image links
+
+Put the words in the button or link, and keep any icon as decoration. For `<input type="image">`, use a `<button>` instead.
+
+```html
+<button type="button" class="gift">
+  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">…</svg>
+  Buy a gift card
+</button>
+```
+
+### Inline SVG with text and a title
+
+When the shape of the words is part of the design (a round badge, words on a curve), draw them with SVG `<text>` inside an inline `<svg>`, not in an SVG file loaded with `<img>` or `background-image`. Inline SVG text scales with zoom without blurring, can be selected, searched and translated, and user style sheets can change its font and colours. Name the graphic with `<title>`:
+
+```html
+<svg role="img" aria-labelledby="badge-title" width="200" height="60" viewBox="0 0 200 60">
+  <title id="badge-title">Free returns</title>
+  <rect width="200" height="60" rx="30" fill="#2f4a1f" />
+  <text x="100" y="38" text-anchor="middle" font-size="22" font-weight="bold" fill="#fff">
+    Free returns
+  </text>
+</svg>
+```
+
+SVG text doesn't wrap, and a browser's text-only size setting may not enlarge it. Keep it to a few words where the shape is the point, and use HTML text for anything longer.
+
+### Text on a canvas
+
+Draw only the picture on the canvas, and put the words in HTML on top of it. A grid stack keeps them together and lets the text grow:
+
+```html
+<style>
+  .hero {
+    display: grid;
+    /* The canvas's own colour, behind text that wraps past it. */
+    background: #7a1f1f;
+  }
+  .hero canvas {
+    max-width: 100%;
+    height: auto;
+  }
+  .hero > * {
+    grid-area: 1 / 1;
+  }
+  .hero p {
+    align-self: center;
+    margin: 0;
+    padding: 8px 16px;
+    color: #fff;
+    font: bold 1.5rem/1.3 sans-serif;
+  }
+</style>
+<div class="hero">
+  <canvas aria-hidden="true" width="480" height="60"></canvas>
+  <p>Open late on Fridays until 9pm</p>
+</div>
+```
+
+### The logo and essential exceptions
+
+A logo or brand name may stay an image: its exact look is the point (Understanding 1.4.5 calls these logotypes). Give it alt text that names the brand, and says where the link goes if it is linked:
+
+```html
+<header>
+  <a href="/"
+    ><img src="/_assets/trail-shop-logo.svg" alt="Trail Shop home" width="120" height="32"
+  /></a>
+</header>
+```
+
+The rule leaves an image out when it can tell it is a logo: "logo" in its alt text, title, file name, `id` or `class` (or `brand` in a class), a link to the home page, the first image in the header, alt text that is the site's name, or a one-word image no taller than 32 pixels (a brand mark in a row of partners). A partner's logo elsewhere on the page is easiest to recognise when its alt text says so: `alt="Northwind Outfitters logo"`.
+
+Text whose look is essential may stay an image too: a sample of a typeface, a signature, a scan of a historical letter or a poster. Put it in a `<figure>` and give the words in the caption or next to it, so people who need text can read them. Text in an image the person can change (they pick its font, size, colours and spacing) is also allowed.
+
+Answer "no" to the question for these. Answer "yes" for everything else that is mostly words: banners, buttons, navigation, headings, quotes and prices.
+
+## Correct pattern
+
+Every word is real text styled with CSS, from [`fixtures/site/at/image-of-text-ok.html`](../../../fixtures/site/at/image-of-text-ok.html), which produces no findings:
+
+```html
+<h2 class="heading-art">New arrivals</h2>
+<p>Waxed jackets, lined boots and lighter tents for the spring.</p>
+<button type="button" class="gift">
+  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">
+    <path
+      d="M4 10h16v10H4zM2 6h20v4H2zM12 6v14"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+    />
+  </svg>
+  Buy a gift card
+</button>
+<p class="strip">Free delivery on orders over £50</p>
+<p class="banner">Return any item within 60 days for a full refund.</p>
+```
+
+## Retest
+
+Re-scan the page with engine-at (`clear-a11y scan <url> --engines at`, or `retest` from the MCP server). The image is gone, so the question is too. Then check the text by hand: zoom to 200%, set a larger default font and the text spacing of WCAG 1.4.12, and switch on a high contrast mode. The words should grow, wrap and take the new colours and spacing.
 
 ## Limits
 
-The pixel score doesn't read the words, so it can't tell an image of text from a logo or a picture of a screen that its markup doesn't name: those are left out by their alt text, file name, class or `<figure>`, never by their pixels. It still misses a raster image of text with no alt text, an image whose pixels the page may not read, a narrow or square image of text outside links, buttons and headings, and text drawn in a CSS background image unless its file name says text. It can ask about a wide picture in a link that shows no words. Reading the words with OCR is a separate step (#174). SVG files from other sites are not fetched, at most 10 SVG files are read per page, and at most 16 images per page are scored.
+The pixel score doesn't read the words, so it can't tell an image of text from a logo or a picture of a screen that its markup doesn't name: those are left out by their alt text, file name, class or `<figure>`, never by their pixels. It still misses a raster image of text with no alt text or with a file name for alt text, a one-word picture of a word no taller than 32 pixels outside links, buttons and headings, an image whose pixels the page may not read, a narrow or square image of text outside links, buttons and headings, and text drawn in a CSS background image unless its file name says text. It can ask about a wide picture in a link that shows no words. Reading the words with OCR is a separate step (#174). SVG files from other sites are not fetched, at most 10 SVG files are read per page, and at most 16 images per page are scored.
 
 ## Examples
 
 - Barrier: [`fixtures/site/at/image-of-text.html`](../../../fixtures/site/at/image-of-text.html), the sale banner in [`fixtures/site/wcag/1-4-5-images-of-text.html`](../../../fixtures/site/wcag/1-4-5-images-of-text.html), and PNG pictures of words that only their pixels show in [`fixtures/site/at/image-of-text-pixels.html`](../../../fixtures/site/at/image-of-text-pixels.html)
-- Correct pattern: [`fixtures/site/at/image-of-text-ok.html`](../../../fixtures/site/at/image-of-text-ok.html), and a photo, a bar chart and a partner's logo in [`fixtures/site/at/image-of-text-pixels-ok.html`](../../../fixtures/site/at/image-of-text-pixels-ok.html)
+- Correct pattern: [`fixtures/site/at/image-of-text-ok.html`](../../../fixtures/site/at/image-of-text-ok.html), and a photo, a bar chart, a partner's logo and a one-word brand mark in [`fixtures/site/at/image-of-text-pixels-ok.html`](../../../fixtures/site/at/image-of-text-pixels-ok.html)
