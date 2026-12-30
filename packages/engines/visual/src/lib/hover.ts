@@ -32,6 +32,7 @@ import {
   offScreenPart,
   onScreenPart,
   pickZoomedCut,
+  triggersForLayout,
   type HoverZoomLayout,
   type OffScreenPart,
   type ViewportSize,
@@ -750,8 +751,9 @@ async function emitOffScreen(
 
 /**
  * SC 1.4.13 for people who zoom (#211 lead 2): opens the content of each trigger whose content
- * showed at full size again in the 200% zoom layout (`zoomLayouts`, through `withZoom`) and in the
- * 320 × 256 reflow viewport, and reports content partly off screen there
+ * showed at full size again in the 200% zoom layout (`zoomLayouts`, through `withZoom`), in the
+ * 320 × 256 reflow viewport and, for content that fit in both, in the 512 × 320 zoom layout
+ * (200% of a 1024 × 640 window), and reports content partly off screen there
  * (`visual/hover-content-off-screen`). Only triggers the full-size pass tested are opened, so the
  * trigger cap holds; each layout and each trigger is weighed against the time budget first. A
  * layout where the page itself scrolls sideways is left to the reflow checks and marks the page
@@ -766,7 +768,11 @@ async function checkZoomedHover(
   const layouts = hoverZoomLayouts(viewport, VIEWPORTS.reflow);
   if (!triggers.length || !layouts.length) return;
   const found = new Map<HoverTrigger, ZoomedResult[]>();
-  const measureAll = async (layout: HoverZoomLayout, refresh: () => Promise<void>) => {
+  const measureAll = async (
+    layout: HoverZoomLayout,
+    list: readonly HoverTrigger[],
+    refresh: () => Promise<void>,
+  ) => {
     await reset(page);
     const extent = await probe(page, () => window.__ca11yVisual.pageExtent());
     const sideways = extent.vertical
@@ -779,7 +785,7 @@ async function checkZoomedHover(
       run.ctx.reportIncomplete?.('incomplete', { ruleId: hoverContentOffScreenRule.id });
       return;
     }
-    for (const t of triggers) {
+    for (const t of list) {
       if (run.outOfTime(ZOOM_TRIGGER_MS)) break;
       try {
         const r = await measureZoomed(
@@ -803,6 +809,9 @@ async function checkZoomedHover(
   };
   try {
     for (const layout of layouts) {
+      // The extra 512 × 320 layout opens only content that fit in the others.
+      const list = triggersForLayout(layout, triggers, (t) => found.has(t));
+      if (!list.length) continue;
       if (run.outOfTime(ZOOM_LAYOUT_MS + ZOOM_TRIGGER_MS)) break;
       if (layout.kind === 'zoom' && layout.window) {
         // Browser zoom: half the CSS px and twice the device pixel ratio, as text resize does.
@@ -810,7 +819,7 @@ async function checkZoomedHover(
           page,
           2,
           async (zoom) => {
-            await measureAll(layout, zoom.refresh);
+            await measureAll(layout, list, zoom.refresh);
             return true;
           },
           { window: layout.window, settle: (p) => settle(p, SETTLE_MS) },
@@ -820,7 +829,7 @@ async function checkZoomedHover(
       // The reflow viewport, or no CDP (not Chromium): the narrower viewport alone.
       await page.setViewportSize({ width: layout.width, height: layout.height });
       await settle(page, SETTLE_MS);
-      await measureAll(layout, async () => undefined);
+      await measureAll(layout, list, async () => undefined);
     }
   } catch (err) {
     run.ctx.log.warn('engine-visual: zoomed hover check failed', { error: String(err) });

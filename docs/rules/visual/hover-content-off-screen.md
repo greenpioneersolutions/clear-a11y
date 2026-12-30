@@ -20,10 +20,11 @@ People who zoom in or use a screen magnifier, the people [SC 1.4.13](https://www
 
 ## How it's measured
 
-It reuses the triggers the other hover rules test (see [`visual/hover-content-not-dismissible`](hover-content-not-dismissible.md)): only triggers whose content showed at full size, within the same `maxHoverTriggers` cap. After the full-size checks, the engine opens each one's content again in two layouts:
+It reuses the triggers the other hover rules test (see [`visual/hover-content-not-dismissible`](hover-content-not-dismissible.md)): only triggers whose content showed at full size, within the same `maxHoverTriggers` cap. After the full-size checks, the engine opens each one's content again in up to three layouts:
 
 - **200% zoom** of the scan window (640 × 400 CSS px from 1280 × 800), with the device pixel ratio doubled, the way [`visual/text-resize-clipped`](text-resize-clipped.md) lays out its first zoom layout. Scan viewports under 1024 px wide skip it.
 - **320 × 256 CSS px**, the viewport [`visual/reflow-horizontal-scroll`](reflow-horizontal-scroll.md) uses (400% zoom).
+- **200% zoom of a 1024 × 640 window** (512 × 320 CSS px), the second layout text resize checks. A tooltip placed for wide screens can stop fitting here and still fit at 320 px, where the page's phone styles take over. This layout comes last and only opens content that fit in the other two (content cut off there is already reported), so a short time budget drops it first. Scan viewports no wider than 1024 px skip it.
 
 In each layout the content opens on hover, or on focus when hover shows nothing, with the page's timers on the same controlled clock. The engine then measures the content's ink: the line boxes of its visible text and the boxes of its images, SVG and controls (text hidden for screen readers only doesn't count, and a box that scrolls its own content counts as its box). If at least 8 CSS px of it lies past the left or right edge of the viewport, the content is reported. Only the direction lines run in counts: content below the fold can be scrolled to, since the page scrolls down. In a vertical writing mode the top and bottom edges count instead.
 
@@ -31,7 +32,7 @@ Content opened by hover then gets the pointer-path check from [`visual/hover-con
 
 A layout where the page itself scrolls sideways is skipped: the reflow rules report that page, and this rule's result for it is marked incomplete. When the time budget runs out first, the page view is reported as cut short (ADR 0026). The viewport is put back afterwards.
 
-The finding's evidence names the layout (`layout`, and `window` for the zoom layout), the content, how many CSS px are off screen on each side (`offScreenBefore`, `offScreenAfter`, `offScreenPx`), the content's and the viewport's size (`contentPx`, `viewportPx`, `largerThanViewport`) and every layout where it was cut (`layoutsCut`). With screenshots on, it has a crop of the trigger with its content shown in that layout.
+The finding's evidence names the layout (`layout`, and `window` for the zoom layouts), the content, how many CSS px are off screen on each side (`offScreenBefore`, `offScreenAfter`, `offScreenPx`), the content's and the viewport's size (`contentPx`, `viewportPx`, `largerThanViewport`) and every layout where it was cut (`layoutsCut`). With screenshots on, it has a crop of the trigger with its content shown in that layout.
 
 ## How to fix
 
@@ -56,4 +57,5 @@ Positioning libraries such as Floating UI do this with their `flip`, `shift` and
 ## Examples
 
 - Barrier: [`fixtures/site/visual/hover-content-off-screen.html`](../../../fixtures/site/visual/hover-content-off-screen.html) (a tooltip 22rem wide that always opens to the right of its button)
+- Barrier: [`fixtures/site/visual/hover-content-off-screen-mid-width.html`](../../../fixtures/site/visual/hover-content-off-screen-mid-width.html) (a help tooltip 28rem wide, placed for wide screens, with a phone layout below 400 px: it runs off the screen only at 512 CSS px)
 - Correct pattern: [`fixtures/site/visual/hover-content-off-screen-ok.html`](../../../fixtures/site/visual/hover-content-off-screen-ok.html) (the tooltip ends at its row's edge and is never wider than the row)

@@ -14,29 +14,63 @@ export interface ViewportSize {
 
 /** A layout the hover content is opened in again. */
 export interface HoverZoomLayout {
-  /** `zoom`: 200% browser zoom of the scan window; `reflow`: the 320 × 256 reflow viewport. */
+  /** `zoom`: 200% browser zoom of a window; `reflow`: the 320 × 256 reflow viewport. */
   kind: 'zoom' | 'reflow';
   width: number;
   height: number;
   /** The window this is the 200% zoom layout of (`zoom` only). */
   window?: ViewportSize;
+  /**
+   * The extra layout, opened last and only for triggers whose content fit in the layouts before
+   * it: content cut off there is already reported, and the time goes to content that wasn't.
+   */
+  extra?: boolean;
 }
 
 /**
- * The layouts to open hover content in again (pure): the first 200% zoom layout that text resize
- * uses (`zoomLayouts`: half the scan viewport, from 1024 px wide), then the reflow viewport that
- * 1.4.10 uses. A layout at least as wide as the scan viewport is left out: it shows nothing new.
+ * The layouts to open hover content in again (pure), in the order they are opened:
+ *
+ * 1. the first 200% zoom layout that text resize uses (`zoomLayouts`: half the scan viewport,
+ *    640 × 400 from 1280 × 800; scan viewports under 1024 px wide get none);
+ * 2. the reflow viewport that 1.4.10 uses (320 × 256, 400% zoom of a 1280 px window);
+ * 3. the second zoom layout text resize uses, 512 × 320 (200% zoom of a 1024 × 640 window, or
+ *    250% of 1280 × 800), when it lies between the two. Content placed for wide layouts can stop
+ *    fitting there and still fit at 320 px, where a page's narrow-screen styles take over. It
+ *    comes last, as an `extra` layout, so a short time budget drops it first.
+ *
+ * A layout at least as wide as the scan viewport is left out: it shows nothing new.
  */
 export function hoverZoomLayouts(viewport: ViewportSize, reflow: ViewportSize): HoverZoomLayout[] {
   const out: HoverZoomLayout[] = [];
-  const [zoom] = zoomLayouts(viewport);
+  const [zoom, small] = zoomLayouts(viewport);
   if (zoom && zoom.width > reflow.width) {
     out.push({ kind: 'zoom', width: zoom.width, height: zoom.height, window: zoom.window });
   }
   if (reflow.width < viewport.width) {
     out.push({ kind: 'reflow', width: reflow.width, height: reflow.height });
   }
+  if (small && small.width > reflow.width && small.width < viewport.width) {
+    out.push({
+      kind: 'zoom',
+      width: small.width,
+      height: small.height,
+      window: small.window,
+      extra: true,
+    });
+  }
   return out;
+}
+
+/**
+ * Pure: the triggers to open in `layout`: all of them, or for the `extra` layout only those whose
+ * content wasn't already found cut off in an earlier layout (`cut`).
+ */
+export function triggersForLayout<T>(
+  layout: HoverZoomLayout,
+  triggers: readonly T[],
+  cut: (t: T) => boolean,
+): T[] {
+  return layout.extra ? triggers.filter((t) => !cut(t)) : [...triggers];
 }
 
 /** How much of the content's ink lies outside the viewport along the axis lines run in. */
