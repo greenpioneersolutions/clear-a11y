@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Change password: two hints share one id</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .group { margin-bottom: 1.25rem; }
+      label { display: block; font-weight: bold; }
+      .hint { margin: 0 0 4px; color: #505a5f; }
+      input { box-sizing: border-box; max-width: 100%; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Change password</h1>
+      <!-- Seeded barrier (WCAG 4.1.2): the field component gives every hint the same id,
+           "password-hint", and each field points at it with aria-describedby. Browsers use the first
+           element with an id, so the confirm field is described by the new password's hint and its
+           own hint is never read. axe-core's duplicate-id-aria reports the id for review. -->
+      <!-- WCAG: 4.1.2. Expected findings live in fixtures/expected/static/duplicate-id-hint.json -->
+      <form action="#">
+        <div class="group">
+          <label for="new-password">New password</label>
+          <p class="hint" id="password-hint">Use at least 12 characters.</p>
+          <input
+            id="new-password"
+            name="new-password"
+            type="password"
+            autocomplete="new-password"
+            aria-describedby="password-hint"
+          />
+        </div>
+        <div class="group">
+          <label for="confirm-password">Confirm new password</label>
+          <p class="hint confirm-hint" id="password-hint">Type the same password again.</p>
+          <input
+            id="confirm-password"
+            name="confirm-password"
+            type="password"
+            autocomplete="new-password"
+            aria-describedby="password-hint"
+          />
+        </div>
+        <button type="submit">Save password</button>
+      </form>
+    </main>
+  </body>
+</html>

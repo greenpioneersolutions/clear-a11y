@@ -1,0 +1,16 @@
+{
+  "page": "static/duplicate-id-hint.html",
+  "title": "Change password: two hints share one id",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/duplicate-id-hint#1",
+      "wcag": ["4.1.2"],
+      "selector": "body > main > form > div:nth-of-type(1) > p",
+      "layer": "static",
+      "description": "Both password hints have the id \"password-hint\" and both fields point at it with aria-describedby, so the confirm field is described by the new password's hint and its own hint is never read.",
+      "ruleId": "static/duplicate-id-aria",
+      "kind": "name"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "page": "static/braille-roledescription-alone.html",
+  "title": "Slides: a braille role description with no spoken role description",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/braille-roledescription-alone#1",
+      "wcag": ["4.1.2"],
+      "selector": "#slide-3",
+      "layer": "static",
+      "description": "The slide has aria-brailleroledescription=\"sld\" but no aria-roledescription, so braille users get a short role with no spoken version behind it, and speech users hear only \"region\".",
+      "ruleId": "static/aria-braille-equivalent",
+      "kind": "role"
+    }
+  ]
+}

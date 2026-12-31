@@ -1,0 +1,6 @@
+{
+  "page": "static/duplicate-id-aria-ok.html",
+  "title": "Correct pattern: each hint has its own id",
+  "correctPattern": true,
+  "issues": []
+}
