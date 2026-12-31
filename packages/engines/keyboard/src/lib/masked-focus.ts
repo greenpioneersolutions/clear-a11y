@@ -11,6 +11,7 @@
  * unit-test without a browser.
  */
 import {
+  SCREENSHOT_MASK_ATTRIBUTE,
   takeScreenshot,
   type Page,
   type PageContext,
@@ -23,12 +24,26 @@ import { encodePng } from './png.js';
 import type { FocusMeasure } from './screenshot.js';
 
 /**
- * Most masked focus crops taken per flow step and viewport (one `ScreenshotMasking` each), across
- * its live page, its replays and the states opened on it. Each one reads the page's text twice to build and check the mask (up to 3 seconds
- * each, ADR 0035 Amendment 3), so the extra work per step stays small. Findings past the cap keep
- * their focus path and measurements, without a crop.
+ * Most masked focus crops attempted per flow step and viewport (one `ScreenshotMasking` each),
+ * across its live page, its replays and the states opened on it. An attempt counts whether the
+ * crop is stored or not: a crop masking refused, one dropped because focus or layout moved while
+ * it was taken, and a hidden stop's whole-viewport crop each use one. Each attempt reads the page's
+ * text twice to build and check the mask (up to 3 seconds each, ADR 0035 Amendment 3), so the extra
+ * work per step stays small. Findings past the cap keep their focus path and measurements, without
+ * a crop.
  */
 export const MAX_MASKED_FOCUS_CROPS_PER_STEP = 3;
+
+/**
+ * Extra style for a masked focus crop: keeps the mask black when the page renders in forced colors
+ * (emulated for keyboard/focus-not-visible-forced-colors, or a contrast theme). Chromium would
+ * otherwise repaint the mask's background in the theme's Canvas colour, so a masked field would
+ * look empty. Playwright (playwright-core 1.61) draws its mask boxes as `x-pw-highlight` elements
+ * in the shadow root of an `x-pw-glass` element; `forced-color-adjust` is inherited, so setting it
+ * on the host reaches them even when that root is closed. `[data-clear-a11y-mask]` covers the
+ * boxes the browser package draws over text outside its element's box.
+ */
+export const MASK_FORCED_COLORS_STYLE = `x-pw-glass, x-pw-glass *, x-pw-highlight, [${SCREENSHOT_MASK_ATTRIBUTE}] { forced-color-adjust: none !important; }`;
 
 /** Masked focus crops claimed per step, keyed by the step's masking (one object per step). */
 const claimed = new WeakMap<ScreenshotMasking, number>();
@@ -96,10 +111,20 @@ export function maskedFocusCropper(
   return {
     place: (page, selector) => page.evaluate(focusPlace, selector),
     claim: () => claimMaskedFocusCrop(masking),
-    // Same options as the measured captures, so the crop matches them pixel for pixel outside the
-    // mask. Viewport clip, never full page (ADR 0035, Amendment 3).
+    // Same options as the measured captures, so the crop matches them outside the mask. Viewport
+    // clip, never full page (ADR 0035, Amendment 3). The style keeps the mask black in forced colors.
     capture: (page, clip) =>
-      takeScreenshot(ctx, { clip, animations: 'disabled', caret: 'hide', scale: 'css' }, page),
+      takeScreenshot(
+        ctx,
+        {
+          clip,
+          animations: 'disabled',
+          caret: 'hide',
+          scale: 'css',
+          style: MASK_FORCED_COLORS_STYLE,
+        },
+        page,
+      ),
   };
 }
 

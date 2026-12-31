@@ -4,6 +4,7 @@ import {
   claimMaskedFocusCrop,
   focusEvidenceShot,
   MAX_MASKED_FOCUS_CROPS_PER_STEP,
+  MASK_FORCED_COLORS_STYLE,
   maskedFocusCropper,
   samePlace,
   takeMaskedFocusCrop,
@@ -135,6 +136,38 @@ describe('maskedFocusCropper', () => {
     expect(
       maskedFocusCropper({ page, config: config(true), screenshotMasking: masking() }),
     ).toBeDefined();
+  });
+});
+
+describe('the masked capture', () => {
+  it('keeps the mask black in forced colors and never captures the full page', async () => {
+    const screenshot = vi.fn(async () => Buffer.from('masked'));
+    const shotPage = { screenshot } as unknown as Page;
+    const step = {
+      color: '#000000',
+      stats: { masked: 0, failed: 0, dropped: [] as string[] },
+      prepare: async () => ({
+        locators: [],
+        verify: async () => true,
+        cleanup: async () => undefined,
+      }),
+      vouch: vi.fn(),
+      isMasked: () => true,
+    } as unknown as ScreenshotMasking;
+    const c = maskedFocusCropper({
+      page: shotPage,
+      config: { output: { screenshots: true } } as Parameters<
+        typeof maskedFocusCropper
+      >[0]['config'],
+      screenshotMasking: step,
+    });
+    await c?.capture(shotPage, clip);
+    const options = (screenshot.mock.calls[0] as unknown as [Record<string, unknown>])[0];
+    expect(options).toMatchObject({ clip, maskColor: '#000000', style: MASK_FORCED_COLORS_STYLE });
+    expect(options.fullPage).toBeUndefined();
+    expect(MASK_FORCED_COLORS_STYLE).toContain('x-pw-glass');
+    expect(MASK_FORCED_COLORS_STYLE).toContain('[data-clear-a11y-mask]');
+    expect(MASK_FORCED_COLORS_STYLE).toContain('forced-color-adjust: none !important');
   });
 });
 

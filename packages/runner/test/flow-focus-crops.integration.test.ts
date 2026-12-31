@@ -131,6 +131,80 @@ function recording(
   };
 }
 
+/**
+ * A page with `style` and `body` (inside `<main>`), and the email typed into `#e` when the page
+ * has it. The typed text and `#who` are pure red: a red pixel in a crop is an unmasked piece.
+ */
+async function pageWith(style: string, body: string): Promise<Page> {
+  const { page } = await session.newPage(VIEWPORT);
+  await page.setContent(
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Focus crop test</title><style>' +
+      'body { margin: 40px; background: #fff; color: #1a1a1a; font: 16px/1.5 sans-serif; }' +
+      '.row { display: flex; align-items: center; gap: 4px; }' +
+      '#e { width: 180px; padding: 6px; text-align: right; color: #ff0000; }' +
+      '#who { color: #ff0000; white-space: nowrap; }' +
+      `${style}</style></head><body><main><h1>Checkout</h1>${body}</main></body></html>`,
+  );
+  if (await page.locator('#e').count()) await page.fill('#e', EMAIL);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  return page;
+}
+
+/**
+ * Runs engine-keyboard as a masked flow step and checks that every image it handed to the sink
+ * was taken with the mask, and that none was dropped (no measured capture reached the sink).
+ */
+async function maskedScan(page: Page) {
+  const masking = flowScreenshotMasking(redaction);
+  const store = memoryArtifactSink();
+  const handed = recording(maskedArtifactSink(store, masking));
+  const findings = await scanStep(page, handed, masking);
+  for (const { name, data } of handed.seen) expect(masking.isMasked(data), name).toBe(true);
+  expect(masking.stats.dropped.filter((n) => n.startsWith('keyboard-'))).toEqual([]);
+  /** The stored bytes of `f`'s screenshot, which must be a masked capture. */
+  const stored = (f: Finding): Uint8Array => {
+    expect(f.evidence.screenshot, f.ruleId).toBeDefined();
+    const data = store.files.get(f.evidence.screenshot as string);
+    expect(data).toBeDefined();
+    expect(masking.isMasked(data as Uint8Array)).toBe(true);
+    expect(f.evidence.data?.screenshotMasked).toBe(true);
+    return data as Uint8Array;
+  };
+  return { findings, masking, handed, stored };
+}
+
+/** Pixels inside `box` (crop pixels, 2 px in from each edge) that aren't the black mask. */
+function notBlack(png: Uint8Array, box: Box): number {
+  const img = decodePng(png);
+  let bad = 0;
+  let seen = 0;
+  for (let y = Math.ceil(box.y) + 2; y < Math.floor(box.y + box.height) - 2; y++) {
+    for (let x = Math.ceil(box.x) + 2; x < Math.floor(box.x + box.width) - 2; x++) {
+      if (x < 0 || y < 0 || x >= img.width || y >= img.height) continue;
+      const i = (y * img.width + x) * 4;
+      seen++;
+      if ((img.data[i] ?? 255) > 8 || (img.data[i + 1] ?? 255) > 8 || (img.data[i + 2] ?? 255) > 8)
+        bad++;
+    }
+  }
+  return seen === 0 ? Number.NaN : bad;
+}
+
+/** The viewport box of `selector`, in `clip`'s crop coordinates; fails when it isn't in the crop. */
+async function boxInCrop(page: Page, selector: string, clip: Box): Promise<Box> {
+  const box = await page.locator(selector).boundingBox();
+  expect(box, selector).toBeTruthy();
+  const inCrop = box ? inClip(box, clip) : null;
+  expect(inCrop?.width ?? 0, selector).toBeGreaterThan(10);
+  return inCrop as Box;
+}
+
+const ROW =
+  '<div class="row"><input id="e" aria-label="Email">CONTROL<span id="who">' +
+  EMAIL +
+  '</span></div>';
+const row = (control: string) => ROW.replace('CONTROL', control);
+
 describe('focus crops on masked flow steps (integration, ADR 0035 Amendment 4)', () => {
   it('stores only a masked crop of the focused button; the field and the shown value are black', async () => {
     const page = await checkoutRow();
@@ -221,5 +295,129 @@ describe('focus crops on masked flow steps (integration, ADR 0035 Amendment 4)',
     expect(f.evidence.screenshot).toBeDefined();
     expect(f.evidence.data?.screenshotFocusPanels).toBe(true);
     expect(f.evidence.data?.screenshotMasked).toBeUndefined();
+  }, 120_000);
+
+  it('masks the whole-viewport crop of a hidden stop', async () => {
+    const page = await pageWith(
+      '.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;' +
+        ' overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }',
+      '<a id="skip" class="sr-only" href="#c">Skip to content</a>' +
+        row('') +
+        '<p id="c">Pay now.</p>',
+    );
+    const { findings, stored } = await maskedScan(page);
+    const f = findings.find(
+      (x) => x.ruleId === 'keyboard/focus-not-visible' && x.target.selector === '#skip',
+    );
+    expect(f, JSON.stringify(findings.map((x) => x.ruleId))).toBeDefined();
+    if (!f) return;
+    expect(f.evidence.data?.hidden).toBe('clipped');
+    const png = stored(f);
+    expect(decodePng(png).width).toBe(VIEWPORT.width);
+    expect(redPixels(png)).toBe(0);
+    const whole = { x: 0, y: 0, width: VIEWPORT.width, height: VIEWPORT.height };
+    expect(notBlack(png, await boxInCrop(page, '#e', whole))).toBe(0);
+    expect(notBlack(png, await boxInCrop(page, '#who', whole))).toBe(0);
+  }, 120_000);
+
+  it('keeps the mask black on the crop taken in forced colors', async () => {
+    const page = await pageWith(
+      '.btn { font: inherit; margin: 0 10px; padding: 6px 16px; border: 1px solid #1a5fb4; border-radius: 6px;' +
+        ' background: #1a5fb4; color: #ffffff; }' +
+        '.btn:focus { outline: none; } .btn:focus-visible { box-shadow: 0 0 0 2px #ffffff, 0 0 0 5px #1a1a1a; }',
+      row('<button id="save" class="btn" type="button">Save</button>'),
+    );
+    const { findings, stored } = await maskedScan(page);
+    const f = findings.find(
+      (x) =>
+        x.ruleId === 'keyboard/focus-not-visible-forced-colors' && x.target.selector === '#save',
+    );
+    expect(f, JSON.stringify(findings.map((x) => x.ruleId))).toBeDefined();
+    if (!f) return;
+    const png = stored(f);
+    const clip = f.evidence.data?.clip as Box;
+    // Painted in the mask colour, not the forced-colors theme's background.
+    expect(notBlack(png, await boxInCrop(page, '#e', clip))).toBe(0);
+    expect(notBlack(png, await boxInCrop(page, '#who', clip))).toBe(0);
+  }, 120_000);
+
+  it('masks the crop of a focus-indicator-contrast finding', async () => {
+    const page = await pageWith(
+      '#go { font: inherit; margin: 0 10px; padding: 6px 12px; border: 2px solid #1a1a1a; background: #fff; color: #1a1a1a; }' +
+        '#go:focus { outline: none; } #go:focus-visible { outline: 3px solid #cccccc; outline-offset: 2px; }',
+      row('<button id="go" type="button">Go</button>'),
+    );
+    const { findings, stored } = await maskedScan(page);
+    const f = findings.find(
+      (x) => x.ruleId === 'keyboard/focus-indicator-contrast' && x.target.selector === '#go',
+    );
+    expect(f, JSON.stringify(findings.map((x) => x.ruleId))).toBeDefined();
+    if (!f) return;
+    const png = stored(f);
+    const clip = f.evidence.data?.clip as Box;
+    expect(redPixels(png)).toBe(0);
+    expect(notBlack(png, await boxInCrop(page, '#e', clip))).toBe(0);
+    expect(notBlack(png, await boxInCrop(page, '#who', clip))).toBe(0);
+  }, 120_000);
+
+  it('takes no 4th masked focus crop on a step', async () => {
+    const buttons = ['b1', 'b2', 'b3', 'b4'];
+    const colors = ['#1a1a1a', '#5c3c00', '#003d5c', '#4a004a'];
+    const page = await pageWith(
+      buttons
+        .map(
+          (id, i) =>
+            `.${id} { font: inherit; padding: 6px 12px; border: 2px solid ${colors[i]}; background: #fff; color: ${colors[i]}; }` +
+            `.${id}:focus { outline: none; }`,
+        )
+        .join(''),
+      row('') +
+        buttons
+          .map((id) => `<p><button id="${id}" class="${id}" type="button">Step ${id}</button></p>`)
+          .join(''),
+    );
+    const { findings, handed } = await maskedScan(page);
+    const shots = buttons.map((id) => {
+      const f = findings.find(
+        (x) => x.ruleId === 'keyboard/focus-not-visible' && x.target.selector === `#${id}`,
+      );
+      expect(f, `${id}: ${JSON.stringify(findings.map((x) => x.target.selector))}`).toBeDefined();
+      return f?.evidence.screenshot !== undefined;
+    });
+    // Walk order: the first three get a masked crop, the fourth keeps its finding without one.
+    expect(shots).toEqual([true, true, true, false]);
+    expect(handed.seen.filter((x) => x.name === 'keyboard-focus-not-visible')).toHaveLength(3);
+  }, 120_000);
+
+  it('masks a typed value the page shows only while a control has focus', async () => {
+    // The value appears next to the button only while it has focus, in a faint colour, so the
+    // focus change is weak and becomes a finding.
+    const page = await pageWith(
+      '#show { font: inherit; padding: 6px 12px; border: 2px solid #1a1a1a; background: #fff; color: #1a1a1a; }' +
+        '#show:focus { outline: none; }' +
+        '#reveal { display: inline-block; width: 220px; min-height: 24px; color: #ececec; white-space: nowrap; }',
+      '<div class="row"><button id="show" type="button">Show email</button><span id="reveal"></span></div>' +
+        '<script>const b = document.getElementById("show"); const r = document.getElementById("reveal");' +
+        'b.addEventListener("focus", () => { r.textContent = ["reader", "example.test"].join("@"); });' +
+        'b.addEventListener("blur", () => { r.textContent = ""; });</script>',
+    );
+    const { findings, stored } = await maskedScan(page);
+    const f = findings.find(
+      (x) =>
+        (x.ruleId === 'keyboard/focus-not-visible' ||
+          x.ruleId === 'keyboard/focus-indicator-contrast') &&
+        x.target.selector === '#show',
+    );
+    expect(
+      f,
+      JSON.stringify(findings.map((x) => `${x.ruleId} ${x.target.selector}`)),
+    ).toBeDefined();
+    if (!f) return;
+    const png = stored(f);
+    const clip = f.evidence.data?.clip as Box;
+    await page.focus('#show');
+    expect(await page.locator('#reveal').textContent()).toBe(EMAIL);
+    // The value was on screen when the masked crop was taken: its element is painted over.
+    expect(notBlack(png, await boxInCrop(page, '#reveal', clip))).toBe(0);
   }, 120_000);
 });
