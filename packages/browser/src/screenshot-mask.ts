@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { CDPSession, JSHandle, Page, PageScreenshotOptions } from 'playwright';
 import {
   captureFrozen,
+  MaskCleanupError,
   SCREENSHOT_MASK_CAPTURE_TIMEOUT_MS,
   SCREENSHOT_MASK_MAX_NODES,
   type FrozenCapturer,
@@ -868,14 +869,28 @@ export function createScreenshotMasking(options: ScreenshotMaskingOptions): Scre
         verify: () =>
           withMaskTimeout(mask.verify(), timeoutMs, 'checking the mask').catch(() => false),
         // The capturer stops itself and unfreezes the page at `captureTimeoutMs`; this is a
-        // backstop. Past it, nothing else (the check after the shot, later engines' screenshots)
-        // goes on until the capture's clean-up is done; if it doesn't finish, the page is unusable.
+        // backstop. A capture that stalls past it, or whose clean-up failed, leaves a page that
+        // may still be frozen or hidden: no more screenshots are taken on it for the step, and
+        // nothing else (the check after the shot) goes on until the clean-up is done or given up.
         capture: async (shot) => {
           const running = mask.capture(shot);
+          let finished = false;
+          running.then(
+            () => {
+              finished = true;
+            },
+            (err: unknown) => {
+              finished = true;
+              if (err instanceof MaskCleanupError) unusable.add(page);
+            },
+          );
           try {
             return await withMaskTimeout(running, captureTimeoutMs + 2_000, 'the masked capture');
           } catch (err) {
-            if (!(await settles(running, cleanupTimeoutMs))) unusable.add(page);
+            if (!finished) {
+              unusable.add(page);
+              await settles(running, cleanupTimeoutMs);
+            }
             throw err;
           }
         },

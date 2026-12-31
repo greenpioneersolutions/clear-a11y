@@ -11,6 +11,9 @@ import {
  * The masked capture on a frozen page (ADR 0035, Amendment 5). Over the Chrome DevTools Protocol
  * (Chromium only; masked shots elsewhere are already refused), one capture per page at a time:
  *
+ * 0. a running view transition, whose snapshots of the old page can't be masked, is waited for
+ *    (at most `MASK_VIEW_TRANSITION_WAIT_MS`) before freezing; one still running, or one found
+ *    right before or after the stored capture, refuses the shot;
  * 1. the page's animation timeline is paused (`Animation.setPlaybackRate` 0), so no CSS animation
  *    or transition moves anything while the shot is taken, including one that our own layer
  *    starts (`html:has(...)` reacting to it); SVG (SMIL) animations are paused too;
@@ -25,8 +28,9 @@ import {
  *    are read, and the styles are put back; when the two captures differ outside the masked boxes
  *    and those areas, two more captures with nothing hidden are taken, each followed by a read,
  *    to find what changes by itself (`checkMaskedDifference`);
- * 5. in a `finally`, the styles are put back, the layer is removed, SVG animations resume and the
- *    playback rate is put back, when this capture changed it.
+ * 5. whatever happened, the styles are put back, the layer is removed, SVG animations resume and
+ *    the playback rate is put back, when this capture changed it; a step of that clean-up that
+ *    fails or times out throws `MaskCleanupError` instead of the result.
  *
  * The caller compares the reads (`compareMaskReads`), checks the image (`checkMaskedImage`) and
  * the captures against each other (`checkMaskedDifference`, which also paints over changing
@@ -304,9 +308,11 @@ function maskLayer(a: LayerArgs): LayerResult {
       }
     }
     // Elements in the top layer (open popovers, modal dialogs, full-screen elements) inside an
-    // element hidden whole escape its opacity: hide them directly.
+    // element hidden whole escape its opacity: hide them directly. The other elements inside are
+    // kept for the paint they draw outside their parent's box.
     let walked = 0;
     const topLayer: Styled[] = [];
+    const inside: Element[] = [];
     for (const el of whole) {
       const stack: Element[] = Array.from(el.children);
       if (el.shadowRoot) stack.push(...Array.from(el.shadowRoot.children));
@@ -324,6 +330,7 @@ function maskLayer(a: LayerArgs): LayerResult {
         }
         const ds = d as Element & Partial<ElementCSSInlineStyle>;
         if (top && ds.style) topLayer.push(ds as Styled);
+        else inside.push(d);
         if (d.shadowRoot) stack.push(...Array.from(d.shadowRoot.children));
         stack.push(...Array.from(d.children));
       }
@@ -355,13 +362,12 @@ function maskLayer(a: LayerArgs): LayerResult {
       return out;
     };
     const SAFETY = 2;
-    for (const el of whole) {
-      if (getComputedStyle(el).opacity !== '0') {
-        return { ok: false, reason: "a masked element can't be hidden to compare the captures" };
-      }
-      if (!el.isConnected) continue;
+    // The shadows, outline or focus ring and list marker `el` draws, as rects: its paint that can
+    // lie outside its box.
+    const bands = (el: Element) => {
+      if (!el.isConnected) return;
       const r = el.getBoundingClientRect();
-      if (r.width <= 0 && r.height <= 0) continue;
+      if (r.width <= 0 && r.height <= 0) return;
       const cs = getComputedStyle(el);
       if (cs.boxShadow !== 'none') {
         for (const shadow of splitTop(cs.boxShadow, ',')) {
@@ -395,7 +401,15 @@ function maskLayer(a: LayerArgs): LayerResult {
           fills.push([r.left, r.bottom, r.right, r.bottom + band]);
         }
       }
+    };
+    for (const el of whole) {
+      if (getComputedStyle(el).opacity !== '0') {
+        return { ok: false, reason: "a masked element can't be hidden to compare the captures" };
+      }
+      bands(el);
     }
+    // A focused link's focus ring or a badge's shadow inside an element hidden whole goes too.
+    for (const el of inside) bands(el);
     return { ok: true, rects: fills, dpr: window.devicePixelRatio };
   }
   const svgs: SVGSVGElement[] = [];
@@ -563,18 +577,72 @@ function maskLayer(a: LayerArgs): LayerResult {
 
 const LAYER_SOURCE = String(maskLayer);
 
-/** `p`, or undefined after `ms` or on an error: for clean-up that must not hang. */
-async function quietly<T>(p: Promise<T>, ms = 2_000): Promise<T | undefined> {
+/** Longest wait for a running view transition to finish before the capture. */
+export const MASK_VIEW_TRANSITION_WAIT_MS = 2_000;
+
+/**
+ * Runs in the isolated world. Whether a view transition runs on the page: while one does, the
+ * browser draws snapshots of the old page (`::view-transition-old`) above it, fields and values
+ * included, which hiding the masked elements doesn't change. With `waitMs`, a running transition
+ * is waited for (its `finished`, or polling for a scoped one) for at most that long, then checked
+ * again. `unknown` when the browser can start transitions but can't say whether one runs.
+ */
+async function viewTransitionState(waitMs: number): Promise<{ active: boolean; unknown: boolean }> {
+  type Vt = { finished: Promise<unknown> };
+  const doc = document as Document & {
+    activeViewTransition?: Vt | null;
+    startViewTransition?: unknown;
+  };
+  const check = (): 'none' | 'active' | 'unknown' => {
+    if (doc.activeViewTransition) return 'active';
+    let selector = true;
+    try {
+      if (doc.querySelector(':active-view-transition')) return 'active';
+    } catch {
+      selector = false;
+    }
+    const knows = doc.activeViewTransition !== undefined || selector;
+    return knows || typeof doc.startViewTransition !== 'function' ? 'none' : 'unknown';
+  };
+  let state = check();
+  if (state === 'active' && waitMs > 0) {
+    const until = Date.now() + waitMs;
+    const vt = doc.activeViewTransition;
+    const timeout = new Promise((resolve) => setTimeout(resolve, waitMs));
+    if (vt) await Promise.race([vt.finished.catch(() => undefined), timeout]);
+    while (check() === 'active' && Date.now() < until) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    state = check();
+  }
+  return { active: state !== 'none', unknown: state === 'unknown' };
+}
+
+const VIEW_TRANSITION_SOURCE = String(viewTransitionState);
+
+/**
+ * A frozen capture whose clean-up (putting styles back, removing the layer, unfreezing) failed
+ * or timed out: the page may still be frozen or hidden, and isn't used for screenshots again.
+ */
+export class MaskCleanupError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'MaskCleanupError';
+  }
+}
+
+/** True when `p` settles without an error within `ms`: for clean-up that must not hang. */
+async function tidied(p: Promise<unknown>, ms = 2_000): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      p,
-      new Promise<undefined>((resolve) => {
-        timer = setTimeout(() => resolve(undefined), ms);
+      p.then(() => true),
+      new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), ms);
       }),
     ]);
   } catch {
-    return undefined;
+    return false;
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -651,7 +719,25 @@ async function frozenShot(
     if (!value || !value.ok) throw new Error(value?.reason ?? 'the mask layer gave no result');
     return value;
   };
-  try {
+  const viewTransition = async (waitMs: number) => {
+    const { result, exceptionDetails } = await cdp.send('Runtime.evaluate', {
+      expression: `(${VIEW_TRANSITION_SOURCE})(${waitMs})`,
+      contextId,
+      returnByValue: true,
+      awaitPromise: true,
+    });
+    if (exceptionDetails)
+      throw new Error(`the view transition check failed: ${exceptionDetails.text}`);
+    const value = result.value as { active: boolean; unknown: boolean } | undefined;
+    if (!value || value.active) {
+      throw new Error(
+        value?.unknown
+          ? "the browser can't say whether a view transition runs, and its snapshots of the old page can't be masked"
+          : "a view transition runs on the page, and its snapshots of the old page can't be masked",
+      );
+    }
+  };
+  const shoot = async (): Promise<FrozenCapture> => {
     const { frameTree } = await step(cdp.send('Page.getFrameTree'));
     const world = await step(
       cdp.send('Page.createIsolatedWorld', {
@@ -661,6 +747,8 @@ async function frozenShot(
       }),
     );
     contextId = world.executionContextId;
+    // Before freezing (the freeze would hold a transition on screen): wait for one that runs.
+    await step(viewTransition(MASK_VIEW_TRANSITION_WAIT_MS));
     await step(cdp.send('Animation.enable'));
     const { playbackRate } = await step(cdp.send('Animation.getPlaybackRate'));
     if (playbackRate !== 0) {
@@ -701,7 +789,10 @@ async function frozenShot(
       );
       return Buffer.from(shot.data, 'base64');
     };
+    // A transition that started since: refuse rather than capture its snapshots.
+    await step(viewTransition(0));
     const png = await capture();
+    await step(viewTransition(0));
     await read();
     const fills = (await step(layer('hide'))).rects;
     const hidden = await capture();
@@ -724,12 +815,26 @@ async function frozenShot(
       }
     }
     return { png, hidden, plains, fills, area, drawn: drawn.rects, reads };
-  } finally {
-    if (contextId !== undefined) await quietly(layer('remove'));
-    if (restoreRate !== undefined) {
-      await quietly(cdp.send('Animation.setPlaybackRate', { playbackRate: restoreRate }));
-      await quietly(cdp.send('Animation.disable'));
-    }
-    await quietly(cdp.detach());
+  };
+  let result: FrozenCapture | undefined;
+  let failure: unknown;
+  try {
+    result = await shoot();
+  } catch (err) {
+    failure = err ?? new Error('the masked capture failed');
   }
+  let clean = true;
+  const tidy = async (p: Promise<unknown>) => {
+    if (!(await tidied(p))) clean = false;
+  };
+  if (contextId !== undefined) await tidy(layer('remove'));
+  if (restoreRate !== undefined) {
+    await tidy(cdp.send('Animation.setPlaybackRate', { playbackRate: restoreRate }));
+    await tidy(cdp.send('Animation.disable'));
+  }
+  await tidy(cdp.detach());
+  // Takes the place of the result or an earlier error: the page may still be frozen or hidden.
+  if (!clean) throw new MaskCleanupError('the masked capture could not clean up the page');
+  if (failure !== undefined || !result) throw failure;
+  return result;
 }

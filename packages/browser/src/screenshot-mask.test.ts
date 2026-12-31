@@ -18,7 +18,7 @@ import {
   type ClosedShadowHostMarker,
   type TextTree,
 } from './screenshot-mask.js';
-import type { FrozenCapture, FrozenCapturer } from './frozen-capture.js';
+import { MaskCleanupError, type FrozenCapture, type FrozenCapturer } from './frozen-capture.js';
 import type { PageContext, ScreenshotMasking } from './types.js';
 
 /** A text tree from nested `[text | node]` lists: `node(...children)` builds an element. */
@@ -621,19 +621,46 @@ describe('takeScreenshot', () => {
     expect(masking.stats.failed).toBe(2);
   }, 15_000);
 
-  it('keeps shooting a page whose late capture finished cleaning up', async () => {
+  it('waits for a stalled capture to clean up, then stops shooting that page but not others', async () => {
     const fake = fakePage(tree([[['Hello']]]));
     let calls = 0;
+    let cleaned = false;
     const late = vi.fn<FrozenCapturer>(async (page, req) => {
       calls++;
-      if (calls === 1) await new Promise((resolve) => setTimeout(resolve, 2_050));
+      if (calls === 1) {
+        await new Promise((resolve) => setTimeout(resolve, 2_050));
+        cleaned = true;
+      }
       return fakeCapture()(page, req);
     });
     const masking = masker({ frozenCapture: late, captureTimeoutMs: 1, cleanupTimeoutMs: 5_000 });
     await expect(shoot(fake, masking)).rejects.toThrow(/the masked capture took over/);
-    const png = await shoot(fake, masking);
-    expect(masking.isMasked(png)).toBe(true);
+    // The stalled capture had finished before the shot was given up.
+    expect(cleaned).toBe(true);
+    // A stalled page doesn't cost another wait: it gets no more screenshots for the step.
+    await expect(shoot(fake, masking)).rejects.toThrow(/did not finish cleaning up/);
+    expect(late).toHaveBeenCalledTimes(1);
+    const other = await shoot(fakePage(tree([[['Hello']]])), masking);
+    expect(masking.isMasked(other)).toBe(true);
   }, 15_000);
+
+  it('stops shooting a page whose capture could not clean up', async () => {
+    const fake = fakePage(tree([[['Hello']]]));
+    const failing = vi.fn<FrozenCapturer>(async () => {
+      throw new MaskCleanupError('the masked capture could not clean up the page');
+    });
+    const masking = masker({ frozenCapture: failing });
+    await expect(shoot(fake, masking)).rejects.toThrow(/could not clean up/);
+    await expect(shoot(fake, masking)).rejects.toThrow(/did not finish cleaning up/);
+    expect(failing).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps shooting a page after an ordinary refusal', async () => {
+    const fake = fakePage(tree([[['Hello']]]));
+    const masking = masker({ frozenCapture: fakeCapture(WHITE_PNG, [FIELD]) });
+    await expect(shoot(fake, masking)).rejects.toThrow(/not painted/);
+    await expect(shoot(fake, masking)).rejects.toThrow(/not painted/);
+  });
 
   it('keeps the screenshot when every masked box is painted', async () => {
     const fake = fakePage(tree([[['Hello']]]));

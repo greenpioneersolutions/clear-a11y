@@ -127,6 +127,8 @@ export {
 export {
   captureFrozen,
   MASK_LAYER_ATTRIBUTE,
+  MASK_VIEW_TRANSITION_WAIT_MS,
+  MaskCleanupError,
   SCREENSHOT_MASK_CAPTURE_TIMEOUT_MS,
   SCREENSHOT_MASK_MAX_NODES,
   type FrozenCapture,

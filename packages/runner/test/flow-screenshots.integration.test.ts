@@ -347,9 +347,15 @@ describe('flow-step screenshot masking (integration)', () => {
    * and returns what reached the step's masked sink, how many red pixels the stored images have,
    * and the masking's stats.
    */
-  async function shotThroughSink(css: string, body = FIELD) {
+  async function shotThroughSink(
+    css: string,
+    body = FIELD,
+    setup = async (page: Page) => {
+      if (await page.$('#e')) await page.fill('#e', EMAIL);
+    },
+  ) {
     const page = await pageWith(`<style>${css}</style>${body}`);
-    if (await page.$('#e')) await page.fill('#e', EMAIL);
+    await setup(page);
     const masking = flowScreenshotMasking(redaction);
     const stored: Uint8Array[] = [];
     const inner: ArtifactSink = {
@@ -671,6 +677,61 @@ describe('flow-step screenshot masking (integration)', () => {
     },
     60_000,
   );
+
+  // A same-document view transition: the browser draws a snapshot of the old page, the typed
+  // value included, above the new one until it finishes. Hiding the field doesn't change it.
+  const viewTransition = (duration: string) =>
+    shotThroughSink(
+      '::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) ' +
+        `{ animation-duration: ${duration}; } #e { color: #ff0000; font-size: 24px; }`,
+      '<form><label for="e">Email</label> <input id="e"> <button>Next</button></form>' +
+        '<script>document.querySelector("form").addEventListener("submit", (event) => {' +
+        ' event.preventDefault();' +
+        ' document.startViewTransition(() => {' +
+        ' document.body.textContent = "";' +
+        ' const h = document.createElement("h1"); h.textContent = "Welcome"; document.body.append(h);' +
+        ' }); });</script>',
+      async (page) => {
+        await page.fill('#e', EMAIL);
+        await page.click('button');
+        await page.waitForTimeout(100);
+      },
+    );
+
+  it('refuses the shot while a long view transition shows the old page', async () => {
+    const got = await viewTransition('1000s');
+    expect(got.red).toBe(0);
+    expect(got.stored).toEqual([]);
+    expect(got.stats).toMatchObject({ masked: 0, failed: 1 });
+    expect(got.left).toBe(0);
+  }, 60_000);
+
+  it('waits for a short view transition to finish, then stores the new page', async () => {
+    const got = await viewTransition('0.3s');
+    expect(got.stats).toMatchObject({ masked: 1, failed: 0 });
+    expect(got.stored).toHaveLength(1);
+    expect(got.red).toBe(0);
+  }, 60_000);
+
+  it('paints over the focus ring and shadow of children of an element hidden whole', async () => {
+    // A focused "Sign out" link and a badge inside the text showing the value.
+    const got = await shotThroughSink(
+      'a:focus-visible { outline: 2px solid #1a5fb4; outline-offset: 4px; } ' +
+        '.badge { display: inline-block; padding: 2px 6px; border-radius: 8px; background: #eef; ' +
+        'box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3); } #who { margin: 40px 0; color: #ff0000; }',
+      '<p><label for="e">Email</label> <input id="e" style="color: #ff0000"></p>' +
+        `<p id="who">Signed in as ${EMAIL} <span class="badge">Pro</span> <a id="out" href="#top">Sign out</a></p>`,
+      async (page) => {
+        await page.fill('#e', EMAIL);
+        await page.focus('#out');
+        await page.keyboard.press('Shift+Tab');
+        await page.keyboard.press('Tab');
+      },
+    );
+    expect(got.stats).toMatchObject({ masked: 1, failed: 0 });
+    expect(got.stored).toHaveLength(1);
+    expect(got.red).toBe(0);
+  }, 60_000);
 
   it('stores no value when the page replaces getBoundingClientRect', async () => {
     // The boxes are read in an isolated world, where the page's own scripts can't reach.
