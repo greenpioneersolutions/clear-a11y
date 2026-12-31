@@ -622,7 +622,8 @@ describe('engine-at (integration)', () => {
         expect(f.evidence.data?.['signal']).toBe('pixel-text');
         expect(f.evidence.data?.['pixelScore']).toBeGreaterThanOrEqual(0.7);
       }
-      // A photo, a bar chart and a partner's logo: low scores, or left out as a logo.
+      // A photo, a bar chart, a partner's logo and a one-word brand mark 24 px tall: low scores,
+      // or left out as a logo or by their size and one-word alt text.
       expect(await scan('at/image-of-text-pixels-ok.html')).toEqual([]);
       // Markup signals on SVG pictures of words are ranked by their pixels too.
       const nav = expectFinding(await scan('at/image-of-text.html'), {

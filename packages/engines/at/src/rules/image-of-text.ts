@@ -1,5 +1,6 @@
 import type { RuleMeta } from '@clear-a11y/core';
 import { hasWords, plainWords } from '../lib/alt-words.js';
+import { altTextSuspicion } from './alt-text-suspicious.js';
 
 export const imageOfTextRule: RuleMeta = {
   id: 'at/image-of-text',
@@ -9,7 +10,7 @@ export const imageOfTextRule: RuleMeta = {
   title: 'Image that may show text',
   description:
     "The markup says an image probably shows words: an SVG picture that draws text, a canvas a script drew a phrase on, a short wide image that is a link's, button's or heading's only content, a banner whose alt text is a sentence, a file name that says it is text, or a banner whose pixels look like printed words (few colours, two strong tones, lines of thin strokes). Text in a picture can't be resized without blurring, recoloured, respaced, reflowed or translated, so people with low vision who change how text looks get none of it. Logos, brand names and text whose look is essential are allowed.",
-  fix: 'Use real text styled with CSS (web fonts, colours, backgrounds, shadows) instead of a picture of the words (technique C22). For a link, button or heading, put the words in the element and style them. Keep an image only for a logo or brand name, or when the particular look of the text is essential.',
+  fix: 'Use real text styled with CSS (web fonts, colours, backgrounds, shadows) instead of a picture of the words (technique C22). For a link, button or heading, put the words in the element and style them. For a canvas, put the words in HTML over it. Where the shape of a few words is the point (a round badge), draw them with `<text>` in an inline `<svg>` named by a `<title>`, not in an SVG file. Keep an image only for a logo or brand name, or when the particular look of the text is essential.',
 };
 
 /** The end of every at/image-of-text question, after what the image seems to show. */
@@ -315,6 +316,13 @@ const PIXEL_MIN_WIDTH = 64;
 const PIXEL_MIN_HEIGHT = 16;
 /** Longest alt text read as the words an image shows. */
 const PIXEL_MAX_ALT_WORDS = 25;
+/**
+ * Tallest `<img>` with a one-word alt that is still the size of a brand mark (a logo, a partner's
+ * or a social network's mark in a row of them), in CSS pixels. A single word standing alone at
+ * that size, outside a link, button or heading, is far more often a logotype than a picture of
+ * words that could be text.
+ */
+export const WORDMARK_MAX_HEIGHT = 32;
 /** A pixel score at or above this asks about an image no markup signal caught. */
 export const PIXEL_TEXT_MIN = 0.7;
 /** A pixel score at or above this raises a markup signal's confidence; below `PIXEL_LOW`, lowers it. */
@@ -354,7 +362,10 @@ const PIXEL_SKIP = new Set([
  * screenshots, figures, the header's first image, images linked home), banner-shaped (2:1 or
  * wider, at least 64 × 16 CSS px), whose alt text is one to 25 words that read like the words
  * shown rather than a description of a picture ("written", "lettering", "background") or of an
- * ornament or a screen. Only then can the pixels say the alt is printed in the picture.
+ * ornament or a screen. Alt text that is a file name, a URL or a placeholder doesn't read like
+ * the words shown, and a one-word `<img>` at most 32 px tall is the size of a brand mark, so
+ * both are left out (#210, item 6). Only then can the pixels say the alt is printed in the
+ * picture.
  */
 export function pixelTextCandidate(input: ImageOfTextInput): boolean {
   if (input.element !== 'img' && input.element !== 'input-image') return false;
@@ -364,6 +375,14 @@ export function pixelTextCandidate(input: ImageOfTextInput): boolean {
   if (!hasWords(alt)) return false;
   const altWords = words(alt);
   if (altWords.length > PIXEL_MAX_ALT_WORDS || altWords.some((w) => DESCRIBES.has(w))) return false;
+  // A file name, URL or placeholder for alt text ("bbc-blocks-dark.png") says nothing about the
+  // words shown; at/alt-text-suspicious asks about it under 1.1.1.
+  const kind = input.element === 'input-image' ? 'image-button' : 'img';
+  if (altTextSuspicion({ alt, src: input.fileName, kind })) return false;
+  // One word in a small picture: the size of a logo or brand mark ("Twitter" on an 84 × 24 mark).
+  if (input.element === 'img' && altWords.length === 1 && input.height <= WORDMARK_MAX_HEIGHT) {
+    return false;
+  }
   const names = [
     ...altWords,
     ...words(input.title),

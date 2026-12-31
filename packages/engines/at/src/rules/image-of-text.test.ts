@@ -432,6 +432,48 @@ describe('at/image-of-text', () => {
       expect(pixelTextCandidate(banner({ alt: 'The checkout screen' }))).toBe(false);
       expect(pixelTextCandidate(banner({ hints: 'hero mockup' }))).toBe(false);
     });
+
+    it('leaves out alt text that is a file name, a URL or a placeholder (#210, item 6)', () => {
+      // GDS: a BBC mark whose alt is its file name.
+      const bbc = { fileName: 'bbc-blocks-dark.png', width: 84, height: 24 };
+      expect(pixelTextCandidate(banner({ ...bbc, alt: 'bbc-blocks-dark.png' }))).toBe(false);
+      expect(pixelTextCandidate(banner({ alt: 'autumn_offer_banner' }))).toBe(false);
+      expect(pixelTextCandidate(banner({ alt: 'https://example.com/offer.png' }))).toBe(false);
+      expect(pixelTextCandidate(banner({ alt: 'Banner' }))).toBe(false);
+      // Words that match a well-named file still read as the words shown.
+      expect(
+        pixelTextCandidate(banner({ fileName: 'spring-collection.png', alt: 'Spring collection' })),
+      ).toBe(true);
+    });
+
+    it('leaves out a one-word image the size of a brand mark (#210, item 6)', () => {
+      // GDS: the same BBC mark with alt "Twitter", 84 × 24 px.
+      expect(
+        pixelTextCandidate(
+          banner({ fileName: 'bbc-blocks-dark.png', alt: 'Twitter', width: 84, height: 24 }),
+        ),
+      ).toBe(false);
+      expect(pixelTextCandidate(banner({ alt: 'Ridgeline', width: 90, height: 32 }))).toBe(false);
+      // Taller, or more than one word, and the pixels still decide.
+      expect(pixelTextCandidate(banner({ alt: 'Sale', width: 240, height: 80 }))).toBe(true);
+      expect(pixelTextCandidate(banner({ alt: '1234 56789', width: 110, height: 20 }))).toBe(true);
+      expect(pixelTextCandidate(banner({ alt: '25% off sale', width: 436, height: 132 }))).toBe(
+        true,
+      );
+      // An image button is a control, not a brand mark.
+      expect(
+        pixelTextCandidate(
+          banner({ element: 'input-image', alt: 'Search', width: 90, height: 24 }),
+        ),
+      ).toBe(true);
+    });
+
+    it('reads a long adversarial alt text without slowing down', () => {
+      const alt = `${'a-'.repeat(20000)}.png`;
+      expect(pixelTextCandidate(banner({ alt }))).toBe(false);
+      // A camera's file name: a prefix, then only digits.
+      expect(pixelTextCandidate(banner({ alt: `IMG_${'1'.repeat(50000)}` }))).toBe(false);
+    });
   });
 
   describe('confidenceWithPixels', () => {
