@@ -154,7 +154,6 @@ import {
   type ContextWatch,
 } from './context-watch.js';
 import { FocusStyleReader } from './css-sources.js';
-import { focusPanels } from './focus-evidence.js';
 import {
   FocusStyleSampler,
   focusStyleKey,
@@ -223,7 +222,7 @@ import {
   tabbableOrder,
   visibleText,
 } from './page-scripts.js';
-import { encodePng } from './png.js';
+import { focusEvidenceShot, maskedFocusCropper } from './masked-focus.js';
 import {
   measureCompositeMove,
   measureFocusIndicator,
@@ -290,7 +289,19 @@ export class Findings {
     return (this.perRule.get(ruleId) ?? 0) >= this.maxPerRule;
   }
 
-  async add(d: Draft, screenshot: Buffer | 'capture' | undefined = 'capture'): Promise<void> {
+  /**
+   * On a flow step that typed a value from a placeholder: focus findings may store only crops
+   * taken with the step's mask (`focusEvidenceShot`, ADR 0035 Amendment 4).
+   */
+  get masked(): boolean {
+    return this.ctx.screenshotMasking !== undefined;
+  }
+
+  /** `screenshot`: bytes to save, 'capture' for an element crop, or null for none. */
+  async add(
+    d: Draft,
+    screenshot: Buffer | 'capture' | null | undefined = 'capture',
+  ): Promise<void> {
     if (this.full(d.rule.id)) {
       if (!this.capped.has(d.rule.id)) {
         this.capped.add(d.rule.id);
@@ -535,6 +546,9 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
   }
 
   const measures = new Map<number, FocusMeasure>();
+  // On a flow step that typed a value: focus crops are measured without the mask and never saved;
+  // a finding's crop is a separate masked capture, at most a few per step (ADR 0035 Amendment 4).
+  const cropper = maskedFocusCropper(ctx);
   // Focus style groups (#192 item 4): one or two stops of each style first, one finding per style.
   const styles: FocusStyles = {
     keys: new Map(),
@@ -624,10 +638,12 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
       );
       styles.keys.set(stop.index, key);
       if (styles.sampler.decide(key) !== 'measure') return;
-      const m = await measureFocusIndicator(page, stop, options.focusCropPadding).catch((err) => {
-        ctx.log.debug('focus measure failed', { selector: stop.selector, error: String(err) });
-        return null;
-      });
+      const m = await measureFocusIndicator(page, stop, options.focusCropPadding, cropper).catch(
+        (err: unknown) => {
+          ctx.log.debug('focus measure failed', { selector: stop.selector, error: String(err) });
+          return null;
+        },
+      );
       styles.sampler.record(key, m?.indicator ?? null);
       if (m) {
         measures.set(stop.index, m);
@@ -647,7 +663,7 @@ async function runKeyboard(ctx: PageContext): Promise<Finding[]> {
           forcedBudget.decide(key, stop.indicatorCss) === 'check'
         ) {
           const css = stop.indicatorCss;
-          const r = await measureForcedColors(page, stop, options.focusCropPadding).catch(
+          const r = await measureForcedColors(page, stop, options.focusCropPadding, cropper).catch(
             (err: unknown) => {
               ctx.log.debug('forced colors measure failed', {
                 selector: stop.selector,
@@ -1503,16 +1519,6 @@ interface FocusStyles {
   sampler: FocusStyleSampler;
 }
 
-/**
- * The evidence screenshot for a focus finding: the unfocused crop, the focused crop and the
- * changed pixels side by side when both crops were kept and the strip isn't too big (#192 item 3),
- * else the focused crop alone.
- */
-function focusEvidenceShot(m: FocusMeasure): { png: Buffer; panels: boolean } {
-  const strip = m.crops ? focusPanels(m.crops.unfocused, m.crops.focused) : null;
-  return strip ? { png: encodePng(strip), panels: true } : { png: m.focusedPng, panels: false };
-}
-
 /** Stops left unmeasured in this page state, for evidence, or nothing when none were. */
 const unmeasuredData = (u: UnmeasuredStops) =>
   u.sameStyle + u.budget > 0 ? { unmeasuredStops: u } : {};
@@ -1579,6 +1585,7 @@ async function reportFocusVisible(
         : {};
     const evidenceBase = { focusPath: pathAround(walk.stops, index) };
     if (m.indicator === 'hidden') {
+      const hiddenShot = focusEvidenceShot(m, out.masked);
       // One element, one finding: this is the only report of focus landing on something nobody
       // can see (docs/decisions/2026-12-19-invisible-focus-one-finding.md); stops with the same
       // style share it (docs/decisions/2026-12-20-focus-visible-style-groups-and-widgets.md).
@@ -1600,10 +1607,11 @@ async function reportFocusVisible(
               rect: stop.client,
               ...group,
               ...unmeasured,
+              ...(hiddenShot?.masked ? { screenshotMasked: true } : {}),
             },
           },
         },
-        m.focusedPng,
+        hiddenShot?.png ?? null,
       );
       continue;
     }
@@ -1612,7 +1620,7 @@ async function reportFocusVisible(
     const shift = m.onlyShift === true;
     const rules = styles.rules.get(styles.keys.get(index) ?? '') ?? [];
     const removedBy = rules.length ? ` ${outlineRemovedBy(rules)}`.trimEnd() : '';
-    const shot = focusEvidenceShot(m);
+    const shot = focusEvidenceShot(m, out.masked);
     await out.add(
       {
         rule: focusNotVisibleRule,
@@ -1650,14 +1658,15 @@ async function reportFocusVisible(
               : {}),
             ...(shift ? { onlyShift: true } : {}),
             clip: m.clip,
-            ...(shot.panels ? { screenshotFocusPanels: true } : {}),
+            ...(shot?.panels ? { screenshotFocusPanels: true } : {}),
+            ...(shot?.masked ? { screenshotMasked: true } : {}),
             ...(rules.length ? { focusStyleRules: rules } : {}),
             ...group,
             ...unmeasured,
           },
         },
       },
-      shot.png,
+      shot?.png ?? null,
     );
   }
 }
@@ -1714,7 +1723,7 @@ async function reportFocusIndicatorContrast(
     const ring = m.ring as NonNullable<FocusMeasure['ring']>;
     const others = members.slice(1).map((r) => r.stop);
     const rules = styles.rules.get(key) ?? [];
-    const shot = focusEvidenceShot(m);
+    const shot = focusEvidenceShot(m, out.masked);
     const color = ring.ring ? ` (mostly ${hex(ring.ring)})` : '';
     await out.add(
       {
@@ -1738,7 +1747,8 @@ async function reportFocusIndicatorContrast(
             changedPixels: ring.changed,
             contrastingPixels: ring.contrasting,
             clip: m.clip,
-            ...(shot.panels ? { screenshotFocusPanels: true } : {}),
+            ...(shot?.panels ? { screenshotFocusPanels: true } : {}),
+            ...(shot?.masked ? { screenshotMasked: true } : {}),
             ...(rules.length ? { focusStyleRules: rules } : {}),
             ...(others.length
               ? {
@@ -1752,7 +1762,7 @@ async function reportFocusIndicatorContrast(
           },
         },
       },
-      shot.png,
+      shot?.png ?? null,
     );
   }
 }
@@ -1776,7 +1786,7 @@ async function reportForcedColors(
       key === undefined
         ? []
         : walk.stops.filter((s) => s.index !== stop.index && styles.keys.get(s.index) === key);
-    const shot = focusEvidenceShot(m);
+    const shot = focusEvidenceShot(m, out.masked);
     await out.add(
       {
         rule: focusNotVisibleForcedColorsRule,
@@ -1799,7 +1809,8 @@ async function reportForcedColors(
               ? { viewportChangedPixels: m.viewportChanged }
               : {}),
             clip: m.clip,
-            ...(shot.panels ? { screenshotFocusPanels: true } : {}),
+            ...(shot?.panels ? { screenshotFocusPanels: true } : {}),
+            ...(shot?.masked ? { screenshotMasked: true } : {}),
             ...(others.length
               ? {
                   sameStyle: {
@@ -1811,7 +1822,7 @@ async function reportForcedColors(
           },
         },
       },
-      shot.png,
+      shot?.png ?? null,
     );
   }
 }
@@ -1867,7 +1878,7 @@ async function reportCompositeFocus(
       m.move.kind === 'activedescendant'
         ? `${key} makes ${item} the active item inside ${label(stop)} (\`aria-activedescendant\`; keyboard focus stays on ${label(stop)})`
         : `${key} moves keyboard focus from ${label(stop)} to ${item}`;
-    const shot = focusEvidenceShot(m);
+    const shot = focusEvidenceShot(m, out.masked);
     await out.add(
       {
         rule: focusNotVisibleRule,
@@ -1892,11 +1903,12 @@ async function reportCompositeFocus(
             maxContrastChange: m.change.maxContrast,
             ...(m.onlyShift ? { onlyShift: true } : {}),
             clip: m.clip,
-            ...(shot.panels ? { screenshotFocusPanels: true } : {}),
+            ...(shot?.panels ? { screenshotFocusPanels: true } : {}),
+            ...(shot?.masked ? { screenshotMasked: true } : {}),
           },
         },
       },
-      shot.png,
+      shot?.png ?? null,
     );
   }
 }

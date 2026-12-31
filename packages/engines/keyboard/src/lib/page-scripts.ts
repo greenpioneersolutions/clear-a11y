@@ -1381,6 +1381,27 @@ export function clientRectOf(selector: string): Rect | null {
   return { x: r.x, y: r.y, width: r.width, height: r.height };
 }
 
+/**
+ * Where the element `selector` names is now: whether it has focus, the window's scroll position
+ * and its viewport rect (null when it is gone). Compared before and after a masked focus crop on a
+ * flow step (`samePlace`), so the crop shows the state that was measured.
+ */
+export function focusPlace(selector: string): {
+  focused: boolean;
+  scroll: { x: number; y: number };
+  rect: Rect | null;
+} {
+  const h = window.__clearA11y;
+  const active = h?.deepActive() ?? null;
+  const el = h?.query(selector) ?? null;
+  const r = el ? el.getBoundingClientRect() : null;
+  return {
+    focused: !!active && !!h && h.deepSelector(active) === selector,
+    scroll: { x: window.scrollX, y: window.scrollY },
+    rect: r ? { x: r.x, y: r.y, width: r.width, height: r.height } : null,
+  };
+}
+
 /** `aria-expanded` of the focused element, or null. */
 export function activeExpanded(): string | null {
   const el = window.__clearA11y?.deepActive() ?? null;
