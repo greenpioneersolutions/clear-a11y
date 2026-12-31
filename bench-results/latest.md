@@ -1,17 +1,17 @@
 # Clear A11Y benchmark
 
-Generated 2026-12-31T02:12:03.138Z. Fixture pages: 961 (510 correct-pattern).
+Generated 2026-12-31T11:57:31.243Z. Fixture pages: 968 (516 correct-pattern).
 
 | Metric | Value |
 |---|---|
-| Recall (any tier) | 98.6% (701/711) |
+| Recall (any tier) | 98.6% (702/712) |
 | Precision of `violation` | 100.0% (233/233) |
-| Findings | 888 (violation 233, likely 409, needs-review 246) |
+| Findings | 889 (violation 233, likely 409, needs-review 247) |
 | Precision of `likely` (reporting only) | 100.0% (409/409) |
-| Precision of `needs-review` (reporting only) | 98.8% (243/246) |
-| Review questions per page | mean 0.26, max 8 (`at/image-of-text.html`); 246 on 161 of 961 pages |
-| Instance recall | 98.6% (701/711) |
-| Recall by issue type | 99.0% (497/502) |
+| Precision of `needs-review` (reporting only) | 98.8% (244/247) |
+| Review questions per page | mean 0.26, max 8 (`at/image-of-text.html`); 247 on 162 of 968 pages |
+| Instance recall | 98.6% (702/712) |
+| Recall by issue type | 99.0% (498/503) |
 | Noise on correct-pattern pages | 0 |
 
 ## Recall by expected layer
@@ -22,7 +22,7 @@ Generated 2026-12-31T02:12:03.138Z. Fixture pages: 961 (510 correct-pattern).
 | at | 100.0% | 261/261 |
 | keyboard | 100.0% | 105/105 |
 | persona | 100.0% | 4/4 |
-| states | 100.0% | 78/78 |
+| states | 100.0% | 79/79 |
 | static | 100.0% | 73/73 |
 | visual | 99.1% | 113/114 |
 | voice | 100.0% | 17/17 |
@@ -35,7 +35,7 @@ Generated 2026-12-31T02:12:03.138Z. Fixture pages: 961 (510 correct-pattern).
 | at | 262 |
 | keyboard | 108 |
 | persona | 4 |
-| runner | 17 |
+| runner | 18 |
 | states | 80 |
 | static | 105 |
 | visual | 108 |
@@ -99,7 +99,7 @@ An issue counts under every success criterion it lists, and as matched under a c
 | 3.3.1 | Error Identification | 100.0% | 13/13 |
 | 3.3.2 | Labels or Instructions | 90.0% | 18/20 |
 | 3.3.3 | Error Suggestion | 100.0% | 4/4 |
-| 3.3.4 | Error Prevention (Legal, Financial, Data) | 100.0% | 1/1 |
+| 3.3.4 | Error Prevention (Legal, Financial, Data) | 100.0% | 2/2 |
 | 3.3.7 | Redundant Entry | 100.0% | 1/1 |
 | 3.3.8 | Accessible Authentication (Minimum) | 100.0% | 1/1 |
 | 4.1.2 | Name, Role, Value | 99.1% | 106/107 |
@@ -135,7 +135,7 @@ Precision of a tier = findings of that tier that match an expected issue ÷ all 
 |---|---|---|---|---|
 | violation | 100.0% | 233/233 | 0 | 0 |
 | likely | 100.0% | 409/409 | 0 | 0 |
-| needs-review | 98.8% | 243/246 | 3 | 0 |
+| needs-review | 98.8% | 244/247 | 3 | 0 |
 
 ### Precision by WCAG success criterion
 
@@ -194,7 +194,7 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 | 3.3.1 | Error Identification | 100.0% (7/7) | 100.0% (15/15) | 100.0% (4/4) |
 | 3.3.2 | Labels or Instructions | – | 100.0% (12/12) | 100.0% (7/7) |
 | 3.3.3 | Error Suggestion | – | – | 100.0% (4/4) |
-| 3.3.4 | Error Prevention (Legal, Financial, Data) | – | – | 100.0% (1/1) |
+| 3.3.4 | Error Prevention (Legal, Financial, Data) | – | – | 100.0% (2/2) |
 | 3.3.7 | Redundant Entry | – | – | 100.0% (1/1) |
 | 3.3.8 | Accessible Authentication (Minimum) | – | 100.0% (1/1) | – |
 | 4.1.2 | Name, Role, Value | 100.0% (72/72) | 100.0% (47/47) | 100.0% (8/8) |
@@ -225,7 +225,7 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 
 ## Gaps (ADR 0026)
 
-0 of 1303 page views (0.0%) had a gap; 0 page views in 0 of 961 scans would make a run partial.
+0 of 1310 page views (0.0%) had a gap; 0 page views in 0 of 968 scans would make a run partial.
 
 Too little text: 6 page views had too little text for a rule to judge (by rule: at/page-language-mismatch 6). Not counted as gaps: they don't make a run partial.
 

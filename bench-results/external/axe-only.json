@@ -1,12 +1,12 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-31T01:56:05.254Z",
+  "generatedAt": "2026-12-31T11:37:55.374Z",
   "label": "axe-only",
   "overall": {
-    "generatedAt": "2026-12-31T01:56:05.254Z",
+    "generatedAt": "2026-12-31T11:37:55.374Z",
     "label": "axe-only",
-    "pages": 710,
-    "correctPatternPages": 344,
+    "pages": 705,
+    "correctPatternPages": 339,
     "expectedIssues": 445,
     "matchedIssues": 228,
     "recall": 0.512,
@@ -217,10 +217,10 @@
       }
     },
     "questionsPerPage": {
-      "pages": 710,
+      "pages": 705,
       "pagesWithQuestions": 146,
       "questions": 289,
-      "mean": 0.407,
+      "mean": 0.41,
       "max": 53,
       "maxPage": "w3c-bad/WAI/demos/bad/after/tickets.html"
     },
@@ -268,8 +268,8 @@
     },
     "byGroup": {
       "objective": {
-        "pages": 411,
-        "correctPatternPages": 219,
+        "pages": 406,
+        "correctPatternPages": 214,
         "expectedIssues": 192,
         "matchedIssues": 170,
         "recall": 0.885,
@@ -6408,11 +6408,11 @@
       }
     ],
     "correctPatternPagesWithNoise": 12,
-    "outsideScope": 367,
+    "outsideScope": 357,
     "gaps": {
-      "scans": 710,
+      "scans": 705,
       "scansPartial": 0,
-      "pageViews": 708,
+      "pageViews": 703,
       "pageViewsWithGap": 0,
       "pageViewsPartial": 0,
       "partialByReason": {},
@@ -6437,11 +6437,11 @@
         "siteDir": "site",
         "method": "testcases.json gives every example its expected outcome and the rule its WCAG requirements. Each failed example of a rule that maps to WCAG A/AA criteria is one expected issue with those criteria; each passed example measures noise. Findings are scored only against the rule's criteria, because the example makes no claim about anything else. A passed example with a real barrier it doesn't list, checked by a person (scoring.json), is not scored on that barrier's criteria."
       },
-      "excluded": 33,
+      "excluded": 38,
       "result": {
-        "generatedAt": "2026-12-31T01:56:05.254Z",
-        "pages": 605,
-        "correctPatternPages": 333,
+        "generatedAt": "2026-12-31T11:37:55.374Z",
+        "pages": 600,
+        "correctPatternPages": 328,
         "expectedIssues": 272,
         "matchedIssues": 179,
         "recall": 0.658,
@@ -6631,10 +6631,10 @@
           }
         },
         "questionsPerPage": {
-          "pages": 605,
+          "pages": 600,
           "pagesWithQuestions": 135,
           "questions": 145,
-          "mean": 0.24,
+          "mean": 0.242,
           "max": 2,
           "maxPage": "act-rules/WAI/content-assets/wcag-act-rules/testcases/1ec09b/5168368fb6d8cc4ea41b679e312c84e283baea9f.html"
         },
@@ -6672,8 +6672,8 @@
         },
         "byGroup": {
           "objective": {
-            "pages": 411,
-            "correctPatternPages": 219,
+            "pages": 406,
+            "correctPatternPages": 214,
             "expectedIssues": 192,
             "matchedIssues": 170,
             "recall": 0.885,
@@ -10205,11 +10205,11 @@
           }
         ],
         "correctPatternPagesWithNoise": 8,
-        "outsideScope": 348,
+        "outsideScope": 338,
         "gaps": {
-          "scans": 605,
+          "scans": 600,
           "scansPartial": 0,
-          "pageViews": 603,
+          "pageViews": 598,
           "pageViewsWithGap": 0,
           "pageViewsPartial": 0,
           "partialByReason": {},
@@ -10236,7 +10236,7 @@
       },
       "excluded": 61,
       "result": {
-        "generatedAt": "2026-12-31T01:56:05.254Z",
+        "generatedAt": "2026-12-31T11:37:55.374Z",
         "pages": 78,
         "correctPatternPages": 0,
         "expectedIssues": 81,
@@ -11503,7 +11503,7 @@
       },
       "excluded": 0,
       "result": {
-        "generatedAt": "2026-12-31T01:56:05.254Z",
+        "generatedAt": "2026-12-31T11:37:55.374Z",
         "pages": 19,
         "correctPatternPages": 7,
         "expectedIssues": 19,
@@ -11804,7 +11804,7 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-31T01:56:05.254Z",
+        "generatedAt": "2026-12-31T11:37:55.374Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,

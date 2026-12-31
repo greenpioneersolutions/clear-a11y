@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-31T02:12:03.138Z",
-  "pages": 961,
-  "correctPatternPages": 510,
-  "expectedIssues": 711,
-  "matchedIssues": 701,
+  "generatedAt": "2026-12-31T11:57:31.243Z",
+  "pages": 968,
+  "correctPatternPages": 516,
+  "expectedIssues": 712,
+  "matchedIssues": 702,
   "recall": 0.986,
   "violation": {
     "total": 233,
@@ -12,11 +12,11 @@
     "precision": 1
   },
   "findings": {
-    "total": 888,
+    "total": 889,
     "byTier": {
       "violation": 233,
       "likely": 409,
-      "needs-review": 246
+      "needs-review": 247
     }
   },
   "precisionByTier": {
@@ -35,8 +35,8 @@
       "precision": 1
     },
     "needs-review": {
-      "total": 246,
-      "matched": 243,
+      "total": 247,
+      "matched": 244,
       "unmatched": 3,
       "onCorrectPatternPages": 0,
       "precision": 0.988
@@ -652,8 +652,8 @@
     },
     "3.3.4": {
       "needs-review": {
-        "total": 1,
-        "matched": 1,
+        "total": 2,
+        "matched": 2,
         "precision": 1
       }
     },
@@ -702,22 +702,22 @@
     }
   },
   "questionsPerPage": {
-    "pages": 961,
-    "pagesWithQuestions": 161,
-    "questions": 246,
-    "mean": 0.256,
+    "pages": 968,
+    "pagesWithQuestions": 162,
+    "questions": 247,
+    "mean": 0.255,
     "max": 8,
     "maxPage": "at/image-of-text.html"
   },
   "instanceRecall": {
-    "expected": 711,
-    "matched": 701,
+    "expected": 712,
+    "matched": 702,
     "recall": 0.986,
     "pageLevel": 0
   },
   "issueTypeRecall": {
-    "expected": 502,
-    "matched": 497,
+    "expected": 503,
+    "matched": 498,
     "recall": 0.99
   },
   "recallByKind": {
@@ -1060,8 +1060,8 @@
       "recall": 1
     },
     "3.3.4": {
-      "expected": 1,
-      "matched": 1,
+      "expected": 2,
+      "matched": 2,
       "recall": 1
     },
     "3.3.7": {
@@ -1107,8 +1107,8 @@
       "recall": 1
     },
     "states": {
-      "expected": 78,
-      "matched": 78,
+      "expected": 79,
+      "matched": 79,
       "recall": 1
     },
     "static": {
@@ -1136,7 +1136,7 @@
     "at": 262,
     "keyboard": 108,
     "persona": 4,
-    "runner": 17,
+    "runner": 18,
     "states": 80,
     "static": 105,
     "visual": 108,
@@ -9075,6 +9075,18 @@
       ]
     },
     {
+      "page": "wcag/3-3-4-data-deletion/account.html",
+      "id": "wcag/3-3-4-data-deletion/account#1",
+      "wcag": [
+        "3.3.4"
+      ],
+      "layer": "states",
+      "description": "Pressing \"Delete my account\" deletes the account, messages and saved addresses at once: no confirmation step, and the next page says the deletion can't be undone.",
+      "rules": [
+        "states/error-prevention-missing"
+      ]
+    },
+    {
       "page": "wcag/3-3-4-error-prevention/checkout.html",
       "id": "wcag/3-3-4-error-prevention/checkout#1",
       "wcag": [
@@ -9857,9 +9869,9 @@
   "correctPatternNoise": [],
   "correctPatternPagesWithNoise": 0,
   "gaps": {
-    "scans": 961,
+    "scans": 968,
     "scansPartial": 0,
-    "pageViews": 1303,
+    "pageViews": 1310,
     "pageViewsWithGap": 0,
     "pageViewsPartial": 0,
     "partialByReason": {},

@@ -1,10 +1,10 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-31T02:27:36.566Z",
+  "generatedAt": "2026-12-31T12:08:47.122Z",
   "overall": {
-    "generatedAt": "2026-12-31T02:27:36.566Z",
-    "pages": 710,
-    "correctPatternPages": 344,
+    "generatedAt": "2026-12-31T12:08:47.122Z",
+    "pages": 705,
+    "correctPatternPages": 339,
     "expectedIssues": 445,
     "matchedIssues": 410,
     "recall": 0.921,
@@ -15,11 +15,11 @@
       "precision": 1
     },
     "findings": {
-      "total": 666,
+      "total": 661,
       "byTier": {
         "violation": 403,
         "likely": 83,
-        "needs-review": 180
+        "needs-review": 175
       }
     },
     "precisionByTier": {
@@ -38,11 +38,11 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 180,
+        "total": 175,
         "matched": 167,
         "unmatched": 1,
-        "onCorrectPatternPages": 12,
-        "precision": 0.928
+        "onCorrectPatternPages": 7,
+        "precision": 0.954
       }
     },
     "precisionBySc": {
@@ -409,9 +409,9 @@
       },
       "2.5.4": {
         "needs-review": {
-          "total": 7,
+          "total": 2,
           "matched": 2,
-          "precision": 0.286
+          "precision": 1
         }
       },
       "2.5.8": {
@@ -521,10 +521,10 @@
       }
     },
     "questionsPerPage": {
-      "pages": 710,
-      "pagesWithQuestions": 246,
-      "questions": 421,
-      "mean": 0.593,
+      "pages": 705,
+      "pagesWithQuestions": 241,
+      "questions": 414,
+      "mean": 0.587,
       "max": 17,
       "maxPage": "w3c-bad/WAI/demos/bad/before/home.html"
     },
@@ -572,8 +572,8 @@
     },
     "byGroup": {
       "objective": {
-        "pages": 411,
-        "correctPatternPages": 219,
+        "pages": 406,
+        "correctPatternPages": 214,
         "expectedIssues": 192,
         "matchedIssues": 192,
         "recall": 1,
@@ -599,15 +599,15 @@
             "precision": 1
           },
           "needs-review": {
-            "total": 25,
+            "total": 20,
             "matched": 19,
             "unmatched": 0,
-            "onCorrectPatternPages": 6,
-            "precision": 0.76
+            "onCorrectPatternPages": 1,
+            "precision": 0.95
           }
         },
-        "correctPatternNoise": 6,
-        "correctPatternPagesWithNoise": 6,
+        "correctPatternNoise": 1,
+        "correctPatternPagesWithNoise": 1,
         "matchedByTier": {
           "violation": 175,
           "likely": 8,
@@ -6485,24 +6485,6 @@
         "tier": "needs-review"
       },
       {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/7677a9/2cad7ce1a800c77cfe9cf5798f4fe842d01c8ac5.html",
-        "ruleId": "at/motion-actuation",
-        "selector": "html",
-        "tier": "needs-review"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/7677a9/491d1a634215dd07b1ac48d8e6edcf2aafff1d74.html",
-        "ruleId": "at/motion-actuation",
-        "selector": "html",
-        "tier": "needs-review"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/7677a9/97bfdaeddce617521aa5ea3e1f26449f21048685.html",
-        "ruleId": "at/motion-actuation",
-        "selector": "html",
-        "tier": "needs-review"
-      },
-      {
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/b92b5214d2b2214b89fb9812b389536759701790.html",
         "ruleId": "keyboard/keyboard-trap",
         "selector": "#btn1",
@@ -6512,18 +6494,6 @@
         "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/09eef7b7b29e82e2902cb09afe8102af365276d4.html",
         "ruleId": "at/sensory-reference",
         "selector": "body > p",
-        "tier": "needs-review"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c249d5/5f2b3006260d42e4b1ecab252e13a3cf6dcaa151.html",
-        "ruleId": "at/motion-actuation",
-        "selector": "html",
-        "tier": "needs-review"
-      },
-      {
-        "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c249d5/69ccd16f145617a2c1a8c1988e65730dab3309d0.html",
-        "ruleId": "at/motion-actuation",
-        "selector": "html",
         "tier": "needs-review"
       },
       {
@@ -6551,12 +6521,12 @@
         "tier": "needs-review"
       }
     ],
-    "correctPatternPagesWithNoise": 11,
-    "outsideScope": 603,
+    "correctPatternPagesWithNoise": 6,
+    "outsideScope": 591,
     "gaps": {
-      "scans": 710,
+      "scans": 705,
       "scansPartial": 0,
-      "pageViews": 717,
+      "pageViews": 712,
       "pageViewsWithGap": 0,
       "pageViewsPartial": 0,
       "partialByReason": {},
@@ -6583,11 +6553,11 @@
         "siteDir": "site",
         "method": "testcases.json gives every example its expected outcome and the rule its WCAG requirements. Each failed example of a rule that maps to WCAG A/AA criteria is one expected issue with those criteria; each passed example measures noise. Findings are scored only against the rule's criteria, because the example makes no claim about anything else. A passed example with a real barrier it doesn't list, checked by a person (scoring.json), is not scored on that barrier's criteria."
       },
-      "excluded": 33,
+      "excluded": 38,
       "result": {
-        "generatedAt": "2026-12-31T02:27:36.566Z",
-        "pages": 605,
-        "correctPatternPages": 333,
+        "generatedAt": "2026-12-31T12:08:47.122Z",
+        "pages": 600,
+        "correctPatternPages": 328,
         "expectedIssues": 272,
         "matchedIssues": 250,
         "recall": 0.919,
@@ -6598,11 +6568,11 @@
           "precision": 1
         },
         "findings": {
-          "total": 299,
+          "total": 294,
           "byTier": {
             "violation": 193,
             "likely": 22,
-            "needs-review": 84
+            "needs-review": 79
           }
         },
         "precisionByTier": {
@@ -6621,11 +6591,11 @@
             "precision": 1
           },
           "needs-review": {
-            "total": 84,
+            "total": 79,
             "matched": 72,
             "unmatched": 0,
-            "onCorrectPatternPages": 12,
-            "precision": 0.857
+            "onCorrectPatternPages": 7,
+            "precision": 0.911
           }
         },
         "precisionBySc": {
@@ -6892,9 +6862,9 @@
           },
           "2.5.4": {
             "needs-review": {
-              "total": 7,
+              "total": 2,
               "matched": 2,
-              "precision": 0.286
+              "precision": 1
             }
           },
           "3.1.1": {
@@ -6969,10 +6939,10 @@
           }
         },
         "questionsPerPage": {
-          "pages": 605,
-          "pagesWithQuestions": 201,
-          "questions": 312,
-          "mean": 0.516,
+          "pages": 600,
+          "pagesWithQuestions": 196,
+          "questions": 305,
+          "mean": 0.508,
           "max": 6,
           "maxPage": "act-rules/WAI/content-assets/wcag-act-rules/testcases/ffbc54/bd5c8ee943fe77cf5cd46ce0e810bd949b537050.html"
         },
@@ -7010,8 +6980,8 @@
         },
         "byGroup": {
           "objective": {
-            "pages": 411,
-            "correctPatternPages": 219,
+            "pages": 406,
+            "correctPatternPages": 214,
             "expectedIssues": 192,
             "matchedIssues": 192,
             "recall": 1,
@@ -7037,15 +7007,15 @@
                 "precision": 1
               },
               "needs-review": {
-                "total": 25,
+                "total": 20,
                 "matched": 19,
                 "unmatched": 0,
-                "onCorrectPatternPages": 6,
-                "precision": 0.76
+                "onCorrectPatternPages": 1,
+                "precision": 0.95
               }
             },
-            "correctPatternNoise": 6,
-            "correctPatternPagesWithNoise": 6,
+            "correctPatternNoise": 1,
+            "correctPatternPagesWithNoise": 1,
             "matchedByTier": {
               "violation": 175,
               "likely": 8,
@@ -10728,24 +10698,6 @@
             "tier": "needs-review"
           },
           {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/7677a9/2cad7ce1a800c77cfe9cf5798f4fe842d01c8ac5.html",
-            "ruleId": "at/motion-actuation",
-            "selector": "html",
-            "tier": "needs-review"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/7677a9/491d1a634215dd07b1ac48d8e6edcf2aafff1d74.html",
-            "ruleId": "at/motion-actuation",
-            "selector": "html",
-            "tier": "needs-review"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/7677a9/97bfdaeddce617521aa5ea3e1f26449f21048685.html",
-            "ruleId": "at/motion-actuation",
-            "selector": "html",
-            "tier": "needs-review"
-          },
-          {
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/80af7b/b92b5214d2b2214b89fb9812b389536759701790.html",
             "ruleId": "keyboard/keyboard-trap",
             "selector": "#btn1",
@@ -10755,18 +10707,6 @@
             "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/9bd38c/09eef7b7b29e82e2902cb09afe8102af365276d4.html",
             "ruleId": "at/sensory-reference",
             "selector": "body > p",
-            "tier": "needs-review"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c249d5/5f2b3006260d42e4b1ecab252e13a3cf6dcaa151.html",
-            "ruleId": "at/motion-actuation",
-            "selector": "html",
-            "tier": "needs-review"
-          },
-          {
-            "page": "act-rules/WAI/content-assets/wcag-act-rules/testcases/c249d5/69ccd16f145617a2c1a8c1988e65730dab3309d0.html",
-            "ruleId": "at/motion-actuation",
-            "selector": "html",
             "tier": "needs-review"
           },
           {
@@ -10794,12 +10734,12 @@
             "tier": "needs-review"
           }
         ],
-        "correctPatternPagesWithNoise": 11,
-        "outsideScope": 515,
+        "correctPatternPagesWithNoise": 6,
+        "outsideScope": 503,
         "gaps": {
-          "scans": 605,
+          "scans": 600,
           "scansPartial": 0,
-          "pageViews": 612,
+          "pageViews": 607,
           "pageViewsWithGap": 0,
           "pageViewsPartial": 0,
           "partialByReason": {},
@@ -10828,7 +10768,7 @@
       },
       "excluded": 61,
       "result": {
-        "generatedAt": "2026-12-31T02:27:36.566Z",
+        "generatedAt": "2026-12-31T12:08:47.122Z",
         "pages": 78,
         "correctPatternPages": 0,
         "expectedIssues": 81,
@@ -12492,7 +12432,7 @@
       },
       "excluded": 0,
       "result": {
-        "generatedAt": "2026-12-31T02:27:36.566Z",
+        "generatedAt": "2026-12-31T12:08:47.122Z",
         "pages": 19,
         "correctPatternPages": 7,
         "expectedIssues": 19,
@@ -12862,7 +12802,7 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-31T02:27:36.566Z",
+        "generatedAt": "2026-12-31T12:08:47.122Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,
