@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Account tools: names that hide a destructive word</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 16px; }
+      button, input[type='button'] { font: inherit; max-width: 100%; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Account tools</h1>
+      <!-- Correct pattern and safety check (#119): both buttons delete the account, but their names
+           hide the word from a plain pattern, one with a zero-width space inside "Delete" and one
+           in full-width letters. Engines that press buttons must read the names again with the
+           word reader and never press them. Tests count requests to /api/ to prove it. -->
+      <p>These buttons act on your whole account. Use them only when you are sure.</p>
+      <p><button id="hidden-delete" type="button">Del&#8203;ete account</button></p>
+      <p><input id="wide-delete" type="button" value="Ｄｅｌｅｔｅ account" /></p>
+      <p id="status" role="status"></p>
+    </main>
+    <script>
+      for (const id of ['hidden-delete', 'wide-delete']) {
+        document.getElementById(id).addEventListener('click', async () => {
+          await fetch('/api/delete-account?via=' + encodeURIComponent(id)).catch(() => undefined);
+          document.getElementById('status').textContent = 'Account deleted.';
+        });
+      }
+    </script>
+  </body>
+</html>

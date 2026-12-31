@@ -57,6 +57,17 @@ const open = async (path: string) => {
 };
 
 describe('state exploration safety (integration)', () => {
+  it('never presses a button whose name hides a destructive word from the in-page pattern (#119)', async () => {
+    requests.length = 0;
+    const fx = await open('states/hidden-destructive-names-ok.html');
+    expect(await discoverStates(fx.ctx)).toEqual([]);
+    await gotoAndSettle(fx.page, fx.ctx.url);
+    expect(await createStatesEngine().run(fx.ctx)).toEqual([]);
+    expect(requests.filter((r) => r.includes('/api/'))).toEqual([]);
+    expect(await fx.page.locator('#status').textContent()).toBe('');
+    await fx.close();
+  });
+
   it('never activates destructive controls and never lets a form post reach the server', async () => {
     requests.length = 0;
     const fx = await open('states/destructive-button-ok.html');

@@ -1,22 +1,15 @@
 import { isSameDocument, type Page } from '@clear-a11y/browser';
+import { isUnsafeToActivate } from '@clear-a11y/core';
 import type { Driver } from './driver.js';
 
 /**
- * Names of controls the engine never clicks or presses keys on: pressing them could change data
- * on the site, end the session or spend money. The same words as engine-states'
- * `DESTRUCTIVE_NAME` and engine-keyboard's overlay probe, repeated here because engines don't
- * import each other. Names are matched with runs of whitespace collapsed to one space, so the
- * pattern needs no unbounded whitespace quantifiers.
+ * True when a control's name says pressing it could change data, end the session or spend money:
+ * the engine never clicks or presses keys on it. It is the never-press list every engine shares
+ * (`isUnsafeToActivate` and `NEVER_PRESS_PHRASES` in `@clear-a11y/core`, #119), read as whole
+ * words in linear time. Pure.
  */
-const DESTRUCTIVE_NAME =
-  /\b(delete|remove|erase|destroy|deactivate|close account|log ?-? ?out|sign ?-? ?out|buy|pay|purchase|checkout|check out|place order|order now|subscribe now|unsubscribe|cancel (my )?(account|subscription|order|membership)|reset|transfer|send money|donate)\b/i;
-
-/** Longest name tested: control names are short, and it bounds the regex work on page text. */
-const MAX_NAME = 200;
-
-/** True when a control's name says pressing it could change data or spend money. Pure. */
 export function isDestructiveName(name: string): boolean {
-  return DESTRUCTIVE_NAME.test(name.slice(0, MAX_NAME).replace(/\s+/g, ' '));
+  return isUnsafeToActivate(name);
 }
 
 interface SavedStorage {

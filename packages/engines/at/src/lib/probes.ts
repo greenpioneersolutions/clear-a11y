@@ -33,7 +33,7 @@ import { actionLeftPage } from './left-page.js';
 import { installAtRecorder, type ChangedElement, type ProbeReport } from './recorder.js';
 import { settleStatus } from './status-check.js';
 import { judgePoliteness, judgeStatusMessages, type StatusObservation } from './status-messages.js';
-import { UNSAFE_CONTROL_NAME } from './safe-controls.js';
+import { keepSafeToProbe, UNSAFE_CONTROL_NAME } from './safe-controls.js';
 import { probeStatusFields, type StatusFieldDriver } from './status-triggers.js';
 import { judgeStaleName, judgeToggleState } from './toggle-probes.js';
 import { installTransientWatcher } from './transient-messages.js';
@@ -300,16 +300,25 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
           .map((el) => ({
             selector: h.selector(el),
             name: (el.getAttribute('aria-label') ?? (el as HTMLElement).innerText ?? '').trim(),
+            // Every string the pattern tested, uncut, for the word reader in Node.
+            tested: [
+              el.getAttribute('aria-label') ?? '',
+              (el as HTMLElement).innerText ?? '',
+              (el as HTMLInputElement).value ?? '',
+            ],
             attributes: el.getAttributeNames(),
             controls: el.hasAttribute('aria-controls'),
           }));
       },
       [max, UNSAFE_CONTROL_NAME.source] as const,
     );
-    return found.map(({ attributes, ...button }) => ({
-      ...button,
-      declaresState: declaresExpandedState(attributes),
-    }));
+    // Read again in Node: the in-page pattern misses zero-width and full-width names.
+    return keepSafeToProbe(found, (b) => [b.name, ...b.tested]).map(
+      ({ attributes, tested: _tested, ...button }) => ({
+        ...button,
+        declaresState: declaresExpandedState(attributes),
+      }),
+    );
   }
 
   /**

@@ -4,6 +4,7 @@ export * from './rule.js';
 export * from './wcag.js';
 export * from './config.js';
 export * from './flow.js';
+export * from './press-safety.js';
 export * from './flow-credentials.js';
 export * from './flow-recorder.js';
 export * from './expected.js';

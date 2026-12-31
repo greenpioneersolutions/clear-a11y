@@ -1,6 +1,12 @@
 import type { ChangedElement, ProbeReport } from './recorder.js';
 import { judgeStatusMessages } from './status-messages.js';
-import { fieldPhrase, fieldRevealsSection, withoutDisclosed } from './status-triggers.js';
+import {
+  fieldPhrase,
+  fieldRevealsSection,
+  safeStatusFields,
+  withoutDisclosed,
+  type StatusField,
+} from './status-triggers.js';
 
 const el = (over: Partial<ChangedElement> = {}): ChangedElement => ({
   selector: '#chart',
@@ -104,5 +110,42 @@ describe('disclosures after a change (aria-controls, aria-expanded)', () => {
         revealsSection: fieldRevealsSection({ expands: true }),
       }),
     ).toEqual([]);
+  });
+});
+
+describe('safeStatusFields (#119)', () => {
+  const field = (over: Partial<StatusField>): StatusField => ({
+    selector: '#f',
+    kind: 'select',
+    name: 'Sort by',
+    ...over,
+  });
+
+  it('never changes a select to an option that reads like it deletes or pays', () => {
+    const kept = safeStatusFields([
+      field({ selector: '#sort', option: { index: 1, label: 'Price', text: 'Price' } }),
+      field({
+        selector: '#saved',
+        option: { index: 2, label: 'Delete all saved searches', text: 'Delete all saved searches' },
+      }),
+      field({
+        selector: '#hidden',
+        option: { index: 1, label: 'Ｗｉｐｅ', text: 'Ｗｉｐｅ history' },
+      }),
+    ]);
+    expect(kept.map((f) => f.selector)).toEqual(['#sort']);
+  });
+
+  it('reads every string the page tested, uncut', () => {
+    const kept = safeStatusFields([
+      field({ selector: '#q', kind: 'type', name: 'Search', tested: ['Search', 'q', 'q'] }),
+      field({
+        selector: '#x',
+        kind: 'check',
+        name: 'Options',
+        tested: [`${'x '.repeat(60)}del\u200bete my account`, '', 'x'],
+      }),
+    ]);
+    expect(kept.map((f) => f.selector)).toEqual(['#q']);
   });
 });

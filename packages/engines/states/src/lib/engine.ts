@@ -50,7 +50,13 @@ import {
   type FormInfo,
 } from './in-page.js';
 import { resolveStatesOptions, type StatesOptions } from './options.js';
-import { DESTRUCTIVE_NAME, installRouteGuard, sameDocument } from './safety.js';
+import {
+  DESTRUCTIVE_NAME,
+  DESTRUCTIVE_NAME_CHECK,
+  installRouteGuard,
+  recheckNames,
+  sameDocument,
+} from './safety.js';
 import { NoFreshPage, pressableHere, stateLabel, unlessNoFreshPage } from './flow-step.js';
 import { valueForEvidence } from './field-values.js';
 import {
@@ -1274,8 +1280,13 @@ async function checkForms(ex: Explorer): Promise<void> {
     max: ex.opts.maxForms,
     destructive: DESTRUCTIVE_NAME.source,
   });
-  // On a flow page a form whose submit control is commit-like ("Place order") is never submitted.
-  const forms = pressableHere(collected.forms, ex.ctx.flowStep, (f) => f.submitName);
+  // Read again in Node (zero-width and full-width names pass the in-page pattern). On a flow page a
+  // form whose submit control is commit-like ("Place order") is never submitted.
+  const forms = pressableHere(
+    recheckNames(collected.forms, (f) => [f.submitName]).kept,
+    ex.ctx.flowStep,
+    (f) => f.submitName,
+  );
   const formatChecked = new Set<string>();
   for (const form of forms) {
     // states/error-suggestion-missing: what the empty submit found waits for the invalid submit,
@@ -1802,8 +1813,17 @@ async function readControls(
   }
   return {
     // On a flow page a control with a commit-like name ("Confirm order") is never changed.
+    // Options and names read again in Node with the word reader, not the in-page pattern alone.
     inputs: pressableHere(
-      mergeCandidates(collected.inputs, collected.custom, DESTRUCTIVE_NAME, INPUT_READ_LIMIT),
+      recheckNames(
+        mergeCandidates(
+          collected.inputs,
+          collected.custom,
+          DESTRUCTIVE_NAME_CHECK,
+          INPUT_READ_LIMIT,
+        ),
+        (c) => [c.name, c.valueLabel, c.arrow?.label],
+      ).kept,
       ex.ctx.flowStep,
       (c) => c.name,
     ),
@@ -1992,7 +2012,8 @@ async function probeOpenedStates(ex: Explorer, run: InputRun): Promise<ProbeEnd>
       destructive: DESTRUCTIVE_NAME.source,
     })
     .catch(() => ({ candidates: [] as Candidate[] }))
-    // On a flow page a commit-like control is never pressed to open a state.
+    // Read again in Node; on a flow page a commit-like control is never pressed to open a state.
+    .then((r) => ({ candidates: recheckNames(r.candidates, (c) => [c.name]).kept }))
     .then((r) => (ex.ctx.flowStep ? { candidates: withoutCommitLike(r.candidates).kept } : r));
   const linked = await ex.page
     .evaluate(
@@ -2116,10 +2137,10 @@ export function createStatesEngine(): Engine {
         max: opts.maxCandidates,
         destructive: DESTRUCTIVE_NAME.source,
       });
-      // On a flow page (possibly signed in) commit-like controls are never pressed (ADR 0035).
-      const candidates = ctx.flowStep
-        ? withoutCommitLike(collected.candidates).kept
-        : collected.candidates;
+      // Read again in Node (the in-page pattern misses zero-width and full-width names). On a flow
+      // page (possibly signed in) commit-like controls are never pressed (ADR 0035).
+      const picked = recheckNames(collected.candidates, (c) => [c.name]).kept;
+      const candidates = ctx.flowStep ? withoutCommitLike(picked).kept : picked;
       // A check that needs a reset at a flow step with no replay left stops there, and its rules
       // are reported `cap` (Amendment 2); the checks after it still run when they need no reset.
       const capped = async (rules: readonly RuleMeta[], check: () => Promise<unknown>) => {
