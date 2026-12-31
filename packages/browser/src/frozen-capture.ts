@@ -577,39 +577,75 @@ function maskLayer(a: LayerArgs): LayerResult {
 
 const LAYER_SOURCE = String(maskLayer);
 
-/** Longest wait for a running view transition to finish before the capture. */
-export const MASK_VIEW_TRANSITION_WAIT_MS = 2_000;
+/**
+ * Longest wait for a running view transition to finish before the capture. A cross-document
+ * transition in headless Chromium stays active for about 4 seconds whatever its duration.
+ */
+export const MASK_VIEW_TRANSITION_WAIT_MS = 4_500;
 
 /**
  * Runs in the isolated world. Whether a view transition runs on the page: while one does, the
- * browser draws snapshots of the old page (`::view-transition-old`) above it, fields and values
- * included, which hiding the masked elements doesn't change. With `waitMs`, a running transition
- * is waited for (its `finished`, or polling for a scoped one) for at most that long, then checked
- * again. `unknown` when the browser can start transitions but can't say whether one runs.
+ * browser draws snapshots of the old page (`::view-transition-old`) above it, or above the element
+ * a scoped transition runs on, fields and values included, which hiding the masked elements
+ * doesn't change. Checked: `document.activeViewTransition`, and, walking every element through
+ * open shadow roots (at most `maxNodes`), each element's `activeViewTransition` and
+ * `:active-view-transition` in the document and in each open shadow root. With `waitMs`, a running
+ * transition is waited for (its `finished`, then polling) for at most that long, then checked
+ * again. `unknown` when the browser can start transitions but can't say whether one runs, or the
+ * page has more elements than the walk may visit. Closed shadow roots can't be seen from here:
+ * their hosts are masked whole.
  */
-async function viewTransitionState(waitMs: number): Promise<{ active: boolean; unknown: boolean }> {
+async function viewTransitionState(
+  waitMs: number,
+  maxNodes: number,
+): Promise<{ active: boolean; unknown: boolean }> {
   type Vt = { finished: Promise<unknown> };
-  const doc = document as Document & {
-    activeViewTransition?: Vt | null;
-    startViewTransition?: unknown;
-  };
+  type WithVt = { activeViewTransition?: Vt | null; startViewTransition?: unknown };
+  const doc = document as Document & WithVt;
+  const proto = Element.prototype as Element & WithVt;
+  const running: Vt[] = [];
   const check = (): 'none' | 'active' | 'unknown' => {
-    if (doc.activeViewTransition) return 'active';
+    running.length = 0;
+    if (doc.activeViewTransition) running.push(doc.activeViewTransition);
     let selector = true;
-    try {
-      if (doc.querySelector(':active-view-transition')) return 'active';
-    } catch {
-      selector = false;
+    const matchIn = (root: Document | ShadowRoot): boolean => {
+      if (!selector) return false;
+      try {
+        return root.querySelector(':active-view-transition') !== null;
+      } catch {
+        selector = false;
+        return false;
+      }
+    };
+    let found = matchIn(doc);
+    const stack: Element[] = [document.documentElement];
+    let seen = 0;
+    while (stack.length) {
+      const el = stack.pop() as Element & WithVt;
+      if (++seen > maxNodes) return 'unknown';
+      if (el.activeViewTransition) running.push(el.activeViewTransition);
+      const root = el.shadowRoot;
+      if (root) {
+        if (matchIn(root)) found = true;
+        stack.push(...Array.from(root.children));
+      }
+      stack.push(...Array.from(el.children));
     }
-    const knows = doc.activeViewTransition !== undefined || selector;
-    return knows || typeof doc.startViewTransition !== 'function' ? 'none' : 'unknown';
+    if (running.length > 0 || found) return 'active';
+    const docKnows = doc.activeViewTransition !== undefined || selector;
+    const elementKnows = 'activeViewTransition' in proto || selector;
+    const docCan = typeof doc.startViewTransition === 'function';
+    const elementCan = typeof proto.startViewTransition === 'function';
+    return (docKnows || !docCan) && (elementKnows || !elementCan) ? 'none' : 'unknown';
   };
   let state = check();
   if (state === 'active' && waitMs > 0) {
     const until = Date.now() + waitMs;
-    const vt = doc.activeViewTransition;
     const timeout = new Promise((resolve) => setTimeout(resolve, waitMs));
-    if (vt) await Promise.race([vt.finished.catch(() => undefined), timeout]);
+    await Promise.race([
+      Promise.all(running.map((vt) => vt.finished.catch(() => undefined))),
+      timeout,
+    ]);
     while (check() === 'active' && Date.now() < until) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
@@ -721,7 +757,7 @@ async function frozenShot(
   };
   const viewTransition = async (waitMs: number) => {
     const { result, exceptionDetails } = await cdp.send('Runtime.evaluate', {
-      expression: `(${VIEW_TRANSITION_SOURCE})(${waitMs})`,
+      expression: `(${VIEW_TRANSITION_SOURCE})(${waitMs}, ${req.maxNodes})`,
       contextId,
       returnByValue: true,
       awaitPromise: true,
@@ -732,7 +768,7 @@ async function frozenShot(
     if (!value || value.active) {
       throw new Error(
         value?.unknown
-          ? "the browser can't say whether a view transition runs, and its snapshots of the old page can't be masked"
+          ? "it can't be told whether a view transition runs, and its snapshots of the old page can't be masked"
           : "a view transition runs on the page, and its snapshots of the old page can't be masked",
       );
     }

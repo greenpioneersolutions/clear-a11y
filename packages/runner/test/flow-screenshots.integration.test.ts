@@ -713,6 +713,38 @@ describe('flow-step screenshot masking (integration)', () => {
     expect(got.red).toBe(0);
   }, 60_000);
 
+  it('refuses the shot while a scoped view transition inside an open shadow root shows the old form', async () => {
+    // A web component runs the transition on an element in its shadow root; the old snapshot
+    // holds the typed value.
+    const got = await shotThroughSink(
+      '',
+      '<h1>Sign in</h1><div id="host"></div><script>' +
+        'const root = document.getElementById("host").attachShadow({ mode: "open" });' +
+        'const style = document.createElement("style");' +
+        'style.textContent = "#box { contain: layout; width: 600px; height: 200px; } ' +
+        'input { color: #ff0000; font-size: 24px; } #box::view-transition-group(*), ' +
+        '#box::view-transition-old(*), #box::view-transition-new(*) { animation-duration: 1000s; }";' +
+        'const box = document.createElement("div"); box.id = "box";' +
+        'const form = document.createElement("form");' +
+        'const label = document.createElement("label"); label.htmlFor = "e"; label.textContent = "Email";' +
+        'const input = document.createElement("input"); input.id = "e";' +
+        'const button = document.createElement("button"); button.textContent = "Next";' +
+        'form.append(label, input, button); box.append(form); root.append(style, box);' +
+        'form.addEventListener("submit", (event) => { event.preventDefault();' +
+        ' box.startViewTransition(() => { box.textContent = "Welcome back."; }); });' +
+        '</script>',
+      async (page) => {
+        await page.fill('#e', EMAIL);
+        await page.click('button');
+        await page.waitForTimeout(300);
+      },
+    );
+    expect(got.red).toBe(0);
+    expect(got.stored).toEqual([]);
+    expect(got.stats).toMatchObject({ masked: 0, failed: 1 });
+    expect(got.left).toBe(0);
+  }, 60_000);
+
   it('paints over the focus ring and shadow of children of an element hidden whole', async () => {
     // A focused "Sign out" link and a badge inside the text showing the value.
     const got = await shotThroughSink(
