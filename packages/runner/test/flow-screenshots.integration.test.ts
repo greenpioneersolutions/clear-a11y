@@ -694,18 +694,44 @@ describe('flow-step screenshot masking (integration)', () => {
     expect(state).toBe('ready');
   };
 
+  // What the page says about view transitions, for failure messages: the document's
+  // `activeViewTransition`, `:active-view-transition`, and the running view-transition animations.
+  const transitionState = (page: Page) =>
+    page.evaluate(() => {
+      const active = (document as Document & { activeViewTransition?: unknown })
+        .activeViewTransition;
+      let selector: string;
+      try {
+        selector = String(document.querySelector(':active-view-transition') !== null);
+      } catch {
+        selector = 'unsupported';
+      }
+      const animations = document.getAnimations().map((animation) => {
+        const effect = animation.effect as KeyframeEffect | null;
+        return `${effect?.pseudoElement ?? ''} ${animation.playState} ${Math.round(Number(animation.currentTime))}ms`;
+      });
+      return JSON.stringify({
+        activeViewTransition: active === undefined ? 'unsupported' : active ? 'set' : 'none',
+        selector,
+        animations,
+      });
+    });
+
   // A same-document view transition: the browser draws a snapshot of the old page, the typed
   // value included, above the new one until it finishes. Hiding the field doesn't change it.
-  const viewTransition = (duration: string) =>
-    shotThroughSink(
+  // The update replaces only the form: the <style> setting the duration is in the body and must
+  // stay, or the transition runs for the default 0.25 s and is over before the scan.
+  const viewTransition = async (duration: string) => {
+    let before = '';
+    const got = await shotThroughSink(
       '::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) ' +
         `{ animation-duration: ${duration}; } #e { color: #ff0000; font-size: 24px; }`,
       '<form><label for="e">Email</label> <input id="e"> <button>Next</button></form>' +
         '<script>document.querySelector("form").addEventListener("submit", (event) => {' +
         ' event.preventDefault();' +
         ' window.__vt = document.startViewTransition(() => {' +
-        ' document.body.textContent = "";' +
-        ' const h = document.createElement("h1"); h.textContent = "Welcome"; document.body.append(h);' +
+        ' const h = document.createElement("h1"); h.textContent = "Welcome";' +
+        ' document.querySelector("form").replaceWith(h);' +
         ' }); });</script>',
       async (page) => {
         // A browser skips the transitions of a hidden page.
@@ -713,13 +739,18 @@ describe('flow-step screenshot masking (integration)', () => {
         await page.fill('#e', EMAIL);
         await page.click('button');
         await transitionShown(page);
+        before = await transitionState(page);
       },
     );
+    return { ...got, before, after: await transitionState(got.page) };
+  };
 
   it('refuses the shot while a long view transition shows the old page', async () => {
     const got = await viewTransition('1000s');
-    expect(got.red).toBe(0);
-    expect(got.stored).toEqual([]);
+    const states = `before the scan: ${got.before}; after: ${got.after}`;
+    expect(got.before, states).toContain('"activeViewTransition":"set"');
+    expect(got.red, states).toBe(0);
+    expect(got.stored, states).toEqual([]);
     expect(got.stats).toMatchObject({ masked: 0, failed: 1 });
     expect(got.left).toBe(0);
   }, 60_000);
