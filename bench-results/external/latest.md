@@ -1,6 +1,6 @@
 # Clear A11Y external benchmark
 
-Generated 2026-12-30T06:26:47.501Z. Test material we did not write: 4 source(s), 710 scored pages (344 passing examples), 445 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
+Generated 2026-12-31T02:27:36.566Z. Test material we did not write: 4 source(s), 710 scored pages (344 passing examples), 445 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
 
 | Source | Pages (passing) | Recall (any tier) | Precision of `violation` | Noise on passing pages | Findings outside the source's scope | Excluded list items |
 |---|---|---|---|---|---|---|
@@ -10,7 +10,7 @@ Generated 2026-12-30T06:26:47.501Z. Test material we did not write: 4 source(s),
 | [W3C WAI Before and After Demonstration (BAD)](https://www.w3.org/WAI/demos/bad/) | 8 (4) | 86.3% (63/73) | 100.0% (176/176) | 0 of 4 pages (0 findings) | 56 | 37 |
 | **All external sources** | 710 (344) | 92.1% (410/445) | 100.0% (403/403) | 11 of 344 pages (12 findings) | 603 | 131 |
 
-Findings: 668 counted (violation 403, likely 83, needs-review 182).
+Findings: 666 counted (violation 403, likely 83, needs-review 180).
 
 ## Recall by expected layer
 
@@ -151,8 +151,8 @@ Recall of a criterion split by the `kind` its expected entries are tagged with i
 | Metric | Value |
 |---|---|
 | Precision of `likely` (reporting only) | 100.0% (83/83) |
-| Precision of `needs-review` (reporting only) | 91.8% (167/182) |
-| Review questions per page | mean 0.60, max 17 (`w3c-bad/WAI/demos/bad/before/home.html`); 423 on 248 of 710 pages |
+| Precision of `needs-review` (reporting only) | 92.8% (167/180) |
+| Review questions per page | mean 0.59, max 17 (`w3c-bad/WAI/demos/bad/before/home.html`); 421 on 246 of 710 pages |
 | Instance recall | 100.0% (19/19); 426 page-level issues left out |
 | Recall by issue type | 92.0% (403/438) |
 
@@ -164,7 +164,7 @@ Precision of a tier = findings of that tier that match an expected issue ÷ all 
 |---|---|---|---|---|
 | violation | 100.0% | 403/403 | 0 | 0 |
 | likely | 100.0% | 83/83 | 0 | 0 |
-| needs-review | 91.8% | 167/182 | 3 | 12 |
+| needs-review | 92.8% | 167/180 | 1 | 12 |
 
 ### Precision by WCAG success criterion
 
@@ -187,7 +187,7 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 | 1.4.2 | Audio Control | – | 100.0% (2/2) | 100.0% (2/2) |
 | 1.4.3 | Contrast (Minimum) | 100.0% (25/25) | – | 100.0% (7/7) |
 | 1.4.4 | Resize Text | 100.0% (11/11) | 100.0% (3/3) | – |
-| 1.4.5 | Images of Text | – | – | 89.7% (26/29) |
+| 1.4.5 | Images of Text | – | – | 96.3% (26/27) |
 | 1.4.8 | Visual Presentation | – | – | 100.0% (4/4) |
 | 1.4.10 | Reflow | 100.0% (4/4) | – | 100.0% (1/1) |
 | 1.4.12 | Text Spacing | 100.0% (14/14) | – | – |

@@ -1,8 +1,8 @@
 {
   "suite": "external",
-  "generatedAt": "2026-12-30T06:26:47.501Z",
+  "generatedAt": "2026-12-31T02:27:36.566Z",
   "overall": {
-    "generatedAt": "2026-12-30T06:26:47.501Z",
+    "generatedAt": "2026-12-31T02:27:36.566Z",
     "pages": 710,
     "correctPatternPages": 344,
     "expectedIssues": 445,
@@ -15,11 +15,11 @@
       "precision": 1
     },
     "findings": {
-      "total": 668,
+      "total": 666,
       "byTier": {
         "violation": 403,
         "likely": 83,
-        "needs-review": 182
+        "needs-review": 180
       }
     },
     "precisionByTier": {
@@ -38,11 +38,11 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 182,
+        "total": 180,
         "matched": 167,
-        "unmatched": 3,
+        "unmatched": 1,
         "onCorrectPatternPages": 12,
-        "precision": 0.918
+        "precision": 0.928
       }
     },
     "precisionBySc": {
@@ -213,9 +213,9 @@
       },
       "1.4.5": {
         "needs-review": {
-          "total": 29,
+          "total": 27,
           "matched": 26,
-          "precision": 0.897
+          "precision": 0.963
         }
       },
       "1.4.8": {
@@ -522,9 +522,9 @@
     },
     "questionsPerPage": {
       "pages": 710,
-      "pagesWithQuestions": 248,
-      "questions": 423,
-      "mean": 0.596,
+      "pagesWithQuestions": 246,
+      "questions": 421,
+      "mean": 0.593,
       "max": 17,
       "maxPage": "w3c-bad/WAI/demos/bad/before/home.html"
     },
@@ -6466,28 +6466,6 @@
     "falsePositives": [],
     "unmatchedFindings": [
       {
-        "page": "alphagov/tests/images-image-alt-attribute-contains-image-file-name.html",
-        "ruleId": "at/image-of-text",
-        "selector": "body > main > img",
-        "tier": "needs-review",
-        "wcag": [
-          "1.4.5"
-        ],
-        "state": "default",
-        "message": "This banner-shaped 84 × 24 px image's pixels look like printed words (alt text \"bbc-blocks-dark.png\"): a few colours in two strong tones, and lines of thin strokes with gaps between letters and words. Text in a picture can't be enlarged without blurring, recoloured, respaced, reflowed or translated, so people with low vision who change how text looks get none of it."
-      },
-      {
-        "page": "alphagov/tests/images-image-that-conveys-information-has-inappropriate-alt-text.html",
-        "ruleId": "at/image-of-text",
-        "selector": "body > main > img",
-        "tier": "needs-review",
-        "wcag": [
-          "1.4.5"
-        ],
-        "state": "default",
-        "message": "This banner-shaped 84 × 24 px image's pixels look like printed words (alt text \"Twitter\"): a few colours in two strong tones, and lines of thin strokes with gaps between letters and words. Text in a picture can't be enlarged without blurring, recoloured, respaced, reflowed or translated, so people with low vision who change how text looks get none of it."
-      },
-      {
         "page": "alphagov/tests/images-image-with-partial-text-alternative.html",
         "ruleId": "at/image-of-text",
         "selector": "body > main > img",
@@ -6607,7 +6585,7 @@
       },
       "excluded": 33,
       "result": {
-        "generatedAt": "2026-12-30T06:26:47.501Z",
+        "generatedAt": "2026-12-31T02:27:36.566Z",
         "pages": 605,
         "correctPatternPages": 333,
         "expectedIssues": 272,
@@ -10850,7 +10828,7 @@
       },
       "excluded": 61,
       "result": {
-        "generatedAt": "2026-12-30T06:26:47.501Z",
+        "generatedAt": "2026-12-31T02:27:36.566Z",
         "pages": 78,
         "correctPatternPages": 0,
         "expectedIssues": 81,
@@ -10863,11 +10841,11 @@
           "precision": 1
         },
         "findings": {
-          "total": 99,
+          "total": 97,
           "byTier": {
             "violation": 34,
             "likely": 27,
-            "needs-review": 38
+            "needs-review": 36
           }
         },
         "precisionByTier": {
@@ -10886,11 +10864,11 @@
             "precision": 1
           },
           "needs-review": {
-            "total": 38,
+            "total": 36,
             "matched": 35,
-            "unmatched": 3,
+            "unmatched": 1,
             "onCorrectPatternPages": 0,
-            "precision": 0.921
+            "precision": 0.972
           }
         },
         "precisionBySc": {
@@ -11010,7 +10988,7 @@
           },
           "1.4.5": {
             "needs-review": {
-              "total": 3,
+              "total": 1,
               "matched": 0,
               "precision": 0
             }
@@ -11221,9 +11199,9 @@
         },
         "questionsPerPage": {
           "pages": 78,
-          "pagesWithQuestions": 36,
-          "questions": 44,
-          "mean": 0.564,
+          "pagesWithQuestions": 34,
+          "questions": 42,
+          "mean": 0.538,
           "max": 3,
           "maxPage": "alphagov/tests/keyboard-access-lightbox-focus-is-not-moved-immediately-to-lightbox.html"
         },
@@ -12470,28 +12448,6 @@
         "falsePositives": [],
         "unmatchedFindings": [
           {
-            "page": "alphagov/tests/images-image-alt-attribute-contains-image-file-name.html",
-            "ruleId": "at/image-of-text",
-            "selector": "body > main > img",
-            "tier": "needs-review",
-            "wcag": [
-              "1.4.5"
-            ],
-            "state": "default",
-            "message": "This banner-shaped 84 × 24 px image's pixels look like printed words (alt text \"bbc-blocks-dark.png\"): a few colours in two strong tones, and lines of thin strokes with gaps between letters and words. Text in a picture can't be enlarged without blurring, recoloured, respaced, reflowed or translated, so people with low vision who change how text looks get none of it."
-          },
-          {
-            "page": "alphagov/tests/images-image-that-conveys-information-has-inappropriate-alt-text.html",
-            "ruleId": "at/image-of-text",
-            "selector": "body > main > img",
-            "tier": "needs-review",
-            "wcag": [
-              "1.4.5"
-            ],
-            "state": "default",
-            "message": "This banner-shaped 84 × 24 px image's pixels look like printed words (alt text \"Twitter\"): a few colours in two strong tones, and lines of thin strokes with gaps between letters and words. Text in a picture can't be enlarged without blurring, recoloured, respaced, reflowed or translated, so people with low vision who change how text looks get none of it."
-          },
-          {
             "page": "alphagov/tests/images-image-with-partial-text-alternative.html",
             "ruleId": "at/image-of-text",
             "selector": "body > main > img",
@@ -12536,7 +12492,7 @@
       },
       "excluded": 0,
       "result": {
-        "generatedAt": "2026-12-30T06:26:47.501Z",
+        "generatedAt": "2026-12-31T02:27:36.566Z",
         "pages": 19,
         "correctPatternPages": 7,
         "expectedIssues": 19,
@@ -12906,7 +12862,7 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2026-12-30T06:26:47.501Z",
+        "generatedAt": "2026-12-31T02:27:36.566Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,
