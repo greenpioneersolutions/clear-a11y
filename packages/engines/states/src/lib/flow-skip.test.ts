@@ -1,4 +1,5 @@
 import {
+  candidateStillSafe,
   MAX_SKIPPED_CONTROLS,
   recheckPicked,
   uniqueSkipped,
@@ -205,5 +206,35 @@ describe('names the page picked, read again in Node (#119)', () => {
     const { kept, refused } = recheckNames(items, (i) => [i.name, i.option]);
     expect(kept.map((i) => i.name)).toEqual(['Sort', 'Size']);
     expect(refused.map((i) => i.name)).toEqual(['Account']);
+  });
+});
+
+describe('candidateStillSafe (#119)', () => {
+  const parts = (text: string) => ['', '', '', '', '', text];
+
+  it('presses the element only when it is the one chosen and its name is safe', () => {
+    expect(candidateStillSafe('Show more', { name: 'Show more', parts: parts('Show more') })).toBe(
+      true,
+    );
+    // Gone, or another element at the selector after the page was loaded again.
+    expect(candidateStillSafe('Show more', null)).toBe(false);
+    expect(
+      candidateStillSafe('Show more', { name: 'Delete account', parts: parts('Delete account') }),
+    ).toBe(false);
+  });
+
+  it('refuses when any string its name could come from is destructive', () => {
+    expect(
+      candidateStillSafe('More', {
+        name: 'More',
+        parts: ['More', '', '', '', '', 'Del\u200bete account'],
+      }),
+    ).toBe(false);
+    expect(
+      candidateStillSafe('Options', {
+        name: 'Options',
+        parts: ['', '', '', '', 'Ｗｉｐｅ data', ''],
+      }),
+    ).toBe(false);
   });
 });

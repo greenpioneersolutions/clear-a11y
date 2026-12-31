@@ -112,17 +112,27 @@ export function judgeStaleName(
  * May the toggle probe press this switch or checkbox? Not when its accessible name or visible text
  * holds a phrase of the never-press list every engine shares (`isUnsafeToActivate`, #119):
  * "Auto-renew subscription" is fine, "Delete data on sign-out" and "Close my account" are not.
- * engine-at's own extra words (send, submit, order...) are left out here: a switch named "Send me
- * the weekly newsletter" sets a preference and two presses put it back. Pure.
+ * `context` is the text around it the page read (`aria-describedby` text, the label or row it sits
+ * in), for a switch whose label is a sibling it isn't tied to. engine-at's own extra words (send,
+ * submit, order...) are left out here: a switch named "Send me the weekly newsletter" sets a
+ * preference and two presses put it back. Pure.
  */
-export function toggleSafeToPress(snapshot: Pick<ControlSnapshot, 'name' | 'text'>): boolean {
-  return !isUnsafeToActivate(snapshot.name) && !isUnsafeToActivate(snapshot.text);
+export function toggleSafeToPress(
+  snapshot: Pick<ControlSnapshot, 'name' | 'text'>,
+  context: readonly string[] = [],
+): boolean {
+  return [snapshot.name, snapshot.text, ...context].every((t) => !isUnsafeToActivate(t));
 }
+
+/** Longest text around a toggle read for `toggleSafeToPress`: a label or a row, not a section. */
+export const MAX_TOGGLE_CONTEXT = 200;
 
 /** A custom checkbox or switch worth pressing. */
 interface ToggleTarget {
   selector: string;
   role: 'checkbox' | 'switch';
+  /** Its `aria-describedby` text and the label or row around it (each at most 200 characters). */
+  context: string[];
 }
 
 /**
@@ -133,6 +143,23 @@ interface ToggleTarget {
  */
 export function listToggleTargets(limit: number): ToggleTarget[] {
   const h = window.__clearA11y!;
+  // Same as MAX_TOGGLE_CONTEXT (this function runs in the page and can't read module scope).
+  const MAX_CONTEXT = 200;
+  const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+  /** Text of the nearest label or row around the control, when it is short enough to be one. */
+  const around = (el: Element): string => {
+    const box = el.closest('label, tr, [role=row], li, [role=listitem]') ?? el.parentElement;
+    const text = clean(box?.textContent);
+    return text.length <= MAX_CONTEXT ? text : '';
+  };
+  const described = (el: Element): string =>
+    clean(
+      (el.getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .filter(Boolean)
+        .map((id) => document.getElementById(id)?.textContent ?? '')
+        .join(' '),
+    ).slice(0, MAX_CONTEXT);
   const SKIP =
     'dialog, [role=dialog], [role=alertdialog], [role=menu], [role=menubar], [role=listbox], [role=tree], [role=treegrid], [role=grid], [role=tablist], [role=radiogroup], [inert], [aria-hidden="true"]';
   const out: ToggleTarget[] = [];
@@ -146,7 +173,7 @@ export function listToggleTargets(limit: number): ToggleTarget[] {
     if (el.closest('[aria-disabled="true"], fieldset[disabled]')) continue;
     if (el.parentElement?.closest(SKIP) || el.matches('[inert], [aria-hidden="true"]')) continue;
     if (!h.isVisible(el)) continue;
-    out.push({ selector: h.selector(el), role });
+    out.push({ selector: h.selector(el), role, context: [described(el), around(el)] });
   }
   return out;
 }
@@ -189,7 +216,7 @@ export async function probeToggles(d: ToggleDriver, enabled: boolean): Promise<F
       }
       const s0 = await snapshotControl(d.page, cdp, t.selector);
       // Its name, read from the accessibility tree, decides whether it may be pressed at all.
-      if (!s0 || !toggleSafeToPress(s0)) continue;
+      if (!s0 || !toggleSafeToPress(s0, t.context)) continue;
       const click = async () => {
         await d.page
           .locator(t.selector)

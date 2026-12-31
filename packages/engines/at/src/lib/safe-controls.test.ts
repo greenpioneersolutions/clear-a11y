@@ -94,6 +94,18 @@ describe('isSafeToProbe', () => {
     expect(keepSafeToProbe(picked).map((b) => b.name)).toEqual(['Load more']);
   });
 
+  it('reads every string the page tested, not only the name it kept', () => {
+    const picked = [
+      // An input button's name is its value; the page kept only `aria-label ?? innerText`.
+      { name: '', tested: ['', '', 'Ｄｅｌｅｔｅ account'] },
+      { name: 'More', tested: ['More', 'Del\u200bete account', ''] },
+      { name: 'Load more', tested: ['', 'Load more', ''] },
+    ];
+    expect(keepSafeToProbe(picked, (b) => [b.name, ...b.tested]).map((b) => b.name)).toEqual([
+      'Load more',
+    ]);
+  });
+
   it('can be sent into the page as a source string', () => {
     expect(new RegExp(UNSAFE_CONTROL_NAME.source, 'i').test('Remove')).toBe(true);
   });

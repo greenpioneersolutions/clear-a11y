@@ -146,6 +146,59 @@ export function describeKeys(keys: number[]): Revealed[] {
   return out;
 }
 
+/** What the element at a candidate's selector is called now (`readCandidateNow`). */
+export interface CandidateNow {
+  /** The name `collectCandidates` would give it. */
+  name: string;
+  /** Every string a name could come from: aria-label, aria-labelledby text, value, label, title, text. */
+  parts: string[];
+}
+
+/**
+ * Runs in the page on one element (`locator.evaluate`): its name as `collectCandidates` reads it
+ * (the same steps, repeated because page functions can't share code) and every string a name could
+ * come from, the text cut at 200 characters. `tryCandidate` reads it just before it presses a
+ * candidate on a page loaded again, so the element now at that selector is the one it chose.
+ */
+export function readCandidateNow(el: Element): CandidateNow {
+  const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
+  // The name, step for step as collectCandidates' nameOf reads it.
+  const nameOf = (): string => {
+    const label = el.getAttribute('aria-label')?.trim();
+    if (label) return label;
+    const ids = el.getAttribute('aria-labelledby');
+    if (ids) {
+      const t = clean(
+        ids
+          .split(/\s+/)
+          .map((id) => document.getElementById(id)?.textContent ?? '')
+          .join(' '),
+      );
+      if (t) return t;
+    }
+    if (el instanceof HTMLInputElement) {
+      return clean(el.value || el.labels?.[0]?.textContent || '');
+    }
+    const text = clean(el.textContent);
+    return text ? text.slice(0, 80) : (el.getAttribute('title') ?? '').trim();
+  };
+  const input = el instanceof HTMLInputElement ? el : null;
+  const parts = [
+    el.getAttribute('aria-label') ?? '',
+    clean(
+      (el.getAttribute('aria-labelledby') ?? '')
+        .split(/\s+/)
+        .map((id) => (id ? (document.getElementById(id)?.textContent ?? '') : ''))
+        .join(' '),
+    ),
+    input?.value ?? '',
+    input?.labels?.[0]?.textContent ?? '',
+    el.getAttribute('title') ?? '',
+    clean(el.textContent).slice(0, 200),
+  ];
+  return { name: nameOf(), parts };
+}
+
 /** Controls worth activating, in priority order. Never returns links to other documents. */
 export function collectCandidates(args: { max: number; destructive: string }): CandidateList {
   const H = window.__clearA11y as PageHelpers; // installed by ensureHelpers

@@ -300,6 +300,12 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
           .map((el) => ({
             selector: h.selector(el),
             name: (el.getAttribute('aria-label') ?? (el as HTMLElement).innerText ?? '').trim(),
+            // Every string the pattern tested, uncut, for the word reader in Node.
+            tested: [
+              el.getAttribute('aria-label') ?? '',
+              (el as HTMLElement).innerText ?? '',
+              (el as HTMLInputElement).value ?? '',
+            ],
             attributes: el.getAttributeNames(),
             controls: el.hasAttribute('aria-controls'),
           }));
@@ -307,10 +313,12 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
       [max, UNSAFE_CONTROL_NAME.source] as const,
     );
     // Read again in Node: the in-page pattern misses zero-width and full-width names.
-    return keepSafeToProbe(found).map(({ attributes, ...button }) => ({
-      ...button,
-      declaresState: declaresExpandedState(attributes),
-    }));
+    return keepSafeToProbe(found, (b) => [b.name, ...b.tested]).map(
+      ({ attributes, tested: _tested, ...button }) => ({
+        ...button,
+        declaresState: declaresExpandedState(attributes),
+      }),
+    );
   }
 
   /**

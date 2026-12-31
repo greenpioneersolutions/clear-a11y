@@ -387,6 +387,8 @@ interface Target {
   selector: string;
   kind: 'field' | 'button';
   name: string;
+  /** Buttons: every string the in-page pattern tested (aria-label, text, value), uncut. */
+  tested?: string[];
 }
 
 /**
@@ -443,6 +445,11 @@ function listTargets(max: { fields: number; buttons: number; unsafe: string }): 
       selector: h.selector(el),
       kind: 'button' as const,
       name: clean(el.getAttribute('aria-label') ?? (el as HTMLElement).innerText).slice(0, 80),
+      tested: [
+        el.getAttribute('aria-label') ?? '',
+        (el as HTMLElement).innerText ?? '',
+        (el as HTMLInputElement).value ?? '',
+      ],
     }));
   return [...fields, ...buttons];
 }
@@ -476,8 +483,11 @@ export async function probeTransientMessages(
   if (!any.length) return [];
   await d.fresh();
   await d.page.evaluate(installTransientWatcher);
-  // Read again in Node: the in-page pattern misses zero-width and full-width names.
-  const targets = keepSafeToProbe(await d.page.evaluate(listTargets, max));
+  // Buttons read again in Node with every string the page tested, uncut: the in-page pattern
+  // misses zero-width and full-width names. Fields are only focused, never changed.
+  const targets = keepSafeToProbe(await d.page.evaluate(listTargets, max), (t) =>
+    t.kind === 'button' ? [t.name, ...(t.tested ?? [])] : [],
+  );
   const reported = new Set<string>();
   const cut = () =>
     d.ctx.reportIncomplete?.('time-budget', { ruleId: messageDisappearsTooQuicklyRule.id });

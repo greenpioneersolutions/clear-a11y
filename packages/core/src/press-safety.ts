@@ -89,13 +89,18 @@ const ZERO_WIDTH = new Set(['\u00ad', '\u200b', '\u200c', '\u200d', '\u2060', '\
  * (press safety only) the text is normalized to NFKC instead of NFC, so full-width and other
  * compatibility letters read as plain ones ("Ｄｅｌｅｔｅ" is "delete"), and the Turkish dotted
  * capital I (U+0130) reads as "i" ("sİgn out" is "sign out"; plain lower-casing would give "i̇").
+ * Every default-ignorable character is dropped first (invisible separators, the combining
+ * grapheme joiner, variation selectors, tag characters), not only the zero-width ones.
  */
 function readWords(text: string, max: number, fold = false): string[] {
   const words: string[] = [];
   let word = '';
   const limited = Number.isFinite(max) ? text.slice(0, max * 2) : text;
   const normal = fold
-    ? limited.normalize('NFKC').replace(/\u0130/g, 'i')
+    ? limited
+        .replace(/\p{Default_Ignorable_Code_Point}/gu, '')
+        .normalize('NFKC')
+        .replace(/\u0130/g, 'i')
     : limited.normalize('NFC');
   let clean = '';
   for (const ch of normal) if (!ZERO_WIDTH.has(ch)) clean += ch;

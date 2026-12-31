@@ -20,6 +20,8 @@ export interface SwitchControl {
 export interface SelectSwitchControl extends SwitchControl {
   /** The option's index in the select. */
   index: number;
+  /** The select's label, `name` and id, which the in-page pattern tested, for the check in Node. */
+  tested?: string[];
 }
 
 /**
@@ -123,6 +125,7 @@ export function readLanguageSelects(args: {
         name,
         lang: opt.getAttribute('lang') ?? '',
         hreflang: '',
+        tested: [label, el.name, el.id],
       });
     }
   }

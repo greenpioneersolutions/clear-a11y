@@ -249,6 +249,20 @@ describe('folding and separators (#119 security review)', () => {
     expect(isUnsafeToActivate('Ｃｌｅａｒ ｆｉｌｔｅｒｓ')).toBe(false);
   });
 
+  it('drops every default-ignorable character before reading words', () => {
+    for (const name of [
+      'De\u2063lete account',
+      'De\u034flete account',
+      'De\u180elete account',
+      'De\ufe0flete account',
+      'De\u{e0041}lete account',
+      'Sign\u2064 out',
+    ]) {
+      expect(isUnsafeToActivate(name), name).toBe(true);
+    }
+    expect(isUnsafeToActivate('Show\u2063 more')).toBe(false);
+  });
+
   it('leaves the flow list reader as ADR 0035 fixes it: NFC, no compatibility folding', () => {
     expect(nameWords('Ｄｅｌｅｔｅ')).toEqual(['ｄｅｌｅｔｅ']);
     expect(isCommitLikeName('Ｄｅｌｅｔｅ')).toBe(false);

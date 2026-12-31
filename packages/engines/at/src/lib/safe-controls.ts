@@ -32,8 +32,12 @@ export function isSafeToProbe(name: string): boolean {
 /**
  * The items the page picked with `UNSAFE_CONTROL_NAME` alone, read again in Node with
  * `isSafeToProbe`: the pattern can't see a word split by a zero-width character ("Del\u200bete")
- * or written in full-width letters, the word reader can. Pure.
+ * or written in full-width letters, the word reader can. `namesOf` gives every string the page
+ * tested (aria-label, text, value...), uncut; by default the item's `name`. Pure.
  */
-export function keepSafeToProbe<T extends { name: string }>(items: readonly T[]): T[] {
-  return items.filter((item) => isSafeToProbe(item.name));
+export function keepSafeToProbe<T extends { name: string }>(
+  items: readonly T[],
+  namesOf: (item: T) => readonly (string | undefined)[] = (item) => [item.name],
+): T[] {
+  return items.filter((item) => namesOf(item).every((n) => n === undefined || isSafeToProbe(n)));
 }

@@ -1,5 +1,5 @@
 import type { Page } from '@clear-a11y/browser';
-import type { Finding } from '@clear-a11y/core';
+import { isUnsafeToActivate, NEVER_PRESS_PATTERN, type Finding } from '@clear-a11y/core';
 import type { AtConfig } from './config.js';
 import { quote } from './findings.js';
 import type { ProbeDriver } from './interaction-probes.js';
@@ -25,8 +25,10 @@ export interface StatusField {
   /** `type`: type into it; `select`: choose another option; `check`: tick it or pick the radio. */
   kind: 'type' | 'select' | 'check';
   name: string;
-  /** For `select`: the option to choose. */
-  option?: { index: number; label: string };
+  /** For `select`: the option to choose (`text`: its whole text, for the check in Node). */
+  option?: { index: number; label: string; text?: string };
+  /** Every string the in-page pattern tested (name, `name` attribute, id), uncut. */
+  tested?: string[];
   radio?: boolean;
   /** For `type`: a number field, which gets `TYPED_NUMBER` instead of `TYPED_TEXT`. */
   number?: boolean;
@@ -57,11 +59,17 @@ export const TYPED_NUMBER = '2';
  * Fields in a form with a password, inside dialogs and composite widgets, and hidden or inert
  * ones are left out.
  */
-export function listStatusFields(o: { max: number; unsafe: string }): StatusField[] {
+export function listStatusFields(o: {
+  max: number;
+  unsafe: string;
+  /** Pattern for the option a select would change to (the never-press list every engine shares). */
+  unsafeOption?: string;
+}): StatusField[] {
   const h = window.__clearA11y;
   const spy = window.__clearA11yListeners;
   if (!h) return [];
   const unsafe = new RegExp(o.unsafe, 'i');
+  const unsafeOption = o.unsafeOption ? new RegExp(o.unsafeOption, 'i') : null;
   const SEARCHY = /search|filter|find|query|keyword/i;
   const COMPOSITE =
     'dialog, [role=dialog], [role=alertdialog], [role=menu], [role=menubar], [role=listbox], [role=tablist], [role=tree], [role=grid]';
@@ -72,7 +80,7 @@ export function listStatusFields(o: { max: number; unsafe: string }): StatusFiel
     for (let n: Element | null = el; n; n = n.parentElement) if (has(n, own)) return true;
     return has(document, delegated) || has(window, delegated);
   };
-  const nameOf = (el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement) =>
+  const fullNameOf = (el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement) =>
     clean(
       clean(
         Array.from(el.labels ?? [])
@@ -82,7 +90,7 @@ export function listStatusFields(o: { max: number; unsafe: string }): StatusFiel
         el.getAttribute('aria-label') ||
         el.getAttribute('placeholder') ||
         el.getAttribute('title'),
-    ).slice(0, 80);
+    );
 
   const out: StatusField[] = [];
   const radioGroups = new Set<string>();
@@ -97,7 +105,9 @@ export function listStatusFields(o: { max: number; unsafe: string }): StatusFiel
     if (!h.isVisible(el) || el.closest('[aria-hidden=true], [inert]') || el.closest(COMPOSITE))
       continue;
     if (el.form?.querySelector('input[type=password]')) continue;
-    const name = nameOf(el);
+    const fullName = fullNameOf(el);
+    const name = fullName.slice(0, 80);
+    const tested = [fullName, el.getAttribute('name') ?? '', el.id];
     const idents = `${name} ${el.getAttribute('name') ?? ''} ${el.id}`;
     if (unsafe.test(idents)) continue;
     const typing = ['input', 'keyup', 'keydown', 'keypress', 'change'];
@@ -106,15 +116,21 @@ export function listStatusFields(o: { max: number; unsafe: string }): StatusFiel
     let field: StatusField | undefined;
     if (el instanceof HTMLSelectElement) {
       if (el.multiple || !listens(el, changing, delegated)) continue;
+      // Never an option that reads like it deletes or pays ("Delete all saved searches").
       const index = Array.from(el.options).findIndex(
-        (opt, i) => i !== el.selectedIndex && !opt.disabled && opt.value !== '',
+        (opt, i) =>
+          i !== el.selectedIndex &&
+          !opt.disabled &&
+          opt.value !== '' &&
+          !unsafeOption?.test(`${opt.label} ${opt.text}`),
       );
       if (index < 0) continue;
+      const text = clean(el.options[index]!.text);
       field = {
         selector: h.selector(el),
         kind: 'select',
         name,
-        option: { index, label: clean(el.options[index]!.text).slice(0, 60) },
+        option: { index, label: text.slice(0, 60), text: `${el.options[index]!.label} ${text}` },
       };
     } else if (el instanceof HTMLTextAreaElement) {
       if (!el.hasAttribute('maxlength') && !SEARCHY.test(idents)) continue;
@@ -142,9 +158,21 @@ export function listStatusFields(o: { max: number; unsafe: string }): StatusFiel
     const controls = clean(el.getAttribute('aria-controls')).split(' ').filter(Boolean);
     if (controls.length) field.controls = controls.slice(0, 8);
     if (el.hasAttribute('aria-expanded')) field.expands = true;
+    field.tested = tested;
     out.push(field);
   }
   return out;
+}
+
+/**
+ * The fields the page picked, read again in Node: every string the in-page pattern tested
+ * (`isSafeToProbe`, engine-at's list) and, for a select, the option it would change to
+ * (`isUnsafeToActivate`, the never-press list every engine shares). Pure.
+ */
+export function safeStatusFields(fields: readonly StatusField[]): StatusField[] {
+  return keepSafeToProbe(fields, (f) => [f.name, ...(f.tested ?? [])]).filter(
+    (f) => !f.option || !isUnsafeToActivate(f.option.text ?? f.option.label),
+  );
 }
 
 /**
@@ -227,14 +255,18 @@ export function fieldPhrase(f: StatusField, selectorFallback = f.selector): stri
 export async function probeStatusFields(d: StatusFieldDriver): Promise<Finding[]> {
   const max = d.settings.probeFields;
   if (max === 0) return [];
-  const args = { max, unsafe: UNSAFE_CONTROL_NAME.source };
+  const args = {
+    max,
+    unsafe: UNSAFE_CONTROL_NAME.source,
+    unsafeOption: NEVER_PRESS_PATTERN.source,
+  };
   // Most pages have no such field: look on the page as the earlier probes left it and reload
   // only when there is work (or when it can't be read).
   const any = await d.page.evaluate(listStatusFields, args).catch(() => null);
   if (any && !any.length) return [];
   await d.fresh();
   // Read again in Node: the in-page pattern misses zero-width and full-width names.
-  const fields = keepSafeToProbe(
+  const fields = safeStatusFields(
     await d.page.evaluate(listStatusFields, args).catch(() => [] as StatusField[]),
   );
   const findings: Finding[] = [];

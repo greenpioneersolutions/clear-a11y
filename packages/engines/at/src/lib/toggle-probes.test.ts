@@ -27,3 +27,13 @@ describe('toggleSafeToPress', () => {
     }
   });
 });
+
+describe('toggleSafeToPress with the text around the toggle', () => {
+  it('reads aria-describedby text and the label or row it sits in', () => {
+    const plain = { name: 'On', text: '' };
+    expect(toggleSafeToPress(plain, ['', 'Delete my data On'])).toBe(false);
+    expect(toggleSafeToPress(plain, ['Turning this on will wipe your history', ''])).toBe(false);
+    expect(toggleSafeToPress(plain, ['', 'Dark mode On'])).toBe(true);
+    expect(toggleSafeToPress(plain, [])).toBe(true);
+  });
+});
