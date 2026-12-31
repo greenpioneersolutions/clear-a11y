@@ -5,7 +5,9 @@ import { decodePng, type RgbaImage } from './png.js';
  * read the page, not the image: a page's own CSS can hide or restyle the mask boxes (display,
  * opacity, a clip-path, a striped mask-image) and the page would still read as masked. So the
  * image itself is decoded, and every masked element's box, read on the frozen page right before
- * and right after the capture, must be the mask colour in it, or the screenshot is dropped.
+ * and right after the capture, must be the mask colour in it, or the screenshot is dropped. A
+ * second capture with the masked content made transparent must match the first outside the masked
+ * boxes (`checkMaskedDifference`), so a copy a paint effect draws elsewhere is caught too.
  * Everything here is pure.
  *
  * The rule, in image pixels (device pixels, or CSS pixels for `scale: 'css'`):
@@ -305,36 +307,36 @@ const hasArea = (r: readonly number[]) =>
   (r[2] as number) - (r[0] as number) > 0 && (r[3] as number) - (r[1] as number) > 0;
 
 /**
- * Why three reads of the masked elements on a frozen page disagree, or undefined when they agree:
- * `drawn` (where the boxes were drawn), `before` and `after` (right before and right after the
- * capture). The reads must list the same elements; an element must stay on the page; an element
- * with a box in any read must have one in every read (none may vanish, shrink to nothing or
- * appear); and no edge may move more than `tolerance` between `drawn` and `before`, or between
- * `before` and `after`. Pure.
+ * Why the reads of the masked elements on a frozen page disagree, or undefined when they agree.
+ * `reads[0]` is where the boxes were drawn; the others were taken around each capture. Every read
+ * must list the same elements; an element must stay on the page; an element with a box in any read
+ * must have one in every read (none may vanish, shrink to nothing or appear); and no edge may move
+ * more than `tolerance` from one read to the next. Pure.
  */
 export function compareMaskReads(
-  drawn: MaskRead,
-  before: MaskRead,
-  after: MaskRead,
+  reads: readonly MaskRead[],
   tolerance = MASK_READ_TOLERANCE,
 ): string | undefined {
-  if (drawn.length !== before.length || before.length !== after.length) {
+  const first = reads[0];
+  if (!first || reads.length < 2) return 'the masked elements were not read';
+  if (reads.some((r) => r.length !== first.length)) {
     return 'the masked elements changed while the shot was taken';
   }
   const close = (a: readonly number[], b: readonly number[]) =>
     a.every((v, k) => Number.isFinite(v) && Math.abs(v - (b[k] as number)) <= tolerance);
-  for (let i = 0; i < drawn.length; i++) {
-    const d = drawn[i];
-    const b = before[i];
-    const a = after[i];
-    if (!d || !b || !a) return 'a masked element left the page while the shot was taken';
-    const boxed = [d, b, a].map(hasArea);
+  for (let i = 0; i < first.length; i++) {
+    const boxes = reads.map((r) => r[i]);
+    if (boxes.some((b) => !b)) return 'a masked element left the page while the shot was taken';
+    const all = boxes as (readonly [number, number, number, number])[];
+    const boxed = all.map(hasArea);
     if (boxed.some((x) => x !== boxed[0])) {
       return 'a masked box went missing, shrank to nothing or appeared while the shot was taken';
     }
     if (!boxed[0]) continue;
-    if (!close(d, b) || !close(b, a)) {
-      return 'a masked element moved while the shot was taken';
+    for (let k = 1; k < all.length; k++) {
+      if (!close(all[k - 1] as readonly number[], all[k] as readonly number[])) {
+        return 'a masked element moved while the shot was taken';
+      }
     }
   }
   return undefined;
@@ -349,4 +351,181 @@ export function readBoxes(...reads: MaskRead[]): MaskBox[] {
     }
   }
   return out;
+}
+
+/**
+ * Image pixels around each masked box left out of the differential comparison, on top of the
+ * box's enclosing whole pixels: the box's own anti-aliased edge blends with what lies under it,
+ * which changes when the masked content is hidden.
+ */
+export const MASK_DIFF_MARGIN = 1;
+
+/**
+ * Most of the pixels outside the masked areas that may change between two captures with nothing
+ * hidden (video, animated images, canvas loops: content the paused timeline doesn't stop). Past
+ * it the shot is refused, so a page can't hide a copy of a value among changing pixels.
+ */
+export const MASK_DIFF_NOISE = 0.01;
+
+/** Largest difference per channel for two captured pixels to count as the same. */
+export const MASK_DIFF_TOLERANCE = 0;
+
+/**
+ * A map of the image's pixels (1 = left out) covered by `rects` (image pixels), each grown to its
+ * enclosing whole pixels plus `margin` on every side. Undefined when a box has no position. Pure.
+ */
+export function maskedPixelMap(
+  width: number,
+  height: number,
+  rects: readonly MaskBox[],
+  margin = MASK_DIFF_MARGIN,
+): Uint8Array | undefined {
+  const map = new Uint8Array(width * height);
+  const starts = new Map<number, [number, number][]>();
+  const ends = new Map<number, [number, number][]>();
+  const clamp = (v: number, max: number) => Math.min(max, Math.max(0, v));
+  for (const r of rects) {
+    if (![r.left, r.top, r.right, r.bottom].every(Number.isFinite)) return undefined;
+    const x0 = clamp(Math.floor(r.left) - margin, width);
+    const x1 = clamp(Math.ceil(r.right) + margin, width);
+    const y0 = clamp(Math.floor(r.top) - margin, height);
+    const y1 = clamp(Math.ceil(r.bottom) + margin, height);
+    if (x1 <= x0 || y1 <= y0) continue;
+    const s = starts.get(y0) ?? [];
+    s.push([x0, x1]);
+    starts.set(y0, s);
+    const e = ends.get(y1) ?? [];
+    e.push([x0, x1]);
+    ends.set(y1, e);
+  }
+  // The same row sweep as `checkMaskPixels`: each pixel is visited once per row.
+  const diff = new Int32Array(width + 1);
+  let active = 0;
+  for (let y = 0; y < height; y++) {
+    for (const [x0, x1] of ends.get(y) ?? []) {
+      diff[x0] = (diff[x0] as number) - 1;
+      diff[x1] = (diff[x1] as number) + 1;
+      active--;
+    }
+    for (const [x0, x1] of starts.get(y) ?? []) {
+      diff[x0] = (diff[x0] as number) + 1;
+      diff[x1] = (diff[x1] as number) - 1;
+      active++;
+    }
+    if (active === 0) continue;
+    let cover = 0;
+    for (let x = 0; x < width; x++) {
+      cover += diff[x] as number;
+      if (cover > 0) map[y * width + x] = 1;
+    }
+  }
+  return map;
+}
+
+export interface MaskDiffOptions {
+  tolerance?: number;
+  margin?: number;
+  noise?: number;
+}
+
+/**
+ * The result of the differential check. `retry` asks for a third capture with nothing hidden
+ * (`plain`), to tell content that changes by itself from a copy of the masked content.
+ */
+export type MaskDiffCheck =
+  { ok: true; outside: number; ignored: number } | { ok: false; reason: string; retry?: true };
+
+/**
+ * The differential check (ADR 0035, Amendment 5). `shown` is the masked capture, `hidden` the same
+ * area captured with the masked content made transparent, and `plain` (optional) a third capture
+ * with nothing hidden. A paint effect (a filter, a reflection, a shadow, a backdrop filter) that
+ * draws a copy of a value outside the masked boxes changes when the value goes transparent, so:
+ *
+ * - without `plain`, any pixel outside the masked areas (`maskedPixelMap` of `boxes`) that differs
+ *   between `shown` and `hidden` asks for `plain` (`retry`);
+ * - with `plain`, a pixel that differs between `shown` and `hidden` but not between `shown` and
+ *   `plain` is a copy of masked content, and refuses the shot; pixels that differ between `shown`
+ *   and `plain` changed by themselves and are left out, but more than `noise` of the outside
+ *   pixels changing that way refuses the shot.
+ *
+ * Refuses (never throws) when an image can't be decoded or the sizes don't agree. Pure.
+ */
+export function checkMaskedDifference(
+  shown: Uint8Array,
+  hidden: Uint8Array,
+  plain: Uint8Array | undefined,
+  area: ScreenshotArea,
+  boxes: readonly MaskBox[],
+  options: MaskDiffOptions = {},
+): MaskDiffCheck {
+  const tol = options.tolerance ?? MASK_DIFF_TOLERANCE;
+  const noise = options.noise ?? MASK_DIFF_NOISE;
+  let a: RgbaImage;
+  let b: RgbaImage;
+  let c: RgbaImage | undefined;
+  try {
+    a = decodePng(shown);
+    b = decodePng(hidden);
+    c = plain ? decodePng(plain) : undefined;
+  } catch (err) {
+    return { ok: false, reason: `a capture can't be decoded (${(err as Error).message})` };
+  }
+  const { width: W, height: H } = a;
+  if ([b, c].some((img) => img && (img.width !== W || img.height !== H))) {
+    return { ok: false, reason: 'the captures have different sizes' };
+  }
+  const scale = imageScale(a, area);
+  if (scale === undefined) {
+    return { ok: false, reason: "the image's size doesn't match the captured area" };
+  }
+  const inside = maskedPixelMap(
+    W,
+    H,
+    boxes.map((box) => toImageRect(box, area, scale)),
+    options.margin ?? MASK_DIFF_MARGIN,
+  );
+  if (!inside) return { ok: false, reason: 'a masked box has no position' };
+  const da = a.data;
+  const db = b.data;
+  const dc = c?.data;
+  const differs = (x: Uint8Array, y: Uint8Array, i: number): boolean =>
+    Math.abs((x[i] as number) - (y[i] as number)) > tol ||
+    Math.abs((x[i + 1] as number) - (y[i + 1] as number)) > tol ||
+    Math.abs((x[i + 2] as number) - (y[i + 2] as number)) > tol ||
+    Math.abs((x[i + 3] as number) - (y[i + 3] as number)) > tol;
+  let outside = 0;
+  let ignored = 0;
+  for (let p = 0; p < W * H; p++) {
+    if (inside[p]) continue;
+    outside++;
+    const i = p * 4;
+    if (!dc) {
+      if (differs(da, db, i)) {
+        return {
+          ok: false,
+          retry: true,
+          reason: 'the image changed outside the masked areas when the masked content was hidden',
+        };
+      }
+      continue;
+    }
+    if (differs(da, dc, i)) {
+      ignored++;
+      continue;
+    }
+    if (differs(da, db, i)) {
+      const x = p % W;
+      return {
+        ok: false,
+        reason: `masked content shows outside the masked areas, at image pixel (${x}, ${(p - x) / W})`,
+      };
+    }
+  }
+  if (ignored > noise * outside) {
+    return {
+      ok: false,
+      reason: `${ignored} of ${outside} pixels outside the masked areas changed by themselves between captures`,
+    };
+  }
+  return { ok: true, outside, ignored };
 }

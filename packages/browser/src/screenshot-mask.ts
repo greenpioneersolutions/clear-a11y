@@ -6,7 +6,13 @@ import {
   SCREENSHOT_MASK_MAX_NODES,
   type FrozenCapturer,
 } from './frozen-capture.js';
-import { checkMaskedImage, compareMaskReads, enclosingClip, readBoxes } from './mask-pixels.js';
+import {
+  checkMaskedDifference,
+  checkMaskedImage,
+  compareMaskReads,
+  enclosingClip,
+  readBoxes,
+} from './mask-pixels.js';
 import type {
   ArtifactSink,
   Logger,
@@ -726,17 +732,27 @@ async function prepareMask(
     });
     // A box that moved, appeared or went away on the frozen page: the drawn boxes and the image
     // can't be trusted to match.
-    const moved = compareMaskReads(result.drawn, result.before, result.after);
+    const moved = compareMaskReads([result.drawn, ...result.reads]);
     if (moved) throw new ScreenshotMaskError(moved);
-    const pixels = checkMaskedImage(
-      result.png,
-      result.area,
-      readBoxes(result.before, result.after),
-      color,
-    );
+    const boxes = readBoxes(...result.reads);
+    const pixels = checkMaskedImage(result.png, result.area, boxes, color);
     if (!pixels.ok) {
       throw new ScreenshotMaskError(
         `a masked area is not painted in the captured image: ${pixels.reason}`,
+      );
+    }
+    // A copy of a value a paint effect draws outside the boxes (a filter, a reflection, a shadow,
+    // a backdrop filter) changes when the masked content is hidden.
+    const copies = checkMaskedDifference(
+      result.png,
+      result.hidden,
+      result.plain,
+      result.area,
+      boxes,
+    );
+    if (!copies.ok) {
+      throw new ScreenshotMaskError(
+        `the capture changes outside the masked areas: ${copies.reason}`,
       );
     }
     return result.png;

@@ -1,11 +1,13 @@
 import {
   capturedArea,
+  checkMaskedDifference,
   checkMaskedImage,
   checkMaskPixels,
   compareMaskReads,
   enclosingClip,
   imageScale,
   MASK_PIXEL_BUDGET,
+  maskedPixelMap,
   parseMaskColor,
   readBoxes,
   toImageRect,
@@ -304,26 +306,40 @@ describe('compareMaskReads and readBoxes', () => {
   type R = [number, number, number, number];
   const field: R = [10, 10, 60, 30];
 
-  it('accepts three reads that agree within half a pixel', () => {
+  it('accepts reads that agree within half a pixel', () => {
     expect(
-      compareMaskReads([field], [[10.4, 10, 60, 30.3]], [[10.2, 10.1, 60, 30]]),
+      compareMaskReads([
+        [field],
+        [[10.4, 10, 60, 30.3]],
+        [[10.2, 10.1, 60, 30]],
+        [[10.5, 10, 60, 30]],
+      ]),
     ).toBeUndefined();
     // An element with no box in every read (display: none) is fine.
-    expect(compareMaskReads([[0, 0, 0, 0]], [[0, 0, 0, 0]], [[0, 0, 0, 0]])).toBeUndefined();
+    expect(compareMaskReads([[[0, 0, 0, 0]], [[0, 0, 0, 0]], [[0, 0, 0, 0]]])).toBeUndefined();
   });
 
-  it('refuses a box that moved between drawing and the capture, or during it', () => {
+  it('refuses a box that moved between any two reads, around any of the captures', () => {
     // A transition that ran, or CSS that reacted to the mask layer at once.
-    expect(compareMaskReads([field], [[10, 310, 60, 330]], [[10, 310, 60, 330]])).toMatch(/moved/);
-    expect(compareMaskReads([field], [field], [[10, 11, 60, 31]])).toMatch(/moved/);
+    expect(compareMaskReads([[field], [[10, 310, 60, 330]], [[10, 310, 60, 330]]])).toMatch(
+      /moved/,
+    );
+    expect(compareMaskReads([[field], [field], [[10, 11, 60, 31]]])).toMatch(/moved/);
+    // Layout that changed while the masked content was hidden, or before the plain capture.
+    expect(compareMaskReads([[field], [field], [field], [[11, 10, 61, 30]]])).toMatch(/moved/);
+    expect(compareMaskReads([[field], [field], [field], [field], [[10, 10, 60, 31]]])).toMatch(
+      /moved/,
+    );
   });
 
   it('refuses a box that went missing, shrank to nothing or appeared', () => {
-    expect(compareMaskReads([field], [[10, 10, 10, 30]], [[10, 10, 10, 30]])).toMatch(/missing/);
-    expect(compareMaskReads([[0, 0, 0, 0]], [field], [field])).toMatch(/appeared/);
-    expect(compareMaskReads([field], [null], [null])).toMatch(/left the page/);
-    expect(compareMaskReads([field], [field, field], [field, field])).toMatch(/changed/);
-    expect(compareMaskReads([field], [[Number.NaN, 10, 60, 30]], [field])).toBeDefined();
+    expect(compareMaskReads([[field], [[10, 10, 10, 30]], [[10, 10, 10, 30]]])).toMatch(/missing/);
+    expect(compareMaskReads([[[0, 0, 0, 0]], [field], [field]])).toMatch(/appeared/);
+    expect(compareMaskReads([[field], [field], [field], [[0, 0, 0, 0]]])).toMatch(/missing/);
+    expect(compareMaskReads([[field], [null], [null]])).toMatch(/left the page/);
+    expect(compareMaskReads([[field], [field, field], [field, field]])).toMatch(/changed/);
+    expect(compareMaskReads([[field], [[Number.NaN, 10, 60, 30]], [field]])).toBeDefined();
+    expect(compareMaskReads([[field]])).toMatch(/not read/);
   });
 
   it('lists the boxes with an area from every read', () => {
@@ -331,5 +347,121 @@ describe('compareMaskReads and readBoxes', () => {
       box(10, 10, 60, 30),
       box(1, 2, 3, 4),
     ]);
+  });
+});
+
+describe('maskedPixelMap', () => {
+  it('leaves out each box grown to whole pixels plus the margin, cut to the image', () => {
+    const map = maskedPixelMap(10, 10, [box(3.5, 3.5, 5.2, 5.2)], 1) as Uint8Array;
+    const at = (x: number, y: number) => map[y * 10 + x];
+    // Whole pixels [3, 6) grown by 1: [2, 7).
+    expect(at(2, 2)).toBe(1);
+    expect(at(6, 6)).toBe(1);
+    expect(at(1, 4)).toBe(0);
+    expect(at(7, 4)).toBe(0);
+    expect(map.reduce((n, v) => n + v, 0)).toBe(25);
+    const edge = maskedPixelMap(10, 10, [box(-5, -5, 2, 2)], 0) as Uint8Array;
+    expect(edge.reduce((n, v) => n + v, 0)).toBe(4);
+  });
+
+  it('counts overlapping boxes once and refuses a box with no position', () => {
+    const map = maskedPixelMap(10, 10, [box(0, 0, 5, 5), box(2, 2, 7, 7)], 0) as Uint8Array;
+    expect(map.reduce((n, v) => n + v, 0)).toBe(25 + 25 - 9);
+    expect(maskedPixelMap(10, 10, [box(Number.NaN, 0, 5, 5)])).toBeUndefined();
+  });
+
+  it('handles many overlapping boxes in one pass over the image', () => {
+    const many = Array.from({ length: 100_000 }, () => box(0, 0, 400, 400));
+    const map = maskedPixelMap(400, 400, many, 0) as Uint8Array;
+    expect(map.every((v) => v === 1)).toBe(true);
+  });
+});
+
+describe('checkMaskedDifference', () => {
+  const area = { x: 0, y: 0, width: 20, height: 20 };
+  const field = [box(5, 5, 15, 15)];
+  const png = (paint: Parameters<typeof image>[2] = []) => encodePng(image(20, 20, paint));
+  const red = [255, 0, 0];
+  // The field box painted black: inside it the captures always agree.
+  const masked = { x0: 5, y0: 5, x1: 15, y1: 15 };
+
+  it('passes captures that agree outside the boxes, whatever changed inside them', () => {
+    const shown = png([masked]);
+    const hidden = png([masked, { x0: 4, y0: 4, x1: 6, y1: 6, rgb: red }]);
+    expect(checkMaskedDifference(shown, hidden, undefined, area, field)).toEqual({
+      ok: true,
+      outside: 400 - 144,
+      ignored: 0,
+    });
+  });
+
+  it('asks for a plain capture when the captures differ outside the boxes', () => {
+    const shown = png([masked, { x0: 0, y0: 18, x1: 3, y1: 19, rgb: red }]);
+    const hidden = png([masked]);
+    expect(checkMaskedDifference(shown, hidden, undefined, area, field)).toMatchObject({
+      ok: false,
+      retry: true,
+    });
+  });
+
+  it('refuses a copy of the masked content: gone when hidden, there again with nothing hidden', () => {
+    // A drop shadow or reflection of the value, 3 pixels below the field.
+    const copy = { x0: 6, y0: 18, x1: 14, y1: 19, rgb: red };
+    const shown = png([masked, copy]);
+    const result = checkMaskedDifference(shown, png([masked]), shown, area, field);
+    expect(result).toMatchObject({ ok: false });
+    expect(result.ok ? '' : result.reason).toMatch(/at image pixel \(6, 18\)/);
+  });
+
+  it('refuses one changed pixel, with no tolerance', () => {
+    const shown = png([masked, { x0: 0, y0: 0, x1: 1, y1: 1, rgb: [254, 255, 255] }]);
+    expect(checkMaskedDifference(shown, png([masked]), shown, area, field).ok).toBe(false);
+  });
+
+  it('leaves out pixels that change by themselves, but not more than 1% of the outside', () => {
+    const big = { x: 0, y: 0, width: 200, height: 200 };
+    const bigField = [box(50, 50, 150, 150)];
+    const at = (rgb: number[], n: number) =>
+      encodePng(
+        image(200, 200, [
+          { x0: 50, y0: 50, x1: 150, y1: 150 },
+          { x0: 0, y0: 0, x1: n, y1: 1, rgb },
+        ]),
+      );
+    // Outside: 40,000 - 102² = 29,596 pixels; 1% is about 296.
+    expect(
+      checkMaskedDifference(
+        at(red, 200),
+        at([0, 255, 0], 200),
+        at([0, 0, 255], 200),
+        big,
+        bigField,
+      ),
+    ).toEqual({ ok: true, outside: 29_596, ignored: 200 });
+    const noisy = checkMaskedDifference(
+      at(red, 199),
+      at([0, 255, 0], 199),
+      encodePng(
+        image(200, 200, [
+          { x0: 50, y0: 50, x1: 150, y1: 150 },
+          { x0: 0, y0: 0, x1: 199, y1: 1, rgb: [0, 0, 255] },
+          { x0: 0, y0: 10, x1: 200, y1: 11, rgb: [0, 0, 255] },
+        ]),
+      ),
+      big,
+      bigField,
+    );
+    expect(noisy.ok ? '' : noisy.reason).toMatch(/changed by themselves/);
+  });
+
+  it('refuses captures it can not decode or whose sizes disagree', () => {
+    const shown = png([masked]);
+    const bad = checkMaskedDifference(shown, Buffer.from([1, 2]), undefined, area, field);
+    expect(bad.ok ? '' : bad.reason).toMatch(/can't be decoded/);
+    const other = encodePng(image(10, 10));
+    const sizes = checkMaskedDifference(shown, other, undefined, area, field);
+    expect(sizes.ok ? '' : sizes.reason).toMatch(/different sizes/);
+    const nan = checkMaskedDifference(shown, shown, undefined, area, [box(Number.NaN, 0, 1, 1)]);
+    expect(nan.ok).toBe(false);
   });
 });

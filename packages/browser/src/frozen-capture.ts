@@ -1,24 +1,36 @@
 import type { CDPSession, Page } from 'playwright';
-import { capturedArea, type MaskRead, type ScreenshotArea } from './mask-pixels.js';
+import {
+  capturedArea,
+  checkMaskedDifference,
+  readBoxes,
+  type MaskRead,
+  type ScreenshotArea,
+} from './mask-pixels.js';
 
 /**
  * The masked capture on a frozen page (ADR 0035, Amendment 5). Over the Chrome DevTools Protocol
- * (Chromium only; masked shots elsewhere are already refused):
+ * (Chromium only; masked shots elsewhere are already refused), one capture per page at a time:
  *
  * 1. the page's animation timeline is paused (`Animation.setPlaybackRate` 0), so no CSS animation
  *    or transition moves anything while the shot is taken, including one that our own layer
- *    starts (`html:has(...)` reacting to it);
+ *    starts (`html:has(...)` reacting to it); SVG (SMIL) animations are paused too;
  * 2. in an isolated world (`Page.createIsolatedWorld`: the page's scripts can't patch its
  *    `getBoundingClientRect` or DOM methods), every masked element is found and measured, and an
- *    opaque box of the mask colour is drawn over each, in one top-layer popover;
+ *    opaque box of the mask colour is drawn over each, in one top-layer popover whose `::backdrop`
+ *    and pseudo-elements must draw nothing;
  * 3. the boxes are read again, the area is captured (`Page.captureScreenshot`, PNG, a clip of whole
- *    CSS pixels), and the boxes are read a third time;
- * 4. in a `finally`, the layer is removed and the playback rate is put back to 1.
+ *    CSS pixels: the stored image), and the boxes are read again;
+ * 4. the masked content is made transparent with inline `!important` styles, the same area is
+ *    captured again, the boxes are read, and the styles are put back; when the two captures differ
+ *    outside the masked boxes, a third capture with nothing hidden is taken and the boxes read once
+ *    more (`checkMaskedDifference`);
+ * 5. in a `finally`, the styles are put back, the layer is removed, SVG animations resume and the
+ *    playback rate is put back, when this capture changed it.
  *
- * The caller compares the three reads (`compareMaskReads`) and checks the image (`checkMaskedImage`).
- * The page's scripts keep running: switching them off (`Emulation.setScriptExecutionDisabled`)
- * drops timers and animation-frame callbacks that come due meanwhile, for good, and breaks the
- * page afterwards.
+ * The caller compares the reads (`compareMaskReads`), checks the image (`checkMaskedImage`) and
+ * the captures against each other (`checkMaskedDifference`). The page's scripts keep running:
+ * switching them off (`Emulation.setScriptExecutionDisabled`) drops timers and animation-frame
+ * callbacks that come due meanwhile, for good, and breaks the page afterwards.
  */
 
 /** The attribute on the top-layer element that holds the mask boxes during a capture. */
@@ -47,20 +59,25 @@ export interface FrozenCaptureRequest {
 }
 
 export interface FrozenCapture {
+  /** The masked capture: the image that is stored. */
   png: Buffer;
+  /** The same area with the masked content made transparent. */
+  hidden: Buffer;
+  /** The area with nothing hidden, taken only when `png` and `hidden` differ outside the boxes. */
+  plain?: Buffer;
   /** The captured part of the viewport, whole CSS pixels. */
   area: ScreenshotArea;
-  /** Where the boxes were drawn, and the masked elements right before and after the capture. */
+  /** Where the boxes were drawn. */
   drawn: MaskRead;
-  before: MaskRead;
-  after: MaskRead;
+  /** The masked elements read before the first capture and after each capture, in order. */
+  reads: MaskRead[];
 }
 
 /** Takes one masked capture on a frozen page. Throws when it can't. */
 export type FrozenCapturer = (page: Page, request: FrozenCaptureRequest) => Promise<FrozenCapture>;
 
 interface LayerArgs {
-  mode: 'draw' | 'read' | 'remove';
+  mode: 'draw' | 'read' | 'hide' | 'unhide' | 'remove';
   attr: string;
   nonce: string;
   color: string;
@@ -75,22 +92,71 @@ type LayerResult =
   | { ok: false; reason: string };
 
 /**
- * Runs in the isolated world. `draw` finds every masked element (fields matching
- * `fieldSelector`, through open shadow roots, and elements carrying the mark), measures each, and
- * draws a box of the mask colour over each one that has a box, in a manual popover shown in the
- * top layer (above modal dialogs and the page's own popovers). A hidden probe in the layer measures
- * the layer's own origin and zoom, so the boxes land where the elements are. `read` measures the
- * same elements again, refusing when the set of masked elements changed. `remove` takes the layer
- * away. Every style is set inline with `!important`; page CSS can still reach properties not set
- * here, and the image check catches that.
+ * Runs in the isolated world.
+ *
+ * - `draw` finds every masked element (fields matching `fieldSelector`, through open shadow roots,
+ *   and elements carrying the mark), pauses SVG animations, measures each element, and draws a box
+ *   of the mask colour over each one that has a box, in a manual popover shown in the top layer
+ *   (above modal dialogs and the page's own popovers). A hidden probe in the layer measures the
+ *   layer's own origin and zoom, so the boxes land where the elements are. Every style is set
+ *   inline with `!important`; the popover's `::backdrop`, `::before` and `::after`, which can't be
+ *   styled inline, must draw nothing.
+ * - `read` measures the same elements again, refusing when the set of masked elements changed.
+ * - `hide` makes the masked content transparent, with inline `!important` styles and transitions
+ *   off: the text of text inputs and text areas (their colour, fill, caret, shadow, stroke and
+ *   decoration; drawn as discs instead in forced colors, which paint the text in a system
+ *   colour whatever its fill), and every other masked element whole (`opacity: 0`). Each style is
+ *   checked afterwards; an element whose text stays visible (an author `::selection` colour) is
+ *   hidden whole, and one that can't be hidden refuses the shot.
+ * - `unhide` puts the page's own inline styles back, with transitions still off until the styles
+ *   have applied, so putting them back starts no transition. `remove` does that too, takes the
+ *   layer away and resumes the SVG animations it paused.
  */
 function maskLayer(a: LayerArgs): LayerResult {
-  type State = { els?: Element[]; layer?: HTMLElement };
+  type Saved = [el: ElementCSSInlineStyle & Element, prop: string, value: string, priority: string];
+  type State = {
+    els?: Element[];
+    layer?: HTMLElement;
+    svgs?: SVGSVGElement[];
+    saved?: Saved[];
+    styled?: Set<Element & ElementCSSInlineStyle>;
+    hadStyle?: Set<Element>;
+  };
   const g = globalThis as unknown as Record<string, State | undefined>;
   const key = `__clearA11yMask${a.nonce}`;
   const st: State = g[key] ?? {};
   g[key] = st;
+  const done: LayerResult = { ok: true, rects: [], dpr: 1 };
+  const unhide = () => {
+    const saved = st.saved;
+    if (!saved) return;
+    st.saved = undefined;
+    const put = ([el, prop, value, priority]: Saved) => {
+      if (value) el.style.setProperty(prop, value, priority);
+      else el.style.removeProperty(prop);
+    };
+    // Everything but the transition switch first, then let it apply while transitions are off.
+    for (let i = saved.length - 1; i >= 0; i--) {
+      const entry = saved[i] as Saved;
+      if (entry[1] !== 'transition-property') put(entry);
+    }
+    for (const el of st.styled ?? []) void getComputedStyle(el).opacity;
+    for (let i = saved.length - 1; i >= 0; i--) {
+      const entry = saved[i] as Saved;
+      if (entry[1] === 'transition-property') put(entry);
+    }
+    for (const el of st.styled ?? []) {
+      if (!st.hadStyle?.has(el) && el.style.length === 0) el.removeAttribute('style');
+    }
+    st.styled = undefined;
+    st.hadStyle = undefined;
+  };
+  if (a.mode === 'unhide') {
+    unhide();
+    return done;
+  }
   if (a.mode === 'remove') {
+    unhide();
     const layer = st.layer;
     if (layer) {
       try {
@@ -100,9 +166,101 @@ function maskLayer(a: LayerArgs): LayerResult {
       }
       layer.remove();
     }
+    for (const svg of st.svgs ?? []) {
+      try {
+        svg.unpauseAnimations();
+      } catch {
+        // Gone.
+      }
+    }
     delete g[key];
-    return { ok: true, rects: [], dpr: 1 };
+    return done;
   }
+  if (a.mode === 'hide') {
+    const els = st.els;
+    if (!els) return { ok: false, reason: 'the masked elements were not found' };
+    st.saved = [];
+    st.styled = new Set();
+    st.hadStyle = new Set();
+    const saved = st.saved;
+    const styled = st.styled;
+    const hadStyle = st.hadStyle;
+    const textTypes = new Set(['', 'text', 'email', 'password', 'search', 'tel', 'url', 'number']);
+    const textHide: Record<string, string> = {
+      color: 'transparent',
+      '-webkit-text-fill-color': 'transparent',
+      'caret-color': 'transparent',
+      'text-shadow': 'none',
+      '-webkit-text-stroke-color': 'transparent',
+      'text-decoration-color': 'transparent',
+      'text-emphasis-color': 'transparent',
+      'transition-property': 'none',
+    };
+    const wholeHide: Record<string, string> = { opacity: '0', 'transition-property': 'none' };
+    const apply = (el: Element & ElementCSSInlineStyle, styles: Record<string, string>) => {
+      if (!styled.has(el)) {
+        styled.add(el);
+        if (el.hasAttribute('style')) hadStyle.add(el);
+      }
+      for (const [prop, value] of Object.entries(styles)) {
+        saved.push([el, prop, el.style.getPropertyValue(prop), el.style.getPropertyPriority(prop)]);
+        el.style.setProperty(prop, value, 'important');
+      }
+    };
+    const clear = (c: string) => c === 'rgba(0, 0, 0, 0)' || c === 'transparent';
+    const textFields: (Element & ElementCSSInlineStyle)[] = [];
+    const whole: (Element & ElementCSSInlineStyle)[] = [];
+    for (const el of els) {
+      const styledEl = el as Element & Partial<ElementCSSInlineStyle>;
+      if (!styledEl.style) return { ok: false, reason: 'a masked element has no style to hide it' };
+      const target = styledEl as Element & ElementCSSInlineStyle;
+      const marked = el.getAttribute(a.attr) === a.nonce;
+      const textField =
+        !marked &&
+        (el instanceof HTMLTextAreaElement ||
+          (el instanceof HTMLInputElement && textTypes.has(el.type)));
+      // Text shown through a background clipped to the text isn't hidden by its colour.
+      const clipped = textField && getComputedStyle(el).backgroundClip.includes('text');
+      if (textField && !clipped) {
+        apply(target, textHide);
+        textFields.push(target);
+      } else {
+        apply(target, wholeHide);
+        whole.push(target);
+      }
+    }
+    const forcedColors = matchMedia('(forced-colors: active)').matches;
+    for (const el of textFields) {
+      const cs = getComputedStyle(el);
+      // Forced colors paint the text in a system colour whatever its fill: draw it as discs there.
+      if (forcedColors && cs.forcedColorAdjust !== 'none') {
+        apply(el, { '-webkit-text-security': 'disc' });
+        if (getComputedStyle(el).getPropertyValue('-webkit-text-security') !== 'disc') {
+          apply(el, wholeHide);
+          whole.push(el);
+        }
+        continue;
+      }
+      const sel = getComputedStyle(el, '::selection');
+      const hidden =
+        clear(cs.webkitTextFillColor) &&
+        cs.textShadow === 'none' &&
+        (cs.webkitTextStrokeWidth === '0px' || clear(cs.webkitTextStrokeColor)) &&
+        clear(sel.webkitTextFillColor) &&
+        sel.textShadow === 'none';
+      if (!hidden) {
+        apply(el, wholeHide);
+        whole.push(el);
+      }
+    }
+    for (const el of whole) {
+      if (getComputedStyle(el).opacity !== '0') {
+        return { ok: false, reason: "a masked element can't be hidden to compare the captures" };
+      }
+    }
+    return done;
+  }
+  const svgs: SVGSVGElement[] = [];
   const collect = (): Element[] | null => {
     const found: Element[] = [];
     const stack: Element[] = [document.documentElement];
@@ -112,6 +270,7 @@ function maskLayer(a: LayerArgs): LayerResult {
       if (++seen > a.maxNodes) return null;
       if (el === st.layer) continue;
       if (el.getAttribute(a.attr) === a.nonce || el.matches(a.fieldSelector)) found.push(el);
+      if (el instanceof SVGSVGElement && !el.ownerSVGElement) svgs.push(el);
       if (el.shadowRoot) stack.push(...Array.from(el.shadowRoot.children));
       stack.push(...Array.from(el.children));
     }
@@ -135,6 +294,13 @@ function maskLayer(a: LayerArgs): LayerResult {
     return { ok: true, rects: prev.map(rectOf), dpr: window.devicePixelRatio };
   }
   st.els = els;
+  // SMIL animations run on their own clock, which the paused animation timeline doesn't stop.
+  st.svgs = [];
+  for (const svg of svgs) {
+    if (svg.animationsPaused()) continue;
+    svg.pauseAnimations();
+    st.svgs.push(svg);
+  }
   const rects = els.map(rectOf);
   const important = (el: HTMLElement, styles: Record<string, string>) => {
     for (const [k, v] of Object.entries(styles)) el.style.setProperty(k, v, 'important');
@@ -154,6 +320,7 @@ function maskLayer(a: LayerArgs): LayerResult {
     scale: 'none',
     filter: 'none',
     'backdrop-filter': 'none',
+    '-webkit-box-reflect': 'none',
     'clip-path': 'none',
     mask: 'none',
     '-webkit-mask': 'none',
@@ -192,6 +359,29 @@ function maskLayer(a: LayerArgs): LayerResult {
     layer.showPopover();
   } catch {
     return { ok: false, reason: 'the mask layer could not be shown' };
+  }
+  // A popover's `::backdrop` lies in the top layer under our boxes; with a backdrop filter it
+  // draws the page again there, filtered (offset, for one). Its pseudo-elements and the layer's
+  // `::before` and `::after` can't be styled inline, so they must draw nothing.
+  const clear = (c: string) => c === 'rgba(0, 0, 0, 0)' || c === 'transparent';
+  const bd = getComputedStyle(layer, '::backdrop');
+  if (
+    bd.backdropFilter !== 'none' ||
+    bd.filter !== 'none' ||
+    bd.backgroundImage !== 'none' ||
+    !clear(bd.backgroundColor) ||
+    bd.maskImage !== 'none' ||
+    bd.webkitMaskImage !== 'none' ||
+    bd.opacity !== '1' ||
+    bd.clipPath !== 'none'
+  ) {
+    return { ok: false, reason: "page CSS styles the mask layer's backdrop" };
+  }
+  for (const pseudo of ['::before', '::after']) {
+    const content = getComputedStyle(layer, pseudo).content;
+    if (content !== 'none' && content !== 'normal') {
+      return { ok: false, reason: `page CSS gives the mask layer a ${pseudo} pseudo-element` };
+    }
   }
   const probe = document.createElement('div');
   important(probe, {
@@ -252,9 +442,14 @@ async function quietly<T>(p: Promise<T>, ms = 2_000): Promise<T | undefined> {
   }
 }
 
+/**
+ * The capture running on each page, if any. Captures on one page wait for each other, so they
+ * never overlap and one capture's clean-up can't unfreeze the page under the next.
+ */
+const pageLocks = new WeakMap<Page, Promise<void>>();
+
 /** The default `FrozenCapturer`, over CDP. */
 export const captureFrozen: FrozenCapturer = async (page, req) => {
-  const cdp: CDPSession = await page.context().newCDPSession(page);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const expired = new Promise<never>((_, reject) => {
     timer = setTimeout(
@@ -264,8 +459,39 @@ export const captureFrozen: FrozenCapturer = async (page, req) => {
   });
   expired.catch(() => undefined);
   const step = <T>(p: Promise<T>): Promise<T> => Promise.race([p, expired]);
+  const previous = pageLocks.get(page) ?? Promise.resolve();
+  let release: () => void = () => undefined;
+  const mine = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const lock = previous.then(() => mine);
+  pageLocks.set(page, lock);
+  try {
+    await step(previous);
+    return await frozenShot(page, req, step);
+  } finally {
+    if (timer) clearTimeout(timer);
+    release();
+    if (pageLocks.get(page) === lock) pageLocks.delete(page);
+  }
+};
+
+async function frozenShot(
+  page: Page,
+  req: FrozenCaptureRequest,
+  step: <T>(p: Promise<T>) => Promise<T>,
+): Promise<FrozenCapture> {
+  const opening = page.context().newCDPSession(page);
+  let cdp: CDPSession;
+  try {
+    cdp = await step(opening);
+  } catch (err) {
+    // Timed out: close the session once it opens.
+    void opening.then((late) => late.detach()).catch(() => undefined);
+    throw err;
+  }
   let contextId: number | undefined;
-  let frozen = false;
+  let restoreRate: number | undefined;
   const layer = async (mode: LayerArgs['mode']) => {
     const args: LayerArgs = {
       mode,
@@ -298,11 +524,18 @@ export const captureFrozen: FrozenCapturer = async (page, req) => {
     );
     contextId = world.executionContextId;
     await step(cdp.send('Animation.enable'));
-    // Set first, so the finally puts the rate back even if this call fails half way.
-    frozen = true;
-    await step(cdp.send('Animation.setPlaybackRate', { playbackRate: 0 }));
+    const { playbackRate } = await step(cdp.send('Animation.getPlaybackRate'));
+    if (playbackRate !== 0) {
+      // Set first, so the finally puts the rate back even if this call fails half way.
+      restoreRate = playbackRate;
+      await step(cdp.send('Animation.setPlaybackRate', { playbackRate: 0 }));
+    }
     const drawn = await step(layer('draw'));
-    const before = await step(layer('read'));
+    const reads: MaskRead[] = [];
+    const read = async () => {
+      reads.push((await step(layer('read'))).rects);
+    };
+    await read();
     const metrics = await step(cdp.send('Page.getLayoutMetrics'));
     const vv = metrics.cssVisualViewport;
     const viewport = page.viewportSize() ?? {
@@ -313,35 +546,42 @@ export const captureFrozen: FrozenCapturer = async (page, req) => {
     if (!area) throw new Error('the captured area is empty');
     const dpr = drawn.dpr > 0 && Number.isFinite(drawn.dpr) ? drawn.dpr : 1;
     const zoom = vv.scale > 0 ? vv.scale : 1;
-    const shot = await step(
-      cdp.send('Page.captureScreenshot', {
-        format: 'png',
-        clip: {
-          x: vv.pageX + area.x,
-          y: vv.pageY + area.y,
-          width: area.width,
-          height: area.height,
-          scale: req.scale === 'css' ? zoom / dpr : zoom,
-        },
-        captureBeyondViewport: false,
-        fromSurface: true,
-      }),
-    );
-    const after = await step(layer('read'));
-    return {
-      png: Buffer.from(shot.data, 'base64'),
-      area,
-      drawn: drawn.rects,
-      before: before.rects,
-      after: after.rects,
+    const capture = async (): Promise<Buffer> => {
+      const shot = await step(
+        cdp.send('Page.captureScreenshot', {
+          format: 'png',
+          clip: {
+            x: vv.pageX + area.x,
+            y: vv.pageY + area.y,
+            width: area.width,
+            height: area.height,
+            scale: req.scale === 'css' ? zoom / dpr : zoom,
+          },
+          captureBeyondViewport: false,
+          fromSurface: true,
+        }),
+      );
+      return Buffer.from(shot.data, 'base64');
     };
+    const png = await capture();
+    await read();
+    await step(layer('hide'));
+    const hidden = await capture();
+    await read();
+    await step(layer('unhide'));
+    let plain: Buffer | undefined;
+    const first = checkMaskedDifference(png, hidden, undefined, area, readBoxes(...reads));
+    if (!first.ok && first.retry) {
+      plain = await capture();
+      await read();
+    }
+    return { png, hidden, ...(plain ? { plain } : {}), area, drawn: drawn.rects, reads };
   } finally {
-    if (timer) clearTimeout(timer);
     if (contextId !== undefined) await quietly(layer('remove'));
-    if (frozen) {
-      await quietly(cdp.send('Animation.setPlaybackRate', { playbackRate: 1 }));
+    if (restoreRate !== undefined) {
+      await quietly(cdp.send('Animation.setPlaybackRate', { playbackRate: restoreRate }));
       await quietly(cdp.send('Animation.disable'));
     }
     await quietly(cdp.detach());
   }
-};
+}

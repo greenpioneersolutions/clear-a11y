@@ -61,6 +61,18 @@ function solidPng(rgb: [number, number, number], width = 10, height = width): Bu
 const BLACK_PNG = solidPng([0, 0, 0]);
 const WHITE_PNG = solidPng([255, 255, 255]);
 
+/** A black `size` × `size` PNG with the pixels in `dots` set to `rgb`. */
+function dottedPng(
+  dots: [number, number][],
+  rgb: [number, number, number] = [255, 0, 0],
+  size = 10,
+): Buffer {
+  const data = new Uint8Array(size * size * 4);
+  for (let i = 0; i < data.length; i += 4) data.set([0, 0, 0, 255], i);
+  for (const [x, y] of dots) data.set([...rgb, 255], (y * size + x) * 4);
+  return encodePng({ width: size, height: size, data });
+}
+
 describe('isMaskedInputType', () => {
   it('masks every input type that can hold typed text, and unknown types', () => {
     for (const type of [
@@ -274,20 +286,24 @@ function fakePage(
 type Read = FrozenCapture['drawn'];
 /**
  * A frozen capturer for the fake pages: the 10 × 10 viewport's capture is `png` (all black: every
- * masked box painted), and the three reads of the masked boxes are `drawn`, `before` and `after`.
+ * masked box painted), the capture with the masked content hidden is `hidden` (the same image by
+ * default) and the one with nothing hidden `plain`; the reads of the masked boxes are `drawn`,
+ * `before` and `after`.
  */
 function fakeCapture(
   png: Buffer = BLACK_PNG,
   drawn: Read = [],
   before: Read = drawn,
   after: Read = before,
+  more: { hidden?: Buffer; plain?: Buffer } = {},
 ) {
   return vi.fn<FrozenCapturer>(async (_page, req) => ({
     png,
+    hidden: more.hidden ?? png,
+    ...(more.plain ? { plain: more.plain } : {}),
     area: req.clip ?? { x: 0, y: 0, width: 10, height: 10 },
     drawn,
-    before,
-    after,
+    reads: [before, after],
   }));
 }
 
@@ -504,6 +520,64 @@ describe('takeScreenshot', () => {
     const gone: Read = [[2, 2, 2, 8]];
     const masking = masker({ frozenCapture: fakeCapture(BLACK_PNG, [FIELD], gone, gone) });
     await expect(shoot(fake, masking)).rejects.toThrow(/missing/);
+  });
+
+  it('drops the screenshot when a copy of the masked content shows outside the boxes', async () => {
+    // A filter, reflection or shadow drew the value at (0, 0): it goes when the value is hidden,
+    // and is there again with nothing hidden.
+    const fake = fakePage(tree([[['Hello']]]));
+    const shown = dottedPng([[0, 0]]);
+    const masking = masker({
+      frozenCapture: fakeCapture(shown, [FIELD], [FIELD], [FIELD], {
+        hidden: BLACK_PNG,
+        plain: shown,
+      }),
+    });
+    await expect(shoot(fake, masking)).rejects.toThrow(
+      /masked content shows outside the masked areas, at image pixel \(0, 0\)/,
+    );
+    expect(masking.stats).toMatchObject({ masked: 0, failed: 1 });
+  });
+
+  it('drops the screenshot when the captures differ outside the boxes and no plain capture came', async () => {
+    const fake = fakePage(tree([[['Hello']]]));
+    const masking = masker({
+      frozenCapture: fakeCapture(dottedPng([[0, 0]]), [FIELD], [FIELD], [FIELD], {
+        hidden: BLACK_PNG,
+      }),
+    });
+    await expect(shoot(fake, masking)).rejects.toThrow(/changed outside the masked areas/);
+  });
+
+  it('ignores a pixel that changes by itself, up to 1% of the pixels outside the boxes', async () => {
+    // 100 × 100 image pixels for the 10 × 10 viewport: one pixel of a video changes in every
+    // capture, hidden content or not.
+    const fake = fakePage(tree([[['Hello']]]));
+    const field: Read = [[2, 2, 8, 8]];
+    const paintedField = (dots: [number, number][], rgb: [number, number, number]) =>
+      dottedPng(dots, rgb, 100);
+    const masking = masker({
+      frozenCapture: fakeCapture(paintedField([[0, 0]], [255, 0, 0]), field, field, field, {
+        hidden: paintedField([[0, 0]], [0, 255, 0]),
+        plain: paintedField([[0, 0]], [0, 0, 255]),
+      }),
+    });
+    const png = await shoot(fake, masking);
+    expect(masking.isMasked(png)).toBe(true);
+    // Many changing pixels (here 200 of about 6,200 outside) refuse the shot.
+    const many = Array.from(
+      { length: 200 },
+      (_, i) => [i % 100, Math.floor(i / 100)] as [number, number],
+    );
+    const noisy = masker({
+      frozenCapture: fakeCapture(paintedField(many, [255, 0, 0]), field, field, field, {
+        hidden: paintedField(many, [0, 255, 0]),
+        plain: paintedField(many, [0, 0, 255]),
+      }),
+    });
+    await expect(shoot(fakePage(tree([[['Hello']]])), noisy)).rejects.toThrow(
+      /changed by themselves between captures/,
+    );
   });
 
   it('keeps the screenshot when every masked box is painted', async () => {

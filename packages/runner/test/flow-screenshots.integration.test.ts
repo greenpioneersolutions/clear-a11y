@@ -375,10 +375,11 @@ describe('flow-step screenshot masking (integration)', () => {
   }
 
   it('stores no value under the move-and-return CSS from the security review', async () => {
-    // Moves the field after Playwright's overlay was placed and back after it. The frozen capture
-    // draws no Playwright overlay, and the page's animations are paused.
+    // The review's CSS, aimed at our own mask layer: it moves the field once the layer is shown
+    // and back once it is gone. The page's animations are paused, so the transition never runs.
     const css =
-      'html:has(> x-pw-glass) input, html:has(> x-pw-glass) [data-clear-a11y-mask] ' +
+      'html:has(> [data-clear-a11y-mask-layer]) input, ' +
+      'html:has(> [data-clear-a11y-mask-layer]) [data-clear-a11y-mask] ' +
       '{ translate: 0 300px; transition: translate 0s 30ms; }';
     const got = await shotThroughSink(css);
     expect(got.red).toBe(0);
@@ -437,8 +438,9 @@ describe('flow-step screenshot masking (integration)', () => {
       ':popover-open > * { background: #fff !important; border-radius: 50% !important; }',
     ],
     [
-      "Playwright's overlay hidden",
-      'x-pw-glass { display: none !important; } :not(:defined) { visibility: hidden !important; }',
+      'the mask layer hidden by its attribute',
+      '[data-clear-a11y-mask-layer] { display: none !important; visibility: hidden !important; } ' +
+        '[data-clear-a11y-mask-layer] > * { opacity: 0 !important; }',
     ],
   ])(
     'stores no value with %s',
@@ -450,6 +452,94 @@ describe('flow-step screenshot masking (integration)', () => {
     },
     60_000,
   );
+
+  // Paint effects that draw a copy of the value outside the masked boxes (the second security
+  // review). Each copy is red, 80 to 120 px below the field; the body is tall enough to hold it.
+  const OFFSET_FILTERS =
+    '<svg width="0" height="0" style="position: absolute" aria-hidden="true">' +
+    '<filter id="copy" x="-0.2" y="-0.2" width="1.4" height="6">' +
+    '<feOffset in="SourceGraphic" dy="120" result="moved"/>' +
+    '<feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="moved"/></feMerge></filter>' +
+    '<filter id="offset" x="-0.2" y="-0.2" width="1.4" height="3"><feOffset dy="100"/></filter>' +
+    '</svg>';
+  it.each([
+    [
+      'an SVG filter (feOffset) on an ancestor',
+      '',
+      `<div style="filter: url(#copy)">${FIELD}</div>`,
+    ],
+    [
+      'a drop-shadow filter on an ancestor, over a field with no background',
+      'input { background: transparent; }',
+      `<div style="filter: drop-shadow(0 100px 0 #ff0000)">${FIELD}</div>`,
+    ],
+    ['-webkit-box-reflect on the field', 'input { -webkit-box-reflect: below 100px; }', FIELD],
+    ['a text-shadow on the text showing a value', '#who { text-shadow: 0 80px 0 #ff0000; }', FIELD],
+    [
+      'a backdrop-filter on an element over the field',
+      '',
+      FIELD +
+        '<div style="position: absolute; left: 0; top: 0; width: 500px; height: 300px; ' +
+        'backdrop-filter: url(#offset)"></div>',
+    ],
+    [
+      "a backdrop filter on the mask layer's ::backdrop",
+      '[data-clear-a11y-mask-layer]::backdrop { backdrop-filter: url(#offset); }',
+      FIELD,
+    ],
+    ['a plain ::backdrop rule', '::backdrop { background: rgb(255 255 255 / 1%); }', FIELD],
+  ])(
+    'refuses the shot, or stores no value, with %s',
+    async (_name, css, body) => {
+      const got = await shotThroughSink(
+        `body { min-height: 420px; } ${css}`,
+        OFFSET_FILTERS + body,
+      );
+      expect(got.red).toBe(0);
+      if (got.path) expect(got.stored).toHaveLength(1);
+      else expect(got.stats).toMatchObject({ masked: 0, failed: 1 });
+      expect(got.left).toBe(0);
+    },
+    60_000,
+  );
+
+  it('stores no value when a SMIL animation moves a field in an SVG foreignObject', async () => {
+    // SMIL runs on its own clock, which the paused animation timeline doesn't stop; the capture
+    // pauses the SVG's animations too.
+    const got = await shotThroughSink(
+      'body { min-height: 420px; }',
+      '<svg width="400" height="250" aria-label="Form"><g>' +
+        '<animateTransform attributeName="transform" type="translate" values="0 0; 0 120" ' +
+        'dur="0.05s" repeatCount="indefinite" calcMode="discrete"/>' +
+        '<foreignObject width="300" height="40">' +
+        '<input id="e" aria-label="Email" style="color: #ff0000"></foreignObject></g></svg>',
+    );
+    expect(got.red).toBe(0);
+    if (got.path) expect(got.stored).toHaveLength(1);
+    else expect(got.stats.failed).toBe(1);
+    expect(got.left).toBe(0);
+    // The SVG's animations run again afterwards.
+    expect(await got.page.evaluate(() => document.querySelector('svg')?.animationsPaused())).toBe(
+      false,
+    );
+  }, 60_000);
+
+  it('stores a focused field with its focus ring, and puts the page back as it was', async () => {
+    // Hiding the value for the second capture keeps the field's box and ring, so nothing changes
+    // outside the masked boxes and the shot is kept.
+    const got = await shotThroughSink(
+      'input:focus { outline: 3px solid #1a5fb4; outline-offset: 3px; }',
+      FIELD + '<script>document.getElementById("e").focus();</script>',
+    );
+    expect(got.red).toBe(0);
+    expect(got.stored).toHaveLength(1);
+    expect(got.stats).toMatchObject({ masked: 1, failed: 0 });
+    const after = await got.page.evaluate(() => ({
+      styled: document.querySelectorAll('[style=""]').length,
+      color: getComputedStyle(document.getElementById('e') as Element).color,
+    }));
+    expect(after).toEqual({ styled: 0, color: 'rgb(255, 0, 0)' });
+  }, 60_000);
 
   it('stores no value when the page replaces getBoundingClientRect', async () => {
     // The boxes are read in an isolated world, where the page's own scripts can't reach.
