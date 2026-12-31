@@ -4,7 +4,9 @@
     "example": "Passed Example 7",
     "unlisted": [
       {
-        "wcag": ["4.1.2"],
+        "wcag": [
+          "4.1.2"
+        ],
         "selector": "body > div",
         "checked": "By hand (#189, follow-up to #277): <div role=\"checkbox\"> has no aria-checked. WAI-ARIA 1.2 lists aria-checked as a required state of checkbox with no implicit value, so the box's checked state is not programmatically set (4.1.2). It is ACT rule 4e8ab6's Failed Example 3. Rule e086e5 tests only the accessible name, which this example has."
       }
@@ -15,7 +17,9 @@
     "example": "Passed Example 6",
     "unlisted": [
       {
-        "wcag": ["4.1.2"],
+        "wcag": [
+          "4.1.2"
+        ],
         "selector": "body > div:nth-of-type(2)",
         "checked": "By hand (#189, follow-up to #277): <div role=\"combobox\" aria-disabled=\"true\"> has no aria-expanded. WAI-ARIA 1.2 lists aria-expanded as a required state of combobox and removed its implicit false value, so whether the list is open is not programmatically set (4.1.2); being disabled does not lift the requirement. It is ACT rule 4e8ab6's Failed Example 5. Rule e086e5 tests only the accessible name, which this example has."
       }
@@ -26,9 +30,76 @@
     "example": "Passed Example 10",
     "unlisted": [
       {
-        "wcag": ["4.1.2"],
+        "wcag": [
+          "4.1.2"
+        ],
         "selector": "#container",
         "checked": "By hand (#189, follow-up to #277): the outer iframe#container (srcdoc holding the nested frame) has no title, aria-label or aria-labelledby, no negative tabindex and is not marked decorative, so it fails ACT rule cae760 (Iframe element has non-empty accessible name, 4.1.2). Rule 4b1c6c compares only the two frames named \"List of Contributors\", which do have the same purpose."
+      }
+    ]
+  },
+  "testcases/7677a9/97bfdaeddce617521aa5ea3e1f26449f21048685.html": {
+    "rule": "7677a9",
+    "example": "Passed Example 2",
+    "unlisted": [
+      {
+        "wcag": [
+          "2.5.4"
+        ],
+        "selector": "html",
+        "checked": "By hand: passes ACT 7677a9 (UI alternative: the Decrease Value and Increase Value buttons) but offers no way to disable motion response, which 2.5.4 also requires. The deviceorientation listener calls handleOrientation, which changes the slider on every event with no setting to check, nothing on the page removes the listener, and the page has no motion setting or switch. at/motion-actuation's question names that missing half. Checked against the page source and test-assets/7677a9/slider.js; recorded with the maintainer's approval, 2026-12-31 (decision of 21 December 2026, PR #371)."
+      }
+    ]
+  },
+  "testcases/7677a9/491d1a634215dd07b1ac48d8e6edcf2aafff1d74.html": {
+    "rule": "7677a9",
+    "example": "Passed Example 3",
+    "unlisted": [
+      {
+        "wcag": [
+          "2.5.4"
+        ],
+        "selector": "html",
+        "checked": "By hand: passes ACT 7677a9 (UI alternative: the Decrease Value and Increase Value buttons) but offers no way to disable motion response, which 2.5.4 also requires. The devicemotion listener calls handleMotion, which changes the slider on every event with no setting to check, nothing on the page removes the listener, and the page has no motion setting or switch. at/motion-actuation's question names that missing half. Checked against the page source and test-assets/7677a9/slider.js; recorded with the maintainer's approval, 2026-12-31 (decision of 21 December 2026, PR #371)."
+      }
+    ]
+  },
+  "testcases/7677a9/2cad7ce1a800c77cfe9cf5798f4fe842d01c8ac5.html": {
+    "rule": "7677a9",
+    "example": "Passed Example 4",
+    "unlisted": [
+      {
+        "wcag": [
+          "2.5.4"
+        ],
+        "selector": "html",
+        "checked": "By hand: passes ACT 7677a9 (UI alternative: the Decrease Value and Increase Value buttons in the Control panel overlay; its Dismiss button only hides the overlay) but offers no way to disable motion response, which 2.5.4 also requires. The devicemotion listener calls handleMotion, which changes the slider on every event with no setting to check, nothing on the page removes the listener, and the page has no motion setting or switch. at/motion-actuation's question names that missing half. Checked against the page source and test-assets/7677a9/slider.js; recorded with the maintainer's approval, 2026-12-31 (decision of 21 December 2026, PR #371)."
+      }
+    ]
+  },
+  "testcases/c249d5/5f2b3006260d42e4b1ecab252e13a3cf6dcaa151.html": {
+    "rule": "c249d5",
+    "example": "Passed Example 2",
+    "unlisted": [
+      {
+        "wcag": [
+          "2.5.4"
+        ],
+        "selector": "html",
+        "checked": "By hand: passes ACT c249d5 (the \"Disable Motion Actuation\" checkbox stops handleOrientationCanBeDisabled from changing the slider) but offers no user interface alternative to the deviceorientation motion, which 2.5.4 also requires. The range input is disabled and the page has no buttons or other control that changes the slider value. at/motion-actuation's question names that missing half. Checked against the page source and test-assets/7677a9/slider.js; recorded with the maintainer's approval, 2026-12-31 (decision of 21 December 2026, PR #371)."
+      }
+    ]
+  },
+  "testcases/c249d5/69ccd16f145617a2c1a8c1988e65730dab3309d0.html": {
+    "rule": "c249d5",
+    "example": "Passed Example 3",
+    "unlisted": [
+      {
+        "wcag": [
+          "2.5.4"
+        ],
+        "selector": "html",
+        "checked": "By hand: passes ACT c249d5 (the \"Disable Motion Actuation\" checkbox stops handleMotionCanBeDisabled from changing the slider) but offers no user interface alternative to the devicemotion motion, which 2.5.4 also requires. The range input is disabled and the page has no buttons or other control that changes the slider value. at/motion-actuation's question names that missing half. Checked against the page source and test-assets/7677a9/slider.js; recorded with the maintainer's approval, 2026-12-31 (decision of 21 December 2026, PR #371)."
       }
     ]
   }
