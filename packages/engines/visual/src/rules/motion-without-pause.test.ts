@@ -1,3 +1,4 @@
+import { NEVER_PRESS_PHRASES } from '@clear-a11y/core';
 import {
   durationMs,
   frequencyTrialValues,
@@ -229,6 +230,17 @@ describe('visual/motion-without-pause', () => {
       }
       expect(isDestructiveControlName('Settings')).toBe(false);
       expect(isDestructiveControlName('x'.repeat(201))).toBe(true);
+    });
+
+    it('refuses every phrase of the never-press list every engine shares (#119)', () => {
+      for (const phrase of NEVER_PRESS_PHRASES) {
+        expect(isDestructiveControlName(phrase), phrase).toBe(true);
+      }
+      // Words the shared list brought that this check's own list lacked before.
+      for (const name of ['Wipe', 'Destroy', 'Close my account', 'Transfer', 'Donate']) {
+        expect(isDestructiveControlName(name), name).toBe(true);
+        expect(isControlPanelOpenerName(`${name} settings`), name).toBe(false);
+      }
     });
 
     it('recognises pause and motion toggles that an opener revealed', () => {

@@ -1,4 +1,4 @@
-import { stableHash } from '@clear-a11y/core';
+import { isUnsafeToActivate, stableHash } from '@clear-a11y/core';
 import {
   nativeSelector,
   parseAndroidSource,
@@ -15,6 +15,8 @@ import type { AppScreen } from './screens.js';
 /**
  * Controls exploring never taps: anything whose label, text or id suggests it deletes, signs
  * out, spends money, sends something or calls someone. Exploring must not change the user's data.
+ * Matched anywhere in the text (so an id like `deleteButton` counts), on top of the never-press
+ * list every engine shares (`isUnsafeToActivate` in `@clear-a11y/core`, #119).
  */
 export const DESTRUCTIVE_LABEL =
   /delete|remove|sign ?out|log ?out|pay|purchase|buy|order|submit|send|call|uninstall|reset/i;
@@ -48,9 +50,14 @@ export type CaptureFn = (session: DeviceSession, screen: AppScreen) => Promise<S
 
 const errorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
-/** True when a control looks destructive (see `DESTRUCTIVE_LABEL`). Node values are data only. */
+/**
+ * True when a control looks destructive (`DESTRUCTIVE_LABEL` or `isUnsafeToActivate`). Node values
+ * are data only.
+ */
 export function isDestructive(node: NativeNode): boolean {
-  return [node.label, visibleText(node), node.id ?? ''].some((v) => DESTRUCTIVE_LABEL.test(v));
+  return [node.label, visibleText(node), node.id ?? ''].some(
+    (v) => DESTRUCTIVE_LABEL.test(v) || isUnsafeToActivate(v),
+  );
 }
 
 /**

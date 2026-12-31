@@ -1,4 +1,5 @@
-import { isSafeToProbe, UNSAFE_CONTROL_NAME } from './safe-controls.js';
+import { NEVER_PRESS_PHRASES } from '@clear-a11y/core';
+import { AT_EXTRA_UNSAFE_PHRASES, isSafeToProbe, UNSAFE_CONTROL_NAME } from './safe-controls.js';
 
 describe('isSafeToProbe', () => {
   it('allows searching, filtering and counting controls', () => {
@@ -47,6 +48,16 @@ describe('isSafeToProbe', () => {
     expect(isSafeToProbe(`${'close my '.repeat(50_000)}accoun`)).toBe(true);
     expect(isSafeToProbe(`${'w'.repeat(100_000)}ipe`)).toBe(true);
     expect(isSafeToProbe(`${'close my '.repeat(50_000)}account`)).toBe(false);
+  });
+
+  it('refuses every phrase of the never-press list every engine shares, and its own words (#119)', () => {
+    for (const phrase of [...NEVER_PRESS_PHRASES, ...AT_EXTRA_UNSAFE_PHRASES]) {
+      expect(isSafeToProbe(phrase), phrase).toBe(false);
+      expect(new RegExp(UNSAFE_CONTROL_NAME.source, 'i').test(phrase), phrase).toBe(true);
+    }
+    // Words the shared list brought that this engine's own list lacked before.
+    for (const name of ['Check out', 'Donate', 'Make payment', 'Clear my history', 'Log-out'])
+      expect(isSafeToProbe(name), name).toBe(false);
   });
 
   it('can be sent into the page as a source string', () => {

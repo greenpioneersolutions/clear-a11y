@@ -1,14 +1,17 @@
+import { isUnsafeToActivate, NEVER_PRESS_PATTERN } from '@clear-a11y/core';
 import type { Page } from '@clear-a11y/browser';
 
 /**
  * Accessible names of controls the explorer never activates. Exploring must not change data on
- * the site being scanned, end the session or spend money.
+ * the site being scanned, end the session or spend money. It is the never-press list every engine
+ * shares (`NEVER_PRESS_PHRASES` in `@clear-a11y/core`, #119), as a pattern that can be sent into
+ * the page as `.source` (`new RegExp(source, 'i')`).
  */
-export const DESTRUCTIVE_NAME =
-  /\b(delete|remove|erase|wipe|destroy|deactivate|close\s+(my\s+)?account|clear\s+(my\s+|all\s+)?(history|data|messages|account)|log(?:\s+|\s*-\s*)?out|sign(?:\s+|\s*-\s*)?out|buy|pay|purchase|checkout|check\s+out|place\s+order|order\s+now|subscribe\s+now|unsubscribe|cancel\s+(my\s+)?(account|subscription|order|membership)|reset|transfer|send\s+money|donate)\b/i;
+export const DESTRUCTIVE_NAME: RegExp = NEVER_PRESS_PATTERN;
 
+/** True when a control's name holds a never-press phrase (`isUnsafeToActivate`). Pure. */
 export function isDestructiveName(name: string): boolean {
-  return DESTRUCTIVE_NAME.test(name.replace(/\s+/g, ' '));
+  return isUnsafeToActivate(name);
 }
 
 // The commit-like word list lives in core (ADR 0035): the runner checks a flow's own steps with it,

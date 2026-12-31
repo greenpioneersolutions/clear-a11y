@@ -1,3 +1,5 @@
+import { isUnsafeToActivate } from '@clear-a11y/core';
+
 /**
  * Overlays recognized by what they do, not by their markup (#132). A lightbox built from a plain
  * `<div>` has no `role="dialog"`, so neither the state explorer nor `findOverlay` sees it. The
@@ -96,13 +98,6 @@ export interface TriggerFacts {
 }
 
 /**
- * Names of controls the probe never presses: the list engine-states uses for its explorer
- * (`DESTRUCTIVE_NAME`), repeated here because engines don't import each other.
- */
-const DESTRUCTIVE_NAME =
-  /\b(delete|remove|erase|destroy|deactivate|close\s+account|log\s*-?\s*out|sign\s*-?\s*out|buy|pay|purchase|checkout|check\s+out|place\s+order|order\s+now|subscribe\s+now|unsubscribe|cancel\s+(my\s+)?(account|subscription|order|membership)|reset|transfer|send\s+money|donate)\b/i;
-
-/**
  * Names of controls that record a choice the site keeps (consent banners, theme, language and
  * currency switches, dismissals). Pressing them changes cookies or storage that later pages and
  * states would see, and they don't open overlays.
@@ -111,12 +106,12 @@ const SETTING_NAME =
   /\b(accept|reject|agree|consent|allow\s+all|deny|decline|dismiss|got\s+it|dark|light\s+mode|theme|language|currency|region|country)\b/i;
 
 /**
- * True when a control's name says pressing it could change data or a setting the site keeps
- * (`DESTRUCTIVE_NAME`, `SETTING_NAME`). Pure.
+ * True when a control's name says pressing it could change data or a setting the site keeps: the
+ * never-press list every engine shares (`isUnsafeToActivate` in `@clear-a11y/core`, #119), plus
+ * this engine's own setting words (`SETTING_NAME`). Pure.
  */
 export function unsafeToPress(name: string): boolean {
-  const n = name.replace(/\s+/g, ' ');
-  return DESTRUCTIVE_NAME.test(n) || SETTING_NAME.test(n);
+  return isUnsafeToActivate(name) || SETTING_NAME.test(name.replace(/\s+/g, ' '));
 }
 
 /** Roles of controls that toggle or select, where pressing Enter changes a setting. */
@@ -144,8 +139,7 @@ export function isProbeTrigger(t: TriggerFacts): boolean {
   if (t.disabled || t.expanded || t.pressed || t.checked || t.popovertarget) return false;
   if (t.haspopup !== '' && t.haspopup !== 'false' && t.haspopup !== 'dialog') return false;
   if (NOT_TRIGGER_ROLES.has(t.role)) return false;
-  const name = t.name.replace(/\s+/g, ' ');
-  if (DESTRUCTIVE_NAME.test(name) || SETTING_NAME.test(name)) return false;
+  if (unsafeToPress(t.name)) return false;
   if (t.tag === 'a') {
     if (t.href === null) return t.role === 'button';
     const href = t.href.trim();

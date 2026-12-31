@@ -179,6 +179,21 @@ describe('exploreCandidates', () => {
     );
     expect(exploreCandidates(root).map((n) => n.label)).toEqual(['Open menu', 'Settings']);
   });
+
+  it('never taps a control named in the never-press list every engine shares (#119)', () => {
+    const root = screenOf(
+      node({ label: 'Open menu', id: 'open_menu' }),
+      node({ label: 'Wipe my data' }),
+      node({ label: 'Close my account' }),
+      node({ label: 'Clear history' }),
+      node({ label: 'Donate' }),
+      node({ label: 'Check out' }),
+      node({ label: 'Unsubscribe' }),
+      node({ label: '', id: 'close_account_button' }),
+      node({ label: 'Close', id: 'close' }),
+    );
+    expect(exploreCandidates(root).map((n) => n.label)).toEqual(['Open menu', 'Close']);
+  });
 });
 
 describe('screenSignature', () => {
