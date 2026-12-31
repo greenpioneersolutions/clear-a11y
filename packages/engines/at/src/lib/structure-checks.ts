@@ -543,8 +543,8 @@ export async function runStructureChecks(ctx: PageContext): Promise<Finding[]> {
     );
   }
 
-  // at/row-header-not-marked, at/table-header-empty, at/table-header-nested-table,
-  // at/column-header-no-cells, at/layout-table-header-markup
+  // at/row-header-not-marked, at/table-header-empty, at/table-header-corner-empty,
+  // at/table-header-nested-table, at/column-header-no-cells, at/layout-table-header-markup
   findings.push(...(await runTableChecks(ctx)));
 
   return findings;

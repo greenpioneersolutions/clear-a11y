@@ -16,7 +16,7 @@ export const tableHeaderEmptyRule: RuleMeta = {
  * Pure analysis for at/table-header-empty. Returns the empty header cells that label data cells:
  * no text, no control inside, and at least one data cell below (a column header) or after (a row
  * header) it. An empty top-left cell above a column of row headers labels nothing, so it is left
- * alone: W3C's repaired Before and After Demonstration survey table uses one.
+ * to at/table-header-corner-empty, which asks.
  */
 export function findEmptyHeaders<C extends GridCell>(placed: PlacedCell<C>[]): PlacedCell<C>[] {
   return placed.filter(

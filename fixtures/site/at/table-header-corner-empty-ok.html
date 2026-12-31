@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Class timetable: a corner cell that is data or has a name</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      table { border-collapse: collapse; margin-bottom: 1.5rem; }
+      td, th { border: 1px solid #767676; padding: 4px 8px; text-align: left; }
+      th { background: #dde7f3; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Class timetable</h1>
+      <!-- Correct pattern: the top-left cell is a <td> in the first table, and a header with
+           visually hidden text that names the row headers in the second. -->
+      <table>
+        <caption>Swimming classes</caption>
+        <thead>
+          <tr><td></td><th scope="col">Morning</th><th scope="col">Evening</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Monday</th><td>Beginners</td><td>Improvers</td></tr>
+          <tr><th scope="row">Thursday</th><td>Improvers</td><td>Adults</td></tr>
+        </tbody>
+      </table>
+      <table>
+        <caption>Diving classes</caption>
+        <thead>
+          <tr><th scope="col"><span class="visually-hidden">Day</span></th><th scope="col">Morning</th><th scope="col">Evening</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Tuesday</th><td>Beginners</td><td>Adults</td></tr>
+          <tr><th scope="row">Friday</th><td>Improvers</td><td>Beginners</td></tr>
+        </tbody>
+      </table>
+    </main>
+  </body>
+</html>

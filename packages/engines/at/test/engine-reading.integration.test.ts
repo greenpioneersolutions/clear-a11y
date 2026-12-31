@@ -315,6 +315,18 @@ describe('engine-at (integration, reading)', () => {
       expect(await scan('at/table-header-empty-ok.html')).toEqual([]);
     });
 
+    it('asks about an empty header cell in the top-left corner', async () => {
+      const findings = await scan('at/table-header-corner-empty.html');
+      const f = expectFinding(findings, {
+        ruleId: 'at/table-header-corner-empty',
+        selector: '#timetable-corner',
+      });
+      expect(f.tier).toBe('needs-review');
+      expect(f.question).toMatch(/\?$/);
+      expect(findings.filter((x) => x.ruleId.startsWith('at/table-header'))).toHaveLength(1);
+      expect(await scan('at/table-header-corner-empty-ok.html')).toEqual([]);
+    });
+
     it('finds a table inside a header cell, and leaves one inside a data cell alone', async () => {
       const f = expectFinding(await scan('at/table-header-nested-table.html'), {
         ruleId: 'at/table-header-nested-table',

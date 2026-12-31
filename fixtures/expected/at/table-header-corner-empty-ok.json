@@ -1,0 +1,6 @@
+{
+  "page": "at/table-header-corner-empty-ok.html",
+  "title": "Class timetable: a corner cell that is data or has a name",
+  "correctPattern": true,
+  "issues": []
+}

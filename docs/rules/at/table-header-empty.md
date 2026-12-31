@@ -16,7 +16,7 @@ A header cell (`<th>`, or a cell with role `columnheader` or `rowheader`) with n
 
 Each cell is placed in the table's grid the way the HTML table model places it, so `colspan` and `rowspan` are followed. A header is a column header when its `scope` or role says so, or when it is in `<thead>` or in a row made only of header cells; otherwise it is a row header.
 
-An empty top-left cell above a column of row headers is left alone: it labels no data cell. W3C's repaired [Before and After Demonstration](https://www.w3.org/WAI/demos/bad/after/survey.html) survey table uses one. Tables with `role="presentation"` or `role="none"` and hidden tables are left alone too. Up to 10 per page.
+An empty top-left cell above a column of row headers labels no data cell, so this rule leaves it alone; [`at/table-header-corner-empty`](table-header-corner-empty.md) asks about it instead. Tables with `role="presentation"` or `role="none"` and hidden tables are left alone too. Up to 10 per page.
 
 ## Who it affects
 
@@ -26,7 +26,7 @@ Screen readers announce a data cell with its column or row header ("Total, £18.
 
 A header with no text gives its cells no header ([Understanding 1.3.1](https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships.html), technique [H51](https://www.w3.org/WAI/WCAG22/Techniques/html/H51)). A column of buttons can still be understood from the buttons' own names, so the rule is `likely`, not `violation`.
 
-The [GDS accessibility tool audit](https://alphagov.github.io/accessibility-tool-audit/test-cases.html#tables-table-has-an-empty-table-header) counts an empty top-left `<th>` as a failure. We don't, because it labels nothing and W3C's own repaired page uses one; that GDS row stays a known miss.
+The [GDS accessibility tool audit](https://alphagov.github.io/accessibility-tool-audit/test-cases.html#tables-table-has-an-empty-table-header) counts an empty top-left `<th>` as a failure, while W3C's repaired [Before and After Demonstration](https://www.w3.org/WAI/demos/bad/after/survey.html) survey table uses one. Because it labels no data cell, that corner is a question for [`at/table-header-corner-empty`](table-header-corner-empty.md), not a `likely` here.
 
 ## Evidence
 

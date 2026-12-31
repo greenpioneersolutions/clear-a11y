@@ -16,18 +16,23 @@ import {
   detectUnmarkedRowHeaders,
   rowHeaderNotMarkedRule,
 } from '../rules/row-header-not-marked.js';
+import {
+  findEmptyCornerHeader,
+  tableHeaderCornerEmptyRule,
+  type CornerCell,
+} from '../rules/table-header-corner-empty.js';
 import { findEmptyHeaders, tableHeaderEmptyRule } from '../rules/table-header-empty.js';
 import {
   detectNestedTableInHeader,
   tableHeaderNestedTableRule,
 } from '../rules/table-header-nested-table.js';
 import { atFinding, quote } from './findings.js';
-import { assignedDataCells, placeCells, type GridCell } from './table-grid.js';
+import { assignedDataCells, placeCells } from './table-grid.js';
 
 /** Max findings per rule per page: the pattern usually repeats, and one example is enough to act on. */
 const MAX_FINDINGS = 10;
 
-interface RawCell extends GridCell {
+interface RawCell extends CornerCell {
   /** Selector and markup, read for header cells only (the cells a finding can point at). */
   selector: string;
   html: string;
@@ -213,6 +218,7 @@ export async function runTableChecks(ctx: PageContext): Promise<Finding[]> {
             weight: native ? weightOf(c) : 400,
             background: native ? backgroundOf(c, t) : 'transparent',
             nestedTables: header ? visibleTables(c) : 0,
+            axHidden: header && !!c.closest('[aria-hidden=true]'),
           };
         });
         cells += row.length;
@@ -349,6 +355,23 @@ export async function runTableChecks(ctx: PageContext): Promise<Finding[]> {
             html: p.cell.html,
             data: { table: t.selector, axis: p.cell.axis, cells: cells.length },
           },
+        }),
+      );
+    }
+
+    // at/table-header-corner-empty (asks: whether an empty corner fails is debatable)
+    const corner = findEmptyCornerHeader(placed);
+    if (corner) {
+      add(
+        atFinding(ctx, tableHeaderCornerEmptyRule, {
+          selector: corner.cell.selector,
+          role: corner.cell.axis === 'col' ? 'columnheader' : 'rowheader',
+          confidence: 0.5,
+          message:
+            "This table's top-left cell is a header cell (<th>) with no text, above the table's row headers. It labels no data, but some screen readers announce it as a blank header with each row header, so the table seems to have a header with no name.",
+          question:
+            'The top-left cell of this table is an empty header cell, so screen readers may announce a blank header for the row headers below it. Should it be a data cell (<td>), or a header with text?',
+          evidence: { html: corner.cell.html, data: { table: t.selector, axis: corner.cell.axis } },
         }),
       );
     }

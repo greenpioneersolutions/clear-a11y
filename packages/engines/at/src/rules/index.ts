@@ -1,4 +1,5 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { tableHeaderCornerEmptyRule } from './table-header-corner-empty.js';
 import { sensoryReferenceRule } from './sensory-reference.js';
 import { templateTextLeftRule } from './template-text-left.js';
 import { nameInstructionsRule } from './name-instructions.js';
@@ -76,6 +77,7 @@ import { nameNotUpdatedRule } from './name-not-updated.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  tableHeaderCornerEmptyRule,
   sensoryReferenceRule,
   templateTextLeftRule,
   nameInstructionsRule,
