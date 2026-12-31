@@ -18,6 +18,7 @@ import {
   type ClosedShadowHostMarker,
   type TextTree,
 } from './screenshot-mask.js';
+import type { FrozenCapture, FrozenCapturer } from './frozen-capture.js';
 import type { PageContext, ScreenshotMasking } from './types.js';
 
 /** A text tree from nested `[text | node]` lists: `node(...children)` builds an element. */
@@ -209,15 +210,12 @@ describe('textMaskTargets', () => {
  * one, the last one repeats: the page changing). The in-page masking step (`maskInPage`, which
  * measures text boxes in a real browser and is covered by the runner's integration tests) is
  * simulated: `cover` marks the targets, `check` passes when every target is marked, `uncover`
- * takes the marks off. The viewport is 10 × 10; the screenshot is all black (every masked box
- * painted) unless another is given. Each locator measures `boxes` ([left, top, right, bottom], CSS
- * px) for the image check.
+ * takes the marks off. `screenshot` is only for captures off flow steps: masked captures go
+ * through the frozen capturer (`fakeCapture`).
  */
 function fakePage(
   texts: TextTree | TextTree[],
-  screenshot: (options?: unknown) => Promise<Buffer> = vi.fn(async () => BLACK_PNG),
   cover: { ok: boolean; reason?: string } = { ok: true },
-  boxes: [number, number, number, number][] = [],
 ) {
   const trees = Array.isArray(texts) ? texts : [texts];
   const attrs = new Map<number, Map<string, string>>();
@@ -254,18 +252,13 @@ function fakePage(
     },
     dispose,
   });
-  const locator = vi.fn((selector: string) => ({
-    selector,
-    evaluateAll: async () => boxes,
-  }));
+  const screenshot = vi.fn(async () => BLACK_PNG);
   const page = {
-    viewportSize: () => ({ width: 10, height: 10 }),
     evaluateHandle: vi.fn(async () => {
       const t = trees[Math.min(reads, trees.length - 1)] ?? trees[0];
       reads++;
       return handleFor(t as TextTree);
     }),
-    locator,
     screenshot,
   };
   return {
@@ -274,9 +267,28 @@ function fakePage(
     attrs,
     modes,
     handle: { dispose },
-    locator,
     screenshot,
   };
+}
+
+type Read = FrozenCapture['drawn'];
+/**
+ * A frozen capturer for the fake pages: the 10 × 10 viewport's capture is `png` (all black: every
+ * masked box painted), and the three reads of the masked boxes are `drawn`, `before` and `after`.
+ */
+function fakeCapture(
+  png: Buffer = BLACK_PNG,
+  drawn: Read = [],
+  before: Read = drawn,
+  after: Read = before,
+) {
+  return vi.fn<FrozenCapturer>(async (_page, req) => ({
+    png,
+    area: req.clip ?? { x: 0, y: 0, width: 10, height: 10 },
+    drawn,
+    before,
+    after,
+  }));
 }
 
 /** No closed shadow roots on the fake pages (the CDP lookup needs a real browser). */
@@ -285,20 +297,23 @@ const noClosedHosts: ClosedShadowHostMarker = async () => ({
   cleanup: async () => undefined,
 });
 const masker = (extra: Partial<Parameters<typeof createScreenshotMasking>[0]> = {}) =>
-  createScreenshotMasking({ matchesText: has, closedShadowHosts: noClosedHosts, ...extra });
+  createScreenshotMasking({
+    matchesText: has,
+    closedShadowHosts: noClosedHosts,
+    frozenCapture: fakeCapture(),
+    ...extra,
+  });
 const unmarked = (fake: ReturnType<typeof fakePage>) =>
   [...fake.attrs.values()].every((m) => m.size === 0);
+const FIELD: [number, number, number, number] = [2, 2, 8, 8];
 
 describe('createScreenshotMasking', () => {
-  it('masks the fields, marks and covers the elements that show a value, then takes it all off', async () => {
+  it('marks and covers the elements that show a value, then takes it all off', async () => {
     const t = tree([[['Hello'], [`Signed in as ${SECRET}`]]]);
     const fake = fakePage(t);
     const mask = await masker().prepare(fake.page);
-    expect(fake.locator).toHaveBeenCalledWith(maskFieldSelector());
     const marked = fake.attrs.get(3)?.get(SCREENSHOT_MASK_ATTRIBUTE);
     expect(marked).toMatch(/^[0-9a-f]{16}$/);
-    expect(fake.locator).toHaveBeenCalledWith(`[${SCREENSHOT_MASK_ATTRIBUTE}="${marked}"]`);
-    expect(mask.locators).toHaveLength(2);
     expect(fake.modes).toEqual(['cover']);
     // The values never enter the page: only element indexes and a random mark go in.
     expect(JSON.stringify(fake.raw.evaluateHandle.mock.calls)).not.toContain(SECRET);
@@ -318,7 +333,7 @@ describe('createScreenshotMasking', () => {
   });
 
   it('refuses, leaving nothing behind, when text showing a value can not be covered', async () => {
-    const fake = fakePage(tree([[[SECRET]]]), undefined, { ok: false, reason: 'transformed' });
+    const fake = fakePage(tree([[[SECRET]]]), { ok: false, reason: 'transformed' });
     await expect(masker().prepare(fake.page)).rejects.toThrow(/can't be masked: transformed/);
     expect(unmarked(fake)).toBe(true);
     expect(fake.handle.dispose).toHaveBeenCalled();
@@ -343,7 +358,7 @@ describe('createScreenshotMasking', () => {
   });
 
   it('gives up when finding what to mask takes too long', async () => {
-    const page = { evaluateHandle: () => new Promise(() => undefined), locator: () => ({}) };
+    const page = { evaluateHandle: () => new Promise(() => undefined) };
     await expect(masker({ timeoutMs: 20 }).prepare(page as unknown as Page)).rejects.toThrow(
       /took over 20 ms/,
     );
@@ -354,13 +369,15 @@ describe('createScreenshotMasking', () => {
       evaluateHandle: async () => {
         throw new Error('Execution context was destroyed');
       },
-      locator: () => ({}),
     };
     await expect(masker().prepare(page as unknown as Page)).rejects.toThrow(ScreenshotMaskError);
   });
 });
 
 describe('takeScreenshot', () => {
+  const shoot = (fake: ReturnType<typeof fakePage>, masking: ScreenshotMasking, options = {}) =>
+    takeScreenshot({ page: fake.page, screenshotMasking: masking }, options);
+
   it('is a plain screenshot off flow steps', async () => {
     const fake = fakePage(tree([[]]));
     const options = { fullPage: true, caret: 'initial' as const };
@@ -369,24 +386,33 @@ describe('takeScreenshot', () => {
     expect(fake.raw.evaluateHandle).not.toHaveBeenCalled();
   });
 
-  it('adds the mask and its colour on a flow step, checks it after, and remembers the image', async () => {
+  it('captures on the frozen page with the mask, checks it after, and remembers the image', async () => {
     const fake = fakePage(tree([[[SECRET]]]));
-    const masking = masker();
-    const png = await takeScreenshot(
-      { page: fake.page, screenshotMasking: masking },
-      { clip: { x: 0, y: 0, width: 10, height: 10 } },
-    );
-    expect(fake.screenshot).toHaveBeenCalledWith(
-      expect.objectContaining({
-        clip: { x: 0, y: 0, width: 10, height: 10 },
-        maskColor: SCREENSHOT_MASK_COLOR,
-        mask: [expect.objectContaining({ selector: maskFieldSelector() }), expect.anything()],
-      }),
-    );
+    const capture = fakeCapture(BLACK_PNG, [FIELD]);
+    const masking = masker({ frozenCapture: capture });
+    const png = await shoot(fake, masking, { clip: { x: 0, y: 0, width: 10, height: 10 } });
+    const req = capture.mock.calls[0]?.[1];
+    expect(req).toMatchObject({
+      attr: SCREENSHOT_MASK_ATTRIBUTE,
+      color: SCREENSHOT_MASK_COLOR,
+      fieldSelector: maskFieldSelector(),
+      clip: { x: 0, y: 0, width: 10, height: 10 },
+      scale: 'device',
+    });
+    expect(req?.nonce).toMatch(/^[0-9a-f]{16}$/);
+    expect(fake.screenshot).not.toHaveBeenCalled();
     expect(fake.modes).toEqual(['cover', 'check', 'uncover']);
     expect(masking.isMasked(png)).toBe(true);
     expect(masking.stats.masked).toBe(1);
     expect(unmarked(fake)).toBe(true);
+  });
+
+  it('passes the scale on, for crops in CSS pixels', async () => {
+    const fake = fakePage(tree([[['Hello']]]));
+    const capture = fakeCapture();
+    await shoot(fake, masker({ frozenCapture: capture }), { scale: 'css' });
+    expect(capture.mock.calls[0]?.[1]).toMatchObject({ scale: 'css' });
+    expect(capture.mock.calls[0]?.[1].clip).toBeUndefined();
   });
 
   it('drops the screenshot when the page starts showing a value while it is taken', async () => {
@@ -394,10 +420,7 @@ describe('takeScreenshot', () => {
     const after = tree([[['Hello'], [`Signed in as ${SECRET}`]]]);
     const fake = fakePage([before, after]);
     const masking = masker();
-    await expect(takeScreenshot({ page: fake.page, screenshotMasking: masking })).rejects.toThrow(
-      ScreenshotMaskError,
-    );
-    expect(fake.screenshot).toHaveBeenCalled();
+    await expect(shoot(fake, masking)).rejects.toThrow(ScreenshotMaskError);
     expect(masking.stats).toMatchObject({ masked: 0, failed: 1 });
   });
 
@@ -409,16 +432,14 @@ describe('takeScreenshot', () => {
         cleanup: async () => undefined,
       }),
     });
-    await expect(takeScreenshot({ page: fake.page, screenshotMasking: masking })).rejects.toThrow(
-      ScreenshotMaskError,
-    );
+    await expect(shoot(fake, masking)).rejects.toThrow(ScreenshotMaskError);
   });
 
   it('keeps the screenshot when the covered element still shows the value afterwards', async () => {
     const shown = tree([[['Hello'], [`Signed in as ${SECRET}`]]]);
     const fake = fakePage([shown, shown]);
     const masking = masker();
-    const png = await takeScreenshot({ page: fake.page, screenshotMasking: masking });
+    const png = await shoot(fake, masking);
     expect(masking.isMasked(png)).toBe(true);
     // Two reads of the page: before the shot and after it.
     expect(fake.raw.evaluateHandle).toHaveBeenCalledTimes(2);
@@ -427,10 +448,9 @@ describe('takeScreenshot', () => {
   it('refuses a full-page capture without a clip on a masked step', async () => {
     const fake = fakePage(tree([[['Hello']]]));
     const masking = masker();
-    await expect(
-      takeScreenshot({ page: fake.page, screenshotMasking: masking }, { fullPage: true }),
-    ).rejects.toThrow(/full-page screenshots are not taken/);
-    expect(fake.screenshot).not.toHaveBeenCalled();
+    await expect(shoot(fake, masking, { fullPage: true })).rejects.toThrow(
+      /full-page screenshots are not taken/,
+    );
     expect(masking.stats.failed).toBe(1);
   });
 
@@ -449,16 +469,11 @@ describe('takeScreenshot', () => {
   });
 
   it('drops the screenshot when a masked box is not painted in the image', async () => {
-    // The page's CSS hid Playwright's overlay: the field's box comes back white.
-    const fake = fakePage(
-      tree([[['Hello']]]),
-      vi.fn(async () => WHITE_PNG),
-      undefined,
-      [[2, 2, 8, 8]],
-    );
-    const masking = masker();
+    // The page's CSS hid the mask boxes: the field's box comes back white.
+    const fake = fakePage(tree([[['Hello']]]));
+    const masking = masker({ frozenCapture: fakeCapture(WHITE_PNG, [FIELD]) });
     const sink = maskedArtifactSink(memoryArtifactSink(), masking);
-    await expect(takeScreenshot({ page: fake.page, screenshotMasking: masking })).rejects.toThrow(
+    await expect(shoot(fake, masking)).rejects.toThrow(
       /a masked area is not painted in the captured image/,
     );
     expect(masking.stats).toMatchObject({ masked: 0, failed: 1 });
@@ -467,89 +482,101 @@ describe('takeScreenshot', () => {
     expect(unmarked(fake)).toBe(true);
   });
 
+  it('drops the screenshot when a masked box moved during the capture', async () => {
+    const fake = fakePage(tree([[['Hello']]]));
+    const masking = masker({
+      frozenCapture: fakeCapture(BLACK_PNG, [FIELD], [FIELD], [[2, 5, 8, 11]]),
+    });
+    await expect(shoot(fake, masking)).rejects.toThrow(/moved/);
+    expect(masking.stats.failed).toBe(1);
+  });
+
+  it('drops the screenshot when a masked box moved once the boxes were drawn', async () => {
+    // CSS that reacts to the mask layer at once (no transition): the boxes no longer cover it.
+    const fake = fakePage(tree([[['Hello']]]));
+    const moved: Read = [[2, 302, 8, 308]];
+    const masking = masker({ frozenCapture: fakeCapture(BLACK_PNG, [FIELD], moved, moved) });
+    await expect(shoot(fake, masking)).rejects.toThrow(/moved/);
+  });
+
+  it('drops the screenshot when a masked box went missing or shrank to nothing', async () => {
+    const fake = fakePage(tree([[['Hello']]]));
+    const gone: Read = [[2, 2, 2, 8]];
+    const masking = masker({ frozenCapture: fakeCapture(BLACK_PNG, [FIELD], gone, gone) });
+    await expect(shoot(fake, masking)).rejects.toThrow(/missing/);
+  });
+
   it('keeps the screenshot when every masked box is painted', async () => {
-    const fake = fakePage(tree([[['Hello']]]), undefined, undefined, [[2, 2, 8, 8]]);
-    const masking = masker();
-    const png = await takeScreenshot({ page: fake.page, screenshotMasking: masking });
+    const fake = fakePage(tree([[['Hello']]]));
+    const masking = masker({ frozenCapture: fakeCapture(BLACK_PNG, [FIELD]) });
+    const png = await shoot(fake, masking);
     expect(masking.isMasked(png)).toBe(true);
   });
 
   it('refuses an image it can not decode', async () => {
-    const fake = fakePage(
-      tree([[['Hello']]]),
-      vi.fn(async () => Buffer.from([1, 2, 3])),
-    );
-    const masking = masker();
-    await expect(takeScreenshot({ page: fake.page, screenshotMasking: masking })).rejects.toThrow(
-      /can't be decoded/,
-    );
+    const fake = fakePage(tree([[['Hello']]]));
+    const masking = masker({ frozenCapture: fakeCapture(Buffer.from([1, 2, 3])) });
+    await expect(shoot(fake, masking)).rejects.toThrow(/can't be decoded/);
     expect(masking.stats.failed).toBe(1);
   });
 
   it('refuses an image whose size does not fit the captured area', async () => {
-    const fake = fakePage(
-      tree([[['Hello']]]),
-      vi.fn(async () => solidPng([0, 0, 0], 10, 7)),
-    );
-    await expect(takeScreenshot({ page: fake.page, screenshotMasking: masker() })).rejects.toThrow(
-      /size doesn't match/,
-    );
-  });
-
-  it('refuses a JPEG screenshot on a masked step, before preparing the mask', async () => {
     const fake = fakePage(tree([[['Hello']]]));
-    const masking = masker();
-    await expect(
-      takeScreenshot({ page: fake.page, screenshotMasking: masking }, { type: 'jpeg' }),
-    ).rejects.toThrow(/only PNG/);
-    expect(fake.screenshot).not.toHaveBeenCalled();
-    expect(masking.stats.failed).toBe(1);
+    const masking = masker({ frozenCapture: fakeCapture(solidPng([0, 0, 0], 10, 7)) });
+    await expect(shoot(fake, masking)).rejects.toThrow(/size doesn't match/);
   });
 
-  it('refuses a path or a quality on a masked step: Playwright would write the file first', async () => {
-    for (const extra of [{ path: 'shot.png' }, { path: 'shot.jpg' }, { quality: 80 }]) {
+  it('refuses options the frozen capture does not take, before preparing the mask', async () => {
+    const cases: [Record<string, unknown>, RegExp][] = [
+      [{ type: 'jpeg' }, /only PNG/],
+      [{ path: 'shot.png' }, /path or a quality/],
+      [{ path: 'shot.jpg' }, /path or a quality/],
+      [{ quality: 80 }, /path or a quality/],
+      [{ style: 'p { color: red }' }, /extra masks, a style or no background/],
+      [{ omitBackground: true }, /extra masks, a style or no background/],
+      [{ mask: [{}] }, /extra masks, a style or no background/],
+    ];
+    for (const [extra, message] of cases) {
       const fake = fakePage(tree([[['Hello']]]));
-      const masking = masker();
-      await expect(
-        takeScreenshot({ page: fake.page, screenshotMasking: masking }, extra),
-      ).rejects.toThrow(/path or a quality/);
-      expect(fake.screenshot).not.toHaveBeenCalled();
+      const capture = fakeCapture();
+      const masking = masker({ frozenCapture: capture });
+      await expect(shoot(fake, masking, extra)).rejects.toThrow(message);
+      expect(capture).not.toHaveBeenCalled();
+      expect(fake.raw.evaluateHandle).not.toHaveBeenCalled();
       expect(masking.stats.failed).toBe(1);
     }
   });
 
   it('grows a fractional clip to whole CSS pixels before the capture', async () => {
     const fake = fakePage(tree([[['Hello']]]));
-    await takeScreenshot(
-      { page: fake.page, screenshotMasking: masker() },
-      { clip: { x: 0.4, y: 0.6, width: 9.2, height: 9 } },
-    );
-    expect(fake.screenshot).toHaveBeenCalledWith(
-      expect.objectContaining({ clip: { x: 0, y: 0, width: 10, height: 10 } }),
-    );
+    const capture = fakeCapture();
+    await shoot(fake, masker({ frozenCapture: capture }), {
+      clip: { x: 0.4, y: 0.6, width: 9.2, height: 9 },
+    });
+    expect(capture.mock.calls[0]?.[1].clip).toEqual({ x: 0, y: 0, width: 10, height: 10 });
   });
 
-  it('refuses a page with more masked boxes than it can check in the image', async () => {
-    const many = Array.from(
-      { length: 20_001 },
-      () => [0, 0, 1, 1] as [number, number, number, number],
-    );
-    const fake = fakePage(tree([[['Hello']]]), undefined, undefined, many);
-    await expect(masker().prepare(fake.page)).rejects.toThrow(/masked boxes to check/);
-  });
-
-  it('takes the marks off when the screenshot itself fails', async () => {
-    const fake = fakePage(
-      tree([[[SECRET]]]),
-      vi.fn(async () => {
+  it('takes the marks off when the capture itself fails', async () => {
+    const fake = fakePage(tree([[[SECRET]]]));
+    const masking = masker({
+      frozenCapture: async () => {
         throw new Error('boom');
-      }),
-    );
-    await expect(takeScreenshot({ page: fake.page, screenshotMasking: masker() })).rejects.toThrow(
-      'boom',
-    );
+      },
+    });
+    await expect(shoot(fake, masking)).rejects.toThrow('boom');
+    expect(masking.stats.failed).toBe(1);
     expect(unmarked(fake)).toBe(true);
     expect(fake.handle.dispose).toHaveBeenCalled();
+  });
+
+  it('gives up on a capture that never ends', async () => {
+    const fake = fakePage(tree([[['Hello']]]));
+    const masking = masker({
+      captureTimeoutMs: 10,
+      frozenCapture: () => new Promise(() => undefined),
+    });
+    await expect(shoot(fake, masking)).rejects.toThrow(/took over/);
+    expect(unmarked(fake)).toBe(true);
   });
 });
 

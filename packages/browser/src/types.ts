@@ -8,7 +8,7 @@ import type {
   ScannedPage,
   Viewport,
 } from '@clear-a11y/core';
-import type { Locator, Page } from 'playwright';
+import type { Page } from 'playwright';
 import type { LabelPiece } from './label-text.js';
 
 export interface Logger {
@@ -25,36 +25,30 @@ export interface ArtifactSink {
 
 /** What to mask in one screenshot (`ScreenshotMasking.prepare`). */
 export interface PreparedMask {
-  /** Passed to Playwright's `mask` option. */
-  locators: Locator[];
   /**
-   * After the screenshot, before `cleanup`: true when every element that now shows a value still
+   * Takes the masked capture: on a frozen page, with a box of the mask colour over every masked
+   * element in the top layer, the boxes read right before and right after the capture, and every
+   * box checked in the decoded image (ADR 0035, Amendment 5). Throws `ScreenshotMaskError`, with
+   * nothing returned, when it can't be taken or checked.
+   */
+  capture(shot: MaskedShotRequest): Promise<Buffer>;
+  /**
+   * After the capture, before `cleanup`: true when every element that now shows a value still
    * carries the mask's mark. False (also on an error or timeout) means the page changed during the
    * shot, and the image is dropped.
    */
   verify(): Promise<boolean>;
-  /**
-   * After the screenshot, before `cleanup`: checks the captured image itself (ADR 0035,
-   * Amendment 5). Every box the mask paints, measured when the mask was prepared and again now,
-   * must be the mask colour in the decoded image. Refuses (never throws) when one isn't, when the
-   * image can't be decoded or doesn't fit the area, on an error or on a timeout; the image is then
-   * dropped.
-   */
-  checkImage(shot: MaskedShot): Promise<MaskImageCheck>;
   /** Takes off the marks the mask put on the page. Call it after the screenshot. */
   cleanup(): Promise<void>;
 }
 
-/** A screenshot taken with a mask, for `PreparedMask.checkImage`. */
-export interface MaskedShot {
-  /** The PNG Playwright returned. */
-  png: Uint8Array;
-  /** The `clip` passed to Playwright (viewport coordinates, CSS px); the whole viewport without. */
+/** What to capture with a mask (`PreparedMask.capture`). */
+export interface MaskedShotRequest {
+  /** Viewport coordinates, CSS px, whole pixels; the whole viewport without. */
   clip?: { x: number; y: number; width: number; height: number };
+  /** Device pixels (default) or CSS pixels, as Playwright's `scale` option. */
+  scale?: 'css' | 'device';
 }
-
-/** The result of `PreparedMask.checkImage`. */
-export type MaskImageCheck = { ok: true } | { ok: false; reason: string };
 
 /**
  * Screenshot masking on a recorded flow's step when the flow typed a value from a placeholder

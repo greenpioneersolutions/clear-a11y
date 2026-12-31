@@ -7,8 +7,7 @@ export type {
   Observation,
   PageHelpers,
   PassInput,
-  MaskedShot,
-  MaskImageCheck,
+  MaskedShotRequest,
   PreparedMask,
   ScreenshotMasking,
   StateMeta,
@@ -124,6 +123,15 @@ export {
   type ScrollPoint,
   type TextTree,
 } from './screenshot-mask.js';
+export {
+  captureFrozen,
+  MASK_LAYER_ATTRIBUTE,
+  SCREENSHOT_MASK_CAPTURE_TIMEOUT_MS,
+  SCREENSHOT_MASK_MAX_NODES,
+  type FrozenCapture,
+  type FrozenCaptureRequest,
+  type FrozenCapturer,
+} from './frozen-capture.js';
 export {
   CLICK_EVENTS,
   listenerNodeIds,

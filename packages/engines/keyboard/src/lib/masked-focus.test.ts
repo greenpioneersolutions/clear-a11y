@@ -4,7 +4,6 @@ import {
   claimMaskedFocusCrop,
   focusEvidenceShot,
   MAX_MASKED_FOCUS_CROPS_PER_STEP,
-  MASK_FORCED_COLORS_STYLE,
   maskedFocusCropper,
   samePlace,
   takeMaskedFocusCrop,
@@ -140,16 +139,16 @@ describe('maskedFocusCropper', () => {
 });
 
 describe('the masked capture', () => {
-  it('keeps the mask black in forced colors and never captures the full page', async () => {
-    const screenshot = vi.fn(async () => Buffer.from('masked'));
+  it('goes through the masked capture as a viewport crop in CSS pixels, never the full page', async () => {
+    const screenshot = vi.fn(async () => Buffer.from('raw'));
     const shotPage = { screenshot } as unknown as Page;
+    const capture = vi.fn(async () => Buffer.from('masked'));
     const step = {
       color: '#000000',
       stats: { masked: 0, failed: 0, dropped: [] as string[] },
       prepare: async () => ({
-        locators: [],
+        capture,
         verify: async () => true,
-        checkImage: async () => ({ ok: true }),
         cleanup: async () => undefined,
       }),
       vouch: vi.fn(),
@@ -162,14 +161,11 @@ describe('the masked capture', () => {
       >[0]['config'],
       screenshotMasking: step,
     });
-    await c?.capture(shotPage, clip);
-    const options = (screenshot.mock.calls[0] as unknown as [Record<string, unknown>])[0];
-    expect(options).toMatchObject({ clip, maskColor: '#000000', style: MASK_FORCED_COLORS_STYLE });
-    expect(options.fullPage).toBeUndefined();
-    expect(MASK_FORCED_COLORS_STYLE).toContain('x-pw-glass');
-    // Never the mark page elements carry: they keep their forced-colors rendering.
-    expect(MASK_FORCED_COLORS_STYLE).not.toContain('data-clear-a11y-mask');
-    expect(MASK_FORCED_COLORS_STYLE).toContain('forced-color-adjust: none !important');
+    const png = await c?.capture(shotPage, clip);
+    expect(png?.toString()).toBe('masked');
+    expect(capture).toHaveBeenCalledWith({ clip, scale: 'css' });
+    // Never an unmasked Playwright capture.
+    expect(screenshot).not.toHaveBeenCalled();
   });
 });
 

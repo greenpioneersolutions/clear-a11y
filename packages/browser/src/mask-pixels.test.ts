@@ -2,10 +2,12 @@ import {
   capturedArea,
   checkMaskedImage,
   checkMaskPixels,
+  compareMaskReads,
   enclosingClip,
   imageScale,
   MASK_PIXEL_BUDGET,
   parseMaskColor,
+  readBoxes,
   toImageRect,
   type MaskBox,
 } from './mask-pixels.js';
@@ -261,40 +263,73 @@ describe('checkMaskPixels', () => {
 });
 
 describe('checkMaskedImage', () => {
-  const view = { width: 50, height: 40 };
+  const whole = { x: 0, y: 0, width: 50, height: 40 };
   const png = (img: RgbaImage) => encodePng(img);
 
-  it('decodes the PNG, places the boxes in the clip and checks them', () => {
-    // A 2× capture of the clip 10,10 → 30,30; the field at 15,15 → 25,25 CSS px.
+  it('decodes the PNG, places the boxes in the area and checks them', () => {
+    // A 2× capture of the area 10,10 → 30,30; the field at 15,15 → 25,25 CSS px.
     const img = image(40, 40, [{ x0: 10, y0: 10, x1: 30, y1: 30 }]);
-    const clip = { x: 10, y: 10, width: 20, height: 20 };
-    expect(checkMaskedImage(png(img), clip, view, [box(15, 15, 25, 25)], '#000000').ok).toBe(true);
-    expect(checkMaskedImage(png(image(40, 40)), clip, view, [box(15, 15, 25, 25)], '#000').ok).toBe(
+    const area = { x: 10, y: 10, width: 20, height: 20 };
+    expect(checkMaskedImage(png(img), area, [box(15, 15, 25, 25)], '#000000').ok).toBe(true);
+    expect(checkMaskedImage(png(image(40, 40)), area, [box(15, 15, 25, 25)], '#000').ok).toBe(
       false,
     );
   });
 
-  it('checks the whole viewport without a clip', () => {
+  it('checks the whole viewport', () => {
     const img = image(50, 40, [{ x0: 0, y0: 0, x1: 10, y1: 10 }]);
-    expect(checkMaskedImage(png(img), undefined, view, [box(0, 0, 10, 10)], '#000000').ok).toBe(
-      true,
-    );
+    expect(checkMaskedImage(png(img), whole, [box(0, 0, 10, 10)], '#000000').ok).toBe(true);
   });
 
   it('refuses, never throws, when the image can not be decoded or does not fit', () => {
     const boxes = [box(0, 0, 10, 10)];
-    expect(
-      checkMaskedImage(new Uint8Array([1, 2, 3]), undefined, view, boxes, '#000000'),
-    ).toMatchObject({ ok: false, reason: expect.stringMatching(/can't be decoded/) });
+    expect(checkMaskedImage(new Uint8Array([1, 2, 3]), whole, boxes, '#000000')).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/can't be decoded/),
+    });
     const truncated = png(image(50, 40)).subarray(0, 60);
-    expect(checkMaskedImage(truncated, undefined, view, boxes, '#000000').ok).toBe(false);
-    expect(checkMaskedImage(png(image(30, 30)), undefined, view, boxes, '#000000')).toMatchObject({
+    expect(checkMaskedImage(truncated, whole, boxes, '#000000').ok).toBe(false);
+    expect(checkMaskedImage(png(image(30, 30)), whole, boxes, '#000000')).toMatchObject({
       ok: false,
       reason: expect.stringMatching(/size/),
     });
-    expect(checkMaskedImage(png(image(50, 40)), undefined, view, [], 'black')).toMatchObject({
+    expect(checkMaskedImage(png(image(50, 40)), whole, [], 'black')).toMatchObject({
       ok: false,
       reason: expect.stringMatching(/colour/),
     });
+  });
+});
+
+describe('compareMaskReads and readBoxes', () => {
+  type R = [number, number, number, number];
+  const field: R = [10, 10, 60, 30];
+
+  it('accepts three reads that agree within half a pixel', () => {
+    expect(
+      compareMaskReads([field], [[10.4, 10, 60, 30.3]], [[10.2, 10.1, 60, 30]]),
+    ).toBeUndefined();
+    // An element with no box in every read (display: none) is fine.
+    expect(compareMaskReads([[0, 0, 0, 0]], [[0, 0, 0, 0]], [[0, 0, 0, 0]])).toBeUndefined();
+  });
+
+  it('refuses a box that moved between drawing and the capture, or during it', () => {
+    // A transition that ran, or CSS that reacted to the mask layer at once.
+    expect(compareMaskReads([field], [[10, 310, 60, 330]], [[10, 310, 60, 330]])).toMatch(/moved/);
+    expect(compareMaskReads([field], [field], [[10, 11, 60, 31]])).toMatch(/moved/);
+  });
+
+  it('refuses a box that went missing, shrank to nothing or appeared', () => {
+    expect(compareMaskReads([field], [[10, 10, 10, 30]], [[10, 10, 10, 30]])).toMatch(/missing/);
+    expect(compareMaskReads([[0, 0, 0, 0]], [field], [field])).toMatch(/appeared/);
+    expect(compareMaskReads([field], [null], [null])).toMatch(/left the page/);
+    expect(compareMaskReads([field], [field, field], [field, field])).toMatch(/changed/);
+    expect(compareMaskReads([field], [[Number.NaN, 10, 60, 30]], [field])).toBeDefined();
+  });
+
+  it('lists the boxes with an area from every read', () => {
+    expect(readBoxes([field, [0, 0, 0, 0], null], [[1, 2, 3, 4]])).toEqual([
+      box(10, 10, 60, 30),
+      box(1, 2, 3, 4),
+    ]);
   });
 });

@@ -131,7 +131,10 @@ async function expectMasked(
   expect(masking.isMasked(png)).toBe(true);
   // Nothing of the mask is left on the page.
   expect(
-    await page.evaluate(() => document.querySelectorAll('[data-clear-a11y-mask]').length),
+    await page.evaluate(
+      () =>
+        document.querySelectorAll('[data-clear-a11y-mask], [data-clear-a11y-mask-layer]').length,
+    ),
   ).toBe(0);
 }
 
@@ -161,11 +164,8 @@ describe('flow-step screenshot masking (integration)', () => {
       `<div id="who" style="width: 40px; white-space: nowrap">Hello ${EMAIL}</div>`,
     );
     await page.emulateMedia({ forcedColors: 'active' });
-    // The style keeps Playwright's own overlay black (as engine-keyboard's masked focus crops
-    // do); the boxes the browser package draws over the overflowing text set it inline.
-    await expectMasked(page, ['#who'], {
-      style: 'x-pw-glass, x-pw-highlight { forced-color-adjust: none !important; }',
-    });
+    // The mask boxes set forced-color-adjust: none inline; page elements keep their forced colours.
+    await expectMasked(page, ['#who']);
   }, 60_000);
 
   it('covers a card number the page shows in groups', async () => {
@@ -335,95 +335,131 @@ describe('flow-step screenshot masking (integration)', () => {
     }
   }, 60_000);
 
-  // A page's own CSS can hide or restyle Playwright's mask overlay. The DOM reads the same either
-  // way, so only the captured image shows it (ADR 0035, Amendment 5).
-  it.each([
-    ['hides the mask overlay', 'x-pw-glass { display: none !important; }'],
-    ['makes the mask overlay transparent', 'x-pw-glass { opacity: 0 !important; }'],
-    [
-      'hides undefined custom elements, as a common loading rule does',
-      ':not(:defined) { visibility: hidden !important; }',
-    ],
-  ])(
-    'refuses the shot when the page CSS %s, and nothing reaches the masked sink',
-    async (_name, css) => {
-      const page = await pageWith(
-        `<style>${css}</style><div id="box"><p><label for="e">Email</label> ` +
-          `<input id="e" style="width: 220px"></p><p id="who">Signed in as ${EMAIL}</p></div>`,
-      );
-      await page.fill('#e', EMAIL);
-      const masking = flowScreenshotMasking(redaction);
-      const saved: string[] = [];
-      const inner: ArtifactSink = {
-        save: async (name) => {
-          saved.push(name);
-          return `stored:${name}`;
-        },
-      };
-      const ctx = { ...flowCtx(page, masking), artifacts: maskedArtifactSink(inner, masking) };
-      await expect(takeScreenshot(ctx)).rejects.toThrow(
-        /a masked area is not painted in the captured image/,
-      );
-      // An element crop, as engines take them: refused, so nothing is saved.
-      expect(await captureElement(ctx, '#box', 'crop')).toBeUndefined();
-      // A capture taken around the mask is dropped by the sink.
-      expect(await ctx.artifacts.save('raw', await page.screenshot())).toBe('');
-      expect(saved).toEqual([]);
-      expect(masking.stats).toMatchObject({ masked: 0, failed: 2 });
-      expect(
-        await page.evaluate(() => document.querySelectorAll('[data-clear-a11y-mask]').length),
-      ).toBe(0);
-    },
-    60_000,
-  );
+  // The frozen-page capture (ADR 0035, Amendment 5): the typed value is pure red and nothing else
+  // on these pages is, so a red pixel in a stored image is a leak.
+  const FIELD =
+    '<p><label for="e">Email</label> <input id="e" style="width: 220px; color: #ff0000"></p>' +
+    `<div id="who" style="width: 40px; white-space: nowrap; color: #ff0000">Hi ${EMAIL}</div>`;
 
-  it('refuses the shot when the page CSS hides the boxes drawn over text and the overlay', async () => {
-    const page = await pageWith(
-      '<style>x-pw-glass { display: none !important; } ' +
-        'html > div { opacity: 0 !important; }</style>' +
-        `<div id="who" style="width: 40px; white-space: nowrap">Hello ${EMAIL}</div>`,
-    );
+  /**
+   * Takes a masked shot of a page with `css` and `body` through an element crop, as engines do,
+   * and returns what reached the step's masked sink, how many red pixels the stored images have,
+   * and the masking's stats.
+   */
+  async function shotThroughSink(css: string, body = FIELD) {
+    const page = await pageWith(`<style>${css}</style>${body}`);
+    if (await page.$('#e')) await page.fill('#e', EMAIL);
     const masking = flowScreenshotMasking(redaction);
-    await expect(takeScreenshot({ page, screenshotMasking: masking })).rejects.toThrow(
-      /not painted in the captured image/,
-    );
-    expect(masking.stats.failed).toBe(1);
-  }, 60_000);
-  it('refuses the shot when a striped mask-image leaves gaps in the overlay', async () => {
-    // 1 column in 4 stays opaque: a sampled check could miss it, the every-pixel check doesn't.
-    const stripes = 'repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 4px)';
-    const page = await pageWith(
-      `<style>x-pw-glass { mask-image: ${stripes} !important; -webkit-mask-image: ${stripes} !important; }</style>` +
-        '<p><label for="e">Email</label> <input id="e" style="width: 220px"></p>',
-    );
-    await page.fill('#e', EMAIL);
-    const masking = flowScreenshotMasking(redaction);
-    await expect(takeScreenshot({ page, screenshotMasking: masking })).rejects.toThrow(
-      /not painted in the captured image/,
-    );
-    expect(masking.stats).toMatchObject({ masked: 0, failed: 1 });
-  }, 60_000);
-
-  it('stores no value when the page replaces getBoundingClientRect', async () => {
-    // The typed value is pure red and nothing else on the page is.
-    const page = await pageWith(
-      '<p><label for="e">Email</label> <input id="e" style="width: 220px; color: #ff0000"></p>' +
-        '<script>Element.prototype.getBoundingClientRect = function () { return new DOMRect(0, 0, 0, 0); };</script>',
-    );
-    await page.fill('#e', EMAIL);
-    const masking = flowScreenshotMasking(redaction);
-    const png = await takeScreenshot({ page, screenshotMasking: masking }).catch(() => undefined);
-    if (png) {
+    const stored: Uint8Array[] = [];
+    const inner: ArtifactSink = {
+      save: async (name, data) => {
+        stored.push(data);
+        return `stored:${name}`;
+      },
+    };
+    const ctx = { ...flowCtx(page, masking), artifacts: maskedArtifactSink(inner, masking) };
+    const path = await captureElement(ctx, 'body', 'crop');
+    let red = 0;
+    for (const png of stored) {
       const img = decodePng(png);
-      let red = 0;
       for (let i = 0; i < img.data.length; i += 4) {
         const [r = 0, g = 0, b = 0] = img.data.subarray(i, i + 3);
         if (r > 180 && g < 90 && b < 90) red++;
       }
-      expect(red).toBe(0);
-      expect(masking.isMasked(png)).toBe(true);
-    } else {
-      expect(masking.stats.failed).toBe(1);
     }
+    const left = await page.evaluate(
+      () =>
+        document.querySelectorAll('[data-clear-a11y-mask], [data-clear-a11y-mask-layer]').length,
+    );
+    return { page, path, stored, red, stats: masking.stats, left };
+  }
+
+  it('stores no value under the move-and-return CSS from the security review', async () => {
+    // Moves the field after Playwright's overlay was placed and back after it. The frozen capture
+    // draws no Playwright overlay, and the page's animations are paused.
+    const css =
+      'html:has(> x-pw-glass) input, html:has(> x-pw-glass) [data-clear-a11y-mask] ' +
+      '{ translate: 0 300px; transition: translate 0s 30ms; }';
+    const got = await shotThroughSink(css);
+    expect(got.red).toBe(0);
+    if (got.path) expect(got.stored).toHaveLength(1);
+    else expect(got.stats.failed).toBe(1);
+    expect(got.left).toBe(0);
+  }, 60_000);
+
+  it('stores no value when the same CSS reacts to the mask layer: the paused transition never runs', async () => {
+    const css =
+      'html:has(> :popover-open) input, html:has(> :popover-open) [data-clear-a11y-mask] ' +
+      '{ translate: 0 300px; transition: translate 0s 30ms; }';
+    const got = await shotThroughSink(css);
+    expect(got.red).toBe(0);
+    if (got.path) expect(got.stored).toHaveLength(1);
+    else expect(got.stats.failed).toBe(1);
+    // The animation timeline runs again after the shot.
+    const advanced = await got.page.evaluate(async () => {
+      const start = Number(document.timeline.currentTime);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      return Number(document.timeline.currentTime) - start;
+    });
+    expect(advanced).toBeGreaterThan(50);
+  }, 60_000);
+
+  it('refuses the shot when CSS moves a field at once as the mask layer opens', async () => {
+    const got = await shotThroughSink('html:has(> :popover-open) input { translate: 0 300px; }');
+    expect(got.path).toBeUndefined();
+    expect(got.stored).toEqual([]);
+    expect(got.stats).toMatchObject({ masked: 0, failed: 1 });
+    expect(got.left).toBe(0);
+  }, 60_000);
+
+  it('refuses the shot when page CSS paints over the mask boxes (the image check)', async () => {
+    // Pseudo-elements of our boxes can't be styled inline: a striped one leaves gaps in the mask.
+    const got = await shotThroughSink(
+      ':popover-open > div::after { content: ""; position: absolute; inset: 0; ' +
+        'background: repeating-linear-gradient(90deg, transparent 0 1px, #fff 1px 4px); }',
+    );
+    expect(got.path).toBeUndefined();
+    expect(got.stored).toEqual([]);
+    expect(got.stats.failed).toBe(1);
+  }, 60_000);
+
+  it.each([
+    [
+      'a striped mask-image on the mask layer',
+      ':popover-open, :popover-open * { mask-image: repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 4px) !important; -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 4px) !important; }',
+    ],
+    [
+      'the mask layer hidden',
+      '[popover] { display: none !important; } :popover-open > * { opacity: 0 !important; }',
+    ],
+    [
+      'the mask boxes recoloured and rounded',
+      ':popover-open > * { background: #fff !important; border-radius: 50% !important; }',
+    ],
+    [
+      "Playwright's overlay hidden",
+      'x-pw-glass { display: none !important; } :not(:defined) { visibility: hidden !important; }',
+    ],
+  ])(
+    'stores no value with %s',
+    async (_name, css) => {
+      const got = await shotThroughSink(css);
+      expect(got.red).toBe(0);
+      if (got.path) expect(got.stored).toHaveLength(1);
+      else expect(got.stats.failed).toBe(1);
+    },
+    60_000,
+  );
+
+  it('stores no value when the page replaces getBoundingClientRect', async () => {
+    // The boxes are read in an isolated world, where the page's own scripts can't reach.
+    const got = await shotThroughSink(
+      '',
+      FIELD +
+        '<script>Element.prototype.getBoundingClientRect = function () { return new DOMRect(0, 0, 0, 0); };</script>',
+    );
+    expect(got.red).toBe(0);
+    if (got.path) expect(got.stored).toHaveLength(1);
+    else expect(got.stats.failed).toBe(1);
   }, 60_000);
 });

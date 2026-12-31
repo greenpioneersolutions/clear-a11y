@@ -2,11 +2,11 @@ import { decodePng, type RgbaImage } from './png.js';
 
 /**
  * The check on the captured image of a masked screenshot (ADR 0035, Amendment 5). The DOM checks
- * read the page, not the image: a page's own CSS can hide or restyle Playwright's mask overlay
- * (`x-pw-glass { display: none }`, `:not(:defined) { visibility: hidden }`, opacity, a clip-path)
- * or the boxes drawn over text, and the page would still read as masked. So the image itself is
- * decoded, and every box that should be painted must be the mask colour in it, or the screenshot
- * is dropped. Everything here is pure.
+ * read the page, not the image: a page's own CSS can hide or restyle the mask boxes (display,
+ * opacity, a clip-path, a striped mask-image) and the page would still read as masked. So the
+ * image itself is decoded, and every masked element's box, read on the frozen page right before
+ * and right after the capture, must be the mask colour in it, or the screenshot is dropped.
+ * Everything here is pure.
  *
  * The rule, in image pixels (device pixels, or CSS pixels for `scale: 'css'`):
  *
@@ -259,14 +259,14 @@ export function checkMaskPixels(
 }
 
 /**
- * Decodes the PNG `png` captured from `clip` (or the whole viewport) and checks every box in
- * `boxes` (CSS px, viewport coordinates) is painted `color` in it. Refuses (never throws) when the
- * image can't be decoded, its size doesn't fit the area, or the colour can't be read. Pure.
+ * Decodes the PNG `png` captured from `area` (whole CSS pixels of the viewport, `capturedArea`) and
+ * checks every box in `boxes` (CSS px, viewport coordinates) is painted `color` in it. Refuses
+ * (never throws) when the image can't be decoded, its size doesn't fit the area, or the colour
+ * can't be read. Pure.
  */
 export function checkMaskedImage(
   png: Uint8Array,
-  clip: ScreenshotArea | undefined,
-  viewport: { width: number; height: number },
+  area: ScreenshotArea,
   boxes: readonly MaskBox[],
   color: string,
   options: MaskPixelOptions = {},
@@ -279,8 +279,6 @@ export function checkMaskedImage(
   } catch (err) {
     return { ok: false, reason: `the image can't be decoded (${(err as Error).message})` };
   }
-  const area = capturedArea(clip, viewport);
-  if (!area) return { ok: false, reason: 'the captured area is empty' };
   const scale = imageScale(img, area);
   if (scale === undefined) {
     return { ok: false, reason: "the image's size doesn't match the captured area" };
@@ -291,4 +289,64 @@ export function checkMaskedImage(
     rgb,
     options,
   );
+}
+
+/**
+ * One read of the masked elements' boxes, in the order the elements were found:
+ * `[left, top, right, bottom]` (CSS px, viewport coordinates), or null for an element no longer on
+ * the page.
+ */
+export type MaskRead = readonly (readonly [number, number, number, number] | null)[];
+
+/** Largest move, in CSS px, of any edge of a masked box between two reads of a frozen page. */
+export const MASK_READ_TOLERANCE = 0.5;
+
+const hasArea = (r: readonly number[]) =>
+  (r[2] as number) - (r[0] as number) > 0 && (r[3] as number) - (r[1] as number) > 0;
+
+/**
+ * Why three reads of the masked elements on a frozen page disagree, or undefined when they agree:
+ * `drawn` (where the boxes were drawn), `before` and `after` (right before and right after the
+ * capture). The reads must list the same elements; an element must stay on the page; an element
+ * with a box in any read must have one in every read (none may vanish, shrink to nothing or
+ * appear); and no edge may move more than `tolerance` between `drawn` and `before`, or between
+ * `before` and `after`. Pure.
+ */
+export function compareMaskReads(
+  drawn: MaskRead,
+  before: MaskRead,
+  after: MaskRead,
+  tolerance = MASK_READ_TOLERANCE,
+): string | undefined {
+  if (drawn.length !== before.length || before.length !== after.length) {
+    return 'the masked elements changed while the shot was taken';
+  }
+  const close = (a: readonly number[], b: readonly number[]) =>
+    a.every((v, k) => Number.isFinite(v) && Math.abs(v - (b[k] as number)) <= tolerance);
+  for (let i = 0; i < drawn.length; i++) {
+    const d = drawn[i];
+    const b = before[i];
+    const a = after[i];
+    if (!d || !b || !a) return 'a masked element left the page while the shot was taken';
+    const boxed = [d, b, a].map(hasArea);
+    if (boxed.some((x) => x !== boxed[0])) {
+      return 'a masked box went missing, shrank to nothing or appeared while the shot was taken';
+    }
+    if (!boxed[0]) continue;
+    if (!close(d, b) || !close(b, a)) {
+      return 'a masked element moved while the shot was taken';
+    }
+  }
+  return undefined;
+}
+
+/** The boxes with an area in `reads`, for the image check. Pure. */
+export function readBoxes(...reads: MaskRead[]): MaskBox[] {
+  const out: MaskBox[] = [];
+  for (const read of reads) {
+    for (const r of read) {
+      if (r && hasArea(r)) out.push({ left: r[0], top: r[1], right: r[2], bottom: r[3] });
+    }
+  }
+  return out;
 }
