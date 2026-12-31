@@ -1,4 +1,4 @@
-import type { RuleMeta, Tier } from '@clear-a11y/core';
+import { NEVER_PRESS_PHRASES, phraseMatcher, type RuleMeta, type Tier } from '@clear-a11y/core';
 
 export const motionWithoutPauseRule: RuleMeta = {
   id: 'visual/motion-without-pause',
@@ -181,16 +181,46 @@ export type RevealedAction =
 /** At most this many fallback trials per page: each one reloads the page and watches again. */
 export const MAX_FALLBACK_TRIALS = 3;
 
+/**
+ * Words the motion check's fallback refuses on top of the never-press list every engine shares
+ * (`NEVER_PRESS_PHRASES` in `@clear-a11y/core`, #119): it presses controls nobody chose for it
+ * while it looks for a pause setting, so it also stays off anything that clears, cancels, orders,
+ * submits, sends, posts, publishes, bids, books, confirms, subscribes, downloads, uploads, shares,
+ * prints or reports.
+ */
+export const VISUAL_EXTRA_UNSAFE_PHRASES: readonly string[] = [
+  'clear',
+  'cancel',
+  'order',
+  'submit',
+  'send',
+  'post',
+  'publish',
+  'bid',
+  'book',
+  'confirm',
+  'subscribe',
+  'download',
+  'upload',
+  'share',
+  'print',
+  'report',
+];
+
+const UNSAFE = phraseMatcher([...NEVER_PRESS_PHRASES, ...VISUAL_EXTRA_UNSAFE_PHRASES]);
+
 /** Names of controls a scan must never press: they delete, send, pay or sign out. */
-export const DESTRUCTIVE_CONTROL_NAME =
-  /\b(delete|remove|clear|reset|erase|discard|cancel|log ?out|sign ?out|unsubscribe|deactivate|buy|pay|purchase|order|checkout|check out|submit|send|post|publish|bid|book|confirm|subscribe|download|upload|share|print|report)\b/i;
+export const DESTRUCTIVE_CONTROL_NAME: RegExp = UNSAFE.pattern;
 
 const norm = (s: string): string => s.replace(/\s+/g, ' ').trim();
+
+/** Pure: does a control's name hold a word the motion fallback never presses? */
+const namesUnsafe = (n: string): boolean => UNSAFE.test(n);
 
 /** Pure: does a control's name read like it deletes, sends, pays or signs out? Long names count. */
 export function isDestructiveControlName(name: string): boolean {
   const n = norm(name);
-  return n.length > MAX_CONTROL_NAME || DESTRUCTIVE_CONTROL_NAME.test(n);
+  return n.length > MAX_CONTROL_NAME || namesUnsafe(n);
 }
 
 /** Name of a field that sets how often content updates, or how fast it moves. */
@@ -210,11 +240,7 @@ export const FREQUENCY_APPLY_NAME =
 /** Pure: does a button next to a frequency field read like it applies the setting? */
 export function isFrequencyApplyName(name: string): boolean {
   const n = norm(name);
-  return (
-    n.length <= MAX_CONTROL_NAME &&
-    FREQUENCY_APPLY_NAME.test(n) &&
-    !DESTRUCTIVE_CONTROL_NAME.test(n)
-  );
+  return n.length <= MAX_CONTROL_NAME && FREQUENCY_APPLY_NAME.test(n) && !namesUnsafe(n);
 }
 
 /** Name of a same-page opener that may hold motion controls ("Settings", "Control changes"). */
@@ -231,7 +257,7 @@ export function isControlPanelOpenerName(name: string): boolean {
     n.length <= MAX_CONTROL_NAME &&
     CONTROL_PANEL_OPENER_NAME.test(n) &&
     !PAGE_PAUSE_CONTROL_NAME.test(n) &&
-    !DESTRUCTIVE_CONTROL_NAME.test(n)
+    !namesUnsafe(n)
   );
 }
 
@@ -245,7 +271,7 @@ export function isRevealedPauseControlName(name: string): boolean {
   return (
     n.length <= MAX_CONTROL_NAME &&
     (PAGE_PAUSE_CONTROL_NAME.test(n) || MOTION_TOGGLE_NAME.test(n)) &&
-    !DESTRUCTIVE_CONTROL_NAME.test(n)
+    !namesUnsafe(n)
   );
 }
 

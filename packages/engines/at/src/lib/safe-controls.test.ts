@@ -1,4 +1,10 @@
-import { isSafeToProbe, UNSAFE_CONTROL_NAME } from './safe-controls.js';
+import { NEVER_PRESS_PHRASES } from '@clear-a11y/core';
+import {
+  AT_EXTRA_UNSAFE_PHRASES,
+  isSafeToProbe,
+  keepSafeToProbe,
+  UNSAFE_CONTROL_NAME,
+} from './safe-controls.js';
 
 describe('isSafeToProbe', () => {
   it('allows searching, filtering and counting controls', () => {
@@ -47,6 +53,57 @@ describe('isSafeToProbe', () => {
     expect(isSafeToProbe(`${'close my '.repeat(50_000)}accoun`)).toBe(true);
     expect(isSafeToProbe(`${'w'.repeat(100_000)}ipe`)).toBe(true);
     expect(isSafeToProbe(`${'close my '.repeat(50_000)}account`)).toBe(false);
+  });
+
+  it('refuses every phrase of the never-press list every engine shares, and its own words (#119)', () => {
+    for (const phrase of [...NEVER_PRESS_PHRASES, ...AT_EXTRA_UNSAFE_PHRASES]) {
+      expect(isSafeToProbe(phrase), phrase).toBe(false);
+      expect(new RegExp(UNSAFE_CONTROL_NAME.source, 'i').test(phrase), phrase).toBe(true);
+    }
+    // Words the shared list brought that this engine's own list lacked before.
+    for (const name of ['Check out', 'Donate', 'Make payment', 'Clear my history', 'Log-out'])
+      expect(isSafeToProbe(name), name).toBe(false);
+  });
+
+  it('sends a pattern into the page that reads any separator between words', () => {
+    const inPage = new RegExp(UNSAFE_CONTROL_NAME.source, 'i');
+    for (const name of [
+      'send_message',
+      'Log\u00a0out',
+      'close-my-account',
+      'Sign - out',
+      'submit\torder',
+      'btn_delete',
+      'Clear\u00a0all\u00a0history',
+    ]) {
+      expect(inPage.test(name), name).toBe(true);
+    }
+    for (const name of ['Sender details', 'Ordering help', 'Closet accounts'])
+      expect(inPage.test(name), name).toBe(false);
+  });
+
+  it('reads the names the page picked again in Node (#119)', () => {
+    // The in-page pattern can't see these; the word reader can.
+    expect(new RegExp(UNSAFE_CONTROL_NAME.source, 'i').test('Del\u200bete')).toBe(false);
+    const picked = [
+      { name: 'Del\u200bete' },
+      { name: 'Ｓｅｎｄ' },
+      { name: 'sİgn out' },
+      { name: 'Load more' },
+    ];
+    expect(keepSafeToProbe(picked).map((b) => b.name)).toEqual(['Load more']);
+  });
+
+  it('reads every string the page tested, not only the name it kept', () => {
+    const picked = [
+      // An input button's name is its value; the page kept only `aria-label ?? innerText`.
+      { name: '', tested: ['', '', 'Ｄｅｌｅｔｅ account'] },
+      { name: 'More', tested: ['More', 'Del\u200bete account', ''] },
+      { name: 'Load more', tested: ['', 'Load more', ''] },
+    ];
+    expect(keepSafeToProbe(picked, (b) => [b.name, ...b.tested]).map((b) => b.name)).toEqual([
+      'Load more',
+    ]);
   });
 
   it('can be sent into the page as a source string', () => {

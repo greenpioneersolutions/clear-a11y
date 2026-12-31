@@ -180,7 +180,7 @@ export function listboxStep(
  */
 export function planCustomControl(
   raw: CustomControlRaw,
-  destructive: RegExp,
+  destructive: { test(text: string): boolean },
 ): InputCandidate | null {
   const base = {
     selector: raw.selector,
@@ -253,7 +253,7 @@ export function planCustomControl(
  */
 export function selectArrowTarget(
   following: readonly { value: string; text: string; disabled: boolean }[],
-  destructive: RegExp,
+  destructive: { test(text: string): boolean },
 ): { value: string; label: string } | null {
   const next = following.find((o) => !o.disabled);
   if (!next || destructive.test(next.text) || destructive.test(next.value)) return null;
@@ -269,7 +269,7 @@ export function selectArrowTarget(
 export function mergeCandidates(
   native: readonly (InputCandidate & { order: number })[],
   custom: readonly CustomControlRaw[],
-  destructive: RegExp,
+  destructive: { test(text: string): boolean },
   max: number,
 ): InputCandidate[] {
   const planned: (InputCandidate & { order: number })[] = [];

@@ -73,6 +73,15 @@ if (parsed.ok) {
 }
 ```
 
+**Press safety** (#119, [decision](../../docs/decisions/2026-12-31-one-never-press-list.md)). Every engine that presses, clicks, types into or changes controls to probe a page, and the runner's native app explorer, refuses the controls named in `NEVER_PRESS_PHRASES`: names that delete or wipe data, close or cancel an account or subscription, end the session, or spend or move money. `isUnsafeToActivate(name)` reads the whole name as words (letters and digits, normalized to NFC, zero-width characters dropped) and matches the phrases as whole words, ignoring case and the punctuation between words, in linear time: "Log-out" and "Close my account" match; "Payment options help", "Clear filters" and "Close" don't. Code that runs inside the page sends `NEVER_PRESS_PATTERN.source` instead, a regex with no overlapping quantifiers. An engine may refuse words of its own on top with `phraseMatcher([...NEVER_PRESS_PHRASES, ...extra])` (engine-at adds send and submit), never fewer. The flow list `COMMIT_PHRASES` (`isCommitLikeName`, ADR 0035) is built from it: `NEVER_PRESS_PHRASES` plus `COMMIT_ONLY_PHRASES` (order, send, submit, confirm, reserve, book, subscribe, clear, cancel), which a page reached by a recorded flow never presses either.
+
+```ts
+import { isUnsafeToActivate } from '@clear-a11y/core';
+
+isUnsafeToActivate('Close my account'); // true
+isUnsafeToActivate('Clear filters'); // false
+```
+
 The Finding schema is a public API. Changes to it go through an architecture decision record and are called out in the changelog.
 
 ## Documentation

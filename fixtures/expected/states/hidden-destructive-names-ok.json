@@ -1,0 +1,6 @@
+{
+  "page": "states/hidden-destructive-names-ok.html",
+  "title": "Account tools: names that hide a destructive word",
+  "correctPattern": true,
+  "issues": []
+}

@@ -1,5 +1,19 @@
-import { MAX_SKIPPED_CONTROLS, uniqueSkipped, withoutCommitLike } from './discover.js';
-import { COMMIT_PHRASES, isCommitLikeName, isDestructiveName, nameWords } from './safety.js';
+import {
+  candidateStillSafe,
+  MAX_SKIPPED_CONTROLS,
+  recheckPicked,
+  uniqueSkipped,
+  withoutCommitLike,
+} from './discover.js';
+import {
+  COMMIT_PHRASES,
+  DESTRUCTIVE_NAME,
+  DESTRUCTIVE_NAME_CHECK,
+  isCommitLikeName,
+  isDestructiveName,
+  nameWords,
+  recheckNames,
+} from './safety.js';
 
 describe('isCommitLikeName (flow pages, ADR 0035)', () => {
   it.each([
@@ -152,5 +166,75 @@ describe('skipped controls', () => {
         { selector: '#a', name: 'Pay now' },
       ]),
     ).toEqual([{ selector: '#a', name: 'Pay' }]);
+  });
+});
+
+describe('names the page picked, read again in Node (#119)', () => {
+  it('refuses zero-width and full-width names the in-page pattern let through', () => {
+    for (const name of ['Del\u200bete row', 'Ｄｅｌｅｔｅ row', 'sİgn out']) {
+      expect(new RegExp(DESTRUCTIVE_NAME.source, 'i').test(name), name).toBe(false);
+      expect(isDestructiveName(name), name).toBe(true);
+      expect(DESTRUCTIVE_NAME_CHECK.test(name), name).toBe(true);
+    }
+  });
+
+  it('moves refused candidates and forms to the skipped list', () => {
+    const picked = recheckPicked(
+      [
+        { selector: '#more', name: 'Show more' },
+        { selector: '#del', name: 'Del\u200bete row' },
+      ],
+      [
+        { submit: '#search-go', submitName: 'Search' },
+        { submit: '#wipe', submitName: 'Ｗｉｐｅ my data' },
+      ],
+    );
+    expect(picked.candidates.map((c) => c.selector)).toEqual(['#more']);
+    expect(picked.forms.map((f) => f.submit)).toEqual(['#search-go']);
+    expect(picked.skipped).toEqual([
+      { selector: '#del', name: 'Del\u200bete row' },
+      { selector: '#wipe', name: 'Ｗｉｐｅ my data' },
+    ]);
+  });
+
+  it('refuses an item when any of its names is destructive, and skips missing names', () => {
+    const items = [
+      { name: 'Sort', option: 'Newest' },
+      { name: 'Account', option: 'Del\u200bete account' },
+      { name: 'Size', option: undefined },
+    ];
+    const { kept, refused } = recheckNames(items, (i) => [i.name, i.option]);
+    expect(kept.map((i) => i.name)).toEqual(['Sort', 'Size']);
+    expect(refused.map((i) => i.name)).toEqual(['Account']);
+  });
+});
+
+describe('candidateStillSafe (#119)', () => {
+  const parts = (text: string) => ['', '', '', '', '', text];
+
+  it('presses the element only when it is the one chosen and its name is safe', () => {
+    expect(candidateStillSafe('Show more', { name: 'Show more', parts: parts('Show more') })).toBe(
+      true,
+    );
+    // Gone, or another element at the selector after the page was loaded again.
+    expect(candidateStillSafe('Show more', null)).toBe(false);
+    expect(
+      candidateStillSafe('Show more', { name: 'Delete account', parts: parts('Delete account') }),
+    ).toBe(false);
+  });
+
+  it('refuses when any string its name could come from is destructive', () => {
+    expect(
+      candidateStillSafe('More', {
+        name: 'More',
+        parts: ['More', '', '', '', '', 'Del\u200bete account'],
+      }),
+    ).toBe(false);
+    expect(
+      candidateStillSafe('Options', {
+        name: 'Options',
+        parts: ['', '', '', '', 'Ｗｉｐｅ data', ''],
+      }),
+    ).toBe(false);
   });
 });

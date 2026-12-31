@@ -1,3 +1,4 @@
+import { NEVER_PRESS_PHRASES } from '@clear-a11y/core';
 import {
   MIN_ABSOLUTE_COVERAGE,
   MIN_FIXED_COVERAGE,
@@ -194,5 +195,14 @@ describe('unsafeToPress', () => {
 
   it('accepts ordinary menu controls', () => {
     expect(unsafeToPress('Services')).toBe(false);
+  });
+
+  it('flags every phrase of the never-press list every engine shares (#119)', () => {
+    for (const phrase of NEVER_PRESS_PHRASES) expect(unsafeToPress(phrase), phrase).toBe(true);
+    // Words the shared list brought that this engine's own list lacked before.
+    for (const name of ['Wipe my data', 'Close my account', 'Clear history', 'Discard changes'])
+      expect(unsafeToPress(name), name).toBe(true);
+    for (const name of ['Clear filters', 'Close', 'Open gallery'])
+      expect(unsafeToPress(name), name).toBe(false);
   });
 });

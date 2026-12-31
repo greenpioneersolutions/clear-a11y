@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { parseFlowValue } from './flow-credentials.js';
+import { nameWords, NEVER_PRESS_PHRASES, wordsHavePhrase } from './press-safety.js';
 
 /**
  * Recorded flows (ADR 0035): a small, versioned JSON file that lists the steps of a journey
@@ -613,76 +614,34 @@ export function describeFlowStep(step: FlowStep): string {
 }
 
 /**
- * Phrases that commit something on a page reached by a recorded flow (ADR 0035, Consequences): a
- * flow may be signed in, so exploring its pages must never pay, order, delete or send anything.
- * Matched as whole words, ignoring case, against a control's accessible name. Each entry is one
- * or more lower-case words. It covers at least every word engine-at's probes treat as unsafe
- * (`UNSAFE_CONTROL_NAME`), and leans to caution: a sign-in "Submit" matches too.
+ * Words that commit a form or a booking, on top of `NEVER_PRESS_PHRASES`: a page reached by a
+ * recorded flow never presses these either. Off flow pages they stay pressable for engines that
+ * don't add them, so the state explorer can still press a dialog's "Cancel" or "Clear filters"
+ * under its route guard.
  */
-export const COMMIT_PHRASES: readonly string[] = [
-  'pay',
-  'make payment',
-  'buy',
-  'purchase',
-  'checkout',
-  'check out',
+export const COMMIT_ONLY_PHRASES: readonly string[] = [
   'order',
   'send',
   'submit',
   'confirm',
   'reserve',
   'book',
-  'transfer',
-  'donate',
   'subscribe',
-  'unsubscribe',
-  'delete',
-  'remove',
-  'discard',
   'clear',
   'cancel',
-  'reset',
-  'erase',
-  'wipe',
-  'destroy',
-  'deactivate',
-  'close account',
-  'close my account',
-  'log out',
-  'logout',
-  'sign out',
-  'signout',
 ];
 
-const MAX_NAME = 500;
-
-/** Characters with no width that could hide a word's split: dropped before a name is read. */
-const ZERO_WIDTH = new Set(['\u00ad', '\u200b', '\u200c', '\u200d', '\u2060', '\ufeff']);
-
 /**
- * Lower-case words of `text`, read by hand: no regex over the whole page text. The text is
- * normalized to NFC and zero-width characters are dropped first, so "Pl\u200bace order" and a
- * decomposed "é" read as one word. A word is letters, digits and the combining marks inside it.
+ * Phrases that commit something on a page reached by a recorded flow (ADR 0035, Consequences): a
+ * flow may be signed in, so exploring its pages must never pay, order, delete or send anything.
+ * Matched as whole words, ignoring case, against a control's accessible name. Each entry is one
+ * or more lower-case words. It is the never-press list every engine shares (`NEVER_PRESS_PHRASES`,
+ * #119) plus `COMMIT_ONLY_PHRASES`, so it covers at least every word engine-at's probes treat as
+ * unsafe (`UNSAFE_CONTROL_NAME`), and leans to caution: a sign-in "Submit" matches too.
  */
-export function nameWords(text: string): string[] {
-  const words: string[] = [];
-  let word = '';
-  const clean = [...text.slice(0, MAX_NAME * 2).normalize('NFC')]
-    .filter((ch) => !ZERO_WIDTH.has(ch))
-    .join('')
-    .slice(0, MAX_NAME);
-  for (const ch of clean.toLowerCase()) {
-    if (/[\p{L}\p{N}]/u.test(ch) || (word && /\p{M}/u.test(ch))) word += ch;
-    else if (word) {
-      words.push(word);
-      word = '';
-    }
-  }
-  if (word) words.push(word);
-  return words;
-}
-
-const COMMIT_WORDS = COMMIT_PHRASES.map((p) => p.split(' '));
+export const COMMIT_PHRASES: readonly string[] = [
+  ...new Set([...NEVER_PRESS_PHRASES, ...COMMIT_ONLY_PHRASES]),
+];
 
 /**
  * True when a control's accessible name holds a commit-like phrase as whole words, ignoring case:
@@ -692,13 +651,7 @@ const COMMIT_WORDS = COMMIT_PHRASES.map((p) => p.split(' '));
  * default (ADR 0035, Amendment 1).
  */
 export function isCommitLikeName(name: string): boolean {
-  const words = nameWords(name);
-  return COMMIT_WORDS.some((phrase) => {
-    for (let i = 0; i + phrase.length <= words.length; i++) {
-      if (phrase.every((w, j) => words[i + j] === w)) return true;
-    }
-    return false;
-  });
+  return wordsHavePhrase(nameWords(name), COMMIT_PHRASES);
 }
 
 /**

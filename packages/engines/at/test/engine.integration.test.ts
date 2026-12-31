@@ -29,6 +29,17 @@ describe('engine-at (integration)', () => {
     });
   });
 
+  it('never presses a button whose name hides a destructive word from the in-page pattern (#119)', async () => {
+    const fx = await harness.open('states/hidden-destructive-names-ok.html');
+    const pressed: string[] = [];
+    await fx.page.context().route('**/api/**', async (route) => {
+      pressed.push(route.request().url());
+      await route.fulfill({ status: 204, body: '' });
+    });
+    expect(await createAtEngine().run(fx.ctx)).toEqual([]);
+    expect(pressed).toEqual([]);
+  });
+
   describe('names, roles and states', () => {
     it('finds the disclosure that never exposes aria-expanded', async () => {
       const f = expectFinding(await scan('at/disclosure-no-state.html'), {

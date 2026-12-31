@@ -1,4 +1,4 @@
-import { resolveConfig } from '@clear-a11y/core';
+import { NEVER_PRESS_PHRASES, resolveConfig } from '@clear-a11y/core';
 import { classifyState, significant, type Candidate, type Revealed } from './classify.js';
 import { invalidValueFor, type FieldInfo } from './invalid-value.js';
 import { resolveStatesOptions } from './options.js';
@@ -193,6 +193,16 @@ describe('safety', () => {
     ]) {
       expect(isDestructiveName(name), name).toBe(false);
     }
+  });
+
+  it('recognises every phrase of the never-press list every engine shares (#119)', () => {
+    for (const phrase of NEVER_PRESS_PHRASES) {
+      expect(isDestructiveName(phrase), phrase).toBe(true);
+      expect(new RegExp(DESTRUCTIVE_NAME.source, 'i').test(phrase), phrase).toBe(true);
+    }
+    // Words the shared list brought that the explorer's own list lacked before.
+    for (const name of ['Discard draft', 'Make payment', 'close_account'])
+      expect(isDestructiveName(name), name).toBe(true);
   });
 
   it('reads a long adversarial name quickly', () => {
