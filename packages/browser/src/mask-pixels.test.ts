@@ -1,0 +1,248 @@
+import {
+  capturedArea,
+  checkMaskedImage,
+  checkMaskPixels,
+  imageScale,
+  MASK_PIXEL_BUDGET,
+  parseMaskColor,
+  toImageRect,
+  type MaskBox,
+} from './mask-pixels.js';
+import { encodePng, type RgbaImage } from './png.js';
+
+const BLACK: [number, number, number] = [0, 0, 0];
+
+/** A `w` × `h` image, white, with `paint` boxes (image pixels, end exclusive) filled `rgb`. */
+function image(
+  w: number,
+  h: number,
+  paint: { x0: number; y0: number; x1: number; y1: number; rgb?: number[] }[] = [],
+): RgbaImage {
+  const data = new Uint8Array(w * h * 4).fill(255);
+  for (const p of paint) {
+    for (let y = p.y0; y < p.y1; y++) {
+      for (let x = p.x0; x < p.x1; x++) data.set([...(p.rgb ?? BLACK), 255], (y * w + x) * 4);
+    }
+  }
+  return { width: w, height: h, data };
+}
+
+const box = (left: number, top: number, right: number, bottom: number): MaskBox => ({
+  left,
+  top,
+  right,
+  bottom,
+});
+
+describe('parseMaskColor', () => {
+  it('reads #rgb and #rrggbb', () => {
+    expect(parseMaskColor('#000000')).toEqual([0, 0, 0]);
+    expect(parseMaskColor('#1a5FB4')).toEqual([0x1a, 0x5f, 0xb4]);
+    expect(parseMaskColor('#f0a')).toEqual([255, 0, 170]);
+  });
+
+  it('refuses any other form, so a colour it can not read is never checked as passed', () => {
+    for (const c of ['black', 'rgb(0,0,0)', '#00000080', '#0000', '', '#'.padEnd(10_000, 'f')]) {
+      expect(parseMaskColor(c)).toBeUndefined();
+    }
+  });
+});
+
+describe('capturedArea and imageScale', () => {
+  const view = { width: 800, height: 600 };
+
+  it('is the whole viewport without a clip, and the clip cut to the viewport with one', () => {
+    expect(capturedArea(undefined, view)).toEqual({ x: 0, y: 0, width: 800, height: 600 });
+    expect(capturedArea({ x: 700, y: -20, width: 200, height: 100 }, view)).toEqual({
+      x: 700,
+      y: 0,
+      width: 100,
+      height: 80,
+    });
+    expect(capturedArea({ x: 900, y: 0, width: 50, height: 50 }, view)).toBeUndefined();
+  });
+
+  it('reads the device pixel ratio from the image, or refuses a size that does not fit', () => {
+    const area = { x: 10, y: 10, width: 100, height: 50 };
+    expect(imageScale({ width: 100, height: 50 }, area)).toBe(1);
+    expect(imageScale({ width: 200, height: 100 }, area)).toBe(2);
+    expect(imageScale({ width: 150, height: 75 }, area)).toBe(1.5);
+    expect(imageScale({ width: 200, height: 50 }, area)).toBeUndefined();
+    expect(imageScale({ width: 0, height: 0 }, area)).toBeUndefined();
+    // Chromium captures whole CSS pixels of the area (rounded down).
+    expect(imageScale({ width: 100, height: 50 }, { ...area, width: 100.6 })).toBe(1);
+  });
+});
+
+describe('checkMaskPixels', () => {
+  it('passes a fully painted box', () => {
+    const img = image(40, 40, [{ x0: 5, y0: 5, x1: 35, y1: 25 }]);
+    const r = checkMaskPixels(img, [box(5, 5, 35, 25)], BLACK);
+    expect(r.ok).toBe(true);
+  });
+
+  it('allows one pixel of anti-aliasing or rounding on each edge', () => {
+    // Painted one pixel short on every side: the outer ring of the box is not checked.
+    const img = image(40, 40, [{ x0: 6, y0: 6, x1: 34, y1: 24 }]);
+    expect(checkMaskPixels(img, [box(5, 5, 35, 25)], BLACK).ok).toBe(true);
+    // Two pixels short is a gap.
+    const short = image(40, 40, [{ x0: 7, y0: 7, x1: 33, y1: 23 }]);
+    expect(checkMaskPixels(short, [box(5, 5, 35, 25)], BLACK).ok).toBe(false);
+  });
+
+  it('fails a box with one unpainted stripe, wherever the stripe is', () => {
+    for (const stripe of [6, 13, 20, 33]) {
+      // A 1 px column left unpainted, as text showing through a gap would.
+      const img = image(40, 40, [
+        { x0: 5, y0: 5, x1: stripe, y1: 25 },
+        { x0: stripe + 1, y0: 5, x1: 35, y1: 25 },
+      ]);
+      const r = checkMaskPixels(img, [box(5, 5, 35, 25)], BLACK);
+      expect(r.ok, `stripe at ${stripe}`).toBe(false);
+    }
+    // A 1 px row too.
+    const row = image(40, 40, [
+      { x0: 5, y0: 5, x1: 35, y1: 15 },
+      { x0: 5, y0: 16, x1: 35, y1: 25 },
+    ]);
+    expect(checkMaskPixels(row, [box(5, 5, 35, 25)], BLACK).ok).toBe(false);
+  });
+
+  it('fails a box the overlay left unpainted (a hidden overlay) at its first sampled pixel', () => {
+    const r = checkMaskPixels(image(40, 40), [box(5, 5, 35, 25)], BLACK);
+    expect(r).toMatchObject({ ok: false, reason: expect.stringMatching(/image pixel \(6, 6\)/) });
+  });
+
+  it('places boxes at device pixel ratio 2, with the clip offset', () => {
+    // A field at 20,30 to 60,40 CSS px, in a clip from 10,20: image pixels 20,20 to 100,40.
+    const area = { x: 10, y: 20, width: 100, height: 50 };
+    const placed = toImageRect(box(20, 30, 60, 40), area, 2);
+    expect(placed).toEqual(box(20, 20, 100, 40));
+    const img = image(200, 100, [{ x0: 20, y0: 20, x1: 100, y1: 40 }]);
+    expect(checkMaskPixels(img, [placed], BLACK).ok).toBe(true);
+    // Placed at ratio 1 instead, the same box would read wrong pixels and fail.
+    expect(checkMaskPixels(img, [toImageRect(box(20, 30, 60, 40), area, 1)], BLACK).ok).toBe(false);
+  });
+
+  it('checks only the part of a box inside the image', () => {
+    // The box runs off the left and top of the image; only its visible part is painted.
+    const img = image(30, 30, [{ x0: 0, y0: 0, x1: 12, y1: 12 }]);
+    expect(checkMaskPixels(img, [box(-50, -50, 12, 12)], BLACK).ok).toBe(true);
+    // Wholly outside: nothing to check.
+    expect(checkMaskPixels(image(30, 30), [box(40, 40, 80, 80)], BLACK)).toEqual({
+      ok: true,
+      checked: 0,
+    });
+    // A sliver under 1 pixel inside the image holds no pixel of its own.
+    expect(checkMaskPixels(image(30, 30), [box(29.5, 0, 60, 30)], BLACK).ok).toBe(true);
+    // An unpainted visible part fails.
+    expect(checkMaskPixels(image(30, 30), [box(-50, -50, 12, 12)], BLACK).ok).toBe(false);
+  });
+
+  it('checks the centre pixel of a tiny box', () => {
+    // 4 × 4 pixels: 2 × 2 left after shrinking, so the centre pixel decides.
+    const centre = image(20, 20, [{ x0: 7, y0: 7, x1: 8, y1: 8 }]);
+    expect(checkMaskPixels(centre, [box(5, 5, 9, 9)], BLACK).ok).toBe(true);
+    expect(checkMaskPixels(image(20, 20), [box(5, 5, 9, 9)], BLACK).ok).toBe(false);
+    // A 1 × 1 box.
+    const dot = image(20, 20, [{ x0: 3, y0: 4, x1: 4, y1: 5 }]);
+    expect(checkMaskPixels(dot, [box(3, 4, 4, 5)], BLACK).ok).toBe(true);
+    // A thin line of text 2 pixels tall, 30 wide.
+    const line = image(40, 20, [{ x0: 2, y0: 10, x1: 32, y1: 12 }]);
+    expect(checkMaskPixels(line, [box(2, 10, 32, 12)], BLACK).ok).toBe(true);
+  });
+
+  it('uses the exact mask colour, within a tolerance of 2 per channel, and opaque', () => {
+    const navy: [number, number, number] = [0x1a, 0x5f, 0xb4];
+    const near = image(20, 20, [{ x0: 0, y0: 0, x1: 20, y1: 20, rgb: [0x1b, 0x5d, 0xb4] }]);
+    expect(checkMaskPixels(near, [box(0, 0, 20, 20)], navy).ok).toBe(true);
+    const off = image(20, 20, [{ x0: 0, y0: 0, x1: 20, y1: 20, rgb: [0x1a, 0x5f, 0xb8] }]);
+    expect(checkMaskPixels(off, [box(0, 0, 20, 20)], navy).ok).toBe(false);
+    // Black within the tolerance is still black; dark grey is not.
+    const grey = image(20, 20, [{ x0: 0, y0: 0, x1: 20, y1: 20, rgb: [40, 40, 40] }]);
+    expect(checkMaskPixels(grey, [box(0, 0, 20, 20)], BLACK).ok).toBe(false);
+    // A transparent pixel of the right colour is not painted.
+    const clear = image(20, 20, [{ x0: 0, y0: 0, x1: 20, y1: 20 }]);
+    for (let i = 3; i < clear.data.length; i += 4) clear.data[i] = 0;
+    expect(checkMaskPixels(clear, [box(0, 0, 20, 20)], BLACK).ok).toBe(false);
+  });
+
+  it('samples a large box on a grid, with every edge pixel', () => {
+    const img = image(400, 400, [{ x0: 0, y0: 0, x1: 400, y1: 400 }]);
+    const r = checkMaskPixels(img, [box(0, 0, 400, 400)], BLACK);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    // 398 × 398 after shrinking: about 4 × 398 edge pixels and (398 / 4)² inside, far below 398².
+    expect(r.checked).toBeGreaterThan(4 * 396);
+    expect(r.checked).toBeLessThan((398 * 398) / 8);
+  });
+
+  it('refuses a broken box, an image of the wrong size and work past the budget', () => {
+    expect(checkMaskPixels(image(10, 10), [box(Number.NaN, 0, 5, 5)], BLACK).ok).toBe(false);
+    const broken = { width: 10, height: 10, data: new Uint8Array(12) };
+    expect(checkMaskPixels(broken, [], BLACK).ok).toBe(false);
+    const img = image(100, 100, [{ x0: 0, y0: 0, x1: 100, y1: 100 }]);
+    expect(checkMaskPixels(img, [box(0, 0, 100, 100)], BLACK, { budget: 50 })).toEqual({
+      ok: false,
+      reason: 'too many masked pixels to check',
+    });
+  });
+
+  it('handles a long adversarial list of boxes within its budget', () => {
+    const img = image(200, 200, [{ x0: 0, y0: 0, x1: 200, y1: 200 }]);
+    // 100,000 copies of one box: checked once.
+    const same = Array.from({ length: 100_000 }, () => box(0, 0, 200, 200));
+    const once = checkMaskPixels(img, same, BLACK);
+    const single = checkMaskPixels(img, [box(0, 0, 200, 200)], BLACK);
+    expect(once).toEqual(single);
+    // 100,000 different large boxes: refused once the budget is spent, never run to the end.
+    const many = Array.from({ length: 100_000 }, (_, i) => box(i / 1000, 0, 200, 200));
+    const refused = checkMaskPixels(img, many, BLACK, { budget: 100_000 });
+    expect(refused).toEqual({ ok: false, reason: 'too many masked pixels to check' });
+    // 100,000 tiny boxes, all painted: passes, one pixel each.
+    const tiny = Array.from({ length: 100_000 }, (_, i) =>
+      box(i % 199, Math.floor(i / 199) % 199, (i % 199) + 1, (Math.floor(i / 199) % 199) + 1),
+    );
+    expect(checkMaskPixels(img, tiny, BLACK).ok).toBe(true);
+    expect(MASK_PIXEL_BUDGET).toBeGreaterThan(1_000_000);
+  });
+});
+
+describe('checkMaskedImage', () => {
+  const view = { width: 50, height: 40 };
+  const png = (img: RgbaImage) => encodePng(img);
+
+  it('decodes the PNG, places the boxes in the clip and checks them', () => {
+    // A 2× capture of the clip 10,10 → 30,30; the field at 15,15 → 25,25 CSS px.
+    const img = image(40, 40, [{ x0: 10, y0: 10, x1: 30, y1: 30 }]);
+    const clip = { x: 10, y: 10, width: 20, height: 20 };
+    expect(checkMaskedImage(png(img), clip, view, [box(15, 15, 25, 25)], '#000000').ok).toBe(true);
+    expect(checkMaskedImage(png(image(40, 40)), clip, view, [box(15, 15, 25, 25)], '#000').ok).toBe(
+      false,
+    );
+  });
+
+  it('checks the whole viewport without a clip', () => {
+    const img = image(50, 40, [{ x0: 0, y0: 0, x1: 10, y1: 10 }]);
+    expect(checkMaskedImage(png(img), undefined, view, [box(0, 0, 10, 10)], '#000000').ok).toBe(
+      true,
+    );
+  });
+
+  it('refuses, never throws, when the image can not be decoded or does not fit', () => {
+    const boxes = [box(0, 0, 10, 10)];
+    expect(
+      checkMaskedImage(new Uint8Array([1, 2, 3]), undefined, view, boxes, '#000000'),
+    ).toMatchObject({ ok: false, reason: expect.stringMatching(/can't be decoded/) });
+    const truncated = png(image(50, 40)).subarray(0, 60);
+    expect(checkMaskedImage(truncated, undefined, view, boxes, '#000000').ok).toBe(false);
+    expect(checkMaskedImage(png(image(30, 30)), undefined, view, boxes, '#000000')).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/size/),
+    });
+    expect(checkMaskedImage(png(image(50, 40)), undefined, view, [], 'black')).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/colour/),
+    });
+  });
+});

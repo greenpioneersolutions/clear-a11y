@@ -1,5 +1,6 @@
 import type { Page } from 'playwright';
 import { memoryArtifactSink } from './artifacts.js';
+import { encodePng } from './png.js';
 import {
   createScreenshotMasking,
   isMaskedInputType,
@@ -49,6 +50,15 @@ function tree(spec: Spec[]): TextTree {
 
 const SECRET = 'reader@example.test';
 const has = (text: string) => text.toLowerCase().includes(SECRET);
+
+/** A `width` × `height` PNG, every pixel `rgb`: by default what a 10 × 10 viewport's capture is. */
+function solidPng(rgb: [number, number, number], width = 10, height = width): Buffer {
+  const data = new Uint8Array(width * height * 4);
+  for (let i = 0; i < data.length; i += 4) data.set([...rgb, 255], i);
+  return encodePng({ width, height, data });
+}
+const BLACK_PNG = solidPng([0, 0, 0]);
+const WHITE_PNG = solidPng([255, 255, 255]);
 
 describe('isMaskedInputType', () => {
   it('masks every input type that can hold typed text, and unknown types', () => {
@@ -199,12 +209,15 @@ describe('textMaskTargets', () => {
  * one, the last one repeats: the page changing). The in-page masking step (`maskInPage`, which
  * measures text boxes in a real browser and is covered by the runner's integration tests) is
  * simulated: `cover` marks the targets, `check` passes when every target is marked, `uncover`
- * takes the marks off.
+ * takes the marks off. The viewport is 10 × 10; the screenshot is all black (every masked box
+ * painted) unless another is given. Each locator measures `boxes` ([left, top, right, bottom], CSS
+ * px) for the image check.
  */
 function fakePage(
   texts: TextTree | TextTree[],
-  screenshot: (options?: unknown) => Promise<Buffer> = vi.fn(async () => Buffer.from([1, 2, 3])),
+  screenshot: (options?: unknown) => Promise<Buffer> = vi.fn(async () => BLACK_PNG),
   cover: { ok: boolean; reason?: string } = { ok: true },
+  boxes: [number, number, number, number][] = [],
 ) {
   const trees = Array.isArray(texts) ? texts : [texts];
   const attrs = new Map<number, Map<string, string>>();
@@ -241,8 +254,12 @@ function fakePage(
     },
     dispose,
   });
-  const locator = vi.fn((selector: string) => ({ selector }));
+  const locator = vi.fn((selector: string) => ({
+    selector,
+    evaluateAll: async () => boxes,
+  }));
   const page = {
+    viewportSize: () => ({ width: 10, height: 10 }),
     evaluateHandle: vi.fn(async () => {
       const t = trees[Math.min(reads, trees.length - 1)] ?? trees[0];
       reads++;
@@ -429,6 +446,73 @@ describe('takeScreenshot', () => {
     await expect(takeScreenshot({ page, screenshotMasking: masking })).rejects.toThrow('no');
     expect(screenshot).not.toHaveBeenCalled();
     expect(masking.stats.failed).toBe(1);
+  });
+
+  it('drops the screenshot when a masked box is not painted in the image', async () => {
+    // The page's CSS hid Playwright's overlay: the field's box comes back white.
+    const fake = fakePage(
+      tree([[['Hello']]]),
+      vi.fn(async () => WHITE_PNG),
+      undefined,
+      [[2, 2, 8, 8]],
+    );
+    const masking = masker();
+    const sink = maskedArtifactSink(memoryArtifactSink(), masking);
+    await expect(takeScreenshot({ page: fake.page, screenshotMasking: masking })).rejects.toThrow(
+      /a masked area is not painted in the captured image/,
+    );
+    expect(masking.stats).toMatchObject({ masked: 0, failed: 1 });
+    // Nothing was vouched for, so nothing reaches the step's sink.
+    expect(await sink.save('shot', WHITE_PNG, 'png')).toBe('');
+    expect(unmarked(fake)).toBe(true);
+  });
+
+  it('keeps the screenshot when every masked box is painted', async () => {
+    const fake = fakePage(tree([[['Hello']]]), undefined, undefined, [[2, 2, 8, 8]]);
+    const masking = masker();
+    const png = await takeScreenshot({ page: fake.page, screenshotMasking: masking });
+    expect(masking.isMasked(png)).toBe(true);
+  });
+
+  it('refuses an image it can not decode', async () => {
+    const fake = fakePage(
+      tree([[['Hello']]]),
+      vi.fn(async () => Buffer.from([1, 2, 3])),
+    );
+    const masking = masker();
+    await expect(takeScreenshot({ page: fake.page, screenshotMasking: masking })).rejects.toThrow(
+      /can't be decoded/,
+    );
+    expect(masking.stats.failed).toBe(1);
+  });
+
+  it('refuses an image whose size does not fit the captured area', async () => {
+    const fake = fakePage(
+      tree([[['Hello']]]),
+      vi.fn(async () => solidPng([0, 0, 0], 10, 7)),
+    );
+    await expect(takeScreenshot({ page: fake.page, screenshotMasking: masker() })).rejects.toThrow(
+      /size doesn't match/,
+    );
+  });
+
+  it('refuses a JPEG screenshot on a masked step, before preparing the mask', async () => {
+    const fake = fakePage(tree([[['Hello']]]));
+    const masking = masker();
+    await expect(
+      takeScreenshot({ page: fake.page, screenshotMasking: masking }, { type: 'jpeg' }),
+    ).rejects.toThrow(/only PNG/);
+    expect(fake.screenshot).not.toHaveBeenCalled();
+    expect(masking.stats.failed).toBe(1);
+  });
+
+  it('refuses a page with more masked boxes than it can check in the image', async () => {
+    const many = Array.from(
+      { length: 20_001 },
+      () => [0, 0, 1, 1] as [number, number, number, number],
+    );
+    const fake = fakePage(tree([[['Hello']]]), undefined, undefined, many);
+    await expect(masker().prepare(fake.page)).rejects.toThrow(/masked boxes to check/);
   });
 
   it('takes the marks off when the screenshot itself fails', async () => {

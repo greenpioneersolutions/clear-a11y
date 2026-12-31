@@ -149,6 +149,7 @@ describe('the masked capture', () => {
       prepare: async () => ({
         locators: [],
         verify: async () => true,
+        checkImage: async () => ({ ok: true }),
         cleanup: async () => undefined,
       }),
       vouch: vi.fn(),

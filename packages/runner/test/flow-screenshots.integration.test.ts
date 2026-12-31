@@ -1,11 +1,15 @@
 import {
+  captureElement,
   captureElementPng,
   launchBrowser,
+  maskedArtifactSink,
   silentLogger,
   takeScreenshot,
+  type ArtifactSink,
   type BrowserSession,
   type Page,
   type PageContext,
+  type ScreenshotMasking,
 } from '@clear-a11y/browser';
 import { createRedactionSet, resolveConfig } from '@clear-a11y/core';
 import { decodePng } from '@clear-a11y/engine-visual';
@@ -39,6 +43,20 @@ async function pageWith(body: string): Promise<Page> {
       `<body>${body}</body></html>`,
   );
   return page;
+}
+
+/** A page context on a masked flow step with screenshots on. */
+function flowCtx(page: Page, masking: ScreenshotMasking): PageContext {
+  return {
+    page,
+    url: page.url(),
+    state: 'test',
+    viewport: { name: 'test', width: 800, height: 600 },
+    config: resolveConfig({ output: { screenshots: true } }),
+    artifacts: { save: async () => '' },
+    log: silentLogger,
+    screenshotMasking: masking,
+  } as PageContext;
 }
 
 /**
@@ -289,5 +307,86 @@ describe('flow-step screenshot masking (integration)', () => {
     expect(unmaskedPixels(img, field)).toBe(0);
     expect(hasLight(img)).toBe(true);
     expect(masking.isMasked(png)).toBe(true);
+  }, 60_000);
+  it('passes the image check at device pixel ratio 2, for a field and overflowing text in a crop', async () => {
+    const context = await session.browser.newContext({
+      viewport: { width: 800, height: 600 },
+      deviceScaleFactor: 2,
+    });
+    try {
+      const page = await context.newPage();
+      await page.setContent(
+        '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Mask test</title></head>' +
+          '<body style="margin: 8px; font: 16px/1.5 sans-serif">' +
+          '<div id="box" style="padding: 12px"><label for="e">Email</label> ' +
+          '<input id="e" style="width: 180px">' +
+          `<div style="width: 40px; white-space: nowrap">Hi ${EMAIL}</div></div></body></html>`,
+      );
+      await page.fill('#e', EMAIL);
+      const masking = flowScreenshotMasking(redaction);
+      const png = await captureElementPng(flowCtx(page, masking), '#box');
+      expect(png).toBeDefined();
+      if (!png) return;
+      expect(decodePng(png).width).toBeGreaterThan(800);
+      expect(masking.isMasked(png)).toBe(true);
+      expect(masking.stats.failed).toBe(0);
+    } finally {
+      await context.close();
+    }
+  }, 60_000);
+
+  // A page's own CSS can hide or restyle Playwright's mask overlay. The DOM reads the same either
+  // way, so only the captured image shows it (ADR 0035, Amendment 5).
+  it.each([
+    ['hides the mask overlay', 'x-pw-glass { display: none !important; }'],
+    ['makes the mask overlay transparent', 'x-pw-glass { opacity: 0 !important; }'],
+    [
+      'hides undefined custom elements, as a common loading rule does',
+      ':not(:defined) { visibility: hidden !important; }',
+    ],
+  ])(
+    'refuses the shot when the page CSS %s, and nothing reaches the masked sink',
+    async (_name, css) => {
+      const page = await pageWith(
+        `<style>${css}</style><div id="box"><p><label for="e">Email</label> ` +
+          `<input id="e" style="width: 220px"></p><p id="who">Signed in as ${EMAIL}</p></div>`,
+      );
+      await page.fill('#e', EMAIL);
+      const masking = flowScreenshotMasking(redaction);
+      const saved: string[] = [];
+      const inner: ArtifactSink = {
+        save: async (name) => {
+          saved.push(name);
+          return `stored:${name}`;
+        },
+      };
+      const ctx = { ...flowCtx(page, masking), artifacts: maskedArtifactSink(inner, masking) };
+      await expect(takeScreenshot(ctx)).rejects.toThrow(
+        /a masked area is not painted in the captured image/,
+      );
+      // An element crop, as engines take them: refused, so nothing is saved.
+      expect(await captureElement(ctx, '#box', 'crop')).toBeUndefined();
+      // A capture taken around the mask is dropped by the sink.
+      expect(await ctx.artifacts.save('raw', await page.screenshot())).toBe('');
+      expect(saved).toEqual([]);
+      expect(masking.stats).toMatchObject({ masked: 0, failed: 2 });
+      expect(
+        await page.evaluate(() => document.querySelectorAll('[data-clear-a11y-mask]').length),
+      ).toBe(0);
+    },
+    60_000,
+  );
+
+  it('refuses the shot when the page CSS hides the boxes drawn over text and the overlay', async () => {
+    const page = await pageWith(
+      '<style>x-pw-glass { display: none !important; } ' +
+        'html > div { opacity: 0 !important; }</style>' +
+        `<div id="who" style="width: 40px; white-space: nowrap">Hello ${EMAIL}</div>`,
+    );
+    const masking = flowScreenshotMasking(redaction);
+    await expect(takeScreenshot({ page, screenshotMasking: masking })).rejects.toThrow(
+      /not painted in the captured image/,
+    );
+    expect(masking.stats.failed).toBe(1);
   }, 60_000);
 });
