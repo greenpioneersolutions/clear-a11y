@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tent: a description list with a paragraph inside</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .specs dt { font-weight: bold; }
+      .specs dd { margin: 0 0 8px; }
+      .note { margin: 0 0 8px; font-style: italic; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Two-person tent</h1>
+      <p>A light tent for summer trips.</p>
+      <!-- Seeded barrier (WCAG 1.3.1): a note sits as a <p> directly inside the <dl>, between the
+           term and description pairs. A description list may only hold <dt>, <dd> and one <div>
+           around each group, so screen readers can't present it as a list of terms and values.
+           axe-core's definition-list reports the list. -->
+      <!-- WCAG: 1.3.1. Expected findings live in fixtures/expected/static/dl-invalid-children.json -->
+      <h2>Tent details</h2>
+      <dl id="tent-specs" class="specs">
+        <dt>Weight</dt>
+        <dd>2.1 kg</dd>
+        <p class="note">The weight includes pegs and guy lines.</p>
+        <dt>Pack size</dt>
+        <dd>45 by 15 cm</dd>
+      </dl>
+    </main>
+  </body>
+</html>

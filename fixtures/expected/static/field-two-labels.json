@@ -1,0 +1,15 @@
+{
+  "page": "static/field-two-labels.html",
+  "title": "Delivery details: a phone field with two labels",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/field-two-labels#1",
+      "wcag": ["3.3.2"],
+      "selector": "#phone",
+      "layer": "static",
+      "description": "The phone field has two label elements: its label and a hint written as a second label, so screen readers may read a run-on name or only one of them.",
+      "ruleId": "static/form-field-multiple-labels"
+    }
+  ]
+}

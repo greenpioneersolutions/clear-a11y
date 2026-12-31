@@ -1,0 +1,6 @@
+{
+  "page": "static/definition-list-ok.html",
+  "title": "Correct pattern: a description list with only terms, descriptions and group wrappers",
+  "correctPattern": true,
+  "issues": []
+}

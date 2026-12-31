@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Delivery details: a phone field with two labels</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .group { margin-bottom: 1.25rem; }
+      label { display: block; font-weight: bold; }
+      label.hint { margin: 0 0 4px; color: #505a5f; font-weight: normal; }
+      input { box-sizing: border-box; max-width: 100%; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Delivery details</h1>
+      <!-- Seeded barrier (WCAG 3.3.2): the phone field's hint is written as a second <label for>.
+           Screen readers join both labels into one long name, or read only one of them, depending
+           on the browser and reader, so the field's label isn't announced in a dependable way.
+           axe-core's form-field-multiple-labels reports the field for review. -->
+      <!-- WCAG: 3.3.2. Expected findings live in fixtures/expected/static/field-two-labels.json -->
+      <form action="#">
+        <div class="group">
+          <label for="phone">Phone number</label>
+          <label for="phone" class="hint">We only call if there is a problem with your delivery.</label>
+          <input id="phone" name="phone" type="tel" autocomplete="tel" />
+        </div>
+        <button type="submit">Continue</button>
+      </form>
+    </main>
+  </body>
+</html>
