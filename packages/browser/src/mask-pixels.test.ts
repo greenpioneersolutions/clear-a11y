@@ -2,6 +2,7 @@ import {
   capturedArea,
   checkMaskedImage,
   checkMaskPixels,
+  enclosingClip,
   imageScale,
   MASK_PIXEL_BUDGET,
   parseMaskColor,
@@ -60,6 +61,34 @@ describe('capturedArea and imageScale', () => {
       height: 80,
     });
     expect(capturedArea({ x: 900, y: 0, width: 50, height: 50 }, view)).toBeUndefined();
+    // A fractional clip is grown to whole CSS pixels, never past the viewport.
+    expect(capturedArea({ x: 10.4, y: 5.6, width: 20.2, height: 10 }, view)).toEqual({
+      x: 10,
+      y: 5,
+      width: 21,
+      height: 11,
+    });
+    expect(capturedArea({ x: 790.5, y: 0, width: 20, height: 10 }, view)).toEqual({
+      x: 790,
+      y: 0,
+      width: 10,
+      height: 10,
+    });
+  });
+
+  it('grows a clip to the enclosing whole-pixel rect', () => {
+    expect(enclosingClip({ x: 10.4, y: 5.6, width: 20.2, height: 10 })).toEqual({
+      x: 10,
+      y: 5,
+      width: 21,
+      height: 11,
+    });
+    expect(enclosingClip({ x: 3, y: 4, width: 5, height: 6 })).toEqual({
+      x: 3,
+      y: 4,
+      width: 5,
+      height: 6,
+    });
   });
 
   it('reads the device pixel ratio from the image, or refuses a size that does not fit', () => {
@@ -108,7 +137,7 @@ describe('checkMaskPixels', () => {
     expect(checkMaskPixels(row, [box(5, 5, 35, 25)], BLACK).ok).toBe(false);
   });
 
-  it('fails a box the overlay left unpainted (a hidden overlay) at its first sampled pixel', () => {
+  it('fails a box the overlay left unpainted (a hidden overlay) at its first pixel', () => {
     const r = checkMaskPixels(image(40, 40), [box(5, 5, 35, 25)], BLACK);
     expect(r).toMatchObject({ ok: false, reason: expect.stringMatching(/image pixel \(6, 6\)/) });
   });
@@ -167,14 +196,36 @@ describe('checkMaskPixels', () => {
     expect(checkMaskPixels(clear, [box(0, 0, 20, 20)], BLACK).ok).toBe(false);
   });
 
-  it('samples a large box on a grid, with every edge pixel', () => {
+  it('checks every pixel of a large box, so a single gap anywhere inside fails', () => {
     const img = image(400, 400, [{ x0: 0, y0: 0, x1: 400, y1: 400 }]);
     const r = checkMaskPixels(img, [box(0, 0, 400, 400)], BLACK);
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    // 398 × 398 after shrinking: about 4 × 398 edge pixels and (398 / 4)² inside, far below 398².
-    expect(r.checked).toBeGreaterThan(4 * 396);
-    expect(r.checked).toBeLessThan((398 * 398) / 8);
+    // 398 × 398 after shrinking 1 pixel per side.
+    expect(r).toEqual({ ok: true, checked: 398 * 398 });
+    // One unpainted pixel off any regular grid.
+    img.data.set([255, 255, 255, 255], (15 * 400 + 14) * 4);
+    expect(checkMaskPixels(img, [box(0, 0, 400, 400)], BLACK)).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/\(14, 15\)/),
+    });
+  });
+
+  it('fails a striped mask that leaves gaps between every 4th pixel', () => {
+    // A mask-image that keeps 1 column in 4 opaque: 75% of the box shows the page.
+    const img = image(100, 40);
+    for (let y = 0; y < 40; y++) {
+      for (let x = 0; x < 100; x += 4) img.data.set([0, 0, 0, 255], (y * 100 + x) * 4);
+    }
+    for (const offset of [0, 1, 2, 3]) {
+      const r = checkMaskPixels(img, [box(offset, 0, 60 + offset, 40)], BLACK);
+      expect(r.ok, `offset ${offset}`).toBe(false);
+    }
+  });
+
+  it('checks overlapping boxes as their union, each pixel once', () => {
+    const img = image(100, 100, [{ x0: 0, y0: 0, x1: 100, y1: 100 }]);
+    // Two 50 × 50 boxes overlapping by half: 48 × 48 each after shrinking, 48 × 73 together.
+    const r = checkMaskPixels(img, [box(0, 0, 50, 50), box(25, 0, 75, 50)], BLACK);
+    expect(r).toEqual({ ok: true, checked: 48 * 73 });
   });
 
   it('refuses a broken box, an image of the wrong size and work past the budget', () => {
@@ -195,10 +246,11 @@ describe('checkMaskPixels', () => {
     const once = checkMaskPixels(img, same, BLACK);
     const single = checkMaskPixels(img, [box(0, 0, 200, 200)], BLACK);
     expect(once).toEqual(single);
-    // 100,000 different large boxes: refused once the budget is spent, never run to the end.
+    // 100,000 different large boxes: checked as their union, so the work stays within the image.
     const many = Array.from({ length: 100_000 }, (_, i) => box(i / 1000, 0, 200, 200));
-    const refused = checkMaskPixels(img, many, BLACK, { budget: 100_000 });
-    expect(refused).toEqual({ ok: false, reason: 'too many masked pixels to check' });
+    const union = checkMaskPixels(img, many, BLACK);
+    expect(union.ok).toBe(true);
+    if (union.ok) expect(union.checked).toBeLessThanOrEqual(200 * 200);
     // 100,000 tiny boxes, all painted: passes, one pixel each.
     const tiny = Array.from({ length: 100_000 }, (_, i) =>
       box(i % 199, Math.floor(i / 199) % 199, (i % 199) + 1, (Math.floor(i / 199) % 199) + 1),

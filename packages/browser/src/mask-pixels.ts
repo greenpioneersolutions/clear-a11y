@@ -20,11 +20,11 @@ import { decodePng, type RgbaImage } from './png.js';
  * 3. **Small boxes.** When fewer than 3 columns or 3 rows (`MASK_PIXEL_SMALL`) are left, the one
  *    pixel at the centre of the box's part inside the image is checked instead. A box whose part
  *    inside the image is under 1 pixel wide or tall holds no pixel of its own and is skipped.
- * 4. **Sampling.** In a larger box every pixel on its four edges (after shrinking) is checked, and
- *    inside it every 4th pixel on each axis (`MASK_PIXEL_GRID`). A hidden or transparent overlay
- *    fails at every sampled pixel, not only some, so a grid finds it at a bounded cost; text
- *    showing through a painted box would need a gap at least 4 pixels wide and tall to slip
- *    through. At most `MASK_PIXEL_BUDGET` pixels are checked per image, or the shot is refused.
+ * 4. **Every pixel.** In a larger box every pixel left after shrinking is checked: no sampling,
+ *    so a pattern that leaves gaps between sample points (a striped `mask-image`) can't slip
+ *    through. Overlapping boxes are checked as their union, so each image pixel is checked at most
+ *    once and the work is bounded by the image's size, not by how many boxes overlap. More than
+ *    `MASK_PIXEL_BUDGET` pixels to check refuses the shot.
  * 5. **Colour.** Each checked pixel must be the mask colour within `MASK_PIXEL_TOLERANCE` on each
  *    channel, and opaque.
  */
@@ -51,10 +51,10 @@ export const MASK_PIXEL_EDGE = 1;
 /** Below this many checked columns or rows, only the box's centre pixel is checked. */
 export const MASK_PIXEL_SMALL = 3;
 
-/** Inside a box, every this many pixels on each axis are checked (all edge pixels are). */
-export const MASK_PIXEL_GRID = 4;
-
-/** Most pixels checked in one image; past it the screenshot is refused. */
+/**
+ * Most pixels checked in one image (a 1920 × 1080 viewport at device pixel ratio 2 is about 8.3
+ * million); past it the screenshot is refused.
+ */
 export const MASK_PIXEL_BUDGET = 16_000_000;
 
 /**
@@ -82,8 +82,25 @@ export function parseMaskColor(color: string): [number, number, number] | undefi
 }
 
 /**
+ * `clip` grown to whole CSS pixels (the enclosing rect: left and top rounded down, right and
+ * bottom rounded up), as Chromium would capture a fractional clip. A masked shot passes this to
+ * Playwright, so the captured area and the boxes placed in it agree to the pixel. Pure.
+ */
+export function enclosingClip(clip: ScreenshotArea): ScreenshotArea {
+  const x = Math.floor(clip.x);
+  const y = Math.floor(clip.y);
+  return {
+    x,
+    y,
+    width: Math.ceil(clip.x + clip.width) - x,
+    height: Math.ceil(clip.y + clip.height) - y,
+  };
+}
+
+/**
  * The part of the viewport Playwright captures: `clip` cut to the viewport, as Playwright trims it,
- * or the whole viewport without one. Undefined when nothing is left.
+ * and grown to whole CSS pixels (`enclosingClip`), or the whole viewport without one. Undefined
+ * when nothing is left.
  */
 export function capturedArea(
   clip: ScreenshotArea | undefined,
@@ -98,9 +115,13 @@ export function capturedArea(
   const y = Math.max(0, Math.min(clip.y, viewport.height));
   const right = Math.max(0, Math.min(clip.x + clip.width, viewport.width));
   const bottom = Math.max(0, Math.min(clip.y + clip.height, viewport.height));
-  return right - x > 0 && bottom - y > 0
-    ? { x, y, width: right - x, height: bottom - y }
-    : undefined;
+  if (right - x <= 0 || bottom - y <= 0) return undefined;
+  const whole = enclosingClip({ x, y, width: right - x, height: bottom - y });
+  return {
+    ...whole,
+    width: Math.min(whole.x + whole.width, viewport.width) - whole.x,
+    height: Math.min(whole.y + whole.height, viewport.height) - whole.y,
+  };
 }
 
 /**
@@ -136,13 +157,12 @@ export type MaskPixelCheck = { ok: true; checked: number } | { ok: false; reason
 
 export interface MaskPixelOptions {
   tolerance?: number;
-  grid?: number;
   budget?: number;
 }
 
 /**
  * True when every box in `rects` (image pixels) is painted `color` in `img`, by the rule in this
- * file's comment. Identical boxes are checked once. Pure.
+ * file's comment. Overlapping boxes are checked as their union. Pure.
  */
 export function checkMaskPixels(
   img: RgbaImage,
@@ -151,37 +171,35 @@ export function checkMaskPixels(
   options: MaskPixelOptions = {},
 ): MaskPixelCheck {
   const tol = options.tolerance ?? MASK_PIXEL_TOLERANCE;
-  const grid = Math.max(1, Math.floor(options.grid ?? MASK_PIXEL_GRID));
   const budget = options.budget ?? MASK_PIXEL_BUDGET;
   const { width: W, height: H, data } = img;
   if (W < 1 || H < 1 || data.length !== W * H * 4) {
     return { ok: false, reason: 'the image has the wrong size' };
   }
   const [R, G, B] = color;
-  let spent = 0;
-  let bad: { x: number; y: number } | undefined;
   const painted = (x: number, y: number): boolean => {
     const i = (y * W + x) * 4;
-    const ok =
+    return (
       Math.abs((data[i] as number) - R) <= tol &&
       Math.abs((data[i + 1] as number) - G) <= tol &&
       Math.abs((data[i + 2] as number) - B) <= tol &&
-      (data[i + 3] as number) >= 255 - tol;
-    if (!ok) bad = { x, y };
-    return ok;
+      (data[i + 3] as number) >= 255 - tol
+    );
   };
-  const refuse = (): MaskPixelCheck => ({
+  const refuse = (x: number, y: number): MaskPixelCheck => ({
     ok: false,
-    reason: `a masked area is not the mask colour at image pixel (${bad?.x}, ${bad?.y})`,
+    reason: `a masked area is not the mask colour at image pixel (${x}, ${y})`,
   });
-  const seen = new Set<string>();
+  const overBudget: MaskPixelCheck = { ok: false, reason: 'too many masked pixels to check' };
+  let spent = 0;
+  // Large boxes, as row events: at row y0 columns [x0, x1) start being covered, at row y1 they stop.
+  const starts = new Map<number, [number, number][]>();
+  const ends = new Map<number, [number, number][]>();
+  const centres = new Set<number>();
   for (const r of rects) {
     if (![r.left, r.top, r.right, r.bottom].every(Number.isFinite)) {
       return { ok: false, reason: 'a masked box has no position' };
     }
-    const key = `${r.left},${r.top},${r.right},${r.bottom}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
     // The box's part inside the image.
     const vl = Math.max(r.left, 0);
     const vr = Math.min(r.right, W);
@@ -194,31 +212,47 @@ export function checkMaskPixels(
     const x1 = Math.min(W, Math.ceil(r.right - MASK_PIXEL_EDGE - 0.5));
     const y0 = Math.max(0, Math.ceil(r.top + MASK_PIXEL_EDGE - 0.5));
     const y1 = Math.min(H, Math.ceil(r.bottom - MASK_PIXEL_EDGE - 0.5));
-    const cols = x1 - x0;
-    const rows = y1 - y0;
-    if (cols < MASK_PIXEL_SMALL || rows < MASK_PIXEL_SMALL) {
-      if (++spent > budget) return { ok: false, reason: 'too many masked pixels to check' };
+    if (x1 - x0 < MASK_PIXEL_SMALL || y1 - y0 < MASK_PIXEL_SMALL) {
       const cx = Math.min(W - 1, Math.floor((vl + vr) / 2));
       const cy = Math.min(H - 1, Math.floor((vt + vb) / 2));
-      if (!painted(cx, cy)) return refuse();
+      centres.add(cy * W + cx);
       continue;
     }
-    // Edges whole, the inside on a grid.
-    const innerCols = Math.max(0, Math.ceil((cols - 1) / grid) - 1);
-    const innerRows = Math.max(0, Math.ceil((rows - 1) / grid) - 1);
-    const cost = 2 * cols + 2 * (rows - 2) + innerCols * innerRows;
-    if (spent + cost > budget) return { ok: false, reason: 'too many masked pixels to check' };
-    spent += cost;
-    const last = y1 - 1;
-    for (let x = x0; x < x1; x++) {
-      if (!painted(x, y0) || !painted(x, last)) return refuse();
+    const list = starts.get(y0) ?? [];
+    list.push([x0, x1]);
+    starts.set(y0, list);
+    const endList = ends.get(y1) ?? [];
+    endList.push([x0, x1]);
+    ends.set(y1, endList);
+  }
+  for (const c of centres) {
+    if (++spent > budget) return overBudget;
+    const x = c % W;
+    const y = (c - x) / W;
+    if (!painted(x, y)) return refuse(x, y);
+  }
+  // Sweep the rows: `diff` holds the column starts and ends of the boxes covering the row, so a
+  // running sum over it says whether a column is covered. Each pixel is checked at most once.
+  const diff = new Int32Array(W + 1);
+  let active = 0;
+  for (let y = 0; y < H; y++) {
+    for (const [x0, x1] of ends.get(y) ?? []) {
+      diff[x0] = (diff[x0] as number) - 1;
+      diff[x1] = (diff[x1] as number) + 1;
+      active--;
     }
-    for (let y = y0 + 1; y < last; y++) {
-      if (!painted(x0, y) || !painted(x1 - 1, y)) return refuse();
-      if ((y - y0) % grid !== 0) continue;
-      for (let x = x0 + grid; x < x1 - 1; x += grid) {
-        if (!painted(x, y)) return refuse();
-      }
+    for (const [x0, x1] of starts.get(y) ?? []) {
+      diff[x0] = (diff[x0] as number) + 1;
+      diff[x1] = (diff[x1] as number) - 1;
+      active++;
+    }
+    if (active === 0) continue;
+    let cover = 0;
+    for (let x = 0; x < W; x++) {
+      cover += diff[x] as number;
+      if (cover <= 0) continue;
+      if (++spent > budget) return overBudget;
+      if (!painted(x, y)) return refuse(x, y);
     }
   }
   return { ok: true, checked: spent };

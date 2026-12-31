@@ -389,4 +389,41 @@ describe('flow-step screenshot masking (integration)', () => {
     );
     expect(masking.stats.failed).toBe(1);
   }, 60_000);
+  it('refuses the shot when a striped mask-image leaves gaps in the overlay', async () => {
+    // 1 column in 4 stays opaque: a sampled check could miss it, the every-pixel check doesn't.
+    const stripes = 'repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 4px)';
+    const page = await pageWith(
+      `<style>x-pw-glass { mask-image: ${stripes} !important; -webkit-mask-image: ${stripes} !important; }</style>` +
+        '<p><label for="e">Email</label> <input id="e" style="width: 220px"></p>',
+    );
+    await page.fill('#e', EMAIL);
+    const masking = flowScreenshotMasking(redaction);
+    await expect(takeScreenshot({ page, screenshotMasking: masking })).rejects.toThrow(
+      /not painted in the captured image/,
+    );
+    expect(masking.stats).toMatchObject({ masked: 0, failed: 1 });
+  }, 60_000);
+
+  it('stores no value when the page replaces getBoundingClientRect', async () => {
+    // The typed value is pure red and nothing else on the page is.
+    const page = await pageWith(
+      '<p><label for="e">Email</label> <input id="e" style="width: 220px; color: #ff0000"></p>' +
+        '<script>Element.prototype.getBoundingClientRect = function () { return new DOMRect(0, 0, 0, 0); };</script>',
+    );
+    await page.fill('#e', EMAIL);
+    const masking = flowScreenshotMasking(redaction);
+    const png = await takeScreenshot({ page, screenshotMasking: masking }).catch(() => undefined);
+    if (png) {
+      const img = decodePng(png);
+      let red = 0;
+      for (let i = 0; i < img.data.length; i += 4) {
+        const [r = 0, g = 0, b = 0] = img.data.subarray(i, i + 3);
+        if (r > 180 && g < 90 && b < 90) red++;
+      }
+      expect(red).toBe(0);
+      expect(masking.isMasked(png)).toBe(true);
+    } else {
+      expect(masking.stats.failed).toBe(1);
+    }
+  }, 60_000);
 });

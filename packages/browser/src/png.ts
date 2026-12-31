@@ -16,8 +16,8 @@ export interface RgbaImage {
   data: Uint8Array;
 }
 
-/** Most pixels decoded: a 1920 × 1080 viewport at device pixel ratio 4 is about 33 million. */
-export const PNG_MAX_PIXELS = 40_000_000;
+/** Most pixels decoded: a 1920 × 1080 viewport at device pixel ratio 3 is about 18.7 million. */
+export const PNG_MAX_PIXELS = 20_000_000;
 
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 /** Bytes per pixel for 8-bit color types: grayscale, RGB, gray + alpha, RGBA (palette unsupported). */
@@ -99,16 +99,19 @@ export function decodePng(buf: Uint8Array, maxPixels = PNG_MAX_PIXELS): RgbaImag
   // A file that inflates to more than the header promises throws here, before it fills memory.
   const raw = inflateSync(Buffer.concat(idat), { maxOutputLength: expected });
   if (raw.length !== expected) throw new Error('PNG image data has the wrong size');
-  const pixels = new Uint8Array(stride * height);
+  // Unfiltered straight into RGBA, one row at a time: only the previous row is kept, so the peak
+  // is the inflated data plus the RGBA image.
+  const data = new Uint8Array(width * height * 4);
+  let prev = new Uint8Array(stride);
+  let row = new Uint8Array(stride);
   for (let y = 0; y < height; y++) {
     const filterType = raw[y * (stride + 1)];
     const src = y * (stride + 1) + 1;
-    const dst = y * stride;
     for (let x = 0; x < stride; x++) {
       const value = raw[src + x] as number;
-      const left = x >= channels ? (pixels[dst + x - channels] as number) : 0;
-      const up = y > 0 ? (pixels[dst - stride + x] as number) : 0;
-      const upLeft = y > 0 && x >= channels ? (pixels[dst - stride + x - channels] as number) : 0;
+      const left = x >= channels ? (row[x - channels] as number) : 0;
+      const up = y > 0 ? (prev[x] as number) : 0;
+      const upLeft = y > 0 && x >= channels ? (prev[x - channels] as number) : 0;
       let out: number;
       switch (filterType) {
         case 0:
@@ -129,24 +132,25 @@ export function decodePng(buf: Uint8Array, maxPixels = PNG_MAX_PIXELS): RgbaImag
         default:
           throw new Error(`bad PNG filter ${filterType}`);
       }
-      pixels[dst + x] = out & 0xff;
+      row[x] = out & 0xff;
     }
-  }
-  const data = new Uint8Array(width * height * 4);
-  for (let i = 0, j = 0; i < width * height; i++, j += channels) {
-    const o = i * 4;
-    if (channels === 1 || channels === 2) {
-      const g = pixels[j] as number;
-      data[o] = g;
-      data[o + 1] = g;
-      data[o + 2] = g;
-      data[o + 3] = channels === 2 ? (pixels[j + 1] as number) : 255;
-    } else {
-      data[o] = pixels[j] as number;
-      data[o + 1] = pixels[j + 1] as number;
-      data[o + 2] = pixels[j + 2] as number;
-      data[o + 3] = channels === 4 ? (pixels[j + 3] as number) : 255;
+    const base = y * width * 4;
+    for (let i = 0, j = 0; i < width; i++, j += channels) {
+      const o = base + i * 4;
+      if (channels === 1 || channels === 2) {
+        const g = row[j] as number;
+        data[o] = g;
+        data[o + 1] = g;
+        data[o + 2] = g;
+        data[o + 3] = channels === 2 ? (row[j + 1] as number) : 255;
+      } else {
+        data[o] = row[j] as number;
+        data[o + 1] = row[j + 1] as number;
+        data[o + 2] = row[j + 2] as number;
+        data[o + 3] = channels === 4 ? (row[j + 3] as number) : 255;
+      }
     }
+    [prev, row] = [row, prev];
   }
   return { width, height, data };
 }

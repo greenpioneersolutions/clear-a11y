@@ -506,6 +506,29 @@ describe('takeScreenshot', () => {
     expect(masking.stats.failed).toBe(1);
   });
 
+  it('refuses a path or a quality on a masked step: Playwright would write the file first', async () => {
+    for (const extra of [{ path: 'shot.png' }, { path: 'shot.jpg' }, { quality: 80 }]) {
+      const fake = fakePage(tree([[['Hello']]]));
+      const masking = masker();
+      await expect(
+        takeScreenshot({ page: fake.page, screenshotMasking: masking }, extra),
+      ).rejects.toThrow(/path or a quality/);
+      expect(fake.screenshot).not.toHaveBeenCalled();
+      expect(masking.stats.failed).toBe(1);
+    }
+  });
+
+  it('grows a fractional clip to whole CSS pixels before the capture', async () => {
+    const fake = fakePage(tree([[['Hello']]]));
+    await takeScreenshot(
+      { page: fake.page, screenshotMasking: masker() },
+      { clip: { x: 0.4, y: 0.6, width: 9.2, height: 9 } },
+    );
+    expect(fake.screenshot).toHaveBeenCalledWith(
+      expect.objectContaining({ clip: { x: 0, y: 0, width: 10, height: 10 } }),
+    );
+  });
+
   it('refuses a page with more masked boxes than it can check in the image', async () => {
     const many = Array.from(
       { length: 20_001 },

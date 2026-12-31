@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { CDPSession, JSHandle, Locator, Page, PageScreenshotOptions } from 'playwright';
-import { checkMaskedImage, type MaskBox } from './mask-pixels.js';
+import { checkMaskedImage, enclosingClip, type MaskBox } from './mask-pixels.js';
 import type {
   ArtifactSink,
   Logger,
@@ -861,9 +861,16 @@ export async function takeScreenshot(
   if (!masking) return page.screenshot(options);
   let restore: ScrollPoint | undefined;
   try {
-    // The image is decoded to check the mask in it (ADR 0035, Amendment 5); only PNG is.
+    // The image is decoded to check the mask in it (ADR 0035, Amendment 5); only PNG is. Playwright
+    // writes `path` before the check could drop the image (and `path: 'x.jpg'` makes a JPEG), and
+    // `quality` is for JPEG only: neither is taken on a masked step.
     if (options.type !== undefined && options.type !== 'png') {
       throw new ScreenshotMaskError('only PNG screenshots are taken on a masked flow step');
+    }
+    if (options.path !== undefined || options.quality !== undefined) {
+      throw new ScreenshotMaskError(
+        'screenshots with a path or a quality are not taken on a masked flow step',
+      );
     }
     let shot = options;
     if (options.fullPage) {
@@ -888,6 +895,8 @@ export async function takeScreenshot(
       const { fullPage: _fullPage, ...rest } = options;
       shot = { ...rest, clip };
     }
+    // Whole CSS pixels, so the captured area and the boxes placed in it agree to the pixel.
+    if (shot.clip) shot = { ...shot, clip: enclosingClip(shot.clip) };
     const mask = await masking.prepare(page);
     try {
       const png = await page.screenshot({
