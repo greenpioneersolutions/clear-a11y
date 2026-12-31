@@ -2,7 +2,7 @@ import { resolveConfig } from '@clear-a11y/core';
 import { classifyState, significant, type Candidate, type Revealed } from './classify.js';
 import { invalidValueFor, type FieldInfo } from './invalid-value.js';
 import { resolveStatesOptions } from './options.js';
-import { isDestructiveName, sameDocument, shouldAbort } from './safety.js';
+import { DESTRUCTIVE_NAME, isDestructiveName, sameDocument, shouldAbort } from './safety.js';
 import { slug, stateId, uniqueId } from './state-id.js';
 
 describe('stateId', () => {
@@ -200,6 +200,11 @@ describe('safety', () => {
     expect(isDestructiveName(`clear${' all'.repeat(50_000)} histor`)).toBe(false);
     expect(isDestructiveName(`${'w'.repeat(100_000)}ipe`)).toBe(false);
     expect(isDestructiveName(`${'x '.repeat(50_000)}close my account`)).toBe(true);
+    // The list is also used directly on names that were not normalised (CodeQL js/polynomial-redos).
+    expect(DESTRUCTIVE_NAME.test(`log${'\t'.repeat(100_000)}x`)).toBe(false);
+    expect(DESTRUCTIVE_NAME.test(`sign${' '.repeat(100_000)}-x`)).toBe(false);
+    for (const name of ['Log-out', 'Sign - out', 'log\tout'])
+      expect(DESTRUCTIVE_NAME.test(name), name).toBe(true);
   });
 
   const page = 'http://127.0.0.1:4173/states/ok.html';
