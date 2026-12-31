@@ -583,9 +583,14 @@ describe('takeScreenshot', () => {
 
   it('refuses the shot when more than a quarter of the image changes by itself', async () => {
     const fake = fakePage(tree([[['Hello']]]));
+    // The masked box covers pixels 20 to 80 and stays black, so the image check passes; the
+    // noise (rows 0-15 and 85-99, 35% of the image once grown by 2 px) is all outside it.
     const field: Read = [[2, 2, 8, 8]];
     const rows: [number, number][] = [];
-    for (let y = 0; y < 30; y++) for (let x = 0; x < 100; x++) rows.push([x, y]);
+    for (let y = 0; y < 100; y++) {
+      if (y >= 16 && y < 85) continue;
+      for (let x = 0; x < 100; x++) rows.push([x, y]);
+    }
     const frame = (rgb: [number, number, number]) => dottedPng(rows, rgb, 100);
     const masking = masker({
       frozenCapture: fakeCapture(frame([255, 0, 0]), field, field, field, {
@@ -728,7 +733,9 @@ describe('takeScreenshot', () => {
   it('gives up on a capture that never ends', async () => {
     const fake = fakePage(tree([[['Hello']]]));
     const masking = masker({
+      // Short waits: the backstop (capture timeout + 2 s) and the clean-up wait after it.
       captureTimeoutMs: 10,
+      cleanupTimeoutMs: 10,
       frozenCapture: () => new Promise(() => undefined),
     });
     await expect(shoot(fake, masking)).rejects.toThrow(/took over/);

@@ -587,13 +587,16 @@ export const MASK_VIEW_TRANSITION_WAIT_MS = 4_500;
  * Runs in the isolated world. Whether a view transition runs on the page: while one does, the
  * browser draws snapshots of the old page (`::view-transition-old`) above it, or above the element
  * a scoped transition runs on, fields and values included, which hiding the masked elements
- * doesn't change. Checked: `document.activeViewTransition`, and, walking every element through
- * open shadow roots (at most `maxNodes`), each element's `activeViewTransition` and
- * `:active-view-transition` in the document and in each open shadow root. With `waitMs`, a running
- * transition is waited for (its `finished`, then polling) for at most that long, then checked
- * again. `unknown` when the browser can start transitions but can't say whether one runs, or the
- * page has more elements than the walk may visit. Closed shadow roots can't be seen from here:
- * their hosts are masked whole.
+ * doesn't change. Checked: `document.activeViewTransition`; walking every element through open
+ * shadow roots (at most `maxNodes`), each element's `activeViewTransition`; and, in the document
+ * and in each open shadow root, `:active-view-transition` and any running animation of a
+ * `::view-transition-*` pseudo-element. With `waitMs`, a running transition is waited for (its
+ * `finished`, then polling) for at most that long, then checked again. `unknown` when the browser
+ * can start a kind of transition (on the document, or on elements) but doesn't have the
+ * `activeViewTransition` property that says whether one of that kind runs (the selector and the
+ * animations are extra signs only: neither proves that no transition runs), or the page has more
+ * elements than the walk may visit. Closed shadow roots can't be seen from here: their hosts are
+ * masked whole.
  */
 async function viewTransitionState(
   waitMs: number,
@@ -617,7 +620,23 @@ async function viewTransitionState(
         return false;
       }
     };
-    let found = matchIn(doc);
+    // A running animation on a view-transition pseudo-element: its snapshot is on screen.
+    const animatesIn = (root: Document | ShadowRoot): boolean => {
+      try {
+        return root.getAnimations().some((animation) => {
+          const effect = animation.effect as KeyframeEffect | null;
+          const pseudo = effect?.pseudoElement ?? '';
+          return (
+            pseudo.startsWith('::view-transition') &&
+            animation.playState !== 'finished' &&
+            animation.playState !== 'idle'
+          );
+        });
+      } catch {
+        return false;
+      }
+    };
+    let found = matchIn(doc) || animatesIn(doc);
     const stack: Element[] = [document.documentElement];
     let seen = 0;
     while (stack.length) {
@@ -626,14 +645,16 @@ async function viewTransitionState(
       if (el.activeViewTransition) running.push(el.activeViewTransition);
       const root = el.shadowRoot;
       if (root) {
-        if (matchIn(root)) found = true;
+        if (matchIn(root) || animatesIn(root)) found = true;
         stack.push(...Array.from(root.children));
       }
       stack.push(...Array.from(el.children));
     }
     if (running.length > 0 || found) return 'active';
-    const docKnows = doc.activeViewTransition !== undefined || selector;
-    const elementKnows = 'activeViewTransition' in proto || selector;
+    // Only the property can say that no transition runs: a selector that parses may still not
+    // match in a given version, and a transition's animations may not have started yet.
+    const docKnows = doc.activeViewTransition !== undefined;
+    const elementKnows = 'activeViewTransition' in proto;
     const docCan = typeof doc.startViewTransition === 'function';
     const elementCan = typeof proto.startViewTransition === 'function';
     return (docKnows || !docCan) && (elementKnows || !elementCan) ? 'none' : 'unknown';
@@ -817,7 +838,10 @@ async function frozenShot(
             y: vv.pageY + area.y,
             width: area.width,
             height: area.height,
-            scale: req.scale === 'css' ? zoom / dpr : zoom,
+            // `clip.scale` multiplies CSS pixels: dpr gives device pixels, as Playwright's
+            // screenshot does; 1 gives CSS pixels. The pixel check reads the scale back from
+            // the image size, so its boxes map either way.
+            scale: req.scale === 'css' ? zoom : zoom * dpr,
           },
           captureBeyondViewport: false,
           fromSurface: true,

@@ -678,6 +678,22 @@ describe('flow-step screenshot masking (integration)', () => {
     60_000,
   );
 
+  // Waits until the transition the page kept in `window.__vt` shows its snapshots (`ready`), so
+  // the scan runs while the old page is on screen; fails if the browser skipped the transition.
+  const transitionShown = async (page: Page) => {
+    const state = await page.evaluate(async () => {
+      const vt = (window as unknown as { __vt?: { ready: Promise<unknown> } }).__vt;
+      if (!vt) return 'no transition started';
+      try {
+        await vt.ready;
+        return 'ready';
+      } catch (err) {
+        return `skipped: ${String(err)} (page ${document.visibilityState})`;
+      }
+    });
+    expect(state).toBe('ready');
+  };
+
   // A same-document view transition: the browser draws a snapshot of the old page, the typed
   // value included, above the new one until it finishes. Hiding the field doesn't change it.
   const viewTransition = (duration: string) =>
@@ -687,14 +703,16 @@ describe('flow-step screenshot masking (integration)', () => {
       '<form><label for="e">Email</label> <input id="e"> <button>Next</button></form>' +
         '<script>document.querySelector("form").addEventListener("submit", (event) => {' +
         ' event.preventDefault();' +
-        ' document.startViewTransition(() => {' +
+        ' window.__vt = document.startViewTransition(() => {' +
         ' document.body.textContent = "";' +
         ' const h = document.createElement("h1"); h.textContent = "Welcome"; document.body.append(h);' +
         ' }); });</script>',
       async (page) => {
+        // A browser skips the transitions of a hidden page.
+        await page.bringToFront();
         await page.fill('#e', EMAIL);
         await page.click('button');
-        await page.waitForTimeout(100);
+        await transitionShown(page);
       },
     );
 
@@ -731,12 +749,14 @@ describe('flow-step screenshot masking (integration)', () => {
         'const button = document.createElement("button"); button.textContent = "Next";' +
         'form.append(label, input, button); box.append(form); root.append(style, box);' +
         'form.addEventListener("submit", (event) => { event.preventDefault();' +
-        ' box.startViewTransition(() => { box.textContent = "Welcome back."; }); });' +
+        ' window.__vt = box.startViewTransition(() => { box.textContent = "Welcome back."; }); });' +
         '</script>',
       async (page) => {
+        // A browser skips the transitions of a hidden page.
+        await page.bringToFront();
         await page.fill('#e', EMAIL);
         await page.click('button');
-        await page.waitForTimeout(300);
+        await transitionShown(page);
       },
     );
     expect(got.red).toBe(0);
