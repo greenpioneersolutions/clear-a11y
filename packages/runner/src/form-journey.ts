@@ -4,6 +4,8 @@ import {
   isCommitLikeName,
   nameWords as wordsOf,
   type Finding,
+  type FlowControlSeen,
+  type FlowStep,
   type RuleMeta,
 } from '@clear-a11y/core';
 import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
@@ -35,9 +37,15 @@ import { pageKey, quote, RUNNER_ENGINE, shortPath } from './page-titles.js';
  *   contract field) submits to a scanned next page, and neither page offers a way to review,
  *   correct, confirm or reverse it: the page isn't a review step (a "Review", "Confirm" or "Check
  *   your answers" heading, or a change or edit control), the form has no confirmation checkbox, and
- *   the next page is no review step and shows no cancel, undo, change or amend control. Never a
+ *   the next page is no review step and shows no cancel, undo, change or amend control. The same
+ *   rule covers 3.3.4's third case, data: a submit control whose name, as whole words, deletes
+ *   stored data ("Delete my account", "Remove saved card", "Clear history", "Close account"), when
+ *   neither page asks people to confirm (a confirmation heading, checkbox, typed word or password,
+ *   or a confirm prompt in the markup) and the next page is no confirmation step and offers no
+ *   undo, restore or cancel control and no grace period ("restore within 30 days"). Never a
  *   `violation`: whether a submission is reversible, or checked for errors, can't be proven from
- *   the page (Understanding 3.3.4).
+ *   the page, and a confirmation dialog opened by a script is only seen by pressing (Understanding
+ *   3.3.4).
  *
  * The checks only read: they never type, submit or press anything. The rule ids are under
  * `states/`, next to engine-states' form rules; the findings name the runner as their engine. They
@@ -64,11 +72,14 @@ export const errorPreventionMissingRule: RuleMeta = {
   engine: RUNNER_ENGINE,
   wcag: ['3.3.4'],
   tier: 'needs-review',
-  title: 'A payment or legal commitment has no review, confirmation or undo',
+  title: 'A payment, legal commitment or data deletion has no review, confirmation or undo',
   description:
-    'A form submits a payment, a purchase or a legal agreement in one press ("Pay £184.00 now"), and neither its page nor the page after it offers a way to review and correct the details first, a confirmation checkbox, or a way to cancel or change the submission afterwards. People who mistype, misread or press the wrong control (often people with reading, motor or cognitive disabilities) can be charged or bound by a mistake they could not catch.',
-  fix: 'Do at least one of these: add a review step that shows the details with links to change them and a final "Place order" button; add a checkbox such as "I have checked these details" beside the submit button; or let people cancel or change the submission for a stated time afterwards, with a "Cancel this order" control on the confirmation page.',
+    'A form submits a payment, a purchase or a legal agreement in one press ("Pay £184.00 now"), or deletes data people stored ("Delete my account"), and neither its page nor the page after it offers a way to review and correct the details first, a confirmation step, or a way to cancel, undo or restore the submission afterwards. People who mistype, misread or press the wrong control (often people with reading, motor or cognitive disabilities) can be charged, bound or lose their data by a mistake they could not catch.',
+  fix: 'Do at least one of these: add a review step that shows the details with links to change them and a final "Place order" button; add a checkbox such as "I have checked these details" beside the submit button; or let people cancel or change the submission for a stated time afterwards, with a "Cancel this order" control on the confirmation page. For a deletion, ask people to confirm on a separate step ("Are you sure? Type DELETE to confirm"), or keep the data for a stated time with an "Undo" or "Restore" control on the next page.',
 };
+
+/** What `errorPreventionFinding` evidence names as the kind of submission. */
+export type ErrorPreventionKind = 'commitment' | 'deletion';
 
 /** Rules this module reports (registered through `allRules()`). */
 export const formJourneyRules: readonly RuleMeta[] = [
@@ -88,7 +99,7 @@ export const FORM_LIMITS = {
 };
 /** Characters of a label, name or text kept. */
 const TEXT_CHARS = 200;
-/** Characters of a form's text read for an amount. */
+/** Characters of a form's text read for an amount, and of a page's text read for a grace period. */
 const FORM_TEXT_CHARS = 2000;
 /** Fields named in a message; the rest are counted. */
 const LISTED = 4;
@@ -129,6 +140,11 @@ export interface FormControl {
   href?: string;
   /** For selects: the options' text, the first few. */
   options?: string[];
+  /**
+   * For submit controls: the markup asks to confirm on press (`data-confirm`, `data-turbo-confirm`,
+   * `hx-confirm`, or `confirm(` in an `onclick` attribute).
+   */
+  confirms?: boolean;
 }
 
 /** One form (or, with selector `body`, the fields outside any form) as the page reader sees it. */
@@ -143,6 +159,8 @@ export interface PageForm {
   controls: FormControl[];
   /** The form's text, for an amount near the submit control. */
   text: string;
+  /** The markup asks to confirm on submit (`data-confirm` and the like, or `confirm(` in `onsubmit`). */
+  confirms?: boolean;
 }
 
 /** What the runner read from one page (or flow step) for the journey checks. */
@@ -157,6 +175,11 @@ export interface PageFormView {
   forms: PageForm[];
   /** Links and buttons anywhere on the page (cancel, undo, change, "use this address"). */
   controls: FormControl[];
+  /**
+   * The text of `<main>` (else the body), cut to 2,000 characters, for a grace period on the page
+   * after a deletion ("You can restore your account within 30 days"). Only compared, never reported.
+   */
+  text?: string;
 }
 
 /** True when the scan runs engine-states: the journey checks run with it. */
@@ -674,19 +697,410 @@ export const SAFEGUARDS_LOOKED_FOR = [
   'on the next page: a review step, or a cancel, undo, change or amend control',
 ];
 
+// 3.3.4's data case: a deletion with no confirmation or undo ----------------------------------
+
 /**
- * The 3.3.4 question for a commitment on `page` whose next step is `next`, or undefined when either
- * page offers a safeguard (see the module comment). `only`, when given, is the one form of the page
- * that leads to `next` (in a scan); otherwise every form of the page is a candidate (in a flow).
- * Pure.
+ * Words of a submit control that delete stored data, matched as whole words. Each is also a
+ * commit-like phrase (`isCommitLikeName`), so engines never press such a control on a flow page.
+ * "Close" and "cancel" count only with what they close ("Close account", "Cancel subscription"),
+ * and "clear" only with a data word in the control's own name (`DATA_WORDS`).
+ */
+export const DELETE_PHRASES = [
+  'delete',
+  'remove',
+  'erase',
+  'wipe',
+  'destroy',
+  'deactivate',
+  'close account',
+  'close my account',
+  'cancel account',
+  'cancel my account',
+  'cancel subscription',
+  'cancel my subscription',
+  'cancel membership',
+  'cancel my membership',
+];
+/** "Clear" deletes data only with a data word in the same name ("Clear history"), never alone. */
+const CLEAR_PHRASES = ['clear'];
+/** Words that name data people store: the target a deletion must name, in its name or its form. */
+export const DATA_WORDS = [
+  'account',
+  'profile',
+  'message',
+  'messages',
+  'conversation',
+  'conversations',
+  'chat',
+  'chats',
+  'email',
+  'emails',
+  'inbox',
+  'saved',
+  'history',
+  'card',
+  'cards',
+  'payment method',
+  'payment methods',
+  'address',
+  'addresses',
+  'file',
+  'files',
+  'photo',
+  'photos',
+  'picture',
+  'pictures',
+  'document',
+  'documents',
+  'data',
+  'contact',
+  'contacts',
+  'post',
+  'posts',
+  'comment',
+  'comments',
+  'note',
+  'notes',
+  'project',
+  'projects',
+  'repository',
+  'workspace',
+  'subscription',
+  'membership',
+  'bookmark',
+  'bookmarks',
+  'upload',
+  'uploads',
+  'recording',
+  'recordings',
+  'backup',
+  'backups',
+  'everything',
+];
+/**
+ * Words that make a removal low stakes or not about stored data: a basket line ("Remove" next to
+ * one item, easily added again) and search or filter controls ("Clear all filters").
+ */
+const LOW_STAKES_WORDS = [
+  'basket',
+  'cart',
+  'bag',
+  'trolley',
+  'quantity',
+  'qty',
+  'filter',
+  'filters',
+  'search',
+  'selection',
+  'sort',
+];
+/** Headings and titles of a step that asks to confirm a deletion ("Are you sure?"). */
+const CONFIRM_STEP_WORDS = [...REVIEW_WORDS, 'are you sure'];
+/** Labels of a field people type into to confirm ("Type DELETE to confirm", "Re-enter your password"). */
+const TYPED_CONFIRM_WORDS = ['confirm', 'type', 're enter', 'retype', 'password'];
+/** Names and text on the page after a deletion that offer it back (G99, G164: a grace period). */
+const RESTORE_WORDS = [
+  'undo',
+  'restore',
+  'recover',
+  'reactivate',
+  'reopen',
+  'undelete',
+  'cancel',
+  'revert',
+  'changed your mind',
+  'change your mind',
+  'keep my account',
+  'keep your account',
+  'bring back',
+  'log back in',
+  'sign back in',
+  'trash',
+  'recycle bin',
+  'recently deleted',
+  'deleted items',
+];
+/** Words that, just before a phrase, say the opposite ("can't undo", "no way to restore"). */
+const NEGATIONS = new Set(['not', 'cannot', 't', 'no', 'never', 'unable', 'nothing']);
+/** Words before a phrase read for a negation. */
+const NEGATION_REACH = 3;
+
+/**
+ * True when `ws` holds one of `phrases` as whole words in a row, with none of the three words
+ * before it a negation ("You can restore it" yes, "You can't restore it" and "no way to restore"
+ * no). Pure, linear in the words for each phrase.
+ */
+export function hasPlainPhrase(ws: readonly string[], phrases: readonly string[]): boolean {
+  return phrases.some((phrase) => {
+    const p = phrase.split(' ');
+    for (let i = 0; i + p.length <= ws.length; i++) {
+      if (!p.every((w, j) => ws[i + j] === w)) continue;
+      let negated = false;
+      for (let k = Math.max(0, i - NEGATION_REACH); k < i; k++) {
+        if (NEGATIONS.has(ws[k] as string)) negated = true;
+      }
+      if (!negated) return true;
+    }
+    return false;
+  });
+}
+
+/** The first of `DATA_WORDS` in `ws`, or undefined. Pure. */
+const dataWordIn = (ws: readonly string[]): string | undefined =>
+  DATA_WORDS.find((w) => hasPhrase(ws, [w]));
+
+/**
+ * The submit control of a form that deletes stored data, with why, or undefined (3.3.4's data
+ * case). The control's name must hold a deleting phrase as whole words (`DELETE_PHRASES`, also
+ * commit-like) and name the data, or the form's text must ("Delete" in a form that says "Deleting
+ * your account removes..."). "Clear" needs the data in its own name. Search forms, the fields
+ * outside any form, script buttons (`type="button"`), basket lines and filter controls never
+ * count. Pure.
+ */
+export function deletionOf(form: PageForm): { submit: FormControl; signal: string } | undefined {
+  if (form.search || form.selector === 'body') return undefined;
+  for (const submit of form.controls) {
+    if (submit.kind !== 'submit' || !isCommitLikeName(submit.name)) continue;
+    const name = words(submit.name);
+    const clears = !hasPhrase(name, DELETE_PHRASES) && hasPhrase(name, CLEAR_PHRASES);
+    if (!clears && !hasPhrase(name, DELETE_PHRASES)) continue;
+    if (hasPhrase(name, LOW_STAKES_WORDS)) continue;
+    const named = dataWordIn(name);
+    if (named) return { submit, signal: `the deleting name ${quote(submit.name)}` };
+    if (clears) continue;
+    const text = wordsOf(form.text.slice(0, FORM_TEXT_CHARS));
+    if (hasPhrase(text, LOW_STAKES_WORDS)) continue;
+    const said = dataWordIn(text);
+    if (said) return { submit, signal: `${quote(submit.name)} in a form about ${quote(said)}` };
+  }
+  return undefined;
+}
+
+/**
+ * Why the page with a deletion already asks people to confirm it, or undefined: the page is a
+ * confirmation step (a "Confirm", "Review" or "Are you sure" heading or title), the form has a
+ * confirmation checkbox ("I understand this can't be undone", G155), a field people type into to
+ * confirm (a password, "Type DELETE to confirm"), or the markup asks to confirm on press. Pure.
+ */
+export function deletionConfirmOf(
+  page: Pick<PageFormView, 'title' | 'heading'>,
+  form: PageForm,
+  submit: FormControl,
+): string | undefined {
+  for (const [what, text] of [
+    ['main heading', page.heading],
+    ['title', page.title],
+  ] as const) {
+    if (hasPhrase(words(text), CONFIRM_STEP_WORDS)) return `the ${what} ${quote(text)}`;
+  }
+  const box = confirmBoxOf(form);
+  if (box) return `the checkbox ${quote(box.name)}`;
+  const typed = form.fields.find(
+    (f) =>
+      f.rendered &&
+      f.editable &&
+      (f.type === 'password' ||
+        (!SKIPPED_TYPES.has(f.type) && hasPhrase(words(f.label), TYPED_CONFIRM_WORDS))),
+  );
+  if (typed) return `the field ${quote(typed.label || typed.type)}`;
+  if (form.confirms || submit.confirms) return 'a confirm prompt in the markup';
+  return undefined;
+}
+
+/**
+ * Why the page after a deletion is a safeguard, or undefined: it is a confirmation step (a
+ * confirmation heading or title, "Are you sure" in its text, a confirmation checkbox, or a
+ * deleting form that asks to confirm, so the deletion happens there), or it offers the data back
+ * (an undo, restore or cancel control, or text such as "You can restore your account within 30
+ * days" that no "can't" or "no" turns around). A list page with more delete buttons, which a
+ * deletion often returns to, is no confirmation step on its own. Pure.
+ */
+export function deletionSafeguardAfter(
+  next: Pick<PageFormView, 'title' | 'heading' | 'controls' | 'forms' | 'text'>,
+): string | undefined {
+  for (const [what, text] of [
+    ['main heading', next.heading],
+    ['title', next.title],
+  ] as const) {
+    if (hasPhrase(words(text), CONFIRM_STEP_WORDS)) return `the ${what} ${quote(text)}`;
+  }
+  for (const form of next.forms) {
+    const box = confirmBoxOf(form);
+    if (box) return `the checkbox ${quote(box.name)}`;
+    const deletion = deletionOf(form);
+    if (deletion && deletionConfirmOf(next, form, deletion.submit))
+      return `the confirmation form with ${quote(deletion.submit.name)}`;
+  }
+  const text = wordsOf((next.text ?? '').slice(0, FORM_TEXT_CHARS));
+  if (hasPhrase(text, ['are you sure'])) return 'the question "Are you sure" in the page text';
+  const controls = [...next.controls, ...next.forms.flatMap((f) => f.controls)];
+  const back = controls.find(
+    (c) =>
+      (c.kind === 'link' || c.kind === 'button' || c.kind === 'submit') &&
+      hasPlainPhrase(words(c.name), RESTORE_WORDS),
+  );
+  if (back) return `the control ${quote(back.name)}`;
+  if (hasPlainPhrase(text, RESTORE_WORDS)) return 'a way to restore the data in the page text';
+  return undefined;
+}
+
+/** What the 3.3.4 question says was looked for, for a deletion. */
+export const DELETION_SAFEGUARDS_LOOKED_FOR = [
+  'on this page: a confirmation heading ("Are you sure?"), a confirmation checkbox, a field to type a word or password to confirm, or a confirm prompt in the markup',
+  'on the next page: a confirmation step, or an undo, restore or cancel control',
+  'on the next page: a grace period in the text ("You can restore your account within 30 days")',
+];
+
+/** The 3.3.4 question for a deletion on `page` whose next step is `next`. Pure. */
+function deletionFinding(
+  page: PageFormView,
+  next: PageFormView,
+  form: PageForm,
+  deletion: { submit: FormControl; signal: string },
+): Finding {
+  const name = quote(deletion.submit.name);
+  const after = stepName(next);
+  return createFinding({
+    ruleId: errorPreventionMissingRule.id,
+    wcag: errorPreventionMissingRule.wcag,
+    tier: errorPreventionMissingRule.tier,
+    confidence: 0.5,
+    engine: RUNNER_ENGINE,
+    page: { url: page.url, state: page.state, viewport: page.viewport },
+    target: { selector: deletion.submit.selector },
+    message: `Pressing ${name} looks like it deletes data people stored (${deletion.signal}), and neither this page nor the next one (${after}) asks people to confirm it, offers an undo, restore or cancel control, or says the data can be restored for a time. People who press the wrong control or misread it (often people with motor, reading or cognitive disabilities) can lose their data with no way to get it back (${UNDERSTANDING_334}).`,
+    question: `Pressing ${name} looks like it deletes stored data from this page, and the next page (${after}) shows no confirmation step, no undo, restore or cancel control and no time to restore it. A confirmation dialog that opens on press counts. Can people confirm the deletion before it happens, or reverse it afterwards?`,
+    fix: errorPreventionMissingRule.fix,
+    evidence: {
+      data: {
+        kind: 'deletion' satisfies ErrorPreventionKind,
+        form: form.selector,
+        submit: deletion.submit.name.slice(0, TEXT_CHARS),
+        signal: deletion.signal,
+        nextPage: next.url,
+        ...(next.state !== 'default' ? { nextState: next.state } : {}),
+        lookedFor: DELETION_SAFEGUARDS_LOOKED_FOR,
+      },
+    },
+  });
+}
+
+// Flows: what the recording pressed between two scan steps ------------------------------------
+
+/**
+ * A control a recorded flow pressed (a `click`, or Enter or Space on a target) between two `scan`
+ * steps: the names its target and the live run gave it, and its CSS selector when the target was
+ * one. Only compared, never reported.
+ */
+export interface FlowPress {
+  names: string[];
+  selector?: string;
+}
+
+/** Keys that activate the focused control. */
+const ACTIVATING_KEYS = new Set(['Enter', 'Space', ' ']);
+
+/**
+ * The controls the flow's steps after `from` and before `to` pressed (step numbers from 0, as
+ * `onScan` and `onControl` give them), with the names the live run read (`seen`). Pure.
+ */
+export function flowPressesBetween(
+  steps: readonly FlowStep[],
+  from: number,
+  to: number,
+  seen: ReadonlyMap<number, FlowControlSeen> = new Map(),
+): FlowPress[] {
+  const out: FlowPress[] = [];
+  for (let k = from + 1; k < to && k < steps.length; k++) {
+    const step = steps[k] as FlowStep;
+    let target;
+    if (step.do === 'click') target = step.target;
+    else if (step.do === 'press' && step.target && ACTIVATING_KEYS.has(step.key))
+      target = step.target;
+    else continue;
+    const own =
+      'name' in target
+        ? target.name
+        : 'text' in target
+          ? target.text
+          : 'label' in target
+            ? target.label
+            : undefined;
+    const names = [own, seen.get(k)?.name].map((n) => (n ?? '').trim()).filter((n) => n.length > 0);
+    out.push({ names, ...('css' in target ? { selector: target.css } : {}) });
+  }
+  return out;
+}
+
+/**
+ * True when one of `pressed` is `submit`: the same CSS selector, or a name whose words equal the
+ * control's, or hold them, or are held by them ("Delete" for "Delete my account"). Pure.
+ */
+export function pressedControl(pressed: readonly FlowPress[], submit: FormControl): boolean {
+  const own = words(submit.name);
+  if (!own.length) return pressed.some((p) => p.selector === submit.selector);
+  const phrase = own.join(' ');
+  return pressed.some(
+    (p) =>
+      p.selector === submit.selector ||
+      p.names.some((n) => {
+        const ws = words(n);
+        return ws.length > 0 && (hasPhrase(ws, [phrase]) || hasPhrase(own, [ws.join(' ')]));
+      }),
+  );
+}
+
+/** A form's address with its numbers taken out, so per-row addresses (/messages/12/delete) match. */
+const rowAction = (action: string): string => (action ? action.replace(/[0-9]+/g, '#') : '');
+
+/**
+ * True when the page has the deleting control `submit` in two or more forms: list rows ("Delete"
+ * beside each message), told apart by the same name or the same address once its numbers are
+ * taken out. Pure.
+ */
+export function repeatedDeletion(page: Pick<PageFormView, 'forms'>, form: PageForm): boolean {
+  const deletion = deletionOf(form);
+  if (!deletion) return false;
+  const name = words(deletion.submit.name).join(' ');
+  const action = rowAction(form.action);
+  let count = 0;
+  for (const other of page.forms) {
+    const d = deletionOf(other);
+    if (!d) continue;
+    if (words(d.submit.name).join(' ') === name || (action && rowAction(other.action) === action))
+      count++;
+  }
+  return count >= 2;
+}
+
+/**
+ * The 3.3.4 question for a commitment or a deletion on `page` whose next step is `next`, or
+ * undefined when either page offers a safeguard (see the module comment). A form is read as a
+ * deletion first (`deletionOf`), else as a financial or legal commitment (`commitOf`). `only`,
+ * when given, is the one form of the page that leads to `next` (in a scan); otherwise every form
+ * of the page is a candidate (in a flow). A deletion is judged in a scan only when its control
+ * isn't repeated in other forms of the page (list rows), and in a flow only when the recording
+ * pressed it between the two steps (`pressed`): otherwise the next step isn't its result. Pure.
  */
 export function errorPreventionFinding(
   page: PageFormView,
   next: PageFormView,
   only?: PageForm,
+  pressed?: readonly FlowPress[],
 ): Finding | undefined {
-  if (reviewOf(page)) return undefined;
+  const pageReview = reviewOf(page);
   for (const form of only ? [only] : page.forms) {
+    const deletion = deletionOf(form);
+    if (deletion) {
+      if (
+        only ? repeatedDeletion(page, form) : !pressed || !pressedControl(pressed, deletion.submit)
+      )
+        continue;
+      if (deletionConfirmOf(page, form, deletion.submit)) continue;
+      if (deletionSafeguardAfter(next)) return undefined;
+      return deletionFinding(page, next, form, deletion);
+    }
+    if (pageReview) continue;
     const commit = commitOf(form);
     if (!commit || confirmBoxOf(form)) continue;
     if (reviewOf(next) || reversalOf(next)) return undefined;
@@ -705,6 +1119,7 @@ export function errorPreventionFinding(
       fix: errorPreventionMissingRule.fix,
       evidence: {
         data: {
+          kind: 'commitment' satisfies ErrorPreventionKind,
           form: form.selector,
           submit: commit.submit.name.slice(0, TEXT_CHARS),
           signal: commit.signal,
@@ -739,7 +1154,7 @@ function uniquePages(views: readonly PageFormView[]): PageFormView[] {
  * The journey findings for the pages of one scan: each page a form leads to (its action, or a
  * link inside it) is the next step of the page the form is on. 3.3.7 on the later page (from the
  * first earlier page, in scan order, whose form it repeats), 3.3.4 on the page with the
- * commitment. Pure.
+ * commitment or deletion. Pure.
  */
 export function formJourneyFindings(views: readonly PageFormView[]): Finding[] {
   const pages = uniquePages(views);
@@ -759,7 +1174,8 @@ export function formJourneyFindings(views: readonly PageFormView[]): Finding[] {
   }
   for (const page of pages) {
     for (const form of page.forms) {
-      if (!commitOf(form)) continue;
+      // List rows (a "Delete" beside each message) are never the deletion a page leads with.
+      if (deletionOf(form) ? repeatedDeletion(page, form) : !commitOf(form)) continue;
       const next = pages.find(
         (p) => p !== page && pageKey(p.url) !== pageKey(page.url) && formLeadsTo(form, p.url),
       );
@@ -776,9 +1192,13 @@ export function formJourneyFindings(views: readonly PageFormView[]): Finding[] {
  * The journey findings for the `scan` steps of one recorded flow run, in the flow's order: the
  * flow gives the journey, so no form has to lead from one step to the next. 3.3.7 compares each
  * step with every earlier step; 3.3.4 takes the next `scan` step as the step after the commitment.
- * Pure.
+ * `pressed[i]`, when given, lists the controls the recording pressed between step `i` and the
+ * next (`flowPressesBetween`): a deletion is judged only when one of them is its control. Pure.
  */
-export function flowFormJourneyFindings(steps: readonly PageFormView[]): Finding[] {
+export function flowFormJourneyFindings(
+  steps: readonly PageFormView[],
+  pressed: readonly (readonly FlowPress[] | undefined)[] = [],
+): Finding[] {
   const list = steps.slice(0, MAX_PAGES);
   const out: Finding[] = [];
   list.forEach((later, i) => {
@@ -796,7 +1216,7 @@ export function flowFormJourneyFindings(steps: readonly PageFormView[]): Finding
   list.forEach((page, i) => {
     const next = list[i + 1];
     if (!next) return;
-    const finding = errorPreventionFinding(page, next);
+    const finding = errorPreventionFinding(page, next, undefined, pressed[i] ?? []);
     if (finding) out.push(finding);
   });
   return out;

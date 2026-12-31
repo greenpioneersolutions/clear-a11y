@@ -1,0 +1,6 @@
+{
+  "page": "wcag/3-3-4-data-deletion-ok/account.html",
+  "title": "Account settings whose delete button leads to a confirmation step",
+  "correctPattern": true,
+  "issues": []
+}

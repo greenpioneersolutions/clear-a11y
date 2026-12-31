@@ -34,6 +34,19 @@ describe('isSafeToProbe', () => {
   it('matches whole words only', () => {
     expect(isSafeToProbe('Payment history filter')).toBe(true);
     expect(isSafeToProbe('Bordered layout')).toBe(true);
+    expect(isSafeToProbe('Wiped clean towels')).toBe(true);
+    expect(isSafeToProbe('Closet accounts')).toBe(true);
+  });
+
+  it('refuses the deleting names 3.3.4 asks about (#119)', () => {
+    for (const name of ['Close my account', 'Wipe my data', 'WIPE ALL DATA', 'Close account'])
+      expect(isSafeToProbe(name), name).toBe(false);
+  });
+
+  it('reads a long adversarial name quickly', () => {
+    expect(isSafeToProbe(`${'close my '.repeat(50_000)}accoun`)).toBe(true);
+    expect(isSafeToProbe(`${'w'.repeat(100_000)}ipe`)).toBe(true);
+    expect(isSafeToProbe(`${'close my '.repeat(50_000)}account`)).toBe(false);
   });
 
   it('can be sent into the page as a source string', () => {

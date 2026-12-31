@@ -1,0 +1,6 @@
+{
+  "page": "wcag/3-3-4-data-deletion-ok/card-removed.html",
+  "title": "Card removed page with an undo button and a 30-day restore window",
+  "correctPattern": true,
+  "issues": []
+}

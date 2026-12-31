@@ -1,0 +1,6 @@
+{
+  "page": "wcag/3-3-4-data-deletion-ok/confirm.html",
+  "title": "Confirmation step that asks people to type DELETE",
+  "correctPattern": true,
+  "issues": []
+}

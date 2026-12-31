@@ -5,7 +5,7 @@ import type { Page } from '@clear-a11y/browser';
  * the site being scanned, end the session or spend money.
  */
 export const DESTRUCTIVE_NAME =
-  /\b(delete|remove|erase|destroy|deactivate|close\s+account|log\s*-?\s*out|sign\s*-?\s*out|buy|pay|purchase|checkout|check\s+out|place\s+order|order\s+now|subscribe\s+now|unsubscribe|cancel\s+(my\s+)?(account|subscription|order|membership)|reset|transfer|send\s+money|donate)\b/i;
+  /\b(delete|remove|erase|wipe|destroy|deactivate|close\s+(my\s+)?account|clear\s+(my\s+|all\s+)?(history|data|messages|account)|log(?:\s+|\s*-\s*)?out|sign(?:\s+|\s*-\s*)?out|buy|pay|purchase|checkout|check\s+out|place\s+order|order\s+now|subscribe\s+now|unsubscribe|cancel\s+(my\s+)?(account|subscription|order|membership)|reset|transfer|send\s+money|donate)\b/i;
 
 export function isDestructiveName(name: string): boolean {
   return DESTRUCTIVE_NAME.test(name.replace(/\s+/g, ' '));
