@@ -5,6 +5,7 @@ import type { PageTitleView } from '../page-titles.js';
 import type { PageLinksView } from '../incoming-link-titles.js';
 import type { PageControlNames } from '../repeated-blocks.js';
 import type { PageConsistencyView } from '../consistency.js';
+import type { PageFormView } from '../form-journey.js';
 import { createGapTally } from './gaps.js';
 import { loadExpected } from './load.js';
 import { pagePathOf } from './match.js';
@@ -90,6 +91,8 @@ export async function collectFixtureFindings(
     const links = new Map<string, PageLinksView[]>();
     // Links, buttons and navigations per page, for the consistency checks across a set (#119).
     const consistency = new Map<string, PageConsistencyView[]>();
+    // Forms per page, for the journey checks across a set (3.3.7, 3.3.4, #119).
+    const forms = new Map<string, PageFormView[]>();
     const byPage = await collectFindings({
       expected,
       baseUrl: base,
@@ -102,13 +105,23 @@ export async function collectFixtureFindings(
         if (scan.pageLinks?.length) links.set(pagePathOf(url, base), scan.pageLinks);
         if (scan.consistencyViews?.length)
           consistency.set(pagePathOf(url, base), scan.consistencyViews);
+        if (scan.formViews?.length) forms.set(pagePathOf(url, base), scan.formViews);
         return scan.findings;
       },
       onPage: (page, findings) => options.onPage?.(page, findings.length),
     });
     return {
       expected,
-      findingsByPage: applySitePasses(byPage, expected, views, base, names, links, consistency),
+      findingsByPage: applySitePasses(
+        byPage,
+        expected,
+        views,
+        base,
+        names,
+        links,
+        consistency,
+        forms,
+      ),
       gaps: tally.summary(),
     };
   } finally {

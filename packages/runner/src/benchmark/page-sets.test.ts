@@ -1,6 +1,7 @@
 import { createFinding, type Finding } from '@clear-a11y/core';
 import type { PageTitleView } from '../page-titles.js';
 import type { PageConsistencyView } from '../consistency.js';
+import type { PageFormView } from '../form-journey.js';
 import { applyConsistencyPass, applySitePasses, pageSets } from './page-sets.js';
 
 const BASE = 'http://127.0.0.1:4173/';
@@ -225,6 +226,63 @@ describe('applySitePasses and 2.4.5', () => {
     ]);
     expect(out.get('wcag/2-4-5-multiple-ways/delivery.html')).toEqual([]);
     expect(out.get('wcag/2-4-5-multiple-ways/returns.html')).toEqual([]);
+  });
+});
+
+describe('applySitePasses and the journey checks (3.3.7, 3.3.4)', () => {
+  const set = [
+    { page: 'wcag/3-3-4-error-prevention/checkout.html' },
+    { page: 'wcag/3-3-4-error-prevention/placed.html' },
+  ];
+  const formView = (page: string, over: Partial<PageFormView> = {}): PageFormView => ({
+    url: `${BASE}${page}`,
+    viewport: 'desktop',
+    state: 'default',
+    title: '',
+    heading: '',
+    forms: [],
+    controls: [],
+    ...over,
+  });
+
+  it('asks on the page whose form pays straight into a result page with no undo', () => {
+    const [checkout, placed] = set.map((p) => p.page) as [string, string];
+    const forms = new Map([
+      [
+        checkout,
+        [
+          formView(checkout, {
+            heading: 'Checkout',
+            forms: [
+              {
+                selector: '#checkout',
+                action: `${BASE}${placed}`,
+                search: false,
+                fields: [],
+                controls: [{ selector: '#pay-now', kind: 'submit', name: 'Pay £184.00 now' }],
+                text: 'Pay £184.00 now',
+              },
+            ],
+          }),
+        ],
+      ],
+      [placed, [formView(placed, { heading: 'Thank you, your order is placed' })]],
+    ]);
+    const byPage = new Map<string, Finding[]>(set.map((p) => [p.page, []]));
+    const out = applySitePasses(
+      byPage,
+      set,
+      new Map(),
+      BASE,
+      new Map(),
+      new Map(),
+      new Map(),
+      forms,
+    );
+    expect(out.get(checkout)?.map((f) => [f.ruleId, f.target.selector])).toEqual([
+      ['states/error-prevention-missing', '#pay-now'],
+    ]);
+    expect(out.get(placed)).toEqual([]);
   });
 });
 

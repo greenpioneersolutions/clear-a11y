@@ -61,7 +61,7 @@ Loading the address of step 7 of a checkout usually doesn't bring back step 7. S
 - **No commit-like or unreadable controls on a replay either.** Engines that press things never press a control with a commit-like name, or one whose name is empty, on a flow page: the visual engine's reflow check skips such menu toggles and carousel buttons, and the keyboard engine's trap check doesn't press an exit key the page advises when it ends in Enter or Space on such a control or in a text field. The skipped work is reported as not finished for its rule.
 - **Some checks stay on the page's own load.** Checks that need a fresh load per control (the keyboard engine's pointer and overlay probes, the accessibility-tree engine's button and form probes, the widgets engine's keyboard contracts, the motion check) only run on a listed URL's default state, as before. The keyboard engine's check for a window opened while the page loads (F52) is reported as not finished at a flow step: a replay loads every page of the flow before the step, so the step's own load can't be watched alone.
 - **The state explorer, widgets and state discovery on a flow step.** The step is the page's own state for them, and every reset is a replay, never a reload of the step's address. The state explorer keeps its route guard and presses no commit-like control and none with an empty name; the widgets engine's keyboard contracts press none either (a control whose name is empty or can't be read isn't pressed with Enter or Space, or clicked), and its probe that presses Enter on unlinked buttons to find hidden dialogs doesn't run there (the dialog rules are reported not finished). The Tab walk at zoom presses no nameless control and no button that would submit its form. Field values are never put in a finding's evidence on a flow step (a cut-off value could hold the start of a secret), and password, one-time-code and card field values never are anywhere. State discovery explores on a replay: after each candidate it tries to undo it without a reset (Escape, the pointer moved away, focus cleared, then what's visible compared with before). It takes another replay only when the page stays changed and its share allows, otherwise it stops and the state explorer is marked as reaching a limit. It keeps at most 3 states at a flow step. Each kept state is scanned on its own replays, by the engines that change the page and run in opened states, and its findings are labelled under the step: `checkout/basket>dialog:open#terms`.
-- **What stays off at flow steps.** Route-change title checks, the menu pass at 320 px, comparisons across pages, AI judges and personas (which would send the page to a model before redaction of requests exists), and states opened inside other states. The report lists engines that didn't run in the step's `enginesNotRun`.
+- **What stays off at flow steps.** Route-change title checks, the menu pass at 320 px, comparisons across pages (except the form checks across the steps of a flow, below), AI judges and personas (which would send the page to a model before redaction of requests exists), and states opened inside other states. The report lists engines that didn't run in the step's `enginesNotRun`.
 - **Time spent waiting for a replay isn't an engine's time.** The state explorer's, the widgets engine's, state discovery's and the zoom walk's own time budgets leave out the time spent waiting for replays. The step's replays still share the step's replay budget of `timeoutMs` per replay.
 
 #### Choosing `flows.maxReplaysPerScan`
@@ -120,6 +120,15 @@ The other reports show the same record in words:
 - **SARIF**: the run's `properties.flows`, one entry per flow run with its status, summary, steps and scan steps. No results are added: a flow that stopped is not a finding.
 
 Everything in these views comes from the result after redaction, so a typed value appears only as its placeholder.
+
+### Checks across the steps of a flow
+
+Two checks need more than one page, and a flow gives them the journey in its exact order. When engine-states runs, the runner reads each `scan` step's forms on the live page, before any engine: each form's fields (type, name, `autocomplete`, label, and whether the field is shown, editable and already holds a value; never the value itself), its submit buttons, links, checkboxes and selects, and the page's links, buttons, title and main heading. This only reads the page: nothing is typed, pressed or submitted, and the read takes no replay. When the run ends (completed, or stopped after some steps were scanned) it follows the steps in order:
+
+- [`states/redundant-entry`](rules/states/redundant-entry.md) (3.3.7, `needs-review`): a step whose form asks, with empty fields, for what a form on any earlier `scan` step of the same run asked (the same `autocomplete` field, ignoring `shipping`, `billing` and sections, or the same label), with no "same as" choice, saved answer or suggestion list to reuse it. In a flow no form has to submit to the later step: the flow's order is the journey.
+- [`states/error-prevention-missing`](rules/states/error-prevention-missing.md) (3.3.4, `needs-review`): a step whose form commits a payment or agreement (a commit-like submit name such as "Pay £184.00 now", with an amount, a payment field or an agreement field), where the step is no review step, the form has no confirmation checkbox, and the **next** `scan` step is no review step and shows no cancel, undo, change or amend control. The last `scan` step is never judged: nothing after it was scanned.
+
+Both name the step (`<flow id>/<state>`) in `page.state`, and the earlier or next step in `evidence.data`. A field the flow typed into before the `scan` step holds a value, so it counts as filled. Labels are page text, never typed values, so nothing these checks report can carry a placeholder's value. A scan of plain pages runs the same checks without a flow, joining pages only where a form submits to another scanned page (see the rule pages).
 
 ## Top-level fields
 
@@ -298,7 +307,6 @@ console.log(result.flows);
 
 ## Not yet
 
-- Route-change title checks, the menu pass at 320 px, cross-page comparisons and nested states at flow steps.
+- Route-change title checks, the menu pass at 320 px, the cross-page comparisons other than the form checks above (titles, navigation, help, 2.4.5) and nested states at flow steps.
 - AI judges and personas at flow steps: they need the page redacted before a request is sent.
 - Running flows from the MCP server, the server API and the desktop app.
-- Checks across the steps of a flow (3.3.7 Redundant Entry, 3.3.4 Error Prevention).
