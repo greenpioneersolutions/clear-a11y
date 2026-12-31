@@ -20,15 +20,17 @@ import {
  *    and pseudo-elements must draw nothing;
  * 3. the boxes are read again, the area is captured (`Page.captureScreenshot`, PNG, a clip of whole
  *    CSS pixels: the stored image), and the boxes are read again;
- * 4. the masked content is made transparent with inline `!important` styles, the same area is
- *    captured again, the boxes are read, and the styles are put back; when the two captures differ
- *    outside the masked boxes, a third capture with nothing hidden is taken and the boxes read once
- *    more (`checkMaskedDifference`);
+ * 4. the masked content is hidden with inline `!important` styles (and the paint of elements
+ *    hidden whole outside their boxes is measured), the same area is captured again, the boxes
+ *    are read, and the styles are put back; when the two captures differ outside the masked boxes
+ *    and those areas, two more captures with nothing hidden are taken, each followed by a read,
+ *    to find what changes by itself (`checkMaskedDifference`);
  * 5. in a `finally`, the styles are put back, the layer is removed, SVG animations resume and the
  *    playback rate is put back, when this capture changed it.
  *
  * The caller compares the reads (`compareMaskReads`), checks the image (`checkMaskedImage`) and
- * the captures against each other (`checkMaskedDifference`). The page's scripts keep running:
+ * the captures against each other (`checkMaskedDifference`, which also paints over changing
+ * content and the paint of elements hidden whole outside their boxes in the image it stores). The page's scripts keep running:
  * switching them off (`Emulation.setScriptExecutionDisabled`) drops timers and animation-frame
  * callbacks that come due meanwhile, for good, and breaks the page afterwards.
  */
@@ -63,8 +65,16 @@ export interface FrozenCapture {
   png: Buffer;
   /** The same area with the masked content made transparent. */
   hidden: Buffer;
-  /** The area with nothing hidden, taken only when `png` and `hidden` differ outside the boxes. */
-  plain?: Buffer;
+  /**
+   * Two more captures with nothing hidden, taken only when `png` and `hidden` differ outside the
+   * masked boxes and the areas to paint over: they show what changes by itself.
+   */
+  plains: Buffer[];
+  /**
+   * Paint of masked elements hidden whole that lies outside their boxes (shadows, outlines, list
+   * markers), CSS px in viewport coordinates: painted over in the stored image.
+   */
+  fills: MaskRead;
   /** The captured part of the viewport, whole CSS pixels. */
   area: ScreenshotArea;
   /** Where the boxes were drawn. */
@@ -185,7 +195,10 @@ function maskLayer(a: LayerArgs): LayerResult {
     const saved = st.saved;
     const styled = st.styled;
     const hadStyle = st.hadStyle;
+    type Styled = Element & ElementCSSInlineStyle;
     const textTypes = new Set(['', 'text', 'email', 'password', 'search', 'tel', 'url', 'number']);
+    // Text types whose selection can be read; `email` and `number` can't tell.
+    const selectable = new Set(['', 'text', 'password', 'search', 'tel', 'url']);
     const textHide: Record<string, string> = {
       color: 'transparent',
       '-webkit-text-fill-color': 'transparent',
@@ -197,7 +210,7 @@ function maskLayer(a: LayerArgs): LayerResult {
       'transition-property': 'none',
     };
     const wholeHide: Record<string, string> = { opacity: '0', 'transition-property': 'none' };
-    const apply = (el: Element & ElementCSSInlineStyle, styles: Record<string, string>) => {
+    const apply = (el: Styled, styles: Record<string, string>) => {
       if (!styled.has(el)) {
         styled.add(el);
         if (el.hasAttribute('style')) hadStyle.add(el);
@@ -208,31 +221,50 @@ function maskLayer(a: LayerArgs): LayerResult {
       }
     };
     const clear = (c: string) => c === 'rgba(0, 0, 0, 0)' || c === 'transparent';
-    const textFields: (Element & ElementCSSInlineStyle)[] = [];
-    const whole: (Element & ElementCSSInlineStyle)[] = [];
+    const textClear = (cs: CSSStyleDeclaration) =>
+      clear(cs.webkitTextFillColor) &&
+      cs.textShadow === 'none' &&
+      (cs.webkitTextStrokeWidth === '0px' || clear(cs.webkitTextStrokeColor));
+    const textFields: Styled[] = [];
+    const selects: HTMLSelectElement[] = [];
+    const whole: Styled[] = [];
     for (const el of els) {
       const styledEl = el as Element & Partial<ElementCSSInlineStyle>;
       if (!styledEl.style) return { ok: false, reason: 'a masked element has no style to hide it' };
-      const target = styledEl as Element & ElementCSSInlineStyle;
+      const target = styledEl as Styled;
       const marked = el.getAttribute(a.attr) === a.nonce;
+      const cs = getComputedStyle(el);
+      // Text shown through a background clipped to the text isn't hidden by its colour.
+      const clipped = cs.backgroundClip.includes('text');
       const textField =
         !marked &&
+        !clipped &&
         (el instanceof HTMLTextAreaElement ||
           (el instanceof HTMLInputElement && textTypes.has(el.type)));
-      // Text shown through a background clipped to the text isn't hidden by its colour.
-      const clipped = textField && getComputedStyle(el).backgroundClip.includes('text');
-      if (textField && !clipped) {
+      // A drop-down select shows one line of text; a list box and a customizable select show
+      // options and other elements, each with its own style.
+      const select =
+        !marked &&
+        !clipped &&
+        el instanceof HTMLSelectElement &&
+        !el.multiple &&
+        el.size <= 1 &&
+        cs.appearance !== 'base-select';
+      if (textField) {
         apply(target, textHide);
         textFields.push(target);
+      } else if (select) {
+        apply(target, textHide);
+        selects.push(el);
       } else {
         apply(target, wholeHide);
         whole.push(target);
       }
     }
+    // Forced colors paint text in a system colour whatever its fill: draw it as discs there.
     const forcedColors = matchMedia('(forced-colors: active)').matches;
     for (const el of textFields) {
       const cs = getComputedStyle(el);
-      // Forced colors paint the text in a system colour whatever its fill: draw it as discs there.
       if (forcedColors && cs.forcedColorAdjust !== 'none') {
         apply(el, { '-webkit-text-security': 'disc' });
         if (getComputedStyle(el).getPropertyValue('-webkit-text-security') !== 'disc') {
@@ -241,24 +273,130 @@ function maskLayer(a: LayerArgs): LayerResult {
         }
         continue;
       }
+      // An author `::selection` colour shows selected text; it matters only with a selection.
       const sel = getComputedStyle(el, '::selection');
+      let noSelection = false;
+      if (
+        el instanceof HTMLTextAreaElement ||
+        (el instanceof HTMLInputElement && selectable.has(el.type))
+      ) {
+        const field = el as HTMLInputElement | HTMLTextAreaElement;
+        noSelection = field.selectionStart === field.selectionEnd;
+      }
       const hidden =
-        clear(cs.webkitTextFillColor) &&
-        cs.textShadow === 'none' &&
-        (cs.webkitTextStrokeWidth === '0px' || clear(cs.webkitTextStrokeColor)) &&
-        clear(sel.webkitTextFillColor) &&
-        sel.textShadow === 'none';
+        textClear(cs) && (noSelection || (textClear(sel) && sel.textShadow === 'none'));
       if (!hidden) {
         apply(el, wholeHide);
         whole.push(el);
       }
     }
+    for (const el of selects) {
+      const target = el as unknown as Styled;
+      const options = Array.from(el.options);
+      const hidden =
+        !(forcedColors && getComputedStyle(el).forcedColorAdjust !== 'none') &&
+        textClear(getComputedStyle(el)) &&
+        options.length <= a.maxBoxes &&
+        options.every((o) => textClear(getComputedStyle(o)));
+      if (!hidden) {
+        apply(target, wholeHide);
+        whole.push(target);
+      }
+    }
+    // Elements in the top layer (open popovers, modal dialogs, full-screen elements) inside an
+    // element hidden whole escape its opacity: hide them directly.
+    let walked = 0;
+    const topLayer: Styled[] = [];
+    for (const el of whole) {
+      const stack: Element[] = Array.from(el.children);
+      if (el.shadowRoot) stack.push(...Array.from(el.shadowRoot.children));
+      while (stack.length) {
+        const d = stack.pop() as Element;
+        if (++walked > a.maxNodes) {
+          return { ok: false, reason: `the page has more than ${a.maxNodes} elements to check` };
+        }
+        if (d === st.layer) continue;
+        let top = false;
+        try {
+          top = d.matches(':popover-open, :modal, :fullscreen');
+        } catch {
+          top = d.matches(':popover-open');
+        }
+        const ds = d as Element & Partial<ElementCSSInlineStyle>;
+        if (top && ds.style) topLayer.push(ds as Styled);
+        if (d.shadowRoot) stack.push(...Array.from(d.shadowRoot.children));
+        stack.push(...Array.from(d.children));
+      }
+    }
+    for (const el of topLayer) {
+      apply(el, wholeHide);
+      whole.push(el);
+    }
+    // Paint of an element hidden whole that lies outside its box (shadows, outline or focus ring,
+    // list marker) goes too; those areas are painted over in the stored image instead of compared.
+    const fills: [number, number, number, number][] = [];
+    const px = (v: string) => {
+      const n = Number.parseFloat(v);
+      return Number.isFinite(n) ? n : 0;
+    };
+    const splitTop = (text: string, sep: string): string[] => {
+      const out: string[] = [];
+      let depth = 0;
+      let cur = '';
+      for (const ch of text) {
+        if (ch === '(') depth++;
+        else if (ch === ')') depth = Math.max(0, depth - 1);
+        if (ch === sep && depth === 0) {
+          if (cur.trim()) out.push(cur.trim());
+          cur = '';
+        } else cur += ch;
+      }
+      if (cur.trim()) out.push(cur.trim());
+      return out;
+    };
+    const SAFETY = 2;
     for (const el of whole) {
       if (getComputedStyle(el).opacity !== '0') {
         return { ok: false, reason: "a masked element can't be hidden to compare the captures" };
       }
+      if (!el.isConnected) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 && r.height <= 0) continue;
+      const cs = getComputedStyle(el);
+      if (cs.boxShadow !== 'none') {
+        for (const shadow of splitTop(cs.boxShadow, ',')) {
+          const tokens = splitTop(shadow, ' ');
+          if (tokens.includes('inset')) continue;
+          const lengths = tokens.filter((t) => t.endsWith('px')).map(px);
+          const [x = 0, y = 0, blur = 0, spread = 0] = lengths;
+          const grow = Math.max(0, spread) + Math.max(0, blur) + SAFETY;
+          fills.push([
+            r.left + x - grow,
+            r.top + y - grow,
+            r.right + x + grow,
+            r.bottom + y + grow,
+          ]);
+        }
+      }
+      if (cs.outlineStyle !== 'none') {
+        const grow =
+          Math.max(0, px(cs.outlineWidth) + px(cs.outlineOffset)) +
+          SAFETY +
+          (cs.outlineStyle === 'auto' ? 3 : 0);
+        fills.push([r.left - grow, r.top - grow, r.right + grow, r.bottom + grow]);
+      }
+      if (cs.display.includes('list-item')) {
+        const band = Math.max(40, 3 * px(cs.fontSize)) + SAFETY;
+        if (cs.writingMode.startsWith('horizontal')) {
+          if (cs.direction === 'rtl') fills.push([r.right, r.top, r.right + band, r.bottom]);
+          else fills.push([r.left - band, r.top, r.left, r.bottom]);
+        } else {
+          fills.push([r.left, r.top - band, r.right, r.top]);
+          fills.push([r.left, r.bottom, r.right, r.bottom + band]);
+        }
+      }
     }
-    return done;
+    return { ok: true, rects: fills, dpr: window.devicePixelRatio };
   }
   const svgs: SVGSVGElement[] = [];
   const collect = (): Element[] | null => {
@@ -565,17 +703,27 @@ async function frozenShot(
     };
     const png = await capture();
     await read();
-    await step(layer('hide'));
+    const fills = (await step(layer('hide'))).rects;
     const hidden = await capture();
     await read();
     await step(layer('unhide'));
-    let plain: Buffer | undefined;
-    const first = checkMaskedDifference(png, hidden, undefined, area, readBoxes(...reads));
+    const plains: Buffer[] = [];
+    const first = checkMaskedDifference(
+      png,
+      hidden,
+      [],
+      area,
+      readBoxes(...reads),
+      readBoxes(fills),
+      req.color,
+    );
     if (!first.ok && first.retry) {
-      plain = await capture();
-      await read();
+      for (let k = 0; k < 2; k++) {
+        plains.push(await capture());
+        await read();
+      }
     }
-    return { png, hidden, ...(plain ? { plain } : {}), area, drawn: drawn.rects, reads };
+    return { png, hidden, plains, fills, area, drawn: drawn.rects, reads };
   } finally {
     if (contextId !== undefined) await quietly(layer('remove'));
     if (restoreRate !== undefined) {

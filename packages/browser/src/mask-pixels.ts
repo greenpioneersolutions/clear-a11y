@@ -1,14 +1,14 @@
-import { decodePng, type RgbaImage } from './png.js';
+import { decodePng, encodePng, type RgbaImage } from './png.js';
 
 /**
  * The check on the captured image of a masked screenshot (ADR 0035, Amendment 5). The DOM checks
  * read the page, not the image: a page's own CSS can hide or restyle the mask boxes (display,
  * opacity, a clip-path, a striped mask-image) and the page would still read as masked. So the
  * image itself is decoded, and every masked element's box, read on the frozen page right before
- * and right after the capture, must be the mask colour in it, or the screenshot is dropped. A
- * second capture with the masked content made transparent must match the first outside the masked
- * boxes (`checkMaskedDifference`), so a copy a paint effect draws elsewhere is caught too.
- * Everything here is pure.
+ * and right after the capture, must be the mask colour in it, or the screenshot is dropped. Every
+ * other pixel is either painted over with the mask colour or shown unchanged by a second capture
+ * with the masked content hidden (`checkMaskedDifference`), so a copy a paint effect draws
+ * elsewhere is painted over or refuses the shot. Everything here is pure.
  *
  * The rule, in image pixels (device pixels, or CSS pixels for `scale: 'css'`):
  *
@@ -360,12 +360,14 @@ export function readBoxes(...reads: MaskRead[]): MaskBox[] {
  */
 export const MASK_DIFF_MARGIN = 1;
 
+/** Image pixels each area of changing content is grown by before it is painted over. */
+export const MASK_NOISE_GROW = 2;
+
 /**
- * Most of the pixels outside the masked areas that may change between two captures with nothing
- * hidden (video, animated images, canvas loops: content the paused timeline doesn't stop). Past
- * it the shot is refused, so a page can't hide a copy of a value among changing pixels.
+ * Largest share of the image that may be painted over (changing content, and paint of masked
+ * elements outside their boxes); past it the evidence would be useless and the shot is refused.
  */
-export const MASK_DIFF_NOISE = 0.01;
+export const MASK_FILL_LIMIT = 0.25;
 
 /** Largest difference per channel for two captured pixels to count as the same. */
 export const MASK_DIFF_TOLERANCE = 0;
@@ -422,110 +424,221 @@ export function maskedPixelMap(
   return map;
 }
 
-export interface MaskDiffOptions {
-  tolerance?: number;
-  margin?: number;
-  noise?: number;
+/**
+ * Pixels set in `map` grown by `r` on every side (a square), as a new map. Two passes, each a
+ * running count over a window: linear in the image's size. Pure.
+ */
+export function growPixelMap(
+  map: Uint8Array,
+  width: number,
+  height: number,
+  r: number,
+): Uint8Array {
+  const rows = new Uint8Array(map.length);
+  for (let y = 0; y < height; y++) {
+    const o = y * width;
+    let count = 0;
+    for (let x = 0; x < Math.min(r, width); x++) count += map[o + x] as number;
+    for (let x = 0; x < width; x++) {
+      if (x + r < width) count += map[o + x + r] as number;
+      if (x - r - 1 >= 0) count -= map[o + x - r - 1] as number;
+      if (count > 0) rows[o + x] = 1;
+    }
+  }
+  const out = new Uint8Array(map.length);
+  for (let x = 0; x < width; x++) {
+    let count = 0;
+    for (let y = 0; y < Math.min(r, height); y++) count += rows[y * width + x] as number;
+    for (let y = 0; y < height; y++) {
+      if (y + r < height) count += rows[(y + r) * width + x] as number;
+      if (y - r - 1 >= 0) count -= rows[(y - r - 1) * width + x] as number;
+      if (count > 0) out[y * width + x] = 1;
+    }
+  }
+  return out;
 }
 
 /**
- * The result of the differential check. `retry` asks for a third capture with nothing hidden
- * (`plain`), to tell content that changes by itself from a copy of the masked content.
+ * The bounding rects (image pixels, end exclusive) of the connected areas of set pixels in `map`
+ * (4-connected). Each pixel is visited once. Pure.
+ */
+export function areaRects(map: Uint8Array, width: number, height: number): MaskBox[] {
+  const seen = new Uint8Array(map.length);
+  let set = 0;
+  for (const v of map) set += v;
+  const stack = new Int32Array(Math.max(1, set));
+  const rects: MaskBox[] = [];
+  for (let start = 0; start < map.length; start++) {
+    if (!map[start] || seen[start]) continue;
+    let top = 0;
+    const visit = (q: number) => {
+      if (!map[q] || seen[q]) return;
+      seen[q] = 1;
+      stack[top++] = q;
+    };
+    stack[top++] = start;
+    seen[start] = 1;
+    let l = width;
+    let t = height;
+    let r = -1;
+    let b = -1;
+    while (top > 0) {
+      const p = stack[--top] as number;
+      const x = p % width;
+      const y = (p - x) / width;
+      if (x < l) l = x;
+      if (x > r) r = x;
+      if (y < t) t = y;
+      if (y > b) b = y;
+      if (x > 0) visit(p - 1);
+      if (x < width - 1) visit(p + 1);
+      if (y > 0) visit(p - width);
+      if (y < height - 1) visit(p + width);
+    }
+    rects.push({ left: l, top: t, right: r + 1, bottom: b + 1 });
+  }
+  return rects;
+}
+
+export interface MaskDiffOptions {
+  tolerance?: number;
+  margin?: number;
+  grow?: number;
+  fillLimit?: number;
+}
+
+/**
+ * The result of the differential check: the image to store (the masked capture with the areas to
+ * paint over painted the mask colour), or why the shot is refused. `retry` asks for two more
+ * captures with nothing hidden (`plains`), to find content that changes by itself.
  */
 export type MaskDiffCheck =
-  { ok: true; outside: number; ignored: number } | { ok: false; reason: string; retry?: true };
+  { ok: true; png: Buffer; filled: number } | { ok: false; reason: string; retry?: true };
 
 /**
  * The differential check (ADR 0035, Amendment 5). `shown` is the masked capture, `hidden` the same
- * area captured with the masked content made transparent, and `plain` (optional) a third capture
- * with nothing hidden. A paint effect (a filter, a reflection, a shadow, a backdrop filter) that
- * draws a copy of a value outside the masked boxes changes when the value goes transparent, so:
+ * area captured with the masked content hidden, `plains` further captures with nothing hidden
+ * (none, or two), and `fills` (CSS px, viewport coordinates) the paint of masked elements hidden
+ * whole that lies outside their boxes (shadows, outlines, list markers). Every pixel of the image
+ * to store ends up in one of three kinds:
  *
- * - without `plain`, any pixel outside the masked areas (`maskedPixelMap` of `boxes`) that differs
- *   between `shown` and `hidden` asks for `plain` (`retry`);
- * - with `plain`, a pixel that differs between `shown` and `hidden` but not between `shown` and
- *   `plain` is a copy of masked content, and refuses the shot; pixels that differ between `shown`
- *   and `plain` changed by themselves and are left out, but more than `noise` of the outside
- *   pixels changing that way refuses the shot.
+ * 1. inside a masked box (`maskedPixelMap` of `boxes`): checked to be the mask colour by
+ *    `checkMaskedImage`;
+ * 2. painted over with `color`: the `fills`, and, when `plains` are given, every area of pixels
+ *    that changes between any two of the captures with nothing hidden (`shown` and each of
+ *    `plains`), grown by `grow` and taken to its bounding rect (`areaRects`); a copy of a value
+ *    drawn there is painted over with it;
+ * 3. identical (within `tolerance`, by default exactly) between `shown` and `hidden`: hiding the
+ *    masked content didn't change it, so it shows nothing of it.
  *
- * Refuses (never throws) when an image can't be decoded or the sizes don't agree. Pure.
+ * A pixel outside 1 and 2 that differs between `shown` and `hidden` asks for `plains` (`retry`)
+ * when none were given, and refuses the shot when they were. More than `fillLimit` of the image
+ * painted over (outside the boxes) refuses the shot. Refuses (never throws) when an image can't be
+ * decoded or the sizes don't agree. Pure.
  */
 export function checkMaskedDifference(
   shown: Uint8Array,
   hidden: Uint8Array,
-  plain: Uint8Array | undefined,
+  plains: readonly Uint8Array[],
   area: ScreenshotArea,
   boxes: readonly MaskBox[],
+  fills: readonly MaskBox[],
+  color: string,
   options: MaskDiffOptions = {},
 ): MaskDiffCheck {
   const tol = options.tolerance ?? MASK_DIFF_TOLERANCE;
-  const noise = options.noise ?? MASK_DIFF_NOISE;
+  const limit = options.fillLimit ?? MASK_FILL_LIMIT;
+  const rgb = parseMaskColor(color);
+  if (!rgb) return { ok: false, reason: `the mask colour ${color} can't be used` };
   let a: RgbaImage;
   let b: RgbaImage;
-  let c: RgbaImage | undefined;
+  let others: RgbaImage[];
   try {
     a = decodePng(shown);
     b = decodePng(hidden);
-    c = plain ? decodePng(plain) : undefined;
+    others = plains.map((p) => decodePng(p));
   } catch (err) {
     return { ok: false, reason: `a capture can't be decoded (${(err as Error).message})` };
   }
   const { width: W, height: H } = a;
-  if ([b, c].some((img) => img && (img.width !== W || img.height !== H))) {
+  if ([b, ...others].some((img) => img.width !== W || img.height !== H)) {
     return { ok: false, reason: 'the captures have different sizes' };
   }
   const scale = imageScale(a, area);
   if (scale === undefined) {
     return { ok: false, reason: "the image's size doesn't match the captured area" };
   }
-  const inside = maskedPixelMap(
-    W,
-    H,
-    boxes.map((box) => toImageRect(box, area, scale)),
-    options.margin ?? MASK_DIFF_MARGIN,
-  );
-  if (!inside) return { ok: false, reason: 'a masked box has no position' };
-  const da = a.data;
-  const db = b.data;
-  const dc = c?.data;
+  const toImage = (list: readonly MaskBox[]) => list.map((box) => toImageRect(box, area, scale));
+  const margin = options.margin ?? MASK_DIFF_MARGIN;
+  const inside = maskedPixelMap(W, H, toImage(boxes), margin);
+  const painted = maskedPixelMap(W, H, toImage(fills), margin);
+  if (!inside || !painted) return { ok: false, reason: 'a masked box has no position' };
   const differs = (x: Uint8Array, y: Uint8Array, i: number): boolean =>
     Math.abs((x[i] as number) - (y[i] as number)) > tol ||
     Math.abs((x[i + 1] as number) - (y[i + 1] as number)) > tol ||
     Math.abs((x[i + 2] as number) - (y[i + 2] as number)) > tol ||
     Math.abs((x[i + 3] as number) - (y[i + 3] as number)) > tol;
-  let outside = 0;
-  let ignored = 0;
-  for (let p = 0; p < W * H; p++) {
-    if (inside[p]) continue;
-    outside++;
-    const i = p * 4;
-    if (!dc) {
-      if (differs(da, db, i)) {
-        return {
-          ok: false,
-          retry: true,
-          reason: 'the image changed outside the masked areas when the masked content was hidden',
-        };
+  const N = W * H;
+  if (others.length > 0) {
+    // Content that changes by itself: any pixel that differs between two plain captures.
+    const plainImages = [a, ...others];
+    const noise = new Uint8Array(N);
+    for (let p = 0; p < N; p++) {
+      if (inside[p]) continue;
+      const i = p * 4;
+      for (let m = 0; m < plainImages.length && !noise[p]; m++) {
+        for (let n = m + 1; n < plainImages.length; n++) {
+          if (differs((plainImages[m] as RgbaImage).data, (plainImages[n] as RgbaImage).data, i)) {
+            noise[p] = 1;
+            break;
+          }
+        }
       }
-      continue;
     }
-    if (differs(da, dc, i)) {
-      ignored++;
-      continue;
+    const grown = growPixelMap(noise, W, H, options.grow ?? MASK_NOISE_GROW);
+    let grownCount = 0;
+    for (const v of grown) grownCount += v;
+    if (grownCount > limit * N) {
+      return { ok: false, reason: 'too much of the area changes by itself to paint it over' };
     }
-    if (differs(da, db, i)) {
-      const x = p % W;
+    for (const r of areaRects(grown, W, H)) {
+      for (let y = r.top; y < r.bottom; y++) painted.fill(1, y * W + r.left, y * W + r.right);
+    }
+  }
+  let filled = 0;
+  for (let p = 0; p < N; p++) if (painted[p] && !inside[p]) filled++;
+  if (filled > limit * N) {
+    return { ok: false, reason: 'too much of the area would have to be painted over' };
+  }
+  for (let p = 0; p < N; p++) {
+    if (inside[p] || painted[p]) continue;
+    if (!differs(a.data, b.data, p * 4)) continue;
+    if (others.length === 0) {
       return {
         ok: false,
-        reason: `masked content shows outside the masked areas, at image pixel (${x}, ${(p - x) / W})`,
+        retry: true,
+        reason: 'the area outside the masked boxes changed when the masked content was hidden',
       };
     }
-  }
-  if (ignored > noise * outside) {
+    const x = p % W;
     return {
       ok: false,
-      reason: `${ignored} of ${outside} pixels outside the masked areas changed by themselves between captures`,
+      reason: `could not verify the area outside the masked boxes (it changed when the masked content was hidden, at image pixel (${x}, ${(p - x) / W}))`,
     };
   }
-  return { ok: true, outside, ignored };
+  const out = new Uint8Array(a.data);
+  const [R, G, B] = rgb;
+  for (let p = 0; p < N; p++) {
+    if (!painted[p]) continue;
+    out.set([R, G, B, 255], p * 4);
+  }
+  return {
+    ok: true,
+    png: painted.includes(1)
+      ? encodePng({ width: W, height: H, data: out })
+      : Buffer.isBuffer(shown)
+        ? shown
+        : Buffer.from(shown),
+    filled,
+  };
 }

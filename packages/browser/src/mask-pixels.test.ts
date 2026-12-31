@@ -6,6 +6,8 @@ import {
   compareMaskReads,
   enclosingClip,
   imageScale,
+  areaRects,
+  growPixelMap,
   MASK_PIXEL_BUDGET,
   maskedPixelMap,
   parseMaskColor,
@@ -13,7 +15,7 @@ import {
   toImageRect,
   type MaskBox,
 } from './mask-pixels.js';
-import { encodePng, type RgbaImage } from './png.js';
+import { decodePng, encodePng, type RgbaImage } from './png.js';
 
 const BLACK: [number, number, number] = [0, 0, 0];
 
@@ -377,6 +379,33 @@ describe('maskedPixelMap', () => {
   });
 });
 
+describe('growPixelMap and areaRects', () => {
+  it('grows set pixels by r on every side, cut to the image', () => {
+    const map = new Uint8Array(100);
+    map[5 * 10 + 5] = 1;
+    const grown = growPixelMap(map, 10, 10, 2);
+    expect(grown.reduce((n, v) => n + v, 0)).toBe(25);
+    expect(grown[3 * 10 + 3]).toBe(1);
+    expect(grown[2 * 10 + 5]).toBe(0);
+    const corner = new Uint8Array(100);
+    corner[0] = 1;
+    expect(growPixelMap(corner, 10, 10, 2).reduce((n, v) => n + v, 0)).toBe(9);
+  });
+
+  it('gives the bounding rect of each connected area', () => {
+    const map = new Uint8Array(100);
+    // An L shape and a lone pixel.
+    for (const p of [11, 12, 13, 23, 33]) map[p] = 1;
+    map[88] = 1;
+    expect(areaRects(map, 10, 10)).toEqual([box(1, 1, 4, 4), box(8, 8, 9, 9)]);
+    // Pixels on the edges of rows don't join across them.
+    const edges = new Uint8Array(100);
+    edges[9] = 1;
+    edges[10] = 1;
+    expect(areaRects(edges, 10, 10)).toHaveLength(2);
+  });
+});
+
 describe('checkMaskedDifference', () => {
   const area = { x: 0, y: 0, width: 20, height: 20 };
   const field = [box(5, 5, 15, 15)];
@@ -384,84 +413,126 @@ describe('checkMaskedDifference', () => {
   const red = [255, 0, 0];
   // The field box painted black: inside it the captures always agree.
   const masked = { x0: 5, y0: 5, x1: 15, y1: 15 };
+  const pixel = (buf: Buffer, x: number, y: number, w = 20) => {
+    const img = decodePng(buf);
+    return [...img.data.subarray((y * w + x) * 4, (y * w + x) * 4 + 4)];
+  };
 
-  it('passes captures that agree outside the boxes, whatever changed inside them', () => {
+  it('keeps captures that agree outside the boxes, whatever changed inside them', () => {
     const shown = png([masked]);
     const hidden = png([masked, { x0: 4, y0: 4, x1: 6, y1: 6, rgb: red }]);
-    expect(checkMaskedDifference(shown, hidden, undefined, area, field)).toEqual({
-      ok: true,
-      outside: 400 - 144,
-      ignored: 0,
-    });
+    const result = checkMaskedDifference(shown, hidden, [], area, field, [], '#000');
+    expect(result).toMatchObject({ ok: true, filled: 0 });
+    expect(result.ok && result.png.equals(shown)).toBe(true);
   });
 
-  it('asks for a plain capture when the captures differ outside the boxes', () => {
+  it('asks for plain captures when the captures differ outside the boxes', () => {
     const shown = png([masked, { x0: 0, y0: 18, x1: 3, y1: 19, rgb: red }]);
-    const hidden = png([masked]);
-    expect(checkMaskedDifference(shown, hidden, undefined, area, field)).toMatchObject({
+    expect(checkMaskedDifference(shown, png([masked]), [], area, field, [], '#000')).toMatchObject({
       ok: false,
       retry: true,
     });
   });
 
-  it('refuses a copy of the masked content: gone when hidden, there again with nothing hidden', () => {
+  it('refuses a copy of the masked content that the plain captures agree on', () => {
     // A drop shadow or reflection of the value, 3 pixels below the field.
     const copy = { x0: 6, y0: 18, x1: 14, y1: 19, rgb: red };
     const shown = png([masked, copy]);
-    const result = checkMaskedDifference(shown, png([masked]), shown, area, field);
-    expect(result).toMatchObject({ ok: false });
-    expect(result.ok ? '' : result.reason).toMatch(/at image pixel \(6, 18\)/);
+    const result = checkMaskedDifference(
+      shown,
+      png([masked]),
+      [shown, shown],
+      area,
+      field,
+      [],
+      '#000',
+    );
+    expect(result.ok ? '' : result.reason).toMatch(
+      /could not verify the area outside the masked boxes.*\(6, 18\)/,
+    );
   });
 
   it('refuses one changed pixel, with no tolerance', () => {
     const shown = png([masked, { x0: 0, y0: 0, x1: 1, y1: 1, rgb: [254, 255, 255] }]);
-    expect(checkMaskedDifference(shown, png([masked]), shown, area, field).ok).toBe(false);
+    expect(
+      checkMaskedDifference(shown, png([masked]), [shown, shown], area, field, [], '#000').ok,
+    ).toBe(false);
   });
 
-  it('leaves out pixels that change by themselves, but not more than 1% of the outside', () => {
-    const big = { x: 0, y: 0, width: 200, height: 200 };
-    const bigField = [box(50, 50, 150, 150)];
-    const at = (rgb: number[], n: number) =>
-      encodePng(
-        image(200, 200, [
-          { x0: 50, y0: 50, x1: 150, y1: 150 },
-          { x0: 0, y0: 0, x1: n, y1: 1, rgb },
-        ]),
-      );
-    // Outside: 40,000 - 102² = 29,596 pixels; 1% is about 296.
-    expect(
-      checkMaskedDifference(
-        at(red, 200),
-        at([0, 255, 0], 200),
-        at([0, 0, 255], 200),
-        big,
-        bigField,
-      ),
-    ).toEqual({ ok: true, outside: 29_596, ignored: 200 });
-    const noisy = checkMaskedDifference(
-      at(red, 199),
-      at([0, 255, 0], 199),
-      encodePng(
-        image(200, 200, [
-          { x0: 50, y0: 50, x1: 150, y1: 150 },
-          { x0: 0, y0: 0, x1: 199, y1: 1, rgb: [0, 0, 255] },
-          { x0: 0, y0: 10, x1: 200, y1: 11, rgb: [0, 0, 255] },
-        ]),
-      ),
-      big,
-      bigField,
+  it('paints over changing content grown by 2 pixels, covering a copy under it', () => {
+    // A faint animated image at (0..4, 0..2) with a copy of the value under it: the copy differs
+    // when hidden, but the plain captures differ there too, so the whole area is painted over.
+    const noise = (rgb: number[]) => ({ x0: 0, y0: 0, x1: 4, y1: 2, rgb });
+    const shown = png([masked, noise([250, 10, 10])]);
+    const hidden = png([masked, noise([240, 240, 240])]);
+    const plains = [png([masked, noise([251, 10, 10])]), png([masked, noise([250, 11, 10])])];
+    const result = checkMaskedDifference(shown, hidden, plains, area, field, [], '#000');
+    expect(result).toMatchObject({ ok: true });
+    if (!result.ok) return;
+    // The changing area, grown by 2 and taken to its bounding rect: (0..5, 0..3).
+    expect(pixel(result.png, 0, 0)).toEqual([0, 0, 0, 255]);
+    expect(pixel(result.png, 5, 3)).toEqual([0, 0, 0, 255]);
+    expect(pixel(result.png, 6, 0)).toEqual([255, 255, 255, 255]);
+    expect(pixel(result.png, 0, 4)).toEqual([255, 255, 255, 255]);
+    expect(result.filled).toBe(6 * 4);
+  });
+
+  it('still refuses a copy next to changing content, outside the painted area', () => {
+    const noise = (rgb: number[]) => ({ x0: 0, y0: 0, x1: 4, y1: 2, rgb });
+    const copy = { x0: 10, y0: 18, x1: 12, y1: 19, rgb: red };
+    const shown = png([masked, noise([250, 10, 10]), copy]);
+    const hidden = png([masked, noise([240, 240, 240])]);
+    const plains = [
+      png([masked, noise([251, 10, 10]), copy]),
+      png([masked, noise([1, 2, 3]), copy]),
+    ];
+    const result = checkMaskedDifference(shown, hidden, plains, area, field, [], '#000');
+    expect(result.ok ? '' : result.reason).toMatch(/\(10, 18\)/);
+  });
+
+  it('paints over the fills (paint of masked elements outside their boxes) without comparing them', () => {
+    // A shadow under the field that goes when the field is hidden whole.
+    const shadow = { x0: 5, y0: 15, x1: 15, y1: 16, rgb: [200, 200, 200] };
+    const result = checkMaskedDifference(
+      png([masked, shadow]),
+      png([masked]),
+      [],
+      area,
+      field,
+      [box(5, 15, 15, 16)],
+      '#000',
     );
-    expect(noisy.ok ? '' : noisy.reason).toMatch(/changed by themselves/);
+    expect(result).toMatchObject({ ok: true });
+    if (result.ok) expect(pixel(result.png, 10, 15)).toEqual([0, 0, 0, 255]);
+  });
+
+  it('refuses when more than a quarter of the image would be painted over', () => {
+    const noise = (rgb: number[]) => ({ x0: 0, y0: 0, x1: 20, y1: 5, rgb });
+    const shown = png([masked, noise(red)]);
+    const plains = [png([masked, noise([0, 255, 0])]), png([masked, noise([0, 0, 255])])];
+    const result = checkMaskedDifference(shown, png([masked]), plains, area, field, [], '#000');
+    expect(result.ok ? '' : result.reason).toMatch(/changes by itself/);
+    const fills = checkMaskedDifference(shown, shown, [], area, field, [box(0, 0, 20, 6)], '#000');
+    expect(fills.ok ? '' : fills.reason).toMatch(/painted over/);
   });
 
   it('refuses captures it can not decode or whose sizes disagree', () => {
     const shown = png([masked]);
-    const bad = checkMaskedDifference(shown, Buffer.from([1, 2]), undefined, area, field);
+    const bad = checkMaskedDifference(shown, Buffer.from([1, 2]), [], area, field, [], '#000');
     expect(bad.ok ? '' : bad.reason).toMatch(/can't be decoded/);
     const other = encodePng(image(10, 10));
-    const sizes = checkMaskedDifference(shown, other, undefined, area, field);
+    const sizes = checkMaskedDifference(shown, other, [], area, field, [], '#000');
     expect(sizes.ok ? '' : sizes.reason).toMatch(/different sizes/);
-    const nan = checkMaskedDifference(shown, shown, undefined, area, [box(Number.NaN, 0, 1, 1)]);
+    const nan = checkMaskedDifference(
+      shown,
+      shown,
+      [],
+      area,
+      [box(Number.NaN, 0, 1, 1)],
+      [],
+      '#000',
+    );
     expect(nan.ok).toBe(false);
+    expect(checkMaskedDifference(shown, shown, [], area, field, [], 'black').ok).toBe(false);
   });
 });

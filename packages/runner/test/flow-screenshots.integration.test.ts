@@ -1,3 +1,4 @@
+import { crc32, deflateSync } from 'node:zlib';
 import {
   captureElement,
   captureElementPng,
@@ -540,6 +541,136 @@ describe('flow-step screenshot masking (integration)', () => {
     }));
     expect(after).toEqual({ styled: 0, color: 'rgb(255, 0, 0)' });
   }, 60_000);
+
+  /**
+   * An animated PNG of changing pixels (`frames` frames of `delayMs` each, looping), as a data URL:
+   * content the paused animation timeline doesn't stop. Deterministic noise.
+   */
+  function noiseApng(width: number, height: number, frames: number, delayMs: number): string {
+    const chunk = (type: string, body: Buffer) => {
+      const head = Buffer.alloc(8);
+      head.writeUInt32BE(body.length, 0);
+      head.write(type, 4, 'ascii');
+      const tail = Buffer.alloc(4);
+      tail.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), body])) >>> 0, 0);
+      return Buffer.concat([head, body, tail]);
+    };
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(width, 0);
+    ihdr.writeUInt32BE(height, 4);
+    ihdr[8] = 8;
+    ihdr[9] = 6;
+    const actl = Buffer.alloc(8);
+    actl.writeUInt32BE(frames, 0);
+    const parts = [
+      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+      chunk('IHDR', ihdr),
+      chunk('acTL', actl),
+    ];
+    let seed = 12345;
+    let seq = 0;
+    for (let f = 0; f < frames; f++) {
+      const raw = Buffer.alloc((width * 4 + 1) * height);
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const o = y * (width * 4 + 1) + 1 + x * 4;
+          for (let c = 0; c < 3; c++) {
+            seed = (seed * 1103515245 + 12345) % 2147483648;
+            raw[o + c] = seed % 256;
+          }
+          raw[o + 3] = 255;
+        }
+      }
+      const fctl = Buffer.alloc(26);
+      fctl.writeUInt32BE(seq++, 0);
+      fctl.writeUInt32BE(width, 4);
+      fctl.writeUInt32BE(height, 8);
+      fctl.writeUInt16BE(delayMs, 20);
+      fctl.writeUInt16BE(1000, 22);
+      parts.push(chunk('fcTL', fctl));
+      const data = deflateSync(raw);
+      if (f === 0) parts.push(chunk('IDAT', data));
+      else {
+        const n = Buffer.alloc(4);
+        n.writeUInt32BE(seq++, 0);
+        parts.push(chunk('fdAT', Buffer.concat([n, data])));
+      }
+    }
+    parts.push(chunk('IEND', Buffer.alloc(0)));
+    return `data:image/png;base64,${Buffer.concat(parts).toString('base64')}`;
+  }
+  const NOISE = noiseApng(32, 32, 60, 20);
+
+  it.each([
+    [
+      'a reflection of the field',
+      '#e { position: absolute; left: 20px; top: 20px; height: 24px; width: 220px; box-sizing: border-box; ' +
+        'color: #ff0000; border: 1px solid #888; -webkit-box-reflect: below 100px; } ' +
+        '#n { position: absolute; left: 22px; top: 146px; width: 170px; height: 20px; opacity: 0.25; }',
+      `<label for="e">Email</label><input id="e"><img id="n" alt="" src="${NOISE}">`,
+    ],
+    [
+      'a text-shadow of the text showing a value',
+      '#who { position: absolute; left: 20px; top: 80px; color: #1a1a1a; text-shadow: 0 120px 0 #ff0000; } ' +
+        '#n { position: absolute; left: 20px; top: 200px; width: 185px; height: 22px; opacity: 0.25; }',
+      `<label for="e">Email</label> <input id="e"><div id="who">Hi ${EMAIL}</div>` +
+        `<img id="n" alt="" src="${NOISE}">`,
+    ],
+  ])(
+    'stores no value when %s lies under a faint animated image (the copy is painted over or refused)',
+    async (_name, css, body) => {
+      const got = await shotThroughSink(`body { min-height: 420px; } ${css}`, body);
+      expect(got.red).toBe(0);
+      if (got.path) expect(got.stored).toHaveLength(1);
+      else expect(got.stats).toMatchObject({ masked: 0, failed: 1 });
+      expect(got.left).toBe(0);
+    },
+    60_000,
+  );
+
+  it.each([
+    [
+      'a select and a field with a box-shadow',
+      'select, input { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15); border: 1px solid #ccc; border-radius: 6px; } ' +
+        '#e { color: #ff0000; }',
+      '<p><label for="e">Email</label> <input id="e"></p>' +
+        '<p><label for="c">Country</label> <select id="c"><option>France</option><option>Spain</option></select></p>',
+    ],
+    [
+      'a date field with a box-shadow',
+      'input { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); } #e { color: #ff0000; }',
+      '<p><label for="e">Email</label> <input id="e"></p>' +
+        '<p><label for="d">Date</label> <input id="d" type="date" value="2026-12-31"></p>',
+    ],
+    [
+      'an iframe with a box-shadow',
+      'iframe { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); border: 0; } #e { color: #ff0000; }',
+      '<p><label for="e">Email</label> <input id="e"></p>' +
+        '<iframe title="Map" srcdoc="<p>Map</p>" width="200" height="80"></iframe>',
+    ],
+    [
+      'a list item showing the value',
+      '#e { color: #ff0000; } li { color: #ff0000; }',
+      `<p><label for="e">Email</label> <input id="e"></p><ul><li>${EMAIL}</li></ul>`,
+    ],
+    [
+      'a focused field with a page-wide ::selection colour',
+      '::selection { background: #036; color: #fff; } ' +
+        'input:focus { outline: 2px solid #1a5fb4; outline-offset: 2px; } #e { color: #ff0000; }',
+      '<p><label for="e">Email</label> <input id="e"></p>' +
+        '<script>document.getElementById("e").focus();</script>',
+    ],
+  ])(
+    'stores the shot, with the value hidden, for %s',
+    async (_name, css, body) => {
+      const got = await shotThroughSink(css, body);
+      expect(got.stats).toMatchObject({ masked: 1, failed: 0 });
+      expect(got.stored).toHaveLength(1);
+      expect(got.red).toBe(0);
+      expect(got.left).toBe(0);
+    },
+    60_000,
+  );
 
   it('stores no value when the page replaces getBoundingClientRect', async () => {
     // The boxes are read in an isolated world, where the page's own scripts can't reach.

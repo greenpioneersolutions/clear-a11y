@@ -741,21 +741,20 @@ async function prepareMask(
         `a masked area is not painted in the captured image: ${pixels.reason}`,
       );
     }
-    // A copy of a value a paint effect draws outside the boxes (a filter, a reflection, a shadow,
-    // a backdrop filter) changes when the masked content is hidden.
-    const copies = checkMaskedDifference(
+    // Every pixel outside the boxes is painted over or unchanged when the masked content is
+    // hidden; a copy of a value a filter, reflection, shadow or backdrop filter draws elsewhere
+    // changes (ADR 0035, Amendment 5).
+    const verified = checkMaskedDifference(
       result.png,
       result.hidden,
-      result.plain,
+      result.plains,
       result.area,
       boxes,
+      readBoxes(result.fills),
+      color,
     );
-    if (!copies.ok) {
-      throw new ScreenshotMaskError(
-        `the capture changes outside the masked areas: ${copies.reason}`,
-      );
-    }
-    return result.png;
+    if (!verified.ok) throw new ScreenshotMaskError(verified.reason);
+    return verified.png;
   };
   return { verify, capture, cleanup };
 }
@@ -793,6 +792,35 @@ export interface ScreenshotMaskingOptions {
   frozenCapture?: FrozenCapturer;
   /** Time allowed for one frozen capture. Default `SCREENSHOT_MASK_CAPTURE_TIMEOUT_MS`. */
   captureTimeoutMs?: number;
+  /**
+   * Time a frozen capture that ran past its backstop gets to clean up the page (put styles back,
+   * remove the layer, unfreeze). Default `SCREENSHOT_MASK_CLEANUP_MS`.
+   */
+  cleanupTimeoutMs?: number;
+}
+
+/**
+ * Time a frozen capture that ran past its backstop gets to clean up the page. Past it the page is
+ * treated as still frozen or hidden, and no more screenshots are taken on it for the step.
+ */
+export const SCREENSHOT_MASK_CLEANUP_MS = 10_000;
+
+/** True once `work` settles, or false after `ms`. */
+async function settles(work: Promise<unknown>, ms: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work.then(
+        () => true,
+        () => true,
+      ),
+      new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 /**
@@ -808,10 +836,18 @@ export function createScreenshotMasking(options: ScreenshotMaskingOptions): Scre
   const closedHosts = options.closedShadowHosts ?? markClosedShadowHosts;
   const frozen = options.frozenCapture ?? captureFrozen;
   const captureTimeoutMs = options.captureTimeoutMs ?? SCREENSHOT_MASK_CAPTURE_TIMEOUT_MS;
+  const cleanupTimeoutMs = options.cleanupTimeoutMs ?? SCREENSHOT_MASK_CLEANUP_MS;
+  // Pages a frozen capture may have left frozen or hidden.
+  const unusable = new WeakSet<Page>();
   return {
     color,
     stats,
     async prepare(page) {
+      if (unusable.has(page)) {
+        throw new ScreenshotMaskError(
+          'an earlier masked capture on this page did not finish cleaning up, so no more screenshots are taken on it',
+        );
+      }
       const mask = await withMaskTimeout(
         prepareMask(
           page,
@@ -831,9 +867,18 @@ export function createScreenshotMasking(options: ScreenshotMaskingOptions): Scre
         ...mask,
         verify: () =>
           withMaskTimeout(mask.verify(), timeoutMs, 'checking the mask').catch(() => false),
-        // The capturer stops itself and unfreezes the page at `captureTimeoutMs`; this is a backstop.
-        capture: (shot) =>
-          withMaskTimeout(mask.capture(shot), captureTimeoutMs + 2_000, 'the masked capture'),
+        // The capturer stops itself and unfreezes the page at `captureTimeoutMs`; this is a
+        // backstop. Past it, nothing else (the check after the shot, later engines' screenshots)
+        // goes on until the capture's clean-up is done; if it doesn't finish, the page is unusable.
+        capture: async (shot) => {
+          const running = mask.capture(shot);
+          try {
+            return await withMaskTimeout(running, captureTimeoutMs + 2_000, 'the masked capture');
+          } catch (err) {
+            if (!(await settles(running, cleanupTimeoutMs))) unusable.add(page);
+            throw err;
+          }
+        },
       };
     },
     vouch(data) {

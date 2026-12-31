@@ -164,7 +164,10 @@ function chunk(type: string, body: Uint8Array): Buffer {
   return Buffer.concat([head, body, tail]);
 }
 
-/** Encodes RGBA as an 8-bit RGBA PNG without row filters. For tests and fixtures. Pure. */
+/**
+ * Encodes RGBA as an 8-bit RGBA PNG without row filters: a masked image with areas painted over
+ * (`checkMaskedDifference`), tests and fixtures. Pure.
+ */
 export function encodePng(img: RgbaImage): Buffer {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(img.width, 0);
