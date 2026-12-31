@@ -40,6 +40,7 @@ import {
   installRouteGuard,
   isCommitLikeName,
   isSafeToActivateOnFlow,
+  recheckNames,
   sameDocument,
 } from './safety.js';
 import { stateId, uniqueId } from './state-id.js';
@@ -147,6 +148,30 @@ export function withoutCommitLike<T extends SkippedControl>(
   return { kept, skipped };
 }
 
+/**
+ * What the page picked with `DESTRUCTIVE_NAME` alone, read again in Node (`recheckNames`):
+ * candidates and forms whose names the word reader refuses (a name split by a zero-width
+ * character, full-width letters) move to the skipped list and are never activated. Pure.
+ */
+export function recheckPicked<
+  C extends SkippedControl,
+  F extends { submit: string; submitName: string },
+>(
+  candidates: readonly C[],
+  forms: readonly F[],
+): { candidates: C[]; forms: F[]; skipped: SkippedControl[] } {
+  const c = recheckNames(candidates, (x) => [x.name]);
+  const f = recheckNames(forms, (x) => [x.submitName]);
+  return {
+    candidates: c.kept,
+    forms: f.kept,
+    skipped: [
+      ...c.refused.map((x) => ({ selector: x.selector, name: x.name })),
+      ...f.refused.map((x) => ({ selector: x.submit, name: x.submitName })),
+    ],
+  };
+}
+
 /** One entry per selector, first name kept, at most `MAX_SKIPPED_CONTROLS`. Pure. */
 export function uniqueSkipped(controls: readonly SkippedControl[]): SkippedControl[] {
   const bySelector = new Map<string, SkippedControl>();
@@ -170,11 +195,18 @@ export async function surveyFlowControls(
   const destructive = DESTRUCTIVE_NAME.source;
   const list = await page.evaluate(collectCandidates, { max: opts.maxCandidates, destructive });
   const forms = await page.evaluate(collectForms, { max: opts.maxForms, destructive });
-  const commit = withoutCommitLike(list.candidates).skipped;
+  const picked = recheckPicked(list.candidates, forms.forms);
+  const commit = withoutCommitLike(picked.candidates).skipped;
   const formCommit = withoutCommitLike(
-    forms.forms.map((f) => ({ selector: f.submit, name: f.submitName })),
+    picked.forms.map((f) => ({ selector: f.submit, name: f.submitName })),
   ).skipped;
-  return uniqueSkipped([...list.skipped, ...forms.skipped, ...commit, ...formCommit]);
+  return uniqueSkipped([
+    ...list.skipped,
+    ...forms.skipped,
+    ...picked.skipped,
+    ...commit,
+    ...formCommit,
+  ]);
 }
 
 /** Controls read per opened menu, at most. */
@@ -302,16 +334,19 @@ export async function discoverStates(
     destructive,
   });
   const collectedForms = await page.evaluate(collectForms, { max: opts.maxForms, destructive });
+  // The page's picks, read again in Node: the pattern misses zero-width and full-width tricks.
+  const picked = recheckPicked(collected.candidates, collectedForms.forms);
   // On a flow page (possibly signed in) commit-like controls are never activated either (ADR 0035).
-  const flowCandidates = ctx.flowStep ? withoutCommitLike(collected.candidates) : undefined;
+  const flowCandidates = ctx.flowStep ? withoutCommitLike(picked.candidates) : undefined;
   const flowForms = ctx.flowStep
-    ? collectedForms.forms.filter((f) => isSafeToActivateOnFlow(f.submitName))
-    : collectedForms.forms;
-  const candidates = flowCandidates?.kept ?? collected.candidates;
+    ? picked.forms.filter((f) => isSafeToActivateOnFlow(f.submitName))
+    : picked.forms;
+  const candidates = flowCandidates?.kept ?? picked.candidates;
   const skipped = [
     ...collected.skipped,
+    ...picked.skipped,
     ...(flowCandidates?.skipped ?? []),
-    ...collectedForms.forms
+    ...picked.forms
       .filter((f) => !flowForms.includes(f))
       .map((f) => ({ selector: f.submit, name: f.submitName })),
   ];
@@ -323,6 +358,7 @@ export async function discoverStates(
   const selectOptions: SelectSwitchControl[] = languageTarget
     ? await page
         .evaluate(readLanguageSelects, { maxSelects: 10, maxOptions: 100, destructive })
+        .then((list) => recheckNames(list, (o) => [o.name]).kept)
         .catch(() => [])
     : [];
   const menus: MenuControls[] = [];
@@ -429,6 +465,7 @@ export async function discoverStates(
           max: MAX_MENU_CONTROLS,
           destructive,
         })
+        .then((list) => recheckNames(list, (c) => [c.name]).kept)
         .catch(() => []);
       if (controls.length)
         menus.push({ open: action, via: candidate.name || candidate.selector, controls });

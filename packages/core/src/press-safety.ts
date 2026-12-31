@@ -84,13 +84,21 @@ const MAX_NAME = 500;
 /** Characters with no width that could hide a word's split: dropped before a name is read. */
 const ZERO_WIDTH = new Set(['\u00ad', '\u200b', '\u200c', '\u200d', '\u2060', '\ufeff']);
 
-/** Lower-case words of `text`, up to `max` characters of it (see `nameWords`). Linear. */
-function readWords(text: string, max: number): string[] {
+/**
+ * Lower-case words of `text`, up to `max` characters of it (see `nameWords`). Linear. With `fold`
+ * (press safety only) the text is normalized to NFKC instead of NFC, so full-width and other
+ * compatibility letters read as plain ones ("Ｄｅｌｅｔｅ" is "delete"), and the Turkish dotted
+ * capital I (U+0130) reads as "i" ("sİgn out" is "sign out"; plain lower-casing would give "i̇").
+ */
+function readWords(text: string, max: number, fold = false): string[] {
   const words: string[] = [];
   let word = '';
   const limited = Number.isFinite(max) ? text.slice(0, max * 2) : text;
+  const normal = fold
+    ? limited.normalize('NFKC').replace(/\u0130/g, 'i')
+    : limited.normalize('NFC');
   let clean = '';
-  for (const ch of limited.normalize('NFC')) if (!ZERO_WIDTH.has(ch)) clean += ch;
+  for (const ch of normal) if (!ZERO_WIDTH.has(ch)) clean += ch;
   if (Number.isFinite(max)) clean = clean.slice(0, max);
   for (const ch of clean.toLowerCase()) {
     if (/[\p{L}\p{N}]/u.test(ch) || (word && /\p{M}/u.test(ch))) word += ch;
@@ -107,7 +115,8 @@ function readWords(text: string, max: number): string[] {
  * Lower-case words of `text`, read by hand: no regex over the whole page text. The text is
  * normalized to NFC and zero-width characters are dropped first, so "Pl\u200bace order" and a
  * decomposed "é" read as one word. A word is letters, digits and the combining marks inside it.
- * Reads the first 500 characters.
+ * Reads the first 500 characters. Press safety (`isUnsafeToActivate`) reads the whole name and also
+ * folds compatibility forms (NFKC, "İ" as "i"); this reader keeps NFC, as ADR 0035 fixes it.
  */
 export function nameWords(text: string): string[] {
   return readWords(text, MAX_NAME);
@@ -153,7 +162,9 @@ export function wordsHavePhrase(words: readonly string[], phrases: readonly stri
  * characters that are not ASCII letters or digits; around the phrase, none of them. No quantifier
  * sits next to another that can match the same characters, so it runs in linear time on page text
  * (CodeQL js/polynomial-redos). It refuses everything the word reader refuses except a word split
- * by a zero-width character, which the word reader joins; `phraseMatcher` checks both.
+ * by a zero-width character, or written in full-width or other compatibility letters, which the
+ * word reader folds; `phraseMatcher` checks both, and code that picks controls inside the page
+ * reads the picked names again in Node before it presses them.
  */
 export function phrasePatternSource(phrases: readonly string[]): string {
   const alternatives = [...new Set(phrases)].map((phrase) => {
@@ -182,7 +193,7 @@ export function phraseMatcher(phrases: readonly string[]): PhraseMatcher {
   return {
     phrases: list,
     pattern,
-    test: (name) => pattern.test(name) || wordsHavePhrase(readWords(name, Infinity), list),
+    test: (name) => pattern.test(name) || wordsHavePhrase(readWords(name, Infinity, true), list),
   };
 }
 
@@ -197,7 +208,8 @@ export const NEVER_PRESS_PATTERN: RegExp = NEVER_PRESS.pattern;
 /**
  * True when a control with this accessible name must never be pressed, clicked, typed into or
  * changed by a probe: its name holds a phrase of `NEVER_PRESS_PHRASES` as whole words, ignoring
- * case, whitespace and punctuation between words. "Delete account", "Log-out", "Pay £20" and
+ * case, whitespace and punctuation between words, with compatibility forms folded (NFKC, so
+ * full-width "Ｄｅｌｅｔｅ" counts, and "İ" read as "i"). "Delete account", "Log-out", "Pay £20" and
  * "Close  my account" match; "Payment options help", "Wiped towels", "Clear filters" and "Close"
  * don't. The whole name is read, in linear time. Pure.
  */

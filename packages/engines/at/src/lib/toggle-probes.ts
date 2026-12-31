@@ -1,5 +1,5 @@
 import type { PageContext } from '@clear-a11y/browser';
-import type { Finding } from '@clear-a11y/core';
+import { isUnsafeToActivate, type Finding } from '@clear-a11y/core';
 import { detectStaleName, nameNotUpdatedRule } from '../rules/name-not-updated.js';
 import {
   detectToggleStateNotUpdated,
@@ -108,6 +108,17 @@ export function judgeStaleName(
   });
 }
 
+/**
+ * May the toggle probe press this switch or checkbox? Not when its accessible name or visible text
+ * holds a phrase of the never-press list every engine shares (`isUnsafeToActivate`, #119):
+ * "Auto-renew subscription" is fine, "Delete data on sign-out" and "Close my account" are not.
+ * engine-at's own extra words (send, submit, order...) are left out here: a switch named "Send me
+ * the weekly newsletter" sets a preference and two presses put it back. Pure.
+ */
+export function toggleSafeToPress(snapshot: Pick<ControlSnapshot, 'name' | 'text'>): boolean {
+  return !isUnsafeToActivate(snapshot.name) && !isUnsafeToActivate(snapshot.text);
+}
+
 /** A custom checkbox or switch worth pressing. */
 interface ToggleTarget {
   selector: string;
@@ -177,7 +188,8 @@ export async function probeToggles(d: ToggleDriver, enabled: boolean): Promise<F
         dirty = false;
       }
       const s0 = await snapshotControl(d.page, cdp, t.selector);
-      if (!s0) continue;
+      // Its name, read from the accessibility tree, decides whether it may be pressed at all.
+      if (!s0 || !toggleSafeToPress(s0)) continue;
       const click = async () => {
         await d.page
           .locator(t.selector)

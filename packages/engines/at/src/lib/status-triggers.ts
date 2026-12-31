@@ -3,7 +3,7 @@ import type { Finding } from '@clear-a11y/core';
 import type { AtConfig } from './config.js';
 import { quote } from './findings.js';
 import type { ProbeDriver } from './interaction-probes.js';
-import { UNSAFE_CONTROL_NAME } from './safe-controls.js';
+import { keepSafeToProbe, UNSAFE_CONTROL_NAME } from './safe-controls.js';
 import { judgeStatusMessages, type StatusObservation } from './status-messages.js';
 
 /** What the field probe needs from the Prober. */
@@ -233,7 +233,10 @@ export async function probeStatusFields(d: StatusFieldDriver): Promise<Finding[]
   const any = await d.page.evaluate(listStatusFields, args).catch(() => null);
   if (any && !any.length) return [];
   await d.fresh();
-  const fields = await d.page.evaluate(listStatusFields, args).catch(() => [] as StatusField[]);
+  // Read again in Node: the in-page pattern misses zero-width and full-width names.
+  const fields = keepSafeToProbe(
+    await d.page.evaluate(listStatusFields, args).catch(() => [] as StatusField[]),
+  );
   const findings: Finding[] = [];
   const reported = new Set<string>();
   let dirty = false;

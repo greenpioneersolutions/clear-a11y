@@ -14,6 +14,30 @@ export function isDestructiveName(name: string): boolean {
   return isUnsafeToActivate(name);
 }
 
+/** `isDestructiveName` for helpers that take a name pattern (`{ test }`), read in Node. */
+export const DESTRUCTIVE_NAME_CHECK: { test(text: string): boolean } = {
+  test: (text) => isUnsafeToActivate(text),
+};
+
+/**
+ * Reads again in Node the names of items the page picked with `DESTRUCTIVE_NAME` alone. The pattern
+ * can't see a word split by a zero-width character ("Del\u200bete") or written in full-width
+ * letters; the word reader (`isUnsafeToActivate`) can. An item is refused when any of its names is
+ * destructive. Pure.
+ */
+export function recheckNames<T>(
+  items: readonly T[],
+  namesOf: (item: T) => readonly (string | undefined)[],
+): { kept: T[]; refused: T[] } {
+  const kept: T[] = [];
+  const refused: T[] = [];
+  for (const item of items) {
+    if (namesOf(item).some((n) => n !== undefined && isUnsafeToActivate(n))) refused.push(item);
+    else kept.push(item);
+  }
+  return { kept, refused };
+}
+
 // The commit-like word list lives in core (ADR 0035): the runner checks a flow's own steps with it,
 // and every engine that presses controls on a flow page skips the same names.
 export {

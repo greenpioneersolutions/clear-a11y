@@ -235,6 +235,51 @@ describe('isUnsafeToActivate', () => {
   });
 });
 
+describe('folding and separators (#119 security review)', () => {
+  it('folds full-width letters and the Turkish dotted capital I for press safety', () => {
+    for (const name of [
+      'Ｄｅｌｅｔｅ',
+      'Ｌｏｇ ｏｕｔ',
+      'sİgn out',
+      'SİGN OUT',
+      'Ｃｌｏｓｅ ｍｙ ａｃｃｏｕｎｔ',
+    ]) {
+      expect(isUnsafeToActivate(name), name).toBe(true);
+    }
+    expect(isUnsafeToActivate('Ｃｌｅａｒ ｆｉｌｔｅｒｓ')).toBe(false);
+  });
+
+  it('leaves the flow list reader as ADR 0035 fixes it: NFC, no compatibility folding', () => {
+    expect(nameWords('Ｄｅｌｅｔｅ')).toEqual(['ｄｅｌｅｔｅ']);
+    expect(isCommitLikeName('Ｄｅｌｅｔｅ')).toBe(false);
+  });
+
+  it('reads non-breaking spaces and underscores as word breaks in the in-page pattern alone', () => {
+    const inPage = new RegExp(NEVER_PRESS_PATTERN.source, 'i');
+    for (const name of [
+      'Log\u00a0out',
+      'Close\u00a0my\u00a0account',
+      'log_out',
+      'close_my_account',
+      'delete_btn',
+      '_delete_',
+      'Clear\u00a0all\u00a0history',
+    ]) {
+      expect(inPage.test(name), name).toBe(true);
+    }
+    for (const name of ['Payment\u00a0options', 'removed_items', 'Close\u00a0menu'])
+      expect(inPage.test(name), name).toBe(false);
+  });
+
+  it('needs the word reader for names split by zero-width characters', () => {
+    // The pattern alone lets these through, so code that picks in the page reads them again.
+    for (const name of ['Del\u200bete', 'Pa\u00ady now', 'Log o\u2060ut']) {
+      expect(NEVER_PRESS_PATTERN.test(name), name).toBe(false);
+      expect(isUnsafeToActivate(name), name).toBe(true);
+    }
+  });
+});
+
 describe('phraseMatcher', () => {
   it('adds an engine’s own words on top of the shared list, never in place of it', () => {
     const at = phraseMatcher([...NEVER_PRESS_PHRASES, 'send', 'submit']);

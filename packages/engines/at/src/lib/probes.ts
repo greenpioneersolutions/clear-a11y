@@ -33,7 +33,7 @@ import { actionLeftPage } from './left-page.js';
 import { installAtRecorder, type ChangedElement, type ProbeReport } from './recorder.js';
 import { settleStatus } from './status-check.js';
 import { judgePoliteness, judgeStatusMessages, type StatusObservation } from './status-messages.js';
-import { UNSAFE_CONTROL_NAME } from './safe-controls.js';
+import { keepSafeToProbe, UNSAFE_CONTROL_NAME } from './safe-controls.js';
 import { probeStatusFields, type StatusFieldDriver } from './status-triggers.js';
 import { judgeStaleName, judgeToggleState } from './toggle-probes.js';
 import { installTransientWatcher } from './transient-messages.js';
@@ -306,7 +306,8 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
       },
       [max, UNSAFE_CONTROL_NAME.source] as const,
     );
-    return found.map(({ attributes, ...button }) => ({
+    // Read again in Node: the in-page pattern misses zero-width and full-width names.
+    return keepSafeToProbe(found).map(({ attributes, ...button }) => ({
       ...button,
       declaresState: declaresExpandedState(attributes),
     }));

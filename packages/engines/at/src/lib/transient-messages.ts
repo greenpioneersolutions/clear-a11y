@@ -13,7 +13,7 @@ import {
 import type { AtConfig } from './config.js';
 import { atFinding, quote } from './findings.js';
 import type { ProbeDriver } from './interaction-probes.js';
-import { UNSAFE_CONTROL_NAME } from './safe-controls.js';
+import { keepSafeToProbe, UNSAFE_CONTROL_NAME } from './safe-controls.js';
 
 /** A message the watcher saw appear after an action. */
 export interface WatchedMessage {
@@ -476,7 +476,8 @@ export async function probeTransientMessages(
   if (!any.length) return [];
   await d.fresh();
   await d.page.evaluate(installTransientWatcher);
-  const targets = await d.page.evaluate(listTargets, max);
+  // Read again in Node: the in-page pattern misses zero-width and full-width names.
+  const targets = keepSafeToProbe(await d.page.evaluate(listTargets, max));
   const reported = new Set<string>();
   const cut = () =>
     d.ctx.reportIncomplete?.('time-budget', { ruleId: messageDisappearsTooQuicklyRule.id });

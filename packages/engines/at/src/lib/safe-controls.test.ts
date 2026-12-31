@@ -1,5 +1,10 @@
 import { NEVER_PRESS_PHRASES } from '@clear-a11y/core';
-import { AT_EXTRA_UNSAFE_PHRASES, isSafeToProbe, UNSAFE_CONTROL_NAME } from './safe-controls.js';
+import {
+  AT_EXTRA_UNSAFE_PHRASES,
+  isSafeToProbe,
+  keepSafeToProbe,
+  UNSAFE_CONTROL_NAME,
+} from './safe-controls.js';
 
 describe('isSafeToProbe', () => {
   it('allows searching, filtering and counting controls', () => {
@@ -58,6 +63,35 @@ describe('isSafeToProbe', () => {
     // Words the shared list brought that this engine's own list lacked before.
     for (const name of ['Check out', 'Donate', 'Make payment', 'Clear my history', 'Log-out'])
       expect(isSafeToProbe(name), name).toBe(false);
+  });
+
+  it('sends a pattern into the page that reads any separator between words', () => {
+    const inPage = new RegExp(UNSAFE_CONTROL_NAME.source, 'i');
+    for (const name of [
+      'send_message',
+      'Log\u00a0out',
+      'close-my-account',
+      'Sign - out',
+      'submit\torder',
+      'btn_delete',
+      'Clear\u00a0all\u00a0history',
+    ]) {
+      expect(inPage.test(name), name).toBe(true);
+    }
+    for (const name of ['Sender details', 'Ordering help', 'Closet accounts'])
+      expect(inPage.test(name), name).toBe(false);
+  });
+
+  it('reads the names the page picked again in Node (#119)', () => {
+    // The in-page pattern can't see these; the word reader can.
+    expect(new RegExp(UNSAFE_CONTROL_NAME.source, 'i').test('Del\u200bete')).toBe(false);
+    const picked = [
+      { name: 'Del\u200bete' },
+      { name: 'Ｓｅｎｄ' },
+      { name: 'sİgn out' },
+      { name: 'Load more' },
+    ];
+    expect(keepSafeToProbe(picked).map((b) => b.name)).toEqual(['Load more']);
   });
 
   it('can be sent into the page as a source string', () => {

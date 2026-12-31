@@ -28,3 +28,12 @@ export const UNSAFE_CONTROL_NAME: RegExp = UNSAFE.pattern;
 export function isSafeToProbe(name: string): boolean {
   return !UNSAFE.test(name);
 }
+
+/**
+ * The items the page picked with `UNSAFE_CONTROL_NAME` alone, read again in Node with
+ * `isSafeToProbe`: the pattern can't see a word split by a zero-width character ("Del\u200bete")
+ * or written in full-width letters, the word reader can. Pure.
+ */
+export function keepSafeToProbe<T extends { name: string }>(items: readonly T[]): T[] {
+  return items.filter((item) => isSafeToProbe(item.name));
+}
