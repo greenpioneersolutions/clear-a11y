@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-12-30T06:12:02.771Z",
+  "generatedAt": "2026-12-31T02:12:03.138Z",
   "pages": 961,
   "correctPatternPages": 510,
   "expectedIssues": 711,
-  "matchedIssues": 699,
-  "recall": 0.983,
+  "matchedIssues": 701,
+  "recall": 0.986,
   "violation": {
     "total": 233,
     "truePositive": 233,
@@ -12,11 +12,11 @@
     "precision": 1
   },
   "findings": {
-    "total": 886,
+    "total": 888,
     "byTier": {
       "violation": 233,
       "likely": 409,
-      "needs-review": 244
+      "needs-review": 246
     }
   },
   "precisionByTier": {
@@ -35,8 +35,8 @@
       "precision": 1
     },
     "needs-review": {
-      "total": 244,
-      "matched": 241,
+      "total": 246,
+      "matched": 243,
       "unmatched": 3,
       "onCorrectPatternPages": 0,
       "precision": 0.988
@@ -650,6 +650,20 @@
         "precision": 1
       }
     },
+    "3.3.4": {
+      "needs-review": {
+        "total": 1,
+        "matched": 1,
+        "precision": 1
+      }
+    },
+    "3.3.7": {
+      "needs-review": {
+        "total": 1,
+        "matched": 1,
+        "precision": 1
+      }
+    },
     "3.3.8": {
       "likely": {
         "total": 1,
@@ -689,22 +703,22 @@
   },
   "questionsPerPage": {
     "pages": 961,
-    "pagesWithQuestions": 159,
-    "questions": 244,
-    "mean": 0.254,
+    "pagesWithQuestions": 161,
+    "questions": 246,
+    "mean": 0.256,
     "max": 8,
     "maxPage": "at/image-of-text.html"
   },
   "instanceRecall": {
     "expected": 711,
-    "matched": 699,
-    "recall": 0.983,
+    "matched": 701,
+    "recall": 0.986,
     "pageLevel": 0
   },
   "issueTypeRecall": {
     "expected": 502,
-    "matched": 495,
-    "recall": 0.986
+    "matched": 497,
+    "recall": 0.99
   },
   "recallByKind": {
     "1.3.5": {
@@ -1047,13 +1061,13 @@
     },
     "3.3.4": {
       "expected": 1,
-      "matched": 0,
-      "recall": 0
+      "matched": 1,
+      "recall": 1
     },
     "3.3.7": {
       "expected": 1,
-      "matched": 0,
-      "recall": 0
+      "matched": 1,
+      "recall": 1
     },
     "3.3.8": {
       "expected": 1,
@@ -1088,13 +1102,13 @@
       "recall": 1
     },
     "persona": {
-      "expected": 6,
+      "expected": 4,
       "matched": 4,
-      "recall": 0.667
+      "recall": 1
     },
     "states": {
-      "expected": 76,
-      "matched": 76,
+      "expected": 78,
+      "matched": 78,
       "recall": 1
     },
     "static": {
@@ -1122,7 +1136,7 @@
     "at": 262,
     "keyboard": 108,
     "persona": 4,
-    "runner": 15,
+    "runner": 17,
     "states": 80,
     "static": 105,
     "visual": 108,
@@ -9061,6 +9075,30 @@
       ]
     },
     {
+      "page": "wcag/3-3-4-error-prevention/checkout.html",
+      "id": "wcag/3-3-4-error-prevention/checkout#1",
+      "wcag": [
+        "3.3.4"
+      ],
+      "layer": "states",
+      "description": "Pressing \"Pay £184.00 now\" places a financial commitment immediately: no review or confirmation step, and the confirmation page says the order cannot be cancelled.",
+      "rules": [
+        "states/error-prevention-missing"
+      ]
+    },
+    {
+      "page": "wcag/3-3-7-redundant-entry/billing.html",
+      "id": "wcag/3-3-7-redundant-entry/billing#1",
+      "wcag": [
+        "3.3.7"
+      ],
+      "layer": "states",
+      "description": "The billing step asks for the address entered in step 1 again, with no option to reuse it (no \"same as delivery address\" and no prefill).",
+      "rules": [
+        "states/redundant-entry"
+      ]
+    },
+    {
       "page": "wcag/3-3-8-accessible-authentication.html",
       "id": "wcag/3-3-8-accessible-authentication#1",
       "wcag": [
@@ -9778,24 +9816,6 @@
       ],
       "layer": "visual",
       "description": "The sale animation flashes a large red and white area about six times per second, above the general and red flash thresholds."
-    },
-    {
-      "page": "wcag/3-3-4-error-prevention/checkout.html",
-      "id": "wcag/3-3-4-error-prevention/checkout#1",
-      "wcag": [
-        "3.3.4"
-      ],
-      "layer": "persona",
-      "description": "Pressing \"Pay £184.00 now\" places a financial commitment immediately: no review or confirmation step, and the confirmation page says the order cannot be cancelled."
-    },
-    {
-      "page": "wcag/3-3-7-redundant-entry/billing.html",
-      "id": "wcag/3-3-7-redundant-entry/billing#1",
-      "wcag": [
-        "3.3.7"
-      ],
-      "layer": "persona",
-      "description": "The billing step asks for the address entered in step 1 again, with no option to reuse it (no \"same as delivery address\" and no prefill)."
     }
   ],
   "falsePositives": [],
