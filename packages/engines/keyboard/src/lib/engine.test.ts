@@ -67,6 +67,23 @@ describe('Findings cap', () => {
     expect(reports).toEqual([{ reason: 'cap', ruleId: focusOrderBackwardRule.id }]);
   });
 
+  it('saves no screenshot for null, and reports a masked flow step', async () => {
+    const saved: string[] = [];
+    const ctx = {
+      config: { output: { screenshots: true } },
+      artifacts: { save: async (name: string) => (saved.push(name), `memory:${name}`) },
+      screenshotMasking: {},
+    } as unknown as PageContext;
+    const out = new Findings(ctx, page, 5);
+    expect(out.masked).toBe(true);
+    await out.add(draft(focusOrderBackwardRule, '#a'), null);
+    expect(saved).toEqual([]);
+    expect(out.list[0]?.evidence.screenshot).toBeUndefined();
+    await out.add(draft(focusOrderBackwardRule, '#b'), Buffer.from('masked crop'));
+    expect(saved).toEqual(['keyboard-focus-order-backward']);
+    expect(setup(1).out.masked).toBe(false);
+  });
+
   it('reports nothing under the cap', async () => {
     const { out, reports } = setup(2);
     await out.add(draft(focusOrderBackwardRule, '#a'), undefined);

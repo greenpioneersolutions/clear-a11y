@@ -314,3 +314,39 @@ Replace that guard with ADR 0036's masking, on the live page and on every replay
 - **Mask only the fields the flow typed into.** Closer to ADR 0036's wording, but a site often copies a typed value into another field (a confirmation field, a summary form); masking every field costs little evidence and covers those.
 - **Mask in each engine.** Every engine would have to remember to do it, and a new capture path would leak by default. A sink that stores only images it saw masked fails closed.
 - **Paint over the PNG after capture.** Would need the element boxes in the capture's coordinates for every crop and zoom level; Playwright's `mask` does that before the crop.
+
+## Amendment 4 (Proposed, 2026-12-30): masked focus crops on flow steps
+
+- Status: Proposed (2026-12-30; held for the maintainer; #119).
+
+### Context
+
+Amendment 3 says: "Captures measured for their pixels (engine-keyboard's focus crops, engine-visual's covered area) stay unmasked for the measurement and are therefore not stored on these steps." So on the live page and replays of a `scan` step of a flow that types a value from a placeholder, `keyboard/focus-not-visible`, `keyboard/focus-indicator-contrast` and `keyboard/focus-not-visible-forced-colors` findings have no image at all. Those are the steps audits care most about (sign-in, basket, checkout), and a reviewer answering "Can you see where focus is on this control?" has only numbers to go on.
+
+engine-visual already keeps evidence on these steps for hover content: its covered-area capture is measured without the mask and not stored, and the capture of the content itself is a separate one taken with the mask.
+
+### Decision
+
+engine-keyboard does the same for focus crops:
+
+- **The measurement doesn't change.** The focused and unfocused crops (and the whole-viewport captures when a crop shows nothing) are taken without the mask, as on any page, because the mask would change the pixels being measured. They stay in the engine's memory and are never handed to `ctx.artifacts`, the report, a log or evidence. The step's sink, which stores only masked images, is still the backstop.
+- **A separate masked crop is the evidence.** For a stop whose measurement may become a finding (its crops were kept, or it is hidden), right after the measurement puts focus back, the engine takes one more capture of the same viewport clip through `takeScreenshot` from `@clear-a11y/browser`, with the step's mask. It is a viewport crop, never a full-page capture, and every refusal rule of Amendment 3 applies. The finding stores that image alone, without the before-and-after panels, and marks it `evidence.data.screenshotMasked`.
+- **Same focus state, or no crop.** Where the stop is (whether it has focus, the window's scroll position and its box) is read right before its focused crop is measured, and again before and after the masked capture. If focus moved, the window scrolled, or the box moved or changed size by more than half a pixel, or masking refuses the shot, no crop is stored and the finding keeps its focus path and measurements, as today.
+- **A small cap.** At most 3 masked focus crops per `scan` step and viewport, counted across the live page, its replays and the states opened on it. Each one reads the page's text twice to build and check the mask, so the extra work per step stays bounded. Findings past the cap keep their focus path and measurements without a crop.
+- **Arrow-key focus inside composite widgets** (tabs, listboxes, grids) gets no crop on these steps: the moved-to item's focused state is gone once the probe presses the keys back, and pressing them again would change the page once more.
+- Off flow steps, and on flow steps that typed only literal text (no masking), focus crops are stored as before.
+
+### Consequences
+
+- Focus findings on masked flow steps get a crop again, with typed fields and shown values painted over.
+- **The mask may cover the focus ring itself** where the ring touches a field or a shown value (a field's own ring is inside its masked box). That is acceptable: the measurement came from the unmasked captures, so the finding's tier and numbers are unaffected. The docs say so.
+- The crop is the focused state only; the before-and-after panels and the diff aren't available on these steps.
+- No API change in `@clear-a11y/browser`, the Finding schema or `ScanResult`. `evidence.data.screenshotMasked` is a new free-form evidence key.
+- Up to 3 extra masked captures per step, each costing what Amendment 3 lists for one screenshot.
+
+### Alternatives considered
+
+- **Keep no focus crops (today).** Safest, but focus findings on the steps that matter most stay without an image.
+- **Mask the measured crops and store them.** The mask would change the pixels the indicator is measured from, and a ring next to a field would read as changed or unchanged depending on the mask.
+- **Paint the mask onto the measured crops after the measurement.** Would need the mask's boxes in the crop's coordinates and a new path that turns an unmasked capture into a stored one, which is exactly what Amendment 3's sink refuses by construction.
+- **Take the masked crop before blurring, for every measured stop.** No need to check the focus state again, but it spends a masked capture (and the cap) on every stop whose indicator turns out visible, and the mask's marks would be on the page during the unfocused capture's setup.

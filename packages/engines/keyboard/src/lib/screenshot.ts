@@ -4,6 +4,7 @@ import { detectFocusIndicatorContrast } from '../rules/focus-indicator-contrast.
 import { classifyFocusIndicator, type FocusIndicator } from '../rules/focus-not-visible.js';
 import { intersect, MIN_UNMASKED, sameRect, type CompositeMove } from './composite.js';
 import { copyRegion, cropImage } from './focus-evidence.js';
+import { takeMaskedFocusCrop, type FocusPlace, type MaskedFocusCropper } from './masked-focus.js';
 import {
   activeExpanded,
   blurActive,
@@ -94,6 +95,12 @@ export interface FocusMeasure {
   ring?: RingContrast;
   /** The ring has under 3:1 against both adjacent colors (keyboard/focus-indicator-contrast). */
   ringLow?: boolean;
+  /**
+   * On a masked flow step: a capture of `clip` taken with the step's mask after the measurement,
+   * while the stop still had focus at the same place (`takeMaskedFocusCrop`). The only image a
+   * finding may store there; the measured crops above were taken without the mask.
+   */
+  maskedPng?: Buffer;
 }
 
 /** Keeps both crops on a measure that may become a finding. */
@@ -143,20 +150,64 @@ function measureRing(
  * blur, it no longer has focus when the focused crop is taken (a script moved focus away; focus
  * is left where the page put it, so the walk sees the move), or it has focus again when the
  * unfocused crop is taken (a blur handler put focus back a moment later).
+ *
+ * On a masked flow step (`cropper`, ADR 0035 Amendment 4) the measurement is the same, from
+ * captures without the mask that are never saved; a measure that may become a finding also gets
+ * `maskedPng`, a separate masked capture of the same clip (`takeMaskedFocusCrop`).
  */
 export async function measureFocusIndicator(
   page: Page,
   stop: WalkStop,
   pad: number,
+  cropper?: MaskedFocusCropper,
 ): Promise<FocusMeasure | null> {
   const viewport = page.viewportSize();
   if (!viewport) return null;
   const view = invisibleFocusStop(stop, viewport);
-  if (view.kind === 'hidden') return measureHiddenStop(page, stop, view.reason, viewport);
+  if (view.kind === 'hidden') {
+    return withMaskedCrop(page, stop, cropper, (place) =>
+      measureHiddenStop(page, stop, view.reason, viewport, place),
+    );
+  }
   if (view.kind !== 'measurable') return null;
   const clip = clipAround(stop.client, pad, viewport);
   if (!clip) return null;
-  return withUnfocused(page, stop, clip, async (focused, unfocused) => {
+  return withMaskedCrop(page, stop, cropper, (place) =>
+    measureVisibleStop(page, stop, clip, place),
+  );
+}
+
+/**
+ * Runs `measure`, and on a masked flow step (`cropper`) adds the masked crop to a measure that may
+ * become a finding (its crops were kept, or the stop is hidden): `place` reads where the stop is
+ * right before its focused crop is taken, and the masked crop is taken only while it is still
+ * there. Off masked steps it is `measure` alone, with no extra reads.
+ */
+async function withMaskedCrop(
+  page: Page,
+  stop: WalkStop,
+  cropper: MaskedFocusCropper | undefined,
+  measure: (place?: () => Promise<void>) => Promise<FocusMeasure | null>,
+): Promise<FocusMeasure | null> {
+  if (!cropper) return measure();
+  const seen: { before?: FocusPlace } = {};
+  const m = await measure(async () => {
+    seen.before = await cropper.place(page, stop.selector);
+  });
+  const before = seen.before;
+  if (!m || !before || (!m.crops && m.indicator !== 'hidden')) return m;
+  const maskedPng = await takeMaskedFocusCrop(page, stop.selector, before, m.clip, cropper);
+  return maskedPng ? { ...m, maskedPng } : m;
+}
+
+/** `measureFocusIndicator` for a stop that can be seen: its padded box, then the viewport. */
+async function measureVisibleStop(
+  page: Page,
+  stop: WalkStop,
+  clip: Rect,
+  place?: () => Promise<void>,
+): Promise<FocusMeasure | null> {
+  return withUnfocused(page, stop, clip, place, async (focused, unfocused) => {
     const change = focusChange(unfocused.image, focused.image);
     const shortSide = Math.min(stop.client.width, stop.client.height);
     const plain = classifyFocusIndicator(change, shortSide);
@@ -206,9 +257,10 @@ async function measureHiddenStop(
   stop: WalkStop,
   reason: HiddenReason,
   viewport: { width: number; height: number },
+  place?: () => Promise<void>,
 ): Promise<FocusMeasure | null> {
   const clip = { x: 0, y: 0, width: viewport.width, height: viewport.height };
-  return withUnfocused(page, stop, undefined, async (focused, unfocused) => {
+  return withUnfocused(page, stop, undefined, place, async (focused, unfocused) => {
     const change = focusChange(unfocused.image, focused.image);
     if (change.changed > 0) return null;
     return {
@@ -226,15 +278,18 @@ async function measureHiddenStop(
  * Takes the `clip` (whole viewport when undefined) while the stop has focus, blurs it, takes it
  * again and hands both to `compare`. Always refocuses the stop afterwards. Null when the stop
  * lost focus before the first shot, refuses to blur, or takes focus back during the second.
+ * `place` runs right before the focused shot (a masked flow step records where the stop is).
  */
 async function withUnfocused(
   page: Page,
   stop: WalkStop,
   clip: Rect | undefined,
+  place: (() => Promise<void>) | undefined,
   compare: (focused: Shot, unfocused: Shot) => Promise<FocusMeasure | null>,
 ): Promise<FocusMeasure | null> {
   await page.evaluate(nextFrames);
   if (!(await page.evaluate(hasFocus, stop.selector))) return null;
+  await place?.();
   const focused = await shoot(page, clip);
   const blurred = await page.evaluate(blurActive, stop.selector);
   if (!blurred) return null; // it grabs focus back on blur; can't see the unfocused state
@@ -281,6 +336,7 @@ export async function measureForcedColors(
   page: Page,
   stop: WalkStop,
   pad: number,
+  cropper?: MaskedFocusCropper,
 ): Promise<ForcedColorsResult> {
   if (await page.evaluate(forcedColorsActive)) return { kind: 'skipped' };
   try {
@@ -290,7 +346,8 @@ export async function measureForcedColors(
       return { kind: 'unsupported' };
     }
     if (!(await page.evaluate(forcedColorsActive))) return { kind: 'unsupported' };
-    const m = await measureFocusIndicator(page, stop, pad);
+    // A masked crop is taken inside, while the emulation is still on, so it shows what was measured.
+    const m = await measureFocusIndicator(page, stop, pad, cropper);
     return m ? { kind: 'measured', m } : { kind: 'skipped' };
   } finally {
     await page.emulateMedia({ forcedColors: null }).catch(() => undefined);
