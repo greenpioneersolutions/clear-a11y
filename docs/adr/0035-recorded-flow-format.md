@@ -315,9 +315,9 @@ Replace that guard with ADR 0036's masking, on the live page and on every replay
 - **Mask in each engine.** Every engine would have to remember to do it, and a new capture path would leak by default. A sink that stores only images it saw masked fails closed.
 - **Paint over the PNG after capture.** Would need the element boxes in the capture's coordinates for every crop and zoom level; Playwright's `mask` does that before the crop.
 
-## Amendment 4 (Proposed, 2026-12-30): masked focus crops on flow steps
+## Amendment 4 (Accepted, 2026-12-31): masked focus crops on flow steps
 
-- Status: Proposed (2026-12-30; held for the maintainer; #119).
+- Status: Accepted (2026-12-31, accepted by the maintainer; #119).
 
 ### Context
 
