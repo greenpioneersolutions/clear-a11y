@@ -166,7 +166,8 @@ describe('the masked capture', () => {
     expect(options).toMatchObject({ clip, maskColor: '#000000', style: MASK_FORCED_COLORS_STYLE });
     expect(options.fullPage).toBeUndefined();
     expect(MASK_FORCED_COLORS_STYLE).toContain('x-pw-glass');
-    expect(MASK_FORCED_COLORS_STYLE).toContain('[data-clear-a11y-mask]');
+    // Never the mark page elements carry: they keep their forced-colors rendering.
+    expect(MASK_FORCED_COLORS_STYLE).not.toContain('data-clear-a11y-mask');
     expect(MASK_FORCED_COLORS_STYLE).toContain('forced-color-adjust: none !important');
   });
 });

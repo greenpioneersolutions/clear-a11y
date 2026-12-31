@@ -420,4 +420,90 @@ describe('focus crops on masked flow steps (integration, ADR 0035 Amendment 4)',
     // The value was on screen when the masked crop was taken: its element is painted over.
     expect(notBlack(png, await boxInCrop(page, '#reveal', clip))).toBe(0);
   }, 120_000);
+
+  it('keeps a closed shadow host in forced colors: its removed ring stays removed in the crop', async () => {
+    // A focusable host of a closed shadow root whose only focus ring is a box shadow. Forced
+    // colors drop it. The host is masked whole; the crop must not bring the ring back outside it.
+    const page = await pageWith(
+      'x-pay { display: inline-block; margin: 0 12px; padding: 6px 14px; border: 1px solid #1a5fb4;' +
+        ' border-radius: 6px; background: #1a5fb4; color: #ffffff; }' +
+        'x-pay:focus { outline: none; } x-pay:focus-visible { box-shadow: 0 0 0 2px #ffffff, 0 0 0 6px #1a1a1a; }',
+      row('<x-pay id="pay" tabindex="0" role="button"></x-pay>') +
+        "<script>const r = document.getElementById('pay').attachShadow({ mode: 'closed' });" +
+        "r.append('Pay');</script>",
+    );
+    const { findings, stored } = await maskedScan(page);
+    const f = findings.find(
+      (x) =>
+        x.ruleId === 'keyboard/focus-not-visible-forced-colors' && x.target.selector === '#pay',
+    );
+    expect(
+      f,
+      JSON.stringify(findings.map((x) => `${x.ruleId} ${x.target.selector}`)),
+    ).toBeDefined();
+    if (!f) return;
+    const png = stored(f);
+    const clip = f.evidence.data?.clip as Box;
+    const host = await boxInCrop(page, '#pay', clip);
+    // The band 3 to 5 px below the host, where the shadow's dark ring would be drawn.
+    const img = decodePng(png);
+    let dark = 0;
+    for (
+      let y = Math.ceil(host.y + host.height) + 3;
+      y <= Math.floor(host.y + host.height) + 5;
+      y++
+    ) {
+      for (let x = Math.ceil(host.x) + 4; x < Math.floor(host.x + host.width) - 4; x++) {
+        if (x < 0 || y < 0 || x >= img.width || y >= img.height) continue;
+        const i = (y * img.width + x) * 4;
+        const [r = 255, g = 255, b = 255] = img.data.subarray(i, i + 3);
+        if (r < 100 && g < 100 && b < 100) dark++;
+      }
+    }
+    expect(dark).toBe(0);
+    // The host itself and the field are painted over.
+    expect(notBlack(png, host)).toBe(0);
+    expect(notBlack(png, await boxInCrop(page, '#e', clip))).toBe(0);
+  }, 120_000);
+
+  it("counts the cap across the step's pages: a replay gets only what is left", async () => {
+    const two = (prefix: string) =>
+      pageWith(
+        ['1', '2']
+          .map(
+            (n, i) =>
+              `.${prefix}${n} { font: inherit; padding: 6px 12px; border: 2px solid ${i ? '#5c3c00' : '#003d5c'}; background: #fff; color: #1a1a1a; }` +
+              `.${prefix}${n}:focus { outline: none; }`,
+          )
+          .join(''),
+        row('') +
+          ['1', '2']
+            .map(
+              (n) =>
+                `<p><button id="${prefix}${n}" class="${prefix}${n}" type="button">Step ${prefix}${n}</button></p>`,
+            )
+            .join(''),
+      );
+    // One masking for the step, as the runner passes to the live page and each replay.
+    const masking = flowScreenshotMasking(redaction);
+    const store = memoryArtifactSink();
+    const handed = recording(maskedArtifactSink(store, masking));
+    const live = await scanStep(await two('a'), handed, masking);
+    const replay = await scanStep(await two('b'), handed, masking);
+    const shot = (findings: Finding[], id: string) => {
+      const f = findings.find(
+        (x) => x.ruleId === 'keyboard/focus-not-visible' && x.target.selector === `#${id}`,
+      );
+      expect(f, id).toBeDefined();
+      return f?.evidence.screenshot !== undefined;
+    };
+    expect([shot(live, 'a1'), shot(live, 'a2'), shot(replay, 'b1'), shot(replay, 'b2')]).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
+    for (const { name, data } of handed.seen) expect(masking.isMasked(data), name).toBe(true);
+    expect(masking.stats.dropped.filter((n) => n.startsWith('keyboard-'))).toEqual([]);
+  }, 120_000);
 });

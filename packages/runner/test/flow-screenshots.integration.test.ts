@@ -81,11 +81,15 @@ function unmaskedPixels(img: Image, box: Box): number {
 const hasLight = (img: Image) => img.data.some((v, i) => i % 4 === 0 && v > 200);
 
 /** A masked screenshot of the viewport; each selector's text boxes must be painted over. */
-async function expectMasked(page: Page, selectors: string[]): Promise<void> {
+async function expectMasked(
+  page: Page,
+  selectors: string[],
+  options: Parameters<typeof takeScreenshot>[1] = {},
+): Promise<void> {
   const boxes = new Map<string, Box[]>();
   for (const sel of selectors) boxes.set(sel, await textBoxes(page, sel));
   const masking = flowScreenshotMasking(redaction);
-  const png = await takeScreenshot({ page, screenshotMasking: masking });
+  const png = await takeScreenshot({ page, screenshotMasking: masking }, options);
   const img = decodePng(png);
   const view = await page.evaluate(() => ({
     width: window.innerWidth,
@@ -132,6 +136,18 @@ describe('flow-step screenshot masking (integration)', () => {
         '<span id="rest" style="position: absolute; left: 300px; top: 80px">example.test</span></p>',
     );
     await expectMasked(page, ['#who', '#rest']);
+  }, 60_000);
+
+  it('keeps the boxes over text outside its element black in forced colors', async () => {
+    const page = await pageWith(
+      `<div id="who" style="width: 40px; white-space: nowrap">Hello ${EMAIL}</div>`,
+    );
+    await page.emulateMedia({ forcedColors: 'active' });
+    // The style keeps Playwright's own overlay black (as engine-keyboard's masked focus crops
+    // do); the boxes the browser package draws over the overflowing text set it inline.
+    await expectMasked(page, ['#who'], {
+      style: 'x-pw-glass, x-pw-highlight { forced-color-adjust: none !important; }',
+    });
   }, 60_000);
 
   it('covers a card number the page shows in groups', async () => {

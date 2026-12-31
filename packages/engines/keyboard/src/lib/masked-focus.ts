@@ -11,7 +11,6 @@
  * unit-test without a browser.
  */
 import {
-  SCREENSHOT_MASK_ATTRIBUTE,
   takeScreenshot,
   type Page,
   type PageContext,
@@ -35,15 +34,17 @@ import type { FocusMeasure } from './screenshot.js';
 export const MAX_MASKED_FOCUS_CROPS_PER_STEP = 3;
 
 /**
- * Extra style for a masked focus crop: keeps the mask black when the page renders in forced colors
- * (emulated for keyboard/focus-not-visible-forced-colors, or a contrast theme). Chromium would
- * otherwise repaint the mask's background in the theme's Canvas colour, so a masked field would
- * look empty. Playwright (playwright-core 1.61) draws its mask boxes as `x-pw-highlight` elements
- * in the shadow root of an `x-pw-glass` element; `forced-color-adjust` is inherited, so setting it
- * on the host reaches them even when that root is closed. `[data-clear-a11y-mask]` covers the
- * boxes the browser package draws over text outside its element's box.
+ * Extra style for a masked focus crop: keeps Playwright's mask black when the page renders in
+ * forced colors (emulated for keyboard/focus-not-visible-forced-colors, or a contrast theme).
+ * Chromium would otherwise repaint the mask's background in the theme's Canvas colour, so a masked
+ * field would look empty. Playwright (playwright-core 1.61) draws its mask boxes as
+ * `x-pw-highlight` elements in the shadow root of an `x-pw-glass` element; `forced-color-adjust`
+ * is inherited, so setting it on the host reaches them even when that root is closed. Only
+ * Playwright's own elements are named: page elements that carry the mask's mark keep their forced
+ * colors rendering, and the browser package's boxes over text set the property inline.
  */
-export const MASK_FORCED_COLORS_STYLE = `x-pw-glass, x-pw-glass *, x-pw-highlight, [${SCREENSHOT_MASK_ATTRIBUTE}] { forced-color-adjust: none !important; }`;
+export const MASK_FORCED_COLORS_STYLE =
+  'x-pw-glass, x-pw-highlight { forced-color-adjust: none !important; }';
 
 /** Masked focus crops claimed per step, keyed by the step's masking (one object per step). */
 const claimed = new WeakMap<ScreenshotMasking, number>();

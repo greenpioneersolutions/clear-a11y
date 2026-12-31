@@ -410,6 +410,10 @@ function maskInPage(h: CollectedTree, a: MaskInPageArgs): { ok: boolean; reason?
       opacity: '1',
       visibility: 'visible',
       'pointer-events': 'none',
+      // Stays the mask colour when the page renders in forced colors (a contrast theme, or
+      // engine-keyboard's forced-colors check), instead of the theme's background colour. Set on
+      // our own boxes only, never on page elements that carry the mark.
+      'forced-color-adjust': 'none',
     });
     container.appendChild(m);
   }

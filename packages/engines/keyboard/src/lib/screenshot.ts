@@ -189,7 +189,9 @@ async function withMaskedCrop(
   cropper: MaskedFocusCropper | undefined,
   measure: (place?: () => Promise<void>) => Promise<FocusMeasure | null>,
 ): Promise<FocusMeasure | null> {
-  if (!cropper) return measure();
+  // Focus inside an iframe gets no masked crop: the frame is masked whole, and the place check
+  // can't see focus inside it.
+  if (!cropper || stop.frame) return measure();
   const seen: { before?: FocusPlace } = {};
   const m = await measure(async () => {
     seen.before = await cropper.place(page, stop.selector);
