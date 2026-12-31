@@ -42,10 +42,29 @@ describe('forms followed from page to page (integration, 3.3.7, 3.3.4, #119)', (
     expect(result.findings.filter((f) => f.ruleId === NO_SAFEGUARD)).toHaveLength(1);
   }, 120_000);
 
+  it('asks on the account page whose one press deletes the account with no confirmation or undo', async () => {
+    const result = await scanSet('wcag/3-3-4-data-deletion', 'account.html', 'deleted.html');
+    const finding = expectFinding(result.findings, {
+      ruleId: NO_SAFEGUARD,
+      selector: '#delete-now',
+    });
+    expect(finding.tier).toBe('needs-review');
+    expect(finding.wcag).toEqual(['3.3.4']);
+    expect(finding.page.url).toMatch(/3-3-4-data-deletion\/account\.html$/);
+    expect(finding.evidence.data?.['kind']).toBe('deletion');
+    expect(finding.evidence.data?.['nextPage']).toMatch(/3-3-4-data-deletion\/deleted\.html$/);
+    expect(finding.question).toMatch(/\?$/);
+    expect(result.findings.filter((f) => f.ruleId === NO_SAFEGUARD)).toHaveLength(1);
+  }, 120_000);
+
   it('finds nothing with a "same as" choice, a review step and a cancel link, or search forms', async () => {
     for (const [dir, pages] of [
       ['wcag/3-3-7-redundant-entry-ok', ['billing.html', 'shipping.html']],
       ['wcag/3-3-4-error-prevention-ok', ['checkout.html', 'placed.html', 'review.html']],
+      [
+        'wcag/3-3-4-data-deletion-ok',
+        ['account.html', 'card-removed.html', 'cards.html', 'confirm.html', 'deleted.html'],
+      ],
       ['at/icon-name-inconsistent', ['index.html', 'offers.html']],
     ] as const) {
       const result = await scanSet(dir, ...pages);

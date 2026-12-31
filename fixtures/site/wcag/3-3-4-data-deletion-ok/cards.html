@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Saved cards</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      button, input { font: inherit; }
+      input { max-width: 100%; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Saved cards</h1>
+      <form id="remove-card" action="card-removed.html">
+        <p>Visa ending 4242, expires 08/29.</p>
+        <button type="submit">Remove saved card</button>
+      </form>
+    </main>
+  </body>
+</html>

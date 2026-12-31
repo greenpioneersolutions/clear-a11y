@@ -8,15 +8,21 @@ import {
 } from './form-journey.js';
 
 /** What `readFormJourney` returns: a page view without the runner's address, viewport and state. */
-export type RawFormJourneyView = Pick<PageFormView, 'title' | 'heading' | 'forms' | 'controls'>;
+export type RawFormJourneyView = Pick<
+  PageFormView,
+  'title' | 'heading' | 'forms' | 'controls' | 'text'
+>;
 
 /**
  * Runs in the page (self-contained; uses `window.__clearA11y` for selectors and visibility when
  * present). Reads what the journey checks (3.3.7, 3.3.4) compare across steps: each form's address,
  * fields (type, name, autocomplete, label, whether it is shown, editable and holds a value, never
  * the value itself) and controls (submit buttons, links, checkboxes, radio buttons, selects), the
- * fields outside any form as one more form (`body`), and the page's links and buttons, title and
- * main heading. Only reads: nothing is typed, pressed or submitted.
+ * fields outside any form as one more form (`body`), the page's links and buttons, title and
+ * main heading, and the text of `<main>` cut to 2,000 characters (for a grace period after a
+ * deletion; only compared, never reported). It notes a confirm prompt written in the markup
+ * (`data-confirm`, `data-turbo-confirm`, `hx-confirm`, `confirm(` in `onclick` or `onsubmit`),
+ * never running it. Only reads: nothing is typed, pressed or submitted.
  */
 export function readFormJourney(limits: typeof FORM_LIMITS): RawFormJourneyView {
   const helpers = window.__clearA11y;
@@ -72,6 +78,14 @@ export function readFormJourney(limits: typeof FORM_LIMITS): RawFormJourneyView 
     return textOf(el) || clean(img?.getAttribute('alt')) || clean(el.getAttribute('title'));
   };
 
+  // A confirm prompt written in the markup (Rails, Turbo, htmx, inline handlers). Read, never run.
+  const CONFIRM_ATTRS = ['data-confirm', 'data-turbo-confirm', 'hx-confirm'];
+  const asksOnPress = (el: Element): boolean =>
+    CONFIRM_ATTRS.some((a) => el.hasAttribute(a)) ||
+    ['onclick', 'onsubmit'].some((a) =>
+      (el.getAttribute(a) ?? '').slice(0, 500).includes('confirm('),
+    );
+
   const fieldOf = (el: Element): FormField => {
     const tag = el.localName;
     const input = el as HTMLInputElement;
@@ -111,7 +125,12 @@ export function readFormJourney(limits: typeof FORM_LIMITS): RawFormJourneyView 
       if (type === 'checkbox' || type === 'radio')
         return { selector, kind: type, name: labelOf(el) };
       if (type === 'submit' || type === 'image')
-        return { selector, kind: 'submit', name: nameOf(el) };
+        return {
+          selector,
+          kind: 'submit',
+          name: nameOf(el),
+          ...(asksOnPress(el) ? { confirms: true } : {}),
+        };
       if (type === 'button' || type === 'reset')
         return { selector, kind: 'button', name: nameOf(el) };
       return undefined;
@@ -123,6 +142,7 @@ export function readFormJourney(limits: typeof FORM_LIMITS): RawFormJourneyView 
         selector,
         kind: type === 'submit' && inForm ? 'submit' : 'button',
         name: nameOf(el),
+        ...(asksOnPress(el) ? { confirms: true } : {}),
       };
     }
     return {
@@ -166,6 +186,7 @@ export function readFormJourney(limits: typeof FORM_LIMITS): RawFormJourneyView 
       fields,
       controls,
       text: clean((root as HTMLElement).innerText, 2000),
+      ...(asksOnPress(root) ? { confirms: true } : {}),
     };
   };
 
@@ -202,6 +223,8 @@ export function readFormJourney(limits: typeof FORM_LIMITS): RawFormJourneyView 
     heading: textOf(h1),
     forms,
     controls,
+    // Only compared (a grace period after a deletion), never reported.
+    text: clean(((main ?? document.body) as HTMLElement | null)?.innerText, 2000),
   };
 }
 

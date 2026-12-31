@@ -1,0 +1,6 @@
+{
+  "page": "wcag/3-3-4-data-deletion-ok/cards.html",
+  "title": "Saved cards page whose remove button leads to an undo",
+  "correctPattern": true,
+  "issues": []
+}

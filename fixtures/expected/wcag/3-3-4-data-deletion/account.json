@@ -1,0 +1,15 @@
+{
+  "page": "wcag/3-3-4-data-deletion/account.html",
+  "title": "Account settings whose delete button deletes the account at once",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "wcag/3-3-4-data-deletion/account#1",
+      "wcag": ["3.3.4"],
+      "selector": "#delete-now",
+      "layer": "states",
+      "description": "Pressing \"Delete my account\" deletes the account, messages and saved addresses at once: no confirmation step, and the next page says the deletion can't be undone.",
+      "ruleId": "states/error-prevention-missing"
+    }
+  ]
+}

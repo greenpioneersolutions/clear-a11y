@@ -1,8 +1,13 @@
+import { isCommitLikeName } from '@clear-a11y/core';
 import { allRules } from './rules.js';
 import {
   autocompleteField,
   commitOf,
   confirmBoxOf,
+  DELETE_PHRASES,
+  deletionConfirmOf,
+  deletionOf,
+  deletionSafeguardAfter,
   errorPreventionFinding,
   fieldAsk,
   flowFormJourneyFindings,
@@ -12,6 +17,7 @@ import {
   formLeadsTo,
   hasMoneyAmount,
   hasPhrase,
+  hasPlainPhrase,
   nameAttrWords,
   repeatedFields,
   reuseOptionOf,
@@ -516,6 +522,270 @@ describe('3.3.4 error prevention', () => {
     ]);
     expect(flowFormJourneyFindings([pay])).toEqual([]);
     expect(errorPreventionFinding(pay, done)?.evidence.data?.['nextState']).toBe('shop/done');
+  });
+});
+
+/** The seeded 3.3.4 data set: one press deletes the account, and the next page can't undo it. */
+const account = (over: Partial<PageForm> = {}, page: Partial<PageFormView> = {}) =>
+  view('3-3-4-data-deletion/account.html', {
+    title: 'Account settings',
+    heading: 'Account settings',
+    forms: [
+      form({
+        selector: '#delete-account',
+        action: `${BASE}3-3-4-data-deletion/deleted.html`,
+        controls: [submit('Delete my account', '#delete-now')],
+        text: 'Deleting your account removes your profile, your messages and your saved addresses. Delete my account',
+        ...over,
+      }),
+    ],
+    ...page,
+  });
+
+const deleted = (page: Partial<PageFormView> = {}) =>
+  view('3-3-4-data-deletion/deleted.html', {
+    title: 'Account deleted',
+    heading: 'Your account has been deleted',
+    text: "Your account has been deleted Your profile, messages and saved addresses are gone. This can't be undone.",
+    ...page,
+  });
+
+describe('3.3.4 error prevention: deleting data', () => {
+  it('reads deleting names that target stored data, as whole words', () => {
+    for (const name of [
+      'Delete my account',
+      'Delete all messages',
+      'Remove saved card',
+      'Erase my data',
+      'Wipe all my data',
+      'Clear history',
+      'Close my account',
+      'Close account',
+      'Deactivate account',
+      'Cancel subscription',
+      'DELETE PROFILE',
+    ]) {
+      expect(deletionOf(form({ controls: [submit(name)] }))?.submit.name, name).toBe(name);
+    }
+    // A bare verb counts when the form says what it deletes.
+    expect(
+      deletionOf(form({ controls: [submit('Delete')], text: 'Delete your account and all data' }))
+        ?.signal,
+    ).toContain('account');
+  });
+
+  it('leaves out basket lines, filters, searches, bare "clear" and script buttons', () => {
+    for (const name of [
+      'Remove item',
+      'Remove from basket',
+      'Remove tent from cart',
+      'Clear all filters',
+      'Clear all',
+      'Clear',
+      'Clear search',
+      'Removed',
+      'Deleted messages',
+      'Cancel',
+      'Cancel order',
+      'Close',
+      'Save address',
+    ]) {
+      expect(deletionOf(form({ controls: [submit(name)] })), name).toBeUndefined();
+    }
+    // "Remove" beside one basket line: low stakes, easily added again.
+    expect(
+      deletionOf(
+        form({ controls: [submit('Remove')], text: 'Tent £180 Quantity 1 Remove saved address' }),
+      ),
+    ).toBeUndefined();
+    // "Clear" needs the data in its own name, not just in the form.
+    expect(
+      deletionOf(form({ controls: [submit('Clear all')], text: 'Your browsing history' })),
+    ).toBeUndefined();
+    expect(
+      deletionOf(form({ search: true, controls: [submit('Delete account')] })),
+    ).toBeUndefined();
+    expect(
+      deletionOf(form({ selector: 'body', controls: [submit('Delete account')] })),
+    ).toBeUndefined();
+    // A script button (type="button") doesn't submit the form to a next page.
+    expect(
+      deletionOf(
+        form({ controls: [{ selector: '#d', kind: 'button', name: 'Delete my account' }] }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it('never presses a deleting control on a flow page: every phrase is commit-like', () => {
+    for (const phrase of DELETE_PHRASES) expect(isCommitLikeName(phrase), phrase).toBe(true);
+    expect(isCommitLikeName('Clear history')).toBe(true);
+  });
+
+  it('asks about one press that deletes the account with no confirmation or undo (the seeded set)', () => {
+    const findings = formJourneyFindings([account(), deleted()]);
+    expect(findings).toHaveLength(1);
+    const f = findings[0];
+    expect(f?.ruleId).toBe('states/error-prevention-missing');
+    expect(f?.tier).toBe('needs-review');
+    expect(f?.wcag).toEqual(['3.3.4']);
+    expect(f?.engine).toBe('runner');
+    expect(f?.target.selector).toBe('#delete-now');
+    expect(f?.page.url).toMatch(/data-deletion\/account\.html$/);
+    expect(f?.question).toMatch(/\?$/);
+    expect(f?.question).toContain('"Delete my account"');
+    expect(f?.evidence.data?.['kind']).toBe('deletion');
+    expect(f?.evidence.data?.['submit']).toBe('Delete my account');
+    expect(f?.evidence.data?.['nextPage']).toMatch(/data-deletion\/deleted\.html$/);
+    // The page text is only compared: it is never put in the finding.
+    expect(JSON.stringify(f)).not.toContain('gone');
+  });
+
+  it('finds nothing when the next page is a confirmation step (the -ok set)', () => {
+    const confirm = view('3-3-4-data-deletion-ok/confirm.html', {
+      title: 'Are you sure you want to delete your account?',
+      heading: 'Are you sure you want to delete your account?',
+      forms: [
+        form({
+          selector: '#confirm-delete',
+          action: `${BASE}3-3-4-data-deletion-ok/deleted.html`,
+          fields: [field({ selector: '#confirm-word', label: 'Type DELETE to confirm' })],
+          controls: [submit('Yes, delete my account')],
+        }),
+      ],
+      controls: [{ selector: 'a', kind: 'link', name: 'No, keep my account', href: `${BASE}x` }],
+    });
+    const okAccount = account({ action: `${BASE}3-3-4-data-deletion-ok/confirm.html` });
+    const okDeleted = view('3-3-4-data-deletion-ok/deleted.html', {
+      heading: 'Your account has been deleted',
+      text: 'Your profile, messages and saved addresses are gone.',
+    });
+    // Renamed so the -ok pages have their own addresses.
+    const accountOk = { ...okAccount, url: `${BASE}3-3-4-data-deletion-ok/account.html` };
+    expect(formJourneyFindings([accountOk, confirm, okDeleted])).toEqual([]);
+    // "Are you sure" in the text of the next page, with no heading.
+    expect(
+      formJourneyFindings([account(), deleted({ heading: '', title: '', text: 'Are you sure?' })]),
+    ).toEqual([]);
+  });
+
+  it('finds nothing with an undo, restore or cancel control, or a grace period in the text', () => {
+    expect(
+      formJourneyFindings([
+        account(),
+        deleted({ controls: [{ selector: '#u', kind: 'submit', name: 'Undo' }] }),
+      ]),
+    ).toEqual([]);
+    expect(
+      formJourneyFindings([
+        account(),
+        deleted({ controls: [{ selector: 'a', kind: 'link', name: 'Restore my account' }] }),
+      ]),
+    ).toEqual([]);
+    for (const text of [
+      'You can restore your account within 30 days.',
+      'Changed your mind? Sign back in within 14 days to keep your account.',
+      'Your messages were moved to the trash.',
+    ]) {
+      expect(formJourneyFindings([account(), deleted({ text })]), text).toEqual([]);
+    }
+  });
+
+  it('still asks when the text says the data cannot be restored', () => {
+    for (const text of [
+      "You can't restore your account.",
+      'There is no way to recover your data.',
+      'Deleted accounts cannot be restored or reactivated.',
+      'This cannot undo itself.',
+    ]) {
+      expect(formJourneyFindings([account(), deleted({ text })]), text).toHaveLength(1);
+    }
+  });
+
+  it('finds nothing when the page itself asks to confirm', () => {
+    const box: FormControl = {
+      selector: '#understand',
+      kind: 'checkbox',
+      name: 'I understand this deletes everything',
+    };
+    const typed = field({ selector: '#word', label: 'Type DELETE to confirm' });
+    const password = field({ selector: '#pw', type: 'password', label: 'Your password' });
+    for (const over of [
+      { controls: [box, submit('Delete my account', '#delete-now')] },
+      { fields: [typed] },
+      { fields: [password] },
+      { confirms: true },
+      {
+        controls: [{ ...submit('Delete my account', '#delete-now'), confirms: true }],
+      },
+    ] satisfies Partial<PageForm>[]) {
+      expect(formJourneyFindings([account(over), deleted()]), JSON.stringify(over)).toEqual([]);
+    }
+    expect(
+      formJourneyFindings([account({}, { heading: 'Confirm account deletion' }), deleted()]),
+    ).toEqual([]);
+    // A hidden password field or an "Edit profile" link elsewhere on the page doesn't confirm.
+    const hiddenPw = field({ type: 'password', rendered: false });
+    expect(
+      deletionConfirmOf(account(), form({ fields: [hiddenPw] }), submit('Delete')),
+    ).toBeUndefined();
+    expect(
+      formJourneyFindings([
+        account({}, { controls: [{ selector: 'a', kind: 'link', name: 'Edit profile' }] }),
+        deleted(),
+      ]),
+    ).toHaveLength(1);
+  });
+
+  it('is no confirmation step when the next page only lists more delete buttons', () => {
+    const list = view('3-3-4-data-deletion/cards.html', {
+      heading: 'Saved cards',
+      forms: [form({ selector: '#c2', controls: [submit('Remove saved card')] })],
+    });
+    expect(deletionSafeguardAfter(list)).toBeUndefined();
+  });
+
+  it('needs the next page in the scan, and takes the next flow step', () => {
+    expect(formJourneyFindings([account()])).toEqual([]);
+    expect(formJourneyFindings([account({ action: '' }), deleted()])).toEqual([]);
+    const step = { ...account({ action: '' }), state: 'settings/delete' };
+    const done = { ...deleted(), state: 'settings/deleted' };
+    const f = errorPreventionFinding(step, done);
+    expect(f?.target.selector).toBe('#delete-now');
+    expect(f?.evidence.data?.['nextState']).toBe('settings/deleted');
+    expect(flowFormJourneyFindings([step, done])).toHaveLength(1);
+  });
+
+  it('keeps the payment case as it was, with its kind in the evidence', () => {
+    const f = formJourneyFindings([checkout(), placed()])[0];
+    expect(f?.evidence.data?.['kind']).toBe('commitment');
+    // An "Edit" control on the page still settles a payment.
+    expect(
+      formJourneyFindings([
+        checkout({}, { controls: [{ selector: 'a', kind: 'link', name: 'Edit address' }] }),
+        placed(),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('reads negations and long text linearly', () => {
+    expect(hasPlainPhrase(['you', 'can', 'restore', 'it'], ['restore'])).toBe(true);
+    expect(hasPlainPhrase(['you', 'can', 't', 'restore', 'it'], ['restore'])).toBe(false);
+    expect(hasPlainPhrase(['no', 'a', 'b', 'c', 'restore'], ['restore'])).toBe(true);
+    expect(hasPlainPhrase(new Array(10_000).fill('not'), ['restore'])).toBe(false);
+    expect(
+      deletionSafeguardAfter({
+        title: '',
+        heading: '',
+        controls: [],
+        forms: [],
+        text: `${'not '.repeat(50_000)}restore`,
+      }),
+    ).toBeUndefined();
+    expect(
+      deletionOf(
+        form({ controls: [submit(`Delete${' x'.repeat(50_000)}`)], text: 'z '.repeat(50_000) }),
+      ),
+    ).toBeUndefined();
   });
 });
 

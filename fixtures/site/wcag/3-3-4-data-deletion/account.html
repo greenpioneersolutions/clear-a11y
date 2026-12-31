@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Account settings</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      button, input { font: inherit; }
+      input { max-width: 100%; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Account settings</h1>
+      <!-- Seeded barrier (with deleted.html): one press deletes the account and everything in it.
+           There is no confirmation step, and the next page says the deletion can't be undone.
+           WCAG 3.3.4 (data). -->
+      <h2>Delete your account</h2>
+      <form id="delete-account" action="deleted.html">
+        <p>Deleting your account removes your profile, your messages and your saved addresses.</p>
+        <button type="submit" id="delete-now">Delete my account</button>
+      </form>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Are you sure you want to delete your account?</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      button, input { font: inherit; }
+      input { max-width: 100%; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Are you sure you want to delete your account?</h1>
+      <p>Your profile, messages and saved addresses will be deleted.</p>
+      <form id="confirm-delete" action="deleted.html">
+        <p>
+          <label for="confirm-word">Type DELETE to confirm</label><br />
+          <input id="confirm-word" name="confirm-word" type="text" />
+        </p>
+        <button type="submit">Yes, delete my account</button>
+      </form>
+      <p><a href="account.html">No, keep my account</a></p>
+    </main>
+  </body>
+</html>

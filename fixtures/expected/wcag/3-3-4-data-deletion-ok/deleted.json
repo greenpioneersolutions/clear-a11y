@@ -1,0 +1,6 @@
+{
+  "page": "wcag/3-3-4-data-deletion-ok/deleted.html",
+  "title": "Account deleted page after the confirmation step",
+  "correctPattern": true,
+  "issues": []
+}
