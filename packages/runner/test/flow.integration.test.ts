@@ -313,7 +313,9 @@ describe('recorded flows (integration)', () => {
           );
           return [
             createFinding({
-              ruleId: 'test/mask-probe',
+              // One rule per probe: a finding's id doesn't include the engine, so two probes with
+              // the same rule, target and state would be deduplicated into one finding.
+              ruleId: `test/${name}`,
               wcag: ['4.1.2'],
               tier: 'likely',
               confidence: 0.5,
