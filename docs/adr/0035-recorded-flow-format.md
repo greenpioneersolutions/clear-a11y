@@ -272,3 +272,45 @@ Mostly (a), combined with (c). The default stays at 3, so nothing new runs unles
 - **Start replays from the live run's session** (cookies and storage after the sign-in) instead of from the start. That saves the sign-in, but it isn't a fresh context: the live run, the replays and the engines would share server-side session state, so one engine's changes leak into the next and into the live flow. It would also keep a signed-in session in memory that ADR 0036 doesn't cover. Users who want to skip the sign-in can already use `auth.storageState`.
 - **Share one replay among engines (b).** See the options above: not safe until engines prove they restore the page.
 - **Keep everything off (d).** Still the default behavior. The amendment only adds an opt-in.
+
+## Amendment 3 (Accepted, 2026-12-30): masked screenshots on flow steps, in place of "no screenshots stored"
+
+- Status: Accepted (2026-12-30, accepted by the maintainer; #119).
+
+### Context
+
+Amendment 2's "Every existing guard stays" lists "no screenshots stored for flows with placeholders (ADR 0036)" among the guards each replay keeps. That describes the first flow PR's stopgap ([decision of 2026-12-28](../decisions/2026-12-28-flow-replay-first-version.md): a null artifact sink, "Masking can replace this later"), not what ADR 0036 decided. ADR 0036, section 4, says: "At a flow's `scan` steps, screenshots mask the fields the flow typed into, and any element whose visible text contains a redacted value (Playwright's `mask` option), before the image is cropped or saved."
+
+Since #473 and Amendment 2, engine-keyboard, engine-visual, engine-at, engine-states, engine-widgets and the join steps run on replays of flow steps. All of their screenshots go through `ctx.artifacts`, which is the null sink when the flow types a value from a placeholder, so their findings on the pages audits care most about (sign-in, basket, checkout) have no image at all.
+
+### Decision
+
+Replace that guard with ADR 0036's masking, on the live page and on every replay of a `scan` step of a flow that types a value from a placeholder:
+
+- **What is masked** (Playwright's `mask`, solid black, drawn before any crop): every field that could hold typed text (each `<input>` except buttons, checkboxes, radios and hidden inputs; `<textarea>`; `<select>`; `contenteditable`; the `textbox` and `searchbox` roles), whether or not the flow typed into it; the text of every element that shows a value of the run's redaction set, matched as redaction matches (ignoring case, encoded forms, a cut-off start, runs of whitespace as one) and also with whitespace and ` - . ( ) /` removed on both sides, counting a button's `value` and an image's `alt` as text: the smallest element that holds the whole value, plus a box over each piece of its text that lies outside that element's own box; and embedded documents (`iframe`, `frame`, `object`, `embed`) and hosts of closed shadow roots (found over CDP) whole; a closed root that draws outside its host's box, or whose host has no box of its own, refuses the shot. The text is read from the page and matched in the runner, so values never go into the page.
+- **No mask, no screenshot.** If the mask can't be computed (an error, more than 3 seconds, a page over 20,000 elements or 500,000 characters of text, more than 2 million characters of matching, a box that doesn't land on its text, a closed shadow root that draws outside its host or has no box of its own, or no CDP), the screenshot isn't taken. A full-page capture is never taken on these steps: Chromium lays the page out again for it, so an element crop is scrolled into view and taken from the viewport, in the layout the masks were measured in, and a crop larger than the viewport isn't taken. The page is read again right after each shot, and the image is dropped unless every piece of text that then shows a value lies inside a masked box and every closed shadow root's host is marked.
+- **Only masked images are stored.** The step's artifact sink stores only images taken with the mask (or a copy made only from one), and drops anything else. A capture an engine takes another way, such as a raw `page.screenshot` or a CDP capture, is dropped by construction, not by trusting each engine. Captures measured for their pixels (engine-keyboard's focus crops, engine-visual's covered area) stay unmasked for the measurement and are therefore not stored on these steps.
+- Every other guard in Amendment 2's list stays as it is.
+
+### Consequences
+
+- Findings on flow steps get screenshots again, with typed fields and shown values painted over. A finding about a field has the field black in its crop.
+- **What masking can't cover**, listed in the docs too:
+  - **Partial reveals.** A site that shows only part of a value ("card ending 1234", "•••• 1234", "r…@example.test") isn't matched; only the whole value, or its start cut off before an ellipsis, is.
+  - **Short values.** Values under 4 characters (a card security code, a PIN) shown in text aren't matched, as for redaction; only the fields they were typed into are masked.
+  - **Values that aren't page text.** A value drawn into an image, a canvas, a video or an SVG image, written by CSS `content`, rendered by a plug-in, or changed beyond case, encoding and separators (spelled out, reordered, translated) isn't found.
+  - **A second copy inside a match.** A copy of a value that starts in an element's own text and ends in a child that shows the value too can leave its first characters visible.
+  - **Fields and text inside closed shadow roots** are covered only by masking the whole host, so a finding there has no visible evidence of its own. A closed root that draws outside its host (a dropdown, a tooltip, a fixed toast) refuses the shot, so no evidence at all.
+  - **Refusals, not leaks.** Pages over the limits, crops taller than the viewport, very short values that would need more than 500 boxes, and every shot in a browser without CDP get no screenshot.
+
+  As ADR 0036 says, redaction is a safety net, not a guarantee; the docs say to use test accounts with test data.
+
+- `PageContext` gains an optional `screenshotMasking`, and `@clear-a11y/browser` exports `takeScreenshot`, `createScreenshotMasking`, `maskedArtifactSink` and `markMaskedCopy` (additive). The Finding schema and `ScanResult` don't change.
+- Each screenshot on such a step costs two extra reads of the page's text and two CDP reads of the DOM (a few milliseconds each on typical pages).
+
+### Alternatives considered
+
+- **Keep no screenshots.** Safest, and what runs today, but it leaves every engine's findings on flow steps without visual evidence, which ADR 0036 already decided against.
+- **Mask only the fields the flow typed into.** Closer to ADR 0036's wording, but a site often copies a typed value into another field (a confirmation field, a summary form); masking every field costs little evidence and covers those.
+- **Mask in each engine.** Every engine would have to remember to do it, and a new capture path would leak by default. A sink that stores only images it saw masked fails closed.
+- **Paint over the PNG after capture.** Would need the element boxes in the capture's coordinates for every crop and zoom level; Playwright's `mask` does that before the crop.

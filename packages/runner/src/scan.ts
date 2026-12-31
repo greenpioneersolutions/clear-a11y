@@ -5,6 +5,7 @@ import {
   fileArtifactSink,
   gotoAndSettle,
   launchBrowser,
+  maskedArtifactSink,
   nullArtifactSink,
   restoreWaitMs,
   silentLogger,
@@ -17,6 +18,7 @@ import {
   type PageContext,
   type Logger,
   type Page,
+  type ScreenshotMasking,
 } from '@clear-a11y/browser';
 import {
   checkedRecords,
@@ -228,12 +230,19 @@ export interface Scanner {
    * engines that change the page, those left without a replay, state discovery and the steps that
    * join engines) are recorded in `incompletePages` (`incomplete`) and listed in `enginesNotRun`,
    * so the report shows the gap instead of counting it as checked. Without `restorer` no engine
-   * that changes the page runs (`"restore": "none"`). `artifacts` overrides the screenshot sink
-   * (flows that typed a value store none).
+   * that changes the page runs (`"restore": "none"`). `artifacts` overrides the screenshot sink.
+   * `masking` (a flow that typed a value, ADR 0036 section 4) masks every evidence screenshot on
+   * the step and its replays, and the sink then stores only images taken with the mask.
    */
   scanFlowStep(
     page: Page,
-    input: { state: string; viewport: Viewport; artifacts?: ArtifactSink; restorer?: StepRestore },
+    input: {
+      state: string;
+      viewport: Viewport;
+      artifacts?: ArtifactSink;
+      masking?: ScreenshotMasking;
+      restorer?: StepRestore;
+    },
   ): Promise<FlowStepScanResult>;
   close(): Promise<void>;
 }
@@ -462,9 +471,19 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
 
   async function scanFlowStep(
     page: Page,
-    input: { state: string; viewport: Viewport; artifacts?: ArtifactSink; restorer?: StepRestore },
+    input: {
+      state: string;
+      viewport: Viewport;
+      artifacts?: ArtifactSink;
+      masking?: ScreenshotMasking;
+      restorer?: StepRestore;
+    },
   ): Promise<FlowStepScanResult> {
-    const { state, viewport, restorer } = input;
+    const { state, viewport, restorer, masking } = input;
+    // With masking, the step's sink stores only images taken with the mask (ADR 0036, section 4).
+    const stepArtifacts = masking
+      ? maskedArtifactSink(input.artifacts ?? artifacts, masking, log)
+      : (input.artifacts ?? artifacts);
     const url = page.url();
     const out: PageScanResult = { findings: [], pages: [], errors: [], passes: [] };
     const scanned: ScannedPage = {
@@ -496,7 +515,8 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
           // States opened at a flow step are written under it (ADR 0035, section 4).
           state: options.opened ? `${state}>${options.opened.id}` : state,
           stateMeta: options.opened ? options.opened.meta : { kind: 'flow' },
-          artifacts: input.artifacts ?? artifacts,
+          artifacts: stepArtifacts,
+          ...(masking ? { screenshotMasking: masking } : {}),
           log,
           flowStep: true,
           ...(options.restore ? { restore: options.restore } : {}),

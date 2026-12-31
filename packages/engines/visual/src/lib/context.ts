@@ -1,4 +1,4 @@
-import { captureElement, padRect, type PageContext } from '@clear-a11y/browser';
+import { captureElement, padRect, takeScreenshot, type PageContext } from '@clear-a11y/browser';
 import {
   compareTiers,
   createFinding,
@@ -93,9 +93,16 @@ export class VisualRun {
   /**
    * Captures part of the viewport (viewport coordinates, padded by `pad` and cut to the viewport)
    * as PNG bytes, without saving it. It never scrolls or resizes the page, so hover content stays
-   * open while it is taken. Undefined when the area is empty or the capture fails.
+   * open while it is taken. Undefined when the area is empty or the capture fails. With `evidence`
+   * (the default) the capture gets the mask on a flow step that typed a value (ADR 0036, section
+   * 4), and fails when the mask can't be computed. Pass `evidence: false` for a capture only
+   * measured: the mask would change its pixels, and it is not stored on such a step.
    */
-  async grabViewportArea(area: Box, pad = 16): Promise<{ png: Uint8Array; clip: Box } | undefined> {
+  async grabViewportArea(
+    area: Box,
+    pad = 16,
+    evidence = true,
+  ): Promise<{ png: Uint8Array; clip: Box } | undefined> {
     try {
       const size = await this.ctx.page.evaluate(() => ({
         width: window.innerWidth,
@@ -103,11 +110,10 @@ export class VisualRun {
       }));
       const clip = padRect(area, pad, size);
       if (clip.width < 2 || clip.height < 2) return undefined;
-      const png = await this.ctx.page.screenshot({
-        clip,
-        animations: 'disabled',
-        caret: 'initial',
-      });
+      const options = { clip, animations: 'disabled', caret: 'initial' } as const;
+      const png = evidence
+        ? await takeScreenshot(this.ctx, options)
+        : await this.ctx.page.screenshot(options);
       return { png, clip };
     } catch (err) {
       this.ctx.log.debug('screenshot failed', { error: String(err) });
@@ -125,6 +131,8 @@ export class VisualRun {
     if (!png || !this.canSaveShot()) return undefined;
     try {
       const path = await this.ctx.artifacts.save(name, png);
+      // '' from a sink that stores nothing (a flow step drops captures taken without the mask).
+      if (!path) return undefined;
       this.shots++;
       return path;
     } catch (err) {

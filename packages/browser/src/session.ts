@@ -22,6 +22,7 @@ import type {
   Observation,
   PageContext,
   PassInput,
+  ScreenshotMasking,
   StateMeta,
 } from './types.js';
 
@@ -156,6 +157,8 @@ export function createPageContext(input: {
   state?: string;
   stateMeta?: StateMeta;
   artifacts?: ArtifactSink;
+  /** Masking for evidence screenshots on a flow step (`PageContext.screenshotMasking`). */
+  screenshotMasking?: ScreenshotMasking;
   log?: Logger;
   recordPass?: (pass: PassInput) => void;
   reportIncomplete?: PageContext['reportIncomplete'];
@@ -178,6 +181,7 @@ export function createPageContext(input: {
     state: input.state ?? 'default',
     ...(input.stateMeta ? { stateMeta: input.stateMeta } : {}),
     artifacts: input.artifacts ?? nullArtifactSink,
+    ...(input.screenshotMasking ? { screenshotMasking: input.screenshotMasking } : {}),
     log: input.log ?? silentLogger,
     ...(input.recordPass ? { recordPass: input.recordPass } : {}),
     ...(input.reportIncomplete ? { reportIncomplete: input.reportIncomplete } : {}),

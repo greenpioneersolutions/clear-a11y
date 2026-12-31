@@ -7,7 +7,7 @@
  *
  * The clip math is pure (`orderClip`, `itemBoxesOf`), so it unit-tests without a browser.
  */
-import type { PageContext } from '@clear-a11y/browser';
+import { takeScreenshot, type PageContext } from '@clear-a11y/browser';
 import type { Finding, Rect } from '@clear-a11y/core';
 
 /** Most item boxes kept per finding: the evidence lists are capped at 30 items too. */
@@ -117,13 +117,16 @@ export async function addOrderScreenshots(ctx: PageContext, findings: Finding[])
       const clip = orderClip(boxes, page);
       if (!clip) continue;
       // caret 'initial': as captureElementPng, so a live scan doesn't leave `style=""` on inputs.
-      const data = await ctx.page.screenshot({
+      // Masked on a flow step that typed a value (ADR 0036, section 4).
+      const data = await takeScreenshot(ctx, {
         clip,
         fullPage: true,
         animations: 'disabled',
         caret: 'initial',
       });
-      f.evidence.screenshot = await ctx.artifacts.save(f.ruleId.replace('/', '-'), data);
+      const saved = await ctx.artifacts.save(f.ruleId.replace('/', '-'), data);
+      if (!saved) continue;
+      f.evidence.screenshot = saved;
       f.evidence.data = { ...(f.evidence.data ?? {}), screenshotClip: clip };
       shots++;
     } catch (err) {
