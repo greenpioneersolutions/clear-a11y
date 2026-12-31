@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Slides: a braille role description with no spoken role description</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .slide { box-sizing: border-box; padding: 16px; border: 2px solid #555; border-radius: 8px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Quarterly review</h1>
+      <!-- Seeded barrier (WCAG 4.1.2): the slide has aria-brailleroledescription="sld" but no
+           aria-roledescription. Braille displays show "sld" while speech says "region", so braille
+           and speech users are told different things, and the short braille form has no full
+           spoken form to match. axe-core's aria-braille-equivalent reports it for review. -->
+      <!-- WCAG: 4.1.2. Expected findings live in fixtures/expected/static/braille-roledescription-alone.json -->
+      <section
+        id="slide-3"
+        class="slide"
+        aria-labelledby="slide-3-title"
+        aria-brailleroledescription="sld"
+      >
+        <h2 id="slide-3-title">Sales by region</h2>
+        <p>North and South grew this quarter; West fell back.</p>
+      </section>
+    </main>
+  </body>
+</html>

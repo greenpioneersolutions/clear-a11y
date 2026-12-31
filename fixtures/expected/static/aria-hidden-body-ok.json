@@ -1,0 +1,6 @@
+{
+  "page": "static/aria-hidden-body-ok.html",
+  "title": "Correct pattern: a modal dialog that leaves the page body readable",
+  "correctPattern": true,
+  "issues": []
+}

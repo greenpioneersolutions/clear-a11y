@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Leisure centre: a server-side image map</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      img { display: block; max-width: 100%; height: auto; }
+      a { color: #1a5fb4; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Find your way around the centre</h1>
+      <p>Select a part of the map to see its opening times.</p>
+      <!-- Seeded barrier (WCAG 2.1.1): the map is a server-side image map (<img ismap> in a link).
+           The server picks the page from where the mouse clicked, so keyboard users can only follow
+           the link as a whole and never reach the pool, gym or café pages, and screen readers get
+           no list of the areas. axe-core's server-side-image-map reports the image. -->
+      <!-- WCAG: 2.1.1. Expected findings live in fixtures/expected/static/image-map-server-side.json -->
+      <a href="/centre/map">
+        <img
+          id="centre-map"
+          src="/_assets/image-set/leisure-centre-areas.svg"
+          alt="Leisure centre: swimming pool, gym and café"
+          width="240"
+          height="160"
+          ismap
+        />
+        <span class="map-caption">Centre map</span>
+      </a>
+    </main>
+  </body>
+</html>

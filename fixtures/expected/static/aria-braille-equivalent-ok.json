@@ -1,0 +1,6 @@
+{
+  "page": "static/aria-braille-equivalent-ok.html",
+  "title": "Correct pattern: braille text with a spoken equivalent",
+  "correctPattern": true,
+  "issues": []
+}

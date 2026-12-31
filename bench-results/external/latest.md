@@ -1,16 +1,16 @@
 # Clear A11Y external benchmark
 
-Generated 2026-12-31T02:27:36.566Z. Test material we did not write: 4 source(s), 710 scored pages (344 passing examples), 445 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
+Generated 2026-12-31T12:08:47.122Z. Test material we did not write: 4 source(s), 705 scored pages (339 passing examples), 445 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
 
 | Source | Pages (passing) | Recall (any tier) | Precision of `violation` | Noise on passing pages | Findings outside the source's scope | Excluded list items |
 |---|---|---|---|---|---|---|
-| [W3C ACT Rules test cases](https://www.w3.org/WAI/standards-guidelines/act/rules/) | 605 (333) | 91.9% (250/272) | 100.0% (193/193) | 11 of 333 pages (12 findings) | 515 | 33 |
+| [W3C ACT Rules test cases](https://www.w3.org/WAI/standards-guidelines/act/rules/) | 600 (328) | 91.9% (250/272) | 100.0% (193/193) | 6 of 328 pages (7 findings) | 503 | 38 |
 | [GDS accessibility tool audit test pages](https://github.com/alphagov/accessibility-tool-audit) | 78 (0) | 96.3% (78/81) | 100.0% (34/34) | n/a (no passing pages) | 26 | 61 |
 | [GOV.UK Design System patterns (input purpose)](https://design-system.service.gov.uk/) | 19 (7) | 100.0% (19/19) | n/a (0/0) | 0 of 7 pages (0 findings) | 6 | 0 |
 | [W3C WAI Before and After Demonstration (BAD)](https://www.w3.org/WAI/demos/bad/) | 8 (4) | 86.3% (63/73) | 100.0% (176/176) | 0 of 4 pages (0 findings) | 56 | 37 |
-| **All external sources** | 710 (344) | 92.1% (410/445) | 100.0% (403/403) | 11 of 344 pages (12 findings) | 603 | 131 |
+| **All external sources** | 705 (339) | 92.1% (410/445) | 100.0% (403/403) | 6 of 339 pages (7 findings) | 591 | 136 |
 
-Findings: 666 counted (violation 403, likely 83, needs-review 180).
+Findings: 661 counted (violation 403, likely 83, needs-review 175).
 
 ## Recall by expected layer
 
@@ -91,7 +91,7 @@ Each group of pages scored on its own, exactly like the whole run. W3C ACT examp
 
 | Group | Pages (passing) | Recall (any tier) | Precision of `violation` | Precision of `likely` | Precision of `needs-review` | Noise on passing pages |
 |---|---|---|---|---|---|---|
-| Objective: a tool can decide the outcome | 411 (219) | 100.0% (192/192) | 100.0% (192/192) | 100.0% (9/9) | 76.0% (19/25) | 6 of 219 pages (6 findings) |
+| Objective: a tool can decide the outcome | 406 (214) | 100.0% (192/192) | 100.0% (192/192) | 100.0% (9/9) | 95.0% (19/20) | 1 of 214 pages (1 findings) |
 | Subjective: the outcome needs human judgment | 194 (114) | 72.5% (58/80) | 100.0% (1/1) | 100.0% (13/13) | 89.8% (53/59) | 5 of 114 pages (6 findings) |
 
 Matches by tier: each matched issue counts once, under the most certain tier among the findings that matched it. A `needs-review` question on the right element counts as a match (on subjective rules it is the answer we expect from a tool); the last column leaves those matches out.
@@ -151,8 +151,8 @@ Recall of a criterion split by the `kind` its expected entries are tagged with i
 | Metric | Value |
 |---|---|
 | Precision of `likely` (reporting only) | 100.0% (83/83) |
-| Precision of `needs-review` (reporting only) | 92.8% (167/180) |
-| Review questions per page | mean 0.59, max 17 (`w3c-bad/WAI/demos/bad/before/home.html`); 421 on 246 of 710 pages |
+| Precision of `needs-review` (reporting only) | 95.4% (167/175) |
+| Review questions per page | mean 0.59, max 17 (`w3c-bad/WAI/demos/bad/before/home.html`); 414 on 241 of 705 pages |
 | Instance recall | 100.0% (19/19); 426 page-level issues left out |
 | Recall by issue type | 92.0% (403/438) |
 
@@ -164,7 +164,7 @@ Precision of a tier = findings of that tier that match an expected issue ÷ all 
 |---|---|---|---|---|
 | violation | 100.0% | 403/403 | 0 | 0 |
 | likely | 100.0% | 83/83 | 0 | 0 |
-| needs-review | 92.8% | 167/180 | 1 | 12 |
+| needs-review | 95.4% | 167/175 | 1 | 7 |
 
 ### Precision by WCAG success criterion
 
@@ -205,7 +205,7 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 | 2.4.6 | Headings and Labels | – | 100.0% (1/1) | 100.0% (7/7) |
 | 2.4.7 | Focus Visible | 100.0% (6/6) | – | 100.0% (1/1) |
 | 2.5.3 | Label in Name | 100.0% (16/16) | – | – |
-| 2.5.4 | Motion Actuation | – | – | 28.6% (2/7) |
+| 2.5.4 | Motion Actuation | – | – | 100.0% (2/2) |
 | 2.5.8 | Target Size (Minimum) | – | – | 100.0% (1/1) |
 | 3.1.1 | Language of Page | 100.0% (16/16) | 100.0% (2/2) | 100.0% (2/2) |
 | 3.1.2 | Language of Parts | 100.0% (10/10) | 100.0% (1/1) | 100.0% (8/8) |
@@ -221,7 +221,6 @@ A finding counts under every criterion it cites. Each cell is precision (matched
 
 | Rule | Findings | Pages | Tiers |
 |---|---|---|---|
-| at/motion-actuation | 5 | 5 | needs-review 5 |
 | at/media-alternative-missing | 4 | 3 | needs-review 4 |
 | at/sensory-reference | 1 | 1 | needs-review 1 |
 | keyboard/keyboard-trap | 1 | 1 | needs-review 1 |
@@ -619,6 +618,6 @@ Pages with expected issues. "Not cited" lists criteria of a found issue that no 
 
 ## Gaps (ADR 0026)
 
-0 of 717 page views (0.0%) had a gap; 0 page views in 0 of 710 scans would make a run partial.
+0 of 712 page views (0.0%) had a gap; 0 page views in 0 of 705 scans would make a run partial.
 
 Too little text: 106 page views had too little text for a rule to judge (by rule: at/page-language-mismatch 106). Not counted as gaps: they don't make a run partial.

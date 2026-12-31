@@ -1,0 +1,6 @@
+{
+  "page": "static/form-field-multiple-labels-ok.html",
+  "title": "Correct pattern: one label per field, with the hint linked as a description",
+  "correctPattern": true,
+  "issues": []
+}

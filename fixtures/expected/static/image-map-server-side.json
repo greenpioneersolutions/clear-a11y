@@ -1,0 +1,15 @@
+{
+  "page": "static/image-map-server-side.html",
+  "title": "Leisure centre: a server-side image map",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "static/image-map-server-side#1",
+      "wcag": ["2.1.1"],
+      "selector": "#centre-map",
+      "layer": "static",
+      "description": "The centre map is a server-side image map (img ismap in a link), so keyboard users can only follow the link as a whole and can't pick the pool, gym or café.",
+      "ruleId": "static/server-side-image-map"
+    }
+  ]
+}

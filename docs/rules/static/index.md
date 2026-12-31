@@ -35,7 +35,9 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 
 - [`area-alt`](area-alt.md): image map area without a text alternative.
 - [`aria-allowed-attr`](aria-allowed-attr.md): ARIA attribute the element's role doesn't support.
+- [`aria-braille-equivalent`](aria-braille-equivalent.md): braille-only label or role description with no spoken version.
 - [`aria-command-name`](aria-command-name.md): custom button, link or menu item without a name.
+- [`aria-hidden-body`](aria-hidden-body.md): whole page hidden from screen readers.
 - [`aria-hidden-focus`](aria-hidden-focus.md): hidden content that keyboard focus can still reach.
 - [`aria-input-field-name`](aria-input-field-name.md): custom input without a name.
 - [`aria-meter-name`](aria-meter-name.md): meter without a name.
@@ -56,8 +58,11 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 - [`button-name`](button-name.md): button without a name.
 - [`bypass`](bypass.md): no way to skip the repeated header and menu.
 - [`color-contrast`](color-contrast.md): text with too little contrast against its background.
+- [`definition-list`](definition-list.md): description list with other content inside.
 - [`dlitem`](dlitem.md): term or definition outside a description list.
 - [`document-title`](document-title.md): page without a title.
+- [`duplicate-id-aria`](duplicate-id-aria.md): id used twice where a label or ARIA points at it.
+- [`form-field-multiple-labels`](form-field-multiple-labels.md): form field with more than one label.
 - [`frame-title`](frame-title.md): frame without a title.
 - [`frame-title-unique`](frame-title-unique.md): frames that share a title.
 - [`html-has-lang`](html-has-lang.md): page without a language.
@@ -81,6 +86,7 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 - [`role-img-alt`](role-img-alt.md): element with `role="img"` without a text alternative.
 - [`scrollable-region-focusable`](scrollable-region-focusable.md): scrolling area that the keyboard can't reach.
 - [`select-name`](select-name.md): dropdown without a label.
+- [`server-side-image-map`](server-side-image-map.md): image map that only works with a mouse.
 - [`summary-name`](summary-name.md): details summary without a name.
 - [`svg-img-alt`](svg-img-alt.md): SVG image without a text alternative.
 - [`target-size`](target-size.md): small target too close to its neighbors.
@@ -88,6 +94,8 @@ For the axe rules that fire most, we write our own page: what the rule catches, 
 - [`th-has-data-cells`](th-has-data-cells.md): table header with no data cells.
 - [`valid-lang`](valid-lang.md): invalid language code on part of a page.
 - [`video-caption`](video-caption.md): video without a captions track.
+
+With these, every WCAG A and AA rule the static layer runs in axe-core 4.14.0 has a page. axe's experimental and deprecated rules, which axe leaves off, and `frame-focusable-content`, which the static layer turns off (see above), have none.
 
 When a rule has a page, `fix_guidance`, `fix_context`, `clear-a11y explain`, `clear-a11y fix` and the HTML report use it: its guidance, code and correct pattern, with the Deque University link kept under further reading. Rules without a page of their own link to Deque University. A finding that merged an axe rule with one of our rules ([ADR 0005](../../adr/0005-overlapping-rules.md)) shows our rule's page first.
 

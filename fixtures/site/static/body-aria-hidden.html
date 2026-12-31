@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Order confirmed: the whole page body is hidden from screen readers</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body aria-hidden="true">
+    <!-- Seeded barrier (WCAG 1.3.1, 4.1.2): the page template puts aria-hidden="true" on <body>,
+         left over from a dialog script that hid the page behind its modal. Screen readers skip
+         everything inside, so the confirmation reads as an empty page.
+         axe-core's aria-hidden-body reports the body. -->
+    <!-- WCAG: 1.3.1, 4.1.2. Expected findings live in fixtures/expected/static/body-aria-hidden.json -->
+    <main>
+      <h1>Order confirmed</h1>
+      <p>Thank you. Your camping chairs are on their way.</p>
+      <p>We sent a receipt to the email address on your account.</p>
+    </main>
+  </body>
+</html>

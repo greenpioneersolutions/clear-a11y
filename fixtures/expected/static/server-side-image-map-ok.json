@@ -1,0 +1,6 @@
+{
+  "page": "static/server-side-image-map-ok.html",
+  "title": "Correct pattern: a client-side image map with named areas",
+  "correctPattern": true,
+  "issues": []
+}
