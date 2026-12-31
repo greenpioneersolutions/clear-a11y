@@ -8,7 +8,7 @@ import type {
   ScannedPage,
   Viewport,
 } from '@clear-a11y/core';
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import type { LabelPiece } from './label-text.js';
 
 export interface Logger {
@@ -21,6 +21,38 @@ export interface Logger {
 /** Stores evidence files (screenshot crops) and returns a path relative to the report directory. */
 export interface ArtifactSink {
   save(name: string, data: Uint8Array, ext?: string): Promise<string>;
+}
+
+/** What to mask in one screenshot (`ScreenshotMasking.prepare`). */
+export interface PreparedMask {
+  /** Passed to Playwright's `mask` option. */
+  locators: Locator[];
+  /**
+   * After the screenshot, before `cleanup`: true when every element that now shows a value still
+   * carries the mask's mark. False (also on an error or timeout) means the page changed during the
+   * shot, and the image is dropped.
+   */
+  verify(): Promise<boolean>;
+  /** Takes off the marks the mask put on the page. Call it after the screenshot. */
+  cleanup(): Promise<void>;
+}
+
+/**
+ * Screenshot masking on a recorded flow's step when the flow typed a value from a placeholder
+ * (ADR 0036, section 4; `createScreenshotMasking`). Engines don't use it directly: they take
+ * evidence screenshots with `takeScreenshot` or `captureElement`, which add the mask.
+ */
+export interface ScreenshotMasking {
+  /** The solid colour masked areas are painted in. */
+  readonly color: string;
+  /** Finds what to mask on `page` now. Throws when it can't: the screenshot is then not taken. */
+  prepare(page: Page): Promise<PreparedMask>;
+  /** Remembers `data` as an image taken with the mask (or a copy of one). */
+  vouch(data: Uint8Array): void;
+  /** True for an image taken with the mask (`vouch`). */
+  isMasked(data: Uint8Array): boolean;
+  /** Counts for the step's log line: screenshots masked, masks that failed, artifacts dropped. */
+  readonly stats: { masked: number; failed: number; dropped: string[] };
 }
 
 /** How the current state was reached, so engines can re-open it (focus return, announcements). */
@@ -114,6 +146,13 @@ export interface PageContext {
    */
   documentResponse?: DocumentResponse;
   artifacts: ArtifactSink;
+  /**
+   * On a recorded flow's step where the flow typed a value from a placeholder: the mask every
+   * evidence screenshot gets (ADR 0036, section 4). `takeScreenshot`, `captureElement` and
+   * `captureElementPng` apply it; `artifacts` then stores only images taken with it. Absent
+   * everywhere else.
+   */
+  screenshotMasking?: ScreenshotMasking;
   log: Logger;
   /**
    * Reports a verified pass (ADR 0003). Optional: absent when the caller doesn't collect passes

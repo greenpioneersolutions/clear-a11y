@@ -1,4 +1,4 @@
-import { nullArtifactSink, type Logger } from '@clear-a11y/browser';
+import { nullArtifactSink, type Logger, type ScreenshotMasking } from '@clear-a11y/browser';
 import {
   describeFlowStep,
   FLOW_LIMITS,
@@ -40,6 +40,7 @@ import {
   stepReplayBudgetMs,
   stepReplays,
 } from './flow-restore.js';
+import { flowScreenshotMasking, maskingSummary } from './flow-screenshots.js';
 import type { CollectedScan, Scanner } from './scan.js';
 import { flowFormJourneyFindings, type PageFormView } from './form-journey.js';
 
@@ -111,7 +112,7 @@ export interface RunFlowsOptions {
  */
 export async function runFlows(
   scanner: Scanner,
-  setup: Pick<FlowSetup, 'prepared' | 'problems'>,
+  setup: Pick<FlowSetup, 'prepared' | 'problems'> & Partial<Pick<FlowSetup, 'redaction'>>,
   options: RunFlowsOptions,
 ): Promise<{ collected: CollectedScan; runs: FlowRun[] }> {
   const { config, session } = scanner;
@@ -221,13 +222,23 @@ export async function runFlows(
               ...(options.signal ? { signal: options.signal } : {}),
               log: options.log,
             });
+            // Screenshots of a flow that typed a value could show it: each one masks the fields
+            // and the elements whose text shows a value, and only masked images are stored
+            // (ADR 0036, section 4). Without the redaction set none are stored.
+            const masking: ScreenshotMasking | undefined =
+              prepared.usesPlaceholders && setup.redaction
+                ? flowScreenshotMasking(setup.redaction)
+                : undefined;
             let r: Awaited<ReturnType<Scanner['scanFlowStep']>>;
             try {
               r = await scanner.scanFlowStep(opened.page, {
                 state,
                 viewport,
-                // Screenshots of a flow that typed a value could show it: none are stored (ADR 0036).
-                ...(prepared.usesPlaceholders ? { artifacts: nullArtifactSink } : {}),
+                ...(masking
+                  ? { masking }
+                  : prepared.usesPlaceholders
+                    ? { artifacts: nullArtifactSink }
+                    : {}),
                 restorer,
               });
             } finally {
@@ -241,6 +252,8 @@ export async function runFlows(
                 );
               }
             }
+            const shots = masking ? maskingSummary(masking) : undefined;
+            if (shots) options.log.info(`flow "${flow.id}" step ${index + 1}: ${shots}`);
             if (restorer.failures.length) {
               options.log.warn(
                 `flow "${flow.id}" step ${index + 1}: ${restorer.failures.length} replay(s) of the step failed`,

@@ -1,6 +1,7 @@
 import {
   captureElement,
   captureElementPng,
+  markMaskedCopy,
   deadlineIn,
   ensureHelpers,
   isOwnPageState,
@@ -306,10 +307,14 @@ async function withGrayscale(ex: Explorer, f: Finding): Promise<Finding> {
   try {
     const img = decodePng(png);
     if (img.width * img.height > MAX_GRAYSCALE_PIXELS) return f;
+    const copy = encodePng(besideGrayscale(img));
+    // Only the crop's own pixels, so it is masked when the crop is (ADR 0036, section 4).
+    markMaskedCopy(ex.ctx, png, copy);
     const shot = await ex.ctx.artifacts.save(
       `${f.ruleId.replace('/', '-')}-grayscale-${ex.crops}`,
-      encodePng(besideGrayscale(img)),
+      copy,
     );
+    if (!shot) return f;
     return {
       ...f,
       evidence: {
