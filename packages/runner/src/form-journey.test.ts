@@ -1,4 +1,4 @@
-import { isCommitLikeName } from '@clear-a11y/core';
+import { isCommitLikeName, type FlowStep } from '@clear-a11y/core';
 import { allRules } from './rules.js';
 import {
   autocompleteField,
@@ -11,6 +11,7 @@ import {
   errorPreventionFinding,
   fieldAsk,
   flowFormJourneyFindings,
+  flowPressesBetween,
   formJourneyCheckEnabled,
   formJourneyFindings,
   formJourneyPass,
@@ -19,6 +20,8 @@ import {
   hasPhrase,
   hasPlainPhrase,
   nameAttrWords,
+  pressedControl,
+  repeatedDeletion,
   repeatedFields,
   reuseOptionOf,
   reversalOf,
@@ -744,15 +747,9 @@ describe('3.3.4 error prevention: deleting data', () => {
     expect(deletionSafeguardAfter(list)).toBeUndefined();
   });
 
-  it('needs the next page in the scan, and takes the next flow step', () => {
+  it('needs the next page in the scan', () => {
     expect(formJourneyFindings([account()])).toEqual([]);
     expect(formJourneyFindings([account({ action: '' }), deleted()])).toEqual([]);
-    const step = { ...account({ action: '' }), state: 'settings/delete' };
-    const done = { ...deleted(), state: 'settings/deleted' };
-    const f = errorPreventionFinding(step, done);
-    expect(f?.target.selector).toBe('#delete-now');
-    expect(f?.evidence.data?.['nextState']).toBe('settings/deleted');
-    expect(flowFormJourneyFindings([step, done])).toHaveLength(1);
   });
 
   it('keeps the payment case as it was, with its kind in the evidence', () => {
@@ -786,6 +783,152 @@ describe('3.3.4 error prevention: deleting data', () => {
         form({ controls: [submit(`Delete${' x'.repeat(50_000)}`)], text: 'z '.repeat(50_000) }),
       ),
     ).toBeUndefined();
+  });
+});
+
+describe('3.3.4 deleting data in recorded flows and list rows', () => {
+  const step = { ...account({ action: '' }), state: 'settings/delete' };
+  const done = { ...deleted(), state: 'settings/deleted' };
+  const flowSteps: FlowStep[] = [
+    { do: 'scan', state: 'delete' },
+    { do: 'click', target: { role: 'button', name: 'Delete my account' } },
+    { do: 'waitFor', url: 'deleted' },
+    { do: 'scan', state: 'deleted' },
+  ];
+
+  it('asks when the recording pressed "Delete my account" and the result page has no undo', () => {
+    const pressed = [flowPressesBetween(flowSteps, 0, 3)];
+    expect(pressed[0]).toEqual([{ names: ['Delete my account'] }]);
+    const findings = flowFormJourneyFindings([step, done], pressed);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.target.selector).toBe('#delete-now');
+    expect(findings[0]?.evidence.data?.['nextState']).toBe('settings/deleted');
+    expect(findings[0]?.question).toMatch(/\?$/);
+    // The name the live run read, or the CSS selector, count too.
+    expect(
+      flowFormJourneyFindings(
+        [step, done],
+        [
+          flowPressesBetween(
+            [
+              { do: 'scan', state: 'delete' },
+              { do: 'click', target: { css: '#delete-now' } },
+              { do: 'scan', state: 'deleted' },
+            ],
+            0,
+            2,
+          ),
+        ],
+      ),
+    ).toHaveLength(1);
+    expect(
+      flowFormJourneyFindings(
+        [step, done],
+        [
+          flowPressesBetween(
+            [
+              { do: 'scan', state: 'delete' },
+              { do: 'press', key: 'Enter', target: { css: '.danger' } },
+              { do: 'scan', state: 'deleted' },
+            ],
+            0,
+            2,
+            new Map([[1, { name: 'Delete my account', field: false }]]),
+          ),
+        ],
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('asks nothing when the next action pressed something else', () => {
+    const elsewhere: FlowStep[] = [
+      { do: 'scan', state: 'delete' },
+      { do: 'click', target: { role: 'link', name: 'Notifications' } },
+      { do: 'scan', state: 'notifications' },
+    ];
+    expect(flowFormJourneyFindings([step, done], [flowPressesBetween(elsewhere, 0, 2)])).toEqual(
+      [],
+    );
+    // No recorded presses at all, or none given.
+    expect(flowFormJourneyFindings([step, done])).toEqual([]);
+    expect(errorPreventionFinding(step, done)).toBeUndefined();
+    // A key that activates nothing.
+    expect(
+      flowPressesBetween(
+        [
+          { do: 'scan', state: 'a' },
+          { do: 'press', key: 'Tab', target: { role: 'button', name: 'Delete my account' } },
+          { do: 'scan', state: 'b' },
+        ],
+        0,
+        2,
+      ),
+    ).toEqual([]);
+  });
+
+  const row = (n: number): PageForm =>
+    form({
+      selector: `#row-${n}`,
+      action: `${BASE}messages/${n}/delete`,
+      controls: [submit('Delete message', `#delete-${n}`)],
+      text: `Message from sender ${n} Delete message`,
+    });
+  const inbox = view('messages/inbox.html', {
+    title: 'Inbox',
+    heading: 'Inbox',
+    forms: [row(1), row(2), row(3)],
+  });
+  const settings = view('settings.html', { heading: 'Settings' });
+
+  it('asks nothing about an inbox with a delete form on each row', () => {
+    expect(repeatedDeletion(inbox, row(1))).toBe(true);
+    expect(repeatedDeletion(account(), account().forms[0] as PageForm)).toBe(false);
+    // In a flow whose next step is unrelated.
+    const steps = [
+      { ...inbox, state: 'mail/inbox' },
+      { ...settings, state: 'mail/settings' },
+    ];
+    expect(flowFormJourneyFindings(steps, [[{ names: ['Settings'] }]])).toEqual([]);
+    // In a scan, even when a row's form leads to a scanned page.
+    const gone = view('messages/1/delete', { heading: 'Message deleted' });
+    expect(formJourneyFindings([inbox, gone])).toEqual([]);
+    // Rows told apart only by their address (the names differ).
+    const named = (n: number, who: string): PageForm =>
+      form({
+        selector: `#r${n}`,
+        action: `${BASE}messages/${n}/delete`,
+        controls: [submit(`Delete message from ${who}`)],
+      });
+    expect(repeatedDeletion({ forms: [named(1, 'Ana'), named(2, 'Ben')] }, named(1, 'Ana'))).toBe(
+      true,
+    );
+  });
+
+  it('asks about a list row when the recording pressed it', () => {
+    const steps = [
+      { ...inbox, state: 'mail/inbox' },
+      { ...view('messages/deleted.html', { heading: 'Message deleted' }), state: 'mail/deleted' },
+    ];
+    const findings = flowFormJourneyFindings(steps, [[{ names: ['Delete message'] }]]);
+    expect(findings.map((f) => f.target.selector)).toEqual(['#delete-1']);
+    // With an undo on the result page, nothing.
+    expect(
+      flowFormJourneyFindings(
+        [steps[0] as PageFormView, { ...(steps[1] as PageFormView), text: 'Moved to the trash.' }],
+        [[{ names: ['Delete message'] }]],
+      ),
+    ).toEqual([]);
+  });
+
+  it('matches a pressed control by selector, equal words or a shorter name', () => {
+    const del = submit('Delete my account', '#delete-now');
+    expect(pressedControl([{ names: [], selector: '#delete-now' }], del)).toBe(true);
+    expect(pressedControl([{ names: ['DELETE MY ACCOUNT'] }], del)).toBe(true);
+    expect(pressedControl([{ names: ['Delete'] }], del)).toBe(true);
+    expect(pressedControl([{ names: ['Yes, delete my account now'] }], del)).toBe(true);
+    expect(pressedControl([{ names: ['Delete photos'] }], del)).toBe(false);
+    expect(pressedControl([{ names: ['   '] }], del)).toBe(false);
+    expect(pressedControl([], del)).toBe(false);
   });
 });
 

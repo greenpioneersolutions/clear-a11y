@@ -4,6 +4,8 @@ import {
   isCommitLikeName,
   nameWords as wordsOf,
   type Finding,
+  type FlowControlSeen,
+  type FlowStep,
   type RuleMeta,
 } from '@clear-a11y/core';
 import { ENGINE_NAME as STATES_ENGINE } from '@clear-a11y/engine-states';
@@ -983,22 +985,117 @@ function deletionFinding(
   });
 }
 
+// Flows: what the recording pressed between two scan steps ------------------------------------
+
+/**
+ * A control a recorded flow pressed (a `click`, or Enter or Space on a target) between two `scan`
+ * steps: the names its target and the live run gave it, and its CSS selector when the target was
+ * one. Only compared, never reported.
+ */
+export interface FlowPress {
+  names: string[];
+  selector?: string;
+}
+
+/** Keys that activate the focused control. */
+const ACTIVATING_KEYS = new Set(['Enter', 'Space', ' ']);
+
+/**
+ * The controls the flow's steps after `from` and before `to` pressed (step numbers from 0, as
+ * `onScan` and `onControl` give them), with the names the live run read (`seen`). Pure.
+ */
+export function flowPressesBetween(
+  steps: readonly FlowStep[],
+  from: number,
+  to: number,
+  seen: ReadonlyMap<number, FlowControlSeen> = new Map(),
+): FlowPress[] {
+  const out: FlowPress[] = [];
+  for (let k = from + 1; k < to && k < steps.length; k++) {
+    const step = steps[k] as FlowStep;
+    let target;
+    if (step.do === 'click') target = step.target;
+    else if (step.do === 'press' && step.target && ACTIVATING_KEYS.has(step.key))
+      target = step.target;
+    else continue;
+    const own =
+      'name' in target
+        ? target.name
+        : 'text' in target
+          ? target.text
+          : 'label' in target
+            ? target.label
+            : undefined;
+    const names = [own, seen.get(k)?.name].map((n) => (n ?? '').trim()).filter((n) => n.length > 0);
+    out.push({ names, ...('css' in target ? { selector: target.css } : {}) });
+  }
+  return out;
+}
+
+/**
+ * True when one of `pressed` is `submit`: the same CSS selector, or a name whose words equal the
+ * control's, or hold them, or are held by them ("Delete" for "Delete my account"). Pure.
+ */
+export function pressedControl(pressed: readonly FlowPress[], submit: FormControl): boolean {
+  const own = words(submit.name);
+  if (!own.length) return pressed.some((p) => p.selector === submit.selector);
+  const phrase = own.join(' ');
+  return pressed.some(
+    (p) =>
+      p.selector === submit.selector ||
+      p.names.some((n) => {
+        const ws = words(n);
+        return ws.length > 0 && (hasPhrase(ws, [phrase]) || hasPhrase(own, [ws.join(' ')]));
+      }),
+  );
+}
+
+/** A form's address with its numbers taken out, so per-row addresses (/messages/12/delete) match. */
+const rowAction = (action: string): string => (action ? action.replace(/[0-9]+/g, '#') : '');
+
+/**
+ * True when the page has the deleting control `submit` in two or more forms: list rows ("Delete"
+ * beside each message), told apart by the same name or the same address once its numbers are
+ * taken out. Pure.
+ */
+export function repeatedDeletion(page: Pick<PageFormView, 'forms'>, form: PageForm): boolean {
+  const deletion = deletionOf(form);
+  if (!deletion) return false;
+  const name = words(deletion.submit.name).join(' ');
+  const action = rowAction(form.action);
+  let count = 0;
+  for (const other of page.forms) {
+    const d = deletionOf(other);
+    if (!d) continue;
+    if (words(d.submit.name).join(' ') === name || (action && rowAction(other.action) === action))
+      count++;
+  }
+  return count >= 2;
+}
+
 /**
  * The 3.3.4 question for a commitment or a deletion on `page` whose next step is `next`, or
  * undefined when either page offers a safeguard (see the module comment). A form is read as a
  * deletion first (`deletionOf`), else as a financial or legal commitment (`commitOf`). `only`,
  * when given, is the one form of the page that leads to `next` (in a scan); otherwise every form
- * of the page is a candidate (in a flow). Pure.
+ * of the page is a candidate (in a flow). A deletion is judged in a scan only when its control
+ * isn't repeated in other forms of the page (list rows), and in a flow only when the recording
+ * pressed it between the two steps (`pressed`): otherwise the next step isn't its result. Pure.
  */
 export function errorPreventionFinding(
   page: PageFormView,
   next: PageFormView,
   only?: PageForm,
+  pressed?: readonly FlowPress[],
 ): Finding | undefined {
   const pageReview = reviewOf(page);
   for (const form of only ? [only] : page.forms) {
     const deletion = deletionOf(form);
     if (deletion) {
+      if (
+        only ? repeatedDeletion(page, form) : !pressed || !pressedControl(pressed, deletion.submit)
+      )
+        continue;
       if (deletionConfirmOf(page, form, deletion.submit)) continue;
       if (deletionSafeguardAfter(next)) return undefined;
       return deletionFinding(page, next, form, deletion);
@@ -1077,7 +1174,8 @@ export function formJourneyFindings(views: readonly PageFormView[]): Finding[] {
   }
   for (const page of pages) {
     for (const form of page.forms) {
-      if (!deletionOf(form) && !commitOf(form)) continue;
+      // List rows (a "Delete" beside each message) are never the deletion a page leads with.
+      if (deletionOf(form) ? repeatedDeletion(page, form) : !commitOf(form)) continue;
       const next = pages.find(
         (p) => p !== page && pageKey(p.url) !== pageKey(page.url) && formLeadsTo(form, p.url),
       );
@@ -1094,9 +1192,13 @@ export function formJourneyFindings(views: readonly PageFormView[]): Finding[] {
  * The journey findings for the `scan` steps of one recorded flow run, in the flow's order: the
  * flow gives the journey, so no form has to lead from one step to the next. 3.3.7 compares each
  * step with every earlier step; 3.3.4 takes the next `scan` step as the step after the commitment.
- * Pure.
+ * `pressed[i]`, when given, lists the controls the recording pressed between step `i` and the
+ * next (`flowPressesBetween`): a deletion is judged only when one of them is its control. Pure.
  */
-export function flowFormJourneyFindings(steps: readonly PageFormView[]): Finding[] {
+export function flowFormJourneyFindings(
+  steps: readonly PageFormView[],
+  pressed: readonly (readonly FlowPress[] | undefined)[] = [],
+): Finding[] {
   const list = steps.slice(0, MAX_PAGES);
   const out: Finding[] = [];
   list.forEach((later, i) => {
@@ -1114,7 +1216,7 @@ export function flowFormJourneyFindings(steps: readonly PageFormView[]): Finding
   list.forEach((page, i) => {
     const next = list[i + 1];
     if (!next) return;
-    const finding = errorPreventionFinding(page, next);
+    const finding = errorPreventionFinding(page, next, undefined, pressed[i] ?? []);
     if (finding) out.push(finding);
   });
   return out;

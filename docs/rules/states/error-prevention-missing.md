@@ -64,7 +64,7 @@ The same rule asks about a form that deletes stored data in one press. For examp
 ```
 
 1. **A deletion.** A submit control whose name, matched as whole words, deletes: "Delete", "Remove", "Erase", "Wipe", "Destroy", "Deactivate", "Close account", "Close my account", "Cancel subscription", "Cancel membership" or "Cancel account". The name must also say what data it deletes (account, profile, messages, conversations, history, saved items, cards, payment methods, addresses, files, photos, documents, contacts, posts, notes, projects, data and the like), or the form's text must, as in "Delete" in a form that says "Deleting your account removes...". Every one of these words is also on the list engine-states never presses on a flow page, so no check ever deletes anything.
-2. **The next step**, found the same way as for a payment: the page the form submits to, in a scan, or the next `scan` step, in a flow.
+2. **The next step.** In a scan of pages, it is the page the form submits to, as for a payment. In a [recorded flow](../../flows.md#checks-across-the-steps-of-a-flow), it is the next `scan` step, but only when the recording pressed that deleting control between the two steps (a `click`, or Enter or Space on its target, matched by the name the flow gives or the live run read, or by its CSS selector). Otherwise the next step isn't the deletion's result: a settings page with a "Delete account" button, followed by a step the flow reached through another link, is never asked about.
 3. **No safeguard.** It asks only when none of these is there:
    - this page is a confirmation step: a title or main heading with "Confirm", "Review" or "Are you sure" (G168);
    - the form asks people to confirm: a checkbox such as "I understand this deletes everything" (G155), a field to type a word or a password ("Type DELETE to confirm"), or a confirm prompt written in the markup (`data-confirm`, `data-turbo-confirm`, `hx-confirm`, or `confirm(` in an `onclick` or `onsubmit` attribute);
@@ -78,6 +78,7 @@ Where the line is drawn:
 - **"Clear" needs the data in its own name.** "Clear history" counts; "Clear" and "Clear all" don't, even in a form about saved items, because they so often reset a form or a filter.
 - **Only submit controls count.** A `type="button"` control runs a script, which often opens a confirmation dialog first, and doesn't submit the form to a next page.
 - **An edit link doesn't settle a deletion.** For a payment, a "Change" or "Edit" link on the page is a review step. For a deletion it isn't: an "Edit profile" link next to "Delete my account" doesn't let people take a deletion back.
+- **List rows are left out.** A deleting control repeated in two or more forms of the same page ("Delete message" beside each message, or forms whose addresses differ only by a number, such as `/messages/12/delete`) is never judged in a scan. In a flow it is judged only when the recording pressed one of them.
 - **A list page isn't a confirmation step.** A deletion often returns to a list with more delete buttons ("Saved cards"). That page counts only when it asks to confirm.
 
 ## Who it affects

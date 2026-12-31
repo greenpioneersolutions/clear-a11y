@@ -172,6 +172,12 @@ describe('safety', () => {
       'Checkout',
       'Unsubscribe',
       'Cancel my subscription',
+      'Close my account',
+      'Close account',
+      'Wipe my data',
+      'Clear history',
+      'Clear all messages',
+      'Clear my data',
     ]) {
       expect(isDestructiveName(name), name).toBe(true);
     }
@@ -181,9 +187,19 @@ describe('safety', () => {
       'Show plan details',
       'Save preferences',
       'Payment options help',
+      'Wiped towels',
+      'Clear filters',
+      'Close',
     ]) {
       expect(isDestructiveName(name), name).toBe(false);
     }
+  });
+
+  it('reads a long adversarial name quickly', () => {
+    expect(isDestructiveName(`close${' my'.repeat(50_000)} accoun`)).toBe(false);
+    expect(isDestructiveName(`clear${' all'.repeat(50_000)} histor`)).toBe(false);
+    expect(isDestructiveName(`${'w'.repeat(100_000)}ipe`)).toBe(false);
+    expect(isDestructiveName(`${'x '.repeat(50_000)}close my account`)).toBe(true);
   });
 
   const page = 'http://127.0.0.1:4173/states/ok.html';
