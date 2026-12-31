@@ -247,10 +247,13 @@ const SECURITY_LABEL = [
 /**
  * The autocomplete field a field asks for ("address-line1" for `billing address-line1`,
  * "email" for `section-a email`), lower case, or "" when the attribute names none (`on`, `off`,
- * empty). Pure.
+ * empty). A value longer than 200 characters is read up to the cap, without the token the cap
+ * cuts. Pure.
  */
 export function autocompleteField(autocomplete: string): string {
   const tokens = autocomplete.slice(0, TEXT_CHARS).toLowerCase().trim().split(/\s+/);
+  // Past the length cap the last token may be cut short ("se" of "section-"): it never counts.
+  if (autocomplete.length > TEXT_CHARS) tokens.pop();
   const kept = tokens.filter(
     (t) => t && !t.startsWith('section-') && !AUTOCOMPLETE_QUALIFIERS.has(t),
   );

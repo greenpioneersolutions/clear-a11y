@@ -188,6 +188,9 @@ describe('autocompleteField and fieldAsk', () => {
     expect(autocompleteField('on')).toBe('');
     expect(autocompleteField('off')).toBe('');
     expect(autocompleteField('')).toBe('');
+    // A token cut by the 200-character cap never counts.
+    expect(autocompleteField(`${'section-a '.repeat(19)}shipping postal-code`)).toBe('');
+    expect(autocompleteField(`${'section-a '.repeat(18)}email ${'y'.repeat(50)}`)).toBe('email');
   });
 
   it('leaves out security fields, choices, hidden and search fields', () => {
