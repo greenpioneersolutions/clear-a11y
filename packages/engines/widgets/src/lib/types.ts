@@ -20,6 +20,7 @@ export const WIDGET_KINDS = [
   'unmarked-menu',
   'drag',
   'nav-menu',
+  'lightbox',
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
@@ -36,7 +37,7 @@ export interface Widget {
    * trigger, submenu of a navigation menu.
    */
   related?: string;
-  /** For dialogs: the control that opens it. */
+  /** For dialogs and lightboxes: the control that opens it. */
   trigger?: string;
   /** For custom controls: the explicit role (absent when the element has none). */
   role?: string;
