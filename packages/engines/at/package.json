@@ -75,6 +75,7 @@
     "@clear-a11y/core": "workspace:*",
     "@guidepup/virtual-screen-reader": "catalog:",
     "eld": "catalog:",
+    "franc-min": "catalog:",
     "tslib": "catalog:",
     "zod": "catalog:"
   },

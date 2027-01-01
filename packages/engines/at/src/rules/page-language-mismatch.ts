@@ -5,6 +5,7 @@ import {
   countLetters,
   judgeLanguage,
   MIN_LETTERS_DECLARED,
+  type LanguageAssessment,
   primaryLanguage,
   type LanguageVerdict,
 } from '../lib/content-language.js';
@@ -14,6 +15,8 @@ import {
   type ClaimsVerdict,
   type LanguageClaim,
 } from '../lib/language-claims.js';
+import type { FallbackDetector } from '../lib/fallback-detector.js';
+import { assessFallback, type FallbackVerdict } from '../lib/fallback-language.js';
 import type { LanguageDetector } from '../lib/language-detector.js';
 import { judgeScript, writtenIn, type ScriptVerdict } from '../lib/language-script.js';
 
@@ -62,20 +65,36 @@ export type PageLanguageResult =
    * detector's reading when it reliably names a language written in that script.
    */
   | { basis: 'script'; verdict: ScriptVerdict; detected?: string; agreeing: LanguageClaim[] }
+  /**
+   * eld couldn't judge the text (`primary` says why), and the fallback detector confidently reads
+   * it as another language. Always `needs-review`.
+   */
+  | {
+      basis: 'fallback';
+      verdict: FallbackVerdict;
+      primary: FallbackTrigger;
+      agreeing: LanguageClaim[];
+    }
   /** The text couldn't settle it, and the page's other language claims disagree with `lang`. */
   | { basis: 'claims'; verdict: ClaimsVerdict };
+
+/** Why eld couldn't judge the text, in the cases the fallback detector is asked about. */
+export type FallbackTrigger = 'unsupported-language' | 'unsure';
 
 /**
  * Pure analysis for at/page-language-mismatch with every signal (#209), in order of certainty:
  * 1. the script check: the text's letters are mostly in a script `lang`'s language isn't written
  *    in (`likely` from 10 letters, `needs-review` from 5);
  * 2. the detector, as in `detectPageLanguageMismatch`;
- * 3. the page's other language claims, when the text didn't settle it (`needs-review`).
+ * 3. the fallback detector, when given and eld couldn't judge the text because it doesn't know
+ *    `lang`'s language or isn't sure (`assessFallback`, always `needs-review`);
+ * 4. the page's other language claims, when the text didn't settle it (`needs-review`).
  * `agreeing` lists the claims that name the language found, for evidence.
  */
 export function detectPageLanguage(
   input: PageLanguageInput,
   detector: LanguageDetector,
+  fallback?: FallbackDetector,
 ): PageLanguageResult | null {
   const text = input.texts.join(' ');
   const claims = input.claims ?? [];
@@ -105,14 +124,34 @@ export function detectPageLanguage(
       verdict: assessment.verdict,
       agreeing: claimsFor(claims, assessment.verdict.detected),
     };
+  const trigger = fallbackTrigger(assessment);
+  if (fallback && trigger) {
+    const second = assessFallback(text, input.lang, fallback);
+    if (second.kind === 'mismatch')
+      return {
+        basis: 'fallback',
+        verdict: second.verdict,
+        primary: trigger,
+        agreeing: claimsFor(claims, second.verdict.detected),
+      };
+  }
   const fromClaims = combineClaims(input.lang, claims, assessment);
   return fromClaims ? { basis: 'claims', verdict: fromClaims } : null;
 }
 
+/** Pure: the reason eld gave for not judging the text, when the fallback detector may be asked. */
+function fallbackTrigger(assessment: LanguageAssessment): FallbackTrigger | null {
+  if (assessment.kind !== 'unchecked') return null;
+  return assessment.reason === 'unsupported-language' || assessment.reason === 'unsure'
+    ? assessment.reason
+    : null;
+}
+
 /**
  * Why at/page-language-mismatch couldn't check the page's language against its text (#209):
- * - `unsupported-language`: `lang` names a language the detector doesn't know (Welsh, Irish,
- *   Swahili and others). The script check may have passed, but the language itself is unconfirmed.
+ * - `unsupported-language`: `lang` names a language eld doesn't know (Welsh, Irish, Swahili and
+ *   others), and the fallback detector, when given, didn't read the text either way. The script
+ *   check may have passed, but the language itself is unconfirmed.
  * - `too-little-text`: the text that takes the page's language has fewer letters than the
  *   detector needs.
  */
@@ -123,11 +162,13 @@ export type PageLanguageGap = 'unsupported-language' | 'too-little-text';
  * could (a finding, or text the detector read). Only when no signal found a problem: a script,
  * detector or claims finding settles the page. A page with no usable `lang` isn't a gap here
  * (engine-static reports a missing or invalid `lang`), and neither is text the detector read
- * without a clear answer (a name, an unsure or borderline result): it was checked.
+ * without a clear answer (a name, an unsure or borderline result): it was checked. A page in a
+ * language eld doesn't know is checked when the fallback detector reads it as that language.
  */
 export function pageLanguageGap(
   input: PageLanguageInput,
   detector: LanguageDetector,
+  fallback?: FallbackDetector,
 ): PageLanguageGap | null {
   const declared = primaryLanguage(input.lang);
   if (!declared) return null;
@@ -138,5 +179,12 @@ export function pageLanguageGap(
       ? 'too-little-text'
       : null;
   if (!gap) return null;
-  return detectPageLanguage(input, detector) ? null : gap;
+  if (detectPageLanguage(input, detector, fallback)) return null;
+  if (
+    gap === 'unsupported-language' &&
+    fallback &&
+    assessFallback(input.texts.join(' '), input.lang, fallback).kind === 'match'
+  )
+    return null;
+  return gap;
 }
