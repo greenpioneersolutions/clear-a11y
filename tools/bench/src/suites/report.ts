@@ -67,8 +67,15 @@ export function suiteSummary(
 const ratio = (matched: number, total: number) => `${matched}/${total}`;
 const tierCell = (t: TierPrecision | undefined) =>
   t ? `${pct(t.precision)} (${ratio(t.matched, t.total)})` : 'n/a';
-/** Table cells can't hold a pipe or a line break. */
-const cell = (text: string) => text.replace(/\|/g, '\\|').replace(/[\r\n]+/g, ' ');
+/**
+ * Text for a markdown table cell: backslashes escaped first, then pipes, and line breaks turned
+ * into spaces (cells can't hold a pipe or a line break).
+ */
+export const cell = (text: string) =>
+  text
+    .replace(/\\/g, '\\\\')
+    .replace(/\|/g, '\\|')
+    .replace(/[\r\n]+/g, ' ');
 
 /** One console line per tool. */
 export function suiteConsoleLines(run: SuiteRunResult): string[] {

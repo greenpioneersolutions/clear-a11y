@@ -1,6 +1,12 @@
 import { createFinding, type ExpectedPage, type Finding } from '@clear-a11y/core';
 import { scoreBenchmark } from '@clear-a11y/runner';
-import { suiteConsoleLines, suiteSummary, suiteToMarkdown, type SuiteRunResult } from './report.js';
+import {
+  cell,
+  suiteConsoleLines,
+  suiteSummary,
+  suiteToMarkdown,
+  type SuiteRunResult,
+} from './report.js';
 import { parseSuiteManifest } from './suite.js';
 
 const manifest = parseSuiteManifest({
@@ -153,6 +159,14 @@ describe('suiteToMarkdown', () => {
 
   it('names seeded pages the suite does not list yet', () => {
     expect(md).toContain('- `visual/other-faint.html`');
+  });
+});
+
+describe('cell', () => {
+  it('escapes backslashes before pipes, and turns line breaks into spaces', () => {
+    expect(cell('a\\|b')).toBe('a\\\\\\|b');
+    expect(cell('C:\\dir')).toBe('C:\\\\dir');
+    expect(cell('one\r\ntwo | three')).toBe('one two \\| three');
   });
 });
 
