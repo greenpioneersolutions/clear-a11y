@@ -1,4 +1,5 @@
 import { groupByInstance, type Finding, type InstanceGroup, type Tier } from '@clear-a11y/core';
+import { galleryPending, isGalleryFinding, pageGalleries, type PageGallery } from './gallery.js';
 import type { QueueGroup, QueueItem, ReviewSession } from './schema.js';
 import { samplePageOrder } from './sample.js';
 import { inScope } from './session.js';
@@ -76,15 +77,32 @@ export function orderFindings(
     .map(({ f }) => f);
 }
 
+/** Whether galleries are on: `galleries` when given, else `groups` (default true). */
+export function galleriesOn(options: { groups?: boolean; galleries?: boolean } = {}): boolean {
+  return options.galleries ?? options.groups !== false;
+}
+
 /**
  * In-scope findings that share an instance key with at least one other (the same problem repeated
  * across pages, states or component instances), in review order. Each group's findings are in
- * review order too, so the first one is on the page the tester reaches first.
+ * review order too, so the first one is on the page the tester reaches first. With galleries on
+ * (the default), findings asked in a page's gallery (#210) are left out: the gallery answers them,
+ * and copies its answer to the same image on other pages.
  */
-export function reviewGroups(session: ReviewSession): InstanceGroup[] {
-  return groupByInstance(orderFindings(inScope(session), samplePageOrder(session))).filter(
-    (g) => g.findings.length > 1,
+export function reviewGroups(
+  session: ReviewSession,
+  options: { galleries?: boolean } = {},
+): InstanceGroup[] {
+  const galleries = options.galleries !== false;
+  const findings = orderFindings(inScope(session), samplePageOrder(session)).filter(
+    (f) => !galleries || !isGalleryFinding(f),
   );
+  return groupByInstance(findings).filter((g) => g.findings.length > 1);
+}
+
+/** The in-scope page galleries (#210 item 5), in review order. */
+export function reviewGalleries(session: ReviewSession): PageGallery[] {
+  return pageGalleries(orderFindings(inScope(session), samplePageOrder(session)));
 }
 
 /** The finding judged for a group: the one recorded in its decision, else the first in order. */
@@ -101,6 +119,11 @@ export interface QueueOptions {
    * `false` queues every finding on its own, as before #177.
    */
   groups?: boolean;
+  /**
+   * Ask images that may show text as one gallery per page view (#210 item 5): the queue holds the
+   * gallery's first image, with the gallery, and hides the others. Default: as `groups`.
+   */
+  galleries?: boolean;
 }
 
 /** In-scope findings in review order, with their verdicts so far and their group, if any. */
@@ -109,8 +132,19 @@ export function buildQueue(session: ReviewSession, options: QueueOptions = {}): 
   const groupOfFinding = new Map<string, QueueGroup>();
   /** Instances covered by their group's representative: not queued. */
   const hidden = new Set<string>();
+  const galleries = galleriesOn(options);
+  const galleryOf = new Map<string, PageGallery>();
+  if (galleries) {
+    for (const g of pageGalleries(ordered)) {
+      const [first, ...rest] = g.findings;
+      if (!first) continue;
+      galleryOf.set(first.id, g);
+      for (const f of rest) hidden.add(f.id);
+    }
+  }
   if (options.groups !== false) {
-    for (const g of groupByInstance(ordered)) {
+    const grouped = galleries ? ordered.filter((f) => !isGalleryFinding(f)) : ordered;
+    for (const g of groupByInstance(grouped)) {
       if (g.findings.length < 2) continue;
       const decision = session.groups?.[g.key];
       const representative = representativeOf(g, session);
@@ -143,7 +177,10 @@ export function buildQueue(session: ReviewSession, options: QueueOptions = {}): 
   return ordered
     .filter((f) => !hidden.has(f.id))
     .map((finding) => {
-      const verdict = session.verdicts[finding.id];
+      const gallery = galleryOf.get(finding.id);
+      // A gallery is decided when every image in it has a verdict.
+      const verdict =
+        gallery && galleryPending(gallery, session) ? undefined : session.verdicts[finding.id];
       const group = groupOfFinding.get(finding.id);
       const earlier = session.carry?.earlier[finding.id];
       return {
@@ -151,6 +188,7 @@ export function buildQueue(session: ReviewSession, options: QueueOptions = {}): 
         ...(verdict ? { verdict } : {}),
         ...(group ? { group } : {}),
         ...(earlier ? { earlier } : {}),
+        ...(gallery ? { gallery } : {}),
       };
     });
 }

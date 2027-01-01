@@ -16,10 +16,17 @@ import {
   type Finding,
 } from '@clear-a11y/core';
 import { readTitleSnapshot } from '@clear-a11y/crawler';
+import { shortPath } from '@clear-a11y/runner';
 import { installRouteGuard, sameDocument } from '@clear-a11y/engine-states';
 import { z } from 'zod';
 import { ANNOUNCEMENT_TIMEOUT_MS } from './evidence.js';
-import { captureLoggedEvidence, readAroundElement, within } from './evidence-capture.js';
+import {
+  captureGalleryCrops,
+  captureLoggedEvidence,
+  readAroundElement,
+  within,
+} from './evidence-capture.js';
+import { applyGalleryAnswer, GALLERY_QUESTION, galleryImages } from './gallery.js';
 import { createManualFinding } from './manual.js';
 import {
   headingOutline,
@@ -36,6 +43,7 @@ import {
   OVERLAY_GLOBAL,
   OVERLAY_TAG,
   type OverlayConfig,
+  type OverlayGallery,
   type OverlayItem,
   type OverlayMessage,
   type OverlayPageStop,
@@ -49,7 +57,7 @@ import {
   reopenCarriedGroup,
 } from './carry.js';
 import { decideItem, groupModesFor } from './groups.js';
-import { buildQueue, groupOf, type PageGroup } from './queue.js';
+import { buildQueue, galleriesOn, groupOf, type PageGroup } from './queue.js';
 import {
   GroupModeSchema,
   VerdictValueSchema,
@@ -84,6 +92,12 @@ const MessageSchema = z.discriminatedUnion('type', [
     verdict: VerdictValueSchema,
     note: z.string().max(4000).optional(),
     mode: GroupModeSchema.optional(),
+  }),
+  z.object({
+    type: z.literal('gallery'),
+    findingId: z.string().min(1).max(200),
+    marked: z.array(z.string().min(1).max(200)).max(100),
+    note: z.string().max(4000).optional(),
   }),
   z.object({
     type: z.literal('page'),
@@ -153,6 +167,8 @@ export interface OverlayItemExtras {
   titles?: TitleTable;
   /** Label questions: the form's labels, read on the live page (`readFormLabels`). */
   labels?: LabelList;
+  /** Images-of-text galleries (#210): the page's candidates with their crops (`overlayGallery`). */
+  gallery?: OverlayGallery;
 }
 
 /** What the overlay shows for a queued finding. Pure. */
@@ -171,6 +187,7 @@ export function toOverlayItem(
   const order = readingOrderView(f);
   const carried = item.verdict ? describeCarried(item.verdict) : undefined;
   const reopen = reopenKind(item);
+  const gallery = item.gallery && extras.gallery?.images.length ? extras.gallery : undefined;
   const criteria = f.wcag.length
     ? f.wcag
         .map((sc) => {
@@ -188,8 +205,8 @@ export function toOverlayItem(
     tierLabel: TIER_LABEL[f.tier],
     criteria,
     rule: f.ruleId,
-    message: f.message,
-    ...(f.question ? { question: f.question } : {}),
+    message: gallery ? galleryMessage(gallery.images.length) : f.message,
+    ...(gallery ? { question: gallery.question } : f.question ? { question: f.question } : {}),
     ...(f.fix ? { fix: f.fix } : {}),
     selector: f.target.selector,
     state: f.page.state,
@@ -223,7 +240,35 @@ export function toOverlayItem(
     ...(extras.labels?.fields.length && isLabelQuestion(f) ? { labels: extras.labels } : {}),
     ...(screenReader ? { screenReader } : {}),
     ...(order ? { readingOrder: { boxes: order.boxes, text: order.text } } : {}),
+    ...(gallery ? { gallery } : {}),
   };
+}
+
+/** What a gallery item says instead of one finding's message (#210 item 5). */
+function galleryMessage(n: number): string {
+  const who =
+    'People who enlarge text, change its colours, fonts or spacing, or use a reader mode can do none of that to a picture.';
+  return n === 1
+    ? `The scan found an image on this page that may show words as a picture instead of real text. ${who}`
+    : `The scan found ${n} images on this page that may show words as pictures instead of real text. ${who}`;
+}
+
+/**
+ * The gallery of a queued item (#210 item 5): every image on the page view with what the engine
+ * read, its answer so far, and its crop from the live page when there is one. Undefined for items
+ * without a gallery. Pure.
+ */
+export function overlayGallery(
+  session: ReviewSession,
+  item: QueueItem,
+  crops: ReadonlyMap<string, string> = new Map(),
+): OverlayGallery | undefined {
+  if (!item.gallery) return undefined;
+  const images = galleryImages(item.gallery, session, shortPath).map((img) => {
+    const crop = crops.get(img.selector);
+    return { ...img, ...(crop ? { crop } : {}) };
+  });
+  return { question: GALLERY_QUESTION, images };
 }
 
 /**
@@ -474,6 +519,10 @@ export interface LiveReviewOptions {
   groups?: boolean;
   /** Random numbers in [0, 1) for choosing spot-checks (tests). */
   random?: () => number;
+  /**
+   * Ask images that may show text as one gallery per page (#210 item 5). Default: as `groups`.
+   */
+  galleries?: boolean;
 }
 
 export interface LiveReviewResult {
@@ -494,7 +543,9 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
   const config = resolveConfig(options.config);
   let session = options.session;
   const groups = options.groups !== false;
-  let queue = buildQueue(session, { groups });
+  const galleries = galleriesOn(options);
+  const queueOptions = { groups, galleries };
+  let queue = buildQueue(session, queueOptions);
   let steps = buildSteps(session, queue);
   let index = startStep(session, steps);
   if (index === -1) return { session, reason: 'empty' };
@@ -552,6 +603,8 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
   let notice: string | undefined = carriedNotice(session);
   /** The virtual screen reader's walk for a reading the tester asked for (#398). */
   const reader: LiveReader = {};
+  /** Gallery crops taken on the live page, by gallery key, for the page view loaded now. */
+  let crops = new Map<string, Map<string, string>>();
   const loop = async (): Promise<LiveReviewResult['reason']> => {
     for (;;) {
       const step = steps[index] as ReviewStep;
@@ -584,12 +637,27 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
           stateNote = `The page did not load (${(err as Error).message}).`;
         }
         loaded = group.key;
+        crops = new Map();
       }
       const pending = steps.filter(isPendingStep).length;
       if (step.kind === 'finding') {
         const f = step.item.finding;
         const titles = overlayTitles(session, f);
         const labels = await overlayLabels(page, f);
+        const g = step.item.gallery;
+        if (g && !crops.has(g.key)) {
+          crops.set(
+            g.key,
+            config.output.screenshots
+              ? await captureGalleryCrops(
+                  page,
+                  g.findings.map((x) => x.target.selector),
+                  Math.min(config.timeoutMs, 10_000),
+                ).catch(() => new Map<string, string>())
+              : new Map<string, string>(),
+          );
+        }
+        const gallery = g ? overlayGallery(session, step.item, crops.get(g.key)) : undefined;
         await showInOverlay(
           page,
           toOverlayItem(step.item, index + 1, steps.length, pending, stateNote, {
@@ -597,6 +665,7 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
             ...(notice ? { notice } : {}),
             ...(titles ? { titles } : {}),
             ...(labels ? { labels } : {}),
+            ...(gallery ? { gallery } : {}),
           }),
           token,
         );
@@ -643,7 +712,7 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
           session = undone.session;
           notice = undone.notice;
           await persist();
-          queue = buildQueue(session, { groups });
+          queue = buildQueue(session, queueOptions);
           steps = buildSteps(session, queue);
           // Stay on the item, or on its group's representative when the group is asked again.
           const key = item.group?.key;
@@ -701,16 +770,39 @@ export async function runLiveReview(options: LiveReviewOptions): Promise<LiveRev
               now: new Date(clock()),
               ...(options.random ? { random: options.random } : {}),
             },
-            { groups },
+            queueOptions,
           );
           session = decided.session;
           notice = decided.notice;
           if (mode) lastMode = mode;
           carried.delete(f.id);
           await persist();
-          queue = buildQueue(session, { groups });
+          queue = buildQueue(session, queueOptions);
           steps = buildSteps(session, queue);
           const after = nextStep(steps, f.id);
+          if (after === -1) {
+            session = setCursor(session, undefined);
+            return 'complete';
+          }
+          index = after;
+          moved = true;
+        } else if (e.type === 'gallery') {
+          // Stale or forged: not the gallery on screen.
+          const g = step.kind === 'finding' ? step.item.gallery : undefined;
+          if (!g || e.findingId !== step.id) continue;
+          const answered = applyGalleryAnswer(session, g, {
+            marked: e.marked,
+            ...(e.note ? { note: e.note } : {}),
+            timeSpentMs: clock() - shownAt + (carried.get(step.id) ?? 0),
+            now: new Date(clock()),
+          });
+          session = answered.session;
+          notice = answered.notice;
+          carried.delete(step.id);
+          await persist();
+          queue = buildQueue(session, queueOptions);
+          steps = buildSteps(session, queue);
+          const after = nextStep(steps, step.id);
           if (after === -1) {
             session = setCursor(session, undefined);
             return 'complete';

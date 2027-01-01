@@ -251,6 +251,56 @@ const ORDER_ITEM: OverlayItem = {
   },
 };
 
+/** A 1 × 1 PNG: the crop of a gallery image, as the review takes it on the live page. */
+const CROP =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==';
+
+/**
+ * An images-of-text gallery (#210 item 5): three images of the page, one with a crop, one answered
+ * on another page, one with a caption long enough to wrap, and a gallery answered before.
+ */
+const GALLERY_ITEM: OverlayItem = {
+  ...NO_PATH,
+  criteria: '1.4.5 Images of Text (AA)',
+  rule: 'at/image-of-text',
+  message:
+    'The scan found 3 images on this page that may show words as pictures instead of real text. People who enlarge text, change its colours, fonts or spacing, or use a reader mode can do none of that to a picture.',
+  question:
+    'Logos, brand names and text whose particular look is essential are allowed. Which of these images show words that could be real text styled with CSS?',
+  verdict: { verdict: 'rejected' },
+  gallery: {
+    question:
+      'Logos, brand names and text whose particular look is essential are allowed. Which of these images show words that could be real text styled with CSS?',
+    images: [
+      {
+        findingId: 'g1',
+        n: 1,
+        selector: 'h1',
+        caption: 'This image draws the words "Summer sale".',
+        crop: CROP,
+        marked: true,
+      },
+      {
+        findingId: 'g2',
+        n: 2,
+        selector: 'p',
+        caption:
+          'This 120 × 32 px image is all there is of a link (alt text "Jackets-and-coats-for-every-season"), so it probably shows the link\'s words.',
+        marked: false,
+        answered:
+          'Answered for the same image on /products/garden-fork. Change it here if it differs.',
+      },
+      {
+        findingId: 'g3',
+        n: 3,
+        selector: '#not-on-this-page',
+        caption: "This image's pixels look like a line of printed words.",
+        marked: false,
+      },
+    ],
+  },
+};
+
 /**
  * A page stop of a WCAG-EM sample walk (#183 item 4), with an earlier mark, a page that did not
  * load, and the sample list open, with more pages than shown.
@@ -296,6 +346,7 @@ type View =
   | 'speech'
   | 'order'
   | 'read'
+  | 'gallery'
   | 'page';
 
 const ITEMS: Record<Exclude<View, 'page'>, OverlayItem> = {
@@ -310,6 +361,7 @@ const ITEMS: Record<Exclude<View, 'page'>, OverlayItem> = {
   speech: SPEECH_ITEM,
   order: ORDER_ITEM,
   read: NO_PATH,
+  gallery: GALLERY_ITEM,
 };
 
 async function showOverlay(page: Page, view: View) {
@@ -431,6 +483,7 @@ describe('review overlay dogfood (integration)', () => {
     'speech',
     'order',
     'read',
+    'gallery',
     'page',
   ] as const) {
     it(`the overlay passes every engine with zero findings (${view} view)`, async () => {
