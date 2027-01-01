@@ -1,10 +1,15 @@
 ---
 /**
  * The website's home page, at the site root (#216). The docs home moved to /docs/; every other
- * docs address is unchanged. The full home page is #219: this shell has the hero, an honest status
- * line and a way into each section.
+ * docs address is unchanged. The full home page is #219: this shell has the hero, the latest
+ * benchmark numbers, an honest status line and a way into each section.
+ *
+ * Benchmark numbers come only from <BenchNumber> (#218), which reads the committed bench-results at
+ * build time and shows each number's run date and a link to "How coverage is measured". Don't type
+ * one in: docs:generate fails the build (scripts/lib/bench-guard.ts).
  */
 import Band from '../components/brand/Band.astro';
+import BenchNumber from '../components/brand/BenchNumber.astro';
 import ButtonLink from '../components/brand/ButtonLink.astro';
 import Card from '../components/brand/Card.astro';
 import Hero from '../components/brand/Hero.astro';
@@ -25,6 +30,29 @@ const to = (path: string) => `${base}${path}`;
       <ButtonLink href={to(DOCS_LINKS.coverage.path)}>See how we measure</ButtonLink>
     </Fragment>
   </Hero>
+
+  <Band
+    title="Measured, not claimed."
+    lead="We score Clear A11Y against pages with known barriers and publish the result of every run. Our own test pages show what each engine can catch; pages written by others are the harder test. Both are scanned offline, with no AI."
+  >
+    <div class="stats">
+      <BenchNumber
+        metric="seeded.recall"
+        variant="stat"
+        label="of the barriers on our own test pages found."
+      />
+      <BenchNumber
+        metric="external.recall"
+        variant="stat"
+        label="of the barriers on outside test pages found, scored against each source's own list."
+      />
+      <BenchNumber
+        metric="seeded.precision"
+        variant="stat"
+        label="of violation findings on our own test pages were real barriers. Violation is the only tier allowed to fail a build."
+      />
+    </div>
+  </Band>
 
   <Band
     tone="surface"
@@ -53,6 +81,11 @@ const to = (path: string) => `${base}${path}`;
 </MarketingLayout>
 
 <style>
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    gap: var(--ca-space-6);
+  }
   .sections {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));

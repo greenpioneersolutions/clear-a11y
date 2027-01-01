@@ -1,8 +1,10 @@
 ---
 /**
  * One number and what it counts, read as one sentence ("55 WCAG 2.2 success criteria…"). Every
- * number on the site is sourced and dated: pass `source`. Numbers from the benchmark come from
- * bench-results at build time, never typed in.
+ * number on the site is sourced and dated: pass `source`, or a `source` slot when the source line
+ * needs a link. Numbers from the benchmark come from bench-results at build time, never typed in:
+ * use `<BenchNumber variant="stat">`, which renders this component with the run's date and a link
+ * to "How coverage is measured".
  */
 import '../../styles/brand/index.css';
 
@@ -18,7 +20,15 @@ const { value, label, source } = Astro.props;
 <p class="ca-stat">
   <span class="ca-stat__value">{value}</span>
   <span class="ca-stat__label">{label}</span>
-  {source && <span class="ca-stat__source">{source}</span>}
+  {
+    Astro.slots.has('source') ? (
+      <span class="ca-stat__source">
+        <slot name="source" />
+      </span>
+    ) : (
+      source && <span class="ca-stat__source">{source}</span>
+    )
+  }
 </p>
 
 <style>

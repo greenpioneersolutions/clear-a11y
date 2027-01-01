@@ -54,6 +54,11 @@
           "{workspaceRoot}/packages/mcp-tools/SKILL.md",
           "{workspaceRoot}/CONTRIBUTING.md",
           "{workspaceRoot}/bench-results/**/*.json",
+          "{projectRoot}/src/pages/**/*",
+          "{projectRoot}/src/components/**/*",
+          "{projectRoot}/src/layouts/**/*",
+          "{projectRoot}/src/site/**/*",
+          "!{projectRoot}/src/**/*.test.ts",
           "^production",
           {
             "dependentTasksOutputFiles": "**/cli-reference.json"
