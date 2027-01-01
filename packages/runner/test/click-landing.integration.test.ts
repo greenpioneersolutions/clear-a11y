@@ -289,11 +289,16 @@ describe('replay clicks never press something nested in the target (security rev
       expect(base.result).toEqual({ ok: true });
       expect(base.log).toEqual(['open']);
     }
-    const spaced = await replay(html, true, cardFlow);
-    // With the spacing: the step fails, or it opens the card. Never anything else.
+    // With the spacing, the replay gets the live run's elements, as the text spacing check always
+    // passes them (round 9: without them a replay clicks as a live one does, and a live click
+    // presses a nested `<div onclick>` at its point, as a plain click did). The step fails, or it
+    // opens the card. Never anything else; the control replay does what the live run did.
+    const spaced = await replay(html, true, cardFlow, base.leaves);
     expect(spaced.log.filter((l) => l !== 'open')).toEqual([]);
     if (spaced.result.ok) expect(spaced.log).toEqual(['open']);
     else expect(spaced.log).toEqual([]);
+    const control = await replay(html, false, cardFlow, base.leaves);
+    expect(control.log.filter((l) => !base.log.includes(l))).toEqual([]);
   });
 
   it('sends one click, and nothing before the check: a window capture listener counts exactly 1', async () => {
@@ -589,7 +594,7 @@ describe('the listener check, element fingerprints and pseudo-elements (round 7)
     expect(live.log).toEqual(['ACT:remove']);
     expect(live.leaves.get(0)).toMatchObject({
       path: [{ tag: 'div' }],
-      heard: [{ at: 0, types: ['click'] }],
+      heard: [{ at: 0, sigs: [expect.stringMatching(/^[0-9a-f]{16}$/)] }],
     });
     for (const spaced of [true, false]) {
       const again = await replay(own.html, spaced, own.flow, live.leaves);
@@ -870,7 +875,7 @@ describe('closed slots, and listeners the live run heard (round 9)', () => {
       expect(live.log).toHaveLength(1);
       expect(live.leaves.get(0)).toMatchObject({
         path: [{ tag: 'span' }],
-        heard: [{ at: 0, types: ['click'] }],
+        heard: [{ at: 0, sigs: [expect.stringMatching(/^[0-9a-f]{16}$/)] }],
       });
       for (const spaced of [true, false]) {
         const again = await replay(html, spaced, flow, live.leaves);
