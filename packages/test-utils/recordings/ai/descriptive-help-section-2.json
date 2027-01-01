@@ -1,0 +1,25 @@
+{
+  "name": "ai/descriptive-help-section-2",
+  "source": "synthetic",
+  "request": {
+    "judge": "descriptive-headings-labels",
+    "promptVersion": 2,
+    "match": {
+      "kind": "heading",
+      "text": "Section 2",
+      "sectionFirstSentence": "You can return unused items within 30 days for a full refund.",
+      "sectionOverlap": {
+        "score": 0,
+        "sharedWords": [],
+        "headingContentWords": 0,
+        "sectionSentences": 1
+      }
+    }
+  },
+  "response": {
+    "verdict": "fail",
+    "confidence": 0.85,
+    "reason": "\"Section 2\" is a number, not a topic: the heading has no topic words, and the section is about returns and refunds.",
+    "suggestion": "Returns and refunds"
+  }
+}

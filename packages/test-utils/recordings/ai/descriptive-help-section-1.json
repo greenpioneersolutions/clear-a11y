@@ -1,0 +1,25 @@
+{
+  "name": "ai/descriptive-help-section-1",
+  "source": "synthetic",
+  "request": {
+    "judge": "descriptive-headings-labels",
+    "promptVersion": 2,
+    "match": {
+      "kind": "heading",
+      "text": "Section 1",
+      "sectionFirstSentence": "Orders usually arrive in 3 to 5 working days.",
+      "sectionOverlap": {
+        "score": 0,
+        "sharedWords": [],
+        "headingContentWords": 0,
+        "sectionSentences": 2
+      }
+    }
+  },
+  "response": {
+    "verdict": "fail",
+    "confidence": 0.85,
+    "reason": "\"Section 1\" is a number, not a topic: the heading has no topic words, and the section is about delivery times.",
+    "suggestion": "Delivery times"
+  }
+}
