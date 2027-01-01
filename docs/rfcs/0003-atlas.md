@@ -1,6 +1,6 @@
 # RFC 0003: Atlas, and a redesigned report
 
-- Status: Draft (narrowed on 2027-01-01 to the accessibility core, #123; waiting for maintainer acceptance)
+- Status: Accepted (2027-01-01, narrowed to the accessibility core, #123)
 - Author(s): Clear A11Y maintainers
 - Date: 2026-12-09, narrowed 2027-01-01
 - Issues: #75, #123
@@ -34,6 +34,7 @@ The first draft (2026-12-09) also gave every page technology, SEO, network and f
   - SEO facts invite SEO scoring requests.
   - The facts package is the part least tied to accessibility and the easiest to postpone without breaking anything else.
   - Nobody has asked for these facts yet. If a user does, the later RFC starts from ADR 0032.
+- **Accepted with freshness and framework detection deferred too** (2027-01-01): both wait for the facts RFC.
 - **The result:** v1 changes neither `ScanResult` nor the runner, and needs no change to `@clear-a11y/core`. It reads what scans already record.
 
 The mission statement doesn't change. Atlas v1 is a place to keep and search accessibility results.
