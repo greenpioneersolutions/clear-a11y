@@ -1,0 +1,15 @@
+{
+  "page": "wcag/3-2-6-consistent-help-de/produkte.html",
+  "title": "German shop products page that moves the Kontakt link",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "wcag/3-2-6-consistent-help-de/produkte#1",
+      "wcag": ["3.2.6"],
+      "selector": "#kontakt-link",
+      "layer": "at",
+      "description": "The \"Kontakt\" link is in the footer on the home page but in the header on the products page, so help is not in the same relative order across pages.",
+      "ruleId": "at/help-order-inconsistent"
+    }
+  ]
+}

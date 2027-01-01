@@ -94,11 +94,43 @@ describe('consistency across pages (integration, #119)', () => {
     expect(finding.evidence.data).toMatchObject({ difference: 'region' });
   });
 
+  it('reports German help, named only in German, that moves to the header (3.2.6, #506)', async () => {
+    const result = await scanPages(
+      ...set('wcag/3-2-6-consistent-help-de', 'index.html', 'produkte.html'),
+    );
+    const finding = expectFinding(result.findings, {
+      ruleId: 'at/help-order-inconsistent',
+      selector: '#kontakt-link',
+    });
+    expect(finding.page.url).toMatch(/produkte\.html$/);
+    expect(finding.evidence.data).toMatchObject({ help: 'Kontakt', difference: 'region' });
+    expect(consistency(result.findings)).toHaveLength(1);
+  });
+
+  it('reports a phone number shown as text that moves to the header (3.2.6, #506)', async () => {
+    const result = await scanPages(
+      ...set('wcag/3-2-6-consistent-help-fr', 'index.html', 'produits.html'),
+    );
+    const finding = expectFinding(result.findings, {
+      ruleId: 'at/help-order-inconsistent',
+      selector: '#telephone',
+    });
+    expect(finding.page.url).toMatch(/produits\.html$/);
+    expect(finding.evidence.data).toMatchObject({
+      help: '+33 1 99 00 12 34',
+      difference: 'region',
+      where: ['before-main'],
+      referenceWhere: ['after-main'],
+    });
+    expect(consistency(result.findings)).toHaveLength(1);
+  });
+
   it('finds nothing on the correct-pattern sets', async () => {
     for (const pages of [
       set('wcag/3-2-3-consistent-navigation-ok', 'index.html', 'products.html'),
       set('wcag/3-2-4-consistent-identification-ok', 'index.html', 'products.html'),
       set('wcag/3-2-6-consistent-help-ok', 'index.html', 'products.html'),
+      set('wcag/3-2-6-consistent-help-de-ok', 'index.html', 'produkte.html'),
       set('at/icon-name-inconsistent-ok', 'index.html', 'offers.html'),
       set('at/repeated-control-unnamed-ok', 'index.html', 'news.html'),
     ]) {
