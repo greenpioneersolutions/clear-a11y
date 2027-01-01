@@ -180,6 +180,9 @@ function readControl(el: Element, max: number): FlowControlSeen {
 export function playwrightFlowDriver(page: Page): FlowDriver {
   const visible = (target: FlowTarget) => targetLocator(page, target).filter({ visible: true });
   const element = (loc: Locator): FlowElement => ({
+    // Never `force`: Playwright's actionability and hit-target checks stay on, so a click whose
+    // point lands on another element (one drawn over the target) fails instead of pressing that
+    // element (ADR 0035, Amendment 6).
     click: (timeout) => loc.click({ timeout }),
     fill: (value, timeout) => loc.fill(value, { timeout }),
     selectOption: async (option, timeout) => {
@@ -264,6 +267,13 @@ export interface ReplayFlowOptions {
   onControl?: (index: number, seen: FlowControlSeen) => void;
   /** Called after each step that ran, with its number from 0. */
   onStep?: (step: FlowStep, index: number) => void;
+  /**
+   * Called right before each step runs, with its number from 0, once the checks between steps
+   * (stopped, out of time) have passed. The page is where the previous step left it. It must only
+   * read the page: the runner's text spacing check uses it to read the element a control replay's
+   * step acts on (ADR 0035, Amendment 6). Errors thrown here stop the replay like a failed step.
+   */
+  beforeStep?: (step: FlowStep, index: number) => Promise<void>;
   /** Stops the replay between steps. */
   signal?: AbortSignal;
   /**
@@ -325,6 +335,7 @@ export async function runFlowSteps(
       return { ok: false, step: i, reason: 'the flow ran out of time (timeoutMs)' };
     }
     try {
+      await options.beforeStep?.(step, i);
       await runStep(driver, flow, step, i, options);
     } catch (err) {
       return { ok: false, step: i, reason: stepFailureReason(step, err) };

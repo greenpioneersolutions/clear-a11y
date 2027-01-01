@@ -10,6 +10,7 @@ import {
   flowAllowedOrigins,
   flowPageOriginProblem,
   FlowStepError,
+  playwrightFlowDriver,
   runFlowSteps,
   stepFailureReason,
   stepTimeout,
@@ -393,5 +394,62 @@ describe('runFlowSteps', () => {
     expect(result).toEqual({ ok: true });
     expect(seen).toEqual([]);
     expect(log).toContain(`click ${go}`);
+  });
+
+  it('calls beforeStep right before each step acts, with the page where the last step left it', async () => {
+    const { driver, log } = fakeDriver({ nav: { [signIn]: 'https://shop.test/basket' } });
+    const before: string[] = [];
+    const result = await runFlowSteps(driver, flowOf(steps), {
+      values,
+      allowedOrigins: allowed,
+      onScan: async () => undefined,
+      beforeStep: async (step, i) => {
+        before.push(`${i}:${step.do}:${driver.url()}:${log.length}`);
+      },
+    });
+    expect(result).toEqual({ ok: true });
+    // Step 3 (the click) is read on the sign-in page, before the click has happened.
+    expect(before).toEqual([
+      '0:scan:https://shop.test/sign-in:1',
+      '1:type:https://shop.test/sign-in:1',
+      '2:type:https://shop.test/sign-in:2',
+      '3:click:https://shop.test/sign-in:3',
+      '4:scan:https://shop.test/basket:4',
+    ]);
+  });
+
+  it('stops like a failed step when beforeStep throws, and never runs the step', async () => {
+    const { driver, log } = fakeDriver();
+    const result = await runFlowSteps(driver, flowOf(steps), {
+      values,
+      allowedOrigins: allowed,
+      onScan: async () => undefined,
+      beforeStep: async (_step, i) => {
+        if (i === 1) throw new FlowStepError('could not read the target');
+      },
+    });
+    expect(result).toEqual({ ok: false, step: 1, reason: 'could not read the target' });
+    expect(log.some((l) => l.startsWith('fill'))).toBe(false);
+  });
+});
+
+describe('playwrightFlowDriver', () => {
+  it('clicks with Playwright’s checks on: never force, so a covered target fails instead of pressing what covers it', async () => {
+    const calls: unknown[] = [];
+    // A fake locator chain: getByRole(...).filter({ visible }).first() / .count() / .click().
+    const loc = {
+      filter: () => loc,
+      first: () => loc,
+      waitFor: async () => undefined,
+      count: async () => 1,
+      click: async (options: unknown) => {
+        calls.push(options);
+      },
+    };
+    const page = { getByRole: () => loc } as unknown as Parameters<typeof playwrightFlowDriver>[0];
+    const driver = playwrightFlowDriver(page);
+    const el = await driver.find({ role: 'link', name: 'Continue' }, 5_000);
+    await el.click(5_000);
+    expect(calls).toEqual([{ timeout: 5_000 }]);
   });
 });

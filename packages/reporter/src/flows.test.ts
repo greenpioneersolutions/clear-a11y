@@ -188,6 +188,19 @@ describe('engineNotRunReason', () => {
     expect(engineNotRunReason('tab-walk-zoom', {})).toMatch(/Tab walk at 400% zoom/);
     expect(engineNotRunReason('bypass-navigation', {})).toMatch(/skip repeated navigation/);
   });
+  it('says when the text spacing journey check runs (ADR 0035, Amendment 6)', () => {
+    const reason = engineNotRunReason('text-spacing-journey', {
+      replays: { limit: 3, used: 3, failed: 0 },
+    });
+    expect(reason).toMatch(/^it is the text spacing journey check/);
+    expect(reason).toContain('flows.maxReplaysPerScan is above 3');
+    expect(reason).not.toContain('changes the page');
+    expect(
+      engineNotRunReason('text-spacing-journey', {
+        replaysSkipped: 'the flow sets "restore": "none"',
+      }),
+    ).toMatch(/no replay of this step was made$/);
+  });
 });
 
 describe('replays of a scan step (ADR 0035, Amendment 2)', () => {

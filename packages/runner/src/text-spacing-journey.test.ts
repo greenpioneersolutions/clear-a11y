@@ -1,0 +1,385 @@
+import type { Page } from '@clear-a11y/browser';
+import { FindingSchema, parseFlow, type Flow, type FlowStep } from '@clear-a11y/core';
+import { TEXT_SPACING_CSS } from '@clear-a11y/engine-visual';
+import type { JourneyReplay, JourneyReplayInput } from './flow-restore.js';
+import { laterStepReplays } from './flow-run.js';
+import {
+  actsOnTarget,
+  blockedReason,
+  nextScanStep,
+  runTextSpacingJourney,
+  stepBlockedFinding,
+  stepBlockedState,
+  stepEvidenceText,
+  textSpacingJourneyEnabled,
+  textSpacingStepBlockedRule,
+  waitsToShow,
+  type JourneyPageReads,
+  type StepTargetState,
+  type TargetMeasure,
+} from './text-spacing-journey.js';
+
+const TYPED = 'KX19-PLATE-42';
+
+function flowOf(steps: unknown[], extra: Record<string, unknown> = {}): Flow {
+  const parsed = parseFlow({
+    format: 'clear-a11y-flow',
+    version: 1,
+    id: 'permit',
+    name: 'Renew a parking permit',
+    start: 'https://council.test/sign-in',
+    steps,
+    ...extra,
+  });
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues));
+  return parsed.flow;
+}
+
+// 0 type, 1 type literal, 2 click Sign in, 3 waitFor text, 4 click Continue, 5 waitFor url, 6 scan
+const permit = flowOf([
+  { do: 'type', target: { label: 'Email' }, value: '${env:CLEAR_A11Y_FLOW_PERMIT_USER}' },
+  { do: 'type', target: { label: 'Vehicle registration' }, value: TYPED },
+  { do: 'click', target: { role: 'button', name: 'Sign in' } },
+  { do: 'waitFor', text: 'Renew your parking permit' },
+  { do: 'click', target: { role: 'link', name: 'Continue' } },
+  { do: 'waitFor', url: 'permit-review' },
+  { do: 'scan', state: 'review' },
+]);
+const step = (i: number): FlowStep => {
+  const s = permit.steps[i];
+  if (!s) throw new Error(`no step ${i}`);
+  return s;
+};
+
+const hitTest = (over: Partial<TargetMeasure> = {}): TargetMeasure => ({
+  inView: true,
+  clipped: false,
+  scrolls: false,
+  hit: 'self',
+  ...over,
+});
+const one = (measure: TargetMeasure): StepTargetState => ({ found: 1, visible: 1, measure });
+
+describe('blockedReason', () => {
+  const click = step(4);
+  const wait = step(3);
+
+  it('names why an acting step’s one target could not be used', () => {
+    expect(blockedReason(click, one(hitTest({ hit: 'other', coveredBy: '#note' })))).toEqual({
+      reason: 'covered',
+      coveredBy: '#note',
+    });
+    expect(blockedReason(click, one(hitTest({ clipped: true, hit: 'none' })))).toEqual({
+      reason: 'clipped',
+    });
+    expect(blockedReason(click, one(hitTest({ inView: false, hit: 'none' })))).toEqual({
+      reason: 'out-of-view',
+    });
+    expect(blockedReason(click, { found: 1, visible: 0 })).toEqual({ reason: 'hidden' });
+  });
+
+  it('finds nothing blocked when the target is usable, missing, ambiguous or scrollable', () => {
+    expect(blockedReason(click, one(hitTest()))).toBeUndefined();
+    expect(blockedReason(click, one(hitTest({ hit: 'through' })))).toBeUndefined();
+    expect(blockedReason(click, one(hitTest({ hit: 'none' })))).toBeUndefined();
+    expect(blockedReason(click, one(hitTest({ scrolls: true, hit: 'other' })))).toBeUndefined();
+    // Not found at all: a stale flow, not a barrier.
+    expect(blockedReason(click, { found: 0, visible: 0 })).toBeUndefined();
+    expect(blockedReason(click, { found: 2, visible: 0 })).toBeUndefined();
+    expect(blockedReason(click, { found: 2, visible: 2 })).toBeUndefined();
+    expect(blockedReason(click, undefined)).toBeUndefined();
+  });
+
+  it('reports a wait for content that is on the page but never shows', () => {
+    expect(blockedReason(wait, { found: 1, visible: 0 })).toEqual({ reason: 'never-visible' });
+    expect(blockedReason(wait, { found: 0, visible: 0 })).toBeUndefined();
+    expect(blockedReason(wait, { found: 1, visible: 1 })).toBeUndefined();
+  });
+
+  it('never reports steps without a target', () => {
+    for (const i of [5, 6]) {
+      expect(actsOnTarget(step(i)) || waitsToShow(step(i))).toBe(false);
+      expect(blockedReason(step(i), { found: 1, visible: 0 })).toBeUndefined();
+    }
+  });
+});
+
+describe('finding text', () => {
+  it('describes steps with placeholders only, never literal typed text', () => {
+    expect(stepEvidenceText(step(0))).toBe(
+      'type into label "Email": ${env:CLEAR_A11Y_FLOW_PERMIT_USER}',
+    );
+    expect(stepEvidenceText(step(1))).toBe('type into label "Vehicle registration": (typed text)');
+    expect(stepEvidenceText(step(4))).toBe('click link "Continue"');
+  });
+
+  it('labels the state by the next scan step and the failed step’s number', () => {
+    expect(nextScanStep(permit, 4)?.state).toBe('review');
+    expect(stepBlockedState(permit, 4)).toBe('permit/review>text-spacing#step-5');
+  });
+
+  it('builds a likely 1.4.12 finding from the runner, with the step and reason as evidence', () => {
+    const finding = stepBlockedFinding({
+      flow: permit,
+      index: 4,
+      url: 'https://council.test/permit-details',
+      viewport: 'desktop',
+      target: { selector: '#continue', role: 'link', name: 'Continue' },
+      blocked: { reason: 'covered', coveredBy: '#permit-note' },
+    });
+    expect(() => FindingSchema.parse(finding)).not.toThrow();
+    expect(finding).toMatchObject({
+      ruleId: 'visual/text-spacing-step-blocked',
+      wcag: ['1.4.12'],
+      tier: 'likely',
+      engine: 'runner',
+      page: {
+        url: 'https://council.test/permit-details',
+        state: 'permit/review>text-spacing#step-5',
+        viewport: 'desktop',
+      },
+      target: { selector: '#continue', role: 'link', name: 'Continue' },
+      evidence: {
+        data: {
+          flow: 'permit',
+          step: 5,
+          action: 'click link "Continue"',
+          reason: 'covered',
+          coveredBy: '#permit-note',
+        },
+      },
+    });
+    expect(finding.message).toContain('#continue is covered by #permit-note');
+    expect(textSpacingStepBlockedRule.tier).toBe('likely');
+  });
+
+  it('never puts a literal typed value in a finding for a type step', () => {
+    const finding = stepBlockedFinding({
+      flow: permit,
+      index: 1,
+      url: 'https://council.test/permit-details',
+      viewport: 'desktop',
+      target: { selector: '#vehicle', role: 'textbox', name: 'Vehicle registration' },
+      blocked: { reason: 'hidden' },
+    });
+    expect(JSON.stringify(finding)).not.toContain(TYPED);
+    expect(finding.evidence.data?.['coveredBy']).toBeUndefined();
+  });
+});
+
+/** A fake restorer gate: each replay answers from `answers`, in order. */
+function fakeGate(answers: (JourneyReplay | 'refused' | undefined)[]) {
+  const asked: JourneyReplayInput[] = [];
+  const released: string[] = [];
+  const gate = {
+    async replay(input: JourneyReplayInput) {
+      asked.push(input);
+      return answers.shift();
+    },
+    async release(page: Page) {
+      released.push(page.url());
+    },
+  };
+  return { gate, asked, released };
+}
+
+const pageAt = (url: string): Page => ({ url: () => url }) as unknown as Page;
+
+function fakeReads(
+  state: StepTargetState | undefined,
+  identity = { selector: '#continue', role: 'link', name: 'Continue' },
+): JourneyPageReads & { measured: number; identified: number } {
+  const reads = {
+    measured: 0,
+    identified: 0,
+    async measure() {
+      reads.measured++;
+      return state;
+    },
+    async identify() {
+      reads.identified++;
+      return identity;
+    },
+  };
+  return reads;
+}
+
+describe('runTextSpacingJourney', () => {
+  const details = 'https://council.test/permit-details';
+  const covered = one(hitTest({ hit: 'other', coveredBy: '#permit-note' }));
+
+  it('replays the journey with the spacing, then a control up to the failed step, and reports it', async () => {
+    const control: JourneyReplay = { completed: true, page: pageAt(details) };
+    const { gate, asked, released } = fakeGate([
+      { completed: false, step: 4, page: pageAt(details) },
+      control,
+    ]);
+    const reads = fakeReads(covered);
+    // The control's beforeStep reads the step's element before it acts.
+    gate.replay = (async (input: JourneyReplayInput) => {
+      asked.push(input);
+      if (asked.length === 1) return { completed: false, step: 4, page: pageAt(details) };
+      await input.beforeStep?.(pageAt(details), step(3), 3);
+      await input.beforeStep?.(pageAt(details), step(4), 4);
+      return control;
+    }) as typeof gate.replay;
+    const outcome = await runTextSpacingJourney({
+      flow: permit,
+      scanIndex: 6,
+      viewport: 'desktop',
+      gate,
+      reads,
+    });
+    expect(asked.map((a) => [a.steps, a.style])).toEqual([
+      [6, TEXT_SPACING_CSS],
+      [5, undefined],
+    ]);
+    expect(reads.identified).toBe(1);
+    expect(released).toEqual([details, details]);
+    expect(outcome.kind).toBe('finding');
+    if (outcome.kind === 'finding') {
+      expect(outcome.finding.target.selector).toBe('#continue');
+      expect(outcome.finding.page.state).toBe('permit/review>text-spacing#step-5');
+    }
+  });
+
+  it('reports nothing when the journey completes with the spacing', async () => {
+    const { gate, asked, released } = fakeGate([{ completed: true, page: pageAt(details) }]);
+    const outcome = await runTextSpacingJourney({
+      flow: permit,
+      scanIndex: 6,
+      viewport: 'desktop',
+      gate,
+      reads: fakeReads(covered),
+    });
+    expect(outcome).toEqual({ kind: 'clear' });
+    expect(asked).toHaveLength(1);
+    expect(released).toEqual([details]);
+  });
+
+  it('is not run when it gets no replay at all', async () => {
+    const { gate } = fakeGate(['refused']);
+    expect(
+      await runTextSpacingJourney({
+        flow: permit,
+        scanIndex: 6,
+        viewport: 'desktop',
+        gate,
+        reads: fakeReads(covered),
+      }),
+    ).toEqual({ kind: 'not-run' });
+  });
+
+  it('gives no result, and takes no control replay, when the target wasn’t found or was usable', async () => {
+    for (const state of [{ found: 0, visible: 0 }, one(hitTest()), undefined]) {
+      const { gate, asked } = fakeGate([{ completed: false, step: 4, page: pageAt(details) }]);
+      const outcome = await runTextSpacingJourney({
+        flow: permit,
+        scanIndex: 6,
+        viewport: 'desktop',
+        gate,
+        reads: fakeReads(state),
+      });
+      expect(outcome).toEqual({ kind: 'incomplete', reason: 'incomplete' });
+      expect(asked).toHaveLength(1);
+    }
+  });
+
+  it('gives no result for a step without a target, or a replay that could not be used', async () => {
+    const urlWait = fakeGate([{ completed: false, step: 5, page: pageAt(details) }]);
+    const reads = fakeReads(covered);
+    expect(
+      await runTextSpacingJourney({
+        flow: permit,
+        scanIndex: 6,
+        viewport: 'desktop',
+        gate: urlWait.gate,
+        reads,
+      }),
+    ).toEqual({ kind: 'incomplete', reason: 'incomplete' });
+    expect(reads.measured).toBe(0);
+    expect(urlWait.released).toEqual([details]);
+    const unusable = fakeGate([undefined]);
+    expect(
+      await runTextSpacingJourney({
+        flow: permit,
+        scanIndex: 6,
+        viewport: 'desktop',
+        gate: unusable.gate,
+        reads,
+      }),
+    ).toEqual({ kind: 'incomplete', reason: 'incomplete' });
+  });
+
+  it('gives no result when the control fails too, and cap when no replay is left for it', async () => {
+    const failsToo = fakeGate([
+      { completed: false, step: 4, page: pageAt(details) },
+      { completed: false, step: 4, page: pageAt(details) },
+    ]);
+    expect(
+      await runTextSpacingJourney({
+        flow: permit,
+        scanIndex: 6,
+        viewport: 'desktop',
+        gate: failsToo.gate,
+        reads: fakeReads(covered),
+      }),
+    ).toEqual({ kind: 'incomplete', reason: 'incomplete' });
+    expect(failsToo.released).toHaveLength(2);
+    const noControl = fakeGate([{ completed: false, step: 4, page: pageAt(details) }, 'refused']);
+    expect(
+      await runTextSpacingJourney({
+        flow: permit,
+        scanIndex: 6,
+        viewport: 'desktop',
+        gate: noControl.gate,
+        reads: fakeReads(covered),
+      }),
+    ).toEqual({ kind: 'incomplete', reason: 'cap' });
+  });
+
+  it('gives no result when the control reached the step at another address', async () => {
+    const { gate, asked } = fakeGate([]);
+    gate.replay = (async (input: JourneyReplayInput) => {
+      asked.push(input);
+      if (asked.length === 1) return { completed: false, step: 4, page: pageAt(details) };
+      await input.beforeStep?.(pageAt('https://council.test/other'), step(4), 4);
+      return { completed: true, page: pageAt('https://council.test/other') };
+    }) as typeof gate.replay;
+    expect(
+      await runTextSpacingJourney({
+        flow: permit,
+        scanIndex: 6,
+        viewport: 'desktop',
+        gate,
+        reads: fakeReads(covered),
+      }),
+    ).toEqual({ kind: 'incomplete', reason: 'incomplete' });
+  });
+});
+
+describe('where the check runs', () => {
+  it('runs only with engine-visual and its text spacing checks on', () => {
+    expect(textSpacingJourneyEnabled([{ name: 'engine-visual' }], undefined)).toBe(true);
+    expect(textSpacingJourneyEnabled([{ name: 'engine-static' }], undefined)).toBe(false);
+    expect(textSpacingJourneyEnabled([{ name: 'engine-visual' }], { textSpacing: false })).toBe(
+      false,
+    );
+  });
+
+  it('goes to the last scan step that may get replays', () => {
+    const twoScans = flowOf([
+      { do: 'scan', state: 'sign-in' },
+      { do: 'click', target: { role: 'button', name: 'Sign in' } },
+      { do: 'scan', state: 'basket' },
+      { do: 'click', target: { role: 'button', name: 'Place order' } },
+      { do: 'scan', state: 'done' },
+    ]);
+    // "Place order" stops replays at the last step (Amendment 1), so "basket" is the last one.
+    expect(laterStepReplays(twoScans, 0, 6)).toBe(true);
+    expect(laterStepReplays(twoScans, 2, 6)).toBe(false);
+    expect(laterStepReplays(twoScans, 4, 6)).toBe(false);
+    // With "restore": "none" no step gets replays.
+    expect(laterStepReplays(flowOf(twoScans.steps, { restore: 'none' }), 0, 6)).toBe(false);
+  });
+});

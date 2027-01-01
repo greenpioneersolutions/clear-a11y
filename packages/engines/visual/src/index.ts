@@ -1,5 +1,6 @@
 export { createVisualEngine, ENGINE_NAME } from './lib/engine.js';
 export { VisualConfigSchema, parseVisualConfig, type VisualConfig } from './lib/config.js';
+export { TEXT_SPACING_CSS } from './lib/text-spacing-style.js';
 export {
   blend,
   contrastRatio,

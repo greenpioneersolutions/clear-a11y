@@ -13,7 +13,7 @@ expected-native/<screen>.json  What a human auditor would log on each app screen
 repos/                         Sample repositories for repo scanning
 scripts/build-pdfs.mjs         Builds the fixture PDFs (no dependencies, our own font)
 personas.json                  Persona tasks the benchmark runs on site/persona/* (see docs/personas.md)
-flows/<name>.flow.json         Recorded flows over fixture pages (see docs/flows.md), replayed by the runner's flow test
+flows/<name>.flow.json         Recorded flows over fixture pages (see docs/flows.md), replayed by the runner's flow tests
 playwright-example/            A Playwright project using @clear-a11y/playwright (own Nx project, not benchmarked)
 external/<source>/             Test pages written by others, vendored with their licenses (ADR 0024)
 expected/external/<source>.json  Expected findings built from each outside source's own issue list
@@ -76,6 +76,8 @@ The coverage table (SC, fixture, which engine and rule catches it, or which laye
 CLEAR_A11Y_FLOW_SHOP_USER=reader@example.test CLEAR_A11Y_FLOW_SHOP_PASSWORD=made-up \
   node apps/cli/dist/main.js scan http://127.0.0.1:4173/flow/ok.html --flow fixtures/flows/shop-checkout.flow.json
 ```
+
+`flows/permit-renewal.flow.json` and `flows/permit-renewal-ok.flow.json` are the fixture flows of the text spacing journey check ([ADR 0035, Amendment 6](../docs/adr/0035-recorded-flow-format.md); rule `visual/text-spacing-step-blocked`). Both sign in (`permit-sign-in.html`, correct pattern), type a vehicle registration, press "Continue" and scan the review page (`permit-review.html`, correct pattern). In the seeded flow the Continue step is on `permit-details.html`, where a positioned note grows over the link under WCAG text spacing, so the journey replayed with the spacing fails at that step while the control replay without it passes. The correct-pattern flow goes on to `permit-details-ok.html`, where the note is in the flow. Their values are `${env:CLEAR_A11Y_FLOW_PERMIT_USER}`, `${env:CLEAR_A11Y_FLOW_PERMIT_PASSWORD}` and `${env:CLEAR_A11Y_FLOW_PERMIT_VEHICLE}`. The check needs a raised `flows.maxReplaysPerScan` and the benchmark has no per-page config, so the runner's `text-spacing-journey.integration.test.ts` checks it; on its own, `permit-details.html` is a benchmark page whose barrier engine-visual finds (`visual/text-spacing-control-lost`).
 
 ## Sample repos (`repos/`)
 

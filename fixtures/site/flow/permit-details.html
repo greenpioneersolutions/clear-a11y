@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Parking permits: renew your permit</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      label { display: block; }
+      input { box-sizing: border-box; max-width: 100%; font: inherit; padding: 6px; }
+      /* An explicit focus style, so the result does not depend on the platform's default focus ring. */
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .panel { position: relative; max-width: 18rem; box-sizing: border-box; border: 1px solid #555; padding: 12px; margin-top: 1rem; }
+      /* Seeded barrier, on the step of fixtures/flows/permit-renewal.flow.json that the journey
+         passes through before its scan step: the note is laid over the panel, and the Continue link
+         sits at a fixed offset under the note's five lines, worked out for a line height of 1 (5em
+         of lines plus 0.5em of padding, then a 0.25em gap). With the WCAG line height of 1.5 the
+         note grows by 2.5em and is drawn over the whole link, so clicks land on the note and the
+         journey can't go on (1.4.12, lost functionality). The note's padding keeps its glyphs
+         inside its own box at a line height of 1, so axe can read its white background. */
+      #permit-note { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 1; margin: 0; padding: 0.25em 0; line-height: 1; background: #ffffff; }
+      #continue { display: inline-block; margin-top: 5.75em; padding: 0.25em 0; line-height: 1.2; color: #0b4f9c; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Renew your parking permit</h1>
+      <!-- WCAG: 1.4.12. Expected findings live in fixtures/expected/flow/permit-details.json -->
+      <label for="vehicle">Vehicle registration</label>
+      <input id="vehicle" name="vehicle" type="text" />
+      <div class="panel">
+        <p id="permit-note">Your permit<br />runs for a year<br />from the day<br />you renew it<br />online</p>
+        <a id="continue" href="permit-review.html">Continue</a>
+      </div>
+    </main>
+  </body>
+</html>

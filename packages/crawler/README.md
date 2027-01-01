@@ -76,6 +76,8 @@ if (values.ok) {
 - Literal text is never typed into a password, one-time-code or payment field (`literalIntoSecretFieldProblem` against the real field's `type` and `autocomplete`).
 - A failure reason names the step and its target, never a typed value; for a `type` step a Playwright message is never passed on (`stepFailureReason`).
 - `onControl(index, seen)`, when given, is called just before each `click` or targeted `press` acts. It gets the element's name parts (aria-label, aria-labelledby text, its text, a button input's value, alt text, title) and whether it is a form field (`FlowControlSeen`). The runner uses them to decide whether a later `scan` step may be replayed (ADR 0035, Amendment 1, Proposed). This is page data: compare it, don't log it. An element that can't be read is left out.
+- `beforeStep(step, index)`, when given, is awaited right before each step runs, once the checks between steps have passed, with the page where the previous step left it. It must only read the page; an error it throws stops the replay like a failed step. The runner's text spacing journey check uses it on its control replay to read the element a step acts on before it acts (ADR 0035, Amendment 6).
+- Clicks never use `force`: Playwright's actionability and hit-target checks stay on, so a click whose point lands on an element drawn over the target fails instead of pressing that element.
 - `runFlowSteps(driver, flow, options)` takes a `FlowDriver` instead of a page, for tests and other hosts; `playwrightFlowDriver(page)` is the real one.
 
 ## Templates and WCAG-EM samples

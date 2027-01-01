@@ -10,9 +10,11 @@ import {
 import {
   describeFlowStep,
   familyOfEngine,
+  FLOW_LIMITS,
   riskyStepBefore,
   type Flow,
   type FlowControlSeen,
+  type FlowStep,
   type Viewport,
 } from '@clear-a11y/core';
 import {
@@ -21,6 +23,7 @@ import {
   type ReplayFlowOptions,
   type ReplayFlowResult,
 } from '@clear-a11y/crawler';
+import { addReplayStyle } from './replay-style.js';
 
 /**
  * Rebuilding a recorded flow's `scan` step for the engines that change the page (ADR 0035,
@@ -52,11 +55,15 @@ export const LATE_FLOW_ENGINES: readonly string[] = ['engine-states', 'engine-wi
 /** Most opened states state discovery keeps at a flow step (Amendment 2). */
 export const FLOW_MAX_STATES = 3;
 
-/** Something that gets replays of a flow step: an engine, state discovery or a joined check. */
+/**
+ * Something that gets replays of a flow step: an engine, state discovery, a joined check, or the
+ * text spacing journey check (Amendment 6), which replays the journey itself with the spacing on.
+ */
 export type FlowReplaySlot<E, S> =
   | { kind: 'engine'; engine: E; share: number }
   | { kind: 'discovery'; share: number }
-  | { kind: 'step'; step: S; share: number };
+  | { kind: 'step'; step: S; share: number }
+  | { kind: 'journey'; share: number };
 
 /** Which engines run at a flow step, and where. */
 export interface FlowStepPlan<E extends PlannedEngine, S = never> {
@@ -74,6 +81,8 @@ export interface FlowStepPlan<E extends PlannedEngine, S = never> {
   discoveryNotRun: boolean;
   /** Joined checks that would run here but got no first page. */
   stepsNotRun: S[];
+  /** The text spacing journey check would run here but gets no replay (Amendment 6). */
+  journeyNotRun: boolean;
 }
 
 /**
@@ -104,15 +113,17 @@ export function replayShares(granted: number, limit: number): number[] {
  * Decides what runs at a flow step (ADR 0035, section 4 and Amendment 2). Read-only engines run on
  * the live page. Engines that send page content to a model never run there, nor do engines that
  * change the page without `runsOnFlowSteps`. The rest, in `flowReplayOrder`, then state discovery
- * (`discovery`), then the joined checks worth running (`steps`, in their order), each get their
- * first page while `replays` lasts; the replays left after the first pages are shared equally
- * among them (`replayShares`). With `replays` 0 (`"restore": "none"`, or a commit-like step
- * before), none of them runs. Pure.
+ * (`discovery`), then the joined checks worth running (`steps`, in their order), then the text
+ * spacing journey check (`journey`, Amendment 6) each get their first page while `replays` lasts;
+ * the replays left after the first pages are shared equally among them (`replayShares`). With
+ * `replays` 0 (`"restore": "none"`, or a commit-like step before), none of them runs. The journey
+ * check never gets a replay at the default limit or below (`journeyWanted`), so nothing changes
+ * unless the user raises `flows.maxReplaysPerScan`. Pure.
  */
 export function planFlowStep<E extends PlannedEngine, S = never>(
   engines: readonly E[],
   replays: number,
-  extra: { discovery?: boolean; steps?: readonly S[] } = {},
+  extra: { discovery?: boolean; steps?: readonly S[]; journey?: boolean } = {},
 ): FlowStepPlan<E, S> {
   const plan: FlowStepPlan<E, S> = {
     live: [],
@@ -120,6 +131,7 @@ export function planFlowStep<E extends PlannedEngine, S = never>(
     notRun: [],
     discoveryNotRun: false,
     stepsNotRun: [],
+    journeyNotRun: false,
   };
   const replayed: E[] = [];
   for (const engine of engines) {
@@ -128,22 +140,41 @@ export function planFlowStep<E extends PlannedEngine, S = never>(
     else if (engine.runsOnFlowSteps === true) replayed.push(engine);
     else plan.notRun.push(engine);
   }
-  type Wanted = { kind: 'engine'; engine: E } | { kind: 'discovery' } | { kind: 'step'; step: S };
+  type Wanted =
+    | { kind: 'engine'; engine: E }
+    | { kind: 'discovery' }
+    | { kind: 'step'; step: S }
+    | { kind: 'journey' };
+  const limit = Math.max(0, Math.floor(replays));
+  const journey = extra.journey === true && journeyWanted(limit);
+  if (extra.journey === true && !journey) plan.journeyNotRun = true;
   const wanted: Wanted[] = [
     ...flowReplayOrder(replayed).map((engine) => ({ kind: 'engine' as const, engine })),
     ...(extra.discovery ? [{ kind: 'discovery' as const }] : []),
     ...(extra.steps ?? []).map((step) => ({ kind: 'step' as const, step })),
+    // Last in replay order: after the join steps (Amendment 6).
+    ...(journey ? [{ kind: 'journey' as const }] : []),
   ];
-  const limit = Math.max(0, Math.floor(replays));
   const granted = wanted.slice(0, limit);
   const shares = replayShares(granted.length, limit);
   plan.slots = granted.map((w, i) => ({ ...w, share: shares[i] ?? 0 }));
   for (const w of wanted.slice(limit)) {
     if (w.kind === 'engine') plan.notRun.push(w.engine);
     else if (w.kind === 'discovery') plan.discoveryNotRun = true;
+    else if (w.kind === 'journey') plan.journeyNotRun = true;
     else plan.stepsNotRun.push(w.step);
   }
   return plan;
+}
+
+/**
+ * Whether the text spacing journey check may ask for replays at a step whose limit is `limit`:
+ * only above the default limit (ADR 0035, Amendment 6: "With the default limit of 3 it never gets
+ * a replay"). It takes up to 2 replays, each repeating the journey (and any sign-in), so it never
+ * runs unless the user raised `flows.maxReplaysPerScan`, whatever other engines are on. Pure.
+ */
+export function journeyWanted(limit: number): boolean {
+  return limit > FLOW_LIMITS.defaultReplaysPerScan;
 }
 
 /**
@@ -297,7 +328,39 @@ export interface StepRestore {
    * engine, and records the engine as not finished when it grew.
    */
   readonly blocked: number;
+  /**
+   * One replay of the journey for the text spacing check (Amendment 6): `input.steps` steps from
+   * the start (never past this `scan` step), optionally with a style sheet in every document. It
+   * counts toward the same limit and budget as `restore()`. Undefined when none is left or the
+   * replay couldn't be used (it couldn't open, start or be guarded, it ran out of time, was stopped
+   * or left the allowed origins).
+   */
+  journey?(input: JourneyReplayInput): Promise<JourneyReplay | undefined>;
 }
+
+/** What the text spacing check asks a journey replay for (ADR 0035, Amendment 6). */
+export interface JourneyReplayInput {
+  /** How many of the flow's steps to run from its start; at most the `scan` step's number. */
+  steps: number;
+  /**
+   * A style sheet added to every document the replay's context loads, before the journey starts
+   * (an init script): the WCAG text spacing. Absent for the control replay.
+   */
+  style?: string;
+  /**
+   * Called right before each step runs (`ReplayFlowOptions.beforeStep`), with the replay's page.
+   * It must only read the page. Errors stop the replay like a failed step.
+   */
+  beforeStep?: (page: Page, step: FlowStep, index: number) => Promise<void>;
+}
+
+/**
+ * A journey replay that ran: it completed its steps, or stopped at `step` (from 0) because the step
+ * failed. The page is on an allowed origin and has the request guard on. The raw failure reason is
+ * never passed on (it can quote page markup). Whoever asked closes it with `release`.
+ */
+export type JourneyReplay =
+  { completed: true; page: Page } | { completed: false; step: number; page: Page };
 
 /** A step's restorer, with the cleanup the flow runner calls when the step's scan ends. */
 export interface StepRestorer extends StepRestore {
@@ -335,6 +398,8 @@ export interface StepRestorerInput {
   guard?: (page: Page, allowed: readonly string[], onBlocked: () => void) => Promise<unknown>;
   /** Prepares a replay's context before its journey; `prepareReplayContext` by default. */
   prepare?: (context: OpenedPage['context']) => Promise<unknown>;
+  /** Adds a style sheet to a journey replay's context (`addReplayStyle` by default). */
+  addStyle?: (context: OpenedPage['context'], css: string) => Promise<unknown>;
   /** Replays the steps; `replayFlow` by default (tests pass a fake). */
   replay?: (page: Page, flow: Flow, options: ReplayFlowOptions) => Promise<ReplayFlowResult>;
   now?: () => number;
@@ -396,6 +461,7 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
   let blocked = 0;
   const guard = input.guard ?? guardReplayPage;
   const prepare = input.prepare ?? prepareReplayContext;
+  const addStyle = input.addStyle ?? addReplayStyle;
   let closed = false;
   let deadline: number | undefined;
   const start = (): void => {
@@ -410,7 +476,8 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
     return undefined;
   };
 
-  async function once(): Promise<Page | undefined> {
+  /** A fresh page for a replay, prepared for the request guard, or undefined (recorded failed). */
+  async function openReplay(): Promise<OpenedPage | undefined> {
     const page = await input.session
       .newPage(input.viewport, {
         signedOut: input.flow.startSignedOut === true,
@@ -431,6 +498,12 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
       () => false,
     );
     if (!prepared) return fail(page, 'the replay could not be prepared for the request guard');
+    return page;
+  }
+
+  async function once(): Promise<Page | undefined> {
+    const page = await openReplay();
+    if (!page) return undefined;
     const result = await replay(page.page, upToStep, {
       values: input.values,
       allowedOrigins: input.allowedOrigins,
@@ -457,6 +530,81 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
     return page.page;
   }
 
+  /**
+   * One journey replay for the text spacing check (Amendment 6): the same fresh, prepared context,
+   * values, origins, deadline and signal as `once`, with the style sheet added before the journey
+   * when asked. It stops at the first failed step (nothing more is pressed or typed there). Failure
+   * reasons are fixed sentences: the raw error is never stored or logged.
+   */
+  async function journeyOnce(j: JourneyReplayInput): Promise<JourneyReplay | undefined> {
+    const page = await openReplay();
+    if (!page) return undefined;
+    if (j.style !== undefined) {
+      const styled = await addStyle(page.context, j.style).then(
+        () => true,
+        () => false,
+      );
+      if (!styled) return fail(page, 'text spacing check: the style sheet could not be added');
+    }
+    const steps = Math.max(0, Math.min(Math.floor(j.steps), input.index));
+    const beforeStep = j.beforeStep;
+    const result = await replay(
+      page.page,
+      { ...input.flow, steps: input.flow.steps.slice(0, steps) },
+      {
+        values: input.values,
+        allowedOrigins: input.allowedOrigins,
+        ...(input.signal ? { signal: input.signal } : {}),
+        ...(deadline !== undefined ? { deadline } : {}),
+        onScan: async () => undefined,
+        ...(beforeStep ? { beforeStep: (step, i) => beforeStep(page.page, step, i) } : {}),
+        now,
+      },
+    );
+    if (closed) return fail(page, 'the step had finished');
+    // Never read off the allowed origins, whatever the journey did.
+    const off = flowPageOriginProblem(page.page.url(), input.allowedOrigins);
+    if (off) return fail(page, `text spacing check: ${off}`);
+    if (!result.ok) {
+      // A stop that isn't a step failing (the start, the scan stopped, time up) says nothing.
+      const timeUp = deadline !== undefined && now() >= deadline;
+      if (result.step < 0 || input.signal?.aborted === true || timeUp) {
+        return fail(page, 'text spacing check: the replay did not start or ran out of time');
+      }
+    }
+    // The journey ended (or stopped at a failed step): the guard goes on before anything reads it.
+    const guarded = await guard(page.page, [page.page.url()], () => {
+      blocked++;
+    }).then(
+      () => true,
+      () => false,
+    );
+    if (!guarded) return fail(page, 'the request guard could not be set on the replay');
+    if (closed) return fail(page, 'the step had finished');
+    if (result.ok) return { completed: true, page: page.page };
+    failed++;
+    failures.push(`text spacing check: a replay stopped at step ${result.step + 1}`);
+    return { completed: false, step: result.step, page: page.page };
+  }
+
+  /** Counts one replay toward the limit and runs `work` unless none is left. */
+  async function counted<T>(work: () => Promise<T | undefined>): Promise<T | undefined> {
+    if (closed || used >= input.limit || input.signal?.aborted) return undefined;
+    start();
+    if (deadline !== undefined && now() >= deadline) {
+      failures.push('the flow ran out of time (timeoutMs)');
+      return undefined;
+    }
+    used++;
+    const pending = work();
+    running.add(pending);
+    try {
+      return await pending;
+    } finally {
+      running.delete(pending);
+    }
+  }
+
   return {
     get left() {
       return closed ? 0 : Math.max(0, input.limit - used);
@@ -472,22 +620,8 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
     },
     failures,
     start,
-    async restore() {
-      if (closed || used >= input.limit || input.signal?.aborted) return undefined;
-      start();
-      if (deadline !== undefined && now() >= deadline) {
-        failures.push('the flow ran out of time (timeoutMs)');
-        return undefined;
-      }
-      used++;
-      const pending = once();
-      running.add(pending);
-      try {
-        return await pending;
-      } finally {
-        running.delete(pending);
-      }
-    },
+    restore: () => counted(once),
+    journey: (j) => counted(() => journeyOnce(j)),
     pageProblem(page) {
       return replayedPageProblem(page.url(), input.stepUrl, input.allowedOrigins);
     },
