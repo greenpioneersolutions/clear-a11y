@@ -53,17 +53,26 @@ function pxLength(token: string): number | undefined {
   return token.length > 2 && Number.isFinite(n) ? n : undefined;
 }
 
+/** The ring a computed `box-shadow` draws around a control's border box (`outerRing`). */
+export interface OuterRing {
+  /** Width in px, 0 when there is no ring. */
+  width: number;
+  /** The widest ring's color. */
+  color?: Rgba;
+}
+
 /**
- * Pure (#194): the width in px of the ring a computed `box-shadow` draws around a control's
- * border box, or 0. A ring is an outer shadow with no offset, little or no blur and a spread of
- * 1px or more, in a color that is not transparent (`box-shadow: 0 0 0 2px #555`): it is drawn like
- * a border just outside the box, so the boundary measurement reads it as one. Stacked rings
- * (`0 0 0 2px white, 0 0 0 4px blue`) give the widest. Inset shadows are inside the box, where the
- * border samples already look; offset or soft shadows are not rings.
+ * Pure (#194): the ring a computed `box-shadow` draws around a control's border box. A ring is an
+ * outer shadow with no offset, little or no blur and a spread of 1px or more, in a color that is
+ * not transparent (`box-shadow: 0 0 0 2px #555`): it is drawn like a border just outside the box,
+ * so the boundary measurement reads it as one. Stacked rings (`0 0 0 2px white, 0 0 0 4px blue`)
+ * give the widest. Inset shadows are inside the box, where the border samples already look; offset
+ * or soft shadows are not rings.
  */
-export function outerRingWidth(boxShadow: string | undefined): number {
-  if (!boxShadow || boxShadow === 'none' || boxShadow.length > MAX_SHADOW_LENGTH) return 0;
-  let width = 0;
+export function outerRing(boxShadow: string | undefined): OuterRing {
+  if (!boxShadow || boxShadow === 'none' || boxShadow.length > MAX_SHADOW_LENGTH)
+    return { width: 0 };
+  let ring: OuterRing = { width: 0 };
   for (const shadow of splitTopLevel(boxShadow, (ch) => ch === ',')) {
     const tokens = splitTopLevel(shadow, (ch) => ch === ' ' || ch === '\t' || ch === '\n');
     if (tokens.includes('inset')) continue;
@@ -79,9 +88,14 @@ export function outerRingWidth(boxShadow: string | undefined): number {
     if (x !== 0 || y !== 0 || blur > MAX_RING_BLUR || spread < 1) continue;
     const parsed = parseCssColor(color.join(' '));
     if (!parsed || parsed.a <= 0) continue;
-    width = Math.max(width, spread);
+    if (spread > ring.width) ring = { width: spread, color: parsed };
   }
-  return width;
+  return ring;
+}
+
+/** Pure (#194): the width in px of the ring a computed `box-shadow` draws (`outerRing`), or 0. */
+export function outerRingWidth(boxShadow: string | undefined): number {
+  return outerRing(boxShadow).width;
 }
 
 /** Largest per-channel difference between two colors, 0..255. */

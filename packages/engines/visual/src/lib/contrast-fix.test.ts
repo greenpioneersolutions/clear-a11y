@@ -1,4 +1,4 @@
-import { contrastFix, customProperty, describeSource } from './contrast-fix.js';
+import { boundaryFix, contrastFix, customProperty, describeSource } from './contrast-fix.js';
 
 const suggestion = {
   hex: '#767676',
@@ -129,5 +129,47 @@ describe('contrastFix (#188)', () => {
   it('never claims the page passes', () => {
     const fix = contrastFix({ threshold: 4.5, suggestion });
     expect(fix).not.toMatch(/\b(passes|conforms|compliant|meets)\b/i);
+  });
+});
+
+describe('boundaryFix (#194 item 5)', () => {
+  const pass = /\b(passes|conforms to|compliant with|meets) (wcag|the success criterion|\d\.\d)/i;
+
+  it('names the nearest passing border color and the rule that sets it now', () => {
+    const text = boundaryFix({
+      what: 'form field',
+      part: 'border',
+      outside: '#ffffff',
+      suggestion: { ...suggestion, hex: '#949494', ratio: 3.03 },
+      source: {
+        selector: '.field',
+        property: 'border',
+        value: '1px solid var(--line, #ddd)',
+        source: 'shop.css line 12',
+      },
+    });
+    expect(text).toContain('Change the border color');
+    expect(text).toContain('#949494, darker than now: 3.03:1');
+    expect(text).toContain('(#ffffff)');
+    expect(text).toContain('`.field { border: 1px solid var(--line, #ddd) }` in shop.css line 12');
+    expect(text).toContain('custom property --line');
+    expect(text).not.toMatch(pass);
+  });
+
+  it('speaks of a box-shadow ring and of a color that only needs to be opaque', () => {
+    const text = boundaryFix({
+      what: 'custom checkbox',
+      part: 'ring',
+      outside: '#ffffff',
+      suggestion: { ...suggestion, direction: 'same' },
+    });
+    expect(text).toContain('Make the box-shadow ring color fully opaque');
+    expect(text).toContain('next to the custom checkbox');
+  });
+
+  it('asks for a border or fill when there is no color to change', () => {
+    expect(boundaryFix({ what: 'form field', part: 'border', outside: '#f4f4f4' })).toBe(
+      'Give the form field a border or a fill with a contrast ratio of at least 3:1 against the background next to it (#f4f4f4).',
+    );
   });
 });

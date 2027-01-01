@@ -1,4 +1,6 @@
 import {
+  borderColorProperties,
+  borderColorSource,
   colorSource,
   sheetLocation,
   sheetSource,
@@ -236,5 +238,120 @@ describe('declarations as written', () => {
     const r = rule('.m', [['color', '#c4c4c4']]);
     r.rule.style.cssProperties.push({ name: 'color', value: 'rgb(196, 196, 196)' });
     expect(colorSource({ matchedCSSRules: [r] }, sheets)).toMatchObject({ value: '#c4c4c4' });
+  });
+});
+
+describe('borderColorSource (#194 item 5)', () => {
+  it('names the shorthand that sets the border color, as written', () => {
+    const src = borderColorSource(
+      {
+        matchedCSSRules: [
+          rule('input', [['border', '1px solid #767676']]),
+          rule('.field', [
+            ['padding', '8px'],
+            ['border', '1px solid var(--line, #ddd)'],
+          ]),
+        ],
+      },
+      sheets,
+      'top',
+    );
+    expect(src).toEqual({
+      property: 'border',
+      value: '1px solid var(--line, #ddd)',
+      selector: '.field',
+      source: 'shop.css line 12',
+      sheet: { url: 'https://shop.test/css/shop.css?v=3', line: 12 },
+    });
+  });
+
+  it('lets a later longhand for the side win over an earlier shorthand', () => {
+    const src = borderColorSource(
+      {
+        matchedCSSRules: [
+          rule('.field', [['border', '1px solid #767676']]),
+          rule('.field--quiet', [['border-bottom-color', '#e0e0e0']]),
+        ],
+      },
+      sheets,
+      'bottom',
+    );
+    expect(src).toMatchObject({ property: 'border-bottom-color', selector: '.field--quiet' });
+    // Another side keeps the shorthand.
+    expect(
+      borderColorSource(
+        {
+          matchedCSSRules: [
+            rule('.field', [['border', '1px solid #767676']]),
+            rule('.field--quiet', [['border-bottom-color', '#e0e0e0']]),
+          ],
+        },
+        sheets,
+        'top',
+      ),
+    ).toMatchObject({ property: 'border', selector: '.field' });
+  });
+
+  it('keeps an !important declaration over a later normal one, and the style attribute last', () => {
+    const important = borderColorSource(
+      {
+        matchedCSSRules: [
+          rule('.a', [['border-color', '#ccc', true]]),
+          rule('.b', [['border-color', '#000']]),
+        ],
+      },
+      sheets,
+      'left',
+    );
+    expect(important).toMatchObject({ selector: '.a', important: true });
+    const inline = borderColorSource(
+      {
+        matchedCSSRules: [rule('.b', [['border-color', '#000']])],
+        inlineStyle: {
+          cssProperties: [{ name: 'border-color', value: '#eee', range: { startLine: 0 } }],
+        },
+      },
+      sheets,
+      'left',
+    );
+    expect(inline).toMatchObject({ selector: 'style attribute', value: '#eee' });
+  });
+
+  it('ignores parsed longhands next to the written shorthand, browser rules and other sides', () => {
+    const r = rule('.field', [['border', '1px solid #ddd']]);
+    r.rule.style.cssProperties.push({ name: 'border-top-color', value: 'rgb(221, 221, 221)' });
+    const src = borderColorSource(
+      {
+        matchedCSSRules: [
+          rule('input', [['border', '2px inset #000']], 'user-agent'),
+          r,
+          rule('.x', [['border-right-color', '#000']]),
+        ],
+      },
+      sheets,
+      'top',
+    );
+    expect(src).toMatchObject({ property: 'border', value: '1px solid #ddd' });
+    expect(borderColorSource({ matchedCSSRules: [] }, sheets, 'top')).toBeUndefined();
+  });
+
+  it('reads logical border properties for a horizontal writing mode', () => {
+    expect(borderColorProperties('bottom')).toContain('border-block-end-color');
+    expect(borderColorProperties('left')).toContain('border-inline-start');
+    const src = borderColorSource(
+      { matchedCSSRules: [rule('.f', [['border-block-end', '2px solid #ccc']])] },
+      sheets,
+      'bottom',
+    );
+    expect(src).toMatchObject({ property: 'border-block-end' });
+  });
+
+  it('names the box-shadow behind a ring', () => {
+    const src = borderColorSource(
+      { matchedCSSRules: [rule('.field', [['box-shadow', '0 0 0 1px #ddd']])] },
+      sheets,
+      'ring',
+    );
+    expect(src).toMatchObject({ property: 'box-shadow', value: '0 0 0 1px #ddd' });
   });
 });
