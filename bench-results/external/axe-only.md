@@ -1,6 +1,6 @@
 # Clear A11Y external benchmark: axe-only
 
-Generated 2026-12-31T11:37:55.374Z. Test material we did not write: 4 source(s), 705 scored pages (339 passing examples), 445 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
+Generated 2027-01-01T15:41:12.488Z. Test material we did not write: 4 source(s), 705 scored pages (339 passing examples), 445 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
 
 | Source | Pages (passing) | Recall (any tier) | Precision of `violation` | Noise on passing pages | Findings outside the source's scope | Excluded list items |
 |---|---|---|---|---|---|---|

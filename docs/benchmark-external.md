@@ -21,7 +21,7 @@ Other outside test sets we looked at and haven't added, with the reason for each
 
 ### Latest run
 
-Deterministic engines, no AI provider (the default), 2026-12-31, `main` at `106bbac` (the External benchmark workflow's `bench-results-external` artifact, committed in `bench-results/external/latest.md`):
+Deterministic engines, no AI provider (the default), 2027-01-01, `main` at `dae944c` (the External benchmark workflow's `bench-results-external` artifact, committed in `bench-results/external/latest.md`):
 
 | Source              | Pages (passing) | Recall (any tier)   | Precision of `violation`      | Noise on passing pages         |
 | ------------------- | --------------- | ------------------- | ----------------------------- | ------------------------------ |
@@ -32,7 +32,7 @@ Deterministic engines, no AI provider (the default), 2026-12-31, `main` at `106b
 | **All external**    | 705 (339)       | **92.1% (410/445)** | **100% (403/403)**            | 6 of 339 pages (7 findings)    |
 | axe-core layer only | 705 (339)       | 51.2% (228/445)     | 100% (409/409)                | 12 of 339 pages (137 findings) |
 
-The axe-core-only row is a labelled run of the same workflow on `106bbac` and the same four sources (`engines=static`, `label=axe-only`; artifact `bench-results-external-axe-only`, committed in `bench-results/external/axe-only.md`), so every row covers the same pages. By source, the axe-core layer alone finds 65.8% (179/272) of the ACT issues, 35.8% (29/81) of GDS, 27.4% (20/73) of BAD and none of the 19 GOV.UK patterns issues: it checks that an `autocomplete` token is valid, not that it is there or names the right purpose.
+The axe-core-only row is a labelled run of the same workflow on `ecb3ce7` (which adds only a decision record, ADR 0037, to `dae944c`) and the same four sources (`engines=static`, `label=axe-only`; artifact `bench-results-external-axe-only`, committed in `bench-results/external/axe-only.md`), so every row covers the same pages. By source, the axe-core layer alone finds 65.8% (179/272) of the ACT issues, 35.8% (29/81) of GDS, 27.4% (20/73) of BAD and none of the 19 GOV.UK patterns issues: it checks that an `autocomplete` token is valid, not that it is there or names the right purpose.
 
 ### Run of 7 December 2026
 

@@ -1,28 +1,28 @@
 {
-  "generatedAt": "2026-12-31T11:57:31.243Z",
-  "pages": 968,
-  "correctPatternPages": 516,
-  "expectedIssues": 712,
-  "matchedIssues": 702,
+  "generatedAt": "2027-01-01T16:25:46.453Z",
+  "pages": 981,
+  "correctPatternPages": 523,
+  "expectedIssues": 718,
+  "matchedIssues": 708,
   "recall": 0.986,
   "violation": {
-    "total": 233,
-    "truePositive": 233,
+    "total": 235,
+    "truePositive": 235,
     "falsePositive": 0,
     "precision": 1
   },
   "findings": {
-    "total": 889,
+    "total": 895,
     "byTier": {
-      "violation": 233,
+      "violation": 235,
       "likely": 409,
-      "needs-review": 247
+      "needs-review": 251
     }
   },
   "precisionByTier": {
     "violation": {
-      "total": 233,
-      "matched": 233,
+      "total": 235,
+      "matched": 235,
       "unmatched": 0,
       "onCorrectPatternPages": 0,
       "precision": 1
@@ -35,8 +35,8 @@
       "precision": 1
     },
     "needs-review": {
-      "total": 247,
-      "matched": 244,
+      "total": 251,
+      "matched": 248,
       "unmatched": 3,
       "onCorrectPatternPages": 0,
       "precision": 0.988
@@ -97,8 +97,8 @@
     },
     "1.3.1": {
       "violation": {
-        "total": 17,
-        "matched": 17,
+        "total": 19,
+        "matched": 19,
         "precision": 1
       },
       "likely": {
@@ -297,9 +297,9 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 14,
-        "matched": 11,
-        "precision": 0.786
+        "total": 15,
+        "matched": 12,
+        "precision": 0.8
       }
     },
     "2.1.2": {
@@ -638,8 +638,8 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 7,
-        "matched": 7,
+        "total": 8,
+        "matched": 8,
         "precision": 1
       }
     },
@@ -673,8 +673,8 @@
     },
     "4.1.2": {
       "violation": {
-        "total": 72,
-        "matched": 72,
+        "total": 73,
+        "matched": 73,
         "precision": 1
       },
       "likely": {
@@ -683,8 +683,8 @@
         "precision": 1
       },
       "needs-review": {
-        "total": 8,
-        "matched": 8,
+        "total": 10,
+        "matched": 10,
         "precision": 1
       }
     },
@@ -702,22 +702,22 @@
     }
   },
   "questionsPerPage": {
-    "pages": 968,
-    "pagesWithQuestions": 162,
-    "questions": 247,
-    "mean": 0.255,
+    "pages": 981,
+    "pagesWithQuestions": 166,
+    "questions": 251,
+    "mean": 0.256,
     "max": 8,
     "maxPage": "at/image-of-text.html"
   },
   "instanceRecall": {
-    "expected": 712,
-    "matched": 702,
+    "expected": 718,
+    "matched": 708,
     "recall": 0.986,
     "pageLevel": 0
   },
   "issueTypeRecall": {
-    "expected": 503,
-    "matched": 498,
+    "expected": 509,
+    "matched": 504,
     "recall": 0.99
   },
   "recallByKind": {
@@ -750,13 +750,13 @@
     },
     "4.1.2": {
       "name": {
-        "expected": 33,
-        "matched": 33,
+        "expected": 34,
+        "matched": 34,
         "recall": 1
       },
       "role": {
-        "expected": 15,
-        "matched": 15,
+        "expected": 16,
+        "matched": 16,
         "recall": 1
       },
       "state": {
@@ -835,9 +835,9 @@
       "recall": 1
     },
     "1.3.1": {
-      "expected": 48,
-      "matched": 44,
-      "recall": 0.917
+      "expected": 50,
+      "matched": 46,
+      "recall": 0.92
     },
     "1.3.2": {
       "expected": 20,
@@ -910,8 +910,8 @@
       "recall": 1
     },
     "2.1.1": {
-      "expected": 56,
-      "matched": 55,
+      "expected": 57,
+      "matched": 56,
       "recall": 0.982
     },
     "2.1.2": {
@@ -1050,9 +1050,9 @@
       "recall": 1
     },
     "3.3.2": {
-      "expected": 20,
-      "matched": 18,
-      "recall": 0.9
+      "expected": 21,
+      "matched": 19,
+      "recall": 0.905
     },
     "3.3.3": {
       "expected": 4,
@@ -1075,8 +1075,8 @@
       "recall": 1
     },
     "4.1.2": {
-      "expected": 107,
-      "matched": 106,
+      "expected": 110,
+      "matched": 109,
       "recall": 0.991
     },
     "4.1.3": {
@@ -1112,8 +1112,8 @@
       "recall": 1
     },
     "static": {
-      "expected": 73,
-      "matched": 73,
+      "expected": 79,
+      "matched": 79,
       "recall": 1
     },
     "visual": {
@@ -1138,7 +1138,7 @@
     "persona": 4,
     "runner": 18,
     "states": 80,
-    "static": 105,
+    "static": 111,
     "visual": 108,
     "voice": 30,
     "widgets": 49
@@ -6384,6 +6384,31 @@
       ]
     },
     {
+      "page": "static/body-aria-hidden.html",
+      "id": "static/body-aria-hidden#1",
+      "wcag": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "The page body has aria-hidden=\"true\", so screen readers are told the whole order confirmation, heading and text included, isn't there.",
+      "rules": [
+        "static/aria-hidden-body"
+      ]
+    },
+    {
+      "page": "static/braille-roledescription-alone.html",
+      "id": "static/braille-roledescription-alone#1",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "The slide has aria-brailleroledescription=\"sld\" but no aria-roledescription, so braille users get a short role with no spoken version behind it, and speech users hear only \"region\".",
+      "rules": [
+        "static/aria-braille-equivalent"
+      ]
+    },
+    {
       "page": "static/button-aria-checked.html",
       "id": "static/button-aria-checked#1",
       "wcag": [
@@ -6470,6 +6495,18 @@
       ]
     },
     {
+      "page": "static/dl-invalid-children.html",
+      "id": "static/dl-invalid-children#1",
+      "wcag": [
+        "1.3.1"
+      ],
+      "layer": "static",
+      "description": "A note is a p element directly inside the tent details description list, between the term and description pairs, so screen readers can't present it as a clean list of terms and values.",
+      "rules": [
+        "static/definition-list"
+      ]
+    },
+    {
       "page": "static/dt-dd-no-dl.html",
       "id": "static/dt-dd-no-dl#1",
       "wcag": [
@@ -6479,6 +6516,30 @@
       "description": "The product details are dt and dd elements in a plain div with no dl around them, so screen readers don't present them as a list of terms and descriptions.",
       "rules": [
         "static/dlitem"
+      ]
+    },
+    {
+      "page": "static/duplicate-id-hint.html",
+      "id": "static/duplicate-id-hint#1",
+      "wcag": [
+        "4.1.2"
+      ],
+      "layer": "static",
+      "description": "Both password hints have the id \"password-hint\" and both fields point at it with aria-describedby, so the confirm field is described by the new password's hint and its own hint is never read.",
+      "rules": [
+        "static/duplicate-id-aria"
+      ]
+    },
+    {
+      "page": "static/field-two-labels.html",
+      "id": "static/field-two-labels#1",
+      "wcag": [
+        "3.3.2"
+      ],
+      "layer": "static",
+      "description": "The phone field has two label elements: its label and a hint written as a second label, so screen readers may read a run-on name or only one of them.",
+      "rules": [
+        "static/form-field-multiple-labels"
       ]
     },
     {
@@ -6578,6 +6639,18 @@
       "description": "The search button shows only a magnifier icon, and its only name is the browser's \"Submit\", so a voice control user who says \"click search\" reaches nothing.",
       "rules": [
         "voice/no-visible-label"
+      ]
+    },
+    {
+      "page": "static/image-map-server-side.html",
+      "id": "static/image-map-server-side#1",
+      "wcag": [
+        "2.1.1"
+      ],
+      "layer": "static",
+      "description": "The centre map is a server-side image map (img ismap in a link), so keyboard users can only follow the link as a whole and can't pick the pool, gym or café.",
+      "rules": [
+        "static/server-side-image-map"
       ]
     },
     {
@@ -9869,9 +9942,9 @@
   "correctPatternNoise": [],
   "correctPatternPagesWithNoise": 0,
   "gaps": {
-    "scans": 968,
+    "scans": 981,
     "scansPartial": 0,
-    "pageViews": 1310,
+    "pageViews": 1323,
     "pageViewsWithGap": 0,
     "pageViewsPartial": 0,
     "partialByReason": {},
