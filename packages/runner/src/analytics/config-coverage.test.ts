@@ -110,6 +110,8 @@ describe('enginesNarrowedByConfig', () => {
 
   it("is true when the accessibility-tree engine's virtual screen reader is off", () => {
     expect(narrowed({ at: { virtualScreenReader: false } })).toBe(true);
+    expect(narrowed({ at: { narrowReadingOrder: false } })).toBe(true);
+    expect(narrowed({ at: { narrowReadingOrder: true } })).toBe(false);
     expect(narrowed({ at: { guidepup: true } })).toBe(false);
   });
 
