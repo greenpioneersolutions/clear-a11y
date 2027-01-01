@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Brightside Bakery: our shop</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      img { max-width: 100%; height: auto; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .offer { box-sizing: border-box; max-width: 600px; margin: 16px 0; padding: 24px 32px; background: #1f4e2c; color: #fff; font: bold 1.75rem/1.2 Arial, Helvetica, sans-serif; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <!-- Correct pattern: the bakery's wordmark, the first image in the header. The look of a logo
+           is essential (Understanding 1.4.5), and its alt names the brand. -->
+      <p><img src="../_assets/ocr/brightside-logo.png" alt="Brightside Bakery" width="280" height="64" /></p>
+    </header>
+    <main>
+      <h1>Our shop</h1>
+      <!-- Correct pattern (1.4.5, C22): the offer is real text styled with CSS. -->
+      <p class="offer">Winter coats half price this week.</p>
+      <!-- Correct pattern: a picture of a loaf with no words in it. -->
+      <p><img src="../_assets/ocr/loaf-photo.png" alt="A round loaf of bread on a wooden board" width="320" height="200" /></p>
+      <!-- Correct pattern (1.1.1): a picture of the shop, with a sign among other content, whose alt
+           says the sign's words. Text that is part of a picture with other significant content is
+           not an image of text (WCAG 2.2 definition). -->
+      <p><img src="../_assets/ocr/bakery-shopfront.png" alt="Bakery shopfront with a sign saying Fresh bread daily" width="320" height="240" /></p>
+      <p>Find us on the corner of Mill Lane, open every day from eight till six.</p>
+    </main>
+  </body>
+</html>

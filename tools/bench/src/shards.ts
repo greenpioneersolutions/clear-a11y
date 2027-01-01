@@ -6,6 +6,7 @@ import {
   type BenchmarkResult,
   type BenchmarkShard,
   type NativeBenchmarkResult,
+  type OcrBenchmarkResult,
   type PdfBenchmarkResult,
   type RepoBenchmarkResult,
 } from '@clear-a11y/runner';
@@ -43,6 +44,7 @@ export interface BenchShardFile {
   gaps: BenchmarkGaps;
   repo?: RepoBenchmarkResult;
   pdf?: PdfBenchmarkResult;
+  ocr?: OcrBenchmarkResult;
   native?: NativeBenchmarkResult;
   /**
    * The shard's site scan wall time and the runner's Tab walk timing lines (#507). Optional, so
@@ -73,6 +75,7 @@ export interface MergedBenchmark {
   options: ShardRunOptions;
   repo?: RepoBenchmarkResult;
   pdf?: PdfBenchmarkResult;
+  ocr?: OcrBenchmarkResult;
   native?: NativeBenchmarkResult;
   /** The Tab walk timing of every shard together, when every shard recorded it (#507). */
   tabWalk?: TabWalkTimingSummary;
@@ -151,13 +154,14 @@ export function mergeShards(
       byPage.set(page, [...(byPage.get(page) ?? []), ...findings]);
 
   const scored = scoreBenchmark(expected, byPage, options);
-  const carrier = shards.find((s) => s.repo || s.pdf || s.native);
+  const carrier = shards.find((s) => s.repo || s.pdf || s.ocr || s.native);
   const tabWalk = mergeTabWalkTiming(shards);
   return {
     result: { ...scored, gaps: mergeGaps(shards.map((s) => s.gaps)) },
     options: first.options,
     ...(carrier?.repo ? { repo: carrier.repo } : {}),
     ...(carrier?.pdf ? { pdf: carrier.pdf } : {}),
+    ...(carrier?.ocr ? { ocr: carrier.ocr } : {}),
     ...(carrier?.native ? { native: carrier.native } : {}),
     ...(tabWalk ? { tabWalk } : {}),
   };

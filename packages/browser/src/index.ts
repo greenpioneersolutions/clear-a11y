@@ -4,6 +4,8 @@ export type {
   Engine,
   Logger,
   PageContext,
+  AnnouncementObservation,
+  ImageTextObservation,
   Observation,
   PageHelpers,
   PassInput,

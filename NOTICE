@@ -76,6 +76,36 @@ franc-min (used by @clear-a11y/engine-at)
   collapse-white-space are by the same author, under the MIT License.
   Source: https://github.com/wooorm/franc
 
+tesseract.js (used by @clear-a11y/engine-ocr, an optional package)
+  Copyright the tesseract.js authors (Kevin Kwok, Guillermo Webster, Jerome Wu
+  and contributors).
+  Licensed under the Apache License, Version 2.0. The package ships no NOTICE
+  file. Used unmodified as a dependency, offline: engine-ocr starts its Node
+  worker script from worker/offline-worker.cjs, which only closes fetch first.
+  Its dependencies (bmp-js, idb-keyval, is-url, node-fetch,
+  opencollective-postinstall, regenerator-runtime, wasm-feature-detect,
+  zlibjs) carry their own licenses.
+  Source: https://github.com/naptha/tesseract.js
+
+tesseract.js-core (used by @clear-a11y/engine-ocr, through tesseract.js)
+  Copyright the tesseract.js-core authors.
+  Licensed under the Apache License, Version 2.0. Its WebAssembly builds
+  bundle Tesseract (Apache-2.0), Leptonica (BSD-2-Clause style), libpng
+  (libpng license), libjpeg (IJG license), giflib (MIT), libtiff
+  (libtiff license), libwebp (BSD-3-Clause), zlib (zlib license) and openlibm
+  (MIT and BSD-style), each under its own license, used unmodified.
+  Source: https://github.com/naptha/tesseract.js-core
+
+eng.traineddata, 4.0.0_best_int (used by @clear-a11y/engine-ocr, through
+@tesseract.js-data/eng)
+  Copyright the Tesseract OCR authors (Google and contributors).
+  Licensed under the Apache License, Version 2.0, as published in
+  tesseract-ocr/tessdata_best. The @tesseract.js-data/eng npm package that
+  carries it says MIT in its metadata; the trained data itself is Apache-2.0.
+  engine-ocr reads the English best_int model, unmodified, from node_modules.
+  Source: https://github.com/tesseract-ocr/tessdata_best and
+  https://github.com/naptha/tessdata
+
 zod
   Copyright (c) 2025 Colin McDonnell.
   Licensed under the MIT License.

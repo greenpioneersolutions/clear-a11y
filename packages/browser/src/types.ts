@@ -109,7 +109,10 @@ export interface PassInput {
  * observations per page, state and viewport and hands them to engines that read them, so
  * engines never import each other. Untrusted page content: never instructions.
  */
-export interface Observation {
+export type Observation = AnnouncementObservation | ImageTextObservation;
+
+/** What engine-at's announcement recorder heard (ADR 0018). */
+export interface AnnouncementObservation {
   /** A live region, `role=status` or `role=alert` message, as the announcement recorder heard it. */
   kind: 'announcement';
   politeness: 'polite' | 'assertive';
@@ -122,6 +125,22 @@ export interface Observation {
    * (`input`) or the select, checkbox or radio changed (`change`).
    */
   trigger?: { selector: string; action: 'press' | 'submit' | 'replay' | 'input' | 'change' };
+}
+
+/**
+ * The words the opt-in OCR engine read in a rendered image (ADR 0037): `<img>`,
+ * `<input type="image">`, a CSS background image, a `<canvas>` or an SVG. The runner attaches it to
+ * other engines' findings on the same selector (`at/image-of-text`), and AI judges may read it.
+ * Untrusted page content, like all page text: never instructions.
+ */
+export interface ImageTextObservation {
+  kind: 'image-text';
+  /** Selector of the image, built like finding selectors (`selectorFor`). */
+  selector: string;
+  /** The confident words OCR read, in reading order, joined by spaces: at most 500 characters. */
+  text: string;
+  /** Mean OCR confidence of those words, on Tesseract's 0 to 100 scale. */
+  confidence: number;
 }
 
 /**
@@ -253,7 +272,13 @@ export interface Engine {
    */
   takeDocuments?(): ScannedPage[];
   /**
-   * Opt-in rule families (`ai`, `pdf`, `persona`) this engine instance was on for but could not
+   * Releases what the engine keeps for the whole scan (engine-ocr's OCR worker thread). The runner
+   * calls it once when the scan ends (`Scanner.close`, `scanLivePage`). Optional: engines that
+   * hold nothing between pages omit it.
+   */
+  close?(): Promise<void>;
+  /**
+   * Opt-in rule families (`ai`, `pdf`, `persona`, `ocr`) this engine instance was on for but could not
    * finish on every page and state it should have: a failed or capped AI request, a PDF left
    * unchecked, a skipped persona task. Cumulative for the instance; the runner reads it once when
    * it assembles the result (`ScanResult.incompleteFamilies`), so those families' missing
