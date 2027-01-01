@@ -150,32 +150,93 @@ export function elementsBeforeStop(this: Node, target: Element, max: number): El
 /**
  * One step down from a target (or its label) to the element a click landed on: into its open
  * shadow root, or to its child element number `index` (counting elements only), whose local name
- * must be `tag`.
+ * must be `tag` and whose `fingerprint` must be `print`.
  */
-export type ClickLeafStep = { shadow: true } | { index: number; tag: string };
+export type ClickLeafStep = { shadow: true } | { index: number; tag: string; print: string };
 
 /**
  * The element a click landed on, as a path from the target (ADR 0035, Amendment 6). The live run
  * records it for each click; the text spacing replays must click that same element, so a listener
  * on the document (delegated events, as in React) sees the same event target as on the live run.
  * An empty path is the target itself. `label` starts from the target's label number `label`
- * (`labels`) instead, for a click on a label of the target.
+ * (`labels`) instead, for a click on a label of the target. `at` is where in the element's box the
+ * live click landed (fractions of its width and height), tried first. Page structure and a hash
+ * only: never logged or reported.
  */
 export interface ClickLeaf {
   label?: number;
   path: readonly ClickLeafStep[];
+  at?: { x: number; y: number };
 }
 
 /** Longest path recorded for a click's element; a deeper one isn't recorded (and can't be followed). */
 export const MAX_LEAF_DEPTH = 32;
 
 /**
- * Runs in an isolated world, on the hit element (`this`), after the walk passed: the path from the
- * target (or the target's label, as `walkFromHit` stops) down to it, or null when it is deeper than
- * `max` or can't be written as a path. Self-contained: it is sent as source text.
+ * Runs in an isolated world: the element a hit node stands for. A text node stands for its parent.
+ * A pseudo-element (`::before`, `::after`), which DevTools resolves to an element that isn't among
+ * its parent's children, stands for the element it belongs to: that element is the click's event
+ * target. Sent with the functions that use it (`inPage`).
  */
-export function leafPath(this: Node, target: Element, max: number): ClickLeaf | null {
-  let node: Node | null = this.nodeType === 1 ? this : this.parentNode;
+export function ownElement(node: Node): Element | null {
+  const el = node.nodeType === 1 ? (node as Element) : node.parentNode;
+  if (!(el instanceof Element)) return null;
+  const parent = el.parentNode;
+  if (parent instanceof Element || parent instanceof ShadowRoot) {
+    if (!Array.prototype.includes.call(parent.children, el)) {
+      return parent instanceof Element ? parent : null;
+    }
+  }
+  return el;
+}
+
+/**
+ * Runs in an isolated world: a short hash (FNV-1a, 32 bits) of what identifies an element in a path
+ * step: its tag, id, role, `aria-*` and `data-*` attributes, `href` and trimmed text. A re-render
+ * that puts another element (another action) at the same position changes it. Never logged or
+ * reported. Sent with the functions that use it (`inPage`).
+ */
+export function fingerprint(el: Element): string {
+  const parts = [el.localName, el.id, el.getAttribute('role') ?? '', el.getAttribute('href') ?? ''];
+  const names = Array.from(el.attributes, (a) => a.name).sort();
+  for (const name of names) {
+    if (name.startsWith('data-clear-a11y')) continue;
+    if (name.startsWith('aria-') || name.startsWith('data-')) {
+      parts.push(`${name}=${el.getAttribute(name) ?? ''}`);
+    }
+  }
+  parts.push((el.textContent ?? '').slice(0, 20_000).replace(/\s+/g, ' ').trim());
+  const text = parts.join('\u0000');
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+}
+
+/** The helpers the in-page functions below use, as source text. */
+const PAGE_HELPERS = `const ownElement = ${ownElement.toString()};\nconst fingerprint = ${fingerprint.toString()};`;
+
+/** `fn` as a function declaration to send, with `ownElement` and `fingerprint` defined for it. */
+function inPage(fn: { toString(): string }): string {
+  return `function (...args) {\n${PAGE_HELPERS}\nreturn (${fn.toString()}).apply(this, args);\n}`;
+}
+
+/**
+ * Runs in an isolated world (`inPage`), on the hit node (`this`), after the walk passed: the path
+ * from the target (or the target's label, as `walkFromHit` stops) down to the element it stands
+ * for (`ownElement`), with each step's `fingerprint`, and where in that element's box the point
+ * `view` (viewport pixels) is. Null when it is deeper than `max` or can't be written as a path.
+ */
+export function leafPath(
+  this: Node,
+  target: Element,
+  max: number,
+  view: { x: number; y: number },
+): ClickLeaf | null {
+  const leaf = ownElement(this);
+  let node: Node | null = leaf;
   const up: ClickLeafStep[] = [];
   // The target first, as `walkFromHit` decides: only when it isn't on the chain, its label.
   let onChain = false;
@@ -183,17 +244,33 @@ export function leafPath(this: Node, target: Element, max: number): ClickLeaf | 
     if (n === target) onChain = true;
     n = n instanceof ShadowRoot ? n.host : n.parentNode;
   }
+  const at = (): { x: number; y: number } | undefined => {
+    const r = leaf?.getBoundingClientRect();
+    if (!r || !(r.width > 0) || !(r.height > 0)) return undefined;
+    const frac = (v: number): number => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
+    return { x: frac((view.x - r.left) / r.width), y: frac((view.y - r.top) / r.height) };
+  };
+  const done = (label?: number): ClickLeaf => {
+    const where = at();
+    return {
+      ...(label !== undefined ? { label } : {}),
+      path: up.reverse(),
+      ...(where ? { at: where } : {}),
+    };
+  };
   while (node && up.length <= max) {
-    if (node === target) return { path: up.reverse() };
+    if (node === target) return done();
     if (!onChain && node instanceof HTMLLabelElement && node.control === target) {
       const labels = Array.from((target as HTMLInputElement).labels ?? []);
-      const at = labels.indexOf(node);
-      return at < 0 ? null : { label: at, path: up.reverse() };
+      const index = labels.indexOf(node);
+      return index < 0 ? null : done(index);
     }
     if (!(node instanceof Element)) return null;
     const parent: Node | null = node.parentNode;
     if (!(parent instanceof Element) && !(parent instanceof ShadowRoot)) return null;
-    up.push({ index: Array.prototype.indexOf.call(parent.children, node), tag: node.localName });
+    const index = Array.prototype.indexOf.call(parent.children, node);
+    if (index < 0) return null;
+    up.push({ index, tag: node.localName, print: fingerprint(node) });
     if (parent instanceof ShadowRoot) {
       up.push({ shadow: true });
       node = parent.host;
@@ -203,8 +280,8 @@ export function leafPath(this: Node, target: Element, max: number): ClickLeaf | 
 }
 
 /**
- * Runs in an isolated world, on the pinned target (`this`): the element at `leaf`'s path, or null
- * when any step is missing or has another tag. Self-contained: it is sent as source text.
+ * Runs in an isolated world (`inPage`), on the pinned target (`this`): the element at `leaf`'s
+ * path, or null when any step is missing, has another tag or another `fingerprint`.
  */
 export function findLeaf(this: Element, leaf: ClickLeaf): Element | null {
   const follow = (target: Element): Element | null => {
@@ -219,7 +296,7 @@ export function findLeaf(this: Element, leaf: ClickLeaf): Element | null {
         continue;
       }
       const next: Element | undefined = at.children[step.index];
-      if (!next || next.localName !== step.tag) return null;
+      if (!next || next.localName !== step.tag || fingerprint(next) !== step.print) return null;
       at = next;
     }
     return at instanceof Element ? at : null;
@@ -227,9 +304,9 @@ export function findLeaf(this: Element, leaf: ClickLeaf): Element | null {
   return follow(this);
 }
 
-/** Runs in an isolated world, on the hit node (`this`): whether its element is `leaf`. */
+/** Runs in an isolated world (`inPage`), on the hit node (`this`): whether it stands for `leaf`. */
 function isLeaf(this: Node, leaf: Element): boolean {
-  return (this.nodeType === 1 ? this : this.parentNode) === leaf;
+  return ownElement(this) === leaf;
 }
 
 /** Most elements between the hit and the target that are asked about shadow roots and listeners. */
@@ -261,6 +338,45 @@ const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFi
 /** Most of the target's boxes whose centres are tried. */
 const MAX_QUADS = 3;
 
+/** The centres of the first `MAX_QUADS` boxes (`DOM.getContentQuads`). Pure. */
+function quadCentres(quads: readonly (readonly number[])[]): { x: number; y: number }[] {
+  const centres: { x: number; y: number }[] = [];
+  for (const q of quads.slice(0, MAX_QUADS)) {
+    if (q.length !== 8 || !q.every(finite)) continue;
+    const xs = [q[0], q[2], q[4], q[6]] as number[];
+    const ys = [q[1], q[3], q[5], q[7]] as number[];
+    centres.push({ x: xs.reduce((a, b) => a + b, 0) / 4, y: ys.reduce((a, b) => a + b, 0) / 4 });
+  }
+  return centres;
+}
+
+const usableBox = (box: ClickBox | null): box is ClickBox =>
+  box !== null &&
+  [box.x, box.y, box.width, box.height].every(finite) &&
+  box.width >= 1 &&
+  box.height >= 1;
+
+const inside = (box: ClickBox, x: number, y: number): boolean =>
+  x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height;
+
+/** `points` as whole pixels inside `box`, every `clip` box and the viewport, once each. Pure. */
+function keepPoints(
+  points: readonly { x: number; y: number }[],
+  box: ClickBox,
+  clips: readonly ClickBox[],
+  viewport: { width: number; height: number },
+): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  for (const c of points) {
+    const x = Math.floor(c.x);
+    const y = Math.floor(c.y);
+    const inView = x >= 0 && y >= 0 && x < viewport.width && y < viewport.height;
+    if (!inView || !inside(box, x, y) || !clips.every((b) => inside(b, x, y))) continue;
+    if (!out.some((p) => p.x === x && p.y === y)) out.push({ x, y });
+  }
+  return out;
+}
+
 /**
  * The whole CSS pixels to try clicking, in order: the centre of each of the target's first boxes
  * (`quads`, from the browser's `DOM.getContentQuads`: the first is where Playwright itself clicks;
@@ -273,25 +389,32 @@ export function candidatePoints(
   box: ClickBox | null,
   viewport: { width: number; height: number },
 ): { x: number; y: number }[] {
-  if (!box || ![box.x, box.y, box.width, box.height].every(finite)) return [];
-  if (box.width < 1 || box.height < 1) return [];
-  const centres: { x: number; y: number }[] = [];
-  for (const q of quads.slice(0, MAX_QUADS)) {
-    if (q.length !== 8 || !q.every(finite)) continue;
-    const xs = [q[0], q[2], q[4], q[6]] as number[];
-    const ys = [q[1], q[3], q[5], q[7]] as number[];
-    centres.push({ x: xs.reduce((a, b) => a + b, 0) / 4, y: ys.reduce((a, b) => a + b, 0) / 4 });
-  }
-  centres.push({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
-  const out: { x: number; y: number }[] = [];
-  for (const c of centres) {
-    const x = Math.floor(c.x);
-    const y = Math.floor(c.y);
-    const inBox = x >= box.x && x < box.x + box.width && y >= box.y && y < box.y + box.height;
-    const inView = x >= 0 && y >= 0 && x < viewport.width && y < viewport.height;
-    if (inBox && inView && !out.some((p) => p.x === x && p.y === y)) out.push({ x, y });
-  }
-  return out;
+  if (!usableBox(box)) return [];
+  const centres = [...quadCentres(quads), { x: box.x + box.width / 2, y: box.y + box.height / 2 }];
+  return keepPoints(centres, box, [], viewport);
+}
+
+/**
+ * The whole CSS pixels to try on the element the live run clicked (a text spacing replay): first
+ * the same place in its box as the live click (`at`), then the centres of its first boxes and of
+ * its bounding box (`leafBox`, around `quads`). Only points inside `leafBox`, the target's box
+ * (`clip`, when the element is inside the target) and the viewport are kept. Pure.
+ */
+export function leafCandidatePoints(
+  quads: readonly (readonly number[])[],
+  leafBox: ClickBox | null,
+  at: { x: number; y: number } | undefined,
+  clip: ClickBox | null,
+  viewport: { width: number; height: number },
+): { x: number; y: number }[] {
+  if (!usableBox(leafBox)) return [];
+  const points = [
+    ...(at ? [{ x: leafBox.x + at.x * leafBox.width, y: leafBox.y + at.y * leafBox.height }] : []),
+    ...quadCentres(quads),
+    { x: leafBox.x + leafBox.width / 2, y: leafBox.y + leafBox.height / 2 },
+  ];
+  if (clip && !usableBox(clip)) return [];
+  return keepPoints(points, leafBox, clip ? [clip] : [], viewport);
 }
 
 /**
@@ -441,11 +564,24 @@ async function controlBetween(
 ): Promise<'shadow' | 'nested' | undefined> {
   const { node } = await cdp.send('DOM.describeNode', { objectId });
   if ((node.shadowRoots?.length ?? 0) > 0) return 'shadow';
-  const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId, depth: 1 });
-  const own = listeners.filter(
-    (l) => l.backendNodeId === undefined || l.backendNodeId === node.backendNodeId,
-  );
-  return own.some((l) => CLICK_LISTENER_TYPES.has(l.type)) ? 'nested' : undefined;
+  // Listeners are listed per world: the page's own (`addEventListener`, `onclick`) only show on
+  // the node resolved in the page's main world. Resolving and listing are the browser's own
+  // calls, which the page's scripts can't see or change.
+  const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: node.backendNodeId });
+  const mainId = object.objectId;
+  if (!mainId) return 'nested';
+  try {
+    const { listeners } = await cdp.send('DOMDebugger.getEventListeners', {
+      objectId: mainId,
+      depth: 1,
+    });
+    const own = listeners.filter(
+      (l) => l.backendNodeId === undefined || l.backendNodeId === node.backendNodeId,
+    );
+    return own.some((l) => CLICK_LISTENER_TYPES.has(l.type)) ? 'nested' : undefined;
+  } finally {
+    await cdp.send('Runtime.releaseObject', { objectId: mainId }).catch(() => undefined);
+  }
 }
 
 /** What `checkPoint` found at one point. */
@@ -462,6 +598,7 @@ type PointVerdict =
 async function checkPoint(
   cdp: CDPSession,
   pinned: PinnedTarget,
+  view: { x: number; y: number },
   page: { x: number; y: number },
   leafId?: string,
 ): Promise<PointVerdict> {
@@ -520,7 +657,7 @@ async function checkPoint(
     if (leafId) {
       const same = await cdp.send('Runtime.callFunctionOn', {
         objectId: hitId,
-        functionDeclaration: isLeaf.toString(),
+        functionDeclaration: inPage(isLeaf),
         arguments: [{ objectId: leafId }],
         returnByValue: true,
       });
@@ -528,8 +665,8 @@ async function checkPoint(
     }
     const path = await cdp.send('Runtime.callFunctionOn', {
       objectId: hitId,
-      functionDeclaration: leafPath.toString(),
-      arguments: [{ objectId: pinned.targetId }, { value: MAX_LEAF_DEPTH }],
+      functionDeclaration: inPage(leafPath),
+      arguments: [{ objectId: pinned.targetId }, { value: MAX_LEAF_DEPTH }, { value: view }],
       returnByValue: true,
     });
     const leaf = path.exceptionDetails ? null : parseLeaf(path.result.value);
@@ -543,26 +680,39 @@ async function checkPoint(
 /** A `ClickLeaf` read back from the page, checked field by field, or null. Pure. */
 export function parseLeaf(value: unknown): ClickLeaf | null {
   if (typeof value !== 'object' || value === null) return null;
-  const v = value as { label?: unknown; path?: unknown };
+  const v = value as { label?: unknown; path?: unknown; at?: unknown };
   if (v.label !== undefined && !(Number.isInteger(v.label) && (v.label as number) >= 0))
     return null;
   if (!Array.isArray(v.path) || v.path.length > MAX_LEAF_DEPTH + 1) return null;
   const path: ClickLeafStep[] = [];
   for (const raw of v.path as unknown[]) {
     if (typeof raw !== 'object' || raw === null) return null;
-    const step = raw as { shadow?: unknown; index?: unknown; tag?: unknown };
+    const step = raw as { shadow?: unknown; index?: unknown; tag?: unknown; print?: unknown };
     if (step.shadow === true) path.push({ shadow: true });
     else if (
       Number.isInteger(step.index) &&
       (step.index as number) >= 0 &&
       typeof step.tag === 'string' &&
       step.tag.length > 0 &&
-      step.tag.length <= 100
+      step.tag.length <= 100 &&
+      typeof step.print === 'string' &&
+      /^[0-9a-f]{8}$/.test(step.print)
     ) {
-      path.push({ index: step.index as number, tag: step.tag });
+      path.push({ index: step.index as number, tag: step.tag, print: step.print });
     } else return null;
   }
-  return { ...(v.label !== undefined ? { label: v.label as number } : {}), path };
+  let at: { x: number; y: number } | undefined;
+  if (v.at !== undefined) {
+    const a = v.at as { x?: unknown; y?: unknown } | null;
+    const frac = (n: unknown): n is number => finite(n) && n >= 0 && n <= 1;
+    if (!a || !frac(a.x) || !frac(a.y)) return null;
+    at = { x: a.x, y: a.y };
+  }
+  return {
+    ...(v.label !== undefined ? { label: v.label as number } : {}),
+    path,
+    ...(at ? { at } : {}),
+  };
 }
 
 /** The box around `quads` (viewport CSS pixels), or null when there are none. Pure. */
@@ -594,10 +744,12 @@ export interface FoundPoint {
  * target moves on to the next; one on another control inside it, in a shadow tree or that can't
  * be checked stops the check. Never sends input. `cdp` is the page's DevTools session.
  *
- * With `expect` (a text spacing replay: the element the live run clicked), the points are the
- * centres of that element's boxes, found from the target by its path, and the hit must be that
- * element itself; a point on something else inside the target moves on to the next, and when none
- * is left the check declines with `leaf`. An element that is gone, or has no box, declines too.
+ * With `expect` (a text spacing replay: the element the live run clicked), the element is found
+ * from the target by its path (tags and fingerprints, `findLeaf`); the points are where the live
+ * click landed in its box, then the centres of its boxes, kept inside the target's box; and the
+ * hit must be that element itself. A point on something else inside the target moves on to the
+ * next, and when none is left the check declines with `leaf`. An element that is gone, changed or
+ * has no point to try declines too.
  */
 export async function findClickPoint(
   page: Page,
@@ -611,12 +763,11 @@ export async function findClickPoint(
   if (!pinned) return { refused: 'unknown' };
   let leafId: string | undefined;
   try {
-    let boxes = box;
     let quadsOf = pinned.targetId;
     if (expect) {
       const found = await cdp.send('Runtime.callFunctionOn', {
         objectId: pinned.targetId,
-        functionDeclaration: findLeaf.toString(),
+        functionDeclaration: inPage(findLeaf),
         arguments: [{ value: expect }],
       });
       leafId = found.exceptionDetails ? undefined : found.result.objectId;
@@ -628,21 +779,30 @@ export async function findClickPoint(
     const { quads } = await cdp
       .send('DOM.getContentQuads', { objectId: quadsOf })
       .catch(() => ({ quads: [] as number[][] }));
-    if (expect) {
-      boxes = quadsBox(quads);
-      if (!boxes) return { refused: 'leaf' };
-    }
     const metrics = await cdp.send('Page.getLayoutMetrics');
     const vv = metrics.cssVisualViewport;
     // Pinch zoom, or a scroll offset between pixels: the page point isn't a whole pixel.
     if (vv.scale !== 1 || !Number.isInteger(vv.pageX) || !Number.isInteger(vv.pageY)) {
       return { refused: 'unknown' };
     }
+    // On the live run's element: where the live click landed first, and only inside the target's
+    // box unless the element is a label of the target.
+    const points = expect
+      ? leafCandidatePoints(
+          quads,
+          quadsBox(quads),
+          expect.at,
+          expect.label === undefined ? (box ?? { x: 0, y: 0, width: 0, height: 0 }) : null,
+          viewport,
+        )
+      : candidatePoints(quads, box, viewport);
+    if (expect && points.length === 0) return { refused: 'leaf' };
     let otherLeaf = false;
-    for (const point of candidatePoints(quads, boxes, viewport)) {
+    for (const point of points) {
       const verdict = await checkPoint(
         cdp,
         pinned,
+        point,
         { x: vv.pageX + point.x, y: vv.pageY + point.y },
         leafId,
       );

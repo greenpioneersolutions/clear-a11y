@@ -20,7 +20,13 @@ import {
   type FlowDriver,
   type FlowElement,
 } from './flow-replay.js';
-import { candidatePoints, MAX_LEAF_DEPTH, parseLeaf, quadsBox } from './click-check.js';
+import {
+  candidatePoints,
+  leafCandidatePoints,
+  MAX_LEAF_DEPTH,
+  parseLeaf,
+  quadsBox,
+} from './click-check.js';
 
 const SECRET = 'correct-horse-battery';
 
@@ -376,10 +382,10 @@ describe('runFlowSteps', () => {
     ]);
   });
 
-  it('leaves out a control it could not read, and still runs the step', async () => {
+  it('reports a control it could not read as unreadable (risk unknown), and still runs the step', async () => {
     const go = JSON.stringify({ css: '#go' });
     const { driver, log } = fakeDriver({ unreadable: [go] });
-    const seen: number[] = [];
+    const seen: [number, FlowControlSeen][] = [];
     const result = await runFlowSteps(
       driver,
       flowOf([
@@ -390,11 +396,12 @@ describe('runFlowSteps', () => {
         values: new Map(),
         allowedOrigins: allowed,
         onScan: async () => undefined,
-        onControl: (i) => seen.push(i),
+        onControl: (i, control) => seen.push([i, control]),
       },
     );
     expect(result).toEqual({ ok: true });
-    expect(seen).toEqual([]);
+    // A failed read says nothing about what is inside: fail closed.
+    expect(seen).toEqual([[0, { field: false, nestedUnreadable: true }]]);
     expect(log).toContain(`click ${go}`);
   });
 
@@ -560,20 +567,42 @@ describe('candidatePoints', () => {
 describe('click leaves (ADR 0035, Amendment 6)', () => {
   it('reads back a path from the page only when every field is as written', () => {
     expect(parseLeaf({ path: [] })).toEqual({ path: [] });
-    expect(parseLeaf({ label: 0, path: [{ shadow: true }, { index: 2, tag: 'span' }] })).toEqual({
+    const step = { index: 2, tag: 'span', print: '0a1b2c3d' };
+    expect(parseLeaf({ label: 0, path: [{ shadow: true }, step], at: { x: 0.5, y: 0 } })).toEqual({
       label: 0,
-      path: [{ shadow: true }, { index: 2, tag: 'span' }],
+      path: [{ shadow: true }, step],
+      at: { x: 0.5, y: 0 },
     });
     expect(parseLeaf(null)).toBeNull();
-    expect(parseLeaf({ path: [{ index: -1, tag: 'p' }] })).toBeNull();
-    expect(parseLeaf({ path: [{ index: 1.5, tag: 'p' }] })).toBeNull();
-    expect(parseLeaf({ path: [{ index: 0, tag: '' }] })).toBeNull();
+    expect(parseLeaf({ path: [{ ...step, index: -1 }] })).toBeNull();
+    expect(parseLeaf({ path: [{ ...step, index: 1.5 }] })).toBeNull();
+    expect(parseLeaf({ path: [{ ...step, tag: '' }] })).toBeNull();
+    // Every step carries its fingerprint, a hash of 8 hex digits.
+    expect(parseLeaf({ path: [{ index: 0, tag: 'p' }] })).toBeNull();
+    expect(parseLeaf({ path: [{ ...step, print: 'Remove' }] })).toBeNull();
     expect(parseLeaf({ label: 'x', path: [] })).toBeNull();
-    expect(
-      parseLeaf({
-        path: Array.from({ length: MAX_LEAF_DEPTH + 2 }, () => ({ index: 0, tag: 'div' })),
-      }),
-    ).toBeNull();
+    expect(parseLeaf({ path: [], at: { x: 1.5, y: 0 } })).toBeNull();
+    expect(parseLeaf({ path: Array.from({ length: MAX_LEAF_DEPTH + 2 }, () => step) })).toBeNull();
+  });
+
+  it('tries the live click’s place in the element first, inside the target’s box only', () => {
+    const view = { width: 800, height: 600 };
+    const leafBox = { x: 0, y: 100, width: 300, height: 40 };
+    const quads = [[0, 100, 300, 100, 300, 140, 0, 140]];
+    const target = { x: 0, y: 0, width: 300, height: 130 };
+    expect(leafCandidatePoints(quads, leafBox, { x: 0.1, y: 0.25 }, target, view)).toEqual([
+      { x: 30, y: 110 },
+      { x: 150, y: 120 },
+    ]);
+    // Outside the target's box (the spacing pushed it out): no point to try.
+    expect(leafCandidatePoints(quads, leafBox, undefined, { ...target, height: 90 }, view)).toEqual(
+      [],
+    );
+    // A label of the target isn't clipped to the target.
+    expect(leafCandidatePoints(quads, leafBox, undefined, null, view)).toEqual([
+      { x: 150, y: 120 },
+    ]);
+    expect(leafCandidatePoints(quads, null, undefined, target, view)).toEqual([]);
   });
 
   it('boxes the quads of the live run’s element, or none without quads', () => {
@@ -615,9 +644,10 @@ describe('runFlowSteps with click leaves', () => {
       steps: [
         { do: 'click', target: { css: '.a' } },
         { do: 'click', target: { css: '.b' } },
+        { do: 'scan', state: 'after' },
       ],
     });
-    if (!flow.ok) throw new Error('bad flow');
+    if (!flow.ok) throw new Error(JSON.stringify(flow.issues));
     const live = await runFlowSteps(driver, flow.flow, {
       values: new Map(),
       allowedOrigins: ['https://app.test'],

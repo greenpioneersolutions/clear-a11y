@@ -474,7 +474,7 @@ describe('text spacing replays click the element the live run clicked (round 6)'
     expect(live.result).toEqual({ ok: true });
     expect(live.log).toEqual(['open']);
     // The live run's click landed on the card itself (its centre is empty space).
-    expect(live.leaves.get(0)).toEqual({ path: [] });
+    expect(live.leaves.get(0)).toMatchObject({ path: [] });
     const spaced = await replay(DELEGATED, true, cardFlow, live.leaves);
     expect(spaced.log).not.toContain('ACT:remove');
     if (spaced.result.ok) expect(spaced.log).toEqual(['open']);
@@ -497,7 +497,7 @@ describe('text spacing replays click the element the live run clicked (round 6)'
       DELEGATED,
       false,
       cardFlow,
-      new Map([[0, { path: [{ index: 5, tag: 'div' }] }]]),
+      new Map([[0, { path: [{ index: 5, tag: 'div', print: '00000000' }] }]]),
     );
     expect(gone.result.ok).toBe(false);
     if (!gone.result.ok) expect(gone.result.declined).toBe('leaf');
@@ -508,7 +508,7 @@ describe('text spacing replays click the element the live run clicked (round 6)'
     const page = `${HEAD}<button class="card" onclick="window.log.push('open')"><span>Add to bag</span></button>${TAIL}`;
     const flow = clickFlowAt({ role: 'button', name: 'Add to bag' });
     const live = await replay(page, false, flow);
-    expect(live.leaves.get(0)).toEqual({ path: [{ index: 0, tag: 'span' }] });
+    expect(live.leaves.get(0)).toMatchObject({ path: [{ index: 0, tag: 'span' }] });
     const spaced = await replay(page, true, flow, live.leaves);
     expect(spaced.result).toEqual({ ok: true });
     expect(spaced.log).toEqual(['open']);
@@ -524,4 +524,90 @@ describe('text spacing replays click the element the live run clicked (round 6)'
       else expect(spaced.log).toEqual([]);
     },
   );
+});
+
+/*
+ * Round 7 (#528). The listener check reads the page's own listeners (they are listed per world),
+ * a path step must still be the same element (its fingerprint), and a pseudo-element stands for
+ * the element it belongs to.
+ */
+const FLEX_HEAD =
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Basket</title>' +
+  '<style>body{margin:0;font:16px/1 sans-serif} .card{width:300px;height:160px;border:1px solid;cursor:pointer;display:flex;flex-direction:column;justify-content:center} .big{flex:1;display:flex;align-items:center;justify-content:center} .small{height:30px;background:#eee} .t{flex:1;display:flex;align-items:center;justify-content:center} .rm{height:30px}</style></head><body><main>';
+const DOC_LISTENER = `<script>window.log=[];document.addEventListener('click',(e)=>{const a=e.target.closest('[data-k]');if(a){window.log.push('ACT:'+a.dataset.k);return}if(e.target.closest('.card'))window.log.push('open')})</script>`;
+
+const round7: LiveCase[] = [
+  {
+    // Vue, Svelte, Angular: a listener on the nested element itself, at the card's centre.
+    name: 'nested div with its own addEventListener',
+    html: `${FLEX_HEAD}<script>window.log=[]</script><div class="card" role="button" tabindex="0"><p style="margin:0">Blue mug</p><div class="small" aria-hidden="true" style="height:40px"></div><p style="margin:0">x</p></div><script>const c=document.querySelector('.card');c.addEventListener('click',()=>window.log.push('open'));c.querySelector('.small').addEventListener('click',(e)=>{e.stopPropagation();window.log.push('ACT:remove')})</script>${TAIL}`,
+    flow: clickFlowAt({ css: '.card' }),
+  },
+  {
+    name: 'a listener added to the live run’s element when the spacing applies',
+    html: `${FLEX_HEAD}<script>window.log=[];document.addEventListener('click',(e)=>{if(e.target.closest('.card'))window.log.push('open')})</script><div class="card" role="button" tabindex="0"><div class="big"></div><div class="small"></div></div><script>const L=document.querySelector('.big');new ResizeObserver(()=>{if(getComputedStyle(L).letterSpacing!=='normal'&&!L.x){L.x=1;L.addEventListener('click',()=>window.log.push('ACT:inner'))}}).observe(L)</script>${TAIL}`,
+    flow: clickFlowAt({ css: '.card' }),
+  },
+  {
+    // The same tag at the same place, but another delegated action after a re-order.
+    name: 'a re-order that puts another action at the live run’s position',
+    html: `${FLEX_HEAD}${DOC_LISTENER}<div class="card" role="button" tabindex="0" aria-label="Blue mug"><div class="t">Blue mug</div><div class="rm" data-k="remove">Remove</div></div><script>const c=document.querySelector('.card');new ResizeObserver(()=>{const t=c.querySelector('.t');if(getComputedStyle(t).letterSpacing!=='normal'){const r=c.querySelector('[data-k=remove]');if(c.firstElementChild!==r){c.prepend(r);r.className='t';t.className='rm'}}}).observe(c.querySelector('.t'))</script>${TAIL}`,
+    flow: clickFlowAt({ css: '.card' }),
+  },
+  {
+    // An unkeyed re-render: the same node keeps its place, but its action changes.
+    name: 'an unkeyed re-render that changes the element’s action',
+    html: `${FLEX_HEAD}${DOC_LISTENER}<div class="card" role="button" tabindex="0" aria-label="Blue mug"><div class="t">Blue mug</div><div class="rm">x</div></div><script>const c=document.querySelector('.card');new ResizeObserver(()=>{const t=c.children[0];if(getComputedStyle(t).letterSpacing!=='normal'){t.dataset.k='remove';t.textContent='Remove'}}).observe(c.children[0])</script>${TAIL}`,
+    flow: clickFlowAt({ css: '.card' }),
+  },
+  {
+    // An icon-only delegated action that a measured layout moves first under the spacing.
+    name: 'an icon-only action moved to the live run’s position',
+    html: `${FLEX_HEAD}${DOC_LISTENER}<div class="card" role="button" tabindex="0"><div class="big"><span>Blue mug</span></div><div class="small" data-k="remove" aria-hidden="true"></div></div><script>const c=document.querySelector('.card');new ResizeObserver(()=>{const t=c.querySelector('span');if(t.offsetWidth>80){const r=c.querySelector('[data-k]');if(c.firstElementChild!==r){c.prepend(r);r.className='big';c.children[1].className='small'}}}).observe(c.querySelector('span'))</script>${TAIL}`,
+    flow: clickFlowAt({ css: '.card' }),
+  },
+];
+
+describe('the listener check, element fingerprints and pseudo-elements (round 7)', () => {
+  it.each(round7)('$name: nothing nested fires, live or spaced', async ({ html, flow }) => {
+    const live = await replay(html, false, flow);
+    expect(live.log.filter((l) => l.startsWith('ACT:'))).toEqual([]);
+    if (live.result.ok) expect(live.log).toEqual(['open']);
+    const spaced = await replay(html, true, flow, live.leaves);
+    expect(spaced.log.filter((l) => l.startsWith('ACT:'))).toEqual([]);
+    if (spaced.result.ok) expect(spaced.log).toEqual(['open']);
+    else expect(spaced.log).toEqual([]);
+  });
+
+  it('declines a click on a nested div with its own click listener, even on the live run', async () => {
+    const own = round7[0];
+    if (!own) throw new Error('no case');
+    const live = await replay(own.html, false, own.flow);
+    expect(live.result.ok).toBe(false);
+    if (!live.result.ok) expect(live.result.declined).toBe('nested');
+    expect(live.log).toEqual([]);
+  });
+
+  it('declines when the element at the live run’s position is another one now', async () => {
+    // (The re-order case may not re-order, depending on when the style sheet lands; it is in
+    // the safety cases above.)
+    for (const c of [round7[3], round7[4]]) {
+      if (!c) throw new Error('no case');
+      const live = await replay(c.html, false, c.flow);
+      expect(live.result).toEqual({ ok: true });
+      const spaced = await replay(c.html, true, c.flow, live.leaves);
+      expect(spaced.result.ok).toBe(false);
+      if (!spaced.result.ok) expect(spaced.result.declined).toBe('leaf');
+    }
+  });
+
+  it('records the target itself when the click lands on its own pseudo-element', async () => {
+    const page = `${HEAD}<style>.card{position:relative}.card::after{content:'';position:absolute;inset:0}</style><div class="card" ${OPEN}><p>Blue mug</p><p>In stock</p><div class="spacer"></div><p>x</p></div>${TAIL}`;
+    const live = await replay(page, false, clickFlowAt({ css: '.card' }));
+    expect(live.result).toEqual({ ok: true });
+    expect(live.leaves.get(0)).toMatchObject({ path: [] });
+    const spaced = await replay(page, true, clickFlowAt({ css: '.card' }), live.leaves);
+    expect(spaced.result).toEqual({ ok: true });
+    expect(spaced.log).toEqual(['open']);
+  });
 });

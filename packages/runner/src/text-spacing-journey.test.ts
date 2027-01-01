@@ -447,7 +447,7 @@ describe('runTextSpacingJourney', () => {
   });
 
   it('passes the live run’s click elements to both replays', async () => {
-    const clickLeaves = new Map([[4, { path: [{ index: 0, tag: 'span' }] }]]);
+    const clickLeaves = new Map([[4, { path: [{ index: 0, tag: 'span', print: '0a1b2c3d' }] }]]);
     const { gate, asked } = fakeGate([]);
     gate.replay = (async (input: JourneyReplayInput) => {
       asked.push(input);
