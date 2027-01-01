@@ -208,6 +208,27 @@ describe('engine-widgets (integration)', () => {
     });
   });
 
+  describe('widgets/carousel-keyboard', () => {
+    it('finds slides no key changes and a picker that marks the wrong slide', async () => {
+      const findings = await scan('widgets/carousel-keyboard.html');
+      expect(
+        expectFinding(findings, { ruleId: 'widgets/carousel-keyboard', selector: '#trips' }),
+      ).toMatchObject({ tier: 'violation', wcag: ['2.1.1'] });
+      const picker = expectFinding(findings, {
+        ruleId: 'widgets/carousel-keyboard',
+        selector: '#review-dot-2',
+      });
+      expect(picker).toMatchObject({ tier: 'violation', wcag: ['4.1.2'] });
+      expect(picker.message).toContain('#review-dot-1');
+      // The review buttons are native: Enter changes the review, so no 2.1.1 there.
+      expectNoFinding(findings, { ruleId: 'widgets/carousel-keyboard', selector: '#reviews' });
+    });
+
+    it('accepts the APG carousel with a picker that follows the slide', async () => {
+      expect(await scan('widgets/carousel-keyboard-ok.html')).toEqual([]);
+    });
+  });
+
   describe('widgets/disclosure-keyboard', () => {
     it('finds a click-only toggle and a stale aria-expanded', async () => {
       const findings = await scan('widgets/disclosure-keyboard.html');

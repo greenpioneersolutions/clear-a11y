@@ -1,0 +1,24 @@
+{
+  "page": "widgets/carousel-keyboard.html",
+  "title": "Ridgeline Trips: carousels the keyboard can't move or that misreport the slide",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "widgets/carousel-keyboard#1",
+      "wcag": ["2.1.1", "4.1.2"],
+      "selector": "#trips | #trips-next | #trips-prev",
+      "layer": "widgets",
+      "description": "The Featured trips arrows are <div>s with click handlers only: a click changes the trip, but they can't take focus and no key changes it, so keyboard users only see the first trip.",
+      "ruleId": "widgets/carousel-keyboard"
+    },
+    {
+      "id": "widgets/carousel-keyboard#2",
+      "kind": "state",
+      "wcag": ["4.1.2"],
+      "selector": "#review-dot-2 | #review-dot-1",
+      "layer": "widgets",
+      "description": "The review picker keeps aria-current=\"true\" on the first review after the carousel moves on, so screen readers announce the wrong review as current.",
+      "ruleId": "widgets/carousel-keyboard"
+    }
+  ]
+}

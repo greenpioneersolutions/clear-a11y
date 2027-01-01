@@ -249,4 +249,5 @@ export const RELATIONSHIP_REQUIREMENTS: Readonly<
   drag: [],
   'nav-menu': [],
   lightbox: [],
+  carousel: [],
 });
