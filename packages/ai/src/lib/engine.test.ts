@@ -1,4 +1,4 @@
-import { silentLogger, type PageContext } from '@clear-a11y/browser';
+import { installHelpers, silentLogger, type PageContext } from '@clear-a11y/browser';
 import {
   resolveConfig,
   type ClearA11yConfigInput,
@@ -329,9 +329,16 @@ describe('createAiEngine: per-page gaps', () => {
     },
   };
 
-  /** A page that answers every `evaluate` with `read` (the toolkit installs ignore it). */
+  /**
+   * A page that answers every `evaluate` with `read`, except the helpers install, which answers
+   * `installed` as a page without a copy of its own does (`ensureHelpers` checks it, #529). The
+   * toolkit's own install ignores its result.
+   */
   const fakePage = (read: unknown) =>
-    ({ evaluate: async () => read, title: async () => 'Shop' }) as unknown as PageContext['page'];
+    ({
+      evaluate: async (fn: unknown) => (fn === installHelpers ? 'installed' : read),
+      title: async () => 'Shop',
+    }) as unknown as PageContext['page'];
   const link = (n: number): RawLink => ({
     selector: `#l${n}`,
     text: 'Click here',
