@@ -204,6 +204,33 @@ describe('engine-widgets (integration)', () => {
     });
   });
 
+  describe('widgets/nav-menu-keyboard', () => {
+    it('finds submenu links no key reaches and focus dropped after Escape', async () => {
+      const findings = await scan('widgets/nav-menu-keyboard.html');
+      const shop = expectFinding(findings, {
+        ruleId: 'widgets/nav-menu-keyboard',
+        selector: '#shop-toggle',
+      });
+      expect(shop).toMatchObject({ tier: 'violation', wcag: ['2.1.1'] });
+      expect(shop.message).toContain('none of its links');
+      const learn = expectFinding(findings, {
+        ruleId: 'widgets/nav-menu-keyboard',
+        selector: '#learn-toggle',
+      });
+      expect(learn).toMatchObject({ tier: 'violation', wcag: ['2.1.1'] });
+      expect(learn.message).toContain('closes again');
+      expect(
+        expectFinding(findings, { ruleId: 'widgets/nav-menu-keyboard', selector: '#about-toggle' }),
+      ).toMatchObject({ tier: 'likely', wcag: ['2.4.3'] });
+      // The link trigger opens with Enter only, as links do: no disclosure question about Space.
+      expectNoFinding(findings, { ruleId: 'widgets/disclosure-keyboard' });
+    });
+
+    it('accepts the APG disclosure navigation menu', async () => {
+      expect(await scan('widgets/nav-menu-keyboard-ok.html')).toEqual([]);
+    });
+  });
+
   describe('widgets/grid-keyboard', () => {
     it('finds grid cells the keyboard cannot reach', async () => {
       const f = expectFinding(await scan('widgets/grid-keyboard.html'), {
