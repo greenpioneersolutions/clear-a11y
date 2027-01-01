@@ -4,9 +4,9 @@
  * they work under `/` and under `/clear-a11y/` alike.
  *
  * The marketing layout, the placeholder pages and the docs dogfood scan all read this list, so a
- * page added here gets its navigation link and its zero-findings scan in one change. Until the
- * exact-match check of ADR 0033 exists (#225), every marketing page is held to zero findings of
- * any tier, like the docs.
+ * page added here gets its navigation link and its dogfood scan in one change. Marketing pages
+ * must show exactly the planted problems in src/site/planted.ts (ADR 0033); every other page keeps
+ * zero findings of any tier.
  */
 
 export interface SitePage {
@@ -98,7 +98,7 @@ export const MARKETING_PAGES: readonly MarketingPage[] = [
     title: 'Scan this page',
     description: 'How this site demonstrates Clear A11Y on its own pages.',
     summary:
-      'The marketing pages of this site will carry a few real, common accessibility problems on purpose, so you can watch Clear A11Y find them. This page will list each one, where it is and why it is there, show the latest report of this site, and explain how to run the same scan yourself. None are planted yet: today these pages are held to the same bar as the docs, zero findings of any tier.',
+      'The marketing pages of this site carry a few real, common accessibility problems on purpose, so you can watch Clear A11Y find them. This page lists each one, where it is and why it is there, and will show the latest report of this site and explain how to run the same scan yourself.',
     docs: {
       path: 'architecture/adr/0033-website-demo-target/',
       label: 'ADR 0033',

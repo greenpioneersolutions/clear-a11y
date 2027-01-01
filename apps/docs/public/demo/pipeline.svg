@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 120" width="640" height="120">
+  <!-- Planted problem how-filename-alt (ADR 0033): the page gives this picture a file name as alt text. -->
+  <rect width="640" height="120" rx="12" fill="#f4f1ea"/>
+  <g fill="#ffffff" stroke="#1d3b5a" stroke-width="3">
+    <rect x="24" y="30" width="112" height="60" rx="10"/>
+    <rect x="184" y="30" width="112" height="60" rx="10"/>
+    <rect x="344" y="30" width="112" height="60" rx="10"/>
+    <rect x="504" y="30" width="112" height="60" rx="10"/>
+  </g>
+  <g fill="#1d3b5a">
+    <path d="M144 52 L170 60 L144 68 Z"/>
+    <path d="M304 52 L330 60 L304 68 Z"/>
+    <path d="M464 52 L490 60 L464 68 Z"/>
+    <circle cx="80" cy="60" r="12"/>
+    <circle cx="240" cy="60" r="12"/>
+    <circle cx="400" cy="60" r="12"/>
+    <circle cx="560" cy="60" r="12"/>
+  </g>
+</svg>
