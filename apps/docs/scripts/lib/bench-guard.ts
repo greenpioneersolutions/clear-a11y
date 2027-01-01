@@ -46,6 +46,16 @@ export const ALLOWED_NUMBERS: readonly AllowedNumber[] = [
     why: 'The same recall target, labelled as the goal at the end of the focus path.',
   },
   {
+    file: 'src/pages/what-we-believe/what-automation-still-misses.astro',
+    text: 'a recall of 79.0% against 44.4%',
+    why: 'InterA11y (arXiv 2610.39488, preprint, 29 October 2026): its recall against the strongest LLM-driven baseline. Not our benchmark.',
+  },
+  {
+    file: 'src/pages/what-we-believe/what-automation-still-misses.astro',
+    text: 'a precision of 93.1%',
+    why: 'InterA11y (arXiv 2610.39488, preprint, 29 October 2026): its precision. Not our benchmark.',
+  },
+  {
     file: 'src/pages/what-we-believe/top-25-accessibility-failures.astro',
     text: '95.9% of them had detectable failures',
     why: 'The WebAIM Million 2026 (https://webaim.org/projects/million/, tested February 2026): share of the top million home pages with detected WCAG failures. Not our benchmark.',

@@ -1,0 +1,106 @@
+---
+/**
+ * What we believe (#223): the index of the essays in src/site/pages.ts (ESSAYS), newest first, with
+ * the Top 25 leading, and the RSS feed (rss.xml.ts). A marketing page under ADR 0033; the essays it
+ * lists are not, and stay at zero findings.
+ */
+import Band from '../../components/brand/Band.astro';
+import ButtonLink from '../../components/brand/ButtonLink.astro';
+import MarketingLayout from '../../layouts/MarketingLayout.astro';
+import { longDate } from '../../site/essays.ts';
+import { ESSAYS, marketingPage } from '../../site/pages.ts';
+
+const page = marketingPage('what-we-believe/');
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const to = (path: string) => `${base}${path}`;
+const feed = to(`${page.path}rss.xml`);
+---
+
+<MarketingLayout page={page}>
+  <div class="intro">
+    <div class="intro__inner">
+      <h1 class="intro__title">{page.title}</h1>
+      <p class="intro__lead">
+        Short, dated essays on how accessibility testing should work, and why we build Clear A11Y
+        the way we do. Each one is reviewed by a maintainer before it is published.
+      </p>
+      <p class="intro__feed">
+        <ButtonLink href={feed}>Follow with RSS</ButtonLink>
+      </p>
+    </div>
+  </div>
+
+  <Band title="Essays" tone="surface">
+    <ul class="essays">
+      {
+        ESSAYS.map((e) => (
+          <li class="essay">
+            <h3 class="essay__title">
+              <a href={to(e.path)}>{e.title}</a>
+            </h3>
+            <p class="essay__dek">{e.dek}</p>
+            <p class="essay__meta">
+              {e.author}, <time datetime={e.date}>{longDate(e.date)}</time>. Topics:{' '}
+              {e.tags.join(', ')}.
+            </p>
+          </li>
+        ))
+      }
+    </ul>
+  </Band>
+</MarketingLayout>
+
+<style>
+  .intro {
+    padding-block: var(--ca-space-8);
+    padding-inline: var(--ca-gutter);
+  }
+  .intro__inner {
+    display: grid;
+    gap: var(--ca-space-5);
+    max-width: var(--ca-content-max);
+    margin-inline: auto;
+  }
+  .intro__title {
+    font-size: var(--ca-text-3xl);
+    line-height: var(--ca-leading-display);
+    letter-spacing: var(--ca-tracking-display);
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+  .intro__lead {
+    max-width: 34em;
+    font-size: var(--ca-text-lg);
+    line-height: 1.5;
+    color: var(--ca-color-muted);
+  }
+  .essays {
+    display: grid;
+    gap: var(--ca-space-6);
+    max-width: var(--ca-measure);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .essay {
+    display: grid;
+    gap: var(--ca-space-2);
+    padding-bottom: var(--ca-space-6);
+    border-bottom: 1px solid var(--ca-color-line);
+  }
+  .essay__title {
+    font-size: var(--ca-text-xl);
+    overflow-wrap: anywhere;
+  }
+  .essay__title a {
+    color: inherit;
+    text-decoration-color: var(--ca-color-focus);
+  }
+  .essay__dek {
+    font-size: var(--ca-text-md);
+  }
+  .essay__meta {
+    font-size: var(--ca-text-sm);
+    color: var(--ca-color-muted);
+  }
+</style>

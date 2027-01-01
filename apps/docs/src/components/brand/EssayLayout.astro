@@ -1,10 +1,12 @@
 ---
 /**
- * A post in What we believe: title, a one-sentence dek, the byline and date, then the body set
- * for reading (about 66 characters a line). Put the body in the slot; paragraphs, subheadings,
- * quotes, lists and an ordered list of sources (`<ol class="ca-sources">`) are styled.
+ * A post in What we believe: title, a one-sentence dek, the byline (author, date and reading
+ * time), its topics, then the body set for reading (about 66 characters a line). Put the body in
+ * the slot; paragraphs, subheadings, quotes, lists and an ordered list of sources
+ * (`<ol class="ca-sources">`) are styled. The reading time is worked out from the body's text.
  */
 import '../../styles/brand/index.css';
+import { longDate, readingMinutes } from '../../site/essays.ts';
 
 interface Props {
   title: string;
@@ -12,17 +14,15 @@ interface Props {
   author?: string;
   /** ISO date, e.g. 2026-12-14. */
   date: string;
+  tags?: readonly string[];
   level?: 1 | 2 | 3 | 4 | 5 | 6;
 }
 
-const { title, dek, author, date, level = 1 } = Astro.props;
+const { title, dek, author, date, tags = [], level = 1 } = Astro.props;
 const Heading = `h${level}` as const;
-const shown = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-}).format(new Date(`${date}T00:00:00Z`));
+const shown = longDate(date);
+const body = await Astro.slots.render('default');
+const minutes = readingMinutes(body);
 ---
 
 <article class="ca-essay">
@@ -30,12 +30,18 @@ const shown = new Intl.DateTimeFormat('en-GB', {
     <Heading class="ca-essay__title">{title}</Heading>
     {dek && <p class="ca-essay__dek">{dek}</p>}
     <p class="ca-essay__byline">
-      {author && <span>{author}, </span>}<time datetime={date}>{shown}</time>
+      {author && <span>{author}, </span>}<time datetime={date}>{shown}</time>{' '}
+      <span>· {minutes} min read</span>
     </p>
+    {
+      tags.length > 0 && (
+        <p class="ca-essay__tags">
+          Topics: <span>{tags.join(', ')}</span>
+        </p>
+      )
+    }
   </header>
-  <div class="ca-essay__body">
-    <slot />
-  </div>
+  <div class="ca-essay__body" set:html={body} />
 </article>
 
 <style>
@@ -65,7 +71,8 @@ const shown = new Intl.DateTimeFormat('en-GB', {
     line-height: 1.45;
     color: var(--ca-color-muted);
   }
-  .ca-essay__byline {
+  .ca-essay__byline,
+  .ca-essay__tags {
     font-size: var(--ca-text-sm);
     color: var(--ca-color-muted);
   }

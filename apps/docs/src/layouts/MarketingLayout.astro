@@ -41,6 +41,12 @@ const canonical = Astro.site ? new URL(to(page.path), Astro.site).href : undefin
     <meta name="description" content={page.description} />
     {canonical && <link rel="canonical" href={canonical} />}
     <link rel="icon" href={to('favicon.svg')} type="image/svg+xml" />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title="Clear A11Y: What we believe"
+      href={to('what-we-believe/rss.xml')}
+    />
     <meta name="color-scheme" content="light dark" />
     {/* Same resolution as Starlight's ThemeProvider, inlined so the page never flashes. */}
     <script is:inline>

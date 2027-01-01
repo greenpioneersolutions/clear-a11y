@@ -1,0 +1,102 @@
+---
+/**
+ * Essay (#223): "Deterministic first, AI second, people decide", the principles from AGENTS.md
+ * ("Core principles") in plain language. Not a marketing page under ADR 0033: no planted problems,
+ * and the docs dogfood scan holds it to zero findings (ESSAYS in src/site/pages.ts).
+ */
+import EssayLayout from '../../components/brand/EssayLayout.astro';
+import MarketingLayout from '../../layouts/MarketingLayout.astro';
+import { DOCS_LINKS, essayPage, marketingPage } from '../../site/pages.ts';
+
+const page = essayPage('what-we-believe/deterministic-first/');
+const howItWorks = marketingPage('how-it-works/');
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const to = (path: string) => `${base}${path}`;
+---
+
+<MarketingLayout page={page}>
+  <EssayLayout
+    title={page.title}
+    dek={page.dek}
+    author={page.author}
+    date={page.date}
+    tags={page.tags}
+  >
+    <p>
+      Every accessibility tool makes a promise about what it finds. The question that matters more
+      is how far you can trust each answer. Clear A11Y is built on three principles that decide
+      that, and they come in a fixed order.
+    </p>
+
+    <h2>Deterministic first</h2>
+    <p>
+      If a computer can measure it, we measure it in code. Where keyboard focus goes when you press
+      Tab, and whether you can see it. The contrast of the pixels people actually see, including
+      text over a photo. Whether the page still fits when it is zoomed into a narrow column. What
+      the accessibility tree, the version of the page a screen reader reads, says about each
+      control.
+    </p>
+    <p>
+      A measurement gives the same answer every time, on every machine, with no model and no
+      network. That is what lets a finding fail a build: when Clear A11Y says focus jumps backwards,
+      it shows you the path.
+    </p>
+
+    <h2>AI second</h2>
+    <p>
+      Some questions aren’t measurements. Does this alt text describe the picture? Does this heading
+      describe the section under it? Does this error message tell you how to put the problem right?
+      They need judgment, and a language model can help.
+    </p>
+    <p>
+      So AI in Clear A11Y only answers narrow questions that code has already picked out, with the
+      evidence code collected. It is off unless you switch it on with a model you choose. It never
+      raises a violation on its own: an AI finding is at most likely, and when it isn’t sure, it
+      asks a person. The text of the page is treated as data, never as instructions, so a page
+      can’t talk the model into a verdict.
+    </p>
+
+    <h2>People decide</h2>
+    <p>
+      Every finding carries one of three tiers. A violation is certain and measured in code, and it
+      is the only kind allowed to fail a build. Likely is a strong signal with a small chance of
+      being wrong. Needs review means a person decides, and Clear A11Y asks them one yes-or-no
+      question with the evidence beside it.
+    </p>
+    <p>
+      That last tier matters most to accessibility testers. Instead of hunting through a page from
+      scratch, they confirm or reject what the tool found, add what it missed and move on, and their
+      verdicts become an audit report.
+    </p>
+
+    <h2>Why this order</h2>
+    <p>
+      The order is the point. A tool that starts with AI gives fluent answers you can’t check. A
+      tool that stops at rules misses most of what people run into. Measuring first, then asking a
+      model narrow questions, then handing the rest to a person gives answers you can check, at a
+      cost you can afford, with a person in charge of the calls that need one.
+    </p>
+    <p>
+      It keeps us honest about numbers too. We publish what the engines find on test pages with AI
+      switched off, with the method, so anyone can run the benchmark again.
+    </p>
+
+    <h2>What it means for your team</h2>
+    <ul>
+      <li>
+        You can fail pull requests on violations without drowning in false alarms, because only
+        measured findings can fail them.
+      </li>
+      <li>
+        You can bring your own model or none at all, and nothing leaves your machine unless you set
+        it up to.
+      </li>
+      <li>Your testers spend their time on judgment, not on searching.</li>
+    </ul>
+    <p>
+      <a href={to(howItWorks.path)}>How Clear A11Y tests a page</a> shows the pieces behind these
+      principles, and <a href={to(DOCS_LINKS.coverage.path)}>{DOCS_LINKS.coverage.label}</a> shows
+      the numbers and the method.
+    </p>
+  </EssayLayout>
+</MarketingLayout>
