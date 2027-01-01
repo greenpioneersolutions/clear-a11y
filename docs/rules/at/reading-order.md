@@ -89,7 +89,7 @@ The HTML report shows the two orders side by side: "Screen reader order" next to
 
 Write the content in the order it should be read, and don't reorder it with CSS (flex or grid order, right floats, or positioning):
 
-When the order changes only on small screens, put the content in the DOM in the order the small layout shows it, and let the wide layout place it without reordering, for example with a sidebar that comes first in the DOM and first on the line. A media query that only stacks boxes in DOM order is fine; one that moves a box up with `order` or grid placement is what this check reports.
+When the order changes only on small screens, put the content in the DOM in the order the small layout shows it, and let the wide layout place it without reordering, for example with a sidebar that comes first in the DOM and first on the line. A media query that only stacks boxes in DOM order is fine; one that gives the boxes an `order` or grid placement that changes their sequence is what this check reports.
 
 For columns built from floats, float each column (or each story, its heading and its text together) as one element, so the DOM holds one column after the other:
 
