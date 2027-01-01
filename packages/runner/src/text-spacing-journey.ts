@@ -258,6 +258,12 @@ export interface JourneyGate {
   replay(input: JourneyReplayInput): Promise<JourneyReplay | 'refused' | undefined>;
   /** Closes a replay's browser context. */
   release(page: Page): Promise<void>;
+  /**
+   * Runs one page read within the step's replay budget: `work` gets the milliseconds left, and
+   * its result is dropped (undefined) once they run out, the step is closed or the read fails.
+   * Every read the check makes goes through here, so no read outlasts the step's budget.
+   */
+  read<T>(work: (leftMs: number) => Promise<T | undefined>): Promise<T | undefined>;
 }
 
 /** The page reads the check makes (`text-spacing-journey-page.ts`; fakes in unit tests). */
@@ -328,7 +334,7 @@ export async function runTextSpacingJourney(
       if (!step || replay.step >= input.scanIndex) return undefined;
       if (!actsOnTarget(step) && !waitsToShow(step)) return undefined;
       const url = replay.page.url();
-      const state = await reads.measure(replay.page, step).catch(() => undefined);
+      const state = await gate.read(() => reads.measure(replay.page, step));
       return { index: replay.step, step, url, ...(state ? { state } : {}) };
     } finally {
       await gate.release(replay.page);
@@ -353,9 +359,10 @@ export async function runTextSpacingJourney(
       if (i !== index) return;
       seen.url = page.url();
       if (actsOnTarget(failedStep)) {
-        const found = await reads
-          .identify(page, failedStep, IDENTIFY_WAIT_MS)
-          .catch(() => undefined);
+        // Cut to the step's budget: the replay's own deadline check ran before this hook.
+        const found = await gate.read((left) =>
+          reads.identify(page, failedStep, Math.min(IDENTIFY_WAIT_MS, left)),
+        );
         if (found) seen.identity = found;
       }
     },
@@ -365,7 +372,7 @@ export async function runTextSpacingJourney(
   try {
     if (!control.completed) return incomplete;
     if (waitsToShow(failedStep)) {
-      const found = await reads.identify(control.page, failedStep, 0).catch(() => undefined);
+      const found = await gate.read(() => reads.identify(control.page, failedStep, 0));
       if (found) seen.identity = found;
     }
   } finally {

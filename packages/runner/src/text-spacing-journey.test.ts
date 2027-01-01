@@ -179,6 +179,12 @@ function fakeGate(answers: (JourneyReplay | 'refused' | undefined)[]) {
     async release(page: Page) {
       released.push(page.url());
     },
+    /** The step's budget: every read is given `leftMs`; none is started when it is 0. */
+    leftMs: Number.POSITIVE_INFINITY,
+    async read<T>(work: (leftMs: number) => Promise<T | undefined>): Promise<T | undefined> {
+      if (gate.leftMs <= 0) return undefined;
+      return work(gate.leftMs).catch(() => undefined);
+    },
   };
   return { gate, asked, released };
 }
@@ -188,7 +194,7 @@ const pageAt = (url: string): Page => ({ url: () => url }) as unknown as Page;
 function fakeReads(
   state: StepTargetState | undefined,
   identity = { selector: '#continue', role: 'link', name: 'Continue' },
-): JourneyPageReads & { measured: number; identified: number } {
+): JourneyPageReads & { measured: number; identified: number; waits: number[] } {
   const reads = {
     measured: 0,
     identified: 0,
@@ -196,8 +202,10 @@ function fakeReads(
       reads.measured++;
       return state;
     },
-    async identify() {
+    waits: [] as number[],
+    async identify(_page: Page, _step: FlowStep, waitMs: number) {
       reads.identified++;
+      reads.waits.push(waitMs);
       return identity;
     },
   };
@@ -336,6 +344,50 @@ describe('runTextSpacingJourney', () => {
         reads: fakeReads(covered),
       }),
     ).toEqual({ kind: 'incomplete', reason: 'cap' });
+  });
+
+  it('cuts the control replay’s wait for the step’s element to the step’s time left', async () => {
+    const { gate, asked } = fakeGate([]);
+    gate.replay = (async (input: JourneyReplayInput) => {
+      asked.push(input);
+      if (asked.length === 1) return { completed: false, step: 4, page: pageAt(details) };
+      // Near the deadline: 250 ms left when the control reaches the failed step.
+      gate.leftMs = 250;
+      await input.beforeStep?.(pageAt(details), step(4), 4);
+      return { completed: true, page: pageAt(details) };
+    }) as typeof gate.replay;
+    const reads = fakeReads(covered);
+    const outcome = await runTextSpacingJourney({
+      flow: permit,
+      scanIndex: 6,
+      viewport: 'desktop',
+      gate,
+      reads,
+    });
+    expect(reads.waits).toEqual([250]);
+    expect(outcome.kind).toBe('finding');
+  });
+
+  it('reads nothing once the step’s time is up, and gives no result', async () => {
+    const { gate, asked } = fakeGate([]);
+    gate.replay = (async (input: JourneyReplayInput) => {
+      asked.push(input);
+      if (asked.length === 1) return { completed: false, step: 4, page: pageAt(details) };
+      gate.leftMs = 0;
+      await input.beforeStep?.(pageAt(details), step(4), 4);
+      return { completed: true, page: pageAt(details) };
+    }) as typeof gate.replay;
+    const reads = fakeReads(covered);
+    expect(
+      await runTextSpacingJourney({
+        flow: permit,
+        scanIndex: 6,
+        viewport: 'desktop',
+        gate,
+        reads,
+      }),
+    ).toEqual({ kind: 'incomplete', reason: 'incomplete' });
+    expect(reads.identified).toBe(0);
   });
 
   it('gives no result when the control reached the step at another address', async () => {

@@ -779,6 +779,8 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
             return journey(j);
           },
           release: (p) => restorer.release(p),
+          read: (work) =>
+            restorer.journeyRead ? restorer.journeyRead(work) : Promise.resolve(undefined),
         })
         .catch((): JourneyOutcome => ({ kind: 'incomplete', reason: 'incomplete' }));
       if (outcome.kind === 'not-run') {

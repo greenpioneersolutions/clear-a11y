@@ -773,6 +773,54 @@ describe('text spacing journey check in the replay plan (ADR 0035, Amendment 6)'
 describe('createStepRestorer journey replays (ADR 0035, Amendment 6)', () => {
   const SPACING = '*{letter-spacing:0.12em!important}';
 
+  it('cuts a journey page read to the time left, and drops it once the budget runs out', async () => {
+    const { session } = fakeSession('https://shop.test/basket');
+    let clock = 0;
+    const restorer = restorerFor({ session, budgetMs: 1_000, now: () => clock }, async () => ({
+      ok: true,
+    }));
+    restorer.start();
+    // 60 ms left: the read is told so, and a target that never shows gives no result after them.
+    clock = 940;
+    const given: number[] = [];
+    const slow = await restorer.journeyRead?.(async (left) => {
+      given.push(left);
+      return new Promise<string>(() => undefined);
+    });
+    expect(given).toEqual([60]);
+    expect(slow).toBeUndefined();
+    // Time up: the read isn't started at all.
+    clock = 1_000;
+    let started = false;
+    expect(
+      await restorer.journeyRead?.(async () => {
+        started = true;
+        return 'read';
+      }),
+    ).toBeUndefined();
+    expect(started).toBe(false);
+  });
+
+  it('waits for a journey page read when the step closes, and drops what it read', async () => {
+    const { session } = fakeSession('https://shop.test/basket');
+    const restorer = restorerFor({ session, budgetMs: 10_000 }, async () => ({ ok: true }));
+    restorer.start();
+    let finished = false;
+    const read = restorer.journeyRead?.(
+      () =>
+        new Promise<string>((resolve) =>
+          setTimeout(() => {
+            finished = true;
+            resolve('read');
+          }, 20),
+        ),
+    );
+    await restorer.close();
+    // close() waited for the read, whose result is dropped because the step is closed.
+    expect(finished).toBe(true);
+    expect(await read).toBeUndefined();
+  });
+
   it('adds the style sheet before the journey, guards the page after it, and counts toward the limit', async () => {
     const { session, opened } = fakeSession('https://shop.test/basket');
     const order: string[] = [];

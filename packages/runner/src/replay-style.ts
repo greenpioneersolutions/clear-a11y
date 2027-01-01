@@ -6,19 +6,24 @@ export const REPLAY_STYLE_ID = 'clear-a11y-replay-style';
 /**
  * Runs in every document of a replay's browser context, before the page's own scripts (an init
  * script): adds `css` as a style sheet, and moves it to the end of `<head>` once the document is
- * parsed, so it comes after the page's own style sheets. Self-contained: no imports, no closures.
- * It only adds a style element; it never reads or changes anything else on the page.
+ * parsed, so it comes after the page's own style sheets. Self-contained: no imports, no closures
+ * over module scope. It only adds a style element; it never reads or changes anything else on the
+ * page.
+ *
+ * The element is kept in this script's own variable, never looked up by its id: a page element
+ * with the same id (an iframe, say) must not be moved in its place, leaving the spacing off. If
+ * the page changed the element's text, a fresh one is made.
  */
 export function installReplayStyle(input: { id: string; css: string }): void {
+  let own: HTMLStyleElement | undefined;
   const place = (): void => {
-    let el = document.getElementById(input.id);
-    if (!el) {
-      el = document.createElement('style');
-      el.id = input.id;
-      el.textContent = input.css;
+    if (!own || own.textContent !== input.css) {
+      own = document.createElement('style');
+      own.id = input.id;
+      own.textContent = input.css;
     }
     const parent = document.head ?? document.documentElement;
-    if (parent) parent.appendChild(el);
+    if (parent) parent.appendChild(own);
   };
   place();
   document.addEventListener('DOMContentLoaded', place, { once: true });

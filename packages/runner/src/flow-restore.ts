@@ -24,6 +24,7 @@ import {
   type ReplayFlowResult,
 } from '@clear-a11y/crawler';
 import { addReplayStyle } from './replay-style.js';
+import { withTimeout } from './timeout.js';
 
 /**
  * Rebuilding a recorded flow's `scan` step for the engines that change the page (ADR 0035,
@@ -336,6 +337,13 @@ export interface StepRestore {
    * or left the allowed origins).
    */
   journey?(input: JourneyReplayInput): Promise<JourneyReplay | undefined>;
+  /**
+   * Runs one page read of the text spacing check (Amendment 6) within the step's replay budget:
+   * `work` gets the milliseconds left (`Infinity` with no budget) and its result is dropped once
+   * they run out. It is tracked like a replay, so `close()` waits for it (briefly) and ends it by
+   * closing the contexts. Undefined when the restorer is closed, the time is up or the read fails.
+   */
+  journeyRead?<T>(work: (leftMs: number) => Promise<T | undefined>): Promise<T | undefined>;
 }
 
 /** What the text spacing check asks a journey replay for (ADR 0035, Amendment 6). */
@@ -587,6 +595,28 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
     return { completed: false, step: result.step, page: page.page };
   }
 
+  /** A page read of the text spacing check, cut to the time left and tracked in `running`. */
+  async function journeyRead<T>(
+    work: (leftMs: number) => Promise<T | undefined>,
+  ): Promise<T | undefined> {
+    if (closed || input.signal?.aborted) return undefined;
+    const left = deadline === undefined ? Number.POSITIVE_INFINITY : deadline - now();
+    if (left <= 0) return undefined;
+    const started = Promise.resolve().then(() => work(left));
+    const pending = (
+      Number.isFinite(left)
+        ? withTimeout(started, left, 'text spacing check: a page read')
+        : started
+    ).catch(() => undefined);
+    running.add(pending);
+    try {
+      const value = await pending;
+      return closed ? undefined : value;
+    } finally {
+      running.delete(pending);
+    }
+  }
+
   /** Counts one replay toward the limit and runs `work` unless none is left. */
   async function counted<T>(work: () => Promise<T | undefined>): Promise<T | undefined> {
     if (closed || used >= input.limit || input.signal?.aborted) return undefined;
@@ -622,6 +652,7 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
     start,
     restore: () => counted(once),
     journey: (j) => counted(() => journeyOnce(j)),
+    journeyRead,
     pageProblem(page) {
       return replayedPageProblem(page.url(), input.stepUrl, input.allowedOrigins);
     },
