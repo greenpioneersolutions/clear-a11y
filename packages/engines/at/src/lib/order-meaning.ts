@@ -7,7 +7,9 @@
  * - `numbered`: numbered items shown in sequence and read out of it. The meaning changes: likely.
  * - `controls`: every item is a control on its own (a button, a link, a form field with its
  *   label). Each says what it is wherever it is read, so the order is a focus order question
- *   (2.4.3, engine-keyboard), not a 1.3.2 one: no finding.
+ *   (2.4.3, engine-keyboard), not a 1.3.2 one: no finding. When only some children are moved
+ *   and their unmoved siblings are compared with them (`sibling`), it is enough that every moved
+ *   child is a control: a button drawn ahead of some text moves a control, not the content.
  * - `continuation`: on screen one item's text runs on into the next ("If nobody is home," then
  *   "the parcel goes back…"), and the reader reads them apart. Still a question, asked about
  *   those two items.
@@ -155,7 +157,7 @@ export function orderMeaning(c: Pick<ReorderedContainer, 'spoken' | 'visual'>): 
   )
     return { kind: 'numbered' };
   const controls = c.spoken.map(onlyControls);
-  if (controls.every(Boolean)) return { kind: 'controls' };
+  if (c.spoken.every((s, i) => controls[i] || s.sibling)) return { kind: 'controls' };
 
   const spokenAt = new Map(c.spoken.map((s, i) => [s.item, i]));
   const content = (s: ReorderedChild) => !controls[spokenAt.get(s.item) ?? -1];
