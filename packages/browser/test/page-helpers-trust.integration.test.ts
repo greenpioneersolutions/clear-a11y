@@ -4,7 +4,7 @@ import {
   ensureFrameHelpers,
   ensureHelpers,
   gotoAndSettle,
-  helpersGuarded,
+  guardHelpers,
   launchBrowser,
   selectorFor,
   type BrowserSession,
@@ -66,6 +66,19 @@ const pages: Record<string, string> = {
   '/locked.html': page(hostileScript({ lock: true, patch: false })),
   '/patched.html': page(hostileScript({ lock: false, patch: true })),
   '/locked-patched.html': page(hostileScript({ lock: true, patch: true })),
+  // A same-origin document that takes over a window whose first document (about:blank) the
+  // helpers were installed in: an iframe the parent touched before it loaded, and a popup.
+  '/child.html':
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Child</title></head>' +
+    '<body><p>First</p><p id="x">Second</p></body></html>',
+  '/touched-frame.html':
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Frame</title></head>' +
+    '<body><iframe id="f" title="Child" src="/child.html"></iframe>' +
+    "<script>document.getElementById('f').contentWindow.name;</script></body></html>",
+  '/opener.html':
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Opener</title></head>' +
+    '<body><button type="button" id="open">Open</button>' +
+    "<script>document.getElementById('open').addEventListener('click', function () { window.open('/child.html'); });</script></body></html>",
 };
 
 let server: Server;
@@ -140,7 +153,6 @@ describe('page helpers the page tries to replace (#529, integration)', () => {
         height: 800,
       });
       try {
-        expect(helpersGuarded(p)).toBe(true);
         await gotoAndSettle(p, `${origin}${path}`);
         await ensureHelpers(p);
         expect(await readHelpers(p)).toEqual(TRUE_READ);
@@ -177,7 +189,6 @@ describe('page helpers the page tries to replace (#529, integration)', () => {
     const context = await session.browser.newContext();
     try {
       const p = await context.newPage();
-      expect(helpersGuarded(p)).toBe(false);
       await gotoAndSettle(p, `${origin}/fake.html`);
       await ensureHelpers(p);
       expect(await readHelpers(p)).toEqual(TRUE_READ);
@@ -197,6 +208,62 @@ describe('page helpers the page tries to replace (#529, integration)', () => {
       );
     } finally {
       await context.close();
+    }
+  });
+
+  it('refuses a fake the page locked when the page is guarded only after it loaded', async () => {
+    const context = await session.browser.newContext();
+    try {
+      const p = await context.newPage();
+      await gotoAndSettle(p, `${origin}/locked.html`);
+      // Too late for this document: the lock is the page's, and it can't answer the challenge.
+      await guardHelpers(p);
+      await expect(ensureHelpers(p)).rejects.toThrow(/defines window\.__clearA11y itself/);
+    } finally {
+      await context.close();
+    }
+  });
+
+  /** What the helpers say about `#x` in a child document. */
+  const readChild = (target: Pick<Page, 'evaluate'>) =>
+    target.evaluate(() => {
+      const h = window.__clearA11y!;
+      const x = document.getElementById('x')!;
+      return { selector: h.selector(x), found: h.query('#x') === x, snippet: h.snippet(x) };
+    });
+  const CHILD_READ = { selector: '#x', found: true, snippet: '<p id="x">Second</p>' };
+
+  it('reads the current document in an iframe whose window the parent touched before it loaded', async () => {
+    const { page: p, close } = await session.newPage({ name: 'desktop', width: 1280, height: 800 });
+    try {
+      await gotoAndSettle(p, `${origin}/touched-frame.html`);
+      const frame = p.frames().find((f) => f !== p.mainFrame())!;
+      await frame.waitForLoadState();
+      await ensureFrameHelpers(frame);
+      expect(await readChild(frame)).toEqual(CHILD_READ);
+    } finally {
+      await close();
+    }
+  });
+
+  it('reads the current document in a same-origin popup', async () => {
+    const {
+      page: p,
+      context,
+      close,
+    } = await session.newPage({
+      name: 'desktop',
+      width: 1280,
+      height: 800,
+    });
+    try {
+      await gotoAndSettle(p, `${origin}/opener.html`);
+      const [popup] = await Promise.all([context.waitForEvent('page'), p.click('#open')]);
+      await popup.waitForLoadState();
+      await ensureHelpers(popup);
+      expect(await readChild(popup)).toEqual(CHILD_READ);
+    } finally {
+      await close();
     }
   });
 

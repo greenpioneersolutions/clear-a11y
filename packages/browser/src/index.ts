@@ -47,14 +47,8 @@ export {
   recordDocumentResponse,
   trackDocumentResponses,
 } from './document-response.js';
-export {
-  installHelpers,
-  ensureHelpers,
-  ensureFrameHelpers,
-  guardHelpers,
-  helpersGuarded,
-  selectorFor,
-} from './helpers.js';
+export { installHelpers } from './helpers.js';
+export { ensureFrameHelpers, ensureHelpers, guardHelpers, selectorFor } from './guard-helpers.js';
 export type { InstallHelpersOptions } from './helpers.js';
 export {
   clipPathHidesAll,

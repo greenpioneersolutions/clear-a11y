@@ -1115,7 +1115,7 @@ export function installVisualProbe(): void {
   const openedByControl = (el: Element): boolean => {
     if (!el.id) return false;
     try {
-      const sel = `[aria-expanded="true"][aria-controls~="${CSS.escape(el.id)}"]`;
+      const sel = `[aria-expanded="true"][aria-controls~="${H.escape(el.id)}"]`;
       return !!C.root(el).querySelector(sel);
     } catch {
       return false;
@@ -3647,10 +3647,10 @@ export function installVisualProbe(): void {
       if (H.isVisible(tip)) continue;
       const id = tip.id;
       const root = rootOf(tip);
-      if (id && root.querySelector(`[aria-describedby~="${CSS.escape(id)}"]`)) continue;
+      if (id && root.querySelector(`[aria-describedby~="${H.escape(id)}"]`)) continue;
       const named = id
         ? root.querySelector(
-            `[aria-labelledby~="${CSS.escape(id)}"], [aria-controls~="${CSS.escape(id)}"], [aria-details="${CSS.escape(id)}"]`,
+            `[aria-labelledby~="${H.escape(id)}"], [aria-controls~="${H.escape(id)}"], [aria-details="${H.escape(id)}"]`,
           )
         : null;
       const prev = tip.previousElementSibling;
@@ -4110,7 +4110,7 @@ export function installVisualProbe(): void {
       if (title && title.trim()) titles.push(title);
       if (!controller && n.id) {
         try {
-          const sel = `[aria-expanded][aria-controls~="${CSS.escape(n.id)}"]`;
+          const sel = `[aria-expanded][aria-controls~="${H.escape(n.id)}"]`;
           const c = C.root(n).querySelector(sel);
           const selector = c && H.isVisible(c) && isRendered(c) ? C.selector(c) : '';
           if (c && selector) controller = { selector, text: normText(c.textContent).slice(0, 200) };

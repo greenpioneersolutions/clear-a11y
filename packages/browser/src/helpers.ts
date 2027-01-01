@@ -1,4 +1,3 @@
-import type { BrowserContext, ElementHandle, Frame, Page } from 'playwright';
 import type { ClipBox, LabelPiece } from './label-text.js';
 import type { PageHelpers } from './types.js';
 
@@ -11,30 +10,38 @@ export interface InstallHelpersOptions {
    */
   lock?: boolean;
   /**
-   * Every document of this page got the locked helpers from `guardHelpers` before its own scripts
-   * ran, so a locked `window.__clearA11y` already there is ours. Without it, a locked one is the
-   * page's, and installing throws.
+   * Init-script mode: the scanner's secret for this process. The locked helpers keep it in a
+   * closure and answer `prove(challenge)` with a SHA-256 of it and the challenge, so the scanner
+   * can tell its own locked copy from one the page locked. Never passed to `evaluate`.
    */
-  trustLocked?: boolean;
+  key?: string;
+  /**
+   * `ensureHelpers` mode: a random challenge. When `window.__clearA11y` is locked, the result is
+   * its answer to it (`proof:<hex>`), which only the scanner can check.
+   */
+  challenge?: string;
 }
 
 /**
  * Runs inside the page. Must be self-contained: no imports, no closures over module scope.
- * Installs `window.__clearA11y`.
+ * Installs `window.__clearA11y`, and returns `installed`, or `proof:<hex>` when a locked copy is
+ * already there (the caller checks the proof; see `ensureHelpers`).
  *
- * The page is untrusted (#529). An object the page defined under that name is never used: this
- * always installs a fresh copy over it, and throws when the page locked the name so it can't be
- * replaced (unless `trustLocked` says the lock is ours). The helpers whose output becomes a
- * selector or evidence text (`selector`, `deepSelector`, `query`, `snippet`, `escape`) use
- * built-ins taken when this runs (`CSS.escape`, the DOM getters, `querySelector(All)`, string
- * methods), called through `Reflect.apply`, so a page that patches them afterwards changes nothing.
- * Run from `guardHelpers`' init script, that is before any page script, so they are the browser's
- * own. The object is frozen. The measurement helpers (`isVisible`, `rect`, `labelPieces`, ...)
- * read styles and boxes through the page's APIs, as the engines' own in-page code does.
+ * The page is untrusted (#529). An object the page defined under that name is never used
+ * unchecked: this installs a fresh copy over a replaceable one, and for a locked one returns its
+ * answer to the challenge, which a copy the page made can't give. It throws when no challenge was
+ * given and the name is locked. The helpers whose output becomes a selector or evidence text
+ * (`selector`, `deepSelector`, `query`, `snippet`, `escape`) call built-ins taken when this runs
+ * (`CSS.escape`, the DOM getters, `querySelector(All)`, string methods) through `Reflect.apply`,
+ * and read `document` on every call. Run from `guardHelpers`' init script, that is before any page
+ * script, those built-ins are the browser's own, so patching them later doesn't change what these
+ * helpers compute. The object is frozen. The measurement helpers (`isVisible`, `rect`,
+ * `labelPieces`, ...) read styles and boxes through the page's APIs, as the engines' own in-page
+ * code does, and what any helper returns still travels back through the page's world.
  */
-export function installHelpers(options?: InstallHelpersOptions): void {
+export function installHelpers(options?: InstallHelpersOptions): string {
   const lock = options?.lock === true;
-  const trustLocked = options?.trustLocked === true;
+  const key = typeof options?.key === 'string' ? options.key : '';
 
   // Built-ins, taken before anything else runs.
   type Fn = (...args: never[]) => unknown;
@@ -50,7 +57,6 @@ export function installHelpers(options?: InstallHelpersOptions): void {
     (function (this: Record<string, unknown>) {
       return this[name];
     } as Fn);
-  const doc = document;
   const cssNs = typeof CSS !== 'undefined' ? CSS : undefined;
   const cssEscape = cssNs && typeof cssNs.escape === 'function' ? (cssNs.escape as Fn) : undefined;
   const strSlice = String.prototype.slice as Fn;
@@ -125,6 +131,9 @@ export function installHelpers(options?: InstallHelpersOptions): void {
   };
 
   const selector = (el: Element): string => {
+    // Read on every call: a window can outlive its first document (an iframe or popup whose
+    // initial about:blank a same-origin page replaces keeps its window and these helpers).
+    const doc = document;
     const docEl = call<Element | null>(getDocEl, doc, []);
     const body = call<Element | null>(getBody, doc, []);
     if (el === docEl) return 'html';
@@ -188,7 +197,7 @@ export function installHelpers(options?: InstallHelpersOptions): void {
     try {
       let cut = call<number>(strIndexOf, sel, [SEP]);
       const first = cut < 0 ? sel : call<string>(strSlice, sel, [0, cut]);
-      let el = call<Element | null>(docQs, doc, [first]);
+      let el = call<Element | null>(docQs, document, [first]);
       while (cut >= 0) {
         const start = cut + SEP.length;
         cut = call<number>(strIndexOf, sel, [SEP, start]);
@@ -419,6 +428,105 @@ export function installHelpers(options?: InstallHelpersOptions): void {
     return out;
   };
 
+  // SHA-256 (FIPS 180-4) of an ASCII string, as hex. On typed arrays only, which have no
+  // prototype lookups to patch, with the constants built now.
+  const U8 = Uint8Array;
+  const U32 = Uint32Array;
+  const K = new U32(64);
+  const K_HEX =
+    '428a2f9871374491b5c0fbcfe9b5dba53956c25b59f111f1923f82a4ab1c5ed5d807aa9812835b01243185be550c7dc3' +
+    '72be5d7480deb1fe9bdc06a7c19bf174e49b69c1efbe47860fc19dc6240ca1cc2de92c6f4a7484aa5cb0a9dc76f988da' +
+    '983e5152a831c66db00327c8bf597fc7c6e00bf3d5a7914706ca63511429296727b70a852e1b21384d2c6dfc53380d13' +
+    '650a7354766a0abb81c2c92e92722c85a2bfe8a1a81a664bc24b8b70c76c51a3d192e819d6990624f40e3585106aa070' +
+    '19a4c1161e376c082748774c34b0bcb5391c0cb34ed8aa4a5b9cca4f682e6ff3748f82ee78a5636f84c878148cc70208' +
+    '90befffaa4506cebbef9a3f7c67178f2';
+  const H0 = new U32(8);
+  const H0_HEX = '6a09e667bb67ae853c6ef372a54ff53a510e527f9b05688c1f83d9ab5be0cd19';
+  const HEX = '0123456789abcdef';
+  const hexWord = (hex: string, at: number): number => {
+    let v = 0;
+    for (let j = 0; j < 8; j++) v = v * 16 + call<number>(strIndexOf, HEX, [hex[at + j] as string]);
+    return v;
+  };
+  for (let i = 0; i < 64; i++) K[i] = hexWord(K_HEX, i * 8);
+  for (let i = 0; i < 8; i++) H0[i] = hexWord(H0_HEX, i * 8);
+  const rotr = (x: number, n: number): number => (x >>> n) | (x << (32 - n));
+  const sha256 = (msg: string): string => {
+    const n = msg.length;
+    const total = ((n + 9 + 63) >>> 6) << 6;
+    const bytes = new U8(total);
+    for (let i = 0; i < n; i++) bytes[i] = call<number>(strCode, msg, [i]) & 0xff;
+    bytes[n] = 0x80;
+    const bits = n * 8;
+    bytes[total - 4] = (bits >>> 24) & 0xff;
+    bytes[total - 3] = (bits >>> 16) & 0xff;
+    bytes[total - 2] = (bits >>> 8) & 0xff;
+    bytes[total - 1] = bits & 0xff;
+    const h = new U32(8);
+    for (let i = 0; i < 8; i++) h[i] = H0[i] as number;
+    const w = new U32(64);
+    for (let off = 0; off < total; off += 64) {
+      for (let t = 0; t < 16; t++) {
+        const o = off + t * 4;
+        w[t] =
+          ((bytes[o] as number) << 24) |
+          ((bytes[o + 1] as number) << 16) |
+          ((bytes[o + 2] as number) << 8) |
+          (bytes[o + 3] as number);
+      }
+      for (let t = 16; t < 64; t++) {
+        const a15 = w[t - 15] as number;
+        const a2 = w[t - 2] as number;
+        const s0 = rotr(a15, 7) ^ rotr(a15, 18) ^ (a15 >>> 3);
+        const s1 = rotr(a2, 17) ^ rotr(a2, 19) ^ (a2 >>> 10);
+        w[t] = ((w[t - 16] as number) + s0 + (w[t - 7] as number) + s1) | 0;
+      }
+      let a = h[0] as number;
+      let b = h[1] as number;
+      let c = h[2] as number;
+      let d = h[3] as number;
+      let e = h[4] as number;
+      let f = h[5] as number;
+      let g = h[6] as number;
+      let hh = h[7] as number;
+      for (let t = 0; t < 64; t++) {
+        const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        const ch = (e & f) ^ (~e & g);
+        const t1 = (hh + S1 + ch + (K[t] as number) + (w[t] as number)) | 0;
+        const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const t2 = (S0 + maj) | 0;
+        hh = g;
+        g = f;
+        f = e;
+        e = (d + t1) | 0;
+        d = c;
+        c = b;
+        b = a;
+        a = (t1 + t2) | 0;
+      }
+      h[0] = (h[0] as number) + a;
+      h[1] = (h[1] as number) + b;
+      h[2] = (h[2] as number) + c;
+      h[3] = (h[3] as number) + d;
+      h[4] = (h[4] as number) + e;
+      h[5] = (h[5] as number) + f;
+      h[6] = (h[6] as number) + g;
+      h[7] = (h[7] as number) + hh;
+    }
+    let out = '';
+    for (let i = 0; i < 8; i++) {
+      const v = h[i] as number;
+      for (let j = 7; j >= 0; j--) out += HEX[(v >>> (j * 4)) & 15] as string;
+    }
+    return out;
+  };
+  // The answer to a challenge: only a copy that holds the key (the init script's) can give it.
+  const prove = (challenge: string): string =>
+    key && typeof challenge === 'string' && challenge.length <= 256
+      ? sha256(`${key}:${challenge}:${key}`)
+      : '';
+
   const helpers: PageHelpers = freeze({
     selector,
     deepSelector,
@@ -431,7 +539,10 @@ export function installHelpers(options?: InstallHelpersOptions): void {
     snippet,
     labelPieces,
     escape: esc,
+    prove,
   });
+  const LOCKED =
+    "the page defines window.__clearA11y itself and it can't be replaced, so the scanner's page helpers can't be trusted here";
   if (lock) {
     try {
       define(window, '__clearA11y', {
@@ -441,9 +552,9 @@ export function installHelpers(options?: InstallHelpersOptions): void {
         enumerable: false,
       });
     } catch {
-      // Locked already by an earlier init script of ours: no page script runs before them.
+      // Locked already by an earlier init script of ours in this window (its first document).
     }
-    return;
+    return 'installed';
   }
   let locked = false;
   try {
@@ -457,62 +568,14 @@ export function installHelpers(options?: InstallHelpersOptions): void {
     locked = true;
   }
   const now = window.__clearA11y;
-  const trusted = locked ? trustLocked && typeof now === 'object' && now !== null : now === helpers;
-  if (!trusted) {
-    throw new Error(
-      "the page defines window.__clearA11y itself and it can't be replaced, so the scanner's page helpers can't be trusted here",
-    );
+  if (!locked) {
+    if (now !== helpers) throw new Error(LOCKED);
+    return 'installed';
   }
-}
-
-const guardedContexts = new WeakSet<BrowserContext>();
-const guardedPages = new WeakSet<Page>();
-
-/**
- * Installs the page helpers in every document of `target` (a browser context, or one page) before
- * any of the page's own scripts run, locked (#529): the page can't define `window.__clearA11y`
- * first, replace it, or patch the built-ins its selectors use. Call it before the first
- * navigation. `launchBrowser`'s pages and the live session's tabs are guarded already. Idempotent.
- */
-export async function guardHelpers(target: BrowserContext | Page): Promise<void> {
-  if ('mainFrame' in target) {
-    if (helpersGuarded(target)) return;
-    await target.addInitScript(installHelpers, { lock: true });
-    guardedPages.add(target);
-    return;
+  const challenge = options?.challenge;
+  if (typeof challenge !== 'string' || !now || typeof now.prove !== 'function') {
+    throw new Error(LOCKED);
   }
-  if (guardedContexts.has(target)) return;
-  await target.addInitScript(installHelpers, { lock: true });
-  guardedContexts.add(target);
-}
-
-/** True when `guardHelpers` covers this page's documents. */
-export function helpersGuarded(page: Page): boolean {
-  if (guardedPages.has(page)) return true;
-  // Stand-in pages in unit tests may have no context.
-  return typeof page.context === 'function' && guardedContexts.has(page.context());
-}
-
-/**
- * Installs the in-page helpers into the current document (idempotent). On a page `guardHelpers`
- * covers, the locked copy is kept; elsewhere a fresh copy replaces whatever the page put there,
- * and a copy the page locked makes this throw.
- */
-export async function ensureHelpers(page: Page): Promise<void> {
-  await page.evaluate(installHelpers, { trustLocked: helpersGuarded(page) });
-}
-
-/** `ensureHelpers` for one frame (a child frame's document). */
-export async function ensureFrameHelpers(frame: Frame): Promise<void> {
-  await frame.evaluate(installHelpers, { trustLocked: helpersGuarded(frame.page()) });
-}
-
-/**
- * The one shared stable-selector helper: `#id` when unique, otherwise a short CSS path.
- * Every engine uses it so dedupe and benchmark matching line up across engines.
- */
-export async function selectorFor(handle: ElementHandle<Element>): Promise<string> {
-  const frame = await handle.ownerFrame();
-  if (frame) await ensureFrameHelpers(frame);
-  return handle.evaluate((el) => window.__clearA11y!.selector(el));
+  const proof: unknown = now.prove(challenge);
+  return `proof:${typeof proof === 'string' ? proof : ''}`;
 }

@@ -307,6 +307,12 @@ export interface PageHelpers {
    * `CSS.escape` in a selector that reaches a finding, which the page can replace (#529).
    */
   escape(value: string): string;
+  /**
+   * The answer to a challenge from `ensureHelpers`: a SHA-256 of the scanner's secret and the
+   * challenge, from the copy `guardHelpers` installed (empty from any other copy). It lets the
+   * scanner tell its own locked copy from one the page locked. Not for engines.
+   */
+  prove(challenge: string): string;
 }
 
 declare global {

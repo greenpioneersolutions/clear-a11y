@@ -14,7 +14,7 @@ import {
   trackDocumentResponses,
 } from './document-response.js';
 import { startEgressGuard, type EgressGuard, type EgressOptions } from './egress/guard.js';
-import { guardHelpers } from './helpers.js';
+import { guardHelpers } from './guard-helpers.js';
 import { silentLogger } from './logger.js';
 import type {
   ArtifactSink,
