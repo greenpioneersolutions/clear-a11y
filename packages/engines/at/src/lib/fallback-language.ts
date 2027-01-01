@@ -26,6 +26,11 @@ export const MIN_LETTERS_FALLBACK = 80;
  */
 export const MIN_FALLBACK_MARGIN = 0.08;
 /** `lang`'s language may score at most this much (the best language scores 1). */
+/**
+ * Characters of the text judged at most. franc reads only the first 2,048, and the page check
+ * already caps a page's text near this; the cap keeps the cleaning linear on hostile input.
+ */
+export const MAX_FALLBACK_CHARS = 6000;
 export const MAX_FALLBACK_DECLARED = 0.85;
 
 /**
@@ -96,7 +101,7 @@ export function assessFallback(
 ): FallbackAssessment {
   const declared = canonicalLanguage((lang ?? '').trim().split(/[-_]/)[0]);
   if (!declared) return { kind: 'unchecked', reason: 'no-lang' };
-  const clean = cleanForDetection(text);
+  const clean = cleanForDetection(text.slice(0, MAX_FALLBACK_CHARS));
   const letters = countLetters(clean);
   if (letters < MIN_LETTERS_FALLBACK) return { kind: 'unchecked', reason: 'too-little-text' };
   if (capitalisedShare(clean) >= 0.5) return { kind: 'unchecked', reason: 'name' };
