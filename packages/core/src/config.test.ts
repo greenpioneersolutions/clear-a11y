@@ -44,6 +44,18 @@ describe('config', () => {
     });
   });
 
+  it('scans in the light colour scheme only by default, and takes dark as an extra pass (#504)', () => {
+    expect(resolveConfig().colorSchemes).toEqual(['light']);
+    expect(resolveConfig({ colorSchemes: ['light', 'dark'] }).colorSchemes).toEqual([
+      'light',
+      'dark',
+    ]);
+    // Every scan runs in light; dark alone, an empty list or an unknown scheme is refused.
+    expect(() => resolveConfig({ colorSchemes: ['dark'] })).toThrow(/must include "light"/);
+    expect(() => resolveConfig({ colorSchemes: [] })).toThrow();
+    expect(() => resolveConfig({ colorSchemes: ['light', 'sepia' as never] })).toThrow();
+  });
+
   it('rejects native font scales at or below 1 and unknown platforms', () => {
     expect(() => resolveConfig({ native: { fontScales: [1] } })).toThrow();
     expect(() => resolveConfig({ native: { platform: 'windows' as never } })).toThrow();

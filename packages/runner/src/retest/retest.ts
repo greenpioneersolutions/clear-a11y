@@ -12,6 +12,7 @@ import {
   decideRetestStatus,
   engineStoppedOn,
   findingsOnElement,
+  isColorSchemeState,
   matchSourceFindings,
   newFindingIds,
   resolveConfig,
@@ -236,6 +237,21 @@ interface Outcome {
   items: RetestItem[];
 }
 
+/**
+ * Whether a site retest scans the dark colour scheme again (#504): when the earlier report has a
+ * page view or finding in a colour-scheme state (`color-scheme:dark`), so each dark finding is
+ * looked for where it was found, whatever the config says.
+ */
+export function previousUsedDarkScheme(
+  pages: readonly Pick<ScannedPage, 'states'>[],
+  findings: readonly Pick<Finding, 'page'>[],
+): boolean {
+  return (
+    pages.some((p) => p.states.some(isColorSchemeState)) ||
+    findings.some((f) => isColorSchemeState(f.page.state))
+  );
+}
+
 /** Viewport of documents that are not web pages (PDFs): engines check them from linking pages. */
 const DOCUMENT_VIEWPORT = 'none';
 
@@ -302,6 +318,12 @@ async function retestSite(options: RetestOptions, checkable: Finding[]): Promise
       ...options.config,
       viewports,
       ...(givenTargets ? {} : { crawl: { ...options.config?.crawl, enabled: false } }),
+      // Retest re-opens the earlier dark page views too (#504).
+      ...(!givenTargets &&
+      !config.colorSchemes.includes('dark') &&
+      previousUsedDarkScheme(options.previous.pages, site)
+        ? { colorSchemes: [...config.colorSchemes, 'dark' as const] }
+        : {}),
     },
   });
   try {
@@ -310,6 +332,11 @@ async function retestSite(options: RetestOptions, checkable: Finding[]): Promise
       : reopen.urls;
     const collected = await collectScan(scanner, urls, { ...options, log });
     const findings = collected.findings;
+    // The locator doesn't run in the dark colour-scheme pass (only the colour engines do); the
+    // pass lists its state on the page views it scanned (#504).
+    for (const p of collected.pages)
+      for (const state of p.states.filter(isColorSchemeState))
+        reached.add(pageKey(p.url, state, p.viewport));
     // The runner's own title checks (site pass, route step) ran when engine-at did.
     const ran = [
       ...scanner.engines.map((e) => e.name),

@@ -72,6 +72,11 @@ describe('dropStateDuplicates', () => {
       'menu:open#nav static/label #a mobile',
     ]);
   });
+
+  it('keeps dark colour-scheme findings for dropSchemeDuplicates to compare (#504)', () => {
+    const out = dropStateDuplicates([at('#a', 'default'), at('#a', 'color-scheme:dark')]);
+    expect(out.map((f) => f.page.state)).toEqual(['default', 'color-scheme:dark']);
+  });
 });
 
 describe('mergeOverlappingRules', () => {

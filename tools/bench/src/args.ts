@@ -23,6 +23,13 @@ export interface BenchArgs {
    * of results. `bench:merge` scores the shard files together.
    */
   shard?: { index: number; total: number };
+  /**
+   * Seeded suite only, for timing (#504): `--color-schemes=light,dark` scans every page with the
+   * dark colour-scheme pass too (`colorSchemes` in the config). Its dark-only barrier page is not
+   * scored (no per-page config), so compare the printed scan time with a default run; write the
+   * results elsewhere with `--out`, because the default benchmark is light only.
+   */
+  colorSchemes?: ('light' | 'dark')[];
 }
 
 /** Arguments of `bench:merge`. */
@@ -82,7 +89,8 @@ export function parseShard(value: string): { index: number; total: number } {
 
 /**
  * Parses `--label=x --out=dir --filter=keyboard/ --concurrency=2 --ai=mock --suite=external
- * --sources=alphagov,act-rules --shard=1/3` (also accepts `--flag value`).
+ * --sources=alphagov,act-rules --shard=1/3 --color-schemes=light,dark` (also accepts
+ * `--flag value`).
  */
 export function parseArgs(argv: readonly string[]): BenchArgs {
   const get = getter(argv);
@@ -103,9 +111,19 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
       '--ai=mock has recordings for the seeded pages only; use it without --suite=external',
     );
   }
+  const schemesArg = get('color-schemes');
+  const colorSchemes = schemesArg?.split(',').filter(Boolean);
+  if (colorSchemes) {
+    if (!colorSchemes.includes('light') || colorSchemes.some((c) => c !== 'light' && c !== 'dark'))
+      throw new Error(`--color-schemes must be light or light,dark, got "${schemesArg}"`);
+    if (suite !== 'seeded') throw new Error('--color-schemes is for the seeded suite only');
+    if (get('out') === undefined)
+      throw new Error('--color-schemes needs --out: the default benchmark results are light only');
+  }
   const shardArg = get('shard');
   const shard = shardArg === undefined ? undefined : parseShard(shardArg);
   if (shard && suite !== 'seeded') throw new Error('--shard is for the seeded suite only');
+  if (shard && colorSchemes) throw new Error('--color-schemes is not for sharded runs');
   if (shard && label) {
     throw new Error('--label goes on bench:merge, which writes the results of a sharded run');
   }
@@ -115,6 +133,7 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
     ...(sources?.length ? { sources } : {}),
     ...(label ? { label } : {}),
     ...(ai ? { ai } : {}),
+    ...(colorSchemes ? { colorSchemes: colorSchemes as ('light' | 'dark')[] } : {}),
     out: get('out') ?? 'bench-results',
     ...(get('filter') ? { filter: get('filter') } : {}),
     concurrency: Number(get('concurrency') ?? 4),
