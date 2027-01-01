@@ -7,6 +7,13 @@ import type { EssayPage } from './pages.ts';
 /** Words a minute for the reading time: a common estimate for adults reading on screen. */
 export const WORDS_PER_MINUTE = 220;
 
+/** Elements whose content is not text a reader reads: skipped whole, with their content. */
+const SKIPPED_BLOCKS = [
+  ['<!--', '-->'],
+  ['<style', '</style>'],
+  ['<script', '</script>'],
+] as const;
+
 /** The text of an HTML fragment, without tags, comments, styles or scripts. Linear in the input. */
 export function textOf(html: string): string {
   let out = '';
@@ -19,22 +26,16 @@ export function textOf(html: string): string {
       i++;
       continue;
     }
-    for (const [open, close] of [
-      ['<!--', '-->'],
-      ['<style', '</style>'],
-      ['<script', '</script>'],
-    ] as const) {
-      if (lower.startsWith(open, i)) {
-        const end = lower.indexOf(close, i + open.length);
-        i = end < 0 ? html.length : end + close.length;
-        break;
-      }
+    const block = SKIPPED_BLOCKS.find(([open]) => lower.startsWith(open, i));
+    if (block) {
+      const [open, close] = block;
+      const end = lower.indexOf(close, i + open.length);
+      i = end < 0 ? html.length : end + close.length;
+      continue;
     }
-    if (i < html.length && html[i] === '<') {
-      const end = html.indexOf('>', i);
-      i = end < 0 ? html.length : end + 1;
-      out += ' ';
-    }
+    const end = html.indexOf('>', i);
+    i = end < 0 ? html.length : end + 1;
+    out += ' ';
   }
   return out;
 }

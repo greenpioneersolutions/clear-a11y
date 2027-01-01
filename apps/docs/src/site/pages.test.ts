@@ -34,7 +34,11 @@ describe('website map', () => {
   it('has an Astro page file for every marketing page', () => {
     expect(existsSync(join(pagesDir, 'index.astro'))).toBe(true);
     for (const page of MARKETING_PAGES) {
-      expect(existsSync(join(pagesDir, `${page.path.slice(0, -1)}.astro`)), page.path).toBe(true);
+      const name = page.path.slice(0, -1);
+      const file = [`${name}.astro`, join(name, 'index.astro')].some((f) =>
+        existsSync(join(pagesDir, f)),
+      );
+      expect(file, page.path).toBe(true);
     }
   });
 
