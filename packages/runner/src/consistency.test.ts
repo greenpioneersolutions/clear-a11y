@@ -13,6 +13,7 @@ import {
   namesConsistent,
   navigationOrderFindings,
   outliers,
+  phoneMentions,
   sameNavigation,
   sameRelativeOrder,
   siteConsistencyPass,
@@ -22,6 +23,7 @@ import {
   type ConsistencyControl,
   type ConsistencyNav,
   type PageConsistencyView,
+  type PhoneMention,
   type RawLink,
 } from './consistency.js';
 
@@ -50,12 +52,19 @@ const nav = (keys: readonly string[], selector = '#site-nav'): ConsistencyNav =>
 
 const view = (
   path: string,
-  parts: { controls?: ConsistencyControl[]; navs?: ConsistencyNav[] } = {},
+  parts: {
+    controls?: ConsistencyControl[];
+    navs?: ConsistencyNav[];
+    lang?: string;
+    phones?: PhoneMention[];
+  } = {},
 ): PageConsistencyView => ({
   url: `${SITE}${path}`,
   viewport: 'desktop',
   controls: parts.controls ?? [],
   navs: parts.navs ?? [],
+  ...(parts.lang ? { lang: parts.lang } : {}),
+  ...(parts.phones ? { phones: parts.phones } : {}),
 });
 
 const MENU = ['/', '/shoes', '/clothing', '/sale', '/stores'];
@@ -160,6 +169,51 @@ describe('toConsistencyView', () => {
       { key: `${SITE}/`, name: 'Logo' },
       { key: `${SITE}/shoes`, name: 'Shoes' },
     ]);
+    expect(v).not.toHaveProperty('lang');
+    expect(v).not.toHaveProperty('phones');
+  });
+
+  it("keeps the page's language and the phone numbers in its texts", () => {
+    const v = toConsistencyView(`${SITE}/`, 'desktop', {
+      controls: [],
+      navs: [],
+      lang: ' DE-de ',
+      texts: [
+        { text: 'Rechnung 2024-0012345', selector: '#invoice', slot: 'after-main', before: 3 },
+        { text: 'Hotline: +49 30 1234567', selector: '#hotline', slot: 'before-main', before: 0 },
+      ],
+    });
+    expect(v.lang).toBe('de-de');
+    expect(v.phones).toEqual([
+      {
+        key: 'tel:+49301234567',
+        name: '+49 30 1234567',
+        selector: '#hotline',
+        slot: 'before-main',
+        before: 0,
+      },
+    ]);
+  });
+});
+
+describe('phoneMentions', () => {
+  it('reads the numbers of each text in page order, at most twenty', () => {
+    const text = (t: string, before: number) => ({
+      text: t,
+      selector: '#t',
+      slot: 'after-main' as const,
+      before,
+    });
+    expect(
+      phoneMentions([text('0800 123 4567', 2), text('+49 30 1234567', 1)]).map((p) => p.key),
+    ).toEqual(['tel:+49301234567', 'tel:08001234567']);
+    expect(
+      phoneMentions([
+        text('030 1234567, '.repeat(10), 0),
+        text('030 7654321, '.repeat(10), 1),
+        text('030 1111111, '.repeat(10), 2),
+      ]),
+    ).toHaveLength(20);
   });
 });
 
@@ -399,6 +453,23 @@ describe('3.2.6 consistent help', () => {
     expect(isHelp({ name: 'Supported browsers' })).toBe(false);
   });
 
+  it("recognises help in the page's language, and English on every page", () => {
+    expect(isHelp({ name: 'Kontakt' }, 'de')).toBe(true);
+    expect(isHelp({ name: 'Foire aux questions' }, 'fr-FR')).toBe(true);
+    expect(isHelp({ key: `${SITE}/hilfe`, name: 'Service' }, 'de')).toBe(true);
+    expect(isHelp({ key: `${SITE}/ayuda.html`, name: 'Centro' }, 'es')).toBe(true);
+    expect(isHelp({ name: 'Help' }, 'de')).toBe(true);
+    expect(isHelp({ name: 'Kontakt' }, 'en')).toBe(false);
+    // No language declared: every language's words count.
+    expect(isHelp({ name: 'Kontakt' })).toBe(true);
+  });
+
+  it('recognises a link or button named with a phone number', () => {
+    expect(isHelp({ key: `${SITE}/kontakt`, name: '+49 30 1234567' }, 'en')).toBe(true);
+    expect(isHelp({ name: '0800 123 4567' })).toBe(true);
+    expect(isHelp({ name: 'Order 123 456 789' })).toBe(false);
+  });
+
   it('handles a long adversarial name and address quickly', () => {
     const started = Date.now();
     isHelp({ name: `${'help'.repeat(50_000)}x`, key: `${SITE}/${'help/'.repeat(20_000)}x` });
@@ -475,6 +546,80 @@ describe('3.2.6 consistent help', () => {
     );
     expect(compareHelp(a, b)).toBeNull();
     expect(compareHelp(a, helpItems(view('/c')))).toBeUndefined();
+  });
+
+  it('counts phone numbers shown as text, in page order, as the same help as a tel: link', () => {
+    const phone = (before: number, slot: PhoneMention['slot'] = 'after-main'): PhoneMention => ({
+      key: 'tel:+49301234567',
+      name: '+49 30 1234567',
+      selector: '#hotline',
+      slot,
+      before,
+    });
+    const items = helpItems(
+      view('/', {
+        controls: [
+          help(`${SITE}/shoes`, 'Shoes', 'before-main'),
+          help(`${SITE}/kontakt`, 'Kontakt', 'after-main'),
+          help(`${SITE}/faq`, 'FAQ', 'after-main'),
+        ],
+        lang: 'de',
+        phones: [phone(2)],
+      }),
+    );
+    expect([...items.values()].map((i) => [i.id, i.index])).toEqual([
+      [`${SITE}/kontakt`, 0],
+      ['tel:+49301234567', 1],
+      [`${SITE}/faq`, 2],
+    ]);
+    const linked = helpItems(
+      view('/a', { controls: [help('tel:+49301234567', 'Anrufen', 'before-main')] }),
+    );
+    expect(compareHelp(helpItems(view('/b', { phones: [phone(0)] })), linked)).toEqual({
+      id: 'tel:+49301234567',
+      kind: 'region',
+    });
+    // A number after the last control comes last.
+    expect([...helpItems(view('/c', { phones: [phone(5, 'before-main')] })).keys()]).toEqual([
+      'tel:+49301234567',
+    ]);
+  });
+
+  it('reports German help that moves from the header to the footer', () => {
+    const page = (path: string, slot: ConsistencyControl['slot']) =>
+      view(path, {
+        lang: 'de',
+        controls: [help(`${SITE}/kontakt`, 'Hilfe und Kontakt', slot, '#hilfe')],
+      });
+    const findings = helpOrderFindings([
+      page('/', 'before-main'),
+      page('/produkte', 'before-main'),
+      page('/versand', 'after-main'),
+    ]);
+    expect(findings.map((f) => [f.page.url, f.target.selector])).toEqual([
+      [`${SITE}/versand`, '#hilfe'],
+    ]);
+    expect(findings[0]?.evidence.data).toMatchObject({
+      help: 'Hilfe und Kontakt',
+      difference: 'region',
+      pagesAgreeing: 2,
+    });
+  });
+
+  it('reports a phone number shown as text that moves from the header to the footer', () => {
+    const page = (path: string, slot: PhoneMention['slot']) =>
+      view(path, {
+        lang: 'fr',
+        phones: [
+          { key: 'tel:+33123456789', name: '+33 1 23 45 67 89', selector: '#tel', slot, before: 0 },
+        ],
+      });
+    const findings = helpOrderFindings([page('/', 'before-main'), page('/a', 'after-main')]);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({
+      page: { url: `${SITE}/a` },
+      target: { selector: '#tel', name: '+33 1 23 45 67 89' },
+    });
   });
 
   it('ignores help links in the main content', () => {
