@@ -13,6 +13,7 @@ import { runCarousel } from './contracts/carousel.js';
 import { runCombobox } from './contracts/combobox.js';
 import { runCustomControl } from './contracts/custom-control.js';
 import { probeOrphanDialogs, runDialog } from './contracts/dialog.js';
+import { runLightbox } from './contracts/dialog-controls.js';
 import { runDisclosure } from './contracts/disclosure.js';
 import { runDrag } from './contracts/drag.js';
 import { runGrid } from './contracts/grid.js';
@@ -53,6 +54,7 @@ const CONTRACTS: Record<WidgetKind, (drv: Driver, widget: Widget) => Promise<Pro
   'unmarked-menu': runUnmarked,
   drag: runDrag,
   'nav-menu': runNavMenu,
+  lightbox: runLightbox,
   carousel: runCarousel,
 };
 

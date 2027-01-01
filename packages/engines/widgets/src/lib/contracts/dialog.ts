@@ -3,13 +3,17 @@ import {
   evaluateDialog,
   type DialogObservation,
 } from '../../rules/dialog-initial-focus.js';
+import { dialogControlsKeyboardRule } from '../../rules/dialog-controls-keyboard.js';
 import { CommitLikeControl, type Driver } from '../driver.js';
 import type { KeyboardContract, Problem, Widget } from '../types.js';
+import {
+  checkDialogControls,
+  DIALOG_CONTROLS_CHECK,
+  OPEN_WAIT_MS,
+  type DialogOpener,
+} from './dialog-controls.js';
 
 const OPEN_KEY = 'Enter';
-
-/** Dialogs often move focus in a timeout or after a transition: wait this long before judging. */
-const OPEN_WAIT_MS = 200;
 
 interface DialogRead {
   open: boolean;
@@ -55,24 +59,46 @@ const observation = (dialog: string, trigger: string, r: DialogRead): DialogObse
   name: r.name,
 });
 
-/** Opens a dialog from its linked trigger with the keyboard (mouse as a fallback). */
+/**
+ * Opens a dialog from its linked trigger with the keyboard (mouse as a fallback), checks focus
+ * and name, then walks its controls (widgets/dialog-controls-keyboard), opened the same way.
+ */
 export async function runDialog(drv: Driver, widget: Widget): Promise<Problem[]> {
-  if (!widget.trigger) return [];
+  const trigger = widget.trigger;
+  if (!trigger) return [];
   await drv.fresh();
   const [initial] = await drv.evaluate(readDialogs, [widget.selector]);
   if (!initial || initial.open) return [];
-  await drv.focus(widget.trigger);
+  let how: 'Enter' | 'click' = OPEN_KEY;
+  await drv.focus(trigger);
   await drv.press(OPEN_KEY);
   await drv.page.waitForTimeout(OPEN_WAIT_MS);
   let [r] = await drv.evaluate(readDialogs, [widget.selector]);
   if (!r?.open) {
     // Keyboard activation is engine-keyboard's concern; open it with the mouse to check focus.
+    how = 'click';
     await drv.fresh();
-    await drv.click(widget.trigger);
+    await drv.click(trigger);
     await drv.page.waitForTimeout(OPEN_WAIT_MS);
     [r] = await drv.evaluate(readDialogs, [widget.selector]);
   }
-  return r ? evaluateDialog(observation(widget.selector, widget.trigger, r)) : [];
+  if (!r) return [];
+  const problems = evaluateDialog(observation(widget.selector, trigger, r));
+  if (!r.open) return problems;
+  const open: DialogOpener = async () => {
+    await drv.fresh();
+    if (how === 'click') {
+      if (!(await drv.click(trigger))) return null;
+    } else {
+      await drv.focus(trigger);
+      await drv.press(OPEN_KEY);
+    }
+    await drv.page.waitForTimeout(OPEN_WAIT_MS);
+    const [d] = await drv.evaluate(readDialogs, [widget.selector]);
+    return d?.open ? widget.selector : null;
+  };
+  problems.push(...(await checkDialogControls(drv, open, trigger)));
+  return problems;
 }
 
 /**
@@ -120,6 +146,7 @@ export const DIALOG_CONTRACT: KeyboardContract = {
   apg: 'https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/',
   ruleIds: [
     dialogInitialFocusRule.id,
+    dialogControlsKeyboardRule.id,
     'keyboard/escape-does-not-close',
     'keyboard/focus-not-returned',
   ],
@@ -133,6 +160,7 @@ export const DIALOG_CONTRACT: KeyboardContract = {
       keys: [],
       expect: 'The open dialog has an accessible name (aria-labelledby, aria-label or title).',
     },
+    DIALOG_CONTROLS_CHECK,
     {
       keys: ['Escape'],
       expect:

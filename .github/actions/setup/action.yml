@@ -54,9 +54,12 @@ runs:
       shell: bash
       env:
         BROWSERS: ${{ inputs.browsers }}
+      # ImageOS and ImageVersion are set on GitHub-hosted runners; the apt cache key uses them.
       run: |
         echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
         echo "browsers=$(echo "$BROWSERS" | xargs | tr ' ' '-')" >> "$GITHUB_OUTPUT"
+        echo "image-os=${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
+        echo "image-version=${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
 
     - name: Cache Playwright browsers
       if: inputs.playwright == 'true'
@@ -65,8 +68,75 @@ runs:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-${{ steps.playwright.outputs.browsers }}
 
+    - name: Install Playwright browsers
+      if: inputs.playwright == 'true' && runner.os == 'Linux'
+      shell: bash
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+      # Word splitting on $BROWSERS is intended: one argument per browser.
+      run: pnpm exec playwright install $BROWSERS
+
+    # The browsers' system packages come from the Ubuntu apt mirror. Chromium needs about 10 that
+    # the runner image lacks; Firefox and WebKit add about 180 more (139 MB), and a slow mirror
+    # once took 23 to 28 minutes to send them (#526). The .deb files apt downloads are kept in the
+    # Actions cache and put back into apt's own cache before the install, so apt downloads only
+    # what is missing. The key moves with the runner image, and restore-keys start a new image
+    # from the last one's packages.
+    - name: Cache the browsers' system packages
+      if: inputs.playwright == 'true' && runner.os == 'Linux'
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/playwright-apt
+        key: playwright-apt-${{ steps.playwright.outputs.image-os }}-${{ steps.playwright.outputs.browsers }}-${{ steps.playwright.outputs.version }}-${{ steps.playwright.outputs.image-version }}
+        restore-keys: |
+          playwright-apt-${{ steps.playwright.outputs.image-os }}-${{ steps.playwright.outputs.browsers }}-${{ steps.playwright.outputs.version }}-
+          playwright-apt-${{ steps.playwright.outputs.image-os }}-${{ steps.playwright.outputs.browsers }}-
+
+    # apt checks every cached .deb against the package index and downloads again any that don't
+    # match, so a stale cache costs time, never correctness. Each attempt has 10 minutes, so a
+    # slow mirror fails fast instead of eating the job's time budget; the second attempt keeps
+    # what the first finished downloading.
+    - name: Install the browsers' system packages
+      if: inputs.playwright == 'true' && runner.os == 'Linux'
+      shell: bash
+      env:
+        BROWSERS: ${{ inputs.browsers }}
+      run: |
+        archive="$HOME/.cache/playwright-apt"
+        mkdir -p "$archive"
+        # Keep downloaded packages (a docker-clean hook would delete them after each install).
+        sudo rm -f /etc/apt/apt.conf.d/docker-clean
+        echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' |
+          sudo tee /etc/apt/apt.conf.d/99-keep-downloaded-packages > /dev/null
+        cached=$(find "$archive" -maxdepth 1 -name '*.deb' | wc -l)
+        echo "Packages restored from the cache: $cached"
+        if [ "$cached" -gt 0 ]; then
+          sudo cp "$archive"/*.deb /var/cache/apt/archives/
+        fi
+        installed=false
+        for attempt in 1 2; do
+          # Word splitting on $BROWSERS is intended: one argument per browser.
+          if timeout 10m pnpm exec playwright install-deps $BROWSERS; then
+            installed=true
+            break
+          fi
+          echo "::warning::Installing the browsers' system packages failed or passed 10 minutes (attempt $attempt of 2)."
+          sudo dpkg --configure -a || true
+        done
+        if [ "$installed" != true ]; then
+          echo "::error::Could not install the browsers' system packages in two attempts of 10 minutes."
+          exit 1
+        fi
+        # Save what apt has now for the next run (the cache step uploads it after the job), less
+        # the versions the mirror no longer offers, so the cache doesn't grow with stale packages.
+        sudo apt-get autoclean -qq
+        find "$archive" -maxdepth 1 -name '*.deb' -delete
+        find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp {} "$archive"/ \;
+        echo "Packages saved for the next run: $(find "$archive" -maxdepth 1 -name '*.deb' | wc -l)"
+
+    # macOS and Windows (the screen-reader workflow) have no apt step to cache.
     - name: Install Playwright browsers and their system dependencies
-      if: inputs.playwright == 'true'
+      if: inputs.playwright == 'true' && runner.os != 'Linux'
       shell: bash
       env:
         BROWSERS: ${{ inputs.browsers }}

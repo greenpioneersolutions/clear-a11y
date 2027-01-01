@@ -1,6 +1,7 @@
 import type { Page } from '@clear-a11y/browser';
 import { classifyCarousels, collectCarousels } from './contracts/carousel.js';
 import { classifyCustomControls, collectCustomControls } from './contracts/custom-control.js';
+import { classifyLightboxes, collectLightboxes } from './contracts/dialog-controls.js';
 import { detectDrag } from './contracts/drag.js';
 import { classifyNavMenus, collectNavMenus } from './contracts/nav-menu.js';
 import { classifyUnmarked, collectUnmarked } from './contracts/unmarked.js';
@@ -241,7 +242,8 @@ export function withNavMenus(detection: Detection, navMenus: readonly Widget[]):
  * Finds the widgets on the current page: those that declare an ARIA role first (a navigation
  * trigger's submenu replaces its disclosure or menu-button entry), then custom controls, then components recognized by structure (unmarked tabs, accordions and menus), then
  * drag groups (sortable lists, boards, drag handles and drop zones), then carousels (by
- * aria-roledescription or carousel library markup). A control tested as a custom
+ * aria-roledescription or carousel library markup), then lightbox triggers
+ * (image links and lightbox script markup). A control tested as a custom
  * control is not tested again as part of an unmarked component.
  */
 export async function detectWidgets(page: Page): Promise<Detection> {
@@ -256,9 +258,10 @@ export async function detectWidgets(page: Page): Promise<Detection> {
   );
   // Read over the DevTools protocol: a failed read leaves the other widgets standing.
   const drag = await detectDrag(page).catch(() => []);
+  const lightboxes = classifyLightboxes(await page.evaluate(collectLightboxes));
   const carousels = classifyCarousels(await page.evaluate(collectCarousels));
   return {
     ...detection,
-    widgets: [...detection.widgets, ...controls, ...unmarked, ...drag, ...carousels],
+    widgets: [...detection.widgets, ...controls, ...unmarked, ...drag, ...lightboxes, ...carousels],
   };
 }

@@ -226,6 +226,8 @@ describe('ariaPattern', () => {
     expect(ariaPattern('autocomplete')?.related).toEqual(['listbox']);
     expect(ariaPattern('Navigation menu')?.kind).toBe('nav-menu');
     expect(ariaPattern('dropdown navigation')?.related).toEqual(['disclosure', 'menubar']);
+    expect(ariaPattern('photo viewer')?.kind).toBe('lightbox');
+    expect(ariaPattern('modal')?.related).toEqual(['lightbox']);
     expect(ariaPattern('Slideshow')?.kind).toBe('carousel');
     expect(ariaPattern('spinner wheel')).toBeUndefined();
   });

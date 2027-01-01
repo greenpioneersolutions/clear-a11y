@@ -53,6 +53,10 @@ const ALIASES: Record<string, string> = {
   'fly-out menu': 'nav-menu',
   'flyout menu': 'nav-menu',
   'mega menu': 'nav-menu',
+  'image viewer': 'lightbox',
+  'photo viewer': 'lightbox',
+  'gallery viewer': 'lightbox',
+  'image lightbox': 'lightbox',
   slideshow: 'carousel',
   'image carousel': 'carousel',
   'content slider': 'carousel',
@@ -65,6 +69,8 @@ const RELATED: Record<string, string[]> = {
   'nav-menu': ['disclosure', 'menubar'],
   combobox: ['listbox'],
   listbox: ['combobox'],
+  lightbox: ['dialog'],
+  dialog: ['lightbox'],
 };
 
 const normalize = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');

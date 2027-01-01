@@ -1,0 +1,16 @@
+{
+  "page": "at/state-missing-all-false.html",
+  "title": "Pricing: every tab marked not selected",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/state-missing-all-false#1",
+      "kind": "state",
+      "wcag": ["4.1.2"],
+      "selector": "#plan-tabs | #tab-monthly | #tab-yearly",
+      "layer": "at",
+      "description": "Every tab, the active one included, has aria-selected=\"false\", and switching tabs keeps it that way, so every tab is announced as not selected and nobody can tell which panel is showing.",
+      "ruleId": "at/state-missing"
+    }
+  ]
+}
