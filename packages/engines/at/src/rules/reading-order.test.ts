@@ -2,6 +2,9 @@ import { onlyControls, orderMeaning, readsOn } from '../lib/order-meaning.js';
 import { inSequence, ordinalOf, sequenceBroken } from '../lib/sequence.js';
 import {
   findReorderedContainers,
+  isDecorativeChild,
+  movedOutOfPlace,
+  saysWords,
   visualOrder,
   visualOrderDiffers,
   visuallyBefore,
@@ -437,6 +440,240 @@ describe('at/reading-order', () => {
         }),
       ).toBe(true);
       expect(performance.now() - started).toBeLessThan(500);
+    });
+  });
+
+  describe('a lone move among unmoved siblings (#199)', () => {
+    const C = '#reset-steps';
+    /** A stop in a child of `C`: moved by `kind` when given, otherwise an unmoved sibling. */
+    const kid = (
+      index: number,
+      phrase: string,
+      sel: string,
+      rect: ReturnType<typeof r> | undefined,
+      kind?: string,
+      text = true,
+    ): SpokenItem => ({
+      index,
+      phrase,
+      selector: sel,
+      text,
+      ...(rect ? { rect } : {}),
+      ...(kind
+        ? { reorder: { container: C, item: sel, kind } }
+        : { sibling: { container: C, item: sel } }),
+    });
+    const WARNING = 'Warning: a reset deletes your Wi-Fi name and password.';
+    const steps = (top: number) => [
+      kid(0, 'Find the reset hole on the back.', '#s1', r(0, top)),
+      kid(1, 'Press and hold the reset button.', '#s2', r(0, top + 30)),
+      kid(2, 'Sign in with the password on the label.', '#s3', r(0, top + 60)),
+    ];
+
+    it('compares an order: -1 child with the siblings it is drawn ahead of', () => {
+      const items = [...steps(30), kid(3, WARNING, '#warn', r(0, 0), 'order: -1')];
+      const [c, ...rest] = findReorderedContainers(items);
+      expect(rest).toEqual([]);
+      expect(c?.container).toBe(C);
+      expect(c?.kind).toBe('order: -1');
+      expect(c?.spoken.map((s) => s.item)).toEqual(['#s1', '#s2', '#s3', '#warn']);
+      expect(c?.visual.map((s) => s.item)).toEqual(['#warn', '#s1', '#s2', '#s3']);
+      expect(c?.spoken.filter((s) => s.sibling).map((s) => s.item)).toEqual(['#s1', '#s2', '#s3']);
+
+      const [f, ...others] = read(items);
+      expect(others).toEqual([]);
+      expect(f?.tier).toBe('needs-review');
+      expect(f?.target.selector).toBe(C);
+      expect(f?.evidence.data).toMatchObject({
+        reorderedBy: 'order: -1',
+        meaning: 'unclear',
+        spokenOrder: [
+          'Find the reset hole on the back.',
+          'Press and hold the reset button.',
+          'Sign in with the password on the label.',
+          WARNING,
+        ],
+        visualOrder: [
+          WARNING,
+          'Find the reset hole on the back.',
+          'Press and hold the reset button.',
+          'Sign in with the password on the label.',
+        ],
+      });
+      expect(f?.question).toMatch(/\?$/);
+    });
+
+    it('finds a lone order: 1 or grid placement that draws the first child last', () => {
+      for (const kind of ['order: 1', 'grid placement']) {
+        const items = [kid(0, WARNING, '#warn', r(0, 90), kind), ...steps(0)];
+        const [c] = findReorderedContainers(items);
+        expect(c?.kind).toBe(kind);
+        expect(c?.visual.map((s) => s.item)).toEqual(['#s1', '#s2', '#s3', '#warn']);
+      }
+    });
+
+    it('finds a lone move along a line, in the line direction', () => {
+      const line = (direction: 'ltr' | 'rtl', moveX: number) => [
+        {
+          ...kid(0, 'Desk lamp', '#title', r(100, 0, 80)),
+          sibling: { container: C, item: '#title', direction },
+        },
+        {
+          ...kid(1, 'Save 20%', '#badge', r(moveX, 0, 80)),
+          reorder: { container: C, item: '#badge', kind: 'order: -1', direction },
+        },
+      ];
+      expect(findReorderedContainers(line('ltr', 0))).toHaveLength(1);
+      expect(findReorderedContainers(line('rtl', 0))).toEqual([]);
+      expect(findReorderedContainers(line('rtl', 200))).toHaveLength(1);
+    });
+
+    it('accepts a lone move that keeps the relative order', () => {
+      // order: 1 on the last child, which stays last; order: -1 on the first, which stays first.
+      expect(
+        findReorderedContainers([
+          ...steps(0),
+          kid(3, 'The reset takes a minute.', '#note', r(0, 90), 'order: 1'),
+        ]),
+      ).toEqual([]);
+      expect(
+        findReorderedContainers([kid(0, WARNING, '#warn', r(0, 0), 'order: -1'), ...steps(30)]),
+      ).toEqual([]);
+    });
+
+    it('does not count unmoved siblings out of order among themselves', () => {
+      const items = [
+        kid(0, 'Find the reset hole on the back.', '#s1', r(0, 30)),
+        kid(1, 'Press and hold the reset button.', '#s2', r(0, 0)),
+        kid(2, 'The reset takes a minute.', '#note', r(0, 60), 'order: 1'),
+      ];
+      expect(findReorderedContainers(items)).toEqual([]);
+    });
+
+    it('leaves out decorative children, moved or not', () => {
+      // An ornament drawn above the heading it decorates: nothing a reader takes in moves.
+      expect(
+        findReorderedContainers([
+          kid(0, 'heading, Your router, level 2', '#h', r(0, 30), undefined, false),
+          kid(1, 'Model R2, bought in 2025.', '#p', r(0, 60)),
+          kid(2, '❦', '#ornament', r(0, 0), 'order: -1'),
+        ]),
+      ).toEqual([]);
+      // A separator (a role with no name) moved to the top.
+      expect(
+        findReorderedContainers([
+          ...steps(30),
+          kid(3, 'separator', '#rule', r(0, 0), 'order: -1', false),
+        ]),
+      ).toEqual([]);
+      // A moved warning drawn ahead of a bullet only: no sibling with content to compare with.
+      expect(
+        findReorderedContainers([
+          kid(0, '•', '#bullet', r(0, 30)),
+          kid(1, WARNING, '#warn', r(0, 0), 'order: -1'),
+        ]),
+      ).toEqual([]);
+      expect(isDecorativeChild({ stops: [{ phrase: '— • ❦', text: true }] })).toBe(true);
+      expect(isDecorativeChild({ stops: [{ phrase: 'paragraph', text: false }] })).toBe(true);
+      expect(isDecorativeChild({ stops: [{ phrase: 'Step 1', text: true }] })).toBe(false);
+      expect(isDecorativeChild({ stops: [{ phrase: '20%', text: true }] })).toBe(false);
+      expect(isDecorativeChild({ stops: [{ phrase: 'image, Router', text: false }] })).toBe(false);
+    });
+
+    it('accepts a picture drawn above the heading that comes first in the DOM', () => {
+      const items = [
+        kid(0, 'heading, Desk lamp, level 3', '#h', r(0, 200), undefined, false),
+        kid(1, 'A brass lamp with a long arm.', '#p', r(0, 230)),
+        kid(2, 'image, Brass desk lamp', '#photo', r(0, 0, 100, 180), 'order: -1', false),
+      ];
+      expect(findReorderedContainers(items)).toEqual([]);
+      expect(saysWords({ stops: [{ phrase: 'image, Brass desk lamp', text: false }] })).toBe(false);
+      expect(saysWords({ stops: [{ phrase: 'heading, Steps, level 2', text: false }] })).toBe(true);
+      expect(saysWords({ stops: [{ phrase: 'Save 20%', text: true }] })).toBe(true);
+      expect(saysWords({ stops: [{ phrase: '❦', text: true }] })).toBe(false);
+    });
+
+    it('leaves out hidden siblings, and moved children that say nothing', () => {
+      // The only sibling is hidden (no box): nothing to compare the moved warning with.
+      expect(
+        findReorderedContainers([
+          kid(0, 'Hidden step', '#s1', undefined),
+          kid(1, WARNING, '#warn', r(0, 0), 'order: -1'),
+        ]),
+      ).toEqual([]);
+      // Only unmoved siblings are spoken (the moved child is hidden from screen readers).
+      expect(
+        findReorderedContainers([
+          kid(0, 'Find the reset hole on the back.', '#s1', r(0, 30)),
+          kid(1, 'Press and hold the reset button.', '#s2', r(0, 0)),
+        ]),
+      ).toEqual([]);
+    });
+
+    it('asks nothing when the only moved child is a control', () => {
+      const items = [...steps(30), kid(3, 'button, Close', '#close', r(0, 0), 'order: -1', false)];
+      expect(findReorderedContainers(items)).toHaveLength(1);
+      expect(read(items)).toEqual([]);
+    });
+
+    it('reports a lone numbered step moved into sequence as likely', () => {
+      const items = [
+        kid(0, 'Step 2: Press and hold the reset button.', '#s2', r(0, 30)),
+        kid(1, 'Step 3: Sign in again.', '#s3', r(0, 60)),
+        kid(2, 'Step 1: Find the reset hole.', '#s1', r(0, 0), 'order: -1'),
+      ];
+      const [f] = read(items);
+      expect(f?.tier).toBe('likely');
+      expect(f?.evidence.data?.['meaning']).toBe('numbered');
+    });
+
+    it('counts a stop in the container that moves it and in the one it sits still in', () => {
+      // #card is an unmoved child of #list, which draws #featured ahead of it; inside #card, a
+      // badge is drawn ahead of the title. The badge's stop takes part in both containers.
+      const items: SpokenItem[] = [
+        {
+          index: 0,
+          phrase: 'Desk lamp',
+          selector: '#title',
+          text: true,
+          rect: r(0, 130),
+          sibling: { container: '#card', item: '#title' },
+        },
+        {
+          index: 1,
+          phrase: 'Save 20%',
+          selector: '#badge',
+          text: true,
+          rect: r(0, 100),
+          reorder: { container: '#card', item: '#badge', kind: 'order: -1' },
+          sibling: { container: '#list', item: '#card' },
+        },
+        {
+          index: 2,
+          phrase: 'Featured: reading chair',
+          selector: '#featured',
+          text: true,
+          rect: r(0, 0),
+          reorder: { container: '#list', item: '#featured', kind: 'order: -1' },
+        },
+      ];
+      const found = findReorderedContainers(items);
+      expect(found.map((c) => c.container).sort()).toEqual(['#card', '#list']);
+      const list = found.find((c) => c.container === '#list');
+      expect(list?.spoken.map((s) => s.item)).toEqual(['#card', '#featured']);
+      expect(list?.visual.map((s) => s.item)).toEqual(['#featured', '#card']);
+    });
+
+    it('handles a long list of siblings', () => {
+      const many = Array.from({ length: 400 }, (_, i) =>
+        kid(i, `Item ${i} text`, `#i${i}`, r(0, 30 + i * 30)),
+      );
+      const [c] = findReorderedContainers([
+        ...many,
+        kid(400, WARNING, '#warn', r(0, 0), 'order: -1'),
+      ]);
+      expect(c?.visual[0]?.item).toBe('#warn');
+      expect(movedOutOfPlace(c!.spoken, c!.visual)).toBe(true);
     });
   });
 });

@@ -10,6 +10,11 @@ import {
   type PdfBenchmarkResult,
   type RepoBenchmarkResult,
 } from '@clear-a11y/runner';
+import {
+  summarizeTabWalkTiming,
+  type TabWalkTimingEntry,
+  type TabWalkTimingSummary,
+} from './tab-walk-timing.js';
 
 /** Marks a file as a shard file, so `bench:merge` never mistakes another JSON file for one. */
 export const SHARD_KIND = 'clear-a11y-bench-shard';
@@ -41,6 +46,19 @@ export interface BenchShardFile {
   pdf?: PdfBenchmarkResult;
   ocr?: OcrBenchmarkResult;
   native?: NativeBenchmarkResult;
+  /**
+   * The shard's site scan wall time and the runner's Tab walk timing lines (#507). Optional, so
+   * shard files written before it still merge; timing is never scored.
+   */
+  timing?: ShardTiming;
+}
+
+/** What a shard timed: its site scan and the Tab walk at 320 px and 200% text (#507). */
+export interface ShardTiming {
+  siteScanMs: number;
+  /** Pages the shard scanned at the same time (`--concurrency`). */
+  concurrency: number;
+  tabWalk: TabWalkTimingEntry[];
 }
 
 /** File name of a shard's output, e.g. `shard-1-of-3.json`. */
@@ -59,6 +77,8 @@ export interface MergedBenchmark {
   pdf?: PdfBenchmarkResult;
   ocr?: OcrBenchmarkResult;
   native?: NativeBenchmarkResult;
+  /** The Tab walk timing of every shard together, when every shard recorded it (#507). */
+  tabWalk?: TabWalkTimingSummary;
 }
 
 const sameOptions = (a: ShardRunOptions, b: ShardRunOptions) =>
@@ -135,6 +155,7 @@ export function mergeShards(
 
   const scored = scoreBenchmark(expected, byPage, options);
   const carrier = shards.find((s) => s.repo || s.pdf || s.ocr || s.native);
+  const tabWalk = mergeTabWalkTiming(shards);
   return {
     result: { ...scored, gaps: mergeGaps(shards.map((s) => s.gaps)) },
     options: first.options,
@@ -142,5 +163,25 @@ export function mergeShards(
     ...(carrier?.pdf ? { pdf: carrier.pdf } : {}),
     ...(carrier?.ocr ? { ocr: carrier.ocr } : {}),
     ...(carrier?.native ? { native: carrier.native } : {}),
+    ...(tabWalk ? { tabWalk } : {}),
   };
+}
+
+/**
+ * The Tab walk timing of all shards as one summary, with a row per shard (#507). Undefined unless
+ * every shard recorded timing: a summary of some shards would read as the cost of the whole run.
+ * The concurrency shown is the highest any shard used.
+ */
+export function mergeTabWalkTiming(
+  shards: readonly BenchShardFile[],
+): TabWalkTimingSummary | undefined {
+  const timed = shards.flatMap((s) => (s.timing ? [{ index: s.shard.index, ...s.timing }] : []));
+  if (!timed.length || timed.length !== shards.length) return undefined;
+  return summarizeTabWalkTiming(
+    timed.flatMap((t) => t.tabWalk),
+    {
+      concurrency: Math.max(...timed.map((t) => t.concurrency)),
+      shards: timed.map((t) => ({ index: t.index, siteScanMs: t.siteScanMs, entries: t.tabWalk })),
+    },
+  );
 }

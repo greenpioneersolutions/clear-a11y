@@ -1,0 +1,31 @@
+{
+  "page": "widgets/nav-menu-keyboard.html",
+  "title": "Ridgeline Outfitters: navigation submenus the keyboard can't use",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "widgets/nav-menu-keyboard#1",
+      "wcag": ["2.1.1"],
+      "selector": "#shop-toggle",
+      "layer": "widgets",
+      "description": "The Shop button opens its submenu, but the submenu links have tabindex=\"-1\" and no arrow keys move to them, so keyboard users can't reach Tents, Backpacks or Boots.",
+      "ruleId": "widgets/nav-menu-keyboard"
+    },
+    {
+      "id": "widgets/nav-menu-keyboard#2",
+      "wcag": ["2.1.1"],
+      "selector": "#learn-toggle",
+      "layer": "widgets",
+      "description": "The Learn link (aria-haspopup) opens its submenu with Enter, but the submenu closes as soon as the link loses focus, so Tab never reaches the guides.",
+      "ruleId": "widgets/nav-menu-keyboard"
+    },
+    {
+      "id": "widgets/nav-menu-keyboard#3",
+      "wcag": ["2.4.3"],
+      "selector": "#about-toggle",
+      "layer": "widgets",
+      "description": "Escape closes the About submenu but leaves focus on a link that is now hidden, so focus falls back to the page and keyboard users lose their place.",
+      "ruleId": "widgets/nav-menu-keyboard"
+    }
+  ]
+}
