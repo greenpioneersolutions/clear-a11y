@@ -217,8 +217,12 @@ export function listTargetSizeDisagreements(
   return out;
 }
 
-/** Markdown-safe table cell: pipes escaped, no backticks or line breaks. */
-const cell = (s: string) => s.replace(/[`\r\n]+/g, ' ').replace(/\|/g, '\\|');
+/** Markdown-safe table cell: backslashes escaped first, then pipes; no backticks or line breaks. */
+export const cell = (s: string) =>
+  s
+    .replace(/\\/g, '\\\\')
+    .replace(/[`\r\n]+/g, ' ')
+    .replace(/\|/g, '\\|');
 
 export const TARGET_SIZE_DISAGREEMENTS_NOTE =
   "Targets where axe-core's `target-size` (`static/target-size`) and engine-visual's `visual/target-size` disagree: one reported the target and the other didn't, on the same page, state, viewport and selector. It is a list for a person to judge (#502), with no verdicts, and it doesn't change the benchmark's scores. Both rules reporting a target is counted as agreement and not listed. Not in this list: axe-core findings that engine-visual measured and passed (a click area of at least 24 by 24 CSS px, or an exception), because the runner resolves those before the benchmark sees them (ADR 0034). A grouped default-size question that also names axe-core can't say which of its targets axe reported, so those targets are listed as unknown.";

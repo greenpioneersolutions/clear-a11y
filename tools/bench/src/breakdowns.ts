@@ -354,8 +354,12 @@ const pct = (n: number | null) => (n === null ? 'n/a' : (n * 100).toFixed(1) + '
 const cell = (t: ToolRecall, expected: number) => `${pct(t.recall)} (${t.matched}/${expected})`;
 const row = (label: string, r: HeadToHeadRow, extra: string[] = []) =>
   `| ${[label, ...extra, String(r.expected), cell(r.clearA11y, r.expected), cell(r.axeCore, r.expected)].join(' | ')} |`;
-/** Markdown-safe inline text: no pipes, backticks or line breaks. */
-const inline = (s: string) => s.replace(/[\s|`]+/g, ' ').trim();
+/** Markdown-safe inline text: backslashes escaped, no pipes, backticks or line breaks. */
+const inline = (s: string) =>
+  s
+    .replace(/\\/g, '\\\\')
+    .replace(/[\s|`]+/g, ' ')
+    .trim();
 const clip = (s: string, n = 140) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 export const KIND_412_NOTE =

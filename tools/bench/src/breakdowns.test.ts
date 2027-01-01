@@ -243,7 +243,7 @@ describe('technique132Breakdown', () => {
 describe('markdown', () => {
   const issues = [
     issue('n1', ['4.1.2'], 'Button has no name', { kind: 'name' }),
-    issue('o1', ['2.1.1', '4.1.2'], 'Toggles | with `Enter`'),
+    issue('o1', ['2.1.1', '4.1.2'], 'Toggles | with `Enter` \\'),
     issue('f1', ['1.3.2'], 'Reversed', { ruleId: 'at/reading-order' }),
   ];
   const result: BreakdownResult = {
@@ -261,7 +261,7 @@ describe('markdown', () => {
       '| Name or description missing or wrong (`name`) | 1 | 100.0% (1/1) | 100.0% (1/1) |',
     );
     expect(md).toContain('| **All 4.1.2** | 2 | 50.0% (1/2) | 50.0% (1/2) |');
-    expect(md).toContain('- `o1`: Toggles with Enter');
+    expect(md).toContain('- `o1`: Toggles with Enter \\\\');
     expect(md).toContain('## 1.3.2 by technique: Clear A11Y and the axe-core layer');
     expect(md).toContain(
       '| F1 | Changing the meaning of content by positioning information with CSS | 1 | 0.0% (0/1) | 0.0% (0/1) |',

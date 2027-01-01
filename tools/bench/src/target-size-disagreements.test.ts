@@ -2,6 +2,7 @@ import { createFinding, type ExpectedPage, type Finding } from '@clear-a11y/core
 import {
   alsoReportedBy,
   AXE_TARGET_SIZE,
+  cell,
   listTargetSizeDisagreements,
   targetSizeDisagreementsToMarkdown,
   targetsOf,
@@ -182,6 +183,16 @@ describe('targetSizeDisagreementsToMarkdown', () => {
     expect(md).toContain(
       '| visual/a.html | default | desktop | `a[title="x\\|y"]` | not reported | reported | violation | 14 × 10 |  |',
     );
+  });
+
+  it('escapes backslashes before pipes, so a selector cannot break out of its cell', () => {
+    const md = targetSizeDisagreementsToMarkdown(
+      listTargetSizeDisagreements({
+        'visual/a.html': [finding(VISUAL_TARGET_SIZE, 'a[data-x="c:\\d|e\\"]')],
+      }),
+    );
+    expect(md).toContain('`a[data-x="c:\\\\d\\|e\\\\"]`');
+    expect(cell('x\\|y')).toBe('x\\\\\\|y');
   });
 
   it('says so when nothing disagrees', () => {
