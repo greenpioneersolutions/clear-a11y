@@ -155,8 +155,8 @@ const headings = [
     ['tier-badge', 'Tier badge'],
     ['button-link', 'Button link'],
     ['nav', 'Nav'],
-    ['header', 'Header'],
-    ['footer', 'Footer'],
+    ['header', 'Site header'],
+    ['footer', 'Site footer'],
     ['disclosure-line', 'Disclosure line'],
     ['disclosure-note', 'Disclosure note'],
     ['essay-layout', 'Essay layout'],
@@ -607,7 +607,7 @@ const headings = [
     {(theme: ThemeName) => <Nav label={`Example navigation, ${theme} theme`} items={navItems} current={self} />}
   </ThemePair>
 
-  <h3 id="header">Header</h3>
+  <h3 id="header">Site header</h3>
   <p><code>Header.astro</code>: the wordmark, a link home, and the site navigation.</p>
   <ThemePair>
     {
@@ -622,7 +622,7 @@ const headings = [
     }
   </ThemePair>
 
-  <h3 id="footer">Footer</h3>
+  <h3 id="footer">Site footer</h3>
   <p><code>Footer.astro</code>: what Clear A11Y is, groups of links and the licence.</p>
   <ThemePair>
     {
