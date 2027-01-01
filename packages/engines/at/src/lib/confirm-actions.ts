@@ -40,6 +40,11 @@ export interface ReaderPlan {
   name?: string;
   /** `status`: the message that appeared. */
   message?: string;
+  /**
+   * `selected`: Chrome exposes the focused tab as selected on its own (no tab in the tablist
+   * carries `aria-selected`), so a "selected" said with focus on the tab is no evidence.
+   */
+  implicitSelection?: boolean;
   /** `toggle-state`: the control's role and the value its attribute kept. */
   role?: string;
   attribute?: 'aria-pressed' | 'aria-checked';
@@ -133,11 +138,13 @@ export function readerPlan(f: Finding): ReaderPlan | undefined {
         ...named,
       };
     case 'at/state-missing':
-      // The finding points at the tablist; the reader is moved to its first tab.
+      // The finding points at the tablist; the reader is moved to its first tab. A finding that
+      // doesn't say whether Chrome's guess from focus is off is treated as if it were on.
       return {
         check: 'selected',
         focus: `${f.target.selector} [role=tab]`,
         presses: 0,
+        implicitSelection: data['implicitSelection'] !== false,
       };
     case 'at/toggle-state-not-updated': {
       const attribute = data['attribute'];
@@ -263,9 +270,10 @@ const spoke = (phrases: readonly string[]) => phrases.some((p) => norm(p) !== ''
  * finding says (the message wasn't said, no state was said, the old state was said). `contradicted`:
  * it said what the finding says it can't (the message, a state word). `inconclusive`: the reader
  * said nothing when its cursor was moved to the control (it may not have been on the page at all),
- * its press never reached the control (`pressed: false`), the message didn't appear again, or
+ * its press never reached the control (`pressed: false`), the message didn't appear again,
  * (for a message) nothing at all was heard after the press, so a silence can't be told from a log
- * that missed the speech.
+ * that missed the speech, or (for tabs) it said "selected" where Chrome guesses the focused tab
+ * is selected because no tab carries `aria-selected`.
  */
 export function judgeReaderTranscript(plan: ReaderPlan, t: ReaderTranscript): ReaderVerdict {
   // The reader's press didn't reach the control, so what it said is about something else.
@@ -294,6 +302,10 @@ export function judgeReaderTranscript(plan: ReaderPlan, t: ReaderTranscript): Re
             ? says(w, 'toggle button') || says(w, 'pressed')
             : saidState(w, ['selected'], []) === 'on',
       );
+      // Chrome says the focused tab is selected when no tab carries aria-selected ("selection
+      // follows focus"), whatever panel is showing: the reader's focus put the word there.
+      if (contradicts && plan.check === 'selected' && plan.implicitSelection !== false)
+        return 'inconclusive';
       if (contradicts) return 'contradicted';
       return grounded ? 'confirmed' : 'inconclusive';
     }
