@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Visit the library: frames whose pages set no language</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; box-sizing: border-box; }
+      iframe { display: block; box-sizing: border-box; width: 100%; max-width: 100%; height: 200px; border: 1px solid #595959; margin: 16px 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Visit the library</h1>
+      <p>Everything you need to know before your first visit.</p>
+      <!-- Seeded barrier (3.1.1, #562): the page says lang="en", but the document inside this
+           same-origin frame has no lang. A frame doesn't take the language of the page around it,
+           so screen readers read the frame's text with the user's default voice. -->
+      <iframe
+        id="hours-frame"
+        title="Library opening hours"
+        srcdoc="<!doctype html><html><head><title>Library opening hours</title><style>body{margin:0;padding:12px 16px;font:16px/1.5 system-ui,sans-serif;color:#1a1a1a;background:#fff}h2{font-size:1.25rem;margin:0 0 8px}p{margin:0}</style></head><body><h2>Opening hours</h2><p>Open every weekday from nine in the morning until six in the evening.</p></body></html>"
+      ></iframe>
+      <!-- Seeded barrier (3.1.1, #562): lang="en" sits on the <iframe> element, but that doesn't
+           reach the document inside it, which still has no lang of its own. -->
+      <iframe
+        id="parking-frame"
+        lang="en"
+        title="Parking and getting here"
+        srcdoc="<!doctype html><html><head><title>Parking and getting here</title><style>body{margin:0;padding:12px 16px;font:16px/1.5 system-ui,sans-serif;color:#1a1a1a;background:#fff}h2{font-size:1.25rem;margin:0 0 8px}p{margin:0}</style></head><body><h2>Getting here</h2><p>The car park behind the library is free for the first two hours.</p></body></html>"
+      ></iframe>
+    </main>
+  </body>
+</html>
