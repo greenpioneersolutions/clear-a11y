@@ -1,0 +1,22 @@
+{
+  "format": "clear-a11y-flow",
+  "version": 1,
+  "id": "library",
+  "name": "Sign in to the library and look at your loans",
+  "start": "http://127.0.0.1:4173/flow/library-sign-in.html",
+  "steps": [
+    {
+      "do": "type",
+      "target": { "label": "Email" },
+      "value": "${env:CLEAR_A11Y_FLOW_LIBRARY_USER}"
+    },
+    {
+      "do": "type",
+      "target": { "label": "Password" },
+      "value": "${env:CLEAR_A11Y_FLOW_LIBRARY_PASSWORD}"
+    },
+    { "do": "click", "target": { "role": "button", "name": "Sign in" } },
+    { "do": "waitFor", "text": "Your loans" },
+    { "do": "scan", "state": "loans" }
+  ]
+}

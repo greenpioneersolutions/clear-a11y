@@ -28,7 +28,12 @@ afterAll(() => harness.close());
 // Made-up values for the local fixture site, set by the test (ADR 0036, section 5).
 const USER = 'reader@example.test';
 const PASSWORD = 'fixture-pass-7d1c9e';
-const env = { CLEAR_A11Y_FLOW_SHOP_USER: USER, CLEAR_A11Y_FLOW_SHOP_PASSWORD: PASSWORD };
+const env = {
+  CLEAR_A11Y_FLOW_SHOP_USER: USER,
+  CLEAR_A11Y_FLOW_SHOP_PASSWORD: PASSWORD,
+  CLEAR_A11Y_FLOW_LIBRARY_USER: USER,
+  CLEAR_A11Y_FLOW_LIBRARY_PASSWORD: PASSWORD,
+};
 // How reports show the password placeholder, built rather than written out.
 const PASSWORD_PLACEHOLDER = placeholderText({
   kind: 'env',
@@ -41,6 +46,15 @@ async function shopFlow(): Promise<Record<string, unknown>> {
     readFileSync(join(fixturesDir(), 'flows', 'shop-checkout.flow.json'), 'utf-8'),
   ) as Record<string, unknown>;
   return { ...flow, start: new URL('flow/shop-sign-in.html', await harness.baseUrl()).href };
+}
+
+/** A library fixture flow (#212), started on this run's fixture server instead of the dev port. */
+async function libraryFlow(file: string): Promise<Record<string, unknown>> {
+  const flow = JSON.parse(readFileSync(join(fixturesDir(), 'flows', file), 'utf-8')) as Record<
+    string,
+    unknown
+  >;
+  return { ...flow, start: new URL('flow/library-sign-in.html', await harness.baseUrl()).href };
 }
 
 function memoryLog(): Logger & { lines: string[] } {
@@ -154,6 +168,60 @@ describe('recorded flows (integration)', () => {
     expect(
       result.findings.filter(
         (f) => f.page.state === 'shop/sign-in' && f.engine === 'engine-keyboard',
+      ),
+    ).toEqual([]);
+    // Each replay typed the password again: it still appears nowhere.
+    expect(JSON.stringify(result)).not.toContain(PASSWORD);
+    expect(log.lines.join('\n')).not.toContain(PASSWORD);
+  }, 180_000);
+
+  it('checks text spacing (1.4.12) at a signed-in flow step on a replay, with no finding on the correct pattern', async () => {
+    const base = await harness.baseUrl();
+    const log = memoryLog();
+    const result = await scan({
+      targets: [new URL('flow/ok.html', base).href],
+      only: ['static', 'visual'],
+      flows: [
+        await libraryFlow('library-loans.flow.json'),
+        await libraryFlow('library-loans-ok.flow.json'),
+      ],
+      flowEnv: env,
+      log,
+      config: { output: { screenshots: false } },
+    });
+    // Both flows sign in and reach their step; engine-visual changes the page (it injects the
+    // WCAG spacing), so it ran on a fresh replay of each step (ADR 0035, section 4), never on the
+    // live page, and never by loading the step's address.
+    for (const [id, state] of [
+      ['library', 'library/loans'],
+      ['library-ok', 'library-ok/renewal'],
+    ] as const) {
+      const run = result.flows?.find((f) => f.id === id);
+      expect(run?.status, id).toBe('completed');
+      const step = run?.scans.find((s) => s.state === state);
+      expect(step?.status, state).toBe('scanned');
+      expect(step?.enginesNotRun ?? [], state).not.toContain('engine-visual');
+      expect(step?.replaysSkipped, state).toBeUndefined();
+      expect(step?.replays?.used ?? 0, state).toBeGreaterThanOrEqual(1);
+    }
+    // The seeded barrier: the due date is cut off under the spacing, on the step reached only
+    // after signing in.
+    const clipped = expectFinding(
+      result.findings.filter((f) => f.page.state === 'library/loans'),
+      {
+        ruleId: 'visual/text-spacing-clipped',
+        selector: '#due-note',
+        engine: 'engine-visual',
+        tier: 'violation',
+      },
+    );
+    expect(clipped.wcag).toContain('1.4.12');
+    expect(clipped.page.url).toBe(new URL('flow/library-loans.html', base).href);
+    // The correct pattern (a minimum height) grows with the spacing: nothing at all from
+    // engine-visual at that step.
+    expect(
+      result.findings.filter(
+        (f) => f.page.state === 'library-ok/renewal' && f.engine === 'engine-visual',
       ),
     ).toEqual([]);
     // Each replay typed the password again: it still appears nowhere.

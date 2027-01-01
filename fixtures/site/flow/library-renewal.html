@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Library: renewal details, with a due date that adapts to text spacing</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      .loan { max-width: 320px; border: 1px solid #555; padding: 12px; }
+      .loan h2 { margin: 0 0 8px; font-size: 1.25rem; }
+      /* An explicit focus style, so the result does not depend on the platform's default focus ring. */
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Correct pattern, on the renewal step of fixtures/flows/library-loans-ok.flow.json: a
+         minimum height, no clipping. The box grows with the WCAG text spacing (1.4.12). */
+      #due-note { min-height: 1.2em; line-height: 1.1; margin: 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Renewal details</h1>
+      <div class="loan">
+        <h2>The Left Hand of Darkness</h2>
+        <p id="due-note">Due back Friday</p>
+      </div>
+    </main>
+  </body>
+</html>

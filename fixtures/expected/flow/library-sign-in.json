@@ -1,0 +1,6 @@
+{
+  "page": "flow/library-sign-in.html",
+  "title": "Library flow, step 1: sign in with labelled fields (correct pattern)",
+  "correctPattern": true,
+  "issues": []
+}
