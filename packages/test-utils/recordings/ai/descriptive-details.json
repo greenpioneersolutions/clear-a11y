@@ -3,7 +3,7 @@
   "source": "synthetic",
   "request": {
     "judge": "descriptive-headings-labels",
-    "promptVersion": 1,
+    "promptVersion": 2,
     "match": { "kind": "heading", "text": "Details" }
   },
   "response": {

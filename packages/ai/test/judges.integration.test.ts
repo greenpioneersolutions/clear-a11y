@@ -92,6 +92,36 @@ describe('AI judges against fixtures (mock provider, synthetic recordings)', () 
     );
   });
 
+  it('descriptive headings: the wcag/2-4-6 page under the mock, with the overlap evidence', async () => {
+    const provider = recordedProvider();
+    const fx = await harness.open('wcag/2-4-6-headings-labels.html');
+    const findings = await runJudges(fx.ctx, provider, ['descriptive-headings-labels']);
+    for (const selector of ['#heading-1', '#heading-2', '#heading-3']) {
+      expectFinding(findings, {
+        ruleId: 'ai/descriptive-headings-labels',
+        selector,
+        tier: 'likely',
+        wcag: '2.4.6',
+      });
+    }
+    expectAiTiers(findings);
+    const first = provider.requests.find((r) => r.meta?.input['text'] === 'Section 1')!;
+    expect(first.meta).toMatchObject({ promptVersion: 2 });
+    expect(first.meta!.input).toMatchObject({
+      sectionFirstSentence: 'Orders usually arrive in 3 to 5 working days.',
+      sectionOverlap: { score: 0, sharedWords: [], headingContentWords: 0, sectionSentences: 2 },
+    });
+    // The evidence reaches the model inside the delimited data block only.
+    const { outside, inside } = splitDataBlocks(first.prompt);
+    expect(outside).not.toContain('Orders usually arrive');
+    expect(inside.join('')).toContain('sectionOverlap');
+
+    const ok = await harness.open('wcag/2-4-6-headings-labels-ok.html');
+    expect(await runJudges(ok.ctx, recordedProvider(), ['descriptive-headings-labels'])).toEqual(
+      [],
+    );
+  });
+
   it('error-clarity: runs only in form-invalid states', async () => {
     const html = `
       <form><label for="d">Delivery date</label>
