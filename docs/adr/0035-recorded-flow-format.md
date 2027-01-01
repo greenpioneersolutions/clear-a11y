@@ -404,9 +404,9 @@ The page's scripts keep running during the capture. Switching them off (`Emulati
 - **Always take the plain captures.** Two more captures on every shot, for no gain on pages where nothing differs.
 - **Add an image dependency (pngjs, sharp).** The repo has none and decodes Chromium's PNGs in-house already; a small, strict decoder is enough for one producer's output.
 
-## Amendment 6 (Proposed, 2027-01-01): replay the journey with WCAG text spacing on, and report a step that fails only with it
+## Amendment 6 (Accepted, 2027-01-01): replay the journey with WCAG text spacing on, and report a step that fails only with it
 
-- Status: Proposed (2027-01-01; #212, lead 2). Held for the maintainer; nothing here is built until it is accepted.
+- Status: Accepted (2027-01-01, by the maintainer; #212, lead 2). Not built yet.
 
 ### Context
 
