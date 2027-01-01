@@ -1,6 +1,7 @@
 import { widgetRelationshipsRule } from '../../rules/widget-relationships.js';
 import { RELATIONSHIP_REQUIREMENTS } from '../schema/requirements.js';
 import type { KeyboardContract, WidgetKind } from '../types.js';
+import { CAROUSEL_CONTRACT } from './carousel.js';
 import { COMBOBOX_CONTRACT } from './combobox.js';
 import { CUSTOM_CONTROL_CONTRACT } from './custom-control.js';
 import { DIALOG_CONTRACT } from './dialog.js';
@@ -58,4 +59,5 @@ export const KEYBOARD_CONTRACTS: Readonly<Record<WidgetKind, KeyboardContract>> 
   'unmarked-accordion': withRelationships(UNMARKED_ACCORDION_CONTRACT),
   'unmarked-menu': withRelationships(UNMARKED_MENU_CONTRACT),
   drag: withRelationships(DRAG_CONTRACT),
+  carousel: withRelationships(CAROUSEL_CONTRACT),
 });

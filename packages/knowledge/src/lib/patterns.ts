@@ -45,6 +45,10 @@ const ALIASES: Record<string, string> = {
   'data grid': 'grid',
   datagrid: 'grid',
   'list box': 'listbox',
+  slideshow: 'carousel',
+  'image carousel': 'carousel',
+  'content slider': 'carousel',
+  rotator: 'carousel',
 };
 
 const RELATED: Record<string, string[]> = {

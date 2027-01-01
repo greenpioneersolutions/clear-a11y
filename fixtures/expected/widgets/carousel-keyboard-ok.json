@@ -1,0 +1,6 @@
+{
+  "page": "widgets/carousel-keyboard-ok.html",
+  "title": "Correct pattern: a carousel with buttons and a slide picker that follows the slide",
+  "correctPattern": true,
+  "issues": []
+}
