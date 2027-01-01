@@ -1,6 +1,13 @@
 import type { Page } from '@clear-a11y/browser';
 import type { OverlayLayerFacts } from '../rules/escape-does-not-close.js';
-import type { ContainStep, DialogModality } from '../rules/overlay-focus-not-contained.js';
+import type { DialogModality } from '../rules/overlay-focus-not-contained.js';
+import {
+  openStep,
+  type FocusPlace,
+  type OverlayTrace,
+  type TraceKey,
+  type TraceStep,
+} from './monitors/trace.js';
 import { describeActive, nextFrames } from './page-scripts.js';
 import { MIN_PRESS_GAP_MS } from './walker.js';
 
@@ -133,6 +140,48 @@ export function findOverlay(page: Page, triggerSelector: string | undefined) {
   return page.evaluate(locateOverlay, triggerSelector ?? null);
 }
 
+/**
+ * Pure: a new trace for an overlay the state explorer opened, starting with its `open` step from
+ * what `findOverlay` read. `takesFocus` for dialog states. Such overlays are declared, not found
+ * by behaviour, so the SCR26 exception never applies (`detected` and `besideTrigger` false).
+ */
+export function stateOverlayTrace(
+  overlay: Pick<OverlayInfo, 'selector' | 'focusInside' | 'activeSelector'>,
+  trigger: string | undefined,
+  takesFocus: boolean,
+): OverlayTrace {
+  return {
+    overlay: overlay.selector,
+    trigger: trigger || null,
+    takesFocus,
+    detected: false,
+    besideTrigger: false,
+    steps: [openStep(overlay.focusInside, overlay.activeSelector)],
+  };
+}
+
+/**
+ * Pure: a new trace for a panel found by behaviour (#132), starting with its `open` step and, when
+ * the probe pressed Tab from the trigger to look for the SCR26 pattern, that press and the move
+ * back to the trigger (`fromTrigger`, null when it didn't look or the look failed). Such panels
+ * are expected to take focus whatever the state kind.
+ */
+export function behaviorOverlayTrace(
+  overlay: string,
+  trigger: string,
+  opened: { focusInside: boolean; activeSelector: string | null },
+  fromTrigger: { besideTrigger: boolean; steps: TraceStep[] } | null,
+): OverlayTrace {
+  return {
+    overlay,
+    trigger,
+    takesFocus: true,
+    detected: true,
+    besideTrigger: fromTrigger?.besideTrigger ?? false,
+    steps: [openStep(opened.focusInside, opened.activeSelector), ...(fromTrigger?.steps ?? [])],
+  };
+}
+
 /** Runs in the page: is the element still on the page and visible? */
 export function isOpen(selector: string): boolean {
   const el = window.__clearA11y?.query(selector) ?? null;
@@ -155,8 +204,18 @@ export function focusInto(selector: string): boolean {
 /** Tab presses the containment check makes at most, in each direction. */
 export const MAX_CONTAIN_PRESSES = 12;
 
+/** Where focus is relative to the overlay, and whether it is still open (read by `focusPlace`). */
+export interface FocusFacts {
+  /** The overlay is on the page and visible. */
+  overlayOpen: boolean;
+  /** `inside` the overlay, on an element `outside` it, or `none` (the browser UI or the body). */
+  place: FocusPlace;
+  /** The focused element (null for `none`). */
+  selector: string | null;
+}
+
 /** Runs in the page: where focus is relative to the overlay, and whether it is still open. */
-export function focusPlace(overlay: string): ContainStep {
+export function focusPlace(overlay: string): FocusFacts {
   const h = window.__clearA11y;
   const el = h?.query(overlay) ?? null;
   const active = h?.deepActive() ?? null;
@@ -167,27 +226,33 @@ export function focusPlace(overlay: string): ContainStep {
   };
 }
 
+/** Pure: the trace step for a key press, from what `focusPlace` read after it. */
+export function pressStep(key: TraceKey, facts: FocusFacts): TraceStep {
+  return { action: key, open: facts.overlayOpen, place: facts.place, selector: facts.selector };
+}
+
 /**
  * Moves focus to the overlay's first control, then presses `key` (Tab, or Shift+Tab) up to the
  * number of controls inside plus two (`MAX_CONTAIN_PRESSES` at most), recording where focus goes
  * after each press. Stops at the first press that puts focus outside or finds the overlay closed.
- * Empty when focus could not be put inside.
+ * Returns the trace steps: the `focus` step (without a place when focus could not be put inside,
+ * and then no presses), then one step per press.
  */
 export async function containSteps(
   page: Page,
   overlay: string,
   focusables: number,
   key: 'Tab' | 'Shift+Tab' = 'Tab',
-): Promise<ContainStep[]> {
-  if (!(await page.evaluate(focusInto, overlay))) return [];
-  const steps: ContainStep[] = [];
+): Promise<TraceStep[]> {
+  if (!(await page.evaluate(focusInto, overlay))) return [{ action: 'focus', target: overlay }];
+  const steps: TraceStep[] = [{ action: 'focus', target: overlay, place: 'inside' }];
   const presses = Math.min(focusables + 2, MAX_CONTAIN_PRESSES);
   for (let i = 0; i < presses; i++) {
     await page.keyboard.press(key);
     await page.waitForTimeout(MIN_PRESS_GAP_MS);
-    const step = await page.evaluate(focusPlace, overlay);
-    steps.push(step);
-    if (step.place === 'outside' || !step.overlayOpen) break;
+    const facts = await page.evaluate(focusPlace, overlay);
+    steps.push(pressStep(key, facts));
+    if (facts.place === 'outside' || !facts.overlayOpen) break;
   }
   return steps;
 }
@@ -235,17 +300,58 @@ function focusOnTrigger(triggerSelector: string): {
 }
 
 export interface OverlayCloseResult {
-  /** Escape closed the overlay. */
-  escapeClosed: boolean;
   /** How it was finally closed, or null when neither Escape nor a close control worked. */
   closedBy: 'escape' | 'close-control' | null;
   closeControl: string | null;
   /** Tab can reach the close control (in the Tab order, not disabled or inert). */
   closeControlTabbable: boolean;
-  /** Focused element after closing (null = body / outside the document). */
+  /**
+   * The trace steps of closing it: focus put inside, Escape, and (when Escape left it open and a
+   * close control was found) focus put on the control and Enter. The step that closed it carries
+   * the element focused afterwards (null for the body or outside the document) and, when there is
+   * a trigger, whether focus is on it and whether it is still on the page and visible.
+   */
+  steps: TraceStep[];
+}
+
+/** What `closeOverlay` read while closing the overlay. */
+export interface CloseFacts {
+  overlay: string;
+  /** Escape closed it. */
+  escapeClosed: boolean;
+  /** The close control it found and pressed Enter on, when Escape left it open. */
+  closeControl: string | null;
+  /** Enter on the close control closed it. */
+  closedByControl: boolean;
+  /** The element focused once it closed (null for the body or outside the document). */
   activeAfterClose: string | null;
-  triggerAvailable: boolean;
-  focusOnTrigger: boolean;
+  /** Read only when there is a trigger. */
+  trigger: { focusOnTrigger: boolean; triggerAvailable: boolean } | null;
+}
+
+/**
+ * Pure: the trace steps of closing the overlay. The engine put focus inside, pressed Escape and,
+ * when Escape left it open and it found a close control, focused the control and pressed Enter.
+ * The step that closed it carries what was read afterwards.
+ */
+export function closeSteps(f: CloseFacts): TraceStep[] {
+  const after: Partial<TraceStep> = {
+    selector: f.activeAfterClose,
+    ...(f.trigger
+      ? { onTrigger: f.trigger.focusOnTrigger, triggerAvailable: f.trigger.triggerAvailable }
+      : {}),
+  };
+  const steps: TraceStep[] = [
+    { action: 'focus', target: f.overlay },
+    { action: 'Escape', open: !f.escapeClosed, ...(f.escapeClosed ? after : {}) },
+  ];
+  if (!f.escapeClosed && f.closeControl) {
+    steps.push(
+      { action: 'focus', target: f.closeControl },
+      { action: 'Enter', open: !f.closedByControl, ...(f.closedByControl ? after : {}) },
+    );
+  }
+  return steps;
 }
 
 /**
@@ -276,15 +382,14 @@ export async function closeOverlay(
     }
   }
   const active = closedBy ? await page.evaluate(describeActive, null) : null;
-  const trigger = triggerSelector
-    ? await page.evaluate(focusOnTrigger, triggerSelector)
-    : { triggerAvailable: false, focusOnTrigger: false };
-  return {
+  const trigger = triggerSelector ? await page.evaluate(focusOnTrigger, triggerSelector) : null;
+  const steps = closeSteps({
+    overlay: overlaySelector,
     escapeClosed,
-    closedBy,
     closeControl,
-    closeControlTabbable,
+    closedByControl: closedBy === 'close-control',
     activeAfterClose: active?.selector ?? null,
-    ...trigger,
-  };
+    trigger,
+  });
+  return { closedBy, closeControl, closeControlTabbable, steps };
 }

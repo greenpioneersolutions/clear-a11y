@@ -2,21 +2,13 @@ import { gotoAndSettle, isSameDocument, type Page, type PageContext } from '@cle
 import type { FocusStop } from '@clear-a11y/core';
 import { classifyClickCandidate, clickNotFocusableRule } from '../rules/click-not-focusable.js';
 import {
-  detectEscapeDoesNotClose,
   escapeDoesNotCloseRule,
   escapeFindingText,
   hasKeyboardCloseControl,
 } from '../rules/escape-does-not-close.js';
-import { detectFocusNotReturned, focusNotReturnedRule } from '../rules/focus-not-returned.js';
-import {
-  detectOverlayFocusNotContained,
-  overlayFocusNotContainedRule,
-} from '../rules/overlay-focus-not-contained.js';
-import {
-  detectOverlayFocusNotMoved,
-  nextTabIntoOverlay,
-  overlayFocusNotMovedRule,
-} from '../rules/overlay-focus-not-moved.js';
+import { focusNotReturnedRule } from '../rules/focus-not-returned.js';
+import { overlayFocusNotContainedRule } from '../rules/overlay-focus-not-contained.js';
+import { overlayFocusNotMovedRule } from '../rules/overlay-focus-not-moved.js';
 import {
   isBehaviorOverlay,
   isProbeTrigger,
@@ -29,7 +21,22 @@ import {
 import type { Draft } from './engine.js';
 import { collectClickCandidates } from './listeners.js';
 import type { KeyboardOptions } from './options.js';
-import { closeOverlay, containSteps, isOpen } from './overlay.js';
+import {
+  check,
+  escapeCloses,
+  focusContained,
+  focusMovedIn,
+  focusReturned,
+  type TraceStep,
+} from './monitors/index.js';
+import {
+  behaviorOverlayTrace,
+  closeOverlay,
+  containSteps,
+  focusPlace,
+  isOpen,
+  pressStep,
+} from './overlay.js';
 import { focusInView, nextFrames } from './page-scripts.js';
 import { pressGuard } from './press-guard.js';
 import { preparePage } from './screenshot.js';
@@ -292,27 +299,29 @@ export function overlayBesideTrigger([trigger, overlay]: readonly [string, strin
   return { onTrigger, besideTrigger };
 }
 
-/** Runs in the page: the focused element is the overlay or inside it. */
-export function focusInOverlay(overlay: string): boolean {
-  const h = window.__clearA11y;
-  const o = h?.query(overlay) ?? null;
-  const active = h?.deepActive() ?? null;
-  return !!o && !!active && (o === active || o.contains(active));
-}
-
 /**
  * For an overlay that opened with focus left on its trigger: is it placed right after the trigger,
- * and does the next Tab land inside it (SCR26)? Presses Tab once, then puts focus back on the
- * trigger, so the checks after it start where they did. False when focus isn't on the trigger.
+ * and where does the next Tab land (SCR26)? Only when focus is on the trigger and the overlay sits
+ * right after it, presses Tab once, then puts focus back on the trigger, so the checks after it
+ * start where they did. Returns whether it sits right after the trigger and the trace steps (the
+ * Tab press and the `focus` step back to the trigger; none when it didn't press).
  */
-async function tabsIntoOverlay(page: Page, trigger: string, overlay: string): Promise<boolean> {
+async function tabFromTrigger(
+  page: Page,
+  trigger: string,
+  overlay: string,
+): Promise<{ besideTrigger: boolean; steps: TraceStep[] }> {
   const place = await page.evaluate(overlayBesideTrigger, [trigger, overlay] as const);
-  if (!place.onTrigger || !place.besideTrigger) return false;
+  if (!place.onTrigger || !place.besideTrigger)
+    return { besideTrigger: place.besideTrigger, steps: [] };
   await page.keyboard.press('Tab');
   await page.waitForTimeout(MIN_PRESS_GAP_MS);
-  const inside = await page.evaluate(focusInOverlay, overlay);
+  const facts = await page.evaluate(focusPlace, overlay);
   await page.evaluate(focusInView, trigger);
-  return nextTabIntoOverlay({ besideTrigger: place.besideTrigger, nextTabInside: inside });
+  return {
+    besideTrigger: true,
+    steps: [pressStep('Tab', facts), { action: 'focus', target: trigger }],
+  };
 }
 
 /** Facts that every finding about one detected overlay carries. */
@@ -387,32 +396,27 @@ async function checkRevealed(
 
   // 1. Focus moved in (2.4.3), read before anything else moves focus. An overlay right after its
   // trigger that the next Tab goes into keeps a meaningful order without it (SCR26, #196).
-  const nextTabInside = found.focusInside
-    ? false
-    : await tabsIntoOverlay(page, trigger, o.overlay).catch(() => false);
-  if (
-    detectOverlayFocusNotMoved({
-      kind: ctx.stateMeta?.kind,
-      overlayVisible: true,
-      focusInside: found.focusInside,
-      detected: true,
-      nextTabInside,
-    })
-  ) {
+  const fromTrigger = found.focusInside
+    ? null
+    : await tabFromTrigger(page, trigger, o.overlay).catch(() => null);
+  // The trace of this opening (#196): the monitors below read it, never the page.
+  const trace = behaviorOverlayTrace(o.overlay, trigger, found, fromTrigger);
+  const notMoved = check(focusMovedIn, trace);
+  if (notMoved) {
     drafts.push({
       rule: overlayFocusNotMovedRule,
       selector: o.overlay,
       tier: 'needs-review',
       confidence: 0.6,
-      message: `Pressing Enter on \`${trigger}\` opens ${describeOverlay(o)}, but keyboard focus stays on ${found.activeSelector ? `\`${found.activeSelector}\`` : 'the page body'} behind it. ${WHO} must Tab through the page to reach it, and screen reader users may not notice it opened.`,
+      message: `Pressing Enter on \`${trigger}\` opens ${describeOverlay(o)}, but keyboard focus stays on ${notMoved.focus ? `\`${notMoved.focus}\`` : 'the page body'} behind it. ${WHO} must Tab through the page to reach it, and screen reader users may not notice it opened.`,
       question:
         'This panel opened on top of the page but has no dialog role. Does it cover the page like a dialog, so focus should move into it when it opens?',
       evidence: {
         focusPath: [
           ...trail,
-          { index: 1, selector: found.activeSelector ?? 'body', name: 'focus after open' },
+          { index: 1, selector: notMoved.focus ?? 'body', name: 'focus after open' },
         ],
-        data: { ...baseData(o), activeAfterOpen: found.activeSelector },
+        data: { ...baseData(o), activeAfterOpen: notMoved.focus },
       },
     });
   }
@@ -464,8 +468,8 @@ async function checkRevealed(
   }
 
   // 3. Focus kept inside while open (2.4.3).
-  const steps = await containSteps(page, o.overlay, found.focusables);
-  const escaped = detectOverlayFocusNotContained(steps);
+  trace.steps.push(...(await containSteps(page, o.overlay, found.focusables)));
+  const escaped = check(focusContained, trace);
   if (escaped) {
     drafts.push({
       rule: overlayFocusNotContainedRule,
@@ -481,7 +485,7 @@ async function checkRevealed(
           { index: 1, selector: o.overlay, name: 'inside the panel' },
           { index: 2, selector: escaped.selector ?? 'body', name: 'focus after Tab' },
         ],
-        data: { ...baseData(o), presses: escaped.index + 1, escapedTo: escaped.selector },
+        data: { ...baseData(o), presses: escaped.presses, escapedTo: escaped.selector },
       },
     });
   }
@@ -489,7 +493,8 @@ async function checkRevealed(
   // 4. Escape, then focus return (2.1.1, 2.4.3). Only while it is still open.
   if (await page.evaluate(isOpen, o.overlay)) {
     const closed = await closeOverlay(page, o.overlay, trigger);
-    if (detectEscapeDoesNotClose({ openBefore: true, openAfter: !closed.escapeClosed })) {
+    trace.steps.push(...closed.steps);
+    if (check(escapeCloses, trace)) {
       const exit = {
         closeControl: closed.closeControl,
         closeControlTabbable: closed.closeControlTabbable,
@@ -513,37 +518,30 @@ async function checkRevealed(
         },
       });
     }
-    if (
-      detectFocusNotReturned({
-        closed: closed.closedBy !== null,
-        triggerAvailable: closed.triggerAvailable,
-        focusOnTrigger: closed.focusOnTrigger,
-      })
-    ) {
-      const via = closed.closedBy === 'escape' ? 'Escape' : 'its close control';
+    const notReturned = check(focusReturned, trace);
+    if (notReturned) {
+      const byEscape = notReturned.via === 'Escape';
+      const via = byEscape ? 'Escape' : 'its close control';
       drafts.push({
         rule: focusNotReturnedRule,
-        selector:
-          closed.closedBy === 'close-control' && closed.closeControl
-            ? closed.closeControl
-            : o.overlay,
+        selector: !byEscape && notReturned.control ? notReturned.control : o.overlay,
         tier: 'needs-review',
         confidence: 0.6,
-        message: `After closing ${describeOverlay(o)} with ${via}, focus lands on ${closed.activeAfterClose ? `\`${closed.activeAfterClose}\`` : 'the page body'} instead of returning to the control that opened it (\`${trigger}\`). ${WHO} and screen reader users lose their place.`,
+        message: `After closing ${describeOverlay(o)} with ${via}, focus lands on ${notReturned.selector ? `\`${notReturned.selector}\`` : 'the page body'} instead of returning to the control that opened it (\`${trigger}\`). ${WHO} and screen reader users lose their place.`,
         question: `This panel has no dialog role. Should focus go back to \`${trigger}\` when it closes, as it would for a dialog?`,
         evidence: {
           focusPath: [
             ...trail,
             {
               index: 1,
-              selector: closed.activeAfterClose ?? 'body',
+              selector: notReturned.selector ?? 'body',
               name: 'focus after close',
             },
           ],
           data: {
             ...baseData(o),
-            closedBy: closed.closedBy,
-            activeAfterClose: closed.activeAfterClose,
+            closedBy: byEscape ? 'escape' : 'close-control',
+            activeAfterClose: notReturned.selector,
           },
         },
       });
