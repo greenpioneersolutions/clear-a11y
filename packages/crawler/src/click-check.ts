@@ -15,8 +15,10 @@ import type { CDPSession, Locator, Page } from '@clear-a11y/browser';
  *   whose built-ins the page can't replace; the target is found there by a random attribute put on
  *   it for the check and taken off after;
  * - elements between the hit and the target are asked about over the protocol too: a shadow root
- *   (even a closed one: a `<button>` in it wrapping a `<slot>` gets clicks on slotted content) or
- *   a click listener of their own makes them a control;
+ *   (even a closed one: a `<button>` in it wrapping a `<slot>` gets clicks on slotted content)
+ *   makes them a control; click listeners of their own are recorded on the live run (which clicks
+ *   them, as a plain click would) and, on a text spacing replay, make them a control unless the
+ *   live run heard the same ones there;
  * - the pointer moves onto the point first, what hovering starts is waited for, and the whole
  *   check runs again (a `:hover` rule can reveal or move a nested action); only when it passes
  *   at the same point do the button press and release follow, with no further move. No offset
@@ -33,11 +35,12 @@ import type { CDPSession, Locator, Page } from '@clear-a11y/browser';
 /**
  * What counts as a control of its own inside or over a flow step's target: a click that lands on
  * one of these (other than the target) would press it, not the target. Frames and embedded
- * objects count too: what they hold can't be seen from the page. `[onclick]` is a partial
- * measure: listeners added with `addEventListener` on the elements between the hit and the target
- * are read over CDP afterwards (`controlBetween`), but a listener on the document or another
- * ancestor (delegated events, as in React) can't be tied to a nested element, so such an element
- * can't be told apart from plain content: text spacing replays guard against it by clicking the
+ * objects count too: what they hold can't be seen from the page. An element that only has click
+ * listeners (`onclick` or `addEventListener`) isn't in the list: a plain click on the live run
+ * clicks it too, so the live run clicks it and records its listeners (`ClickLeaf.heard`), and a
+ * text spacing replay lets through only the listeners the live run heard on the same element
+ * (`controlBetween`). A listener on the document or another ancestor (delegated events, as in
+ * React) can't be tied to a nested element: text spacing replays guard against it by clicking the
  * live run's element (`ClickLeaf`). Passed to in-page code.
  */
 export const INTERACTIVE_SELECTOR = [
@@ -64,7 +67,6 @@ export const INTERACTIVE_SELECTOR = [
   '[role="option"]',
   '[tabindex]',
   '[contenteditable]:not([contenteditable="false"])',
-  '[onclick]',
   // Media with the browser's own controls: their user-agent shadow root holds real buttons.
   'video[controls]',
   'audio[controls]',
@@ -99,14 +101,20 @@ export function ownElement(node: Node): Element | null {
  * test found at `view` (viewport pixels). DevTools reports text that an open shadow root's
  * `<slot>` takes as its light-DOM parent, the host; when the point is on one of the host's own
  * text nodes that a slot takes, the path starts at that slot (as the event's does). Otherwise the
- * hit's own element (`ownElement`). Sent with the functions that use it (`inPage`).
+ * hit's own element (`ownElement`). Every text child is looked at; a host with more than 20,000
+ * children or 1,000 text children gives `'unknown'` (the check declines) rather than a guess.
+ * Text slotted into a closed root can't be seen here: `checkPoint` declines such a host on text
+ * spacing replays. Sent with the functions that use it (`inPage`).
  */
-export function startNode(hit: Node, view: { x: number; y: number }): Element | null {
+export function startNode(hit: Node, view: { x: number; y: number }): Element | null | 'unknown' {
   const el = ownElement(hit);
   if (!el || !el.shadowRoot) return el;
-  const texts = Array.from(el.childNodes).slice(0, 200);
-  for (const child of texts) {
+  const children = el.childNodes;
+  if (children.length > 20_000) return 'unknown';
+  let texts = 0;
+  for (const child of Array.from(children)) {
     if (child.nodeType !== 3) continue;
+    if (++texts > 1_000) return 'unknown';
     const slot = (child as Text).assignedSlot;
     if (!slot) continue;
     const range = document.createRange();
@@ -149,7 +157,9 @@ export function walkFromHit(
 ): WalkResult {
   // The elements on the event path, with the shadow hosts crossed on the way.
   const chain: { el: Element; crossed: boolean }[] = [];
-  let node: Node | null = startNode(this, view);
+  const start = startNode(this, view);
+  if (start === 'unknown') return 'unknown';
+  let node: Node | null = start;
   let crossed = false;
   for (let depth = 0; node && depth < 5_000; depth++) {
     if (node instanceof ShadowRoot) {
@@ -197,7 +207,9 @@ export function elementsBeforeStop(
   view: { x: number; y: number },
 ): Element[] | null {
   const chain: Element[] = [];
-  let node: Node | null = startNode(this, view);
+  const start = startNode(this, view);
+  if (start === 'unknown') return null;
+  let node: Node | null = start;
   for (let depth = 0; node && depth < 5_000; depth++) {
     if (node instanceof ShadowRoot) {
       node = node.host;
@@ -237,6 +249,13 @@ export interface ClickLeaf {
   label?: number;
   path: readonly ClickLeafStep[];
   at?: { x: number; y: number };
+  /**
+   * The elements between the clicked element and the target that had click-type listeners of
+   * their own on the live run (`at`: 0 is the clicked element, counting up the event path) and
+   * their types. A text spacing replay lets such a listener through only when the live run heard
+   * it on the same element: the same element with the same listeners is the same action.
+   */
+  heard?: readonly { at: number; types: readonly string[] }[];
 }
 
 /** Longest path recorded for a click's element; a deeper one isn't recorded (and can't be followed). */
@@ -312,7 +331,9 @@ export function leafPath(
   max: number,
   view: { x: number; y: number },
 ): ClickLeaf | null {
-  const leaf = startNode(this, view);
+  const start = startNode(this, view);
+  if (start === 'unknown') return null;
+  const leaf = start;
   let node: Node | null = leaf;
   const up: ClickLeafStep[] = [];
   // The target first, as `walkFromHit` decides: only when it isn't on the chain, its label.
@@ -523,9 +544,9 @@ export function leafCandidatePoints(
 const INSET = 2;
 
 /**
- * Points in the target's padding, for a live click whose centres all land on nested elements with
- * listeners of their own: the middle of each edge, then each corner, `INSET` pixels inside the
- * box. They are kept only inside the viewport; a point there must land on the target itself. Pure.
+ * Points in the target's padding, for a live click whose centres are all covered or clipped: the
+ * middle of each edge, then each corner, `INSET` pixels inside the box. They are kept only inside
+ * the viewport; a point there must land on the target itself. Pure.
  */
 export function insetPoints(
   box: ClickBox | null,
@@ -552,11 +573,10 @@ export function insetPoints(
 }
 
 /**
- * Why the click check declined to click: the walk's refusals, no DevTools session (`setup`),
- * (text spacing replays) no point on the element the live run clicked (`leaf`), or (live clicks)
- * every point on an element inside the target with a click listener of its own (`listener`).
+ * Why the click check declined to click: the walk's refusals, no DevTools session (`setup`), or
+ * (text spacing replays) no point on the element the live run clicked (`leaf`).
  */
-export type ClickDecline = Exclude<WalkResult, true> | 'setup' | 'leaf' | 'listener';
+export type ClickDecline = Exclude<WalkResult, true> | 'setup' | 'leaf';
 
 /** Why the check refused, in words safe to show (no page text). */
 export const CLICK_CHECK_REASONS: Record<ClickDecline, string> = {
@@ -567,8 +587,6 @@ export const CLICK_CHECK_REASONS: Record<ClickDecline, string> = {
   unknown: 'the click point on the target could not be checked',
   setup: 'the click point on the target could not be checked in this browser',
   leaf: 'the click point is not on the element the flow’s own run clicked',
-  listener:
-    'every click point on the target is on an element inside it with a click listener of its own',
 };
 
 /**
@@ -691,15 +709,16 @@ async function pinTarget(
 }
 
 /**
- * Whether the browser reports, for an element between the hit and the target, a shadow root (open
- * or closed; not the browser's own user-agent roots, which `<svg><use>` and broken images always
- * have) or a listener of its own for a click or press (`listener`). Either makes it something the
- * walk can't judge.
+/**
+ * What the browser reports for an element between the hit and the target: a shadow root (open or
+ * closed; not the browser's own user-agent roots, which `<svg><use>` and broken images always
+ * have), or the types of its own click-type listeners (empty when none), or that they can't be
+ * read (`unreadable`).
  */
 async function controlBetween(
   cdp: CDPSession,
   objectId: string,
-): Promise<'shadow' | 'listener' | undefined> {
+): Promise<'shadow' | 'unreadable' | { types: string[] }> {
   const { node } = await cdp.send('DOM.describeNode', { objectId });
   const roots = (node.shadowRoots ?? []).filter((r) => r.shadowRootType !== 'user-agent');
   if (roots.length > 0) return 'shadow';
@@ -708,40 +727,81 @@ async function controlBetween(
   // calls, which the page's scripts can't see or change.
   const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: node.backendNodeId });
   const mainId = object.objectId;
-  if (!mainId) return 'listener';
+  // Unreadable: a live click goes on (a plain click would); a replay declines.
+  if (!mainId) return 'unreadable';
   try {
     const { listeners } = await cdp.send('DOMDebugger.getEventListeners', {
       objectId: mainId,
       depth: 1,
     });
-    const own = listeners.filter(
-      (l) => l.backendNodeId === undefined || l.backendNodeId === node.backendNodeId,
+    const types = new Set(
+      listeners
+        .filter((l) => l.backendNodeId === undefined || l.backendNodeId === node.backendNodeId)
+        .map((l) => l.type)
+        .filter((t) => CLICK_LISTENER_TYPES.has(t)),
     );
-    return own.some((l) => CLICK_LISTENER_TYPES.has(l.type)) ? 'listener' : undefined;
+    return { types: [...types].sort() };
   } finally {
     await cdp.send('Runtime.releaseObject', { objectId: mainId }).catch(() => undefined);
   }
 }
 
+/**
+ * Runs in an isolated world (`inPage`), on the hit node (`this`) at `view`, after `walkFromHit`
+ * passed: where the walk stopped (`target`, or the target's label) when the event path reached it
+ * from its light DOM (the element the path starts at, or one of its children), else null. A
+ * shadow root on that element would have slotted the path somewhere the walk can't see: a closed
+ * root hides `assignedSlot`, and on the element the path starts at, text the scan didn't map to a
+ * `<slot>` (`startNode`). `checkPoint` asks the browser about it.
+ */
+export function lightStop(
+  this: Node,
+  target: Element,
+  view: { x: number; y: number },
+): Element | null {
+  const start = startNode(this, view);
+  if (start === 'unknown' || !start) return null;
+  let node: Node | null = start;
+  let crossed = false;
+  for (let depth = 0; node && depth < 5_000; depth++) {
+    if (node instanceof ShadowRoot) {
+      node = node.host;
+      crossed = true;
+      continue;
+    }
+    if (!(node instanceof Element)) return null;
+    const stop = node === target || (node instanceof HTMLLabelElement && node.control === target);
+    if (stop) return node === start || !crossed ? node : null;
+    crossed = false;
+    node = flatParent(node);
+  }
+  return null;
+}
+
 /** What `checkPoint` found at one point. */
 type PointVerdict =
-  | { ok: true; leaf: ClickLeaf | null }
-  | { ok: false; why: Exclude<WalkResult, true> | 'leaf' | 'listener' };
+  { ok: true; leaf: ClickLeaf | null } | { ok: false; why: Exclude<WalkResult, true> | 'leaf' };
 
 /**
  * Checks one whole-pixel point for the pinned target: the browser's hit test, `walkFromHit`, then
- * the browser's own view of every element between the hit and the target (`controlBetween`; an
- * element with its own click listener gives `listener`). With `leafId` the event path must start
- * at that element itself (`leaf` otherwise): the element the live run clicked, or the target for
- * a point in its padding. When it passes, the path from the target to where the event path starts
- * comes back (`leafPath`; null when it can't be written).
+ * the browser's own view of every element between the hit and the target (`controlBetween`).
+ *
+ * On a live click an element between with click-type listeners of its own doesn't stop the click:
+ * it runs as a plain click would, and the listeners are recorded with the path (`heard`). On a text
+ * spacing replay (`expect`) such a listener declines (`nested`) unless the live run heard the same
+ * types on the same element; and so does a shadow host (not its user-agent root) where the walk
+ * stopped, when the path reached it from its light DOM (`lightStop`; `shadow`): text or elements
+ * slotted into a closed root, or text past the scan's bound, can't be followed. With `leafId` the
+ * event path must start at that element itself (`leaf` otherwise): the element the live run
+ * clicked, or the target for a point in its padding. When it passes, the path from the target to where the event path starts comes back
+ * (`leafPath`; null when it can't be written).
  */
 async function checkPoint(
   cdp: CDPSession,
   pinned: PinnedTarget,
   view: { x: number; y: number },
   page: { x: number; y: number },
-  leafId?: string,
+  opts: { leafId?: string; expect?: ClickLeaf } = {},
 ): Promise<PointVerdict> {
   const release = async (objectId: string | undefined): Promise<void> => {
     if (objectId) await cdp.send('Runtime.releaseObject', { objectId }).catch(() => undefined);
@@ -775,6 +835,28 @@ async function checkPoint(
         value === 'nested' || value === 'shadow' || value === 'outside' ? value : 'unknown';
       return { ok: false, why };
     }
+    if (opts.expect) {
+      // DevTools sees closed roots, which the isolated world can't.
+      const stop = await cdp.send('Runtime.callFunctionOn', {
+        objectId: hitId,
+        functionDeclaration: inPage(lightStop),
+        arguments: [{ objectId: pinned.targetId }, { value: view }],
+      });
+      const stopId = stop.result.objectId;
+      if (stop.exceptionDetails) {
+        await release(stopId);
+        return { ok: false, why: 'unknown' };
+      }
+      if (stopId) {
+        try {
+          const { node } = await cdp.send('DOM.describeNode', { objectId: stopId });
+          const roots = (node.shadowRoots ?? []).filter((r) => r.shadowRootType !== 'user-agent');
+          if (roots.length > 0) return { ok: false, why: 'shadow' };
+        } finally {
+          await release(stopId);
+        }
+      }
+    }
     const list = await cdp.send('Runtime.callFunctionOn', {
       objectId: hitId,
       functionDeclaration: inPage(elementsBeforeStop),
@@ -786,23 +868,40 @@ async function checkPoint(
       objectId: listId,
       ownProperties: true,
     });
-    const elements = result.filter((p) => /^\d+$/.test(p.name) && p.value?.objectId);
+    const elements = result
+      .filter((p) => /^\d+$/.test(p.name) && p.value?.objectId)
+      .sort((a, b) => Number(a.name) - Number(b.name));
+    const heard: { at: number; types: string[] }[] = [];
     try {
       for (const e of elements) {
         const found = await controlBetween(cdp, e.value?.objectId as string);
-        if (found) return { ok: false, why: found };
+        if (found === 'shadow') return { ok: false, why: 'shadow' };
+        if (found === 'unreadable') {
+          if (opts.expect) return { ok: false, why: 'nested' };
+          continue;
+        }
+        if (found.types.length) heard.push({ at: Number(e.name), types: found.types });
       }
     } finally {
       for (const e of elements) await release(e.value?.objectId);
     }
-    if (leafId) {
+    if (opts.leafId) {
       const same = await cdp.send('Runtime.callFunctionOn', {
         objectId: hitId,
         functionDeclaration: inPage(isLeaf),
-        arguments: [{ objectId: leafId }, { value: view }],
+        arguments: [{ objectId: opts.leafId }, { value: view }],
         returnByValue: true,
       });
       if (same.exceptionDetails || same.result.value !== true) return { ok: false, why: 'leaf' };
+    }
+    // On the live run's element, so the chain indices are the live run's.
+    if (opts.expect) {
+      const recorded = opts.expect.heard ?? [];
+      const known = heard.every((h) => {
+        const live = recorded.find((r) => r.at === h.at);
+        return live !== undefined && h.types.every((t) => live.types.includes(t));
+      });
+      if (!known) return { ok: false, why: 'nested' };
     }
     const path = await cdp.send('Runtime.callFunctionOn', {
       objectId: hitId,
@@ -811,7 +910,7 @@ async function checkPoint(
       returnByValue: true,
     });
     const leaf = path.exceptionDetails ? null : parseLeaf(path.result.value);
-    return { ok: true, leaf };
+    return { ok: true, leaf: leaf && heard.length ? { ...leaf, heard } : leaf };
   } finally {
     await release(listId);
     await release(hitId);
@@ -821,7 +920,7 @@ async function checkPoint(
 /** A `ClickLeaf` read back from the page, checked field by field, or null. Pure. */
 export function parseLeaf(value: unknown): ClickLeaf | null {
   if (typeof value !== 'object' || value === null) return null;
-  const v = value as { label?: unknown; path?: unknown; at?: unknown };
+  const v = value as { label?: unknown; path?: unknown; at?: unknown; heard?: unknown };
   if (v.label !== undefined && !(Number.isInteger(v.label) && (v.label as number) >= 0))
     return null;
   if (!Array.isArray(v.path) || v.path.length > MAX_LEAF_DEPTH + 1) return null;
@@ -862,10 +961,24 @@ export function parseLeaf(value: unknown): ClickLeaf | null {
     if (!a || !frac(a.x) || !frac(a.y)) return null;
     at = { x: a.x, y: a.y };
   }
+  let heard: { at: number; types: string[] }[] | undefined;
+  if (v.heard !== undefined) {
+    if (!Array.isArray(v.heard) || v.heard.length > MAX_BETWEEN) return null;
+    heard = [];
+    for (const raw of v.heard as unknown[]) {
+      const h = raw as { at?: unknown; types?: unknown } | null;
+      if (!h || !Number.isInteger(h.at) || (h.at as number) < 0) return null;
+      if (!Array.isArray(h.types) || h.types.length > CLICK_LISTENER_TYPES.size) return null;
+      const types = h.types as unknown[];
+      if (!types.every((t) => typeof t === 'string' && CLICK_LISTENER_TYPES.has(t))) return null;
+      heard.push({ at: h.at as number, types: [...(types as string[])] });
+    }
+  }
   return {
     ...(v.label !== undefined ? { label: v.label as number } : {}),
     path,
     ...(at ? { at } : {}),
+    ...(heard?.length ? { heard } : {}),
   };
 }
 
@@ -898,10 +1011,10 @@ export interface FoundPoint {
  * target moves on to the next; one on another control inside it, in a shadow tree or that can't
  * be checked stops the check. Never sends input. `cdp` is the page's DevTools session.
  *
- * On a live click (no `expect`), a point on an element inside the target that only has a click
- * listener of its own (an analytics hook, a ripple, an empty handler) moves on to the next too,
- * and after the centres come points in the target's padding (`insetPoints`) that must land on the
- * target itself; when only such points were found the check declines with `listener`.
+ * On a live click (no `expect`), click-type listeners on elements between don't stop it: it
+ * clicks as a plain click would, and records them (`heard`). After the centres come points in the
+ * target's padding (`insetPoints`) that must land on the target itself, for a target whose
+ * centres are all covered or clipped (a tall scroller, a clipped centre).
  *
  * With `expect` (a text spacing replay: the element the live run clicked), the element is found
  * from the target by its path (`findLeaf`: tags, and with `strict`, after hovering, fingerprints);
@@ -909,7 +1022,7 @@ export interface FoundPoint {
  * inside the target's box; and the hit must be that element itself. A point on something else
  * inside the target moves on to the next, and when none is left the check declines with `leaf`.
  * An element that is gone, changed or has no point to try declines too. An element between with
- * its own click listener declines (`nested`): the element is fixed, so there is no other point.
+ * click-type listeners the live run didn't hear there declines (`nested`).
  */
 export async function findClickPoint(
   page: Page,
@@ -978,14 +1091,14 @@ export async function findClickPoint(
         })();
     if (expect && points.length === 0) return { refused: 'leaf' };
     let otherLeaf = false;
-    let listener = false;
     for (const { point, self } of points) {
+      const leafHere = expect ? leafId : self ? pinned.targetId : undefined;
       const verdict = await checkPoint(
         cdp,
         pinned,
         point,
         { x: vv.pageX + point.x, y: vv.pageY + point.y },
-        expect ? leafId : self ? pinned.targetId : undefined,
+        { ...(leafHere ? { leafId: leafHere } : {}), ...(expect ? { expect } : {}) },
       );
       if (verdict.ok) return { point, leaf: verdict.leaf };
       if (verdict.why === 'outside') continue;
@@ -993,15 +1106,9 @@ export async function findClickPoint(
         if (expect) otherLeaf = true;
         continue;
       }
-      if (verdict.why === 'listener') {
-        // The live run's element is fixed on a replay: no other point to look for.
-        if (expect) return { refused: 'nested' };
-        listener = true;
-        continue;
-      }
       return { refused: verdict.why };
     }
-    return { refused: otherLeaf ? 'leaf' : listener ? 'listener' : 'outside' };
+    return { refused: otherLeaf ? 'leaf' : 'outside' };
   } catch {
     return { refused: 'unknown' };
   } finally {

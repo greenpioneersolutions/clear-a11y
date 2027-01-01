@@ -589,6 +589,16 @@ describe('click leaves (ADR 0035, Amendment 6)', () => {
     expect(parseLeaf({ path: [{ ...step, slotted: 0 }] })).toBeNull();
     expect(parseLeaf({ path: [], at: { x: 1.5, y: 0 } })).toBeNull();
     expect(parseLeaf({ path: Array.from({ length: MAX_LEAF_DEPTH + 2 }, () => step) })).toBeNull();
+    // The click-type listeners the live run heard on the way (round 9).
+    expect(parseLeaf({ path: [], heard: [{ at: 0, types: ['click', 'pointerdown'] }] })).toEqual({
+      path: [],
+      heard: [{ at: 0, types: ['click', 'pointerdown'] }],
+    });
+    expect(parseLeaf({ path: [], heard: [] })).toEqual({ path: [] });
+    expect(parseLeaf({ path: [], heard: [{ at: -1, types: ['click'] }] })).toBeNull();
+    expect(parseLeaf({ path: [], heard: [{ at: 0, types: ['mouseenter'] }] })).toBeNull();
+    expect(parseLeaf({ path: [], heard: [{ at: 0, types: 'click' }] })).toBeNull();
+    expect(parseLeaf({ path: [], heard: {} })).toBeNull();
   });
 
   it('tries the live click’s place in the element first, inside the target’s box only', () => {

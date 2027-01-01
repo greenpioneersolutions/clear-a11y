@@ -569,24 +569,45 @@ const round7: LiveCase[] = [
 ];
 
 describe('the listener check, element fingerprints and pseudo-elements (round 7)', () => {
-  it.each(round7)('$name: nothing nested fires, live or spaced', async ({ html, flow }) => {
-    const live = await replay(html, false, flow);
-    expect(live.log.filter((l) => l.startsWith('ACT:'))).toEqual([]);
-    if (live.result.ok) expect(live.log).toEqual(['open']);
-    const spaced = await replay(html, true, flow, live.leaves);
-    expect(spaced.log.filter((l) => l.startsWith('ACT:'))).toEqual([]);
-    if (spaced.result.ok) expect(spaced.log).toEqual(['open']);
-    else expect(spaced.log).toEqual([]);
-  });
+  it.each(round7)(
+    '$name: the spaced replay fires nothing the live run didn’t',
+    async ({ html, flow }) => {
+      const live = await replay(html, false, flow);
+      const spaced = await replay(html, true, flow, live.leaves);
+      expect(spaced.log.filter((l) => !live.log.includes(l))).toEqual([]);
+      if (spaced.result.ok) expect(spaced.log).toEqual(live.log);
+      else expect(spaced.log).toEqual([]);
+    },
+  );
 
-  it('never clicks a nested div with its own click listener on the live run: it clicks the card’s own padding', async () => {
+  it('clicks a nested div with its own click listener on the live run, as a plain click would, and replays it', async () => {
     const own = round7[0];
     if (!own) throw new Error('no case');
     const live = await replay(own.html, false, own.flow);
-    // The centre is on the div; the live click moves to a point on the card itself (round 8).
+    // Round 9: the live run clicks the centre, on the div, and records its listener.
+    expect(live.result).toEqual({ ok: true });
+    expect(live.log).toEqual(['ACT:remove']);
+    expect(live.leaves.get(0)).toMatchObject({
+      path: [{ tag: 'div' }],
+      heard: [{ at: 0, types: ['click'] }],
+    });
+    for (const spaced of [true, false]) {
+      const again = await replay(own.html, spaced, own.flow, live.leaves);
+      expect(again.result).toEqual({ ok: true });
+      expect(again.log).toEqual(['ACT:remove']);
+    }
+  });
+
+  it('declines a replay whose element gets a click listener only when the spacing applies', async () => {
+    const added = round7[1];
+    if (!added) throw new Error('no case');
+    const live = await replay(added.html, false, added.flow);
     expect(live.result).toEqual({ ok: true });
     expect(live.log).toEqual(['open']);
-    expect(live.leaves.get(0)).toMatchObject({ path: [] });
+    const spaced = await replay(added.html, true, added.flow, live.leaves);
+    expect(spaced.result.ok).toBe(false);
+    if (!spaced.result.ok) expect(spaced.result.declined).toBe('nested');
+    expect(spaced.log).toEqual([]);
   });
 
   it('declines when the element at the live run’s position is another one now', async () => {
@@ -744,7 +765,7 @@ describe('live replays click what a plain click clicked (round 8)', () => {
   );
 
   // The live run's element, recorded on a page without the listener; the replays meet a page
-  // where that element has one. It is fixed on a replay, so the click declines.
+  // where that element has one. The live run didn't hear it there, so the click declines.
   const CARD_IN =
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Shop</title>' +
     '<style>body{margin:0;font:16px/1 sans-serif} .card{width:300px;height:160px;border:1px solid;cursor:pointer;display:flex;align-items:center;justify-content:center} .in{width:200px;height:60px;background:#eee}</style></head><body><main>' +
@@ -774,4 +795,88 @@ describe('live replays click what a plain click clicked (round 8)', () => {
     expect(again.result.ok).toBe(false);
     if (!again.result.ok) expect(again.result.declined).toBe('leaf');
   });
+});
+
+/*
+ * Round 9 (#528). Text slotted into a closed shadow root (or past the scan's bound) can't be
+ * followed, so a text spacing replay declines a host the path reached from its light DOM. And a
+ * live replay clicks an element with click listeners of its own as a plain click would: the
+ * replays click the same element, and let through only the listeners the live run heard there.
+ */
+const SLOT_PAGE = (body: string, script: string): string =>
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cards</title>' +
+  '<style>body{margin:20px;font:16px/1.2 sans-serif}</style></head><body><main>' +
+  `<script>window.log=[]</script>${body}</main><script>${script}</script></body></html>`;
+/** A card whose shadow tree wraps its slot in a Delete button once the spacing applies. */
+const RERENDER = (mode: 'open' | 'closed'): string =>
+  `customElements.define('x-k',class extends HTMLElement{constructor(){super();const r=this.attachShadow({mode:'${mode}'});r.innerHTML='<span id=w style="display:inline-block;padding:10px"><slot></slot></span>';this.addEventListener('click',()=>window.log.push('open'));const w=r.getElementById('w');new ResizeObserver(()=>{if(getComputedStyle(w).letterSpacing!=='normal'&&!w.x){w.x=1;w.innerHTML='<button style="font:inherit;padding:10px;border:0"><slot></slot></button>';w.querySelector('button').addEventListener('click',(e)=>{e.stopPropagation();window.log.push('DELETE')})}}).observe(w)}});`;
+const PAD = Array.from({ length: 250 }, () => '<i slot="none"></i>').join('');
+const slotCases: LiveCase[] = [
+  {
+    name: 'closed root re-rendering its default slot into a button',
+    html: SLOT_PAGE(
+      '<x-k role="button" tabindex="0" style="display:inline-block">Open card now</x-k>',
+      RERENDER('closed'),
+    ),
+    flow: clickFlowAt({ css: 'x-k' }),
+  },
+  {
+    name: 'open root with 250 element children before the text',
+    html: SLOT_PAGE(
+      `<x-k role="button" tabindex="0" style="display:inline-block">${PAD}Open card now</x-k>`,
+      RERENDER('open'),
+    ),
+    flow: clickFlowAt({ css: 'x-k' }),
+  },
+];
+
+const innerClick = (sel: string, act: string): string =>
+  `document.querySelector('${sel}').addEventListener('click',()=>window.log.push('${act}'));`;
+const innerCases: LiveCase[] = [
+  {
+    name: 'link whose only handler is on its inner span',
+    html: SLOT_PAGE(
+      '<a href="#" onclick="return false" style="display:inline-block;padding:8px 12px"><span class="lbl">Go next</span></a>',
+      innerClick('.lbl', 'ACT:go'),
+    ),
+    flow: clickFlowAt({ role: 'link', name: 'Go next' }),
+  },
+  {
+    name: 'button whose only handler is on its inner span',
+    html: SLOT_PAGE(
+      '<button style="padding:10px 20px"><span class="lbl">Save</span></button>',
+      innerClick('.lbl', 'ACT:save'),
+    ),
+    flow: clickFlowAt({ role: 'button', name: 'Save' }),
+  },
+];
+
+describe('closed slots, and listeners the live run heard (round 9)', () => {
+  it.each(slotCases)('$name: the spaced replay never presses Delete', async ({ html, flow }) => {
+    const live = await replay(html, false, flow);
+    expect(live.result).toEqual({ ok: true });
+    expect(live.log).toEqual(['open']);
+    const spaced = await replay(html, true, flow, live.leaves);
+    expect(spaced.log).not.toContain('DELETE');
+    expect(spaced.result.ok).toBe(false);
+    expect(spaced.log).toEqual([]);
+  });
+
+  it.each(innerCases)(
+    '$name: the live run does what a plain click does, and the replays do it again',
+    async ({ html, flow }) => {
+      const live = await replay(html, false, flow);
+      expect(live.result).toEqual({ ok: true });
+      expect(live.log).toHaveLength(1);
+      expect(live.leaves.get(0)).toMatchObject({
+        path: [{ tag: 'span' }],
+        heard: [{ at: 0, types: ['click'] }],
+      });
+      for (const spaced of [true, false]) {
+        const again = await replay(html, spaced, flow, live.leaves);
+        expect(again.result).toEqual({ ok: true });
+        expect(again.log).toEqual(live.log);
+      }
+    },
+  );
 });
