@@ -34,6 +34,18 @@ clear-a11y scan http://localhost:3000/ --viewport 1024x768
 
 `desktop` is 1280×800, `mobile` is 375×812 and `reflow` is 320×256 (the size WCAG's reflow criterion uses). The visual engine always checks reflow at 320 px wide, even with the default desktop viewport.
 
+## Dark mode
+
+```sh
+clear-a11y scan http://localhost:3000/ --color-scheme light,dark
+```
+
+Scans run in the light colour scheme, the way the browser loads a page by default. Many people turn on dark mode in their system settings, and a site's dark palette (its `@media (prefers-color-scheme: dark)` styles) can fail where the light one doesn't: grey text that is hard to read on a dark background, or a focus outline that disappears into it.
+
+With `--color-scheme light,dark` (or `"colorSchemes": ["light", "dark"]` in the config file), each page is loaded again at each viewport with dark mode emulated, and the checks where colours matter run a second time: text contrast (1.4.3), links told apart by colour only (1.4.1), non-text contrast (1.4.11) and focus visible (2.4.7). They come from axe-core, the visual engine and the keyboard engine; the other engines and checks run once, in light. Findings from the dark pass have the state `color-scheme:dark`, so the same element can have one finding in each scheme. When the dark pass measures exactly what the light pass measured (the page looks the same in both), only the light finding is kept.
+
+The dark pass covers each page as it loads. Menus, dialogs and other states the explorer opens, and recorded flows, are scanned in light only. It adds about three page loads per page and viewport; each pass's time is in the log (`dark colour-scheme pass`). It's off by default, so a scan without the option costs the same as before.
+
 ## Reports
 
 ```sh

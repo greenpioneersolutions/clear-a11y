@@ -123,9 +123,14 @@ async function main() {
         maxCallsPerScan: 10_000,
       }
     : undefined;
+  const config = {
+    ...(ai ? { ai } : {}),
+    ...(args.colorSchemes ? { colorSchemes: args.colorSchemes } : {}),
+  };
+  const siteStarted = Date.now();
   const site = await collectFixtureFindings({
     ...(personas ? { personas } : {}),
-    ...(ai ? { config: { ai } } : {}),
+    ...(Object.keys(config).length ? { config } : {}),
     siteDir: fixturesSiteDir(),
     expectedDir: fixturesExpectedDir(),
     label: args.label,
@@ -135,6 +140,11 @@ async function main() {
     only: args.engines,
     onPage: (page, n) => console.log(`  ${page}: ${n} finding(s)`),
   });
+  // Wall time of the site scan, to compare runs with and without --color-schemes (#504).
+  console.log(
+    `Site scan: ${site.expected.length} page(s) in ${Math.round((Date.now() - siteStarted) / 1000)} s` +
+      (args.colorSchemes ? ` (colour schemes: ${args.colorSchemes.join(', ')})` : ''),
+  );
   // The layers below are scored on their own. In a sharded run only shard 1 runs them.
   const layers = !args.shard || args.shard.index === 1;
   // Repo layer: static lint of fixtures/repos/*, scored separately (site numbers are unchanged).

@@ -106,7 +106,7 @@ describe('renderBenchmark', () => {
 
   it('renders the summary, layers in engine order and SCs in numeric order', () => {
     expect(md).toContain('| Recall (any tier) | 75.0% (6/8) |');
-    expect(md).toContain('| Precision of `violation` | 100.0% (5/5) |');
+    expect(md).toContain('| Precision of `violation` | 100% (5/5) |');
     expect(md.indexOf('| Static rules (axe-core) |')).toBeLessThan(md.indexOf('| Visual |'));
     const sc = (n: string) => md.indexOf(`[${n} `);
     expect(sc('1.1.1')).toBeLessThan(sc('1.4.10'));
@@ -170,7 +170,7 @@ describe('reportingOnlyRows', () => {
       '| Review questions per page | mean 0.00, max 0 (0 questions on 0 of 10 pages) |',
     );
     expect(md).toContain('| Instance recall | 83.3% (5/6) |');
-    expect(md).toContain('| Recall by issue type | 100.0% (5/5) |');
+    expect(md).toContain('| Recall by issue type | 100% (5/5) |');
   });
 });
 
@@ -213,7 +213,7 @@ describe('renderExternalBenchmark', () => {
       'Latest run: 10 pages from 1 outside sources (4 of them passing examples)',
     );
     expect(md).toContain(
-      '| [Source act](https://example.org/act) | 75.0% (6/8) | 100.0% (5/5) | 1 of 4 pages | 7 | 3 list items |',
+      '| [Source act](https://example.org/act) | 75.0% (6/8) | 100% (5/5) | 1 of 4 pages | 7 | 3 list items |',
     );
     expect(md).toContain('| **All external sources** | 75.0% (6/8) |');
     expect(md).toContain('[1.1.1 Non-text Content](https://www.w3.org/');

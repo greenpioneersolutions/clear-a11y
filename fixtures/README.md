@@ -46,7 +46,7 @@ The seeded suite (`site/` + `expected/`) and the external suite (`external/` + `
 - `selector`: alternatives are separated by `|`. A finding matches when its selector equals or contains one of them (or vice versa). `*` matches any element.
 - `layer`: the engine layer we expect to catch it: `static`, `keyboard`, `states`, `visual`, `at`, `widgets`, `ai`, `persona`, `repo`.
 - Correct-pattern pages have `"correctPattern": true` and no issues. Any finding on them is noise.
-- The benchmark scans every page with the default config. A barrier that only an opt-in setting finds (for example `visual/target-size-phone-toolbar.html`, found with `visual.targetSizeNarrow`) has no expected file, so it isn't a guaranteed miss. It is listed in `NOT_SCORED` in `src/fixtures.test.ts` and covered by its engine's integration test.
+- The benchmark scans every page with the default config. A barrier that only an opt-in setting finds (for example `visual/target-size-phone-toolbar.html`, found with `visual.targetSizeNarrow`) has no expected file, so it isn't a guaranteed miss. It is listed in `NOT_SCORED` in `src/fixtures.test.ts` and covered by its engine's integration test. `visual/contrast-dark-scheme.html` fails only in its dark palette, found with `colorSchemes: ["light", "dark"]`: it is covered by the runner's integration test (`packages/runner/test/color-scheme.integration.test.ts`), which runs the dark pass, and its correct pattern is scored.
 
 A finding counts toward recall when it is on the same page, shares a success criterion and matches the selector. A `violation` finding that matches no expected issue is a false positive.
 

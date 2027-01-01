@@ -83,6 +83,7 @@ import {
   recommendNote,
   classifyTargets,
   parseAiTool,
+  parseColorSchemes,
   parseList,
   parseTier,
   type RetestFlags,
@@ -238,6 +239,11 @@ export function createProgram(io: Io = processIo): Command {
       '--viewport <list>',
       'viewports: desktop, mobile, reflow or WIDTHxHEIGHT',
       wrap(parseList),
+    )
+    .option(
+      '--color-scheme <list>',
+      'colour schemes: light (default) or light,dark to also check contrast and focus visible with the dark scheme emulated (sets colorSchemes)',
+      wrap((v) => parseColorSchemes(parseList(v))),
     )
     .option('--crawl', 'also scan same-origin pages linked from the targets')
     .option('--max-pages <n>', 'page limit when crawling', intArg)

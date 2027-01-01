@@ -1,6 +1,6 @@
 import type { BenchmarkResult, ExternalBenchmarkResult } from '@clear-a11y/runner';
 import { compareSc } from '@clear-a11y/core';
-import { historyLabel, type BenchmarkFile, type HistoryEntry } from './bench-data.ts';
+import { historyLabel, percent, type BenchmarkFile, type HistoryEntry } from './bench-data.ts';
 import { cell, prose } from './markdown.ts';
 import { layerName, layerRank, type ScLookup } from './wcag.ts';
 
@@ -21,9 +21,11 @@ interface Ratio {
   recall: number;
 }
 
-const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
+// The same formatter as the README block and the marketing pages (bench-data.ts), so the coverage
+// page quotes every figure the same way: one decimal, and "100%" and "0%" whole (#218).
+const pct = percent;
 
-/** "97.4% (75/77)". */
+/** "97.4% (75/77)", "100% (5/5)". */
 export const ratio = (matched: number, total: number, value: number) =>
   `${pct(value)} (${matched}/${total})`;
 
