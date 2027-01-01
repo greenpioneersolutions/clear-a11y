@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ridgeline Trips: carousels the keyboard can't move or that misreport the slide</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      .carousel { margin: 16px 0; padding: 12px; border: 1px solid #595959; border-radius: 6px; }
+      .slide { min-height: 6rem; padding: 12px; background: #eef3f8; }
+      .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+      .arrow { display: inline-block; min-width: 44px; min-height: 44px; padding: 8px 12px; text-align: center; color: #fff; background: #1a5fb4; border-radius: 4px; cursor: pointer; }
+      button { font: inherit; min-width: 44px; min-height: 44px; padding: 8px 12px; color: #fff; background: #1a5fb4; border: 0; border-radius: 4px; cursor: pointer; }
+      button[aria-current="true"] { outline: 3px solid #1a1a1a; font-weight: 700; text-decoration: underline; }
+      :focus-visible { outline: 3px solid #f6d32d; outline-offset: 2px; box-shadow: 0 0 0 6px #1a5fb4; }
+    </style>
+  </head>
+  <body>
+    <!-- Seeded barriers for widgets/carousel-keyboard:
+         1. Featured trips: the previous and next arrows are <div>s with click handlers only, so a
+            click changes the slide but no key does (2.1.1).
+         2. Reviews: native buttons change the review, but the review picker keeps
+            aria-current="true" on the first review, so screen readers announce the wrong one
+            (4.1.2). -->
+    <main>
+      <h1>Ridgeline Trips</h1>
+      <section id="trips" class="carousel" aria-roledescription="carousel" aria-label="Featured trips">
+        <div class="slides" aria-live="polite">
+          <div class="slide" role="group" aria-roledescription="slide" aria-label="1 of 3"><h2>Three days on the north ridge</h2><p>Guided, with huts booked.</p></div>
+          <div class="slide" role="group" aria-roledescription="slide" aria-label="2 of 3" hidden><h2>Lakes loop in a weekend</h2><p>Forty kilometres, no climbing.</p></div>
+          <div class="slide" role="group" aria-roledescription="slide" aria-label="3 of 3" hidden><h2>Winter skills course</h2><p>Crampons and ice axe included.</p></div>
+        </div>
+        <div class="controls">
+          <div id="trips-prev" class="arrow" data-slide="prev">Previous trip</div>
+          <div id="trips-next" class="arrow" data-slide="next">Next trip</div>
+        </div>
+      </section>
+      <section id="reviews" class="carousel" aria-roledescription="carousel" aria-label="Reviews">
+        <div class="slides" aria-live="polite">
+          <div class="slide" role="group" aria-roledescription="slide" aria-label="1 of 3"><p>"The guides knew every path." Sam</p></div>
+          <div class="slide" role="group" aria-roledescription="slide" aria-label="2 of 3" hidden><p>"Best weekend of the year." Priya</p></div>
+          <div class="slide" role="group" aria-roledescription="slide" aria-label="3 of 3" hidden><p>"Huts were warm and dry." Alex</p></div>
+        </div>
+        <div class="controls">
+          <button id="reviews-prev" type="button">Previous review</button>
+          <button id="review-dot-1" type="button" data-slide-to="0" aria-current="true">Review 1</button>
+          <button id="review-dot-2" type="button" data-slide-to="1">Review 2</button>
+          <button id="review-dot-3" type="button" data-slide-to="2">Review 3</button>
+          <button id="reviews-next" type="button">Next review</button>
+        </div>
+      </section>
+    </main>
+    <script>
+      const carousel = (root, onShow) => {
+        const slides = Array.from(root.querySelectorAll('[aria-roledescription="slide"]'));
+        let index = 0;
+        const show = (i) => {
+          index = (i + slides.length) % slides.length;
+          slides.forEach((s, n) => (s.hidden = n !== index));
+          onShow?.(index);
+        };
+        return { show, next: () => show(index + 1), prev: () => show(index - 1) };
+      };
+      // Featured trips: <div> arrows with click handlers only.
+      const trips = carousel(document.getElementById('trips'));
+      document.getElementById('trips-prev').addEventListener('click', trips.prev);
+      document.getElementById('trips-next').addEventListener('click', trips.next);
+      // Reviews: the slide changes, aria-current never moves from the first review.
+      const reviews = carousel(document.getElementById('reviews'));
+      document.getElementById('reviews-prev').addEventListener('click', reviews.prev);
+      document.getElementById('reviews-next').addEventListener('click', reviews.next);
+      document.querySelectorAll('[data-slide-to]').forEach((dot) =>
+        dot.addEventListener('click', () => reviews.show(Number(dot.dataset.slideTo))),
+      );
+    </script>
+  </body>
+</html>
