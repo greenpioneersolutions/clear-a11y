@@ -41,6 +41,8 @@ Questions that patterns passing the W3C ACT rules still get are settled from the
 - `color-contrast`: text outside the window or a scrolling box is scrolled into view and measured from what the browser draws under each line; text with enough contrast is dropped, and text under the threshold keeps the question with `evidence.data.scrolledText` (`src/lib/scrolled-contrast.ts`).
 - Frames that share a name reading as an advertising slot, whose pages all say they are adverts, count as the same purpose (ACT 4b1c6c), as above.
 
+**Dark colour scheme.** With `colorSchemes: ["light", "dark"]` in the scan config (#504), the runner runs this engine a second time on the page loaded with `prefers-color-scheme: dark` emulated, in the state `color-scheme:dark`, and keeps only findings of colour criteria (`color-contrast`, `link-in-text-block` and the like): axe-core measures text on solid backgrounds, which engine-visual leaves to it. See the runner README.
+
 Focus and scroll positions are put back after the first and fourth. `scanDocument` settles the `th-has-data-cells` and `no-autoplay-audio` questions too, but not the other two: they move focus and scroll, which the user's own tab must not see.
 
 ## Development

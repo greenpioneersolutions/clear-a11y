@@ -2,9 +2,11 @@ import { stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { CLI_TOOLS, readConfigFile, type CliTool } from '@clear-a11y/runner';
 import {
+  COLOR_SCHEMES,
   TIERS,
   ViewportSchema,
   type ClearA11yConfigInput,
+  type ColorScheme,
   type Tier,
   type Viewport,
 } from '@clear-a11y/core';
@@ -23,6 +25,19 @@ export function parseViewport(value: string): Viewport {
   if (!m)
     throw new Error(`Unknown viewport "${value}". Use desktop, mobile, reflow or WIDTHxHEIGHT.`);
   return ViewportSchema.parse({ name: value, width: Number(m[1]), height: Number(m[2]) });
+}
+
+/** `--color-scheme light,dark`: the colour schemes to scan in. Light is always scanned. */
+export function parseColorSchemes(values: readonly string[]): ColorScheme[] {
+  for (const v of values)
+    if (!(COLOR_SCHEMES as readonly string[]).includes(v))
+      throw new Error(`Unknown colour scheme "${v}". Use light or light,dark.`);
+  const schemes = COLOR_SCHEMES.filter((s) => values.includes(s));
+  if (!schemes.includes('light'))
+    throw new Error(
+      '--color-scheme must include light: every scan runs in light, dark adds a pass.',
+    );
+  return schemes;
 }
 
 export function parseTier(value: string): Tier {
@@ -49,6 +64,8 @@ export interface ScanFlags {
   out: string;
   format: string[];
   viewport?: string[];
+  /** `--color-scheme`: parsed by `parseColorSchemes` (sets `colorSchemes`). */
+  colorScheme?: ColorScheme[];
   crawl?: boolean;
   maxPages?: number;
   engines?: string[];
@@ -255,6 +272,7 @@ export async function buildConfig(
     // CLI calls take seconds each; the AI engine budget is 80% of this.
     ...(flags.ai && file.timeoutMs === undefined ? { timeoutMs: 180_000 } : {}),
     ...(flags.viewport?.length ? { viewports: flags.viewport.map(parseViewport) } : {}),
+    ...(flags.colorScheme?.length ? { colorSchemes: flags.colorScheme } : {}),
     crawl: {
       ...file.crawl,
       ...(flags.crawl ? { enabled: true } : {}),

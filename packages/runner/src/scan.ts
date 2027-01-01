@@ -22,6 +22,7 @@ import {
 } from '@clear-a11y/browser';
 import {
   checkedRecords,
+  DARK_SCHEME_STATE,
   IncompletePageReasonSchema,
   resolveConfig,
   resolveWithPasses,
@@ -30,6 +31,7 @@ import {
   incompletePagesField,
   type ClearA11yConfig,
   type ClearA11yConfigInput,
+  type ColorScheme,
   type Finding,
   type IncompletePage,
   type OptInFamily,
@@ -67,6 +69,14 @@ import {
   settleOverlapsWithPasses,
 } from './dedupe.js';
 import { settleScrollRegions } from './scroll-regions.js';
+import {
+  colorSchemeEngines,
+  darkPassConfig,
+  darkPassEnabled,
+  dropSchemeDuplicates,
+  emulateColorScheme,
+  keepDarkPass,
+} from './color-scheme.js';
 import { assertLandedOnTarget } from './egress.js';
 import { createEngines } from './engines.js';
 import { ENGINE_NAME as AT_ENGINE } from '@clear-a11y/engine-at';
@@ -288,6 +298,10 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     }));
   const readOnly = engines.filter((e) => e.mutatesPage === false);
   const mutating = engines.filter((e) => e.mutatesPage !== false);
+  // The dark colour-scheme pass (#504): off unless `colorSchemes` lists "dark". Only the engines
+  // whose checks depend on colours run there, with the checks the scheme can't change switched off.
+  const darkEngines = darkPassEnabled(config) ? colorSchemeEngines(engines) : [];
+  const darkConfig = darkEngines.length ? darkPassConfig(config) : config;
   // Steps that join two engines (engines never import each other), run like mutating engines in
   // the default state: hover-revealed links checked from the keyboard (states + keyboard, #131).
   // Each is asked first, on the loaded page, whether the page needs it, so most pages skip the
@@ -316,11 +330,19 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       : []),
   ];
 
-  async function open(url: string, viewport: Viewport, state?: DiscoveredState) {
+  async function open(
+    url: string,
+    viewport: Viewport,
+    state?: DiscoveredState,
+    scheme?: ColorScheme,
+  ) {
     const opened = await session.newPage(viewport);
     try {
+      // A scheme is emulated before the page loads, so its first paint already uses it.
+      const schemeApplied = scheme ? await emulateColorScheme(opened.page, scheme) : undefined;
       const navigatedAt = new Date().toISOString();
       await gotoAndSettle(opened.page, url, config.timeoutMs);
+      await schemeApplied?.();
       if (options.egress)
         await assertLandedOnTarget(opened.page.url(), options.egress, session, navigatedAt);
       if (options.prepare) await options.prepare(opened.page).catch(() => undefined);
@@ -483,6 +505,91 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     if (out.incompletePages)
       out.incompletePages = expandStatesIncomplete(out.incompletePages, page);
     await base.close();
+    if (darkEngines.length) await scanDarkScheme(url, viewport, page, out);
+  }
+
+  /**
+   * The dark colour-scheme pass of one page view (#504): the page loaded again with
+   * `prefers-color-scheme: dark` emulated, in its default state only, as the state
+   * `color-scheme:dark`. Read-only engines share one load and the others get a fresh load each,
+   * as in the light pass. Only findings, passes and gaps of colour criteria are kept
+   * (`keepDarkPass`); the time the pass took is logged.
+   */
+  async function scanDarkScheme(
+    url: string,
+    viewport: Viewport,
+    page: ScannedPage,
+    out: PageScanResult,
+  ): Promise<void> {
+    const started = Date.now();
+    const state: DiscoveredState = { id: DARK_SCHEME_STATE, meta: DEFAULT_STATE.meta };
+    const dark: PageScanResult = { findings: [], pages: [], errors: [], passes: [] };
+    let observations: Observation[] = [];
+    let ran = false;
+    const ctxFor =
+      (p: Page) =>
+      (
+        recordPass?: PageContext['recordPass'],
+        reportIncomplete?: PageContext['reportIncomplete'],
+      ) =>
+        createPageContext({
+          page: p,
+          url,
+          viewport,
+          config: darkConfig,
+          state: state.id,
+          stateMeta: state.meta,
+          artifacts,
+          log,
+          ...(recordPass ? { recordPass } : {}),
+          ...(reportIncomplete ? { reportIncomplete } : {}),
+          recordObservation: (o) => {
+            if (observations.length < MAX_OBSERVATIONS) observations.push(o);
+          },
+          observations: () => observations,
+        });
+    const load = () =>
+      open(url, viewport, undefined, 'dark').catch((err: unknown) => {
+        dark.errors.push({
+          url,
+          state: state.id,
+          viewport: viewport.name,
+          engine: 'runner',
+          message: `could not load the page in the dark colour scheme: ${
+            err instanceof Error ? err.message : String(err)
+          }`,
+        });
+        return undefined;
+      });
+    const shared = darkEngines.some((e) => e.mutatesPage === false) ? await load() : undefined;
+    if (shared) {
+      for (const engine of darkEngines.filter((e) => e.mutatesPage === false)) {
+        await runEngine(engine, ctxFor(shared.page), dark, { config: darkConfig, log });
+        ran = true;
+      }
+      await shared.close();
+    }
+    for (const engine of darkEngines.filter((e) => e.mutatesPage !== false)) {
+      observations = [];
+      const fresh = await load();
+      if (!fresh) continue;
+      await runEngine(engine, ctxFor(fresh.page), dark, { config: darkConfig, log });
+      ran = true;
+      await fresh.close();
+    }
+    if (ran) page.states.push(state.id);
+    const kept = keepDarkPass(dark);
+    out.findings.push(...kept.findings);
+    out.errors.push(...kept.errors);
+    out.passes?.push(...(kept.passes ?? []));
+    if (kept.incompletePages?.length) (out.incompletePages ??= []).push(...kept.incompletePages);
+    log.info('dark colour-scheme pass', {
+      url,
+      viewport: viewport.name,
+      engines: darkEngines.map((e) => e.name),
+      findings: kept.findings.length,
+      ms: Date.now() - started,
+    });
   }
 
   async function scanFlowStep(
@@ -982,8 +1089,9 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
             { timeoutMs: config.timeoutMs, log },
           )
         : { findings: folded, resolved: [] };
+      // A dark-scheme finding that repeats its light finding word for word is dropped (#504).
       const scroll = settleScrollRegions(
-        mergeOverlappingRules(dropStateDuplicates(menus.findings)),
+        mergeOverlappingRules(dropSchemeDuplicates(dropStateDuplicates(menus.findings))),
         passes,
       );
       // A deterministic pass from a settling rule (ADR 0034) resolves an overlapping rule's

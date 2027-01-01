@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AnalyticsConfigSchema } from './analytics.js';
+import { ColorSchemeSchema, DEFAULT_COLOR_SCHEMES } from './color-scheme.js';
 import { TierSchema } from './finding.js';
 import { FixConfigSchema } from './fix.js';
 import { DEFAULT_FLOW_SECRETS_FILE } from './flow-credentials.js';
@@ -157,6 +158,17 @@ export const ConfigSchema = z.object({
     .default(DEFAULT_VIEWPORTS)
     .describe(
       'Screen sizes to scan each page at. Every page and state is scanned once per viewport. Same as `--viewport`.',
+    ),
+  colorSchemes: z
+    .array(ColorSchemeSchema)
+    .min(1)
+    .refine((schemes) => schemes.includes('light'), {
+      message:
+        'must include "light": every scan runs in the light scheme, and "dark" adds a second pass',
+    })
+    .default(DEFAULT_COLOR_SCHEMES)
+    .describe(
+      'Colour schemes to scan in (`prefers-color-scheme`). The default `["light"]` scans as the browser loads the page. `["light", "dark"]` loads each page again at each viewport with the dark scheme emulated and runs the checks where the scheme changes what people see: text and non-text contrast, links told apart by colour only, and focus visible (axe-core, engine-visual and engine-keyboard). Their findings have the page state `color-scheme:dark`. Opened states, recorded flows and the other engines stay light only. Same as `--color-scheme`.',
     ),
   engines: engineToggles,
   ai: z

@@ -31,6 +31,7 @@ import {
   buildConfig,
   classifyTargets,
   parseAiTool,
+  parseColorSchemes,
   parseList,
   parsePlatform,
   parseTier,
@@ -157,6 +158,22 @@ describe('options', () => {
     });
     const none = await buildConfig({ out: 'r', format: ['json'], screenshots: true });
     expect(none).not.toHaveProperty('flows');
+  });
+
+  it('--color-scheme sets colorSchemes; light is always scanned (#504)', async () => {
+    expect(parseColorSchemes(['dark', 'light'])).toEqual(['light', 'dark']);
+    expect(parseColorSchemes(['light'])).toEqual(['light']);
+    expect(() => parseColorSchemes(['dark'])).toThrow(/must include light/);
+    expect(() => parseColorSchemes(['light', 'sepia'])).toThrow(/Unknown colour scheme/);
+    const config = await buildConfig({
+      out: 'r',
+      format: ['json'],
+      screenshots: true,
+      colorScheme: ['light', 'dark'],
+    });
+    expect(config.colorSchemes).toEqual(['light', 'dark']);
+    const none = await buildConfig({ out: 'r', format: ['json'], screenshots: true });
+    expect(none).not.toHaveProperty('colorSchemes');
   });
 });
 

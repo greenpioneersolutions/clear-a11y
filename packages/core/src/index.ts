@@ -3,6 +3,7 @@ export * from './tiers.js';
 export * from './rule.js';
 export * from './wcag.js';
 export * from './config.js';
+export * from './color-scheme.js';
 export * from './flow.js';
 export * from './press-safety.js';
 export * from './flow-credentials.js';

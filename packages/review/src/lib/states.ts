@@ -1,5 +1,5 @@
 import { createPageContext, gotoAndSettle, VIEWPORTS, type Page } from '@clear-a11y/browser';
-import type { ClearA11yConfig, Viewport } from '@clear-a11y/core';
+import { colorSchemeOfState, type ClearA11yConfig, type Viewport } from '@clear-a11y/core';
 import { exploreStates, type DiscoveredState } from '@clear-a11y/runner';
 
 /** Resolves a finding's viewport name ("desktop", "mobile", "reflow", "1024x768"). */
@@ -26,12 +26,20 @@ export type StateRestorer = (page: Page, input: RestoreInput) => Promise<Restore
 /**
  * The default restorer: re-discovers the page's states with the states engine (the same explorer
  * the scan used, so ids match), reloads the page, then replays the matching state and verifies it.
- * Discovery runs once per page and viewport.
+ * Discovery runs once per page and viewport. A finding of the dark colour-scheme pass
+ * (`color-scheme:dark`, #504) is shown with the dark scheme emulated on the page, and the next
+ * finding in another state goes back to light.
  */
 export function createStateRestorer(config: ClearA11yConfig): StateRestorer {
   const cache = new Map<string, DiscoveredState[]>();
+  let dark = false;
   return async (page, input) => {
-    if (input.state === 'default') return { ok: true };
+    const scheme = colorSchemeOfState(input.state);
+    if (scheme === 'dark' || dark) {
+      await page.emulateMedia({ colorScheme: scheme });
+      dark = scheme === 'dark';
+    }
+    if (input.state === 'default' || scheme === 'dark') return { ok: true };
     const key = `${input.url}|${input.viewport.name}`;
     let states = cache.get(key);
     if (!states) {

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Riverside bakery: opening hours and delivery</title>
+    <style>
+      /* Seeded barriers for the dark colour-scheme pass (#504, `colorSchemes: ["light", "dark"]`).
+         The light palette is fine. The dark palette, used when the reader's system asks for dark
+         mode, fails twice:
+         - #delivery-note: #555555 on #121212 is about 2.5:1 (1.4.3 needs 4.5:1);
+         - #hours-link: the focus outline turns #121212, the colour of the page behind it, so
+           nothing changes on screen when the link receives focus (2.4.7).
+         Found only with the dark pass on, so the benchmark (light only, no per-page config) does
+         not score this page: packages/runner/test/color-scheme.integration.test.ts does. */
+      :root { color-scheme: light dark; }
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; margin: 0 16px; }
+      main { max-width: 40rem; }
+      a { color: #1f5f9e; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .note { color: #595959; }
+      @media (prefers-color-scheme: dark) {
+        body { color: #e8e8e8; background: #121212; }
+        a { color: #8ab4f8; }
+        .note { color: #555555; }
+        #hours-link:focus-visible { outline-color: #121212; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Riverside bakery</h1>
+      <p>Fresh bread, cakes and pastries, baked every morning in our kitchen by the river.</p>
+      <p class="note" id="delivery-note">
+        Orders placed before 14:00 are delivered the same day within three miles.
+      </p>
+      <p>
+        Hours change on public holidays, so
+        <a id="hours-link" href="#hours">check our opening hours</a> before you visit.
+      </p>
+      <h2 id="hours">Opening hours</h2>
+      <p>Tuesday to Sunday, 7:00 to 15:00. Closed on Mondays.</p>
+    </main>
+  </body>
+</html>
