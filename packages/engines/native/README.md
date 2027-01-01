@@ -61,7 +61,8 @@ The structure rules (labels, roles and reading order) run on the screen as it op
 
 ## Documentation
 
-- Docs site: https://greenpioneersolutions.github.io/clear-a11y/ (rules reference, configuration, how coverage is measured)
+- Website: https://greenpioneersolutions.github.io/clear-a11y/ (why it matters, how it works, where it is going)
+- Docs: https://greenpioneersolutions.github.io/clear-a11y/docs/ (rules reference, configuration, how coverage is measured)
 - Source: https://github.com/greenpioneersolutions/clear-a11y/tree/main/packages/engines/native
 
 ## Development

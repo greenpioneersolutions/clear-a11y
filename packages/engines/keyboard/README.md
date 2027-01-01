@@ -135,5 +135,6 @@ Add a rule with `pnpm nx g @clear-a11y/workspace-plugin:rule --engine=keyboard -
 
 ## Documentation
 
-- Docs site: https://greenpioneersolutions.github.io/clear-a11y/ (rules reference)
+- Website: https://greenpioneersolutions.github.io/clear-a11y/ (why it matters, how it works, where it is going)
+- Docs: https://greenpioneersolutions.github.io/clear-a11y/docs/ (rules reference)
 - Source: https://github.com/greenpioneersolutions/clear-a11y/tree/main/packages/engines/keyboard

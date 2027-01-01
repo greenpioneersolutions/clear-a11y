@@ -98,5 +98,6 @@ Docs: [Repo scanning](../../docs/repo-scanning.md).
 
 ## Documentation
 
-- Docs site: https://greenpioneersolutions.github.io/clear-a11y/ (repo scanning guide, lint rule reference)
+- Website: https://greenpioneersolutions.github.io/clear-a11y/ (why it matters, how it works, where it is going)
+- Docs: https://greenpioneersolutions.github.io/clear-a11y/docs/ (repo scanning guide, lint rule reference)
 - Source: https://github.com/greenpioneersolutions/clear-a11y/tree/main/packages/repo

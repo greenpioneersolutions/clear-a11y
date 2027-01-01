@@ -67,7 +67,8 @@ App content (labels, text, page source, spoken phrases) is untrusted data. Clear
 ## Documentation
 
 - How native app scanning works: [`docs/native.md`](../../docs/native.md) and [ADR 0028](../../docs/adr/0028-native-app-scanning.md)
-- Docs site: https://greenpioneersolutions.github.io/clear-a11y/
+- Website: https://greenpioneersolutions.github.io/clear-a11y/ (why it matters, how it works, where it is going)
+- Docs: https://greenpioneersolutions.github.io/clear-a11y/docs/
 - Source: https://github.com/greenpioneersolutions/clear-a11y/tree/main/packages/device
 
 ## Development

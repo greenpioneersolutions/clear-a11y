@@ -1,5 +1,7 @@
 # Clear A11Y
 
+**[Why it matters, how it works and where we're going](https://greenpioneersolutions.github.io/clear-a11y/)** · [Docs](https://greenpioneersolutions.github.io/clear-a11y/docs/)
+
 An open-source accessibility testing engine that tests like a human accessibility expert, not just a rules scanner. Point it at a live website, a source repo or a native iOS or Android app and it finds the barriers people with disabilities actually run into: focus that jumps backward, menus that trap the keyboard, error messages a screen reader never hears, layouts that break at 320 pixels.
 
 > **Status: alpha (0.x).** Everything below works and is tested, but APIs and the finding format may still change before 1.0. Read [How we measure](#how-we-measure) before quoting any coverage number.
@@ -241,7 +243,10 @@ Source: [`bench-results/ai-mock/latest.json`](bench-results/ai-mock/latest.json)
 
 Start with [STRATEGY.md](STRATEGY.md) for the reasoning behind the project: what axe-core catches, what it can't, and how each engine closes the gap. Rolling it out across an organization? Read [ENTERPRISE.md](ENTERPRISE.md).
 
-The [documentation site](https://greenpioneersolutions.github.io/clear-a11y/) lives in [`apps/docs`](apps/docs/README.md) and deploys to GitHub Pages from `main` (`pnpm nx run docs:dev` locally): getting started, guides, architecture, the generated CLI, configuration and rules references, and contributor guides.
+The site lives in [`apps/docs`](apps/docs/README.md) and deploys to GitHub Pages from `main` (`pnpm nx run docs:dev` locally). It has two parts:
+
+- **[Website](https://greenpioneersolutions.github.io/clear-a11y/):** [why it matters now](https://greenpioneersolutions.github.io/clear-a11y/why-it-matters/), [how it works](https://greenpioneersolutions.github.io/clear-a11y/how-it-works/), [where we're going](https://greenpioneersolutions.github.io/clear-a11y/vision/) and [what we believe](https://greenpioneersolutions.github.io/clear-a11y/what-we-believe/). Start here if you are deciding whether to use Clear A11Y.
+- **[Docs](https://greenpioneersolutions.github.io/clear-a11y/docs/):** [getting started](https://greenpioneersolutions.github.io/clear-a11y/getting-started/), guides, architecture, the generated CLI, configuration and rules references, and contributor guides.
 
 ## Development
 

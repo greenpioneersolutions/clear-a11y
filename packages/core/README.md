@@ -86,7 +86,8 @@ The Finding schema is a public API. Changes to it go through an architecture dec
 
 ## Documentation
 
-- Docs site: https://greenpioneersolutions.github.io/clear-a11y/ (concepts, configuration reference, rules)
+- Website: https://greenpioneersolutions.github.io/clear-a11y/ (why it matters, how it works, where it is going)
+- Docs: https://greenpioneersolutions.github.io/clear-a11y/docs/ (concepts, configuration reference, rules)
 - Source: https://github.com/greenpioneersolutions/clear-a11y/tree/main/packages/core
 
 ## License

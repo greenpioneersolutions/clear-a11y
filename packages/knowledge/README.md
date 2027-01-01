@@ -63,7 +63,8 @@ console.log(guidance.steps, guidance.verify.cli);
 ## Documentation
 
 - MCP guide: [docs/mcp.md](../../docs/mcp.md)
-- Docs site: https://greenpioneersolutions.github.io/clear-a11y/
+- Website: https://greenpioneersolutions.github.io/clear-a11y/ (why it matters, how it works, where it is going)
+- Docs: https://greenpioneersolutions.github.io/clear-a11y/docs/
 - Rules reference: https://greenpioneersolutions.github.io/clear-a11y/reference/rules/
 
 ## License
