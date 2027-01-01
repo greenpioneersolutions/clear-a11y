@@ -11,9 +11,8 @@ import {
   confirmByActions,
   contradictionQuestion,
   judgeReaderTranscript,
-  MAX_LISTEN_MS,
+  MAX_MESSAGE_DELAY_MS,
   MAX_READER_ACTIONS,
-  MIN_LISTEN_MS,
   messageWords,
   planReaderActions,
   readerPlan,
@@ -94,7 +93,6 @@ describe('which findings the real reader checks by pressing', () => {
       check: 'status',
       focus: '#add',
       presses: 1,
-      listenMs: MIN_LISTEN_MS,
       message: 'Added to cart',
     });
     expect(readerPlan(error())).toMatchObject({ check: 'status', focus: '#signup-submit' });
@@ -122,10 +120,11 @@ describe('which findings the real reader checks by pressing', () => {
     );
   });
 
-  it('listens longer for a message that came late, within the limits', () => {
-    expect(readerPlan(status({ shownAtMs: 2200 }))!.listenMs).toBe(4200);
-    expect(readerPlan(status({ shownAtMs: 60_000 }))!.listenMs).toBe(MAX_LISTEN_MS);
-    expect(readerPlan(status({ shownAtMs: 'soon' }))!.listenMs).toBe(MIN_LISTEN_MS);
+  it('leaves out a message that came after the reader has answered its press', () => {
+    expect(readerPlan(status({ shownAtMs: 400 }))).toBeDefined();
+    expect(readerPlan(status({ shownAtMs: MAX_MESSAGE_DELAY_MS }))).toBeDefined();
+    expect(readerPlan(status({ shownAtMs: 2200 }))).toBeUndefined();
+    expect(readerPlan(status({ shownAtMs: 'soon' }))).toBeDefined();
   });
 
   it('leaves out what a press cannot bring back', () => {
@@ -163,6 +162,8 @@ describe('which findings the real reader checks by pressing', () => {
       tabs(),
     ];
     const actions = planReaderActions(findings);
+    expect(actions[0]!.messages).toEqual(['Added to cart', '1 item in your basket']);
+    expect(actions[1]!.messages).toEqual([]);
     expect(actions.map((a) => [a.focus, a.findings.map((f) => f.index)])).toEqual([
       ['#add', [0, 1]],
       ['#faq-1', [2]],
@@ -195,6 +196,27 @@ describe('what the real reader said, against the finding', () => {
     // The reader said nothing at all: it may never have been on the page.
     expect(judgeReaderTranscript(p, t([], []))).toBe('inconclusive');
     expect(judgeReaderTranscript(p, t(['  '], []))).toBe('inconclusive');
+  });
+
+  it('is inconclusive when the press missed the control or the message did not come back', () => {
+    const p = plan(status());
+    const quiet = t(['Add to cart, button'], []);
+    expect(judgeReaderTranscript(p, { ...quiet, pressed: false })).toBe('inconclusive');
+    expect(judgeReaderTranscript(p, { ...quiet, pressed: true, shown: [] })).toBe('inconclusive');
+    expect(judgeReaderTranscript(p, { ...quiet, pressed: true, shown: ['Added to cart'] })).toBe(
+      'confirmed',
+    );
+    // Saying the message still contradicts, whatever the page shows now.
+    expect(
+      judgeReaderTranscript(p, { ...t(['Add to cart, button'], ['Added to cart']), shown: [] }),
+    ).toBe('contradicted');
+    // A focus-only check has no press to miss.
+    expect(judgeReaderTranscript(plan(tabs()), { ...t(['Monthly, tab']), pressed: false })).toBe(
+      'confirmed',
+    );
+    expect(
+      judgeReaderTranscript(plan(expanded()), { ...t(['Delivery times, button']), pressed: false }),
+    ).toBe('inconclusive');
   });
 
   it('status: matches whole words of long messages, not parts of words', () => {
@@ -436,7 +458,6 @@ describe('recording the verdict on the finding', () => {
       check: 'status',
       focus: '#x',
       presses: 1,
-      listenMs: 0,
       message: 'Sent',
     };
     expect(judgeReaderTranscript(p, t(['Send, button'], ['Sent']))).toBe('contradicted');

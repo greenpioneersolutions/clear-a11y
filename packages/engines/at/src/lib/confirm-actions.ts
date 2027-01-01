@@ -36,8 +36,6 @@ export interface ReaderPlan {
   focus: string;
   /** Presses of that element after it is focused: 0 only focuses it. */
   presses: 0 | 1 | 2;
-  /** How long to listen after the last press (ms). */
-  listenMs: number;
   /** The control's accessible name: its words are taken out before looking for state words. */
   name?: string;
   /** `status`: the message that appeared. */
@@ -48,17 +46,27 @@ export interface ReaderPlan {
   stale?: string;
 }
 
-/** What the real reader said: after its focus moved to the control, and after the press(es). */
+/**
+ * What the real reader said when its cursor was moved to the control (`focus`) and when it pressed
+ * it (`after`), read from the reader's own command log: Guidepup only records what a reader says
+ * in answer to a command it sent.
+ */
 export interface ReaderTranscript {
   focus: readonly string[];
   after: readonly string[];
+  /** The page saw a click on the control during the reader's press(es). */
+  pressed?: boolean;
+  /** The messages of the action's status findings that were on screen after the press. */
+  shown?: readonly string[];
 }
 
 export type ReaderVerdict = 'confirmed' | 'contradicted' | 'inconclusive';
 
-/** Shortest and longest time the reader is listened to after a press (ms). */
-export const MIN_LISTEN_MS = 2500;
-export const MAX_LISTEN_MS = 6000;
+/**
+ * A message shown later than this after the press (ms) isn't checked: the reader's answer to its
+ * press is over by then, so a silence would prove nothing.
+ */
+export const MAX_MESSAGE_DELAY_MS = 1500;
 /** Most controls the real reader presses per page view (each one reloads the page). */
 export const MAX_READER_ACTIONS = 6;
 /** Most words of a message looked for in what the reader said. */
@@ -76,16 +84,16 @@ const norm = (s: string) =>
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v : undefined);
 
-/** Listen long enough for a message that came late (`shownAtMs`), within the limits. */
-function listenFor(shownAtMs: unknown): number {
-  const late = typeof shownAtMs === 'number' && Number.isFinite(shownAtMs) ? shownAtMs : 0;
-  return Math.min(MAX_LISTEN_MS, Math.max(MIN_LISTEN_MS, Math.round(late) + 2000));
+/** True when the message came late (`shownAtMs`, ms after the action). */
+function late(shownAtMs: unknown): boolean {
+  return typeof shownAtMs === 'number' && shownAtMs > MAX_MESSAGE_DELAY_MS;
 }
 
 /**
  * How the real reader checks a finding, or undefined when it can't: another rule, a finding in a
  * state the page must be brought back to first (the reader reloads the page), a message shown by
- * typing or a change rather than a press, or evidence without the control to press.
+ * typing or a change rather than a press, a message that came late, or evidence without the
+ * control to press.
  */
 export function readerPlan(f: Finding): ReaderPlan | undefined {
   if (f.page.state !== 'default') return undefined;
@@ -102,11 +110,11 @@ export function readerPlan(f: Finding): ReaderPlan | undefined {
       // Status findings say how the message was shown; error findings come from a submit press.
       if (f.ruleId === 'at/status-message-not-announced' && action !== 'press') return undefined;
       if (!trigger || !message || messageWords(message).length === 0) return undefined;
+      if (late(data['shownAtMs'])) return undefined;
       return {
         check: 'status',
         focus: trigger,
         presses: 1,
-        listenMs: listenFor(data['shownAtMs']),
         message,
       };
     }
@@ -115,7 +123,6 @@ export function readerPlan(f: Finding): ReaderPlan | undefined {
         check: 'expanded',
         focus: f.target.selector,
         presses: 1,
-        listenMs: MIN_LISTEN_MS,
         ...named,
       };
     case 'at/toggle-state-missing':
@@ -123,7 +130,6 @@ export function readerPlan(f: Finding): ReaderPlan | undefined {
         check: 'pressed',
         focus: f.target.selector,
         presses: 1,
-        listenMs: MIN_LISTEN_MS,
         ...named,
       };
     case 'at/state-missing':
@@ -132,7 +138,6 @@ export function readerPlan(f: Finding): ReaderPlan | undefined {
         check: 'selected',
         focus: `${f.target.selector} [role=tab]`,
         presses: 0,
-        listenMs: 0,
       };
     case 'at/toggle-state-not-updated': {
       const attribute = data['attribute'];
@@ -146,7 +151,6 @@ export function readerPlan(f: Finding): ReaderPlan | undefined {
         check: 'toggle-state',
         focus: f.target.selector,
         presses: press,
-        listenMs: MIN_LISTEN_MS,
         attribute,
         stale: stale.trim().toLowerCase(),
         ...(f.target.role ? { role: f.target.role } : {}),
@@ -167,7 +171,8 @@ export function messageWords(message: string): string[] {
 export interface ReaderAction {
   focus: string;
   presses: 0 | 1 | 2;
-  listenMs: number;
+  /** The messages of its status findings, to check they were shown again. */
+  messages: string[];
   /** Indexes into the findings list, with each finding's plan. */
   findings: { index: number; plan: ReaderPlan }[];
 }
@@ -188,14 +193,14 @@ export function planReaderActions(
     const known = actions.get(key);
     if (known) {
       known.findings.push({ index, plan });
-      known.listenMs = Math.max(known.listenMs, plan.listenMs);
+      if (plan.message) known.messages.push(plan.message);
       return;
     }
     if (actions.size >= max) return;
     actions.set(key, {
       focus: plan.focus,
       presses: plan.presses,
-      listenMs: plan.listenMs,
+      messages: plan.message ? [plan.message] : [],
       findings: [{ index, plan }],
     });
   });
@@ -257,14 +262,20 @@ const spoke = (phrases: readonly string[]) => phrases.some((p) => norm(p) !== ''
  * Compares what the real reader said with the finding. `confirmed`: the reader behaved as the
  * finding says (the message wasn't said, no state was said, the old state was said). `contradicted`:
  * it said what the finding says it can't (the message, a state word). `inconclusive`: the reader
- * said nothing when its focus moved to the control, so it may not have been on the page at all.
+ * said nothing when its cursor was moved to the control (it may not have been on the page at all),
+ * its press never reached the control (`pressed: false`), or the message didn't appear again.
  */
 export function judgeReaderTranscript(plan: ReaderPlan, t: ReaderTranscript): ReaderVerdict {
+  // The reader's press didn't reach the control, so what it said is about something else.
+  if (plan.presses > 0 && t.pressed === false) return 'inconclusive';
   const grounded = spoke(t.focus);
   switch (plan.check) {
     case 'status': {
       const words = messageWords(plan.message ?? '');
       if (words.length && matchSpoken(t.after, [words.join(' ')])) return 'contradicted';
+      // The press didn't bring the message back: its silence proves nothing.
+      if (t.shown && plan.message !== undefined && !t.shown.includes(plan.message))
+        return 'inconclusive';
       return grounded ? 'confirmed' : 'inconclusive';
     }
     case 'expanded':
