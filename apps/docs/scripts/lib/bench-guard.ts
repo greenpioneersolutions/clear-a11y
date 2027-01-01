@@ -45,6 +45,11 @@ export const ALLOWED_NUMBERS: readonly AllowedNumber[] = [
     text: "goal = { value: '80%+', text: 'of what a human audit finds: the goal' }",
     why: 'The same recall target, labelled as the goal at the end of the focus path.',
   },
+  {
+    file: 'src/pages/vision.astro',
+    text: 'finds 80% or more of what a human accessibility audit finds',
+    why: 'The recall target from AGENTS.md ("Mission"), stated as the goal on the Vision page.',
+  },
 ];
 
 /** Words that make a whole number in the same sentence read as a benchmark result. Lower case. */
