@@ -11,6 +11,7 @@ import {
   CROP_MARGIN,
   imageDataUri,
   keyboardPathStart,
+  type EncodedImage,
   type FocusVia,
   type LoggedEvidence,
   type RawFocusStop,
@@ -91,6 +92,76 @@ async function screenshots(
       .then((data) => imageDataUri([{ mime: 'image/jpeg', data }]))
       .catch(() => undefined);
     if (view) out.viewportScreenshot = view;
+  } finally {
+    await overlayCapturing(page, false);
+  }
+  return out;
+}
+
+/** Most bytes of one crop in an images-of-text gallery (#210): the panel shows several. */
+export const MAX_GALLERY_CROP_BYTES = 300_000;
+/** Most crops taken for one gallery. */
+export const MAX_GALLERY_CROPS = 20;
+/** Margin around an image in its gallery crop, in CSS px. */
+const GALLERY_CROP_MARGIN = 4;
+
+/**
+ * Crops of the images of a gallery (#210 item 5), taken on the live page with the overlay hidden,
+ * as `data:` URIs keyed by selector: PNG, or JPEG when the PNG is bigger than
+ * `MAX_GALLERY_CROP_BYTES`. An image that isn't visible, or whose crop is still too big, has none:
+ * the panel then offers only "Show on page".
+ */
+export async function captureGalleryCrops(
+  page: Page,
+  selectors: readonly string[],
+  timeout = 5_000,
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const wanted = [...new Set(selectors)].slice(0, MAX_GALLERY_CROPS);
+  if (!wanted.length) return out;
+  await overlayCapturing(page, true);
+  try {
+    for (const selector of wanted) {
+      const box = await page
+        .locator(toPlaywrightSelector(selector))
+        .first()
+        .boundingBox({ timeout: 1_000 })
+        .catch(() => null);
+      if (!box || box.width <= 0 || box.height <= 0) continue;
+      const size = await page.evaluate(() => ({
+        width: document.documentElement.scrollWidth,
+        height: document.documentElement.scrollHeight,
+        sx: window.scrollX,
+        sy: window.scrollY,
+      }));
+      const clip = padRect(
+        { x: box.x + size.sx, y: box.y + size.sy, width: box.width, height: box.height },
+        GALLERY_CROP_MARGIN,
+        size,
+      );
+      const take = (type: 'png' | 'jpeg') =>
+        page.screenshot({
+          clip,
+          fullPage: true,
+          type,
+          ...(type === 'jpeg' ? { quality: 80 } : {}),
+          animations: 'disabled',
+          caret: 'initial',
+          timeout,
+        });
+      try {
+        const png = await take('png');
+        const data: EncodedImage =
+          png.byteLength <= MAX_GALLERY_CROP_BYTES
+            ? { mime: 'image/png', data: png }
+            : { mime: 'image/jpeg', data: await take('jpeg') };
+        if (data.data.byteLength > MAX_GALLERY_CROP_BYTES) continue;
+        const uri = imageDataUri([data]);
+        if (uri) out.set(selector, uri);
+      } catch {
+        // The image left the page or the screenshot failed: no crop for it.
+      }
+    }
   } finally {
     await overlayCapturing(page, false);
   }

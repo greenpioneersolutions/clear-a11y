@@ -1,0 +1,11 @@
+## 2027-01-01: No ACT rule draft for non-text contrast yet
+
+- **Decision:** We don't draft an ACT rule for the boundaries of author-styled form fields (1.4.11, #194 lead 3) now. We revisit it once the standalone 1.4.11 suite with axe-core and IBM Equal Access adapters (#194 lead 2) has published `likely` precision on it. A draft in the [ACT Rules Format 1.1](https://www.w3.org/TR/2026/REC-act-rules-format-1.1-20260205/) would need:
+  - **Applicability:** `input`, `select` and `textarea` elements (and custom controls with a form role) whose border, background or box-shadow ring the author changed from the browser default, so the browser-default exception in 1.4.11 stays outside it.
+  - **Expectation:** the field's boundary, or its filled background, has a contrast ratio of at least 3:1 against the colours next to it; or the field is identified some other way that has that contrast.
+  - **Assumptions:** the boundary is needed to identify the field. This is the subjective part, and the format lets it be written as a subjective applicability condition.
+  - **Test cases** written fresh (not copied from W3C pages or our fixtures' third-party sources), offered under the W3C Software and Document License: passed, failed and inapplicable examples, taken from our `visual/non-text-contrast*` seeded and correct-pattern pages.
+  - **Implementation reports** from our engine and, ideally, another tool, with consistent results on those test cases.
+  - **A person to submit it** to the W3C ACT Rules Community Group, which needs a maintainer who has joined the group under its contributor agreement.
+- **Why:** our 1.4.11 numbers come only from pages we wrote (ACT, GDS and Before and After have no 1.4.11 cases; see `docs/benchmark-external.md`), so we can't yet show the rule's expectation gives consistent results on pages others wrote. What the check covers is also still moving (custom checkboxes, radios and state changes were added in December 2026). Submitting to the Community Group is outward-facing work only a maintainer can do.
+- **Alternatives:** Drafting now from the seeded pages alone: the test cases would be ones only our engine has been tested on, with no implementation report from another tool. Skipping ACT for good: an ACT rule is still the best way to give other tools a shared 1.4.11 test, so the lead stays open on #194.

@@ -1,5 +1,6 @@
 import { FindingSchema, type Finding } from '@clear-a11y/core';
 import { z } from 'zod';
+import type { PageGallery } from './gallery.js';
 import { ReviewSampleSchema } from './sample.js';
 import { PageTitleRowSchema } from './titles.js';
 
@@ -29,6 +30,11 @@ export const VerdictSchema = z.object({
    * group, the key of `ReviewSession.groups`. `applied: true` means the verdict was copied from the
    * group decision and the tester did not see this instance; `false` means the tester judged this
    * instance itself (the group's representative or a spot-check).
+   *
+   * An images-of-text gallery (#210 item 5) uses the same field with its own key (`gallery:`
+   * prefix, `galleryKey` in gallery.ts), which has no entry in `ReviewSession.groups`: every image
+   * gets its own answer. `applied: false` for the images shown in the gallery, `applied: true` for
+   * the same image on another page that got the answer without being shown.
    */
   group: z.object({ key: z.string().min(1), applied: z.boolean() }).optional(),
   /**
@@ -208,4 +214,10 @@ export interface QueueItem {
   group?: QueueGroup;
   /** An earlier verdict that was not carried (the evidence changed, or it was re-opened). */
   earlier?: EarlierVerdict;
+  /**
+   * Set on the first image of a page's images-of-text gallery (#210 item 5): every candidate on
+   * the page view, asked as one question. The item's `verdict` is set only when every image has
+   * one.
+   */
+  gallery?: PageGallery;
 }

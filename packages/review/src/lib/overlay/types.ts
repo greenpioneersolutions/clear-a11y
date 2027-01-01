@@ -105,6 +105,33 @@ export interface OverlayItem {
    * screen reader reads them, for the numbers drawn over the page, and one sentence saying so.
    */
   readingOrder?: { boxes: OverlayOrderBox[]; text: string };
+  /**
+   * Images-of-text questions (#210 item 5): every candidate on the page view, asked as one
+   * question. The panel shows a checkbox per image instead of Agree and Disagree.
+   */
+  gallery?: OverlayGallery;
+}
+
+/** One image of a gallery. Plain data: it crosses into the page. */
+export interface OverlayGalleryImage {
+  findingId: string;
+  /** 1-based number in the gallery. */
+  n: number;
+  selector: string;
+  /** What the engine read about the image (page text: shown as text). */
+  caption: string;
+  /** A crop of the image on the live page (a `data:` URI), when screenshots are on. */
+  crop?: string;
+  /** Checked when the panel opens. */
+  marked: boolean;
+  /** Where its answer so far came from, when not from this gallery. */
+  answered?: string;
+}
+
+/** A page's images-of-text gallery. */
+export interface OverlayGallery {
+  question: string;
+  images: OverlayGalleryImage[];
 }
 
 /** One numbered item of a reading-order finding, in page (document) CSS px from the scan. */
@@ -162,6 +189,8 @@ export interface OverlayPageStop {
 /** Messages the overlay sends to Node. Validated there: the page is untrusted. */
 export type OverlayMessage =
   | { type: 'verdict'; findingId: string; verdict: VerdictValue; note?: string; mode?: GroupMode }
+  /** A gallery answer (#210): `findingId` is the item on screen, `marked` the images marked. */
+  | { type: 'gallery'; findingId: string; marked: string[]; note?: string }
   | { type: 'page'; url: string; status: 'reviewed' | 'skipped'; note?: string }
   | { type: 'reopen'; findingId: string }
   | { type: 'back' }

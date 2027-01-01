@@ -2,6 +2,7 @@ export * from './lib/schema.js';
 export * from './lib/session.js';
 export * from './lib/queue.js';
 export * from './lib/groups.js';
+export * from './lib/gallery.js';
 export * from './lib/carry.js';
 export * from './lib/decided.js';
 export * from './lib/calibration.js';
@@ -24,6 +25,7 @@ export {
   showPageInOverlay,
   readInOverlay,
   overlayConfig,
+  overlayGallery,
   toOverlayItem,
   carriedNotice,
   reopenItem,

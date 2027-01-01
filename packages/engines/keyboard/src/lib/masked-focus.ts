@@ -33,19 +33,6 @@ import type { FocusMeasure } from './screenshot.js';
  */
 export const MAX_MASKED_FOCUS_CROPS_PER_STEP = 3;
 
-/**
- * Extra style for a masked focus crop: keeps Playwright's mask black when the page renders in
- * forced colors (emulated for keyboard/focus-not-visible-forced-colors, or a contrast theme).
- * Chromium would otherwise repaint the mask's background in the theme's Canvas colour, so a masked
- * field would look empty. Playwright (playwright-core 1.61) draws its mask boxes as
- * `x-pw-highlight` elements in the shadow root of an `x-pw-glass` element; `forced-color-adjust`
- * is inherited, so setting it on the host reaches them even when that root is closed. Only
- * Playwright's own elements are named: page elements that carry the mask's mark keep their forced
- * colors rendering, and the browser package's boxes over text set the property inline.
- */
-export const MASK_FORCED_COLORS_STYLE =
-  'x-pw-glass, x-pw-highlight { forced-color-adjust: none !important; }';
-
 /** Masked focus crops claimed per step, keyed by the step's masking (one object per step). */
 const claimed = new WeakMap<ScreenshotMasking, number>();
 
@@ -113,7 +100,8 @@ export function maskedFocusCropper(
     place: (page, selector) => page.evaluate(focusPlace, selector),
     claim: () => claimMaskedFocusCrop(masking),
     // Same options as the measured captures, so the crop matches them outside the mask. Viewport
-    // clip, never full page (ADR 0035, Amendment 3). The style keeps the mask black in forced colors.
+    // clip, never full page (ADR 0035, Amendment 3). The browser package draws the mask boxes with
+    // forced-color-adjust: none, so they stay black in forced colors.
     capture: (page, clip) =>
       takeScreenshot(
         ctx,
@@ -122,7 +110,6 @@ export function maskedFocusCropper(
           animations: 'disabled',
           caret: 'hide',
           scale: 'css',
-          style: MASK_FORCED_COLORS_STYLE,
         },
         page,
       ),

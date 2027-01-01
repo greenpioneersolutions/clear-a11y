@@ -1,8 +1,23 @@
 import { randomBytes } from 'node:crypto';
-import type { CDPSession, JSHandle, Locator, Page, PageScreenshotOptions } from 'playwright';
+import type { CDPSession, JSHandle, Page, PageScreenshotOptions } from 'playwright';
+import {
+  captureFrozen,
+  MaskCleanupError,
+  SCREENSHOT_MASK_CAPTURE_TIMEOUT_MS,
+  SCREENSHOT_MASK_MAX_NODES,
+  type FrozenCapturer,
+} from './frozen-capture.js';
+import {
+  checkMaskedDifference,
+  checkMaskedImage,
+  compareMaskReads,
+  enclosingClip,
+  readBoxes,
+} from './mask-pixels.js';
 import type {
   ArtifactSink,
   Logger,
+  MaskedShotRequest,
   PageContext,
   PreparedMask,
   ScreenshotMasking,
@@ -15,7 +30,10 @@ import type {
  * that shows one of the values, before the image is cropped or saved. A screenshot whose mask
  * can't be computed is never taken, and the artifact sink of those pages stores only images taken
  * with the mask (`maskedArtifactSink`), so an engine that captures pixels another way (a raw
- * `page.screenshot`, a CDP capture) has them dropped.
+ * `page.screenshot`, a CDP capture) has them dropped. The capture itself is taken on a frozen
+ * page with our own boxes in the top layer (`frozen-capture.ts`), the boxes are read three times,
+ * and every masked box must be the mask colour in the decoded image (`mask-pixels.ts`), or the
+ * screenshot is dropped (ADR 0035, Amendment 5).
  */
 
 /** The mask colour: solid black, the usual colour of a redaction. */
@@ -39,6 +57,12 @@ export const SCREENSHOT_MASK_WORK_BUDGET = 2_000_000;
 
 /** Most boxes drawn over text that lies outside its element's own box, per screenshot. */
 export const SCREENSHOT_MASK_MAX_BOXES = 500;
+
+/**
+ * Most masked elements (fields and marked elements together) boxed and checked in one capture. A
+ * page with more gets no screenshots on a flow step: its image couldn't be checked.
+ */
+export const SCREENSHOT_MASK_MAX_CHECKED_BOXES = 20_000;
 
 /** The attribute that marks, for one screenshot, what is masked besides the fields. */
 export const SCREENSHOT_MASK_ATTRIBUTE = 'data-clear-a11y-mask';
@@ -631,7 +655,9 @@ export const markClosedShadowHosts: ClosedShadowHostMarker = async (page, attr, 
  * nothing on the page, when any of it can't be done. The text is matched here, in Node, so the
  * values never enter the page. `verify` reads the page again after the screenshot: every piece of
  * text that then shows a value must lie inside a marked box, and every closed host must be marked,
- * or the screenshot is dropped.
+ * or the screenshot is dropped. `capture` takes the shot on a frozen page (`FrozenCapturer`), and
+ * refuses it when the three reads of the masked boxes disagree or a box isn't the mask colour in
+ * the image.
  */
 async function prepareMask(
   page: Page,
@@ -639,14 +665,12 @@ async function prepareMask(
   limits: { maxElements: number; maxChars: number },
   color: string,
   closedHosts: ClosedShadowHostMarker,
+  frozen: FrozenCapturer,
+  captureTimeoutMs: number,
 ): Promise<PreparedMask> {
   const nonce = randomBytes(8).toString('hex');
   const attr = SCREENSHOT_MASK_ATTRIBUTE;
   const base = { attr, nonce, color, maxBoxes: SCREENSHOT_MASK_MAX_BOXES };
-  const locators: Locator[] = [
-    page.locator(maskFieldSelector()),
-    page.locator(`[${attr}="${nonce}"]`),
-  ];
   const { handle, tree } = await readTextTree(page, limits);
   let targets: number[] = [];
   let hosts: ClosedShadowHostMarks | undefined;
@@ -695,7 +719,45 @@ async function prepareMask(
       await again.handle.dispose().catch(() => undefined);
     }
   };
-  return { locators, verify, cleanup };
+  const capture = async (shot: MaskedShotRequest): Promise<Buffer> => {
+    const result = await frozen(page, {
+      attr,
+      nonce,
+      color,
+      fieldSelector: maskFieldSelector(),
+      ...(shot.clip ? { clip: shot.clip } : {}),
+      scale: shot.scale ?? 'device',
+      maxBoxes: SCREENSHOT_MASK_MAX_CHECKED_BOXES,
+      maxNodes: SCREENSHOT_MASK_MAX_NODES,
+      timeoutMs: captureTimeoutMs,
+    });
+    // A box that moved, appeared or went away on the frozen page: the drawn boxes and the image
+    // can't be trusted to match.
+    const moved = compareMaskReads([result.drawn, ...result.reads]);
+    if (moved) throw new ScreenshotMaskError(moved);
+    const boxes = readBoxes(...result.reads);
+    const pixels = checkMaskedImage(result.png, result.area, boxes, color);
+    if (!pixels.ok) {
+      throw new ScreenshotMaskError(
+        `a masked area is not painted in the captured image: ${pixels.reason}`,
+      );
+    }
+    // Every pixel outside the boxes is painted over or unchanged when the masked content is
+    // hidden; a copy of a value a filter, reflection, shadow or backdrop filter draws elsewhere
+    // changes (ADR 0035, Amendment 5).
+    const verified = checkMaskedDifference(
+      result.png,
+      result.hidden,
+      result.plains,
+      result.area,
+      boxes,
+      readBoxes(result.fills),
+      color,
+    );
+    if (!verified.ok) throw new ScreenshotMaskError(verified.reason);
+    return verified.png;
+  };
+  return { verify, capture, cleanup };
 }
 
 /** `work`, or a `ScreenshotMaskError` once `ms` pass; `late` gets a result that comes after. */
@@ -727,6 +789,39 @@ export interface ScreenshotMaskingOptions {
   limits?: { maxElements: number; maxChars: number };
   /** Marks hosts of closed shadow roots. Default `markClosedShadowHosts` (CDP, Chromium only). */
   closedShadowHosts?: ClosedShadowHostMarker;
+  /** Takes the masked capture on a frozen page. Default `captureFrozen` (CDP, Chromium only). */
+  frozenCapture?: FrozenCapturer;
+  /** Time allowed for one frozen capture. Default `SCREENSHOT_MASK_CAPTURE_TIMEOUT_MS`. */
+  captureTimeoutMs?: number;
+  /**
+   * Time a frozen capture that ran past its backstop gets to clean up the page (put styles back,
+   * remove the layer, unfreeze). Default `SCREENSHOT_MASK_CLEANUP_MS`.
+   */
+  cleanupTimeoutMs?: number;
+}
+
+/**
+ * Time a frozen capture that ran past its backstop gets to clean up the page. Past it the page is
+ * treated as still frozen or hidden, and no more screenshots are taken on it for the step.
+ */
+export const SCREENSHOT_MASK_CLEANUP_MS = 10_000;
+
+/** True once `work` settles, or false after `ms`. */
+async function settles(work: Promise<unknown>, ms: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work.then(
+        () => true,
+        () => true,
+      ),
+      new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 /**
@@ -740,12 +835,30 @@ export function createScreenshotMasking(options: ScreenshotMaskingOptions): Scre
   const stats = { masked: 0, failed: 0, dropped: [] as string[] };
   const color = options.color ?? SCREENSHOT_MASK_COLOR;
   const closedHosts = options.closedShadowHosts ?? markClosedShadowHosts;
+  const frozen = options.frozenCapture ?? captureFrozen;
+  const captureTimeoutMs = options.captureTimeoutMs ?? SCREENSHOT_MASK_CAPTURE_TIMEOUT_MS;
+  const cleanupTimeoutMs = options.cleanupTimeoutMs ?? SCREENSHOT_MASK_CLEANUP_MS;
+  // Pages a frozen capture may have left frozen or hidden.
+  const unusable = new WeakSet<Page>();
   return {
     color,
     stats,
     async prepare(page) {
+      if (unusable.has(page)) {
+        throw new ScreenshotMaskError(
+          'an earlier masked capture on this page did not finish cleaning up, so no more screenshots are taken on it',
+        );
+      }
       const mask = await withMaskTimeout(
-        prepareMask(page, options.matchesText, limits, color, closedHosts),
+        prepareMask(
+          page,
+          options.matchesText,
+          limits,
+          color,
+          closedHosts,
+          frozen,
+          captureTimeoutMs,
+        ),
         timeoutMs,
         'finding what to mask',
         // A mask finished after the timeout still marked the page: take the marks off.
@@ -755,6 +868,32 @@ export function createScreenshotMasking(options: ScreenshotMaskingOptions): Scre
         ...mask,
         verify: () =>
           withMaskTimeout(mask.verify(), timeoutMs, 'checking the mask').catch(() => false),
+        // The capturer stops itself and unfreezes the page at `captureTimeoutMs`; this is a
+        // backstop. A capture that stalls past it, or whose clean-up failed, leaves a page that
+        // may still be frozen or hidden: no more screenshots are taken on it for the step, and
+        // nothing else (the check after the shot) goes on until the clean-up is done or given up.
+        capture: async (shot) => {
+          const running = mask.capture(shot);
+          let finished = false;
+          running.then(
+            () => {
+              finished = true;
+            },
+            (err: unknown) => {
+              finished = true;
+              if (err instanceof MaskCleanupError) unusable.add(page);
+            },
+          );
+          try {
+            return await withMaskTimeout(running, captureTimeoutMs + 2_000, 'the masked capture');
+          } catch (err) {
+            if (!finished) {
+              unusable.add(page);
+              await settles(running, cleanupTimeoutMs);
+            }
+            throw err;
+          }
+        },
       };
     },
     vouch(data) {
@@ -768,11 +907,15 @@ export function createScreenshotMasking(options: ScreenshotMaskingOptions): Scre
 
 /**
  * Takes a screenshot of `page` (default `ctx.page`). On a flow step with masking
- * (`ctx.screenshotMasking`) it adds the mask, and throws `ScreenshotMaskError`, returning nothing,
- * when the mask can't be computed or the page shows a value outside it right after the shot.
- * There a full-page capture with a `clip` is taken from the viewport instead: the window is
- * scrolled so the clip is in view and put back afterwards. A full-page capture without a clip, or a
- * clip larger than the viewport, isn't taken.
+ * (`ctx.screenshotMasking`) it takes the capture on a frozen page with the mask drawn in the top
+ * layer (`ScreenshotMasking.prepare`, `PreparedMask.capture`), and throws `ScreenshotMaskError`,
+ * returning nothing, when the mask can't be computed, the masked boxes moved during the capture, a
+ * masked box isn't the mask colour in the captured image, or the page shows a value outside the
+ * mask right after the shot. Only `clip` and `scale` are used there (the page is frozen instead of
+ * `animations`, and a caret is inside a masked field); `type` other than PNG, `path`, `quality`,
+ * `mask`, `style` and `omitBackground` are refused. There a full-page capture with a `clip` is
+ * taken from the viewport instead: the window is scrolled so the clip is in view and put back
+ * afterwards. A full-page capture without a clip, or a clip larger than the viewport, isn't taken.
  * Everywhere else it is `page.screenshot(options)`. Use it for every screenshot that may be saved
  * as evidence; a capture only measured for its pixels (contrast,
  * focus indicators) uses `page.screenshot` so the mask doesn't change the measurement, and is
@@ -787,6 +930,23 @@ export async function takeScreenshot(
   if (!masking) return page.screenshot(options);
   let restore: ScrollPoint | undefined;
   try {
+    // The image is decoded to check the mask in it (ADR 0035, Amendment 5); only PNG is. A file
+    // written to `path` would exist before the check could drop the image, and `quality` is for
+    // JPEG only. Extra masks, styles and a transparent background aren't drawn by the frozen
+    // capture, so they are refused rather than ignored.
+    if (options.type !== undefined && options.type !== 'png') {
+      throw new ScreenshotMaskError('only PNG screenshots are taken on a masked flow step');
+    }
+    if (options.path !== undefined || options.quality !== undefined) {
+      throw new ScreenshotMaskError(
+        'screenshots with a path or a quality are not taken on a masked flow step',
+      );
+    }
+    if (options.mask?.length || options.style !== undefined || options.omitBackground) {
+      throw new ScreenshotMaskError(
+        'screenshots with extra masks, a style or no background are not taken on a masked flow step',
+      );
+    }
     let shot = options;
     if (options.fullPage) {
       // Chromium lays the page out again for a full-page capture, so fixed, sticky and vh-sized
@@ -810,12 +970,15 @@ export async function takeScreenshot(
       const { fullPage: _fullPage, ...rest } = options;
       shot = { ...rest, clip };
     }
+    // Whole CSS pixels, so the captured area and the boxes placed in it agree to the pixel.
+    if (shot.clip) shot = { ...shot, clip: enclosingClip(shot.clip) };
     const mask = await masking.prepare(page);
     try {
-      const png = await page.screenshot({
-        ...shot,
-        mask: [...(shot.mask ?? []), ...mask.locators],
-        maskColor: masking.color,
+      // On a frozen page, with the boxes read before and after and checked in the image
+      // (ADR 0035, Amendment 5).
+      const png = await mask.capture({
+        ...(shot.clip ? { clip: shot.clip } : {}),
+        ...(shot.scale ? { scale: shot.scale } : {}),
       });
       // Text that came to show a value while the screenshot was taken: drop it.
       if (!(await mask.verify())) {
