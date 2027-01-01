@@ -45,6 +45,10 @@ const ALIASES: Record<string, string> = {
   'data grid': 'grid',
   datagrid: 'grid',
   'list box': 'listbox',
+  'image viewer': 'lightbox',
+  'photo viewer': 'lightbox',
+  'gallery viewer': 'lightbox',
+  'image lightbox': 'lightbox',
 };
 
 const RELATED: Record<string, string[]> = {
@@ -52,6 +56,8 @@ const RELATED: Record<string, string[]> = {
   menubar: ['menu-button'],
   combobox: ['listbox'],
   listbox: ['combobox'],
+  lightbox: ['dialog'],
+  dialog: ['lightbox'],
 };
 
 const normalize = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');

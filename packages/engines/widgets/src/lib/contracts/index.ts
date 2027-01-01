@@ -4,6 +4,7 @@ import type { KeyboardContract, WidgetKind } from '../types.js';
 import { COMBOBOX_CONTRACT } from './combobox.js';
 import { CUSTOM_CONTROL_CONTRACT } from './custom-control.js';
 import { DIALOG_CONTRACT } from './dialog.js';
+import { LIGHTBOX_CONTRACT } from './dialog-controls.js';
 import { DISCLOSURE_CONTRACT } from './disclosure.js';
 import { DRAG_CONTRACT } from './drag.js';
 import { GRID_CONTRACT } from './grid.js';
@@ -58,4 +59,5 @@ export const KEYBOARD_CONTRACTS: Readonly<Record<WidgetKind, KeyboardContract>> 
   'unmarked-accordion': withRelationships(UNMARKED_ACCORDION_CONTRACT),
   'unmarked-menu': withRelationships(UNMARKED_MENU_CONTRACT),
   drag: withRelationships(DRAG_CONTRACT),
+  lightbox: withRelationships(LIGHTBOX_CONTRACT),
 });
