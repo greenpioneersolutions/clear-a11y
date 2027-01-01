@@ -45,6 +45,9 @@ const ALIASES: Record<string, string> = {
   'data grid': 'grid',
   datagrid: 'grid',
   'list box': 'listbox',
+  'infinite scroll': 'feed',
+  'infinite feed': 'feed',
+  'news feed': 'feed',
 };
 
 const RELATED: Record<string, string[]> = {

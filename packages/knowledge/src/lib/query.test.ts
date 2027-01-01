@@ -224,6 +224,7 @@ describe('ariaPattern', () => {
     expect(ariaPattern('menu button')?.kind).toBe('menu-button');
     expect(ariaPattern('modal')?.kind).toBe('dialog');
     expect(ariaPattern('autocomplete')?.related).toEqual(['listbox']);
+    expect(ariaPattern('Infinite scroll')?.kind).toBe('feed');
     expect(ariaPattern('carousel')).toBeUndefined();
   });
 });

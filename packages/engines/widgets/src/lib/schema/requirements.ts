@@ -242,6 +242,7 @@ export const RELATIONSHIP_REQUIREMENTS: Readonly<
   slider: [],
   radiogroup: activeDescendant('radiogroup'),
   tree: activeDescendant('tree'),
+  feed: [],
   'custom-control': [],
   'unmarked-tabs': [],
   'unmarked-accordion': [],
