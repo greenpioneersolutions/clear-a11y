@@ -3,6 +3,7 @@ import { join, relative } from 'node:path';
 import {
   expectedDir,
   expectedFlashDir,
+  expectedOcrDir,
   expectedPdfDir,
   externalExpectedDir,
   reposDir,
@@ -39,6 +40,7 @@ function collect(): Array<{ id: string; where: string; page?: string; seeded: bo
     ...walk(expectedDir),
     ...walk(expectedPdfDir),
     ...walk(expectedFlashDir),
+    ...walk(expectedOcrDir),
     ...walk(expectedNativeDir),
     ...readdirSync(reposDir)
       .map((r) => join(reposDir, r, 'expected.json'))

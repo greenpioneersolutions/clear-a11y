@@ -58,6 +58,9 @@
     },
     {
       "path": "../test-utils/tsconfig.lib.json"
+    },
+    {
+      "path": "../engines/ocr/tsconfig.lib.json"
     }
   ],
   "exclude": [

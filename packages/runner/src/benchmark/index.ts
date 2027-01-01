@@ -18,3 +18,4 @@ export * from './bypass-diagnostic.js';
 export * from './tier-metrics.js';
 export * from './split-recall.js';
 export * from './flash.js';
+export * from './ocr.js';

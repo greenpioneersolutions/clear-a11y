@@ -5,6 +5,7 @@ import { ExpectedPageSchema, getSuccessCriterion, LAYERS, RECALL_KINDS } from '@
 import {
   expectedDir,
   expectedFlashDir,
+  expectedOcrDir,
   expectedPdfDir,
   externalExpectedDir,
   siteDir,
@@ -35,11 +36,15 @@ const pages = walk(siteDir).filter(
  *   in the dark palette only. Its correct pattern (contrast-dark-scheme-ok.html) is scored.
  * - visual/flash-threshold.html: `visual.flash` (#176). The benchmark scores it in its own flash
  *   section, from fixtures/expected-flash/. Its correct pattern is scored in both.
+ * - ocr/image-text-not-in-alt.html: `engines.ocr` and the optional engine-ocr package (#174). The
+ *   seeded benchmark scores it in its OCR section instead, from expected-ocr/ (below). Its correct
+ *   pattern (ocr/ok.html) is scored in both.
  */
 const NOT_SCORED = [
   'visual/target-size-phone-toolbar.html',
   'visual/contrast-dark-scheme.html',
   'visual/flash-threshold.html',
+  'ocr/image-text-not-in-alt.html',
 ];
 
 describe('fixtures', () => {
@@ -128,6 +133,29 @@ describe('flash section (fixtures/expected-flash)', () => {
 
   it('has a seeded barrier and correct patterns', () => {
     expect(files.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('OCR expected findings (expected-ocr/)', () => {
+  const files = walk(expectedOcrDir).filter((f) => f.endsWith('.json'));
+
+  it('are valid, point at ocr/ pages, and cover every OCR page', () => {
+    const scored = files.map((file) => {
+      const page = ExpectedPageSchema.parse(JSON.parse(readFileSync(file, 'utf-8')));
+      expect(relative(expectedOcrDir, file).replace(/\.json$/, '.html')).toBe(page.page);
+      expect(page.page.startsWith('ocr/'), page.page).toBe(true);
+      expect(existsSync(join(siteDir, page.page))).toBe(true);
+      if (page.correctPattern) expect(page.issues).toEqual([]);
+      else expect(page.issues.length).toBeGreaterThan(0);
+      for (const issue of page.issues) {
+        expect(issue.layer).toBe('ocr');
+        expect(issue.id.startsWith(`${page.page.replace(/\.html$/, '')}#`), issue.id).toBe(true);
+        for (const sc of issue.wcag) expect(getSuccessCriterion(sc)).toBeDefined();
+      }
+      return page.page;
+    });
+    const ocrPages = pages.map((p) => relative(siteDir, p)).filter((p) => p.startsWith('ocr/'));
+    expect(scored.sort()).toEqual(ocrPages.sort());
   });
 });
 

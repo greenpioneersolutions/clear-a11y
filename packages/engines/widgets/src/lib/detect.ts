@@ -1,5 +1,6 @@
 import type { Page } from '@clear-a11y/browser';
 import { classifyCustomControls, collectCustomControls } from './contracts/custom-control.js';
+import { classifyLightboxes, collectLightboxes } from './contracts/dialog-controls.js';
 import { detectDrag } from './contracts/drag.js';
 import { classifyNavMenus, collectNavMenus } from './contracts/nav-menu.js';
 import { classifyUnmarked, collectUnmarked } from './contracts/unmarked.js';
@@ -239,7 +240,8 @@ export function withNavMenus(detection: Detection, navMenus: readonly Widget[]):
 /**
  * Finds the widgets on the current page: those that declare an ARIA role first (a navigation
  * trigger's submenu replaces its disclosure or menu-button entry), then custom controls, then components recognized by structure (unmarked tabs, accordions and menus), then
- * drag groups (sortable lists, boards, drag handles and drop zones). A control tested as a custom
+ * drag groups (sortable lists, boards, drag handles and drop zones), then lightbox triggers
+ * (image links and lightbox script markup). A control tested as a custom
  * control is not tested again as part of an unmarked component.
  */
 export async function detectWidgets(page: Page): Promise<Detection> {
@@ -254,5 +256,9 @@ export async function detectWidgets(page: Page): Promise<Detection> {
   );
   // Read over the DevTools protocol: a failed read leaves the other widgets standing.
   const drag = await detectDrag(page).catch(() => []);
-  return { ...detection, widgets: [...detection.widgets, ...controls, ...unmarked, ...drag] };
+  const lightboxes = classifyLightboxes(await page.evaluate(collectLightboxes));
+  return {
+    ...detection,
+    widgets: [...detection.widgets, ...controls, ...unmarked, ...drag, ...lightboxes],
+  };
 }

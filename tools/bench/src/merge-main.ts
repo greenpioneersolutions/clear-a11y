@@ -44,6 +44,7 @@ async function main() {
     repo: merged.repo,
     pdf: merged.pdf,
     flash: merged.flash,
+    ocr: merged.ocr,
     native: merged.native,
     ai: merged.options.ai === 'mock',
     ...(merged.tabWalk ? { tabWalk: merged.tabWalk } : {}),

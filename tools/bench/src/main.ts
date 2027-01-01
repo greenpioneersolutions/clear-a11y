@@ -9,6 +9,7 @@ import {
   runFlashBenchmark,
   runExternalBenchmark,
   runNativeBenchmark,
+  runOcrBenchmark,
   runPdfBenchmark,
   runRepoBenchmark,
   scoreBenchmark,
@@ -21,6 +22,7 @@ import {
   fixturesFlashExpectedDir,
   fixturesNativeExpectedDir,
   fixturesNativeRecordedDir,
+  fixturesOcrExpectedDir,
   fixturesPdfExpectedDir,
   fixturesPersonasFile,
   fixturesReposDir,
@@ -182,6 +184,16 @@ async function main() {
           onPage: (page, n) => console.log(`  ${page} (flash): ${n} finding(s)`),
         })
       : undefined;
+  // OCR layer: the opt-in engine-ocr on the pages of fixtures/expected-ocr, scored separately. The
+  // site scan leaves its barrier pages out (the site numbers are unchanged).
+  const ocr =
+    layers && (!args.filter || args.filter.startsWith('ocr'))
+      ? await runOcrBenchmark({
+          siteDir: fixturesSiteDir(),
+          expectedDir: fixturesOcrExpectedDir(),
+          onPage: (page, n) => console.log(`  ${page} (OCR): ${n} finding(s)`),
+        })
+      : undefined;
   // Native layer: recorded app screens scanned offline (no device), scored separately.
   // Without recordings the section records why it was skipped (the site numbers are unchanged).
   const native =
@@ -211,6 +223,7 @@ async function main() {
       ...(repo ? { repo } : {}),
       ...(pdf ? { pdf } : {}),
       ...(flash ? { flash } : {}),
+      ...(ocr ? { ocr } : {}),
       ...(native ? { native } : {}),
       timing: { siteScanMs, concurrency: args.concurrency, tabWalk: timing.entries },
     };
@@ -233,7 +246,7 @@ async function main() {
     concurrency: args.concurrency,
     siteScanMs,
   });
-  const run = { result, repo, pdf, flash, native, ai: Boolean(ai), tabWalk };
+  const run = { result, repo, pdf, flash, ocr, native, ai: Boolean(ai), tabWalk };
   const { json, md } = seededFiles(run);
   await writeResults(outDir, args.label, json, md);
   logSeededSummary(run, outDir);
