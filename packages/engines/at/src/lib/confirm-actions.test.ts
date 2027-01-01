@@ -9,6 +9,7 @@ import { headingOutlineRule } from '../rules/heading-outline.js';
 import {
   applyReaderVerdict,
   confirmByActions,
+  contradictionQuestion,
   judgeReaderTranscript,
   MAX_MESSAGE_DELAY_MS,
   MAX_READER_ACTIONS,
@@ -65,12 +66,16 @@ const pressedMissing = () =>
     message: 'The "Favourite" button switches its look on and off, but has no aria-pressed.',
   });
 
-const tabs = () =>
+/** `implicitSelection`: no tab carries aria-selected, so Chrome guesses the focused one. */
+const tabs = (implicitSelection?: boolean) =>
   atFinding(ctx, stateMissingRule, {
     selector: '#plans',
     role: 'tablist',
     confidence: 0.9,
     message: 'None of the 3 tabs in this tablist has aria-selected="true".',
+    ...(implicitSelection === undefined
+      ? {}
+      : { evidence: { data: { missing: 'aria-selected', implicitSelection } } }),
   });
 
 const stale = (role: string, attribute: string, values: (string | null)[], press = 1) =>
@@ -262,11 +267,40 @@ describe('what the real reader said, against the finding', () => {
     expect(judgeReaderTranscript(p, t(['Favourite  button'], ['pressed']))).toBe('contradicted');
   });
 
-  it('selected: a tab said to be selected contradicts; "not selected" confirms', () => {
-    const p = plan(tabs());
+  it('selected: with every tab marked, a tab said to be selected contradicts; "not selected" confirms', () => {
+    // Every tab carries aria-selected="false": Chrome's guess from focus is off.
+    const p = plan(tabs(false));
+    expect(p.implicitSelection).toBe(false);
     expect(judgeReaderTranscript(p, t(['Monthly, tab, 1 of 3']))).toBe('confirmed');
     expect(judgeReaderTranscript(p, t(['Monthly  tab  not selected  1 of 3']))).toBe('confirmed');
     expect(judgeReaderTranscript(p, t(['selected, Monthly, tab, 1 of 3']))).toBe('contradicted');
+    expect(judgeReaderTranscript(p, t(['Monthly selected tab 1 of 2']))).toBe('contradicted');
+  });
+
+  it('selected: Chrome calling the focused tab selected, with no aria-selected anywhere, proves nothing', () => {
+    // What VoiceOver said in run 53163466406 on at/state-missing.html: Chrome exposes the
+    // focused tab as selected while no tab in the tablist carries aria-selected.
+    for (const f of [tabs(true), tabs()]) {
+      const p = plan(f);
+      expect(p.implicitSelection).toBe(true);
+      expect(judgeReaderTranscript(p, t(['Monthly selected tab 1 of 2']))).toBe('inconclusive');
+      expect(judgeReaderTranscript(p, t(['selected, Monthly, tab, 1 of 3']))).toBe('inconclusive');
+      // No "selected" even so: the reader agrees with the finding.
+      expect(judgeReaderTranscript(p, t(['Monthly, tab, 1 of 3']))).toBe('confirmed');
+      expect(judgeReaderTranscript(p, t(['Monthly  tab  not selected  1 of 3']))).toBe('confirmed');
+      // Nothing heard: no evidence either way.
+      expect(judgeReaderTranscript(p, t([]))).toBe('inconclusive');
+    }
+    // An inconclusive reading leaves the violation exactly as it was: no contradiction recorded.
+    const f = tabs(true);
+    const out = confirmByActions(
+      [f],
+      planReaderActions([f]),
+      [t(['Monthly selected tab 1 of 2'])],
+      'voiceover',
+    );
+    expect(out[0]).toBe(f);
+    expect(out[0]!.evidence.data?.['contradictedBy']).toBeUndefined();
   });
 
   it('toggle-state: the old state said (or nothing new) confirms, the shown state contradicts', () => {
@@ -350,7 +384,7 @@ describe('recording the verdict on the finding', () => {
     );
   });
 
-  it('a contradiction changes neither tier nor confidence, and is recorded', () => {
+  it('a contradiction keeps a violation a violation, at the same confidence, and is recorded', () => {
     const f = expanded();
     const out = applyReaderVerdict(
       f,
@@ -368,12 +402,43 @@ describe('recording the verdict on the finding', () => {
     expect(out.evidence.announcement).toBe('NVDA said: Delivery times button collapsed');
   });
 
+  it('a contradiction turns a likely finding into a needs-review question quoting the reader', () => {
+    const f = status();
+    const out = applyReaderVerdict(
+      f,
+      'contradicted',
+      'nvda',
+      t(['Add to cart  button'], ['Added to cart']),
+    );
+    expect(out.tier).toBe('needs-review');
+    expect(out.confidence).toBe(f.confidence);
+    expect(out.id).toBe(f.id);
+    expect(out.evidence.data).toMatchObject({ contradictedBy: 'nvda', tierBefore: 'likely' });
+    expect(out.question).toBe(
+      'When the scan pressed this control with the real screen reader running, NVDA said "Add to cart button Added to cart", which doesn\'t match this finding. Listening yourself, is the problem described here still there for screen reader users?',
+    );
+    // A needs-review finding stays one, with its own question.
+    const asked = { ...f, tier: 'needs-review' as const, question: 'Is it announced?' };
+    const kept = applyReaderVerdict(asked, 'contradicted', 'nvda', t(['x'], ['Added to cart']));
+    expect(kept.tier).toBe('needs-review');
+    expect(kept.question).toBe('Is it announced?');
+    expect(kept.evidence.data?.['tierBefore']).toBeUndefined();
+  });
+
+  it('keeps the question short, ending with the question', () => {
+    const q = contradictionQuestion('voiceover', 'word '.repeat(500));
+    expect(q.length).toBeLessThan(400);
+    expect(q).toContain('…"');
+    expect(q.endsWith('?')).toBe(true);
+    expect(contradictionQuestion('voiceover', '')).toContain('VoiceOver spoke,');
+  });
+
   it('an inconclusive reading leaves the finding as it was', () => {
     const f = status();
     expect(applyReaderVerdict(f, 'inconclusive', 'voiceover', t([], []))).toBe(f);
   });
 
-  it('never adds, removes or re-tiers a finding, and never makes a violation', () => {
+  it('never adds or removes a finding, never raises a tier, and never makes a violation', () => {
     const findings = [
       status(),
       error(),
@@ -393,11 +458,21 @@ describe('recording the verdict on the finding', () => {
     ];
     const out = confirmByActions(findings, actions, transcripts, 'voiceover');
     expect(out).toHaveLength(findings.length);
+    const rank = { 'needs-review': 0, likely: 1, violation: 2 } as const;
     out.forEach((f, i) => {
       expect(f.id).toBe(findings[i]!.id);
-      expect(f.tier).toBe(findings[i]!.tier);
+      expect(rank[f.tier]).toBeLessThanOrEqual(rank[findings[i]!.tier]);
       expect(f.confidence).toBeGreaterThanOrEqual(findings[i]!.confidence);
     });
+    // Only the contradicted likely findings changed tier, and only down to needs-review.
+    expect(out.map((f) => f.tier)).toEqual([
+      'likely',
+      'needs-review',
+      'violation',
+      'needs-review',
+      'violation',
+      'violation',
+    ]);
     expect(out.filter((f) => f.tier === 'violation')).toHaveLength(
       findings.filter((f) => f.tier === 'violation').length,
     );

@@ -1,0 +1,159 @@
+{
+  "id": "non-text-contrast",
+  "name": "Non-text contrast (WCAG 1.4.11)",
+  "criterion": "1.4.11",
+  "description": "Seeded and correct-pattern pages for WCAG 2.2 success criterion 1.4.11 Non-text Contrast (EN 301 549 clause 9.1.4.11), written from the Understanding document and techniques G195, G207 and G209. The expected results are the pages' entries in fixtures/expected, scored on 1.4.11 only. axe-core and IBM Equal Access run on the same pages as Clear A11Y.",
+  "groups": {
+    "control": "Boundaries of controls: text fields, custom checkboxes, radios, switches, sliders and symbols that are a control's only visible content",
+    "state": "The change that shows a control's state, such as checked and unchecked",
+    "focus": "Focus indicators drawn by the author",
+    "graphic": "Graphics needed to understand the content: status icons and charts"
+  },
+  "pages": [
+    {
+      "page": "visual/non-text-contrast.html",
+      "group": "control",
+      "pattern": "Text field with a faint border"
+    },
+    {
+      "page": "visual/non-text-contrast-ok.html",
+      "group": "control",
+      "pattern": "Text field with a visible border"
+    },
+    {
+      "page": "visual/non-text-contrast-dialog.html",
+      "group": "control",
+      "pattern": "Faint field border in an open dialog on a scrolled page"
+    },
+    {
+      "page": "visual/non-text-contrast-dialog-ok.html",
+      "group": "control",
+      "pattern": "Visible field border in an open dialog on a scrolled page"
+    },
+    {
+      "page": "visual/non-text-contrast-focused.html",
+      "group": "control",
+      "pattern": "Faint field border hidden by the field's focus ring"
+    },
+    {
+      "page": "visual/non-text-contrast-tall-ok.html",
+      "group": "control",
+      "pattern": "Text area taller than the screen, with visible borders"
+    },
+    {
+      "page": "visual/non-text-contrast-ring.html",
+      "group": "control",
+      "pattern": "Field boundary drawn with a faint box-shadow ring"
+    },
+    {
+      "page": "visual/non-text-contrast-ring-ok.html",
+      "group": "control",
+      "pattern": "Field boundaries drawn with visible box-shadow rings"
+    },
+    {
+      "page": "visual/non-text-contrast-shadow.html",
+      "group": "control",
+      "pattern": "Faint field border inside a web component's shadow root"
+    },
+    {
+      "page": "visual/non-text-contrast-shadow-ok.html",
+      "group": "control",
+      "pattern": "Visible field border inside a web component's shadow root"
+    },
+    {
+      "page": "visual/non-text-contrast-checkbox.html",
+      "group": "control",
+      "pattern": "Custom checkbox with a faint box"
+    },
+    {
+      "page": "visual/non-text-contrast-checkbox-ok.html",
+      "group": "control",
+      "pattern": "Custom checkbox with a visible box"
+    },
+    {
+      "page": "visual/non-text-contrast-radio.html",
+      "group": "control",
+      "pattern": "Custom radio buttons with faint rings"
+    },
+    {
+      "page": "visual/non-text-contrast-radio-ok.html",
+      "group": "control",
+      "pattern": "Custom radio buttons with visible rings"
+    },
+    {
+      "page": "visual/non-text-contrast-switch.html",
+      "group": "control",
+      "pattern": "Switch with a faint track and thumb"
+    },
+    {
+      "page": "visual/non-text-contrast-switch-ok.html",
+      "group": "control",
+      "pattern": "Switch with a visible track and thumb"
+    },
+    {
+      "page": "visual/non-text-contrast-slider.html",
+      "group": "control",
+      "pattern": "Slider with a faint track and thumb"
+    },
+    {
+      "page": "visual/non-text-contrast-slider-ok.html",
+      "group": "control",
+      "pattern": "Slider with a visible track and thumb"
+    },
+    {
+      "page": "visual/non-text-contrast-default-ok.html",
+      "group": "control",
+      "pattern": "Browser-default field on a gray band (the exception for controls the author didn't style)"
+    },
+    {
+      "page": "visual/non-text-contrast-label-above-ok.html",
+      "group": "control",
+      "pattern": "Borderless field with a filled background under its visible label"
+    },
+    {
+      "page": "visual/symbol-contrast.html",
+      "group": "control",
+      "pattern": "Faint arrow and close symbols that are a link's and a button's only content"
+    },
+    {
+      "page": "visual/symbol-contrast-ok.html",
+      "group": "control",
+      "pattern": "Arrow and close symbols with enough contrast"
+    },
+    {
+      "page": "visual/state-change-contrast.html",
+      "group": "state",
+      "pattern": "Custom checkbox whose checked state is a faint color change"
+    },
+    {
+      "page": "visual/state-change-contrast-ok.html",
+      "group": "state",
+      "pattern": "Custom checkbox whose checked state is easy to see"
+    },
+    {
+      "page": "keyboard/focus-low-contrast.html",
+      "group": "focus",
+      "pattern": "Faint 1px focus outline on links"
+    },
+    {
+      "page": "keyboard/focus-ring-contrast.html",
+      "group": "focus",
+      "pattern": "Faint focus rings on buttons, links in a dark band and a field"
+    },
+    {
+      "page": "keyboard/focus-ring-contrast-ok.html",
+      "group": "focus",
+      "pattern": "Focus rings with enough contrast"
+    },
+    {
+      "page": "visual/graphic-contrast.html",
+      "group": "graphic",
+      "pattern": "Faint status icon, chart bars and padlock icon"
+    },
+    {
+      "page": "visual/graphic-contrast-ok.html",
+      "group": "graphic",
+      "pattern": "Status icon, chart and padlock icon with strong contrast"
+    }
+  ]
+}

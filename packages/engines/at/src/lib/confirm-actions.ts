@@ -6,8 +6,9 @@
  * findings here need an action: the reader's focus is moved to the control (a toggle button, a
  * disclosure button, a tab, the button that shows a message), the control is pressed, and what the
  * reader says is compared with the finding. A confirmation raises confidence; a contradiction is
- * recorded next to the finding. Neither adds, removes or re-tiers a finding (ADR 0015): real
- * readers phrase things differently, and a phrase they did or didn't say is evidence, not proof.
+ * recorded next to the finding and turns a `likely` finding into a `needs-review` question (ADR
+ * 0015, Amendment 1). Nothing adds or removes a finding or raises a tier: real readers
+ * phrase things differently, and a phrase they did or didn't say is evidence, not proof.
  *
  * The browser and reader side (reload, focus, press, read the log) is in `reader-actions.ts`.
  */
@@ -39,6 +40,11 @@ export interface ReaderPlan {
   name?: string;
   /** `status`: the message that appeared. */
   message?: string;
+  /**
+   * `selected`: Chrome exposes the focused tab as selected on its own (no tab in the tablist
+   * carries `aria-selected`), so a "selected" said with focus on the tab is no evidence.
+   */
+  implicitSelection?: boolean;
   /** `toggle-state`: the control's role and the value its attribute kept. */
   role?: string;
   attribute?: 'aria-pressed' | 'aria-checked';
@@ -132,11 +138,13 @@ export function readerPlan(f: Finding): ReaderPlan | undefined {
         ...named,
       };
     case 'at/state-missing':
-      // The finding points at the tablist; the reader is moved to its first tab.
+      // The finding points at the tablist; the reader is moved to its first tab. A finding that
+      // doesn't say whether Chrome's guess from focus is off is treated as if it were on.
       return {
         check: 'selected',
         focus: `${f.target.selector} [role=tab]`,
         presses: 0,
+        implicitSelection: data['implicitSelection'] !== false,
       };
     case 'at/toggle-state-not-updated': {
       const attribute = data['attribute'];
@@ -262,9 +270,10 @@ const spoke = (phrases: readonly string[]) => phrases.some((p) => norm(p) !== ''
  * finding says (the message wasn't said, no state was said, the old state was said). `contradicted`:
  * it said what the finding says it can't (the message, a state word). `inconclusive`: the reader
  * said nothing when its cursor was moved to the control (it may not have been on the page at all),
- * its press never reached the control (`pressed: false`), the message didn't appear again, or
+ * its press never reached the control (`pressed: false`), the message didn't appear again,
  * (for a message) nothing at all was heard after the press, so a silence can't be told from a log
- * that missed the speech.
+ * that missed the speech, or (for tabs) it said "selected" where Chrome guesses the focused tab
+ * is selected because no tab carries `aria-selected`.
  */
 export function judgeReaderTranscript(plan: ReaderPlan, t: ReaderTranscript): ReaderVerdict {
   // The reader's press didn't reach the control, so what it said is about something else.
@@ -293,6 +302,10 @@ export function judgeReaderTranscript(plan: ReaderPlan, t: ReaderTranscript): Re
             ? says(w, 'toggle button') || says(w, 'pressed')
             : saidState(w, ['selected'], []) === 'on',
       );
+      // Chrome says the focused tab is selected when no tab carries aria-selected ("selection
+      // follows focus"), whatever panel is showing: the reader's focus put the word there.
+      if (contradicts && plan.check === 'selected' && plan.implicitSelection !== false)
+        return 'inconclusive';
       if (contradicts) return 'contradicted';
       return grounded ? 'confirmed' : 'inconclusive';
     }
@@ -315,13 +328,33 @@ export function readerLabel(reader: SupportedScreenReader): string {
   return reader === 'voiceover' ? 'VoiceOver' : 'NVDA';
 }
 
+/** Longest quote of the reader in a question, characters. */
+const MAX_QUESTION_QUOTE = 160;
+
+/**
+ * The yes/no question for a `likely` finding the real reader contradicted: what it said first, the
+ * question last.
+ */
+export function contradictionQuestion(reader: SupportedScreenReader, said: string): string {
+  const flat = said
+    .slice(0, MAX_QUESTION_QUOTE * 4)
+    .replace(/\s+/g, ' ')
+    .trim();
+  const quote =
+    flat.length > MAX_QUESTION_QUOTE ? `${flat.slice(0, MAX_QUESTION_QUOTE - 1)}…` : flat;
+  const heard = quote ? `${readerLabel(reader)} said "${quote}"` : `${readerLabel(reader)} spoke`;
+  return `When the scan pressed this control with the real screen reader running, ${heard}, which doesn't match this finding. Listening yourself, is the problem described here still there for screen reader users?`;
+}
+
 /**
  * The finding with the real reader's verdict recorded. `confirmed`: higher confidence,
- * `evidence.data.confirmedBy` and `confirmedSpeech`. `contradicted`: confidence and tier unchanged,
- * `evidence.data.contradictedBy` and `contradictedSpeech`. Either way what the reader said is added
- * to `evidence.announcement` as one line naming the reader ("VoiceOver said: Bold, toggle button /
- * …"), after what was there. `inconclusive`: the finding unchanged. Never adds, removes or re-tiers
- * a finding.
+ * `evidence.data.confirmedBy` and `confirmedSpeech`. `contradicted`: `evidence.data.contradictedBy`
+ * and `contradictedSpeech`, and a `likely` finding becomes `needs-review` with a question that quotes
+ * the reader (`evidence.data.tierBefore` keeps "likely"); a `violation` or `needs-review` keeps its
+ * tier, and confidence never changes (ADR 0015, Amendment 1). Either way what the reader
+ * said is added to `evidence.announcement` as one line naming the reader ("VoiceOver said: Bold,
+ * toggle button / …"), after what was there. `inconclusive`: the finding unchanged. Never adds or
+ * removes a finding, and never raises a tier.
  */
 export function applyReaderVerdict(
   f: Finding,
@@ -342,9 +375,13 @@ export function applyReaderVerdict(
       : line
     : f.evidence.announcement;
   const confirmed = verdict === 'confirmed';
+  const lower = !confirmed && f.tier === 'likely';
   return {
     ...f,
     confidence: confirmed ? confirmWithScreenReader(f.confidence, true) : f.confidence,
+    ...(lower
+      ? { tier: 'needs-review' as const, question: contradictionQuestion(reader, said ?? '') }
+      : {}),
     evidence: {
       ...f.evidence,
       ...(announcement !== undefined ? { announcement } : {}),
@@ -352,7 +389,11 @@ export function applyReaderVerdict(
         ...f.evidence.data,
         ...(confirmed
           ? { confirmedBy: reader, ...(said ? { confirmedSpeech: said } : {}) }
-          : { contradictedBy: reader, ...(said ? { contradictedSpeech: said } : {}) }),
+          : {
+              contradictedBy: reader,
+              ...(said ? { contradictedSpeech: said } : {}),
+              ...(lower ? { tierBefore: 'likely' } : {}),
+            }),
       },
     },
   };
@@ -361,7 +402,7 @@ export function applyReaderVerdict(
 /**
  * Applies what the real reader said for each action to the findings it checks. `transcripts[i]` is
  * what it said for `actions[i]` (undefined when the action could not be done). Same findings, same
- * order, same tiers.
+ * order; only a contradicted `likely` finding changes tier, to `needs-review`.
  */
 export function confirmByActions(
   findings: readonly Finding[],

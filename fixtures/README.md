@@ -17,6 +17,7 @@ flows/<name>.flow.json         Recorded flows over fixture pages (see docs/flows
 playwright-example/            A Playwright project using @clear-a11y/playwright (own Nx project, not benchmarked)
 external/<source>/             Test pages written by others, vendored with their licenses (ADR 0024)
 expected/external/<source>.json  Expected findings built from each outside source's own issue list
+suites/<id>.json               Criterion suites: seeded and correct-pattern pages scored on one criterion, tool by tool (docs/benchmark-non-text-contrast.md)
 ```
 
 The seeded suite (`site/` + `expected/`) and the external suite (`external/` + `expected/external/`) are scored separately and never mixed. See [external/README.md](external/README.md).

@@ -1,0 +1,53 @@
+---
+/**
+ * Starlight's site title with the brand mark (#217): the mark and the "Clear A11Y" wordmark, a
+ * link to the website's home page at the site root, drawn like the marketing header's brand link
+ * (src/components/brand/Header.astro). The mark is decorative (hidden from screen readers); the
+ * link's name is the wordmark.
+ *
+ * The wrapping rules for 200% text (WCAG 1.4.4) are in src/styles/custom.css under `.site-title`.
+ */
+import BrandMark from './brand/BrandMark.astro';
+
+const { siteTitle, siteTitleHref } = Astro.locals.starlightRoute;
+---
+
+<a href={siteTitleHref} class="site-title sl-flex">
+  <BrandMark size={20} />
+  <span translate="no">{siteTitle}</span>
+</a>
+
+<style>
+  .site-title {
+    align-items: center;
+    gap: var(--ca-space-3);
+    min-width: 0;
+    color: var(--ca-color-ink);
+    font-family: var(--ca-font-sans);
+    font-size: var(--ca-text-lg);
+    font-weight: var(--ca-weight-heading);
+    letter-spacing: -0.01em;
+    text-decoration: none;
+  }
+  /*
+   * visual/text-resize-clipped (WCAG 1.4.4): the header has a fixed height, so the name must stay
+   * short. When the viewport is narrower than 15em of the reader's default text size (320 CSS px
+   * with text at about 135% or more), the decorative mark gives its room to the name, which steps
+   * down to the body size with tight lines. Media queries measure em in the default text size, so
+   * this follows the reader's setting.
+   */
+  @media (max-width: 15em) {
+    .site-title {
+      font-size: var(--ca-text-base);
+      line-height: 1.15;
+    }
+    .site-title :global(.ca-mark) {
+      display: none;
+    }
+  }
+  .site-title:hover span {
+    text-decoration: underline;
+    text-decoration-thickness: 0.1em;
+    text-underline-offset: 0.2em;
+  }
+</style>

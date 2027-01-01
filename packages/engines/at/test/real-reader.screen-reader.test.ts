@@ -44,6 +44,7 @@ const ACTION_PAGES = [
   'at/toggle-state-missing.html',
   'at/toggle-state-not-updated.html',
   'at/state-missing.html',
+  'at/state-missing-all-false.html',
   'at/status-message-not-announced.html',
   'at/error-not-announced.html',
 ];
@@ -57,6 +58,9 @@ const CALIBRATION: [string, string][] = [
   ['at/error-not-announced.html', 'at/error-not-announced-ok.html'],
   ['at/expanded-state-missing.html', 'at/expanded-state-missing-ok.html'],
   ['at/toggle-state-not-updated.html', 'at/toggle-state-not-updated-ok.html'],
+  // On the correct pattern the first tab is aria-selected="true", so the reader says "selected".
+  ['at/state-missing.html', 'at/state-missing-ok.html'],
+  ['at/state-missing-all-false.html', 'at/state-missing-ok.html'],
 ];
 /** The probes that find those findings, without the slower field and transient-message probes. */
 const ACTION_CONFIG = { probeFields: 0, transientMessages: 0, guidepupMaxStops: 20 };
@@ -175,7 +179,7 @@ describe.each(PAGES)('real screen reader on %s', (path) => {
 });
 
 describe.each(ACTION_PAGES)('real screen reader pressing controls on %s', (path) => {
-  it('records what it said and only raises confidence or notes a contradiction', async () => {
+  it('records what it said; only raises confidence, or lowers a contradicted likely', async () => {
     const plain = await open(path, ACTION_CONFIG, true);
     const without = await createAtEngine().run(plain.ctx);
     await plain.close();
@@ -204,13 +208,23 @@ describe.each(ACTION_PAGES)('real screen reader pressing controls on %s', (path)
     });
 
     expect(without.length).toBeGreaterThan(0);
-    // Never adds, removes or re-tiers a finding.
-    expect(brief(withReader)).toEqual(brief(without));
+    // Never adds or removes a finding. Only a contradicted `likely` changes tier, to needs-review.
+    const ids = (fs: readonly Finding[]) => fs.map((f) => `${f.id} ${f.ruleId}`).sort();
+    expect(ids(withReader)).toEqual(ids(without));
     const before = new Map(without.map((f) => [f.id, f]));
     for (const f of withReader) {
       const was = before.get(f.id)!;
-      if (f.evidence.data?.['contradictedBy']) expect(f.confidence).toBe(was.confidence);
-      else expect(f.confidence).toBeGreaterThanOrEqual(was.confidence);
+      if (f.evidence.data?.['contradictedBy']) {
+        expect(f.confidence).toBe(was.confidence);
+        expect(f.tier).toBe(was.tier === 'likely' ? 'needs-review' : was.tier);
+      } else {
+        expect(f.tier).toBe(was.tier);
+        expect(f.confidence).toBeGreaterThanOrEqual(was.confidence);
+      }
+      // Chrome calls the focused tab selected when no tab carries aria-selected: not a
+      // contradiction of at/state-missing.
+      if (f.ruleId === 'at/state-missing' && f.evidence.data?.['implicitSelection'] === true)
+        expect(f.evidence.data?.['contradictedBy']).toBeUndefined();
     }
   });
 });

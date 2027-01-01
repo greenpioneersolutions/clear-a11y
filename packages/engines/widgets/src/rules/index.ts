@@ -1,4 +1,6 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { navMenuKeyboardRule } from './nav-menu-keyboard.js';
+import { dialogControlsKeyboardRule } from './dialog-controls-keyboard.js';
 import { consentBannerKeyboardRule } from './consent-banner-keyboard.js';
 import { dragKeyboardRule } from './drag-keyboard.js';
 import { widgetRelationshipsRule } from './widget-relationships.js';
@@ -18,6 +20,8 @@ import { tabsKeyboardRule } from './tabs-keyboard.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  navMenuKeyboardRule,
+  dialogControlsKeyboardRule,
   consentBannerKeyboardRule,
   dragKeyboardRule,
   widgetRelationshipsRule,

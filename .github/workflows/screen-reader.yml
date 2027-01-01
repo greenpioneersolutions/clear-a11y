@@ -3,8 +3,8 @@ name: Real screen reader
 # Opt-in confirmation with a real screen reader (VoiceOver on macOS, NVDA on Windows) through
 # Guidepup. It reads the virtual screen reader's fixture pages aloud, presses the controls on the
 # state (4.1.2) and status-message (4.1.3) fixture pages, and checks that the real reader can only
-# raise confidence on findings that already exist (or record a contradiction): it never creates,
-# removes or re-tiers one. Manual trigger only: it needs a desktop runner and installs Guidepup for this run,
+# raise confidence on findings that already exist, or record a contradiction (which lowers a
+# `likely` finding to `needs-review`): it never creates or removes one, or raises a tier. Manual trigger only: it needs a desktop runner and installs Guidepup for this run,
 # so it is never part of ci.yml and contributors never need it. No secrets.
 on:
   workflow_dispatch:
