@@ -1,0 +1,59 @@
+---
+/**
+ * The brand mark: two tab stops on a path that ends in a focus ring around its target.
+ * Pass `label` where the mark stands alone and means something (it becomes an image with that
+ * name). Without a label it is decorative and hidden from screen readers: use that next to the
+ * "Clear A11Y" wordmark and anywhere the mark repeats.
+ */
+import '../../styles/brand/index.css';
+
+interface Props {
+  /** Text alternative. Leave out when the mark is decorative. */
+  label?: string;
+  /** Height in CSS px; the mark is twice as wide. */
+  size?: number;
+  class?: string;
+}
+
+const { label, size = 28, class: className } = Astro.props;
+const a11y = label
+  ? { role: 'img', 'aria-label': label }
+  : { 'aria-hidden': 'true' as const, focusable: 'false' };
+---
+
+<svg
+  class:list={['ca-mark', className]}
+  viewBox="0 0 56 28"
+  width={size * 2}
+  height={size}
+  {...a11y}
+>
+  <path class="ca-mark__line" d="M7 14H34.5"></path>
+  <circle class="ca-mark__stop" cx="7" cy="14" r="4.5"></circle>
+  <circle class="ca-mark__stop" cx="21" cy="14" r="4.5"></circle>
+  <circle class="ca-mark__ring" cx="44.5" cy="14" r="9"></circle>
+  <circle class="ca-mark__target" cx="44.5" cy="14" r="3.5"></circle>
+</svg>
+
+<style>
+  .ca-mark {
+    display: inline-block;
+    flex: none;
+    vertical-align: middle;
+  }
+  .ca-mark__line {
+    fill: none;
+    stroke: var(--ca-color-ink);
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+  .ca-mark__stop,
+  .ca-mark__target {
+    fill: var(--ca-color-ink);
+  }
+  .ca-mark__ring {
+    fill: none;
+    stroke: var(--ca-color-focus);
+    stroke-width: 3.5;
+  }
+</style>

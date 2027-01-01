@@ -1,0 +1,146 @@
+---
+/**
+ * The brand illustration: a keyboard focus path. Numbered tab stops lead down one line, in order,
+ * to a goal drawn as a focus ring. The stops are a real sequence; don't use the numbers for
+ * anything that isn't one.
+ *
+ * It is built from HTML, not an SVG picture: the stops are an ordered list and the goal is a
+ * sentence, so screen readers read the words, the text grows with the reader's text size, and
+ * its contrast can be measured. The line and circles are drawn with CSS. Pass `decorative` where
+ * the same path repeats nearby; it is then hidden from screen readers.
+ */
+import '../../styles/brand/index.css';
+
+interface Props {
+  stops?: string[];
+  goal?: { value: string; text: string };
+  /** Accessible name of the list of stops. */
+  label?: string;
+  decorative?: boolean;
+  class?: string;
+}
+
+const {
+  stops = ['Discover', 'Scan', 'Review', 'Fix', 'Retest', 'Prove'],
+  goal = { value: '80%+', text: 'of what a human audit finds: the goal' },
+  label = 'The focus path',
+  decorative = false,
+  class: className,
+} = Astro.props;
+
+if (stops.length < 2 || stops.length > 8) {
+  throw new Error(`FocusPath takes 2 to 8 stops, got ${stops.length}.`);
+}
+---
+
+<div class:list={['ca-path', className]} aria-hidden={decorative ? 'true' : undefined}>
+  <ol class="ca-path__stops" aria-label={label}>
+    {
+      stops.map((stop, i) => (
+        <li class="ca-path__stop">
+          <span class="ca-path__link" aria-hidden="true" />
+          <span class="ca-path__num" aria-hidden="true">
+            {i + 1}
+          </span>
+          <span class="ca-path__label">{stop}</span>
+        </li>
+      ))
+    }
+  </ol>
+  <p class="ca-path__goal">
+    <span class="ca-path__ring"><span class="ca-path__value">{goal.value}</span></span>
+    <span class="ca-path__caption">{goal.text}</span>
+  </p>
+</div>
+
+<style>
+  .ca-path {
+    --col: 5rem;
+    --stop: 2.75rem;
+    --gap: 0.875rem;
+    --goal-gap: 1.5rem;
+    --ring: 4.5rem;
+    color: var(--ca-color-ink);
+    font-family: var(--ca-font-sans);
+  }
+  .ca-path__stops {
+    display: grid;
+    gap: var(--gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ca-path__stop {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--col) minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--ca-space-3);
+  }
+  /* The line from this stop's centre to the next stop (or, from the last, to the ring). */
+  .ca-path__link {
+    position: absolute;
+    top: 50%;
+    left: calc(var(--col) / 2 - var(--ca-path-width) * 0.75);
+    width: calc(var(--ca-path-width) * 1.5);
+    height: calc(100% + var(--gap));
+    background: var(--ca-color-ink);
+  }
+  .ca-path__stop:last-child .ca-path__link {
+    height: calc(50% + var(--goal-gap) + 1px);
+  }
+  .ca-path__num {
+    position: relative;
+    display: grid;
+    place-items: center;
+    justify-self: center;
+    width: var(--stop);
+    height: var(--stop);
+    border: var(--ca-path-width) solid var(--ca-color-ink);
+    border-radius: var(--ca-radius-pill);
+    background: var(--ca-color-bg);
+    font-size: var(--ca-text-md);
+    font-weight: var(--ca-weight-heading);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .ca-path__label {
+    font-size: var(--ca-text-lg);
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  .ca-path__goal {
+    display: grid;
+    grid-template-columns: var(--col) minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--ca-space-3);
+    margin: var(--goal-gap) 0 0;
+  }
+  .ca-path__ring {
+    position: relative;
+    display: grid;
+    place-items: center;
+    justify-self: center;
+    width: var(--ring);
+    height: var(--ring);
+    border: 6px solid var(--ca-color-focus);
+    border-radius: var(--ca-radius-pill);
+    background: var(--ca-color-bg);
+    outline: 2px dashed var(--ca-color-focus);
+    outline-offset: 4px;
+  }
+  .ca-path__value {
+    font-size: var(--ca-text-md);
+    font-weight: var(--ca-weight-heading);
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .ca-path__caption {
+    max-width: 14em;
+    font-size: var(--ca-text-base);
+    font-weight: var(--ca-weight-ui);
+    line-height: 1.35;
+    color: var(--ca-color-muted);
+  }
+</style>

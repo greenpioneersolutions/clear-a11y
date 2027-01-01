@@ -15,6 +15,9 @@ catalogs:
     '@eslint/js':
       specifier: ^9.39.0
       version: 9.39.5
+    '@fontsource-variable/figtree':
+      specifier: ^6.0.1
+      version: 6.0.1
     '@guidepup/virtual-screen-reader':
       specifier: 0.33.0
       version: 0.33.0
@@ -392,6 +395,9 @@ importers:
       '@clear-a11y/runner':
         specifier: workspace:*
         version: link:../../packages/runner
+      '@fontsource-variable/figtree':
+        specifier: 'catalog:'
+        version: 6.0.1
       astro:
         specifier: 'catalog:'
         version: 7.4.4(@types/node@24.19.2)(esbuild@0.28.2)(ioredis@5.11.1)(jiti@2.7.0)(less@4.8.1)(sass-embedded@1.107.1)(sass@1.107.1)(terser@5.51.2)(yaml@2.9.1)
@@ -2360,6 +2366,9 @@ packages:
 
   '@expressive-code/plugin-text-markers@0.44.3':
     resolution: {integrity: sha512-4Ae2xRSDV5kdWPsi40xWbOtoihbzM0zLVjQKkDAnD5KzFXl+6/kd+VhuWOlTRVaJ5cqGk++vCbAaf0MR1XbZlw==}
+
+  '@fontsource-variable/figtree@6.0.1':
+    resolution: {integrity: sha512-F85BdAajd8zdEcFGm+98Po8N64bls9ME7SfFD+YJzi983zN0Kzps5r8oiQTqpq5hmOHMVIet4wKMUwpPVtzUiw==}
 
   '@guidepup/virtual-screen-reader@0.33.0':
     resolution: {integrity: sha512-CXMkIx19oFZ7BS7TcvDibXn6A2RsEs8nVX9IijHW7HQ0qTGHgc2WErkaMi12YPQi1Zypxr36NfRYWgBxUNvMtQ==}
@@ -9570,6 +9579,8 @@ snapshots:
   '@expressive-code/plugin-text-markers@0.44.3':
     dependencies:
       '@expressive-code/core': 0.44.3
+
+  '@fontsource-variable/figtree@6.0.1': {}
 
   '@guidepup/virtual-screen-reader@0.33.0':
     dependencies:

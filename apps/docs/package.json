@@ -17,6 +17,7 @@
     "@clear-a11y/knowledge": "workspace:*",
     "@clear-a11y/repo": "workspace:*",
     "@clear-a11y/runner": "workspace:*",
+    "@fontsource-variable/figtree": "catalog:",
     "astro": "catalog:",
     "prettier": "catalog:",
     "zod": "catalog:"

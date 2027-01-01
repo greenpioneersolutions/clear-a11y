@@ -1,0 +1,102 @@
+---
+/**
+ * A post in What we believe: title, a one-sentence dek, the byline and date, then the body set
+ * for reading (about 66 characters a line). Put the body in the slot; paragraphs, subheadings,
+ * quotes, lists and an ordered list of sources (`<ol class="ca-sources">`) are styled.
+ */
+import '../../styles/brand/index.css';
+
+interface Props {
+  title: string;
+  dek?: string;
+  author?: string;
+  /** ISO date, e.g. 2026-12-14. */
+  date: string;
+  level?: 1 | 2 | 3 | 4 | 5 | 6;
+}
+
+const { title, dek, author, date, level = 1 } = Astro.props;
+const Heading = `h${level}` as const;
+const shown = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+}).format(new Date(`${date}T00:00:00Z`));
+---
+
+<article class="ca-essay">
+  <header class="ca-essay__head">
+    <Heading class="ca-essay__title">{title}</Heading>
+    {dek && <p class="ca-essay__dek">{dek}</p>}
+    <p class="ca-essay__byline">
+      {author && <span>{author}, </span>}<time datetime={date}>{shown}</time>
+    </p>
+  </header>
+  <div class="ca-essay__body">
+    <slot />
+  </div>
+</article>
+
+<style>
+  .ca-essay {
+    display: grid;
+    gap: var(--ca-space-6);
+    max-width: calc(var(--ca-measure) + 2 * var(--ca-gutter));
+    margin-inline: auto;
+    padding: var(--ca-space-7) var(--ca-gutter);
+    color: var(--ca-color-ink);
+  }
+  .ca-essay__head {
+    display: grid;
+    gap: var(--ca-space-3);
+    padding-bottom: var(--ca-space-5);
+    border-bottom: var(--ca-path-width) solid var(--ca-color-ink);
+  }
+  .ca-essay__title {
+    font-size: var(--ca-text-3xl);
+    line-height: 1.05;
+    letter-spacing: var(--ca-tracking-display);
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+  .ca-essay__dek {
+    font-size: var(--ca-text-lg);
+    line-height: 1.45;
+    color: var(--ca-color-muted);
+  }
+  .ca-essay__byline {
+    font-size: var(--ca-text-sm);
+    color: var(--ca-color-muted);
+  }
+  .ca-essay__body {
+    display: grid;
+    gap: var(--ca-space-5);
+    font-size: var(--ca-text-md);
+    line-height: 1.7;
+  }
+  .ca-essay__body :global(:is(h2, h3, h4, h5, h6)) {
+    margin-top: var(--ca-space-4);
+    font-size: var(--ca-text-xl);
+  }
+  .ca-essay__body :global(blockquote) {
+    margin: 0;
+    padding-inline-start: var(--ca-space-5);
+    border-inline-start: var(--ca-path-width) solid var(--ca-color-ink);
+    font-size: var(--ca-text-xl);
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .ca-essay__body :global(:is(ul, ol)) {
+    display: grid;
+    gap: var(--ca-space-2);
+    padding-inline-start: 1.25em;
+  }
+  .ca-essay__body :global(.ca-sources) {
+    padding-top: var(--ca-space-4);
+    border-top: 1px solid var(--ca-color-line);
+    font-size: var(--ca-text-sm);
+    line-height: 1.5;
+    color: var(--ca-color-muted);
+  }
+</style>

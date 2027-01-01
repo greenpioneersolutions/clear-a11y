@@ -1,0 +1,70 @@
+---
+/**
+ * Design-system page only: renders its content twice, pinned to the light theme and to the dark
+ * theme, whatever theme the docs are shown in. The content is a function of the theme name, so
+ * each copy can have its own names (two navigations must not share a label).
+ *
+ *   <ThemePair>{(theme) => <Nav label={`Example, ${theme} theme`} … />}</ThemePair>
+ */
+import type { ThemeName } from '../../styles/brand/tokens.ts';
+
+interface Props {
+  /** Heading level of the "Light theme" and "Dark theme" labels. */
+  level?: 3 | 4 | 5;
+  /** Ids for the two labels, when they belong in the table of contents. */
+  ids?: [string, string];
+  /** Pad the frame (for small components); full-width components go edge to edge. */
+  pad?: boolean;
+}
+
+const { level = 4, ids, pad = false } = Astro.props;
+const Heading = `h${level}` as const;
+const themes: { name: ThemeName; label: string }[] = [
+  { name: 'light', label: 'Light theme' },
+  { name: 'dark', label: 'Dark theme' },
+];
+const rendered = await Promise.all(themes.map((t) => Astro.slots.render('default', [t.name])));
+---
+
+<div class="pair not-content">
+  {
+    themes.map((t, i) => (
+      <div class="pair__item">
+        <Heading class="pair__label" id={ids?.[i]}>
+          {t.label}
+        </Heading>
+        <div class:list={['pair__frame', 'ca', { 'pair__frame--pad': pad }]} data-ca-theme={t.name}>
+          <Fragment set:html={rendered[i]} />
+        </div>
+      </div>
+    ))
+  }
+</div>
+
+<style>
+  .pair {
+    display: grid;
+    gap: 1.5rem;
+    margin-block: 1.5rem 2.5rem;
+  }
+  .pair__item {
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .pair__label {
+    margin: 0;
+    font-size: var(--sl-text-base);
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--sl-color-white);
+  }
+  .pair__frame {
+    container-type: inline-size;
+    min-width: 0;
+    border: 1px solid var(--sl-color-gray-4);
+  }
+  .pair__frame--pad {
+    padding: var(--ca-space-5);
+  }
+</style>
