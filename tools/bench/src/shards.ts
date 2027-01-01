@@ -6,6 +6,7 @@ import {
   type BenchmarkResult,
   type BenchmarkShard,
   type NativeBenchmarkResult,
+  type OcrBenchmarkResult,
   type PdfBenchmarkResult,
   type RepoBenchmarkResult,
 } from '@clear-a11y/runner';
@@ -38,6 +39,7 @@ export interface BenchShardFile {
   gaps: BenchmarkGaps;
   repo?: RepoBenchmarkResult;
   pdf?: PdfBenchmarkResult;
+  ocr?: OcrBenchmarkResult;
   native?: NativeBenchmarkResult;
 }
 
@@ -55,6 +57,7 @@ export interface MergedBenchmark {
   options: ShardRunOptions;
   repo?: RepoBenchmarkResult;
   pdf?: PdfBenchmarkResult;
+  ocr?: OcrBenchmarkResult;
   native?: NativeBenchmarkResult;
 }
 
@@ -131,12 +134,13 @@ export function mergeShards(
       byPage.set(page, [...(byPage.get(page) ?? []), ...findings]);
 
   const scored = scoreBenchmark(expected, byPage, options);
-  const carrier = shards.find((s) => s.repo || s.pdf || s.native);
+  const carrier = shards.find((s) => s.repo || s.pdf || s.ocr || s.native);
   return {
     result: { ...scored, gaps: mergeGaps(shards.map((s) => s.gaps)) },
     options: first.options,
     ...(carrier?.repo ? { repo: carrier.repo } : {}),
     ...(carrier?.pdf ? { pdf: carrier.pdf } : {}),
+    ...(carrier?.ocr ? { ocr: carrier.ocr } : {}),
     ...(carrier?.native ? { native: carrier.native } : {}),
   };
 }

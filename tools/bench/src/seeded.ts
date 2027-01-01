@@ -3,11 +3,13 @@ import { join } from 'node:path';
 import {
   benchmarkToMarkdown,
   nativeBenchmarkToMarkdown,
+  ocrBenchmarkToMarkdown,
   pdfBenchmarkToMarkdown,
   repoBenchmarkToMarkdown,
   type BenchmarkGaps,
   type BenchmarkResult,
   type NativeBenchmarkResult,
+  type OcrBenchmarkResult,
   type PdfBenchmarkResult,
   type RepoBenchmarkResult,
 } from '@clear-a11y/runner';
@@ -17,6 +19,8 @@ export interface SeededRun {
   result: BenchmarkResult;
   repo?: RepoBenchmarkResult;
   pdf?: PdfBenchmarkResult;
+  /** The opt-in OCR engine on its own pages (#174). */
+  ocr?: OcrBenchmarkResult;
   native?: NativeBenchmarkResult;
   /** True when the AI layer ran with the mock provider (`--ai=mock`). */
   ai?: boolean;
@@ -84,13 +88,14 @@ export async function writeResults(
 
 /** `latest.json` and `latest.md` of a seeded run. A sharded run writes these from `bench:merge`. */
 export function seededFiles(run: SeededRun): { json: string; md: string } {
-  const { result, repo, pdf, native } = run;
+  const { result, repo, pdf, ocr, native } = run;
   const json =
     JSON.stringify(
       {
         ...result,
         ...(repo ? { repo } : {}),
         ...(pdf ? { pdf } : {}),
+        ...(ocr ? { ocr } : {}),
         ...(native ? { native } : {}),
       },
       null,
@@ -103,13 +108,14 @@ export function seededFiles(run: SeededRun): { json: string; md: string } {
     benchmarkToMarkdown(result).replace(/\n\n/, `\n${aiNote}\n`) +
     (repo ? `\n${repoBenchmarkToMarkdown(repo)}` : '') +
     (pdf ? `\n${pdfBenchmarkToMarkdown(pdf)}` : '') +
+    (ocr ? `\n${ocrBenchmarkToMarkdown(ocr)}` : '') +
     (native ? `\n${nativeBenchmarkToMarkdown(native)}` : '');
   return { json, md };
 }
 
 /** The headline numbers of a seeded run, on the console. */
 export function logSeededSummary(run: SeededRun, outDir: string): void {
-  const { result, repo, pdf, native } = run;
+  const { result, repo, pdf, ocr, native } = run;
   const p = result.violation.precision;
   console.log(
     `\nRecall ${(result.recall * 100).toFixed(1)}% (${result.matchedIssues}/${result.expectedIssues}) · ` +
@@ -133,6 +139,14 @@ export function logSeededSummary(run: SeededRun, outDir: string): void {
       `PDF layer: recall ${(pdf.recall * 100).toFixed(1)}% (${pdf.matchedIssues}/${pdf.expectedIssues}) · ` +
         `violation precision ${pct(pdf.violation.precision)} (${pdf.violation.truePositive}/${pdf.violation.total}) · ` +
         `noise in correct PDFs ${pdf.correctPatternNoise.length}`,
+    );
+  }
+  if (ocr?.skipped) console.log(`OCR layer: skipped (${ocr.skipped})`);
+  else if (ocr) {
+    console.log(
+      `OCR layer: recall ${(ocr.recall * 100).toFixed(1)}% (${ocr.matchedIssues}/${ocr.expectedIssues}) · ` +
+        `violation precision ${pct(ocr.violation.precision)} (${ocr.violation.truePositive}/${ocr.violation.total}) · ` +
+        `noise on correct pages ${ocr.correctPatternNoise.length}`,
     );
   }
   if (native?.skipped) console.log(`Native layer: skipped (${native.skipped})`);
