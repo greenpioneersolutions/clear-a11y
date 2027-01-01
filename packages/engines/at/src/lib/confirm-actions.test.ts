@@ -9,6 +9,7 @@ import { headingOutlineRule } from '../rules/heading-outline.js';
 import {
   applyReaderVerdict,
   confirmByActions,
+  contradictionQuestion,
   judgeReaderTranscript,
   MAX_LISTEN_MS,
   MAX_READER_ACTIONS,
@@ -321,7 +322,7 @@ describe('recording the verdict on the finding', () => {
     );
   });
 
-  it('a contradiction changes neither tier nor confidence, and is recorded', () => {
+  it('a contradiction keeps a violation a violation, at the same confidence, and is recorded', () => {
     const f = expanded();
     const out = applyReaderVerdict(
       f,
@@ -339,12 +340,43 @@ describe('recording the verdict on the finding', () => {
     expect(out.evidence.announcement).toBe('NVDA said: Delivery times button collapsed');
   });
 
+  it('a contradiction turns a likely finding into a needs-review question quoting the reader', () => {
+    const f = status();
+    const out = applyReaderVerdict(
+      f,
+      'contradicted',
+      'nvda',
+      t(['Add to cart  button'], ['Added to cart']),
+    );
+    expect(out.tier).toBe('needs-review');
+    expect(out.confidence).toBe(f.confidence);
+    expect(out.id).toBe(f.id);
+    expect(out.evidence.data).toMatchObject({ contradictedBy: 'nvda', tierBefore: 'likely' });
+    expect(out.question).toBe(
+      'When the scan pressed this control with the real screen reader running, NVDA said "Add to cart button Added to cart", which doesn\'t match this finding. Listening yourself, is the problem described here still there for screen reader users?',
+    );
+    // A needs-review finding stays one, with its own question.
+    const asked = { ...f, tier: 'needs-review' as const, question: 'Is it announced?' };
+    const kept = applyReaderVerdict(asked, 'contradicted', 'nvda', t(['x'], ['Added to cart']));
+    expect(kept.tier).toBe('needs-review');
+    expect(kept.question).toBe('Is it announced?');
+    expect(kept.evidence.data?.['tierBefore']).toBeUndefined();
+  });
+
+  it('keeps the question short, ending with the question', () => {
+    const q = contradictionQuestion('voiceover', 'word '.repeat(500));
+    expect(q.length).toBeLessThan(400);
+    expect(q).toContain('…"');
+    expect(q.endsWith('?')).toBe(true);
+    expect(contradictionQuestion('voiceover', '')).toContain('VoiceOver spoke,');
+  });
+
   it('an inconclusive reading leaves the finding as it was', () => {
     const f = status();
     expect(applyReaderVerdict(f, 'inconclusive', 'voiceover', t([], []))).toBe(f);
   });
 
-  it('never adds, removes or re-tiers a finding, and never makes a violation', () => {
+  it('never adds or removes a finding, never raises a tier, and never makes a violation', () => {
     const findings = [
       status(),
       error(),
@@ -364,11 +396,21 @@ describe('recording the verdict on the finding', () => {
     ];
     const out = confirmByActions(findings, actions, transcripts, 'voiceover');
     expect(out).toHaveLength(findings.length);
+    const rank = { 'needs-review': 0, likely: 1, violation: 2 } as const;
     out.forEach((f, i) => {
       expect(f.id).toBe(findings[i]!.id);
-      expect(f.tier).toBe(findings[i]!.tier);
+      expect(rank[f.tier]).toBeLessThanOrEqual(rank[findings[i]!.tier]);
       expect(f.confidence).toBeGreaterThanOrEqual(findings[i]!.confidence);
     });
+    // Only the contradicted likely findings changed tier, and only down to needs-review.
+    expect(out.map((f) => f.tier)).toEqual([
+      'likely',
+      'needs-review',
+      'violation',
+      'needs-review',
+      'violation',
+      'violation',
+    ]);
     expect(out.filter((f) => f.tier === 'violation')).toHaveLength(
       findings.filter((f) => f.tier === 'violation').length,
     );

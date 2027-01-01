@@ -156,7 +156,7 @@ describe.each(PAGES)('real screen reader on %s', (path) => {
 });
 
 describe.each(ACTION_PAGES)('real screen reader pressing controls on %s', (path) => {
-  it('records what it said and only raises confidence or notes a contradiction', async () => {
+  it('records what it said; only raises confidence, or lowers a contradicted likely', async () => {
     const plain = await open(path, ACTION_CONFIG, true);
     const without = await createAtEngine().run(plain.ctx);
     await plain.close();
@@ -181,13 +181,19 @@ describe.each(ACTION_PAGES)('real screen reader pressing controls on %s', (path)
     });
 
     expect(without.length).toBeGreaterThan(0);
-    // Never adds, removes or re-tiers a finding.
-    expect(brief(withReader)).toEqual(brief(without));
+    // Never adds or removes a finding. Only a contradicted `likely` changes tier, to needs-review.
+    const ids = (fs: readonly Finding[]) => fs.map((f) => `${f.id} ${f.ruleId}`).sort();
+    expect(ids(withReader)).toEqual(ids(without));
     const before = new Map(without.map((f) => [f.id, f]));
     for (const f of withReader) {
       const was = before.get(f.id)!;
-      if (f.evidence.data?.['contradictedBy']) expect(f.confidence).toBe(was.confidence);
-      else expect(f.confidence).toBeGreaterThanOrEqual(was.confidence);
+      if (f.evidence.data?.['contradictedBy']) {
+        expect(f.confidence).toBe(was.confidence);
+        expect(f.tier).toBe(was.tier === 'likely' ? 'needs-review' : was.tier);
+      } else {
+        expect(f.tier).toBe(was.tier);
+        expect(f.confidence).toBeGreaterThanOrEqual(was.confidence);
+      }
     }
   });
 });

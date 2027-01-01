@@ -6,8 +6,9 @@
  * findings here need an action: the reader's focus is moved to the control (a toggle button, a
  * disclosure button, a tab, the button that shows a message), the control is pressed, and what the
  * reader says is compared with the finding. A confirmation raises confidence; a contradiction is
- * recorded next to the finding. Neither adds, removes or re-tiers a finding (ADR 0015): real
- * readers phrase things differently, and a phrase they did or didn't say is evidence, not proof.
+ * recorded next to the finding and turns a `likely` finding into a `needs-review` question (ADR
+ * 0015, Amendment 1, Proposed). Nothing adds or removes a finding or raises a tier: real readers
+ * phrase things differently, and a phrase they did or didn't say is evidence, not proof.
  *
  * The browser and reader side (reload, focus, press, read the log) is in `reader-actions.ts`.
  */
@@ -299,13 +300,33 @@ export function readerLabel(reader: SupportedScreenReader): string {
   return reader === 'voiceover' ? 'VoiceOver' : 'NVDA';
 }
 
+/** Longest quote of the reader in a question, characters. */
+const MAX_QUESTION_QUOTE = 160;
+
+/**
+ * The yes/no question for a `likely` finding the real reader contradicted: what it said first, the
+ * question last.
+ */
+export function contradictionQuestion(reader: SupportedScreenReader, said: string): string {
+  const flat = said
+    .slice(0, MAX_QUESTION_QUOTE * 4)
+    .replace(/\s+/g, ' ')
+    .trim();
+  const quote =
+    flat.length > MAX_QUESTION_QUOTE ? `${flat.slice(0, MAX_QUESTION_QUOTE - 1)}…` : flat;
+  const heard = quote ? `${readerLabel(reader)} said "${quote}"` : `${readerLabel(reader)} spoke`;
+  return `When the scan pressed this control with the real screen reader running, ${heard}, which doesn't match this finding. Listening yourself, is the problem described here still there for screen reader users?`;
+}
+
 /**
  * The finding with the real reader's verdict recorded. `confirmed`: higher confidence,
- * `evidence.data.confirmedBy` and `confirmedSpeech`. `contradicted`: confidence and tier unchanged,
- * `evidence.data.contradictedBy` and `contradictedSpeech`. Either way what the reader said is added
- * to `evidence.announcement` as one line naming the reader ("VoiceOver said: Bold, toggle button /
- * …"), after what was there. `inconclusive`: the finding unchanged. Never adds, removes or re-tiers
- * a finding.
+ * `evidence.data.confirmedBy` and `confirmedSpeech`. `contradicted`: `evidence.data.contradictedBy`
+ * and `contradictedSpeech`, and a `likely` finding becomes `needs-review` with a question that quotes
+ * the reader (`evidence.data.tierBefore` keeps "likely"); a `violation` or `needs-review` keeps its
+ * tier, and confidence never changes (ADR 0015, Amendment 1, Proposed). Either way what the reader
+ * said is added to `evidence.announcement` as one line naming the reader ("VoiceOver said: Bold,
+ * toggle button / …"), after what was there. `inconclusive`: the finding unchanged. Never adds or
+ * removes a finding, and never raises a tier.
  */
 export function applyReaderVerdict(
   f: Finding,
@@ -326,9 +347,13 @@ export function applyReaderVerdict(
       : line
     : f.evidence.announcement;
   const confirmed = verdict === 'confirmed';
+  const lower = !confirmed && f.tier === 'likely';
   return {
     ...f,
     confidence: confirmed ? confirmWithScreenReader(f.confidence, true) : f.confidence,
+    ...(lower
+      ? { tier: 'needs-review' as const, question: contradictionQuestion(reader, said ?? '') }
+      : {}),
     evidence: {
       ...f.evidence,
       ...(announcement !== undefined ? { announcement } : {}),
@@ -336,7 +361,11 @@ export function applyReaderVerdict(
         ...f.evidence.data,
         ...(confirmed
           ? { confirmedBy: reader, ...(said ? { confirmedSpeech: said } : {}) }
-          : { contradictedBy: reader, ...(said ? { contradictedSpeech: said } : {}) }),
+          : {
+              contradictedBy: reader,
+              ...(said ? { contradictedSpeech: said } : {}),
+              ...(lower ? { tierBefore: 'likely' } : {}),
+            }),
       },
     },
   };
@@ -345,7 +374,7 @@ export function applyReaderVerdict(
 /**
  * Applies what the real reader said for each action to the findings it checks. `transcripts[i]` is
  * what it said for `actions[i]` (undefined when the action could not be done). Same findings, same
- * order, same tiers.
+ * order; only a contradicted `likely` finding changes tier, to `needs-review`.
  */
 export function confirmByActions(
   findings: readonly Finding[],
