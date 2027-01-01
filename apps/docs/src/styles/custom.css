@@ -1,7 +1,129 @@
 /*
- * Theme overrides found by scanning this site with Clear A11Y (see README and
- * docs/decisions-pending/S15.md). Each rule says which finding it fixes.
+ * The docs in the website's brand (#217), then theme overrides found by scanning this site with
+ * Clear A11Y (see README and docs/decisions-pending/S15.md). Each fix says which finding it fixes.
  */
+
+/*
+ * Brand: Starlight's colours and fonts mapped onto the brand tokens (src/styles/brand/tokens.css,
+ * loaded before this file). The tokens switch with `data-theme`, so one mapping covers both
+ * themes. Every colour below is a token, and every text, mark and focus-ring pair it makes is one
+ * that tokens.test.ts checks for contrast in both themes:
+ *
+ *   text, headings, sidebar links (white, gray-1, gray-2)  ink     on bg, surface or focus-tint
+ *   secondary text, resting field borders (gray-3)          muted   on bg or surface
+ *   edges of controls (gray-4)                              line-strong
+ *   dividers, decoration only (gray-5, hairlines)           line
+ *   header, sidebar and page (bg-nav, bg-sidebar, black)    bg
+ *   code blocks, search dialog, inline code (gray-6, 7)     surface
+ *   links, accents, skip link, focus ring                   focus   (on-focus on a focus fill)
+ *
+ * Starlight's tip, caution and danger asides keep Starlight's own hues: the brand's red, amber,
+ * teal and green mean the finding tiers and nothing else. Notes use the brand's focus blue.
+ */
+:root {
+  --sl-font: var(--ca-font-sans);
+  --sl-font-mono: var(--ca-font-mono);
+  --sl-line-height: var(--ca-leading-body);
+
+  --sl-color-white: var(--ca-color-ink);
+  --sl-color-gray-1: var(--ca-color-ink);
+  --sl-color-gray-2: var(--ca-color-ink);
+  --sl-color-gray-3: var(--ca-color-muted);
+  --sl-color-gray-4: var(--ca-color-line-strong);
+  --sl-color-gray-5: var(--ca-color-line);
+  --sl-color-gray-6: var(--ca-color-surface);
+  --sl-color-gray-7: var(--ca-color-surface);
+  --sl-color-black: var(--ca-color-bg);
+
+  --sl-color-accent-low: var(--ca-color-focus-tint);
+  --sl-color-accent: var(--ca-color-focus);
+  --sl-color-accent-high: var(--ca-color-focus);
+
+  --sl-color-text: var(--ca-color-ink);
+  --sl-color-text-accent: var(--ca-color-focus);
+  --sl-color-text-invert: var(--ca-color-on-focus);
+  --sl-color-bg: var(--ca-color-bg);
+  --sl-color-bg-nav: var(--ca-color-bg);
+  --sl-color-bg-sidebar: var(--ca-color-bg);
+  --sl-color-bg-inline-code: var(--ca-color-surface);
+  --sl-color-bg-accent: var(--ca-color-focus);
+  --sl-color-hairline-light: var(--ca-color-line);
+  --sl-color-hairline: var(--ca-color-line);
+  --sl-color-hairline-shade: var(--ca-color-line);
+}
+
+/* Headings: the brand's heavy weight for page and section titles, as on the marketing pages. */
+h1#_top,
+.sl-markdown-content :is(h1, h2):not(:where(.not-content *)) {
+  font-weight: var(--ca-weight-heading);
+  line-height: var(--ca-leading-heading);
+  letter-spacing: -0.01em;
+}
+
+/* Links in the content: the brand's underline. */
+.sl-markdown-content a:not(:where(.not-content *)) {
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.18em;
+}
+.sl-markdown-content a:not(:where(.not-content *)):hover {
+  text-decoration-thickness: 0.16em;
+}
+
+/* Inline code: a surface chip with a hairline edge (the edge is decoration; the text carries it). */
+.sl-markdown-content code:not(:where(.not-content *)) {
+  border: 1px solid var(--ca-color-line);
+  border-radius: var(--ca-radius-sm);
+}
+/* In asides, on the page colour, so code and links in code keep their contrast on any tint. */
+.sl-markdown-content .starlight-aside code:not(:where(.not-content *)) {
+  background-color: var(--ca-color-bg);
+}
+
+/* Tables: a stronger rule under the header row, hairlines between rows. */
+.sl-markdown-content th:not(:where(.not-content *)) {
+  border-bottom: 2px solid var(--ca-color-line-strong);
+}
+
+/* Notes in the brand's focus blue (see the mapping above for the other asides). */
+.starlight-aside--note {
+  --sl-color-asides-text-accent: var(--ca-color-focus);
+  --sl-color-asides-border: var(--ca-color-focus);
+  background-color: var(--ca-color-focus-tint);
+}
+
+/*
+ * One focus ring for everything focusable, as on the marketing pages: 3 px of focus blue, 2 px
+ * clear of the control (WCAG 2.4.7, 2.4.11, 1.4.11). `:where()` keeps it at zero specificity so
+ * the code-block and "On this page" rules further down still win where they draw it inside.
+ */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: var(--ca-focus-width) solid var(--ca-color-focus);
+  outline-offset: var(--ca-focus-offset);
+}
+mobile-starlight-toc summary:focus-visible {
+  outline-offset: var(--sl-outline-offset-inside);
+}
+
+/*
+ * states/selected-color-only (WCAG 1.4.1): the sidebar marks the current page with more than a
+ * colour: a focus-blue bar at its start edge (the focus path's width) and the heavy weight, on a
+ * focus tint. The bar takes its width out of the start padding, so the text doesn't move.
+ */
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:hover,
+.sidebar-content a[aria-current='page']:focus {
+  color: var(--ca-color-ink);
+  background-color: var(--ca-color-focus-tint);
+  font-weight: var(--ca-weight-heading);
+  border-inline-start: var(--ca-path-width) solid var(--ca-color-focus);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  padding-inline-start: calc(var(--sl-sidebar-item-padding-inline, 0.5rem) - var(--ca-path-width));
+}
+.sidebar-content a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
 
 /*
  * static/label-content-name-mismatch + at/label-in-name (WCAG 2.5.3): the search button's visible
@@ -14,11 +136,12 @@ site-search button[data-open-modal] > kbd {
 
 /*
  * visual/non-text-contrast (WCAG 1.4.11): the theme select had no border or fill, so its boundary
- * had 1:1 contrast against the page.
+ * had 1:1 contrast against the page. The brand's edge colour for controls has a contrast ratio of
+ * at least 3:1 against the header in both themes.
  */
 starlight-theme-select select {
-  border: 1px solid var(--sl-color-gray-3);
-  border-radius: 0.25rem;
+  border: 1px solid var(--ca-color-line-strong);
+  border-radius: var(--ca-radius-sm);
 }
 
 /*
@@ -111,11 +234,12 @@ starlight-theme-select select {
 }
 /*
  * visual/placeholder-contrast (WCAG 1.4.3): Pagefind fades the field's "Search" placeholder to
- * `opacity: 0.2`, about 1.5:1 against the field. The theme's secondary text color at full
- * opacity has a contrast ratio of at least 4.5:1 against the field in both themes.
+ * `opacity: 0.2`, about 1.5:1 against the field. The brand's muted text colour at full opacity has
+ * a contrast ratio of at least 4.5:1 against the field in both themes, and still reads as a hint
+ * rather than typed text.
  */
 #starlight__search .pagefind-ui__search-input::placeholder {
-  color: var(--sl-color-gray-2);
+  color: var(--ca-color-muted);
   opacity: 1;
 }
 #starlight__search .pagefind-ui__button {

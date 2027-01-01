@@ -1,6 +1,7 @@
 import {
   REDACTED,
   createRedactionSet,
+  cssEscapeIdentifier,
   decodeEntities,
   foldCase,
   redactionForms,
@@ -428,6 +429,114 @@ describe('createRedactionSet', () => {
       const long = `${'correct hors'.repeat(20_000)}correct h…`;
       expect(set.redact(long).endsWith(`${REDACTED}…`)).toBe(true);
     });
+  });
+});
+
+describe('cssEscapeIdentifier', () => {
+  it('escapes a value as CSS.escape does at the start of an identifier', () => {
+    expect(cssEscapeIdentifier('jane.doe@example.com')).toBe('jane\\.doe\\@example\\.com');
+    expect(cssEscapeIdentifier('1234abcd!')).toBe('\\31 234abcd\\!');
+    expect(cssEscapeIdentifier('my secret')).toBe('my\\ secret');
+    expect(cssEscapeIdentifier('hunter2pass!')).toBe('hunter2pass\\!');
+    expect(cssEscapeIdentifier('-')).toBe('\\-');
+    expect(cssEscapeIdentifier('-1a')).toBe('-\\31 a');
+    expect(cssEscapeIdentifier('--1')).toBe('--1');
+    expect(cssEscapeIdentifier('_1')).toBe('_1');
+    expect(cssEscapeIdentifier('a\0b')).toBe('a\uFFFDb');
+    expect(cssEscapeIdentifier('a\u0001b\u007f')).toBe('a\\1 b\\7f ');
+    expect(cssEscapeIdentifier('\u001f')).toBe('\\1f ');
+    expect(cssEscapeIdentifier('9ñandú wörld')).toBe('\\39 ñandú\\ wörld');
+    expect(cssEscapeIdentifier('\u{1F600}x')).toBe('\u{1F600}x');
+    expect(cssEscapeIdentifier('a"b\'c\\d/e')).toBe('a\\"b\\\'c\\\\d\\/e');
+    expect(cssEscapeIdentifier('')).toBe('');
+  });
+
+  it('leaves digits and dashes alone inside an identifier', () => {
+    expect(cssEscapeIdentifier('1234abcd!', false)).toBe('1234abcd\\!');
+    expect(cssEscapeIdentifier('-1a', false)).toBe('-1a');
+    expect(cssEscapeIdentifier('-', false)).toBe('-');
+    // Control characters and NUL are escaped wherever they are.
+    expect(cssEscapeIdentifier('1\u0001\0', false)).toBe('1\\1 \uFFFD');
+  });
+
+  it('escapes a long adversarial value in linear time, with no regex', () => {
+    const value = '1.'.repeat(50_000);
+    // `\31 ` for the first digit, `\.` for each dot, the other digits as they are.
+    expect(cssEscapeIdentifier(value)).toHaveLength(4 + 2 * 50_000 + 49_999);
+    expect(cssEscapeIdentifier(value, false)).toHaveLength(3 * 50_000);
+  });
+});
+
+describe('CSS-escaped forms in redaction', () => {
+  it('lists the forms at the start of an identifier and inside one, only when they differ', () => {
+    expect(redactionForms('1234abcd!')).toEqual(
+      expect.arrayContaining([
+        '\\31 234abcd\\!',
+        '1234abcd\\!',
+        // The same, quoted in a JSON or JavaScript string.
+        '\\\\31 234abcd\\\\!',
+        '1234abcd\\\\!',
+      ]),
+    );
+    expect(redactionForms('Hunter22').some((f) => f.includes('\\'))).toBe(false);
+  });
+
+  it("redacts the issue's selectors", () => {
+    const set = createRedactionSet([
+      { placeholder: '${env:CLEAR_A11Y_FLOW_USER}', value: 'jane.doe@example.com' },
+      { placeholder: '${secret:code}', value: '1234abcd!' },
+      { placeholder: '${secret:phrase}', value: 'my secret' },
+      { placeholder: '${secret:pw}', value: 'hunter2pass!' },
+    ]);
+    expect(set.redact('#account-jane\\.doe\\@example\\.com')).toBe(`#account-${REDACTED}`);
+    expect(set.redact('Element #\\31 234abcd\\! has no name')).toBe(
+      `Element #${REDACTED} has no name`,
+    );
+    expect(set.redact('#\\31 234ABCD\\!')).toBe(`#${REDACTED}`);
+    // After a prefix the value's first digit isn't escaped.
+    expect(set.redact('#account-1234abcd\\!')).toBe(`#account-${REDACTED}`);
+    // After a lone dash the leading form applies.
+    expect(set.redact('#-\\31 234abcd\\!')).toBe(`#-${REDACTED}`);
+    expect(set.redact('#my\\ secret > span')).toBe(`#${REDACTED} > span`);
+    expect(set.redact('.hunter2pass\\!')).toBe(`.${REDACTED}`);
+    expect(set.redact('document.querySelector("#my\\\\ secret")')).toBe(
+      `document.querySelector("#${REDACTED}")`,
+    );
+  });
+
+  it('redacts a final hex escape with or without its trailing space', () => {
+    const set = createRedactionSet([{ placeholder: 'p', value: 'ab12\u0001' }]);
+    expect(set.redact('#ab12\\1  > b')).toBe(`#${REDACTED} > b`);
+    expect(set.redact('Selector: #ab12\\1')).toBe(`Selector: #${REDACTED}`);
+  });
+
+  it('redacts the escaped form of a ${secret:...} value in a finding', () => {
+    const r = resolveFlowValues(flowOf(type('${secret:pw}', 'Password')), {
+      env: {},
+      secrets: { pw: '42 Pässwört!' },
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const set = createRedactionSet(r.resolved);
+    const finding = {
+      message: 'The element #\\34 2\\ Pässwört\\! has no accessible name.',
+      target: { selector: 'div.user-42\\ Pässwört\\! > button' },
+      evidence: { axTree: 'button "#\\34 2\\ PÄSSWÖRT\\!"', focusPath: ['#\\34 2\\ Pässwört\\!'] },
+    };
+    expect(set.redactDeep(finding)).toEqual({
+      message: `The element #${REDACTED} has no accessible name.`,
+      target: { selector: `div.user-${REDACTED} > button` },
+      evidence: { axTree: `button "#${REDACTED}"`, focusPath: [`#${REDACTED}`] },
+    });
+  });
+
+  it('redacts escaped forms in a long adversarial text quickly', () => {
+    const set = createRedactionSet([{ placeholder: 'p', value: '1234abcd!' }]);
+    const text = `${'#\\31 234abcd\\'.repeat(20_000)}#\\31 234abcd\\!`;
+    expect(set.redact(text).endsWith(`#${REDACTED}`)).toBe(true);
+    const long = createRedactionSet([{ placeholder: 'p', value: `1${'!'.repeat(999)}` }]);
+    const escaped = `\\31 ${'\\!'.repeat(999)}`;
+    expect(long.redact(`#${escaped}.x`)).toBe(`#${REDACTED}.x`);
   });
 });
 

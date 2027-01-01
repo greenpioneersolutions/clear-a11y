@@ -655,6 +655,9 @@ describe('program', () => {
     const h = io();
     expect(await run(['--help'], h.io)).toBe(0);
     expect(h.out.join('')).toContain('scan [options] <targets...>');
+    expect(h.out.join('')).toContain(
+      'Learn more about Clear A11Y: https://greenpioneersolutions.github.io/clear-a11y/',
+    );
     expect(await run(['--version'], io().io)).toBe(0);
   });
 

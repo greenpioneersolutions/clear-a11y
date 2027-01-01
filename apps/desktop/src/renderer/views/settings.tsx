@@ -516,6 +516,9 @@ function CalibrationSection({ api, announce }: Pick<ViewProps, 'api' | 'announce
   );
 }
 
+/** The project website (#230). Links leave the app: the main process opens them in the browser. */
+const WEBSITE_URL = 'https://greenpioneersolutions.github.io/clear-a11y/';
+
 function AboutSection({ api }: Pick<ViewProps, 'api'>) {
   const [info, setInfo] = useState<AppInfo>();
   useEffect(() => {
@@ -545,6 +548,9 @@ function AboutSection({ api }: Pick<ViewProps, 'api'>) {
           {info.electronVersion ? `, Electron ${info.electronVersion}` : ''}
         </dd>
       </dl>
+      <p>
+        <a href={WEBSITE_URL}>Learn more about Clear A11Y on its website (opens in your browser)</a>
+      </p>
     </section>
   );
 }
