@@ -1,4 +1,9 @@
-import { isSameDocument, type Page, type PageContext } from '@clear-a11y/browser';
+import {
+  isSameDocument,
+  retryInterruptedNavigation,
+  type Page,
+  type PageContext,
+} from '@clear-a11y/browser';
 import {
   detectWindowOpenedOnLoad,
   windowOpenedOnLoadRule,
@@ -59,9 +64,12 @@ export async function recordLoadWindows(
   let script: { dispose(): Promise<void> } | null = null;
   try {
     script = await page.addInitScript(installLoadWindowRecorder, MAX_OPENED);
-    // A change of only the #hash would not load the page again.
-    if (isSameDocument(page.url(), url)) await page.goto('about:blank', { timeout: timeoutMs });
-    await page.goto(url, { waitUntil: 'load', timeout: timeoutMs });
+    // A change of only the #hash would not load the page again. Tried again when the page's own
+    // navigation (still in flight from an earlier check) interrupts it.
+    await retryInterruptedNavigation(page, timeoutMs, async () => {
+      if (isSameDocument(page.url(), url)) await page.goto('about:blank', { timeout: timeoutMs });
+      await page.goto(url, { waitUntil: 'load', timeout: timeoutMs });
+    });
     await page.waitForTimeout(LOAD_SETTLE_MS);
     const opened = await page.evaluate(readLoadWindows);
     return { opened, popups: popups.slice() };

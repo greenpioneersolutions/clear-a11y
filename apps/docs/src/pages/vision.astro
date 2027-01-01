@@ -1,0 +1,12 @@
+---
+// Placeholder until its own ticket writes the page (see src/site/pages.ts for its summary).
+import PlaceholderPage from '../components/site/PlaceholderPage.astro';
+import MarketingLayout from '../layouts/MarketingLayout.astro';
+import { marketingPage } from '../site/pages.ts';
+
+const page = marketingPage('vision/');
+---
+
+<MarketingLayout page={page}>
+  <PlaceholderPage page={page} />
+</MarketingLayout>

@@ -1,7 +1,6 @@
 ---
-title: Clear A11Y
-description: Open-source accessibility testing that works like a human accessibility expert, not just a rules scanner.
-template: splash
+title: Documentation
+description: Open-source accessibility testing that works like a human accessibility expert, not just a rules scanner. Start here.
 ---
 
 Clear A11Y finds the accessibility barriers people with disabilities actually run into. Point it at a **live website**, a **source repo** or a **native iOS or Android app**. It opens your pages in a real browser and tests them the way an expert auditor would: it presses Tab and watches where focus goes, opens menus and dialogs, submits forms with errors, zooms to 400%, measures real pixel contrast and reads the accessibility tree that screen readers use.
