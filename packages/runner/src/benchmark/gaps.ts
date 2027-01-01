@@ -63,7 +63,7 @@ export function createGapTally(options: GapTallyOptions = {}): GapTally {
           continue;
         }
         withGap.add(view);
-        // Opt-in engines (pdf, ai, persona) don't make a run partial.
+        // Opt-in engines (pdf, ai, persona, ocr) don't make a run partial.
         if (familyOfEngine(e.engine) === undefined) {
           const p = partial.get(view) ?? {
             reasons: new Set(),

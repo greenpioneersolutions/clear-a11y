@@ -79,6 +79,7 @@ import {
 } from './color-scheme.js';
 import { assertLandedOnTarget } from './egress.js';
 import { createEngines } from './engines.js';
+import { attachImageTextTo } from './ocr.js';
 import { ENGINE_NAME as AT_ENGINE } from '@clear-a11y/engine-at';
 import {
   ENGINE_NAME as STATES_ENGINE,
@@ -510,6 +511,12 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       for (const engine of readOnly.filter(applies).filter((e) => e.readsObservations)) {
         await runEngine(engine, ctxFor(shared.page, state), out, { config, log });
       }
+      // The words engine-ocr read in images go with at/image-of-text findings (ADR 0037).
+      attachImageTextTo(
+        out.findings,
+        { url, state: state.id, viewport: viewport.name },
+        observations,
+      );
       if (shared !== base) await shared.close();
     }
     // engine-states' findings carry the states it opened; its budget cut on default covers them.
@@ -763,6 +770,7 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     for (const engine of plan.live.filter((e) => e.readsObservations)) {
       await runEngine(engine, live(page), out, { config, log });
     }
+    attachImageTextTo(out.findings, { url, state, viewport: viewport.name }, liveObservations);
 
     /**
      * Runs one engine or joined check on a fresh replay of the step, with `ctx.restore` for its own
@@ -1122,6 +1130,8 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       };
     },
     async close() {
+      // Engines that keep something for the whole scan (engine-ocr's worker thread) let it go.
+      await Promise.all(engines.map((e) => e.close?.().catch(() => undefined)));
       if (ownSession) await session.close();
     },
   };

@@ -1,0 +1,140 @@
+{
+  "$comment": "tesseract.js 7.0.0, eng 4.0.0_best_int, LSTM only, on fixtures/site/_assets/ocr at device scale 1 (recorded by hand for unit tests; words only)",
+  "pages": {
+    "coats-offer-text.png": {
+      "blocks": [
+        {
+          "paragraphs": [
+            {
+              "lines": [
+                {
+                  "words": [
+                    {
+                      "text": "Winter",
+                      "confidence": 96
+                    },
+                    {
+                      "text": "coats",
+                      "confidence": 95
+                    },
+                    {
+                      "text": "half",
+                      "confidence": 95
+                    },
+                    {
+                      "text": "price",
+                      "confidence": 96
+                    },
+                    {
+                      "text": "this",
+                      "confidence": 96
+                    },
+                    {
+                      "text": "week",
+                      "confidence": 95
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "free-delivery-text.png": {
+      "blocks": [
+        {
+          "paragraphs": [
+            {
+              "lines": [
+                {
+                  "words": [
+                    {
+                      "text": "Free",
+                      "confidence": 96
+                    },
+                    {
+                      "text": "delivery",
+                      "confidence": 96
+                    },
+                    {
+                      "text": "on",
+                      "confidence": 96
+                    },
+                    {
+                      "text": "every",
+                      "confidence": 96
+                    },
+                    {
+                      "text": "order",
+                      "confidence": 96
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "bakery-shopfront.png": {
+      "blocks": [
+        {
+          "paragraphs": [
+            {
+              "lines": [
+                {
+                  "words": [
+                    {
+                      "text": "FRESH",
+                      "confidence": 96
+                    },
+                    {
+                      "text": "BREAD",
+                      "confidence": 96
+                    },
+                    {
+                      "text": "DAILY",
+                      "confidence": 95
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "brightside-logo.png": {
+      "blocks": [
+        {
+          "paragraphs": [
+            {
+              "lines": [
+                {
+                  "words": [
+                    {
+                      "text": "(",
+                      "confidence": 0
+                    },
+                    {
+                      "text": "Brightside",
+                      "confidence": 96
+                    },
+                    {
+                      "text": "Bakery",
+                      "confidence": 95
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "loaf-photo.png": {
+      "blocks": []
+    }
+  }
+}

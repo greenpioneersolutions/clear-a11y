@@ -1,0 +1,31 @@
+{
+  "page": "ocr/image-text-not-in-alt.html",
+  "title": "Offers page: images of words their alt text doesn't say",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "ocr/image-text-not-in-alt#coats-offer",
+      "wcag": ["1.1.1"],
+      "selector": "#coats-offer",
+      "layer": "ocr",
+      "description": "A banner reading \"Winter coats half price this week\" has the alt text \"Offer\": people who can't see it miss the offer.",
+      "ruleId": "ocr/image-text-not-in-alt"
+    },
+    {
+      "id": "ocr/image-text-not-in-alt#free-delivery",
+      "wcag": ["1.1.1"],
+      "selector": "#free-delivery",
+      "layer": "ocr",
+      "description": "An image reading \"Free delivery on every order\" is marked as decoration (alt=\"\"), and the page doesn't say it anywhere else.",
+      "ruleId": "ocr/image-text-not-in-alt"
+    },
+    {
+      "id": "ocr/image-text-not-in-alt#join",
+      "wcag": ["1.1.1"],
+      "selector": "#join",
+      "layer": "ocr",
+      "description": "An image button reading \"Join our weekly newsletter\" is named \"Go\".",
+      "ruleId": "ocr/image-text-not-in-alt"
+    }
+  ]
+}
