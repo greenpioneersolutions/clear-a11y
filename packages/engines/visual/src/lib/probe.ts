@@ -4216,9 +4216,10 @@ export function installVisualProbe(): void {
 
   const SPACING_ID = 'ca11y-visual-text-spacing';
   // WCAG 1.4.12 metrics, as in the W3C-referenced text spacing bookmarklet.
+  // The same text as TEXT_SPACING_CSS (text-spacing-style.ts), which the runner injects into
+  // replays of a recorded flow; this copy runs in the page, and a unit test keeps them equal.
   const SPACING_CSS =
-    '*,*::before,*::after{line-height:1.5!important;letter-spacing:0.12em!important;word-spacing:0.16em!important}' +
-    'p{margin-bottom:2em!important}';
+    '*,*::before,*::after{line-height:1.5!important;letter-spacing:0.12em!important;word-spacing:0.16em!important}p{margin-bottom:2em!important}';
   /** The same values, for style attributes that set a property with !important ([property, value, only on]). */
   const SPACING_INLINE: [string, string, string?][] = [
     ['line-height', '1.5'],

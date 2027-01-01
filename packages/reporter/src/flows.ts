@@ -103,6 +103,9 @@ const JOIN_STEPS: Readonly<Record<string, string>> = {
   'bypass-navigation': 'the check for a way to skip repeated navigation',
 };
 
+/** The runner's text spacing journey check, as `enginesNotRun` names it (ADR 0035, Amendment 6). */
+const TEXT_SPACING_JOURNEY = 'text-spacing-journey';
+
 /**
  * Why an engine (or one of the runner's joined checks) listed in a scan step's `enginesNotRun`
  * did not run there. The record names it only, so the reason follows the runner's rules
@@ -115,6 +118,13 @@ export function engineNotRunReason(
   const family = familyOfEngine(engine);
   if (family === 'ai' || family === 'persona') {
     return 'it sends page content to a model, and flow pages are never sent to one';
+  }
+  if (engine === TEXT_SPACING_JOURNEY) {
+    // ADR 0035, Amendment 6: it replays the journey itself, last, and only above the default limit.
+    const it =
+      'it is the text spacing journey check, which replays the flow with text spacing applied';
+    if (scan.replaysSkipped !== undefined) return `${it}, and no replay of this step was made`;
+    return `${it}. It runs only at the flow's last scan step that gets replays, when ${REPLAY_SETTING} is above 3 and replays are left after the engines and the other joined checks. Raising ${REPLAY_SETTING} in your configuration runs it`;
   }
   const what = JOIN_STEPS[engine];
   const it = what ? `it is ${what}, which changes the page` : 'it changes the page';
