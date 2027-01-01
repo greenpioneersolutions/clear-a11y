@@ -247,5 +247,6 @@ export const RELATIONSHIP_REQUIREMENTS: Readonly<
   'unmarked-accordion': [],
   'unmarked-menu': [],
   drag: [],
+  'nav-menu': [],
   lightbox: [],
 });

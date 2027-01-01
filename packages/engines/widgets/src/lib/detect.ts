@@ -2,6 +2,7 @@ import type { Page } from '@clear-a11y/browser';
 import { classifyCustomControls, collectCustomControls } from './contracts/custom-control.js';
 import { classifyLightboxes, collectLightboxes } from './contracts/dialog-controls.js';
 import { detectDrag } from './contracts/drag.js';
+import { classifyNavMenus, collectNavMenus } from './contracts/nav-menu.js';
 import { classifyUnmarked, collectUnmarked } from './contracts/unmarked.js';
 import type { Widget } from './types.js';
 
@@ -218,14 +219,36 @@ function collectRaw(): RawElement[] {
 }
 
 /**
- * Finds the widgets on the current page: those that declare an ARIA role first, then custom
- * controls, then components recognized by structure (unmarked tabs, accordions and menus), then
+ * Pure: adds the navigation submenus, and drops the disclosure or menu-button entry of each of
+ * their triggers, since the navigation menu contract runs the disclosure checks itself (and a
+ * menu-button script finds no role="menu" popup to test).
+ */
+export function withNavMenus(detection: Detection, navMenus: readonly Widget[]): Detection {
+  if (!navMenus.length) return detection;
+  const triggers = new Set(navMenus.map((w) => w.selector));
+  return {
+    ...detection,
+    widgets: [
+      ...detection.widgets.filter(
+        (w) => !((w.kind === 'disclosure' || w.kind === 'menu-button') && triggers.has(w.selector)),
+      ),
+      ...navMenus,
+    ],
+  };
+}
+
+/**
+ * Finds the widgets on the current page: those that declare an ARIA role first (a navigation
+ * trigger's submenu replaces its disclosure or menu-button entry), then custom controls, then components recognized by structure (unmarked tabs, accordions and menus), then
  * drag groups (sortable lists, boards, drag handles and drop zones), then lightbox triggers
  * (image links and lightbox script markup). A control tested as a custom
  * control is not tested again as part of an unmarked component.
  */
 export async function detectWidgets(page: Page): Promise<Detection> {
-  const detection = classifyWidgets(await page.evaluate(collectRaw));
+  const detection = withNavMenus(
+    classifyWidgets(await page.evaluate(collectRaw)),
+    classifyNavMenus(await page.evaluate(collectNavMenus)),
+  );
   const controls = classifyCustomControls(await page.evaluate(collectCustomControls));
   const unmarked = classifyUnmarked(
     await page.evaluate(collectUnmarked),

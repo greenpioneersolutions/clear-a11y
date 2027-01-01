@@ -18,6 +18,7 @@ import { runDrag } from './contracts/drag.js';
 import { runGrid } from './contracts/grid.js';
 import { runListbox } from './contracts/listbox.js';
 import { runMenuButton, runMenubar } from './contracts/menu.js';
+import { runNavMenu } from './contracts/nav-menu.js';
 import { runRadioGroup } from './contracts/radio-group.js';
 import { runSlider } from './contracts/slider.js';
 import { runTabs } from './contracts/tabs.js';
@@ -51,6 +52,7 @@ const CONTRACTS: Record<WidgetKind, (drv: Driver, widget: Widget) => Promise<Pro
   'unmarked-accordion': runUnmarked,
   'unmarked-menu': runUnmarked,
   drag: runDrag,
+  'nav-menu': runNavMenu,
   lightbox: runLightbox,
 };
 
