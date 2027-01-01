@@ -42,6 +42,20 @@ describe('optInFromConfig', () => {
     expect(narrowed({ engines: { ocr: false } })).toBe(false);
   });
 
+  it('has flash with visual.flash on and engine-visual running, and never for an app scan', () => {
+    expect(optIn({ visual: { flash: true } })).toEqual(['flash']);
+    expect(optIn({ engines: { ocr: true }, visual: { flash: true } })).toEqual(['ocr', 'flash']);
+    expect(optIn({ visual: { flash: false } })).toEqual([]);
+    // engine-visual off: the flash check never runs.
+    expect(optIn({ engines: { visual: false }, visual: { flash: true } })).toEqual([]);
+    expect(optInFromConfig(resolveConfig({ visual: { flash: true } }), 'app')).toEqual([]);
+  });
+
+  it('does not count visual.flash off (its default) or on as narrowing the run', () => {
+    expect(narrowed({ visual: { flash: false } })).toBe(false);
+    expect(narrowed({ visual: { flash: true } })).toBe(false);
+  });
+
   it('has persona when personas lists tasks that can all run', () => {
     expect(optIn({ personas: { tasks: [task()] } })).toEqual(['persona']);
     expect(optIn({ personas: { tasks: [] } })).toEqual([]);

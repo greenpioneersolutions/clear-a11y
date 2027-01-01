@@ -2018,11 +2018,14 @@ describe('engine-visual (integration)', () => {
       const fx = await harness.open('visual/flash-threshold.html', {
         config: { visual: flashOnly },
       });
-      const findings = await createVisualEngine().run(fx.ctx);
+      const engine = createVisualEngine();
+      const findings = await engine.run(fx.ctx);
       const f = expectFinding(findings, {
         ruleId: 'visual/flash-threshold',
         selector: '#sale-banner',
       });
+      // It finished: the run may claim the `flash` opt-in family.
+      expect(engine.incompleteFamilies?.()).toEqual([]);
       expect(f.tier).toBe('violation');
       expect(f.wcag).toEqual(['2.3.1']);
       expect(f.evidence.data?.flash).toMatchObject({
@@ -2035,6 +2038,17 @@ describe('engine-visual (integration)', () => {
       expect(findings).toHaveLength(1);
       // The recording ran on its own page, closed afterwards.
       expect(fx.page.context().pages()).toHaveLength(1);
+      await fx.close();
+    });
+
+    it('reports the flash family incomplete when the time budget cuts the recording short', async () => {
+      // A 10 s recording in engine-visual's minimum budget of 5 s: cut short.
+      const fx = await harness.open('visual/flash-threshold.html', {
+        config: { timeoutMs: 2_000, visual: { ...flashOnly, flashObserveMs: 10_000 } },
+      });
+      const engine = createVisualEngine();
+      await engine.run(fx.ctx);
+      expect(engine.incompleteFamilies?.()).toEqual(['flash']);
       await fx.close();
     });
 

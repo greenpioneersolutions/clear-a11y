@@ -48,6 +48,8 @@ The method is that of EA's [IRIS](https://github.com/electronicarts/IRIS) (BSD-3
 
 The evidence records the kind (general or red), the transitions in the worst second, the area measured, the limit, where on the page it flashes, when, and the coherence.
 
+**Fixed or just not checked?** The check is an opt-in family of its own (`flash`). A later scan with `visual.flash` off can't see flashing, so a flash finding missing from that scan is not counted as fixed. The same holds when the check fails or runs out of time on a page. Scan again with `visual.flash` on, or retest, to confirm a fix.
+
 **Not covered:** the part of the page below the first screen (only the viewport is recorded), flashing that starts only after a click or hover, a CSS animation that finished before the page settled and keeps no end state (`animation-fill-mode`), timers in workers, and the first seconds of script-driven flashing (timers run on from the moment the recording starts). Flashing in iframes is stepped with the page (up to 10 frames). IRIS's pattern detection and its "extended failure" are broadcast rules, not part of WCAG 2.3.1, and are not checked.
 
 ## How to fix

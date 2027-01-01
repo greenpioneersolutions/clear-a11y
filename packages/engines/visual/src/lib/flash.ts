@@ -323,9 +323,11 @@ const emitFlash = async (
  *    Animations, videos and SVG animations replay from their own start; timers run on from now.
  * 5. Analyses the recording, and each animated GIF on its own timeline at its shown size.
  *
- * Default state only; runs in parallel with the other checks, like the motion check.
+ * Default state only; runs in parallel with the other checks, like the motion check. Resolves
+ * `false` when the time budget cut the GIF list or the recording short (the engine then reports
+ * the `flash` family incomplete), `true` when it finished.
  */
-export async function checkFlash(run: VisualRun, opts: FlashOptions): Promise<void> {
+export async function checkFlash(run: VisualRun, opts: FlashOptions): Promise<boolean> {
   const { ctx } = run;
   const page = await ctx.page.context().newPage();
   try {
@@ -334,13 +336,18 @@ export async function checkFlash(run: VisualRun, opts: FlashOptions): Promise<vo
     await gotoAndSettle(page, ctx.url, opts.timeoutMs);
     await ensureHelpers(page);
     const count = Math.max(2, Math.round((opts.observeMs * FLASH.fps) / 1000) + 1);
+    let cut = false;
 
     // Animated GIFs play on the browser's own clock: decoded from their files instead.
     const gifs: { selector: string; width: number; height: number; gif: DecodedGif }[] = [];
     const images = await page.evaluate(listImages, MAX_IMAGES * 2);
     const seen = new Map<string, DecodedGif | null>();
     for (const img of images) {
-      if (gifs.length >= MAX_IMAGES || run.outOfTime(5_000)) break;
+      if (gifs.length >= MAX_IMAGES) break;
+      if (run.outOfTime(5_000)) {
+        cut = true;
+        break;
+      }
       if (img.width < FLASH.cellPx || img.height < FLASH.cellPx) continue;
       let gif = seen.get(img.url);
       if (gif === undefined) {
@@ -391,7 +398,10 @@ export async function checkFlash(run: VisualRun, opts: FlashOptions): Promise<vo
       const recorded: CellFrame[] = [];
       let prev = 0;
       for (let i = 0; i < count; i++) {
-        if (i > 0 && run.outOfTime(FRAME_BUDGET_MS)) break;
+        if (i > 0 && run.outOfTime(FRAME_BUDGET_MS)) {
+          cut = true;
+          break;
+        }
         const t = Math.round((i * 1000) / FLASH.fps);
         await inFrames(frames, stepPage, { t, dt: t - prev });
         prev = t;
@@ -421,6 +431,7 @@ export async function checkFlash(run: VisualRun, opts: FlashOptions): Promise<vo
         });
       }
     }
+    return !cut;
   } finally {
     await page.close().catch(() => undefined);
   }
