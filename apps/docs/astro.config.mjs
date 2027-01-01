@@ -27,7 +27,12 @@ export default defineConfig({
       favicon: '/favicon.svg',
       customCss: ['./src/styles/custom.css'],
       // Footer: keeps the GitHub link and theme picker on narrow pages without a sidebar (1.4.10).
-      components: { Footer: './src/components/Footer.astro' },
+      // SocialIcons: adds a "Website" link back to the marketing pages (src/pages/, #216) beside
+      // the GitHub link, in the header and in the mobile menu.
+      components: {
+        Footer: './src/components/Footer.astro',
+        SocialIcons: './src/components/SocialIcons.astro',
+      },
       social: [{ icon: 'github', label: 'Clear A11Y on GitHub', href: repoUrl }],
       head: [
         {
@@ -43,7 +48,11 @@ export default defineConfig({
       pagination: true,
       tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 },
       sidebar: [
-        { label: 'Start here', items: ['getting-started', 'guides/cli'] },
+        // The docs home is /docs/: the site root is the website's home page (src/pages/index.astro).
+        {
+          label: 'Start here',
+          items: [{ label: 'Docs home', slug: 'docs' }, 'getting-started', 'guides/cli'],
+        },
         {
           label: 'Guides',
           items: [

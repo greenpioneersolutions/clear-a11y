@@ -43,6 +43,22 @@ The generator fails on drift: a rule without a doc page (or the reverse), a doc 
 
 The workflow sets them from `actions/configure-pages` and the repository it runs in, so forks deploy without changes.
 
+## Website pages (marketing layout)
+
+The site root is the website's home page; the docs live beside it at their usual addresses, and the docs home is `/docs/` (`content/docs/index.md`). The website's pages are plain Astro pages in `src/pages/`, not Starlight pages, so they have their own layout without Starlight's sidebar, search or header:
+
+| Path                                | What                                                                                                                                                                                                                                                                         |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/site/pages.ts`                 | The site map: the home page and the marketing pages (path, link text, title, description, and the placeholder summary), plus the docs pages the header and footer link to. The header, the footer and the dogfood scan all read it.                                          |
+| `src/layouts/MarketingLayout.astro` | The layout: a skip link, the brand header (site navigation, with a link to the docs), `<main>`, and the brand footer (the marketing pages, the main docs pages, the project). The theme follows the docs' theme picker, or the system setting.                               |
+| `src/pages/index.astro`             | The home page (`/`).                                                                                                                                                                                                                                                         |
+| `src/pages/<page>.astro`            | Why it matters now (`why-it-matters/`), How it works (`how-it-works/`), Vision (`vision/`), What we believe (`what-we-believe/`) and Scan this page (`scan-this-page/`). Each is a placeholder (`src/components/site/PlaceholderPage.astro`) until its own ticket writes it. |
+| `src/components/SocialIcons.astro`  | Starlight override: a "Website" link back to the home page, beside the GitHub link in the docs header and mobile menu.                                                                                                                                                       |
+
+To add a marketing page: add it to `MARKETING_PAGES` in `src/site/pages.ts`, create `src/pages/<path>.astro` that wraps its content in `MarketingLayout`, and build it from the brand components. The header, footer and dogfood scan pick it up from the list. Build links with `import.meta.env.BASE_URL` so they work under `/` and under a GitHub Pages base such as `/clear-a11y/`. ADR 0033 lists the marketing pages; a new one needs an amendment there.
+
+Until the exact-match check of [ADR 0033](../../docs/adr/0033-website-demo-target.md) exists (#225), marketing pages are held to the docs standard: zero findings of any tier.
+
 ## Brand tokens and components
 
 The website's look (#215) lives in two folders, used by the marketing pages and the design-system page:
