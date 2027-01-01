@@ -98,9 +98,15 @@ const engineToggles = z
       .describe(
         'Validates PDFs linked from scanned pages (and PDFs in repo scans) with veraPDF. Off by default: it needs veraPDF and Java installed. See PDF checks.',
       ),
+    ocr: z
+      .boolean()
+      .default(false)
+      .describe(
+        'Reads the words in images with offline OCR (tesseract.js) and asks about images whose text is missing from their alt text. Off by default: it needs the optional @clear-a11y/engine-ocr package installed. See OCR checks.',
+      ),
   })
   .prefault({})
-  .describe('Turn individual engines on or off. All are on by default, except `pdf`.');
+  .describe('Turn individual engines on or off. All are on by default, except `pdf` and `ocr`.');
 
 /**
  * The config file. Every field carries a `.describe()` text: it is the user-facing description in

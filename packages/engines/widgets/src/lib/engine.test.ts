@@ -59,7 +59,7 @@ describe('config', () => {
   });
 
   it('rejects unknown contracts', () => {
-    expect(() => parseWidgetsConfig({ contracts: ['carousel'] })).toThrow();
+    expect(() => parseWidgetsConfig({ contracts: ['spinner-wheel'] })).toThrow();
   });
 });
 

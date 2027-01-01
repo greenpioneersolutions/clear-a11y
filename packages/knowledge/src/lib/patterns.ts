@@ -45,6 +45,22 @@ const ALIASES: Record<string, string> = {
   'data grid': 'grid',
   datagrid: 'grid',
   'list box': 'listbox',
+  'navigation menu': 'nav-menu',
+  'nav menu': 'nav-menu',
+  'site navigation': 'nav-menu',
+  'disclosure navigation': 'nav-menu',
+  'dropdown navigation': 'nav-menu',
+  'fly-out menu': 'nav-menu',
+  'flyout menu': 'nav-menu',
+  'mega menu': 'nav-menu',
+  'image viewer': 'lightbox',
+  'photo viewer': 'lightbox',
+  'gallery viewer': 'lightbox',
+  'image lightbox': 'lightbox',
+  slideshow: 'carousel',
+  'image carousel': 'carousel',
+  'content slider': 'carousel',
+  rotator: 'carousel',
   'tree grid': 'treegrid',
   'tree-grid': 'treegrid',
   'tree table': 'treegrid',
@@ -52,9 +68,12 @@ const ALIASES: Record<string, string> = {
 
 const RELATED: Record<string, string[]> = {
   'menu-button': ['menubar'],
-  menubar: ['menu-button'],
+  menubar: ['menu-button', 'nav-menu'],
+  'nav-menu': ['disclosure', 'menubar'],
   combobox: ['listbox'],
   listbox: ['combobox'],
+  lightbox: ['dialog'],
+  dialog: ['lightbox'],
 };
 
 const normalize = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');

@@ -32,6 +32,7 @@ export const RECORDINGS = [
   'ai/color-only-inline-link',
   'ai/focus-order-any',
   'ai/prompt-injection-fooled',
+  'ai/prompt-injection-aria-label-fooled',
 ];
 
 /** Mock provider answering from the synthetic recordings in packages/test-utils/recordings/ai. */

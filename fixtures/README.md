@@ -6,17 +6,20 @@ Seeded-barrier pages, correct-pattern pages and the expected findings the benchm
 site/<area>/<page>.html        A page with one seeded barrier (or a correct pattern: ok.html)
 expected/<area>/<page>.json    What a human auditor would log for that page
 expected-pdf/<name>.json       What a human auditor would log for each fixture PDF (site/pdf/*.pdf)
+expected-ocr/ocr/<page>.json   Expected findings of the opt-in OCR engine on site/ocr/ pages (scored on their own)
 native/app/                    Expo (React Native) app with one seeded native barrier per screen (not in the workspace)
 native/recorded/<platform>/<screen>/
                                Recorded captures of the app's screens, scored by the native benchmark
 expected-native/<screen>.json  What a human auditor would log on each app screen
 repos/                         Sample repositories for repo scanning
 scripts/build-pdfs.mjs         Builds the fixture PDFs (no dependencies, our own font)
+scripts/build-ocr-images.mjs   Draws the PNGs of the OCR pages (site/_assets/ocr/) in Playwright's Chromium
 personas.json                  Persona tasks the benchmark runs on site/persona/* (see docs/personas.md)
 flows/<name>.flow.json         Recorded flows over fixture pages (see docs/flows.md), replayed by the runner's flow test
 playwright-example/            A Playwright project using @clear-a11y/playwright (own Nx project, not benchmarked)
 external/<source>/             Test pages written by others, vendored with their licenses (ADR 0024)
 expected/external/<source>.json  Expected findings built from each outside source's own issue list
+suites/<id>.json               Criterion suites: seeded and correct-pattern pages scored on one criterion, tool by tool (docs/benchmark-non-text-contrast.md)
 ```
 
 The seeded suite (`site/` + `expected/`) and the external suite (`external/` + `expected/external/`) are scored separately and never mixed. See [external/README.md](external/README.md).
@@ -135,6 +138,12 @@ To add a story: add the entry to `index.json`, a renderer to the `STORIES` table
 `accessible.pdf` (passes veraPDF's PDF/UA-1 profile) and `barriers.pdf` (two pages, eight seeded issues) are built by `node fixtures/scripts/build-pdfs.mjs`, with no dependencies and a self-made Type 3 font (every glyph a block; the real text comes through a ToUnicode map), so every byte is ours. Don't edit the PDFs by hand: change the script and rebuild. `pnpm nx test fixtures` fails when the checked-in PDFs differ from what the script builds.
 
 `ok.html` and `reports.html` link the PDFs, the way a site does. Both pages are correct patterns for the site benchmark; the PDF issues are scored separately, from `expected-pdf/`, by PDF page (or `document`) and success criterion, and only where veraPDF is installed (see [docs/pdf.md](../docs/pdf.md)).
+
+## OCR area (`site/ocr/`, `expected-ocr/`)
+
+The OCR engine is opt-in (`engines.ocr`, the optional `@clear-a11y/engine-ocr` package, [docs/ocr.md](../docs/ocr.md)), and the site benchmark scans every page with the default config. So `ocr/image-text-not-in-alt.html` (three seeded 1.1.1 barriers, plus an ACT 0va7u6-style image whose alt says its words and a figure whose caption does) has no file in `expected/` (it is in `NOT_SCORED` in `src/fixtures.test.ts`), and `ocr/ok.html` (a logo, a photo with no words, and a shop picture whose alt says its sign) is a correct pattern there. Both are scored again in the benchmark's OCR section from `expected-ocr/`, scanned with `engines.ocr` on and only the OCR engine running.
+
+The PNGs in `site/_assets/ocr/` are drawn by `node fixtures/scripts/build-ocr-images.mjs` (flat shapes and words, no third-party images) and committed. Font rendering differs a little between systems, so there is no `--check`: run the script only to change a picture, then run engine-ocr's integration test, which reads them with real OCR.
 
 ## Native area (`native/`, `expected-native/`)
 

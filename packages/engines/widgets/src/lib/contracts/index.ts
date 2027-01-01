@@ -1,14 +1,17 @@
 import { widgetRelationshipsRule } from '../../rules/widget-relationships.js';
 import { RELATIONSHIP_REQUIREMENTS } from '../schema/requirements.js';
 import type { KeyboardContract, WidgetKind } from '../types.js';
+import { CAROUSEL_CONTRACT } from './carousel.js';
 import { COMBOBOX_CONTRACT } from './combobox.js';
 import { CUSTOM_CONTROL_CONTRACT } from './custom-control.js';
 import { DIALOG_CONTRACT } from './dialog.js';
+import { LIGHTBOX_CONTRACT } from './dialog-controls.js';
 import { DISCLOSURE_CONTRACT } from './disclosure.js';
 import { DRAG_CONTRACT } from './drag.js';
 import { GRID_CONTRACT } from './grid.js';
 import { LISTBOX_CONTRACT } from './listbox.js';
 import { MENUBAR_CONTRACT, MENU_BUTTON_CONTRACT } from './menu.js';
+import { NAV_MENU_CONTRACT } from './nav-menu.js';
 import { RADIO_GROUP_CONTRACT } from './radio-group.js';
 import { SLIDER_CONTRACT } from './slider.js';
 import { TABS_CONTRACT } from './tabs.js';
@@ -60,4 +63,7 @@ export const KEYBOARD_CONTRACTS: Readonly<Record<WidgetKind, KeyboardContract>> 
   'unmarked-accordion': withRelationships(UNMARKED_ACCORDION_CONTRACT),
   'unmarked-menu': withRelationships(UNMARKED_MENU_CONTRACT),
   drag: withRelationships(DRAG_CONTRACT),
+  'nav-menu': withRelationships(NAV_MENU_CONTRACT),
+  lightbox: withRelationships(LIGHTBOX_CONTRACT),
+  carousel: withRelationships(CAROUSEL_CONTRACT),
 });

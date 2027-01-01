@@ -8,6 +8,7 @@ import {
   runBypassDiagnostic,
   runExternalBenchmark,
   runNativeBenchmark,
+  runOcrBenchmark,
   runPdfBenchmark,
   runRepoBenchmark,
   scoreBenchmark,
@@ -19,6 +20,7 @@ import {
   fixturesExternalExpectedDir,
   fixturesNativeExpectedDir,
   fixturesNativeRecordedDir,
+  fixturesOcrExpectedDir,
   fixturesPdfExpectedDir,
   fixturesPersonasFile,
   fixturesReposDir,
@@ -35,7 +37,9 @@ import {
   tierSummaryLine,
   writeResults,
 } from './seeded.js';
+import { runCriterionSuiteCli } from './suites/main.js';
 import { SHARD_KIND, SHARD_VERSION, shardFileName, type BenchShardFile } from './shards.js';
+import { createTabWalkTimingLog, summarizeTabWalkTiming } from './tab-walk-timing.js';
 
 /** Test material we did not write: scored on its own, written to <out>/external/. */
 async function external(args: BenchArgs, outDir: string) {
@@ -106,6 +110,7 @@ async function main() {
   const root = findWorkspaceRoot();
   const outDir = isAbsolute(args.out) ? args.out : join(root, args.out);
   if (args.suite === 'external') return external(args, outDir);
+  if (args.suite !== 'seeded') return runCriterionSuiteCli(args.suite, args, outDir);
   // Persona tasks for the fixture pages (deterministic planner, no AI needed).
   const personasFile = fixturesPersonasFile();
   const personas = existsSync(personasFile)
@@ -125,8 +130,11 @@ async function main() {
     ...(ai ? { ai } : {}),
     ...(args.colorSchemes ? { colorSchemes: args.colorSchemes } : {}),
   };
+  // The runner's Tab walk at 320 px and at 200% text logs its time per page view (#507).
+  const timing = createTabWalkTimingLog();
   const siteStarted = Date.now();
   const site = await collectFixtureFindings({
+    log: timing.log,
     ...(personas ? { personas } : {}),
     ...(Object.keys(config).length ? { config } : {}),
     siteDir: fixturesSiteDir(),
@@ -138,9 +146,10 @@ async function main() {
     only: args.engines,
     onPage: (page, n) => console.log(`  ${page}: ${n} finding(s)`),
   });
+  const siteScanMs = Date.now() - siteStarted;
   // Wall time of the site scan, to compare runs with and without --color-schemes (#504).
   console.log(
-    `Site scan: ${site.expected.length} page(s) in ${Math.round((Date.now() - siteStarted) / 1000)} s` +
+    `Site scan: ${site.expected.length} page(s) in ${Math.round(siteScanMs / 1000)} s` +
       (args.colorSchemes ? ` (colour schemes: ${args.colorSchemes.join(', ')})` : ''),
   );
   // The layers below are scored on their own. In a sharded run only shard 1 runs them.
@@ -161,6 +170,16 @@ async function main() {
           siteDir: fixturesSiteDir(),
           expectedDir: fixturesPdfExpectedDir(),
           onDocument: (doc, n) => console.log(`  ${doc}: ${n} finding(s)`),
+        })
+      : undefined;
+  // OCR layer: the opt-in engine-ocr on the pages of fixtures/expected-ocr, scored separately. The
+  // site scan leaves its barrier pages out (the site numbers are unchanged).
+  const ocr =
+    layers && (!args.filter || args.filter.startsWith('ocr'))
+      ? await runOcrBenchmark({
+          siteDir: fixturesSiteDir(),
+          expectedDir: fixturesOcrExpectedDir(),
+          onPage: (page, n) => console.log(`  ${page} (OCR): ${n} finding(s)`),
         })
       : undefined;
   // Native layer: recorded app screens scanned offline (no device), scored separately.
@@ -191,7 +210,9 @@ async function main() {
       gaps: site.gaps,
       ...(repo ? { repo } : {}),
       ...(pdf ? { pdf } : {}),
+      ...(ocr ? { ocr } : {}),
       ...(native ? { native } : {}),
+      timing: { siteScanMs, concurrency: args.concurrency, tabWalk: timing.entries },
     };
     await mkdir(outDir, { recursive: true });
     const path = join(outDir, shardFileName(args.shard));
@@ -208,7 +229,11 @@ async function main() {
     ...scoreBenchmark(site.expected, site.findingsByPage, { label: args.label }),
     gaps: site.gaps,
   };
-  const run = { result, repo, pdf, native, ai: Boolean(ai) };
+  const tabWalk = summarizeTabWalkTiming(timing.entries, {
+    concurrency: args.concurrency,
+    siteScanMs,
+  });
+  const run = { result, repo, pdf, ocr, native, ai: Boolean(ai), tabWalk };
   const { json, md } = seededFiles(run);
   await writeResults(outDir, args.label, json, md);
   logSeededSummary(run, outDir);

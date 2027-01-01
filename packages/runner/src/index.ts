@@ -65,6 +65,13 @@ export {
   type EngineShared,
 } from './engines.js';
 export {
+  attachImageText,
+  createLazyOcrEngine,
+  OCR_ENGINE,
+  OCR_MISSING_MESSAGE,
+  ocrRules,
+} from './ocr.js';
+export {
   createStateExplorer,
   exploreStates,
   noStates,
@@ -187,6 +194,7 @@ export {
   compareWalks,
   createZoomWalkCheck,
   foldTabWalkLosses,
+  isTabWalkTiming,
   lossFinding,
   lossMessage,
   lossQuestion,
@@ -203,9 +211,13 @@ export {
   zoomWalkOptions,
   DEFAULT_ZOOM_WALK_MAX_STOPS,
   REFLOW_LAYOUT,
+  TAB_WALK_TIMING,
   type ComparedStop,
   type StopSight,
   type TabStopLoss,
+  type TabWalkPart,
+  type TabWalkSkip,
+  type TabWalkTiming,
   type ToggleFact,
   type WalkComparison,
   type WalkView,

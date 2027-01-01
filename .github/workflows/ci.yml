@@ -58,23 +58,29 @@ jobs:
         run: pnpm nx affected -t lint typecheck test build
 
   # The affected projects with test-integration or e2e targets, split across the matrix by
-  # .github/scripts/integration-shard.mjs. engine-at's test files are split over two shards of
-  # their own, each with an explicit file list in that script (which fails if a file is in no
-  # part); the other projects share the remaining two. Each shard builds what
-  # its projects depend on. To change the shard count, change the matrix: the script reads it.
+  # .github/scripts/integration-shard.mjs (every project when the change edits that script, the
+  # setup action or this file). engine-at's test files are split over three shards of their own and
+  # cli's report-dogfood file gets a fourth, each with an explicit file list in that script (which
+  # fails if a file is in no part); the other projects, and cli's other files, share the remaining
+  # two. Each shard builds what its projects depend on. To change the shard count, change the
+  # matrix and the `/6` in the job name: the script reads the total from the matrix.
   integration:
-    name: Integration and e2e (${{ matrix.shard }}/4)
+    name: Integration and e2e (${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
-    # A change to the lockfile marks every project affected. After the engine-at split (#308) the
-    # shards took 19 to 27 minutes in December 2026 (#308 to #322, and main at 3cbefda); by 22
-    # December (#416 to #424) they took 25 to 34, and shard 3 passed 40 on some runs. 50 leaves
-    # room for growth without letting a hung browser hold a runner for an hour.
+    # A change to the lockfile marks every project affected. With four shards they took 30 to 38
+    # minutes on main by 1 January 2027, and a slow apt mirror pushed one past 50 (#526). On #541,
+    # with every project running, the shards took 17 to 26 minutes (engine-at's every-page files
+    # set the slowest). The limit stays at 50 so a hung browser can't hold a runner for an hour.
+    # The job summary records each shard's setup and test time.
     timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
+      - name: Note the start time
+        run: echo "SHARD_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Check out (full history for nx affected)
         uses: actions/checkout@v4
         with:
@@ -99,6 +105,9 @@ jobs:
           playwright: 'true'
           browsers: ${{ steps.plan.outputs.browsers }}
 
+      - name: Note the end of setup
+        run: echo "SHARD_SET_UP=$(date +%s)" >> "$GITHUB_ENV"
+
       - name: Integration and end-to-end tests for this shard's projects
         if: steps.plan.outputs.projects != ''
         env:
@@ -112,6 +121,26 @@ jobs:
           FILES: ${{ steps.plan.outputs.files }}
         # Word splitting on $FILES is intended: one vitest file filter per file.
         run: pnpm nx run "$SPLIT:test-integration" -- $FILES
+
+      # Runs on failure and on timeout too, so drift shows before a shard hits its limit.
+      - name: Record this shard's timing
+        if: always()
+        env:
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: |
+          now=$(date +%s)
+          minutes() { awk -v s="$1" 'BEGIN { printf "%d min %02d s", s / 60, s % 60 }'; }
+          set_up=${SHARD_SET_UP:-$now}
+          {
+            echo "### Shard $SHARD timing"
+            echo
+            echo "| Part | Time |"
+            echo "| --- | --- |"
+            echo "| Setup (checkout, install, plan, browsers) | $(minutes $((set_up - SHARD_STARTED))) |"
+            echo "| Tests (builds they need, then the tests) | $(minutes $((now - set_up))) |"
+            echo "| Total (from the first step) | $(minutes $((now - SHARD_STARTED))) |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Shard $SHARD: setup $((set_up - SHARD_STARTED)) s, tests $((now - set_up)) s"
 
   # The seeded benchmark, split across the matrix by `bench:run -- --shard=<i>/<n>`: each shard
   # scans its share of the fixture pages (page sets stay together) and uploads its findings
@@ -206,6 +235,47 @@ jobs:
           path: bench-results/
           if-no-files-found: ignore
 
+  # The 1.4.11 non-text contrast suite (#194, docs/benchmark-non-text-contrast.md): its seeded and
+  # correct-pattern pages scanned by Clear A11Y and by the axe-core layer alone, scored on 1.4.11
+  # only. The IBM Equal Access row is opt-in (its engine is not a dependency of the repo), so here
+  # it is recorded as skipped. Offline like every other benchmark; the artifact feeds the refresh PR.
+  bench-non-text-contrast:
+    name: Benchmark suite (non-text contrast)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm, Node.js, dependencies and Chromium
+        uses: ./.github/actions/setup
+        with:
+          playwright: 'true'
+
+      # The checkout holds the committed results. Remove them first, so a run that stops early
+      # can't upload or summarise them as if this run had produced them.
+      - name: Run the suite
+        run: |
+          rm -f bench-results/non-text-contrast/latest.json bench-results/non-text-contrast/latest.md
+          pnpm nx run bench:run -- --suite=non-text-contrast
+
+      - name: Add the suite's results to the job summary
+        if: always()
+        run: |
+          if [ -f bench-results/non-text-contrast/latest.md ]; then
+            cat bench-results/non-text-contrast/latest.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No suite results were written." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the suite's results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-results-non-text-contrast
+          path: bench-results/non-text-contrast/
+          if-no-files-found: ignore
+
   # The PDF integration tests need veraPDF and Java, which only this job and benchmark shard 1 (the
   # PDF layer) install, through .github/actions/setup-verapdf. Every other job (and every
   # contributor without Java) skips the PDF integration tests with a reason.
@@ -234,7 +304,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [checks, integration, bench, bench-merge, pdf]
+    needs: [checks, integration, bench, bench-merge, bench-non-text-contrast, pdf]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

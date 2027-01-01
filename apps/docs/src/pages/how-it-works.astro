@@ -1,12 +1,600 @@
 ---
-// Placeholder until its own ticket writes the page (see src/site/pages.ts for its summary).
-import PlaceholderPage from '../components/site/PlaceholderPage.astro';
+/**
+ * How it works (#222): how Clear A11Y tests a page and how its pieces fit together. A short,
+ * plain summary for leaders on top; the pipeline, where each app saves its results, the two views
+ * across every scan (the coverage map and run analytics) and three everyday workflows below, for
+ * engineers. Ported from the "How Clear A11Y fits together" artifact and checked against main on
+ * 1 January 2027 (apps/, packages/, RFC 0002, ADR 0026 and ADR 0031).
+ *
+ * The diagrams are HTML, not pictures: each is an ordered list a screen reader reads in order, and
+ * the arrows between its boxes are decoration drawn with CSS borders. They reflow to one column.
+ *
+ * No planted problems: until the exact-match check of ADR 0033 exists (#225), this page keeps zero
+ * findings of any tier.
+ */
+import Band from '../components/brand/Band.astro';
+import ButtonLink from '../components/brand/ButtonLink.astro';
+import Card from '../components/brand/Card.astro';
+import Hero from '../components/brand/Hero.astro';
+import TierBadge from '../components/brand/TierBadge.astro';
 import MarketingLayout from '../layouts/MarketingLayout.astro';
-import { marketingPage } from '../site/pages.ts';
+import { DOCS_LINKS, marketingPage } from '../site/pages.ts';
 
 const page = marketingPage('how-it-works/');
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const to = (path: string) => `${base}${path}`;
+
+const pipeline = [
+  {
+    title: 'Ways in',
+    text: 'Every app is a thin shell. It takes your targets and hands them to the runner.',
+    items: [
+      'Command line',
+      'GitHub Action',
+      'Coding agents (MCP)',
+      'Chrome extension',
+      'Playwright tests',
+      'Desktop app',
+      'Self-hosted server',
+    ],
+  },
+  {
+    title: 'Runner',
+    text: 'Finds the pages and the states to test, then runs every engine on each one.',
+    items: [
+      'Your URLs, sitemap and links',
+      'Recorded flows (sign-in, checkout)',
+      'Browser sessions at each viewport',
+      'Source code and Storybook',
+      'iOS and Android screens (Appium)',
+    ],
+  },
+  {
+    title: 'Engines',
+    text: 'Each engine is one kind of expert check. None knows about the others.',
+    items: [
+      'Rules (axe-core)',
+      'Menus, dialogs and form states',
+      'Keyboard',
+      'Zoom, reflow and contrast',
+      'Accessibility tree and screen reader',
+      'Widgets',
+      'Voice control',
+      'PDFs (opt-in)',
+      'AI judges (opt-in)',
+    ],
+  },
+  {
+    title: 'Report',
+    text: 'One list of findings, saved as report.json. Everything else is made from it.',
+    items: [
+      'SARIF for code scanning',
+      'HTML report',
+      'Guided review',
+      'Retest',
+      'Tickets',
+      'Fix pull requests',
+    ],
+  },
+];
+
+const apps = [
+  {
+    name: 'Command line',
+    who: 'Developers and CI scripts',
+    how: 'Scans URLs, a source repo or a native app. Also retest, watch, diff, review, issues, fix, coverage and analytics.',
+    saved: '.clear-a11y/ (or --out), added to the scan index',
+    events: 'Opt-in',
+  },
+  {
+    name: 'GitHub Action',
+    who: 'Pull requests',
+    how: 'Scans only the pages, stories and source files a pull request changed.',
+    saved: 'SARIF to code scanning, an HTML report and the job summary',
+    events: 'Opt-in',
+  },
+  {
+    name: 'Coding agents (MCP)',
+    who: 'Claude Code, Cursor, Copilot and other MCP clients',
+    how: 'Tools such as scan_url, scan_repo, keyboard_walk, retest and fix_guidance. Your agent answers the needs-review questions.',
+    saved: 'One folder per scan, added to the scan index',
+    events: 'Opt-in',
+  },
+  {
+    name: 'Chrome extension',
+    who: 'Anyone checking the page in front of them, signed in',
+    how: 'Solo mode runs the rules in the tab. Local mode hands the tab to every engine through clear-a11y connect.',
+    saved: 'Solo: a JSON download. Local: .clear-a11y/extension/, added to the scan index',
+    events: 'Opt-in, in Local mode',
+  },
+  {
+    name: 'Playwright tests',
+    who: 'Teams with end-to-end tests',
+    how: 'A fixture and matcher inside your tests. Engines that only read the page run in place; the rest are opt-in, in a new tab.',
+    saved: 'Your test reporter, plus one merged report',
+    events: 'Opt-in',
+  },
+  {
+    name: 'Desktop app',
+    who: 'People who don’t use a terminal',
+    how: 'Point and click. Queues scans and opens the guided review on the live page.',
+    saved: 'Its own history, added to the scan index',
+    events: 'Opt-in',
+  },
+  {
+    name: 'Self-hosted server',
+    who: 'Teams that run their own',
+    how: 'An HTTP API and a queue with workers that call the runner, on a schedule if you like, with optional remote MCP.',
+    saved: 'Its own database',
+    events: 'Receives them; scheduled scans send them',
+  },
+];
+
+const flows = [
+  {
+    title: 'What has been checked: the coverage map',
+    steps: [
+      { label: 'Any app', text: 'saves a scan on your machine.' },
+      { label: 'Scan index', text: 'gets one line per saved scan.' },
+      { label: 'clear-a11y coverage', text: 'reads the index and the site’s pages.' },
+      { label: 'Coverage map', text: 'shows each page as scanned, out of date or left.' },
+    ],
+    note: 'Nothing leaves your machine, and no model is used.',
+    link: { path: 'guides/coverage-map/', label: 'The coverage map guide' },
+  },
+  {
+    title: 'What was found and fixed: run analytics',
+    steps: [
+      { label: 'Any app', text: 'can send a run event when a scan ends, if you set an endpoint.' },
+      { label: 'Your server', text: 'stores counts and finding ids, never URLs or page text.' },
+      { label: 'clear-a11y analytics', text: 'reads the server’s summary.' },
+      { label: 'Dashboard', text: 'shows open, new and fixed findings and time to fix.' },
+    ],
+    note: 'Events go only to a server you run, never to us, and DO_NOT_TRACK always wins.',
+    link: { path: 'architecture/adr/0004-run-analytics/', label: 'How run analytics protect privacy' },
+  },
+];
+
+const workflows = [
+  {
+    title: 'Audit a signed-in page',
+    steps: [
+      'Run clear-a11y connect and pair the extension.',
+      'Choose Scan this page in Local mode.',
+      'Answer the needs-review questions with clear-a11y review.',
+      'File tickets with clear-a11y issues, or draft patches with clear-a11y fix.',
+      'Prove the fixes with clear-a11y retest.',
+    ],
+  },
+  {
+    title: 'Fix code with an agent',
+    steps: [
+      'Your agent scans a page or a repo through the MCP server.',
+      'It fixes the violations first, then checks the likely findings.',
+      'It answers each needs-review question from the evidence, and asks you when unsure.',
+      'fix_guidance gives it the code-level fix and the WCAG criterion.',
+      'A retest of the same scan confirms each fix.',
+    ],
+  },
+  {
+    title: 'Guard every pull request',
+    steps: [
+      'The Action scans the pages, stories and files a pull request changed.',
+      'Findings appear inline in code scanning.',
+      'Only violations fail the check.',
+      'A scheduled scan on your server covers the whole site each night.',
+      'clear-a11y analytics shows what was found and fixed over time.',
+    ],
+  },
+];
 ---
 
 <MarketingLayout page={page}>
-  <PlaceholderPage page={page} />
+  <Hero
+    title="How it works"
+    lead="Clear A11Y uses a page the way people do: with the keyboard, zoomed in, through a screen reader and by voice. It measures what happens, and keeps the evidence."
+  >
+    <Fragment slot="actions">
+      <ButtonLink href={to(DOCS_LINKS.start.path)} variant="primary">Get started</ButtonLink>
+      <ButtonLink href={to('concepts/architecture/')}>Read the architecture</ButtonLink>
+    </Fragment>
+  </Hero>
+
+  <Band
+    tone="surface"
+    title="In short."
+    lead="Three ideas run through everything Clear A11Y does."
+  >
+    <ul class="grid cards">
+      <li>
+        <Card title="One engine, many ways in">
+          The command line, pull requests, coding agents, the browser extension, your tests and a
+          server you host all run the same checks and produce the same report.
+        </Card>
+      </li>
+      <li>
+        <Card title="Deterministic first">
+          Whatever code can measure, code measures: where focus goes, pixel contrast, whether the
+          page reflows. AI only helps with judgment calls, and only if you switch it on.
+        </Card>
+      </li>
+      <li>
+        <Card title="Evidence on every finding">
+          Each finding names the WCAG success criterion, the element, the page and state, the
+          engine that found it and the proof: a screenshot, a focus path or what was announced.
+        </Card>
+      </li>
+    </ul>
+  </Band>
+
+  <Band
+    title="One pipeline behind every app."
+    lead="Whichever way you start a scan, it goes through the same four steps."
+  >
+    <ol class="pipeline">
+      {
+        pipeline.map((step, i) => (
+          <li class="pipeline__step">
+            <h3 class="pipeline__title">
+              <span class="pipeline__num">{i + 1}</span> {step.title}
+            </h3>
+            <p class="pipeline__text">{step.text}</p>
+            <ul class="pipeline__items">
+              {step.items.map((item) => (
+                <li>{item}</li>
+              ))}
+            </ul>
+          </li>
+        ))
+      }
+    </ol>
+    <p class="note">
+      The Chrome extension in Solo mode runs only the rules, in the tab, with nothing saved. Local
+      mode sends the tab through a bridge on your own machine, paired with a one-time code, and
+      every engine runs. Playwright tests run in place only the engines that don’t change the page
+      under your test.
+    </p>
+  </Band>
+
+  <Band
+    tone="surface"
+    title="Every finding says how far to trust it."
+    lead="A finding lands in one of three tiers, so a team can fail a build on what is certain and route the rest to a person."
+  >
+    <dl class="tiers">
+      <div>
+        <dt><TierBadge tier="violation" /></dt>
+        <dd>Measured in code, with high certainty. The only tier allowed to fail a build.</dd>
+      </div>
+      <div>
+        <dt><TierBadge tier="likely" /></dt>
+        <dd>
+          A strong signal with a small chance of being wrong. Most AI findings land here, because AI
+          never raises a violation on its own.
+        </dd>
+      </div>
+      <div>
+        <dt><TierBadge tier="needs-review" /></dt>
+        <dd>A person decides. Each one comes with its evidence and a single yes-or-no question.</dd>
+      </div>
+    </dl>
+  </Band>
+
+  <Band
+    title="Each app, and where its results land."
+    lead="For engineers: who each app is for, how it scans, where it saves its results and whether it can send run events to a server you run."
+  >
+    <table class="apps">
+      <caption class="apps__caption">Clear A11Y apps and where their results go</caption>
+      <thead>
+        <tr>
+          <th scope="col">App</th>
+          <th scope="col">Who it’s for</th>
+          <th scope="col">How it scans</th>
+          <th scope="col">Results saved</th>
+          <th scope="col">Run events</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          apps.map((app) => (
+            <tr>
+              <th scope="row">{app.name}</th>
+              <td>{app.who}</td>
+              <td>{app.how}</td>
+              <td>{app.saved}</td>
+              <td>{app.events}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+    {/* The same rows as cards on narrow screens, where five columns don't fit (only one is shown). */}
+    <ul class="app-cards">
+      {
+        apps.map((app) => (
+          <li class="app-card">
+            <h3 class="app-card__name">{app.name}</h3>
+            <dl class="app-card__facts">
+              <dt>Who it’s for</dt>
+              <dd>{app.who}</dd>
+              <dt>How it scans</dt>
+              <dd>{app.how}</dd>
+              <dt>Results saved</dt>
+              <dd>{app.saved}</dd>
+              <dt>Run events</dt>
+              <dd>{app.events}</dd>
+            </dl>
+          </li>
+        ))
+      }
+    </ul>
+  </Band>
+
+  <Band
+    tone="surface"
+    title="Seeing the whole picture."
+    lead="Scans from every app come together in two places, both on machines you control."
+  >
+    <div class="flows">
+      {
+        flows.map((flow) => (
+          <div class="flow">
+            <h3 class="flow__title">{flow.title}</h3>
+            <ol class="pipeline pipeline--small">
+              {flow.steps.map((step) => (
+                <li class="pipeline__step">
+                  <p class="pipeline__label">{step.label}</p>
+                  <p class="pipeline__text">{step.text}</p>
+                </li>
+              ))}
+            </ol>
+            <p class="note">
+              {flow.note} <a href={to(flow.link.path)}>{flow.link.label}</a>
+            </p>
+          </div>
+        ))
+      }
+    </div>
+  </Band>
+
+  <Band
+    title="How the apps combine in practice."
+    lead="Three everyday ways teams put the pieces together."
+  >
+    <ul class="grid cards">
+      {
+        workflows.map((w) => (
+          <li>
+            <Card title={w.title}>
+              <ol class="steps">
+                {w.steps.map((s) => (
+                  <li>{s}</li>
+                ))}
+              </ol>
+            </Card>
+          </li>
+        ))
+      }
+    </ul>
+  </Band>
+
+  <Band
+    tone="surface"
+    title="Go deeper."
+    lead="The documentation covers each piece in detail."
+  >
+    <ul class="links">
+      <li><a href={to('concepts/architecture/')}>Architecture: engines, the runner and the Finding</a></li>
+      <li><a href={to(DOCS_LINKS.rules.path)}>Every rule, with its WCAG criterion and tier</a></li>
+      <li><a href={to(DOCS_LINKS.coverage.path)}>How we measure what Clear A11Y finds</a></li>
+      <li><a href={to(DOCS_LINKS.cli.path)}>The command line, command by command</a></li>
+    </ul>
+  </Band>
 </MarketingLayout>
+
+<style>
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    gap: var(--ca-space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .grid > li {
+    display: grid;
+  }
+  .note {
+    max-width: var(--ca-measure);
+    margin-top: var(--ca-space-6);
+    font-size: var(--ca-text-md);
+  }
+
+  /* The pipeline: four boxes in order, one column on small screens, a row from 60rem. The arrow
+     between boxes is a CSS border triangle: decoration only, the list order carries the meaning. */
+  .pipeline {
+    --arrow: 0.75rem;
+    display: grid;
+    gap: calc(var(--arrow) * 3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .pipeline__step {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: var(--ca-space-3);
+    min-width: 0;
+    padding: var(--ca-space-5);
+    border: var(--ca-path-width) solid var(--ca-color-ink);
+    border-radius: var(--ca-radius-md);
+    background: var(--ca-color-bg);
+  }
+  .pipeline__step + .pipeline__step::before {
+    content: '';
+    position: absolute;
+    inset-block-start: calc(var(--arrow) * -2.5);
+    inset-inline-start: calc(50% - var(--arrow));
+    border-inline: var(--arrow) solid transparent;
+    border-block-start: var(--arrow) solid var(--ca-color-focus);
+  }
+  .pipeline__title {
+    display: flex;
+    align-items: center;
+    gap: var(--ca-space-3);
+    font-size: var(--ca-text-lg);
+  }
+  .pipeline__num {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+    border: var(--ca-path-width) solid var(--ca-color-ink);
+    border-radius: var(--ca-radius-pill);
+    font-size: var(--ca-text-base);
+    font-variant-numeric: tabular-nums;
+  }
+  .pipeline__text {
+    color: var(--ca-color-muted);
+  }
+  .pipeline__items {
+    display: grid;
+    gap: var(--ca-space-1);
+    margin: 0;
+    padding-inline-start: var(--ca-space-5);
+    font-size: var(--ca-text-sm);
+  }
+  @media (min-width: 60rem) {
+    .pipeline {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .pipeline__step + .pipeline__step::before {
+      inset-block-start: calc(50% - var(--arrow));
+      inset-inline-start: calc(var(--arrow) * -2.5);
+      border-block: var(--arrow) solid transparent;
+      border-inline: 0;
+      border-inline-start: var(--arrow) solid var(--ca-color-focus);
+    }
+  }
+
+  .pipeline--small {
+    --arrow: 0.5rem;
+  }
+  .pipeline--small .pipeline__step {
+    gap: var(--ca-space-1);
+    padding: var(--ca-space-4);
+    border-width: 2px;
+  }
+  .pipeline__label {
+    font-weight: var(--ca-weight-heading);
+    overflow-wrap: anywhere;
+  }
+  .flows {
+    display: grid;
+    gap: var(--ca-space-8);
+  }
+  .flow__title {
+    margin-bottom: var(--ca-space-4);
+    font-size: var(--ca-text-lg);
+  }
+
+  .tiers {
+    display: grid;
+    gap: var(--ca-space-4);
+    margin: 0;
+    max-width: var(--ca-measure);
+  }
+  .tiers > div {
+    display: grid;
+    gap: var(--ca-space-2);
+  }
+  .tiers dd {
+    margin: 0;
+  }
+  @media (min-width: 40rem) {
+    .tiers > div {
+      grid-template-columns: 10rem minmax(0, 1fr);
+      align-items: baseline;
+    }
+  }
+
+  /* The apps: a table from 64rem, the same rows as cards below it. */
+  .apps {
+    display: none;
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--ca-text-sm);
+  }
+  .apps__caption {
+    padding-block-end: var(--ca-space-3);
+    text-align: start;
+    font-weight: var(--ca-weight-ui);
+  }
+  .apps th,
+  .apps td {
+    padding: var(--ca-space-3) var(--ca-space-4);
+    border-top: 1px solid var(--ca-color-line);
+    text-align: start;
+    vertical-align: top;
+  }
+  .apps thead th {
+    background: var(--ca-color-surface);
+  }
+  .app-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+    gap: var(--ca-space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .app-card {
+    display: grid;
+    align-content: start;
+    gap: var(--ca-space-3);
+    min-width: 0;
+    padding: var(--ca-space-5);
+    border: 1px solid var(--ca-color-line);
+    border-radius: var(--ca-radius-md);
+  }
+  .app-card__name {
+    font-size: var(--ca-text-lg);
+  }
+  .app-card__facts {
+    display: grid;
+    gap: var(--ca-space-1);
+    margin: 0;
+    font-size: var(--ca-text-sm);
+  }
+  .app-card__facts dt {
+    font-weight: var(--ca-weight-ui);
+  }
+  .app-card__facts dd {
+    margin: 0 0 var(--ca-space-2);
+  }
+  @media (min-width: 64rem) {
+    .apps {
+      display: table;
+    }
+    .app-cards {
+      display: none;
+    }
+  }
+
+  .steps {
+    display: grid;
+    gap: var(--ca-space-2);
+    margin: 0;
+    padding-inline-start: var(--ca-space-5);
+  }
+  .links {
+    display: grid;
+    gap: var(--ca-space-3);
+    margin: 0;
+    padding-inline-start: var(--ca-space-5);
+    font-size: var(--ca-text-md);
+  }
+</style>

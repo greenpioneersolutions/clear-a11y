@@ -18,6 +18,19 @@ export interface Reorder {
   direction?: Direction;
 }
 
+/**
+ * An element CSS leaves in place, in a flex or grid container that moves another of its children
+ * with `order` or explicit grid placement (a lone `order: -1` that draws one box ahead of its
+ * siblings). Recorded so the moved child is compared with its siblings, not only with other moved
+ * children.
+ */
+export interface SiblingOf {
+  /** The unmoved child of `container` the stop is inside. */
+  item: string;
+  container: string;
+  direction?: Direction;
+}
+
 /** Writing direction of a line of boxes. */
 export type Direction = 'ltr' | 'rtl';
 
@@ -32,6 +45,8 @@ export interface SpokenStop {
   /** Where it is on screen (document coordinates); absent when it isn't visible. */
   rect?: Rect;
   reorder?: Reorder;
+  /** Inside an unmoved child of a container that moves another child (see `SiblingOf`). */
+  sibling?: SiblingOf;
   /**
    * For a control whose name is built from several visible pieces (`aria-labelledby` with more
    * than one id, or text that CSS reorders inside it): the pieces in the order the name uses.
@@ -127,6 +142,11 @@ export interface ReorderedChild {
    * tells a child that is only a control and its label from one with content of its own.
    */
   stops: Array<{ phrase: string; text: boolean }>;
+  /**
+   * The child isn't moved itself: it is a sibling CSS leaves in place, compared with a child that
+   * `order` or grid placement moves (see `SiblingOf`). Absent for moved children.
+   */
+  sibling?: true;
 }
 
 /** Stops kept for each moved child: enough to see what it holds, bounded on any page. */
@@ -137,10 +157,69 @@ export interface ReorderedContainer {
   /** What moved the items, each cause once: "float: right", "order: 2, order: 3". */
   kind: string;
   direction: Direction;
-  /** The container's moved children, as spoken (first phrase of each), in reading order. */
+  /**
+   * The container's moved children, as spoken (first phrase of each), in reading order. When
+   * `order` or grid placement moves only some children, their unmoved siblings are here too
+   * (marked `sibling`).
+   */
   spoken: ReorderedChild[];
   /** The same children in the order they appear on screen. */
   visual: ReorderedChild[];
+}
+
+const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
+
+/**
+ * True when a child says nothing a reader takes in: no run of text with a letter or a digit
+ * ("❦", "•", "—"), and no named element ("separator" and "paragraph" are roles alone, while
+ * "image, Router" and "button, Reset" have a name after the comma). Such a child moved among its
+ * siblings, or left among moved ones, doesn't change what the group means.
+ */
+export function isDecorativeChild(child: Pick<ReorderedChild, 'stops'>): boolean {
+  return !child.stops.some((s) =>
+    s.text ? LETTER_OR_DIGIT.test(s.phrase) : s.phrase.includes(','),
+  );
+}
+
+/** Roles of pictures: a moved picture with no words of its own doesn't change what is read. */
+const PICTURE_ROLES = new Set(['image', 'img', 'graphic', 'figure']);
+
+/**
+ * True when a child says something in words: a run of text with a letter or a digit, or a named
+ * element that isn't a picture ("heading, Steps, level 2", "button, Reset"). A card's photo drawn
+ * above its heading with `order: -1` (the heading first in the DOM, a common pattern) has none.
+ */
+export function saysWords(child: Pick<ReorderedChild, 'stops'>): boolean {
+  return child.stops.some((s) => {
+    if (s.text) return LETTER_OR_DIGIT.test(s.phrase);
+    const comma = s.phrase.indexOf(',');
+    if (comma < 0) return false;
+    return !PICTURE_ROLES.has(s.phrase.slice(0, comma).trim().toLowerCase());
+  });
+}
+
+/**
+ * True when at least one moved child (by default, any child not marked `sibling`; `moves` narrows
+ * it) is read on a different side of another child than it is shown: the move changes the
+ * relative order. Pairs of two unmoved siblings don't count, so a lone `order: 1` on the last
+ * child, which stays last, is fine.
+ */
+export function movedOutOfPlace(
+  spoken: readonly ReorderedChild[],
+  visual: readonly ReorderedChild[],
+  moves: (child: ReorderedChild) => boolean = (c) => !c.sibling,
+): boolean {
+  const shownAt = new Map(visual.map((v, i) => [v, i]));
+  for (let i = 0; i < spoken.length; i++) {
+    if (!moves(spoken[i]!)) continue;
+    const mi = shownAt.get(spoken[i]!) ?? i;
+    for (let j = 0; j < spoken.length; j++) {
+      if (j === i) continue;
+      const oj = shownAt.get(spoken[j]!) ?? j;
+      if (i < j !== mi < oj) return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -148,30 +227,40 @@ export interface ReorderedContainer {
  * them: a reversed flex direction, `order`, explicit grid placement, or (compared by geometry)
  * floats, absolute or offset positioning and translations. Each child counts once, with the box
  * of the child itself, and only visible children with something spoken take part.
+ *
+ * When `order` or explicit grid placement moves only some children of a flex or grid container,
+ * their unmoved siblings (stops with `sibling`) take part too, so a lone `order: -1` that draws
+ * one box ahead of the rest is compared with the rest. In such a container, children that say
+ * nothing (`isDecorativeChild`) are left out, and it is reported only when a moved child with
+ * words of its own (`saysWords`) changes its place relative to another child (`movedOutOfPlace`).
  */
 export function findReorderedContainers(items: readonly SpokenItem[]): ReorderedContainer[] {
   const texts = new Set<object>();
   const byContainer = new Map<
     string,
     {
-      kinds: string[];
       direction: Direction;
       children: Map<string, ReorderedChild>;
+      /** What moved each moved child (the first cause seen for it). */
+      kinds: Map<string, string>;
     }
   >();
-  for (const it of items) {
-    if (!it.reorder || !it.rect || isEndPhrase(it.phrase) || !clean(it.phrase)) continue;
-    const c = byContainer.get(it.reorder.container) ?? {
-      kinds: [] as string[],
-      direction: it.reorder.direction ?? 'ltr',
-      children: new Map(),
+  const add = (
+    it: SpokenItem,
+    move: { item: string; container: string; direction?: Direction },
+    kind: string | undefined,
+  ) => {
+    const c = byContainer.get(move.container) ?? {
+      direction: move.direction ?? 'ltr',
+      children: new Map<string, ReorderedChild>(),
+      kinds: new Map<string, string>(),
     };
-    byContainer.set(it.reorder.container, c);
-    if (!c.kinds.includes(it.reorder.kind)) c.kinds.push(it.reorder.kind);
-    const child = c.children.get(it.reorder.item);
+    byContainer.set(move.container, c);
+    if (kind !== undefined && !c.kinds.has(move.item)) c.kinds.set(move.item, kind);
+    const child = c.children.get(move.item);
     const stop = { phrase: clean(it.phrase), text: !!it.text };
     if (child) {
-      child.rect = union(child.rect, it.rect);
+      child.rect = union(child.rect, it.rect!);
       if (child.stops.length < MAX_CHILD_STOPS) child.stops.push(stop);
       // Prefer the child's words to its role ("Step 1: ..." over "paragraph").
       if (it.text && !texts.has(child)) {
@@ -180,21 +269,39 @@ export function findReorderedContainers(items: readonly SpokenItem[]): Reordered
       }
     } else {
       const added: ReorderedChild = {
-        item: it.reorder.item,
+        item: move.item,
         phrase: clean(it.phrase),
-        rect: it.rect,
+        rect: it.rect!,
         stops: [stop],
+        ...(kind === undefined ? { sibling: true as const } : {}),
       };
-      c.children.set(it.reorder.item, added);
+      c.children.set(move.item, added);
       if (it.text) texts.add(added);
     }
+  };
+  for (const it of items) {
+    if (!it.rect || isEndPhrase(it.phrase) || !clean(it.phrase)) continue;
+    if (it.reorder) add(it, it.reorder, it.reorder.kind);
+    if (it.sibling) add(it, it.sibling, undefined);
   }
   const out: ReorderedContainer[] = [];
-  for (const [container, { kinds, direction, children }] of byContainer) {
-    const spoken = [...children.values()];
-    if (spoken.length < 2 || !visualOrderDiffers(spoken, direction)) continue;
+  for (const [container, { direction, children, kinds }] of byContainer) {
+    let spoken = [...children.values()];
+    const withSiblings = spoken.some((s) => s.sibling);
+    if (withSiblings) spoken = spoken.filter((s) => !isDecorativeChild(s));
+    const movedKinds: string[] = [];
+    for (const s of spoken) {
+      const kind = kinds.get(s.item);
+      if (!s.sibling && kind !== undefined && !movedKinds.includes(kind)) movedKinds.push(kind);
+    }
+    if (!movedKinds.length || spoken.length < 2) continue;
     const visual = visualOrder(spoken, direction);
-    out.push({ container, kind: kinds.slice(0, 4).join(', '), direction, spoken, visual });
+    // With siblings, only a moved child with words of its own can change what is read.
+    const changed = withSiblings
+      ? movedOutOfPlace(spoken, visual, (c) => !c.sibling && saysWords(c))
+      : visualOrderDiffers(spoken, direction);
+    if (!changed) continue;
+    out.push({ container, kind: movedKinds.slice(0, 4).join(', '), direction, spoken, visual });
   }
   return out;
 }
