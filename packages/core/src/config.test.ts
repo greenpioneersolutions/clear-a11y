@@ -1,4 +1,4 @@
-import { flowOriginProblem, resolveConfig } from './config.js';
+import { ConfigSchema, flowOriginProblem, resolveConfig } from './config.js';
 import { layerOf } from './rule.js';
 
 describe('config', () => {
@@ -51,7 +51,14 @@ describe('config', () => {
       'dark',
     ]);
     // Every scan runs in light; dark alone, an empty list or an unknown scheme is refused.
-    expect(() => resolveConfig({ colorSchemes: ['dark'] })).toThrow(/must include "light"/);
+    const darkOnly = ConfigSchema.safeParse({ colorSchemes: ['dark'] });
+    expect(darkOnly.success).toBe(false);
+    expect(darkOnly.error?.issues.map((i) => [i.path, i.message])).toEqual([
+      [
+        ['colorSchemes'],
+        'must include "light": every scan runs in the light scheme, and "dark" adds a second pass',
+      ],
+    ]);
     expect(() => resolveConfig({ colorSchemes: [] })).toThrow();
     expect(() => resolveConfig({ colorSchemes: ['light', 'sepia' as never] })).toThrow();
   });
