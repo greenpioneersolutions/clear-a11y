@@ -1,0 +1,15 @@
+{
+  "page": "at/page-language-fallback-declared.html",
+  "title": "Welcome to our library",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/page-language-fallback-declared#1",
+      "wcag": ["3.1.1"],
+      "selector": "html",
+      "layer": "at",
+      "description": "The page is written in English but <html lang> says Indonesian, so screen readers read it with Indonesian pronunciation.",
+      "ruleId": "at/page-language-mismatch"
+    }
+  ]
+}

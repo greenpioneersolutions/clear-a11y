@@ -16,7 +16,7 @@ A page whose `<html lang>` names one language while its text is written in anoth
 
 The page's language is `<html lang>`, or `<body lang>` when `<html>` has none. The rule reads all the text that takes its language from it, in reading order: visible text with no closer `lang`, and the names of images (`alt`, `aria-label`, `aria-labelledby`) that inherit it, up to about 6,000 characters. Text inside an element with its own `lang` is left out, because it doesn't use the page's language (`at/part-language-mismatch` checks it), even when that `lang` repeats the page's. Code (`<code>`, `<pre>`, `<kbd>`, `<samp>`, `<var>`), form fields, `translate="no"`, hidden text and text inside `role="img"` are skipped too.
 
-Three signals are checked, from the most certain to the least. The first one that finds a problem reports it.
+Four signals are checked, from the most certain to the least. The first one that finds a problem reports it.
 
 ### 1. The script
 
@@ -41,7 +41,19 @@ An offline language detector ([eld](https://github.com/nitotm/efficient-language
 
 Languages the detector knows: Amharic, Arabic, Azerbaijani, Belarusian, Bulgarian, Bengali, Catalan, Czech, Danish, German, Greek, English, Spanish, Estonian, Basque, Persian, Finnish, French, Gujarati, Hebrew, Hindi, Croatian, Hungarian, Armenian, Icelandic, Italian, Japanese, Georgian, Kannada, Korean, Kurdish, Lao, Lithuanian, Latvian, Malayalam, Marathi, Malay, Dutch, Norwegian, Oriya, Punjabi, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Albanian, Serbian, Swedish, Tamil, Telugu, Thai, Tagalog, Turkish, Ukrainian, Urdu, Vietnamese, Yoruba and Chinese.
 
-### 3. The page's other language claims
+### 3. The fallback detector
+
+When eld can't judge the text, because `lang` names a language it doesn't know or because it isn't sure which language the text is in, a second offline detector is asked: [franc-min](https://github.com/wooorm/franc/tree/main/packages/franc-min) (trigram profiles for the 82 languages with 8 million speakers or more, nothing sent over the network). It knows languages eld doesn't, such as Swahili, Indonesian, Hausa, Somali, Zulu, Kazakh, Uzbek and Nepali, so `lang="en"` on a Swahili page, or `lang="id"` on an English page, gets a question. franc reads the first 2,048 characters of the text. The rule asks about the page when all of these hold:
+
+- the text has at least 80 letters, after web addresses, e-mail addresses and digits are removed (franc is weaker than eld on short text);
+- fewer than half its words are capitalised;
+- the language franc finds isn't `lang`'s language or a close neighbour (the groups above, plus Indonesian and Malay);
+- franc scores `lang`'s language, so it knows it, at most 0.85, where the language found scores 1;
+- the language found leads the next language that isn't its neighbour by at least 0.08. Text in a language franc doesn't know, such as Welsh, scores nearly the same for several languages and is left alone.
+
+These findings are always `needs-review`. franc's codes are compared in their two-letter form (`swh` is `sw`, `zlm` is `ms`).
+
+### 4. The page's other language claims
 
 Pages often say what language they are in somewhere besides `lang`. When the text couldn't settle it (too little text, all capitalised words, a language the detector doesn't know, or a detector result too close to call), the rule reads these claims:
 
@@ -83,7 +95,7 @@ The state is only tried when engine-at runs (the switched page is only judged th
 
 When the rule can't compare the page's language with its text, and no signal found a problem, the page is listed as not checked instead of passing in silence (ADR 0026): the scan result gets an `incompletePages` entry for `at/page-language-mismatch` on that page view. That happens when:
 
-- `lang` names a language the detector doesn't know (Welsh, Irish, Swahili and others). The reason is `incomplete`. The script check still runs, so `lang="cy"` on Cyrillic text is reported, but Latin text on a Welsh page can't be confirmed as Welsh.
+- `lang` names a language eld doesn't know (Welsh, Irish, Galician and others), and the fallback detector doesn't confirm it either: it doesn't know the language, the text has fewer than 80 letters, or its reading isn't clear. The reason is `incomplete`. The script check still runs, so `lang="cy"` on Cyrillic text is reported, but Latin text on a Welsh page can't be confirmed as Welsh. A Swahili page marked `lang="sw"` is checked: the fallback detector reads it as Swahili.
 - the text that takes the page's language has fewer than 10 letters (after addresses and digits are removed), so the detector can't judge it. The reason is `too-little-text`. A short page in another script is still reported by the script check, and a short page whose other claims disagree is still asked about.
 
 A page with no usable `lang` isn't listed (engine-static reports a missing or invalid `lang`), and neither is a page where no text takes the page's language. Either way, diffs and retests don't count an earlier finding of this rule on that page as fixed. The two reasons differ in one way: an `incomplete` entry is a gap, so it makes the run `partial` and the page view loses its page hash, like every gap from a default engine. A `too-little-text` entry is not a gap: short pages such as a sign-in page are common, so the run stays `full` and the benchmark lists these pages on their own line (ADR 0026 Amendment 1).
@@ -96,18 +108,21 @@ Screen readers choose their voice and pronunciation rules from `lang`. With the 
 
 The script check: `likely` from 10 letters, `needs-review` from 5. In a script with capital letters it is `likely` only when fewer than half the words are capitalised, and Latin text on a page in another script needs 60 letters, because brand and product names are written in Latin everywhere.
 
+The fallback detector: always `needs-review`. It is only asked when eld couldn't judge the text, and its precision is its own ([Understanding 3.1.1](https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html)).
+
 The page's other claims: always `needs-review`, because metadata is often copied from a template and never updated.
 
 A language switcher (a button, a menu item or a select option): the tier of the check that found the problem after the switch (the script check or the detector), so `likely` for a long passage that clearly reads as the switcher's language.
 
-The detector: `likely` when the text has 60 letters or more, `lang`'s language scores at most 70% of the language found, and fewer than half its words are capitalised: a long passage gives the detector plenty to go on. Otherwise `needs-review`, with a yes/no question, because a few words can be names, quotes or loanwords ([Understanding 3.1.1](https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html)). Never `violation`: the detector is statistical, and the script check stays below `violation` until reviewers' verdicts show it can meet the 0.95 precision bar.
+The detector: `likely` when the text has 60 letters or more, `lang`'s language scores at most 70% of the language found, and fewer than half its words are capitalised: a long passage gives the detector plenty to go on. Otherwise `needs-review`, with a yes/no question, because a few words can be names, quotes or loanwords ([Understanding 3.1.1](https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html)). Never `violation`: the detectors are statistical, and the script check stays below `violation` (the maintainer's decision on #209): which language a page is in is a judgment 3.1.1 leaves to people when the signals disagree.
 
 ## Evidence
 
-`evidence.data.basis` says which signal found the problem: `script`, `detector`, `claims`, or `claims+detector` (a borderline detector result that the claims agree with). Every finding has the declared language code (`declared`), the number of letters judged (`letters`) and the start of the text (`text`).
+`evidence.data.basis` says which signal found the problem: `script`, `detector`, `fallback`, `claims`, or `claims+detector` (a borderline detector result that the claims agree with). Every finding has the declared language code (`declared`), the number of letters judged (`letters`) and the start of the text (`text`).
 
 - `script`: the scripts `lang` is written in (`expectedScripts`), the script found (`foundScript`) and its share of the letters (`foundShare`), and the detector's language (`detected`) when it names one written in that script.
 - `detector`: the detected language (`detected`), the declared language's score as a share of the detected one (`scoreRatio`), and the detector and its database (`detector`).
+- `fallback`: the language franc found (`detected`), the declared language's score (`declaredScore`, the language found scores 1), how far the language found leads the next one (`margin`, and that language as `runnerUp`), the fallback detector (`detector`: `franc-min`), and why eld couldn't judge the text (`primaryDetector`, and `primaryResult`: `unsupported-language` or `unsure`). Filter on this basis to count the fallback's precision on its own.
 - `claims` and `claims+detector`: the language the claims name (`claimed`), and for `claims+detector` the detector's reading and score share.
 
 `claims` lists the page's other language claims (`source` and `value`; the response header is `http-header`) that agree with the language found, on every basis. `contentLanguageHeader` holds the `Content-Language` header when it named one language, whether or not it agreed.
@@ -210,4 +225,5 @@ document.documentElement.lang = newLocale; // for example 'fr' or 'pt-BR'
 - Barrier found by pressing a language switcher: [`fixtures/site/at/page-language-switcher.html`](../../../fixtures/site/at/page-language-switcher.html) (a "Français" button rewrites the page in French and leaves `lang="en"`), with its correct pattern [`page-language-switcher-ok.html`](../../../fixtures/site/at/page-language-switcher-ok.html), whose switcher sets `document.documentElement.lang`
 - Barriers found through the state explorer, each with its correct pattern (`-ok`), whose switcher sets `document.documentElement.lang`: a "Français" item in a collapsed "Language" menu ([`page-language-switcher-menu.html`](../../../fixtures/site/at/page-language-switcher-menu.html)), and a "Français" option in a `<select>` that rewrites the text in place ([`page-language-switcher-select.html`](../../../fixtures/site/at/page-language-switcher-select.html))
 - Barrier found by the page's other claims: [`fixtures/site/at/page-language-claims.html`](../../../fixtures/site/at/page-language-claims.html) (a French welcome page marked `lang="en"`, whose `content-language`, own `hreflang` link and `og:locale` say French), with its correct pattern [`page-language-claims-ok.html`](../../../fixtures/site/at/page-language-claims-ok.html)
+- Barriers found by the fallback detector, each with its correct pattern (`-ok`): a Swahili page marked `lang="en"` ([`page-language-fallback.html`](../../../fixtures/site/at/page-language-fallback.html); the correct pattern says `lang="sw"`), and an English page marked `lang="id"` ([`page-language-fallback-declared.html`](../../../fixtures/site/at/page-language-fallback-declared.html); the correct pattern is an Indonesian page)
 - Barrier found by the response header: [`fixtures/site/at/page-language-header.html`](../../../fixtures/site/at/page-language-header.html) (a French welcome page marked `lang="en"`, served with `Content-Language: fr` from its `.headers.json` sidecar), with its correct pattern [`page-language-header-ok.html`](../../../fixtures/site/at/page-language-header-ok.html)

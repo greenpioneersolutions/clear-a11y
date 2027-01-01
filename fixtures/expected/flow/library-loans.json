@@ -1,0 +1,15 @@
+{
+  "page": "flow/library-loans.html",
+  "title": "Library flow, step 2: your loans, with a due date clipped under text spacing",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "flow/library-loans#1",
+      "wcag": ["1.4.12"],
+      "selector": "#due-note",
+      "layer": "visual",
+      "description": "The due date sits in a one-line box with a fixed height sized to a tight line height; with WCAG text spacing (line height 1.5) it is cut off. The flow scans this step as library/loans, after signing in; engine-visual checks it on a replay of the flow.",
+      "ruleId": "visual/text-spacing-clipped"
+    }
+  ]
+}

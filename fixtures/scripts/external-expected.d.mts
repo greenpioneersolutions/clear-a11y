@@ -13,6 +13,8 @@ export declare function actScope(testcase: {
 export declare const JUDGMENT_ASPECTS: Set<string>;
 /** The split-recall kind of every failed example of an ACT rule, keyed by rule id (#208). */
 export declare const ACT_KINDS: Record<string, string>;
+/** The layers a failed ACT example can be relabelled to in scoring.json (#400). */
+export declare const ACT_LAYER_OVERRIDES: Set<string>;
 /** The group ("objective" or "subjective") of an ACT rule from rule-groups.json; throws when it is inconsistent. */
 export declare function actGroup(
   ruleId: string,

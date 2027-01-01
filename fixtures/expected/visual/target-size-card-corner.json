@@ -1,0 +1,23 @@
+{
+  "page": "visual/target-size-card-corner.html",
+  "title": "Saved trips: a card with two small corner buttons",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/target-size-card-corner#favorite",
+      "wcag": ["2.5.8"],
+      "selector": "#trip-favorite",
+      "layer": "visual",
+      "description": "The 14px favourite button is pinned 4px from the 14px remove button, so their 24px circles overlap.",
+      "ruleId": "visual/target-size"
+    },
+    {
+      "id": "visual/target-size-card-corner#remove",
+      "wcag": ["2.5.8"],
+      "selector": "#trip-remove",
+      "layer": "visual",
+      "description": "The 14px remove button is pinned 4px from the 14px favourite button, so their 24px circles overlap; growing it to 24px where it is pinned would overlap the favourite button.",
+      "ruleId": "visual/target-size"
+    }
+  ]
+}
