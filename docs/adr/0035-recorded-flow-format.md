@@ -354,9 +354,9 @@ engine-keyboard does the same for focus crops:
 - **Paint the mask onto the measured crops after the measurement.** Would need the mask's boxes in the crop's coordinates and a new path that turns an unmasked capture into a stored one, which is exactly what Amendment 3's sink refuses by construction.
 - **Take the masked crop before blurring, for every measured stop.** No need to check the focus state again, but it spends a masked capture (and the cap) on every stop whose indicator turns out visible, and the mask's marks would be on the page during the unfocused capture's setup.
 
-## Amendment 5 (Proposed): take masked screenshots on a frozen page with our own boxes, and check the images
+## Amendment 5 (Accepted, 2027-01-01): take masked screenshots on a frozen page with our own boxes, and check the images
 
-- Status: Proposed (2026-12-31, held for the maintainer; #119).
+- Status: Accepted (2027-01-01, by the maintainer; proposed 2026-12-31; #119).
 
 ### Context
 
