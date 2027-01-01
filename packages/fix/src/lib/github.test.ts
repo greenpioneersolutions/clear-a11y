@@ -224,6 +224,19 @@ describe('pull request text', () => {
     expect(body).not.toContain('@everyone');
     expect(commitMessage(item)).toMatch(/verified by clear-a11y retest/);
   });
+
+  it('asks the author to confirm model-drafted alt text before merging (#191)', () => {
+    const body = pullRequestBody(item, { provider: 'anthropic', report: 'report.json' });
+    const lines = body.split('\n');
+    const start = lines.indexOf('## Before merging');
+    expect(start).toBeGreaterThan(-1);
+    const checklist = lines.slice(start + 1, lines.indexOf('', start + 1));
+    // An unticked box: the author has to tick it, the tool never does.
+    expect(checklist).toContain(
+      '- [ ] Any text it adds (alt text, labels) is accurate for this product.',
+    );
+    expect(checklist.every((line) => line.startsWith('- [ ] '))).toBe(true);
+  });
 });
 
 describe('createScratchWorktree', () => {

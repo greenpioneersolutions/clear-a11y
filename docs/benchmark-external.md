@@ -15,6 +15,8 @@ The [latest run](#latest-run) is updated by each benchmark refresh. The [run of 
 
 All four are vendored in `fixtures/external/` with their licenses, and scanned offline: only the local fixture server can be reached, so embedded YouTube players, web fonts and analytics never load.
 
+Other outside test sets we looked at and haven't added, with the reason for each (InterA11y has no license; Mishra et al. point at live sites; PACE's and AIMAC's labels come from axe-core and other automated checks), are in the [decision of 1 January 2027](decisions/2027-01-01-external-expert-sources.md).
+
 ## Results
 
 ### Latest run
