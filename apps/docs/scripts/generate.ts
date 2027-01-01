@@ -13,8 +13,9 @@
  *
  * Fails (exit code 1) on drift: a rule without a doc page, a doc page without a rule (or an axe
  * rule page for a rule the static layer doesn't run), an
- * undocumented config option, a relative link to a file that doesn't exist, or a benchmark file
- * that is missing (`latest.json`) or doesn't have the fields we quote.
+ * undocumented config option, a relative link to a file that doesn't exist, a benchmark file
+ * that is missing (`latest.json`) or doesn't have the fields we quote, or a benchmark number typed
+ * into a marketing page source instead of quoted with <BenchNumber> (lib/bench-guard.ts).
  */
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -28,6 +29,7 @@ import { z } from 'zod';
 import { CONFIG_DESCRIPTIONS } from './config-descriptions.ts';
 import { renderBenchmark, renderExternalBenchmark } from './lib/bench.ts';
 import { buildBenchData } from './lib/bench-data.ts';
+import { checkMarketingSources } from './lib/bench-guard.ts';
 import { readBenchFiles } from './lib/bench-files.ts';
 import { parseCliReference, renderCliReference } from './lib/cli.ts';
 import { configRows, configTable, type JsonSchema } from './lib/config.ts';
@@ -102,6 +104,9 @@ async function main(): Promise<void> {
     ? renderExternalBenchmark(bench.files.external, lookup)
     : '';
   const benchData = bench.files ? buildBenchData(bench.files) : undefined;
+  //    Marketing pages quote those numbers only through <BenchNumber>: a benchmark number typed
+  //    into a marketing page source fails the build (lib/bench-guard.ts).
+  problems.push(...(await checkMarketingSources(appRoot)));
 
   // 3. Hand-written pages.
   for (const f of handFiles) {

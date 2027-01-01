@@ -1,4 +1,4 @@
-import { flowOriginProblem, resolveConfig } from './config.js';
+import { ConfigSchema, flowOriginProblem, resolveConfig } from './config.js';
 import { layerOf } from './rule.js';
 
 describe('config', () => {
@@ -42,6 +42,25 @@ describe('config', () => {
       explore: { enabled: false, maxScreens: 10, maxTaps: 30 },
       timeoutMs: 120_000,
     });
+  });
+
+  it('scans in the light colour scheme only by default, and takes dark as an extra pass (#504)', () => {
+    expect(resolveConfig().colorSchemes).toEqual(['light']);
+    expect(resolveConfig({ colorSchemes: ['light', 'dark'] }).colorSchemes).toEqual([
+      'light',
+      'dark',
+    ]);
+    // Every scan runs in light; dark alone, an empty list or an unknown scheme is refused.
+    const darkOnly = ConfigSchema.safeParse({ colorSchemes: ['dark'] });
+    expect(darkOnly.success).toBe(false);
+    expect(darkOnly.error?.issues.map((i) => [i.path, i.message])).toEqual([
+      [
+        ['colorSchemes'],
+        'must include "light": every scan runs in the light scheme, and "dark" adds a second pass',
+      ],
+    ]);
+    expect(() => resolveConfig({ colorSchemes: [] })).toThrow();
+    expect(() => resolveConfig({ colorSchemes: ['light', 'sepia' as never] })).toThrow();
   });
 
   it('rejects native font scales at or below 1 and unknown platforms', () => {

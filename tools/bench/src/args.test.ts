@@ -23,6 +23,21 @@ describe('parseArgs', () => {
     });
   });
 
+  it('reads --color-schemes for timing runs, which need their own --out (#504)', () => {
+    expect(parseArgs(['--color-schemes=light,dark', '--out=bench-dark'])).toMatchObject({
+      colorSchemes: ['light', 'dark'],
+      out: 'bench-dark',
+    });
+    expect(() => parseArgs(['--color-schemes=light,dark'])).toThrow(/needs --out/);
+    expect(() => parseArgs(['--color-schemes=dark', '--out=x'])).toThrow(/light or light,dark/);
+    expect(() => parseArgs(['--color-schemes=light,dark', '--out=x', '--suite=external'])).toThrow(
+      /seeded suite only/,
+    );
+    expect(() => parseArgs(['--color-schemes=light,dark', '--out=x', '--shard=1/2'])).toThrow(
+      /not for sharded runs/,
+    );
+  });
+
   it('accepts --ai=mock only', () => {
     expect(parseArgs(['--ai=mock'])).toMatchObject({ ai: 'mock' });
     expect(() => parseArgs(['--ai=anthropic'])).toThrow(/only accepts "mock"/);

@@ -4,6 +4,7 @@ import {
   APP_RETEST_MESSAGE,
   isAppScanResult,
   pageViewsToReopen,
+  previousUsedDarkScheme,
   retest,
   retestEngineFacts,
   splitManual,
@@ -245,6 +246,27 @@ describe('pageViewsToReopen', () => {
         [pdf],
       ),
     ).toEqual({ urls: ['https://example.org/'], viewports: ['desktop', 'mobile'] });
+  });
+});
+
+describe('previousUsedDarkScheme', () => {
+  it('re-opens the dark colour scheme when the earlier report scanned it (#504)', () => {
+    const at = (state: string) =>
+      createFinding({
+        ruleId: 'static/color-contrast',
+        wcag: ['1.4.3'],
+        tier: 'violation',
+        confidence: 0.95,
+        engine: 'engine-static',
+        page: { url: 'https://example.org/', state, viewport: 'desktop' },
+        target: { selector: '#note' },
+        message: 'Low contrast',
+      });
+    expect(previousUsedDarkScheme([{ states: ['default', 'color-scheme:dark'] }], [])).toBe(true);
+    expect(previousUsedDarkScheme([{ states: ['default'] }], [at('color-scheme:dark')])).toBe(true);
+    expect(
+      previousUsedDarkScheme([{ states: ['default', 'menu:open#nav'] }], [at('default')]),
+    ).toBe(false);
   });
 });
 

@@ -1,0 +1,71 @@
+---
+/**
+ * The only way a marketing page shows a benchmark number (#218). Name the metric and the number,
+ * the date of its run and a link to "How coverage is measured" come from the committed
+ * bench-results at build time (src/data/bench.json, written by docs:generate; see
+ * src/site/bench.ts for the metrics). docs:generate fails the build when a marketing page source
+ * types a benchmark number instead (scripts/lib/bench-guard.ts), and an unknown metric or a run the
+ * data doesn't have fails the Astro build.
+ *
+ *   <BenchNumber metric="seeded.recall" />                          inline, inside a sentence
+ *   <BenchNumber metric="external.recall" variant="stat" label="…" /> a Stat block
+ *
+ * A stat's label reads on from the number as one sentence, and must not hold a number itself.
+ */
+import bench from '../../data/bench.json';
+import type { BenchData } from '../../../scripts/lib/bench-data.ts';
+import { benchQuote, type BenchMetric } from '../../site/bench.ts';
+import { DOCS_LINKS } from '../../site/pages.ts';
+import Stat from './Stat.astro';
+
+interface Props {
+  metric: BenchMetric;
+  variant?: 'inline' | 'stat';
+  /** What the number counts (required for `variant="stat"`). */
+  label?: string;
+}
+
+const { metric, variant = 'inline', label } = Astro.props;
+// bench.json is BenchData serialised by docs:generate (buildBenchData), read back unchanged.
+const quote = benchQuote(bench as unknown as BenchData, metric);
+if (variant === 'stat' && !label)
+  throw new Error(`<BenchNumber metric="${metric}" variant="stat"> needs a label.`);
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const coverage = `${base}${DOCS_LINKS.coverage.path}`;
+const { runDate, runDateText } = quote.run;
+---
+
+{
+  variant === 'stat' ? (
+    <Stat value={quote.value} label={label ?? ''}>
+      <Fragment slot="source">
+        {quote.detail && <>{quote.detail}, </>}
+        run of <time datetime={runDate}>{runDateText}</time>.{' '}
+        <a href={coverage}>{DOCS_LINKS.coverage.label}</a>
+      </Fragment>
+    </Stat>
+  ) : (
+    <span class="ca-bench">
+      <span class="ca-bench__value">{quote.value}</span>{' '}
+      <span class="ca-bench__meta">
+        (run of <time datetime={runDate}>{runDateText}</time>;{' '}
+        <a href={coverage}>{DOCS_LINKS.coverage.label}</a>)
+      </span>
+    </span>
+  )
+}
+
+<style>
+  /* Keep "1 January 2027" on one line; it fits at 320 px. */
+  time {
+    white-space: nowrap;
+  }
+  .ca-bench__value {
+    font-weight: var(--ca-weight-heading);
+    font-variant-numeric: tabular-nums;
+  }
+  .ca-bench__meta {
+    font-size: var(--ca-text-sm);
+    color: var(--ca-color-muted);
+  }
+</style>
