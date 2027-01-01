@@ -2,6 +2,8 @@
 /**
  * Starlight's social links, after a "Website" link to the marketing home page at the site root
  * (#216). Starlight shows these in the header from 50rem up and in the mobile menu below that.
+ * The link is drawn like a link in the marketing header's navigation (#217): a pill with a
+ * decorative edge and ink text, its underline on hover.
  */
 import Default from '@astrojs/starlight/components/SocialIcons.astro';
 
@@ -16,13 +18,19 @@ const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
     display: inline-flex;
     align-items: center;
     min-height: 2.75rem;
-    color: var(--sl-color-text-accent);
-    font-size: var(--sl-text-sm);
-    font-weight: 600;
+    padding: var(--ca-space-2) var(--ca-space-4);
+    border: 2px solid var(--ca-color-line);
+    border-radius: var(--ca-radius-pill);
+    color: var(--ca-color-ink);
+    font-family: var(--ca-font-sans);
+    font-size: var(--ca-text-base);
+    font-weight: var(--ca-weight-ui);
+    line-height: 1.25;
     text-decoration: none;
   }
   .website-link:hover {
-    color: var(--sl-color-white);
+    border-color: var(--ca-color-ink);
     text-decoration: underline;
+    text-underline-offset: 0.18em;
   }
 </style>

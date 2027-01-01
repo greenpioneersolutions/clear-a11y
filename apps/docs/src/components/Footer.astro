@@ -1,16 +1,26 @@
 ---
 /**
  * Starlight's footer, plus its "mobile preferences" (the GitHub link and the theme picker) on
- * pages without a sidebar, below 50rem.
+ * pages without a sidebar, below 50rem, then the website's brand footer.
  *
  * visual/reflow-content-lost (WCAG 1.4.10, failure F102): Starlight shows the GitHub link and the
  * theme picker in the header from 50rem up. On narrower screens it moves them into the sidebar's
- * menu, but pages without a sidebar (the home page) have no menu, so at 320 CSS px both were gone.
+ * menu, but pages without a sidebar have no menu, so at 320 CSS px both were gone.
+ *
+ * The brand footer (#217) is the one the marketing pages use (src/components/brand/Footer.astro),
+ * with the same links from src/site/links.ts, so every docs page links back to the marketing
+ * pages. It sits inside `.ca` for the brand links and focus ring, and out of the search index
+ * (`data-pagefind-ignore`), so searching never returns the footer of every page.
  */
 import Default from '@astrojs/starlight/components/Footer.astro';
 import MobileMenuFooter from '@astrojs/starlight/components/MobileMenuFooter.astro';
+import BrandFooter from './brand/Footer.astro';
+import { basePath, footerGroups, repoUrl } from '../site/links.ts';
 
 const { hasSidebar } = Astro.locals.starlightRoute;
+const base = basePath(import.meta.env.BASE_URL);
+const to = (path: string) => `${base}${path}`;
+const groups = footerGroups(to, repoUrl(process.env['DOCS_REPO_URL']));
 ---
 
 <Default><slot /></Default>
@@ -21,3 +31,12 @@ const { hasSidebar } = Astro.locals.starlightRoute;
     </div>
   )
 }
+<div class="ca site-footer print:hidden" data-pagefind-ignore>
+  <BrandFooter homeHref={base} groups={groups} />
+</div>
+
+<style>
+  .site-footer {
+    margin-top: var(--ca-space-7);
+  }
+</style>

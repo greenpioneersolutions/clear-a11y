@@ -206,6 +206,47 @@ jobs:
           path: bench-results/
           if-no-files-found: ignore
 
+  # The 1.4.11 non-text contrast suite (#194, docs/benchmark-non-text-contrast.md): its seeded and
+  # correct-pattern pages scanned by Clear A11Y and by the axe-core layer alone, scored on 1.4.11
+  # only. The IBM Equal Access row is opt-in (its engine is not a dependency of the repo), so here
+  # it is recorded as skipped. Offline like every other benchmark; the artifact feeds the refresh PR.
+  bench-non-text-contrast:
+    name: Benchmark suite (non-text contrast)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm, Node.js, dependencies and Chromium
+        uses: ./.github/actions/setup
+        with:
+          playwright: 'true'
+
+      # The checkout holds the committed results. Remove them first, so a run that stops early
+      # can't upload or summarise them as if this run had produced them.
+      - name: Run the suite
+        run: |
+          rm -f bench-results/non-text-contrast/latest.json bench-results/non-text-contrast/latest.md
+          pnpm nx run bench:run -- --suite=non-text-contrast
+
+      - name: Add the suite's results to the job summary
+        if: always()
+        run: |
+          if [ -f bench-results/non-text-contrast/latest.md ]; then
+            cat bench-results/non-text-contrast/latest.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No suite results were written." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the suite's results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-results-non-text-contrast
+          path: bench-results/non-text-contrast/
+          if-no-files-found: ignore
+
   # The PDF integration tests need veraPDF and Java, which only this job and benchmark shard 1 (the
   # PDF layer) install, through .github/actions/setup-verapdf. Every other job (and every
   # contributor without Java) skips the PDF integration tests with a reason.
@@ -234,7 +275,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [checks, integration, bench, bench-merge, pdf]
+    needs: [checks, integration, bench, bench-merge, bench-non-text-contrast, pdf]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

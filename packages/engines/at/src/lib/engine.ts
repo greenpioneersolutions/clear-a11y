@@ -165,7 +165,8 @@ export function createAtEngine(): Engine {
           findings.push(...(await probeLanguageSwitcher(prober, switcher, findings)));
         if (screenReader && phases.buttons) {
           // The real reader presses the controls of state and status findings and listens: it
-          // can only raise confidence or record a contradiction, never re-tier (ADR 0015).
+          // raises confidence, or records a contradiction that turns a `likely` finding into a
+          // `needs-review` question; it never raises a tier (ADR 0015, Amendment 1).
           const count = (list: readonly Finding[], key: string) =>
             list.filter((f) => f.evidence.data?.[key] === screenReader.name).length;
           const before = count(findings, 'confirmedBy');
