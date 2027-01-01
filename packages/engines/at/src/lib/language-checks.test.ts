@@ -6,6 +6,7 @@ import {
   type RawLanguageRead,
   type RawSegment,
 } from './language-checks.js';
+import { loadFallbackDetector } from './fallback-detector.js';
 import { loadLanguageDetector } from './language-detector.js';
 
 const ctx = {
@@ -263,6 +264,58 @@ describe('judgeLanguageRead with the page’s other signals (#209)', () => {
       ['p', 'Наша пекарня у реки открыта каждый день, кроме понедельника.', 'html'],
     ]);
     expect(judgeLanguageRead(ctx, ru, d)).toEqual([]);
+  });
+});
+
+describe('judgeLanguageRead with the fallback detector (#209)', () => {
+  // The Swahili text of fixtures/site/at/page-language-fallback.html: eld doesn't know Swahili.
+  const SW = [
+    'Karibu kwenye maktaba yetu',
+    'Maktaba yetu iko wazi kila siku isipokuwa Jumapili. Unaweza kuazima vitabu, kusoma magazeti na kutumia kompyuta bila malipo.',
+    'Watoto wanakaribishwa kila Jumamosi asubuhi kwa hadithi na michezo. Tafadhali muulize mkutubi yeyote ikiwa unahitaji msaada wa kupata kitabu.',
+    'Kadi ya maktaba ni bure kwa wakazi wote wa mji. Leta kitambulisho chako unapokuja kujiandikisha.',
+  ];
+  const page = (lang: string) =>
+    read(
+      { html: { lang, page: true } },
+      SW.map((text, i): [string, string, string] => [
+        i ? `p:nth-of-type(${i})` : 'h1',
+        text,
+        'html',
+      ]),
+    );
+
+  it('asks about an English lang on a Swahili page, tagged as the fallback in evidence', async () => {
+    const [d, f] = await Promise.all([loadLanguageDetector(), loadFallbackDetector()]);
+    const findings = judgeLanguageRead(ctx, page('en'), d, f);
+    expect(rules(findings)).toEqual(['at/page-language-mismatch html']);
+    const finding = findings[0]!;
+    expect(finding.tier).toBe('needs-review');
+    expect(finding.evidence.data).toMatchObject({
+      basis: 'fallback',
+      declared: 'en',
+      detected: 'sw',
+      detector: 'franc-min',
+      primaryDetector: 'eld (small database)',
+      primaryResult: 'unsure',
+    });
+    expect(finding.question).toMatch(/Swahili.*\?$/);
+    // Without the fallback, eld alone can't judge the page.
+    expect(judgeLanguageRead(ctx, page('en'), d)).toEqual([]);
+  });
+
+  it('leaves the correct pattern alone and counts it as checked', async () => {
+    const [d, f] = await Promise.all([loadLanguageDetector(), loadFallbackDetector()]);
+    expect(judgeLanguageRead(ctx, page('sw'), d, f)).toEqual([]);
+    expect(pageLanguageGapOf(page('sw'), d, f)).toBeNull();
+    expect(pageLanguageGapOf(page('sw'), d)).toBe('unsupported-language');
+  });
+
+  it('keeps the gap for a language neither detector knows', async () => {
+    const [d, f] = await Promise.all([loadLanguageDetector(), loadFallbackDetector()]);
+    const r = read({ html: { lang: 'cy', page: true } }, [['p', EN, 'html']]);
+    expect(judgeLanguageRead(ctx, r, d, f)).toEqual([]);
+    expect(pageLanguageGapOf(r, d, f)).toBe('unsupported-language');
   });
 });
 
