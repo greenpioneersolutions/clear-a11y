@@ -50,7 +50,7 @@ describe('measureGraphic (#194 item 4)', () => {
   it('does not let a few stray strong pixels pass a faint graphic', () => {
     const faint = icon([220, 220, 220]);
     const paint = (x: number, y: number): Rgb | undefined =>
-      x === 6 && y < 9 ? [0, 0, 0] : faint(x, y);
+      x === 6 && y >= 6 && y < 9 ? [0, 0, 0] : faint(x, y);
     const m = measureGraphic(image(24, 24, white, paint), image(24, 24, white));
     expect(m?.strongPixels).toBe(3);
     expect(m?.strongest).toBeLessThan(3);
