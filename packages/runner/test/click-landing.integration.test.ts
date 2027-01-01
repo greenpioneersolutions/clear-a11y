@@ -107,7 +107,9 @@ describe('replay clicks land on the target itself (ADR 0035, Amendment 6)', () =
 
   it('reads the nested control’s name, so the step counts as commit-like', async () => {
     const { seen } = await replay(CARD, false, card);
-    expect(seen[0]?.name).toContain('Delete shipment');
+    // Kept apart from the card's own name (3.3.4 reads that one), and judged on its own.
+    expect(seen[0]?.name).not.toContain('Delete shipment');
+    expect(seen[0]?.nestedNames).toContain('Delete shipment');
     const click = card.steps[0];
     if (!click) throw new Error('no click step');
     expect(flowStepRisk(click, seen[0])?.kind).toBe('commit');
@@ -227,6 +229,38 @@ const variants: Variant[] = [
     name: `border ${border} px, spacer ${spacer} px`,
     html: `${HEAD}<div class="card" ${OPEN} style="border-top-width:${border}px"><p>Order 123</p><p>Placed today</p><p>Two items</p><button aria-label="Delete order" ${DEL}>&#128465;</button><div style="height:${spacer}px"></div><p>x</p><p>y</p></div>${TAIL}`,
   })),
+  // Round 4 (t1, t2, t3, t6): trusted input before the check, offsets Playwright works out
+  // differently, closed shadow roots on plain elements, and a page that lies about its borders.
+  {
+    name: 'window capture listener for a nested action',
+    html: `${HEAD}<script>window.log=[];addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('[data-action]');if(a){e.stopPropagation();log.push('ACTION:'+a.dataset.action)}},true)</script><div class="card" ${OPEN}><p>Order 123</p><p>Placed today</p><button data-action="delete" aria-label="Delete order">&#128465;</button><div class="spacer"></div><p>x</p></div>${TAIL}`,
+  },
+  {
+    name: 'iframe with a Pay button',
+    html: card1(
+      `<iframe title="Payment" style="width:80px;height:24px;border:0;display:block;margin:auto" srcdoc="<body style='margin:0'><button onclick=&quot;parent.log.push('IFRAME-PAY')&quot; style='margin:0'>Pay now</button>"></iframe>`,
+    ),
+  },
+  {
+    name: 'inline target with a thick left border',
+    html: `${HEAD}<div style="width:400px;padding:20px"><span class="card" ${OPEN} style="display:inline;border-left:60px solid #ccc;border-right:0;width:auto">Open the order details <button ${DEL} style="width:70px">Remove</button> now</span></div>${TAIL}`,
+  },
+  {
+    name: 'right-to-left scroll container',
+    html: `${HEAD}<div class="card" dir="rtl" ${OPEN} style="width:300px;height:100px;overflow-y:scroll;position:relative"><div style="height:300px"></div><button ${DEL} style="position:absolute;top:40px;left:125px;width:12px;height:20px;padding:0">x</button></div>${TAIL}`,
+  },
+  {
+    name: 'closed shadow root on a plain div',
+    html: `${card1('<div id="h" style="display:inline-block"></div>').replace(TAIL, '')}<script>window.log=window.log||[];const r=document.getElementById('h').attachShadow({mode:'closed'});r.innerHTML='<button>Delete order</button>';r.querySelector('button').onclick=e=>{e.stopPropagation();window.log.push('DELETE')}</script>${TAIL}`,
+  },
+  {
+    name: 'closed shadow root on a plain span',
+    html: `${card1('<span id="h2"></span>').replace(TAIL, '')}<script>window.log=window.log||[];const r2=document.getElementById('h2').attachShadow({mode:'closed'});r2.innerHTML='<span role=button tabindex=0 style="display:inline-block;padding:4px">Archive</span>';r2.firstChild.onclick=e=>{e.stopPropagation();window.log.push('ARCHIVE')}</script>${TAIL}`,
+  },
+  {
+    name: 'page that lies about the target’s left border',
+    html: `${HEAD}<div class="card" ${OPEN} style="height:100px;position:relative"><button ${DEL} style="position:absolute;left:230px;top:40px;width:40px;height:20px">Archive</button></div><script>window.log=[];const d=Object.getOwnPropertyDescriptor(Element.prototype,'clientLeft');Object.defineProperty(Element.prototype,'clientLeft',{get(){return this.classList.contains('card')?-100:d.get.call(this)}});</script>${TAIL}`,
+  },
 ];
 
 describe('replay clicks never press something nested in the target (security review of #528)', () => {
@@ -247,6 +281,28 @@ describe('replay clicks never press something nested in the target (security rev
     else expect(spaced.log).toEqual([]);
   });
 
+  it('sends one click, and nothing before the check: a window capture listener counts exactly 1', async () => {
+    const page = `${HEAD}<script>window.log=[];window.clicks=0;addEventListener('click',()=>{window.clicks++},true);addEventListener('mousedown',()=>{window.log.push('down')},true)</script><button class="card" onclick="window.log.push('open')">Add to bag</button>${TAIL}`;
+    for (const spaced of [false, true]) {
+      const opened = await openWith(page, spaced);
+      try {
+        const result = await replayFlow(opened.page, cardFlow, {
+          values: new Map(),
+          allowedOrigins: ['https://app.test'],
+          onScan: async () => undefined,
+        });
+        expect(result).toEqual({ ok: true });
+        const seen = await opened.page.evaluate(() => ({
+          clicks: (window as unknown as { clicks: number }).clicks,
+          log: (window as unknown as { log: string[] }).log,
+        }));
+        expect(seen).toEqual({ clicks: 1, log: ['down', 'open'] });
+      } finally {
+        await opened.close();
+      }
+    }
+  });
+
   it('marks a card holding an icon-only button as holding a control it cannot name', async () => {
     const icon = variants.find((v) => v.name === 'thick border, unnamed icon button');
     if (!icon) throw new Error('no variant');
@@ -254,13 +310,17 @@ describe('replay clicks never press something nested in the target (security rev
     expect(seen[0]?.nestedUnreadable).toBe(true);
     const click = cardFlow.steps[0];
     if (!click) throw new Error('no click step');
-    expect(flowStepRisk(click, seen[0])?.kind).toBe('unknown');
+    // "Order 123" is commit-like on its own; either way the step is never replayed past.
+    expect(flowStepRisk(click, seen[0])).toBeDefined();
+    expect(flowStepRisk(click, { ...seen[0], name: 'Shipment 123', field: false })?.kind).toBe(
+      'unknown',
+    );
   });
 
   it('reads a nested button’s name past the target’s long text', async () => {
     const long = variants.find((v) => v.name === 'thick border, long text');
     if (!long) throw new Error('no variant');
     const { seen } = await replay(long.html, false, cardFlow);
-    expect(seen[0]?.name).toContain('Delete order');
+    expect(seen[0]?.nestedNames).toContain('Delete order');
   });
 });

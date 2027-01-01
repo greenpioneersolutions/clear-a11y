@@ -371,6 +371,13 @@ describe('replay budget', () => {
     expect(after({ field: false }).replays).toBe(0);
     // A control inside it whose name couldn't be read (an icon-only button): fails closed.
     expect(after({ name: 'Shipment 123', field: false, nestedUnreadable: true }).replays).toBe(0);
+    // A nested commit-like control counts on its own, however long the element's own name is.
+    const long = 'Handmade ceramic mug in speckled blue glaze. '.repeat(20);
+    expect(after({ name: long, field: false, nestedNames: ['Remove'] }).replays).toBe(0);
+    expect(after({ name: long, field: false, nestedNames: ['Show details'] }).replays).toBe(3);
+    // A name with no letter or digit (a glyph, a dash) is no name: the step fails closed.
+    expect(after({ name: '×', field: false }).replays).toBe(0);
+    expect(after({ name: ' - ', field: false }).replays).toBe(0);
     // A harmless file name doesn't hide a commit-like name read from the page.
     expect(
       stepReplays(

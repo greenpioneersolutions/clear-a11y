@@ -689,6 +689,12 @@ export interface FlowControlSeen {
    * click on the element could land on it, so the step fails closed as `unknown`.
    */
   nestedUnreadable?: boolean;
+  /**
+   * The names of the controls inside the element (each cut short), kept apart from `name` so a
+   * nested "Delete" neither counts as the element's own name (3.3.4's pressed controls) nor gets
+   * pushed past `name`'s length limit. Each is judged on its own by `flowStepRisk`.
+   */
+  nestedNames?: readonly string[];
 }
 
 /** Roles of targets that name a form field, where Enter or Space may submit the form. */
@@ -746,11 +752,19 @@ export function flowStepRisk(step: FlowStep, seen?: FlowControlSeen): FlowStepRi
   } else {
     return undefined;
   }
+  // A name with no letter or digit (a glyph such as "×", a dash, a zero-width space) says
+  // nothing: it counts as no name.
   const names = [targetName(target), seen?.name]
     .map((n) => n?.trim() ?? '')
-    .filter((n) => n.length > 0);
+    .filter((n) => nameWords(n).length > 0);
   if (names.some(isCommitLikeName)) {
     return { kind: 'commit', reason: 'presses a control that looks like a commitment' };
+  }
+  if ((seen?.nestedNames ?? []).some(isCommitLikeName)) {
+    return {
+      kind: 'commit',
+      reason: 'presses a control that holds another control that looks like a commitment',
+    };
   }
   if (seen?.nestedUnreadable === true) {
     return {

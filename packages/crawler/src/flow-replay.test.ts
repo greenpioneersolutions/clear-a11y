@@ -10,7 +10,6 @@ import {
   flowAllowedOrigins,
   flowPageOriginProblem,
   FlowStepError,
-  checkedLanding,
   playwrightFlowDriver,
   runFlowSteps,
   stepFailureReason,
@@ -20,6 +19,7 @@ import {
   type FlowDriver,
   type FlowElement,
 } from './flow-replay.js';
+import { candidatePoints } from './click-check.js';
 
 const SECRET = 'correct-horse-battery';
 
@@ -471,102 +471,78 @@ describe('runFlowSteps', () => {
 });
 
 describe('playwrightFlowDriver', () => {
-  const BOX = { x: 0, y: 0, width: 100, height: 40 };
-  /** A landing at (12, 8) in the padding box of a target with 1 px borders: (13, 9) on screen. */
-  const LANDING = { ok: true, x: 12, y: 8, px: 13, py: 9, cl: 1, ct: 1 };
-
-  /** A fake locator chain: getByRole(...).filter({ visible }).first() / .count() / .click(). */
-  function fakeLocator(landing: unknown, nestedBoxes: (typeof BOX | null)[] = []) {
-    const calls: unknown[] = [];
-    const nested = {
-      count: async () => nestedBoxes.length,
-      nth: (i: number) => ({ boundingBox: async () => nestedBoxes[i] ?? null }),
+  /** A fake page whose DevTools session can't be opened (a browser other than Chromium). */
+  function fakePage() {
+    const calls: string[] = [];
+    const handle = {
+      waitForElementState: async (state: string) => {
+        calls.push(`state ${state}`);
+      },
+      dispose: async () => undefined,
     };
     const loc = {
       filter: () => loc,
       first: () => loc,
       waitFor: async () => undefined,
       count: async () => 1,
-      evaluate: async () => landing,
-      boundingBox: async () => BOX,
-      locator: () => nested,
-      click: async (options: unknown) => {
-        calls.push({ click: options });
+      scrollIntoViewIfNeeded: async () => {
+        calls.push('scroll');
       },
-      setChecked: async (checked: boolean, options: unknown) => {
-        calls.push({ setChecked: checked, options });
+      elementHandle: async () => handle,
+      boundingBox: async () => ({ x: 0, y: 0, width: 100, height: 40 }),
+      isChecked: async () => false,
+      click: async () => {
+        calls.push('locator click');
       },
     };
-    const page = { getByRole: () => loc } as unknown as Parameters<typeof playwrightFlowDriver>[0];
+    const page = {
+      getByRole: () => loc,
+      viewportSize: () => ({ width: 800, height: 600 }),
+      context: () => ({
+        newCDPSession: async () => {
+          throw new Error('CDP session is only available in Chromium');
+        },
+      }),
+      mouse: {
+        click: async () => {
+          calls.push('mouse click');
+        },
+      },
+    } as unknown as Parameters<typeof playwrightFlowDriver>[0];
     return { driver: playwrightFlowDriver(page), calls };
   }
 
-  it('clicks with Playwright’s checks on, at the point it checked lands on the target: never force', async () => {
-    const { driver, calls } = fakeLocator(LANDING, [{ x: 60, y: 0, width: 40, height: 40 }]);
-    const el = await driver.find({ role: 'link', name: 'Continue' }, 5_000);
-    await el.click(5_000);
-    expect(calls).toEqual([
-      { click: { trial: true, timeout: expect.any(Number) } },
-      { click: { timeout: expect.any(Number), position: { x: 12, y: 8 } } },
-    ]);
-    expect(JSON.stringify(calls)).not.toContain('force');
-  });
-
-  it('refuses a click whose point is on another control inside the target, and never clicks', async () => {
-    const { driver, calls } = fakeLocator({ ok: false, nested: true });
+  it('waits with element states, never a trial click, and fails closed without a DevTools session', async () => {
+    const { driver, calls } = fakePage();
     const el = await driver.find({ role: 'button', name: 'Shipment 123' }, 5_000);
-    await expect(el.click(5_000)).rejects.toThrow(/another control inside the target/);
-    // Only the trial, which never clicks.
-    expect(calls).toEqual([{ click: { trial: true, timeout: expect.any(Number) } }]);
-  });
-
-  it('refuses a point inside a nested control’s box even when the page says it is fine', async () => {
-    const { driver, calls } = fakeLocator(LANDING, [{ x: 5, y: 0, width: 20, height: 20 }]);
-    const el = await driver.find({ role: 'button', name: 'Shipment 123' }, 5_000);
-    await expect(el.click(5_000)).rejects.toThrow(/another control inside the target/);
-    expect(calls).toHaveLength(1);
-  });
-
-  it('refuses an answer from the page that does not add up with the target’s box', async () => {
-    for (const lie of [
-      { ...LANDING, ok: 'yes' },
-      { ...LANDING, px: 500 },
-      { ...LANDING, x: Number.NaN },
-      { ...LANDING, cl: 5 },
-      'ok',
-    ]) {
-      const { driver, calls } = fakeLocator(lie);
-      const el = await driver.find({ role: 'button', name: 'Shipment 123' }, 5_000);
-      await expect(el.click(5_000)).rejects.toThrow(/could not be checked/);
-      expect(calls).toHaveLength(1);
-    }
-  });
-
-  it('checks a box only at a point on the box itself', async () => {
-    const { driver, calls } = fakeLocator({ ok: false, nested: false });
-    const el = await driver.find({ role: 'checkbox', name: 'Remember me' }, 5_000);
-    await expect(el.setChecked(true, 5_000)).rejects.toThrow(/not on the target/);
-    expect(calls.some((c) => 'setChecked' in (c as object))).toBe(false);
+    await expect(el.click(5_000)).rejects.toThrow(/could not be checked in this browser/);
+    expect(calls).toEqual(['scroll', 'state visible', 'state stable', 'state enabled']);
+    const checkbox = await driver.find({ role: 'checkbox', name: 'Remember me' }, 5_000);
+    await expect(checkbox.setChecked(true, 5_000)).rejects.toThrow(/could not be checked/);
+    expect(calls.filter((c) => c.endsWith('click'))).toEqual([]);
   });
 });
 
-describe('checkedLanding', () => {
-  const box = { x: 10, y: 20, width: 300, height: 100 };
-  it('gives the padding-box position and the point when they agree with the box', () => {
-    // A 40 px top border: the padding box starts 40 px below the border box.
-    expect(
-      checkedLanding({ ok: true, x: 149, y: 10, px: 160, py: 70, cl: 1, ct: 40 }, box),
-    ).toEqual({
-      position: { x: 149, y: 10 },
-      point: { x: 160, y: 70 },
-    });
+describe('candidatePoints', () => {
+  const view = { width: 800, height: 600 };
+  it('tries the centre of each of the first boxes, then the bounding box centre, as whole pixels', () => {
+    // An inline target wrapped on two lines: the first line's centre comes first.
+    const quads = [
+      [200, 0, 300, 0, 300, 20, 200, 20],
+      [0, 20, 80, 20, 80, 40, 0, 40],
+    ];
+    expect(candidatePoints(quads, { x: 0, y: 0, width: 300, height: 40 }, view)).toEqual([
+      { x: 250, y: 10 },
+      { x: 40, y: 30 },
+      { x: 150, y: 20 },
+    ]);
   });
-  it('refuses a point measured from the border box, or no box at all', () => {
+  it('keeps only points inside the box and the viewport', () => {
+    expect(candidatePoints([], { x: 790, y: 0, width: 40, height: 40 }, view)).toEqual([]);
     expect(
-      checkedLanding({ ok: true, x: 150, y: 50, px: 160, py: 70, cl: 1, ct: 40 }, box),
-    ).toBeUndefined();
-    expect(
-      checkedLanding({ ok: true, x: 149, y: 10, px: 160, py: 70, cl: 1, ct: 40 }, null),
-    ).toBeUndefined();
+      candidatePoints([[0, 0, 1, 0, 1, 1, 0, 1]], { x: 10, y: 10, width: 20, height: 20 }, view),
+    ).toEqual([{ x: 20, y: 20 }]);
+    expect(candidatePoints([], null, view)).toEqual([]);
+    expect(candidatePoints([], { x: Number.NaN, y: 0, width: 10, height: 10 }, view)).toEqual([]);
   });
 });
