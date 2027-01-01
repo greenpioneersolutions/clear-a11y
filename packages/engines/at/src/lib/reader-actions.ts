@@ -43,11 +43,12 @@ async function listenOnce(
     return document.activeElement === el;
   }, action.focus);
   if (!focused) return undefined;
+  // Copies: Guidepup hands back its live log array, which later commands append to.
   const start = (await reader.spokenPhrases()).length;
   await reader.toFocus();
-  const onFocus = await reader.spokenPhrases();
+  const onFocus = [...(await reader.spokenPhrases())];
   for (let i = 0; i < action.presses; i++) await reader.act();
-  const after = await reader.spokenPhrases();
+  const after = [...(await reader.spokenPhrases())];
   const seen = await page
     .evaluate((messages) => {
       const text = (document.body?.innerText ?? '').replace(/\s+/g, ' ');
