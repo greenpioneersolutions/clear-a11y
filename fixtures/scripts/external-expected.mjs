@@ -382,12 +382,20 @@ export const ACT_KINDS = {
   '6cfa84': 'role', // Element with aria-hidden has no content in sequential focus navigation
 };
 
+/**
+ * The layers a failed ACT example can be relabelled to in scoring.json (`layer` with a
+ * `layerReason`), instead of the layer LAYER_BY_SC gives its primary criterion. Only `ai`: an
+ * example whose failure shows only in what the media says or shows, not in the markup (#400).
+ */
+export const ACT_LAYER_OVERRIDES = new Set(['ai']);
+
 export function buildAct(dir = join(EXTERNAL_DIR, 'act-rules')) {
   const site = join(dir, 'site');
   const prefix = 'WAI/content-assets/wcag-act-rules/';
   const { testcases } = readJson(join(dir, 'testcases.json'));
   // Per-example scoring notes, keyed by relativePath, in the same shape as the GDS wcag-map.json:
-  // `unlisted` (real barriers the example doesn't list, each checked by a person) and `outOfScope`.
+  // `unlisted` (real barriers the example doesn't list, each checked by a person) and `outOfScope`;
+  // on failed examples also `layer` with a `layerReason` (ACT_LAYER_OVERRIDES).
   const notes = existsSync(join(dir, 'scoring.json')) ? readJson(join(dir, 'scoring.json')) : {};
   // Whether each rule's outcome needs human judgment (#187): pages are scored per group as well.
   const groups = readJson(join(dir, 'rule-groups.json')).rules;
@@ -412,6 +420,16 @@ export function buildAct(dir = join(EXTERNAL_DIR, 'act-rules')) {
       if (note.outOfScope) {
         excluded.push({ item, reason: note.outOfScope, source });
         continue;
+      }
+      // A failed example whose barrier no deterministic check can tell from its passed twin
+      // (#400): it is labelled with the layer that can judge it instead of the table's layer.
+      if (note.layer !== undefined) {
+        if (t.expected !== 'failed')
+          throw new Error(`act-rules: ${item}: a layer goes on failed examples only`);
+        if (!ACT_LAYER_OVERRIDES.has(note.layer))
+          throw new Error(`act-rules: ${item}: layer "${note.layer}" is not one we relabel to`);
+        if (!(note.layerReason?.length > 20))
+          throw new Error(`act-rules: ${item}: a layer needs a layerReason`);
       }
       if (note.unlisted) {
         if (t.expected !== 'passed')
@@ -472,7 +490,7 @@ export function buildAct(dir = join(EXTERNAL_DIR, 'act-rules')) {
                 id: `act-rules/${t.ruleId}/${slug(t.testcaseTitle)}`,
                 wcag: scope,
                 selector: '*',
-                layer: layerOf(scope[0]),
+                layer: note?.layer ?? layerOf(scope[0]),
                 description: `${ruleName}: ${t.testcaseTitle}`,
                 source,
                 ...(ACT_KINDS[t.ruleId] ? { kind: ACT_KINDS[t.ruleId] } : {}),
