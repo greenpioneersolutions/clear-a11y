@@ -8,27 +8,15 @@ import {
 } from './confirm-actions.js';
 import type { ScreenReaderAdapter } from './guidepup.js';
 
-/** How long the reader is listened to after its focus is moved to the control (ms). */
-const FOCUS_LISTEN_MS = 1500;
-/** Pause between two presses of a toggle (ms). */
-const BETWEEN_PRESSES_MS = 500;
-
-/** Presses a control the way the probes do: a trusted click, or a DOM click when that fails. */
-async function press(page: Page, selector: string): Promise<void> {
-  try {
-    await page.locator(selector).first().click({ force: true, timeout: 2_000, noWaitAfter: true });
-  } catch {
-    await page
-      .evaluate((sel) => (document.querySelector(sel) as HTMLElement | null)?.click(), selector)
-      .catch(() => undefined);
-  }
-}
+type ClickCounter = Window & { __clearA11yReaderClicks?: number };
 
 /**
- * Does one action with the real reader running and returns what it said: the page is loaded
- * again (`reload`), the reader is moved into it, keyboard focus is moved to the control (VoiceOver
- * and NVDA both follow it), and the control is pressed. Undefined when the control can't be
- * focused or the page can't be loaded.
+ * Does one action with the real reader running and returns what it said. The page is loaded again
+ * (`reload`) and the reader moved into it; keyboard focus is moved to the control, and the reader
+ * is asked to say the focused element (`toFocus`) and then presses it itself (`act`: VO-Space, or
+ * NVDA's activate), so both answers land in its command log. The page counts clicks on the control
+ * during the press, and afterwards reports which of the action's messages are on screen. Undefined
+ * when the control can't be focused.
  */
 async function listenOnce(
   reader: ScreenReaderAdapter,
@@ -38,25 +26,42 @@ async function listenOnce(
 ): Promise<ReaderTranscript | undefined> {
   await reload();
   await reader.enterWebContent(page);
-  const start = (await reader.spokenPhrases()).length;
   const focused = await page.evaluate((sel) => {
     const el = document.querySelector<HTMLElement>(sel);
     if (!el) return false;
+    const w = window as ClickCounter;
+    w.__clearA11yReaderClicks = 0;
+    document.addEventListener(
+      'click',
+      (e) => {
+        if (e.target instanceof Node && el.contains(e.target))
+          w.__clearA11yReaderClicks = (w.__clearA11yReaderClicks ?? 0) + 1;
+      },
+      true,
+    );
     el.focus();
     return document.activeElement === el;
   }, action.focus);
   if (!focused) return undefined;
-  await page.waitForTimeout(FOCUS_LISTEN_MS);
+  const start = (await reader.spokenPhrases()).length;
+  await reader.toFocus();
   const onFocus = await reader.spokenPhrases();
-  for (let i = 0; i < action.presses; i++) {
-    if (i > 0) await page.waitForTimeout(BETWEEN_PRESSES_MS);
-    await press(page, action.focus);
-  }
-  if (action.presses > 0) await page.waitForTimeout(action.listenMs);
-  const after = action.presses > 0 ? await reader.spokenPhrases() : onFocus;
+  for (let i = 0; i < action.presses; i++) await reader.act();
+  const after = await reader.spokenPhrases();
+  const seen = await page
+    .evaluate((messages) => {
+      const text = (document.body?.innerText ?? '').replace(/\s+/g, ' ');
+      return {
+        clicks: (window as ClickCounter).__clearA11yReaderClicks ?? 0,
+        shown: messages.filter((m) => text.includes(m.replace(/\s+/g, ' ').trim())),
+      };
+    }, action.messages)
+    .catch(() => undefined);
   return {
     focus: onFocus.slice(start).filter((p) => p.trim() !== ''),
     after: after.slice(onFocus.length).filter((p) => p.trim() !== ''),
+    ...(seen && action.presses > 0 ? { pressed: seen.clicks > 0 } : {}),
+    ...(seen && action.messages.length ? { shown: seen.shown } : {}),
   };
 }
 
@@ -79,12 +84,14 @@ export async function confirmWithReaderActions(
   await reader.start();
   try {
     for (const action of actions) {
-      transcripts.push(
-        await listenOnce(reader, page, action, reload).catch((err: unknown) => {
-          log.debug(`engine-at: ${reader.name} could not press ${action.focus}: ${String(err)}`);
-          return undefined;
-        }),
+      const t = await listenOnce(reader, page, action, reload).catch((err: unknown) => {
+        log.debug(`engine-at: ${reader.name} could not press ${action.focus}: ${String(err)}`);
+        return undefined;
+      });
+      log.debug(
+        `engine-at: ${reader.name} on ${action.focus}: ${t ? JSON.stringify(t).slice(0, 600) : 'not focused'}`,
       );
+      transcripts.push(t);
     }
   } finally {
     await reader.stop();

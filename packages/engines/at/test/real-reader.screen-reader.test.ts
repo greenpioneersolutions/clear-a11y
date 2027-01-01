@@ -71,7 +71,12 @@ afterAll(async () => {
   await server?.close();
 });
 
-async function open(path: string, at: Record<string, unknown> = {}, probes = false) {
+async function open(
+  path: string,
+  at: Record<string, unknown> = {},
+  probes = false,
+  log?: (message: string) => void,
+) {
   const { page, close } = await session.newPage(VIEWPORTS.desktop);
   const url = server.url(path);
   await gotoAndSettle(page, url);
@@ -81,6 +86,7 @@ async function open(path: string, at: Record<string, unknown> = {}, probes = fal
     viewport: VIEWPORTS.desktop,
     config: resolveConfig({ at: { ...(probes ? {} : { probeButtons: 0, probeForms: 0 }), ...at } }),
     artifacts: memoryArtifactSink(),
+    ...(log ? { log: { ...silentLogger, debug: log, info: log, warn: log } } : {}),
   });
   return { page, ctx, close };
 }
@@ -160,7 +166,10 @@ describe.each(ACTION_PAGES)('real screen reader pressing controls on %s', (path)
     const plain = await open(path, ACTION_CONFIG, true);
     const without = await createAtEngine().run(plain.ctx);
     await plain.close();
-    const live = await open(path, { ...ACTION_CONFIG, guidepup: true }, true);
+    const steps: string[] = [];
+    const live = await open(path, { ...ACTION_CONFIG, guidepup: true }, true, (m) =>
+      steps.push(m.slice(0, 1000)),
+    );
     const withReader = await createAtEngine().run(live.ctx);
     await live.close();
 
@@ -169,6 +178,7 @@ describe.each(ACTION_PAGES)('real screen reader pressing controls on %s', (path)
       page: path,
       kind: 'press',
       attempt: report.filter((r) => r['page'] === path).length + 1,
+      steps: steps.filter((m) => m.startsWith('engine-at:')),
       findings: withReader.map((f) => ({
         ruleId: f.ruleId,
         selector: f.target.selector,
