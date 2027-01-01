@@ -314,9 +314,64 @@ function htmlEscaped(value: string): string {
 }
 
 /**
- * The forms a value can take in page text, URLs and markup, case-folded (`foldCase`): as typed, URL-encoded,
- * form-encoded (`+` for spaces), HTML-escaped, and with runs of spaces collapsed (as `innerText`
- * and our snippets print them). Pure.
+ * `value` serialized as a CSS identifier, exactly as `CSS.escape` does (CSSOM, "serialize an
+ * identifier"): NUL becomes U+FFFD; U+0001 to U+001F and U+007F become a hex escape with a
+ * trailing space (`\1 `); ASCII letters, digits, `-`, `_` and code points from U+0080 stay as they
+ * are; anything else gets a backslash (`\.`, `\@`, `\ `). With `leading` (the default) the value
+ * starts the identifier, as in `#1234abcd!`: a first digit, or a digit after a first `-`, becomes
+ * a hex escape (`\31 234abcd\!`), and a lone `-` becomes `\-`. Pass `leading: false` for a value
+ * inside an identifier (`#account-1234`), where digits stay as they are. Built one code unit at a
+ * time, no regex. Pure.
+ */
+export function cssEscapeIdentifier(value: string, leading = true): string {
+  let out = '';
+  const first = value.charCodeAt(0);
+  for (let i = 0; i < value.length; i++) {
+    const c = value.charCodeAt(i);
+    const isDigit = c >= 0x30 && c <= 0x39;
+    if (c === 0) out += '\uFFFD';
+    else if ((c >= 0x01 && c <= 0x1f) || c === 0x7f) out += `\\${c.toString(16)} `;
+    else if (leading && isDigit && (i === 0 || (i === 1 && first === 0x2d))) {
+      out += `\\${c.toString(16)} `;
+    } else if (leading && i === 0 && c === 0x2d && value.length === 1) out += '\\-';
+    else if (
+      c >= 0x80 ||
+      c === 0x2d ||
+      c === 0x5f ||
+      isDigit ||
+      (c >= 0x41 && c <= 0x5a) ||
+      (c >= 0x61 && c <= 0x7a)
+    ) {
+      out += value.charAt(i);
+    } else out += `\\${value.charAt(i)}`;
+  }
+  return out;
+}
+
+/**
+ * The CSS-escaped forms of `value` in selectors: at the start of an identifier and inside one
+ * (`cssEscapeIdentifier`), each also without the trailing space of a final hex escape (a selector
+ * trimmed at the end of a message), and each with its backslashes doubled, as a selector quoted
+ * in a JSON or JavaScript string shows it. Only forms that differ from the value itself. Pure.
+ */
+function cssEscapedForms(value: string): string[] {
+  const forms = new Set<string>();
+  for (const escaped of [cssEscapeIdentifier(value), cssEscapeIdentifier(value, false)]) {
+    if (escaped === value) continue;
+    forms.add(escaped);
+    if (escaped.endsWith(' ')) forms.add(escaped.slice(0, -1));
+  }
+  for (const form of [...forms]) {
+    if (form.includes('\\')) forms.add(form.replace(/\\/g, '\\\\'));
+  }
+  return [...forms];
+}
+
+/**
+ * The forms a value can take in page text, URLs, markup and selectors, case-folded (`foldCase`):
+ * as typed, URL-encoded, form-encoded (`+` for spaces), HTML-escaped, with runs of spaces
+ * collapsed (as `innerText` and our snippets print them), and CSS-escaped as `CSS.escape` puts it
+ * in a selector built from an `id` or class that holds the value (`cssEscapedForms`). Pure.
  */
 export function redactionForms(value: string): string[] {
   const forms = new Set<string>([value]);
@@ -339,6 +394,7 @@ export function redactionForms(value: string): string[] {
   forms.add(htmlEscaped(value).replace(/&#39;/g, '&#x27;'));
   const collapsed = value.trim().replace(/\s+/g, ' ');
   if (collapsed.length >= MIN_REDACT_LENGTH) forms.add(collapsed);
+  for (const form of cssEscapedForms(value)) forms.add(form);
   return [...new Set([...forms].map(foldCase))];
 }
 
