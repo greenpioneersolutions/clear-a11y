@@ -18,6 +18,8 @@ const change = (over: Partial<TimedChange> = {}): TimedChange => ({
   lastText: over.text ?? 'Draft saved',
   at: 312,
   appeared: false,
+  inserted: false,
+  structured: false,
   changes: 1,
   delay: 300,
   interval: false,

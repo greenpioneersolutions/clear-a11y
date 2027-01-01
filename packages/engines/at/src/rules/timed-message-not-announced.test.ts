@@ -15,6 +15,8 @@ const change = (over: Partial<TimedChange> = {}): TimedChange => ({
   lastText: over.text ?? 'Draft saved',
   at: 300,
   appeared: false,
+  inserted: false,
+  structured: false,
   changes: 1,
   delay: 300,
   interval: false,
@@ -26,11 +28,12 @@ const change = (over: Partial<TimedChange> = {}): TimedChange => ({
   ...over,
 });
 
+// What is heard is `spoken` when set: it follows `text` unless a test sets it.
 const heard = (over: Partial<Announcement> = {}): Announcement => ({
   politeness: 'polite',
   selector: '#status',
   text: 'Draft saved',
-  spoken: 'Draft saved',
+  spoken: over.text ?? 'Draft saved',
   hidden: false,
   inSentence: false,
   ...over,
@@ -114,6 +117,33 @@ describe('isTimedStatusCandidate', () => {
     expect(isTimedStatusCandidate(change({ progressLike: true }))).toBe(false);
     expect(isTimedStatusCandidate(change({ text: 'Saving…' }))).toBe(false);
     expect(isTimedStatusCandidate(change({ text: 'Loading' }))).toBe(false);
+  });
+
+  it('leaves out a first render on a timer: structure, or new content with only a number', () => {
+    // Storybook's preview renders the story on a timer after load: a card with a heading and a price.
+    const card = change({
+      selector: 'article',
+      text: 'Trail running shoe 89 euros Free shipping over 50 euros',
+      appeared: true,
+      inserted: true,
+      structured: true,
+    });
+    expect(isTimedStatusCandidate(card)).toBe(false);
+    expect(isTimedStatusCandidate({ ...card, structured: false })).toBe(false);
+    // Structure is never a message, even with a status word in it.
+    expect(isTimedStatusCandidate(change({ text: '12 results', structured: true }))).toBe(false);
+    expect(detectTimedMessageNotAnnounced([card], [])).toEqual([]);
+  });
+
+  it('keeps new content a timer adds when it names a status, as a toast does', () => {
+    expect(
+      isTimedStatusCandidate(change({ text: 'Draft saved', appeared: true, inserted: true })),
+    ).toBe(true);
+  });
+
+  it('keeps a number in an element that was already there, or shown from hidden', () => {
+    expect(isTimedStatusCandidate(change({ text: 'Price now £240' }))).toBe(true);
+    expect(isTimedStatusCandidate(change({ text: 'Price now £240', appeared: true }))).toBe(true);
   });
 
   it('leaves out text with no number and no status word, and long text', () => {

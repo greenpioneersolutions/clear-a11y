@@ -50,7 +50,8 @@ declare global {
  * timers. Changes inside a live region become announcements (with politeness, the text a screen
  * reader would read, and whether the region was rendered); changes elsewhere are recorded per
  * element when the element is visible with text afterwards and its text changed, it was added, or
- * it was hidden at load and shown now. The observer stops 2 s after the window.
+ * it was hidden at load and shown now, with whether the timer added it and whether it holds
+ * structure (headings, lists, several paragraphs), so a first render on a timer can be told apart. The observer stops 2 s after the window.
  */
 export function installTimedMessageWatcher(windowMs: number): void {
   if (window.__clearA11yTimed) return;
@@ -64,6 +65,12 @@ export function installTimedMessageWatcher(windowMs: number): void {
     'a[href], button, input:not([type=hidden]), select, textarea, summary, iframe, [tabindex], [contenteditable=""], [contenteditable="true"]';
   const POPUP =
     'dialog, [role=dialog], [role=alertdialog], [aria-modal=true], [role=menu], [role=listbox], [role=tooltip], [role=tree], [role=grid], [popover]';
+  /** A part of the page rather than a message: sectioning, lists, tables. */
+  const STRUCTURE_SELF =
+    'article, section, nav, header, footer, main, aside, form, table, ul, ol, dl';
+  /** What a message doesn't contain: headings, lists, tables, media, forms (an icon is fine). */
+  const STRUCTURE_INSIDE =
+    'h1, h2, h3, h4, h5, h6, [role=heading], ul, ol, dl, table, picture, video, iframe, form, article, section';
   const PROGRESS =
     '[role="progressbar"], progress, [aria-busy="true"], [class*="spinner" i], [class*="loader" i], [class*="loading" i], [id*="spinner" i], [id*="loader" i], [id*="loading" i]';
   const CAROUSEL =
@@ -77,6 +84,8 @@ export function installTimedMessageWatcher(windowMs: number): void {
     lastText: string;
     at: number;
     appeared: boolean;
+    inserted: boolean;
+    structured: boolean;
     changes: number;
     origin: Origin;
     inLiveRegion: boolean;
@@ -216,7 +225,7 @@ export function installTimedMessageWatcher(windowMs: number): void {
       Element,
       { politeness: 'polite' | 'assertive'; parts: string[]; whole: boolean }
     >();
-    const touched: Array<{ el: Element; appeared: boolean }> = [];
+    const touched: Array<{ el: Element; appeared: boolean; inserted: boolean }> = [];
     for (const r of records) {
       const live = liveRegionOf(r.target);
       if (live) {
@@ -239,10 +248,11 @@ export function installTimedMessageWatcher(windowMs: number): void {
       if (r.type === 'characterData') {
         const el = r.target.parentElement;
         if (el && squash(r.oldValue ?? '') !== squash(r.target.textContent ?? ''))
-          touched.push({ el, appeared: false });
+          touched.push({ el, appeared: false, inserted: false });
       } else if (r.type === 'attributes') {
         const el = r.target as Element;
-        if (state.visibleBefore.get(el) === false) touched.push({ el, appeared: true });
+        if (state.visibleBefore.get(el) === false)
+          touched.push({ el, appeared: true, inserted: false });
       } else {
         const addedText = squash(
           Array.from(r.addedNodes)
@@ -257,9 +267,10 @@ export function installTimedMessageWatcher(windowMs: number): void {
         // A re-render that puts back the same text is not a change.
         if (!addedText || addedText === removedText) continue;
         for (const n of Array.from(r.addedNodes)) {
-          if (n.nodeType === Node.ELEMENT_NODE) touched.push({ el: n as Element, appeared: true });
+          if (n.nodeType === Node.ELEMENT_NODE)
+            touched.push({ el: n as Element, appeared: true, inserted: true });
           else if (n.nodeType === Node.TEXT_NODE && r.target.nodeType === Node.ELEMENT_NODE)
-            touched.push({ el: r.target as Element, appeared: false });
+            touched.push({ el: r.target as Element, appeared: false, inserted: false });
         }
       }
     }
@@ -279,6 +290,7 @@ export function installTimedMessageWatcher(windowMs: number): void {
       });
     }
     const appearedEls = new Set(touched.filter((t) => t.appeared).map((t) => t.el));
+    const insertedEls = new Set(touched.filter((t) => t.inserted).map((t) => t.el));
     for (const el of topmost(Array.from(new Set(touched.map((t) => t.el))))) {
       if (SKIP_TAGS.has(el.tagName) || el === document.body || !document.body?.contains(el))
         continue;
@@ -307,6 +319,11 @@ export function installTimedMessageWatcher(windowMs: number): void {
         lastText: t,
         at: Math.round(now),
         appeared,
+        inserted: insertedEls.has(el),
+        structured:
+          el.matches(STRUCTURE_SELF) ||
+          el.querySelector(STRUCTURE_INSIDE) !== null ||
+          el.querySelectorAll('p').length > 1,
         changes: 1,
         origin,
         inLiveRegion: liveRegionOf(el) !== null || containsLive(el),
@@ -464,6 +481,8 @@ export function installTimedMessageWatcher(windowMs: number): void {
           lastText: c.lastText,
           at: c.at,
           appeared: c.appeared,
+          inserted: c.inserted,
+          structured: c.structured,
           changes: c.changes,
           delay: c.origin.delay,
           interval: c.origin.interval,

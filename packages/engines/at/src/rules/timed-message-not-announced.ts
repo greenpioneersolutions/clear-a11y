@@ -60,6 +60,16 @@ export interface TimedChange {
   at: number;
   /** It was not on screen before (added, or revealed from hidden); otherwise its text changed. */
   appeared: boolean;
+  /**
+   * The timer added the element itself (rather than changing the text of one that was there, or
+   * showing one that was hidden): new content, which may be a first render.
+   */
+  inserted: boolean;
+  /**
+   * It holds structure, not a message: it is a sectioning element, list or table, or contains a
+   * heading, list, table, image, form or more than one paragraph (a rendered card or page part).
+   */
+  structured: boolean;
   /** How many times timers showed or changed it in the window. */
   changes: number;
   /** The timer's delay (ms); for a timer started inside another timer, the outer one's. */
@@ -109,21 +119,29 @@ export function isContinuous(c: Pick<TimedChange, 'interval' | 'delay' | 'change
 
 /**
  * Pure: a timer-shown change that reads like a status message but isn't exposed as one: visible
- * short text outside any live region, not new UI (popups, controls), not a carousel, progress
- * indicator or loading text, with a number or a status word (`looksLikeStatusText`,
- * `namesTimedStatus`). Something that updates continuously (`isContinuous`) counts only when it
- * names a status, as in a session countdown ("Your session expires in 1:59"); a plain clock or a
- * count that ticks does not.
+ * short text outside any live region, not new UI (popups, controls) or structure (a card, a list,
+ * a heading: `structured`), not a carousel, progress indicator or loading text, with a number or
+ * a status word (`looksLikeStatusText`, `namesTimedStatus`).
+ *
+ * - An element the timer added itself (`inserted`) may be a first render after load (Storybook's
+ *   preview, an app that boots on a timer), so it counts only when it names a status, as a toast
+ *   "Draft saved" does. A number alone is enough only for an update: new text in an element that
+ *   was already there, or one that was hidden and is shown.
+ * - Something that updates continuously (`isContinuous`) counts only when it names a status, as
+ *   in a session countdown ("Your session expires in 1:59"); a plain clock or a count that ticks
+ *   does not.
  */
 export function isTimedStatusCandidate(c: TimedChange): boolean {
   const text = c.text.slice(0, MAX_TEXT);
   if (c.inLiveRegion || c.isPopup || c.hasFocusable || c.inCarousel || c.progressLike) return false;
+  if (c.structured) return false;
   if (!isReadableText(text) || text.length > MAX_MESSAGE_CHARS) return false;
   if (messageWords(text).length > MAX_MESSAGE_WORDS) return false;
   if (isLoadingText(text)) return false;
   const named = namesTimedStatus(text);
-  if (!named && !looksLikeStatusText(text)) return false;
-  return named || !isContinuous(c);
+  if (named) return true;
+  if (c.inserted || !looksLikeStatusText(text)) return false;
+  return !isContinuous(c);
 }
 
 /** At most this many timed messages are reported per page. */
