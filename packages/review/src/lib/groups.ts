@@ -1,5 +1,6 @@
 import type { Finding, InstanceGroup } from '@clear-a11y/core';
-import { representativeOf, reviewGroups } from './queue.js';
+import { isGalleryFinding, skipGallery } from './gallery.js';
+import { galleriesOn, representativeOf, reviewGalleries, reviewGroups } from './queue.js';
 import type { GroupDecision, GroupMode, ReviewSession, Verdict, VerdictValue } from './schema.js';
 import { applyVerdict } from './session.js';
 
@@ -248,6 +249,8 @@ export function applySpotCheck(
 export interface DecideOptions {
   /** `false`: no groups, every finding is decided on its own (as `buildQueue`'s option). */
   groups?: boolean;
+  /** Images-of-text galleries (#210), as `buildQueue`'s option. Default: as `groups`. */
+  galleries?: boolean;
 }
 
 /**
@@ -260,8 +263,32 @@ export function decideItem(
   options: DecideOptions = {},
 ): DecideResult {
   const { mode: _mode, random: _random, ...verdictInput } = input;
+  const galleries = galleriesOn(options);
+  const target = session.findings.find((f) => f.id === input.findingId);
+  if (galleries && target && isGalleryFinding(target)) {
+    // A gallery is answered with `applyGalleryAnswer`; a skip skips the whole gallery. Agree or
+    // disagree on one image (a client without galleries) speaks for that image only.
+    const gallery = reviewGalleries(session).find((g) =>
+      g.findings.some((f) => f.id === input.findingId),
+    );
+    if (gallery && input.verdict === 'skipped') {
+      return skipGallery(session, gallery, {
+        ...(input.note ? { note: input.note } : {}),
+        ...(input.timeSpentMs ? { timeSpentMs: input.timeSpentMs } : {}),
+        ...(input.now ? { now: input.now } : {}),
+      });
+    }
+    return {
+      session: applyVerdict(session, {
+        ...verdictInput,
+        ...(gallery ? { group: { key: gallery.key, applied: false } } : {}),
+      }),
+    };
+  }
   if (options.groups === false) return { session: applyVerdict(session, verdictInput) };
-  const group = reviewGroups(session).find((g) => g.findings.some((f) => f.id === input.findingId));
+  const group = reviewGroups(session, { galleries }).find((g) =>
+    g.findings.some((f) => f.id === input.findingId),
+  );
   if (!group) return { session: applyVerdict(session, verdictInput) };
   if (input.findingId === representativeOf(group, session)) {
     return applyGroupVerdict(session, group, input);

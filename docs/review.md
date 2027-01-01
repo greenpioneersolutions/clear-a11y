@@ -133,6 +133,31 @@ The panel remembers your last choice for the next repeated problem.
 
 Each instance still gets its own verdict, so the audit report, calibration data and counts stay per finding (ADR 0019 is unchanged). In the audit report, an instance that got the group's verdict without being shown says "Decided: for the group". The review time per item counts only the items you saw, so a group verdict shows up as time saved.
 
+## Images of text: one gallery per page
+
+[`at/image-of-text`](rules/at/image-of-text.md) asks about each image that may show words instead of real text (1.4.5 Images of Text). A page built from pictures of words (image navigation, image buttons, banners) would ask the same kind of question many times, so guided review asks it once per page, as a gallery: every candidate on the page (in the same state and viewport) in one list, each with a crop of the image taken on the live page and what the scan read about it (the words an SVG draws, the alt text, the link or button it sits in).
+
+The question is: "Logos, brand names and text whose particular look is essential are allowed. Which of these images show words that could be real text styled with CSS?" ([Understanding 1.4.5](https://www.w3.org/WAI/WCAG22/Understanding/images-of-text.html)). For each image:
+
+- tick **Image N could be real text** when it is a picture of words that could be real text styled with CSS;
+- leave it unticked when it is a logo or brand name, has no words, or the particular look of the words is essential (a font sample, a signature, a historical document);
+- press **Show image N on the page** to highlight it on the page and scroll to it. Use it when there is no crop: the crop is missing when screenshots are off (`output.screenshots`), when the image is hidden in this state, or when the page's security policy blocks images in the panel.
+
+Then press **Save answers** (A in the panel, Alt+Shift+A anywhere). The button says how many images you ticked. **Skip** (S) skips the whole gallery. There is no Agree or Disagree in a gallery: the ticks are the answers.
+
+**What is saved.** Each image still gets its own verdict, so the JSON, the audit report, calibration and counts stay one answer per finding, and the Finding schema doesn't change: a ticked image is **Agreed** (`confirmed`), an unticked one **Disagreed** (`rejected`). The note, if you write one, goes on every image of the gallery. The time the gallery was on screen is counted once.
+
+**The same image on other pages.** A site banner or an image navigation bar appears on every page. When you save a gallery, the same image on other pages (same rule and the same [instance key](decisions/2026-12-20-instance-key.md)) that has no answer yet gets yours, as a group verdict does; a page whose images are all answered this way is not asked again. A later gallery that shows the image again starts with your answer ticked or not, says "Answered for the same image on /page", and saving it there replaces it.
+
+**Rules that keep answers honest:**
+
+- An answer copied to another page never replaces an answer that image already has.
+- Saving a gallery again replaces the answers it gave and the ones it copied to other pages.
+- **Skip** never spreads: it marks the gallery's own images skipped and withdraws what the gallery copied. Images answered in another page's gallery keep that answer.
+- A gallery answer never changes a finding, its tier or its question (ADR 0019).
+
+Galleries are on by default. For code that runs the review, `runLiveReview({ groups: false })` turns them off with the groups, so every image is asked on its own again; `runLiveReview({ galleries: false })` turns off only the galleries, and an image repeated across pages is then a group (above).
+
 ## Answered before: verdicts carried from an earlier review
 
 After a fix, you scan or [retest](retest.md) the same pages and review them again. Questions you already answered, about things that have not changed, are not asked again. When a new session starts, Clear A11Y reads the earlier sessions of the same pages in `<out>/review/` (or the folders you pass with `--previous-session`) and fills in each earlier verdict whose question is still the same:
@@ -346,12 +371,12 @@ The page is untrusted. The overlay only acts on real key presses and clicks, and
 
 Everything goes to `<out>/review/<session id>/` (default `.clear-a11y/review/...`):
 
-| File               | What it is                                                                                                                                                                                                                                               |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `session.json`     | The session: tester, source report, scope, findings snapshot, verdicts (and where carried ones came from), group decisions, time per item, new issues (with their evidence and sanitized page copy), and every page's title and main heading (`titles`). |
-| `audit.html`       | The audit report to hand to a product team. Self-contained, no scripts, accessible.                                                                                                                                                                      |
-| `audit.json`       | The same audit report as JSON (`format: "clear-a11y-audit"`).                                                                                                                                                                                            |
-| `calibration.json` | Every verdict in the desktop app's calibration format, for tuning tiers later.                                                                                                                                                                           |
+| File               | What it is                                                                                                                                                                                                                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `session.json`     | The session: tester, source report, scope, findings snapshot, verdicts (and where carried ones came from, and the gallery or group they belong to), group decisions, time per item, new issues (with their evidence and sanitized page copy), and every page's title and main heading (`titles`). |
+| `audit.html`       | The audit report to hand to a product team. Self-contained, no scripts, accessible.                                                                                                                                                                                                               |
+| `audit.json`       | The same audit report as JSON (`format: "clear-a11y-audit"`).                                                                                                                                                                                                                                     |
+| `calibration.json` | Every verdict in the desktop app's calibration format, for tuning tiers later.                                                                                                                                                                                                                    |
 
 See [a sample review](review-demo/) on the fixture pages: overlay screenshots and an exported audit report.
 
@@ -365,7 +390,7 @@ The audit report lists confirmed findings, issues you logged, rejected findings,
 
 A verdict carried from an earlier session has `carried: { session, tester, carriedAt }` in `session.json`, naming the session and tester that gave it; `decidedAt` stays the time it was given. Earlier verdicts that were not carried (the evidence changed, or you re-opened them) are kept under `carry.earlier`, keyed by finding id, with what changed. Sessions without `carry` still load.
 
-In `session.json`, a verdict copied from a group decision has `group: { key, applied: true }`; the representative and spot-checks have `applied: false`. The decision itself is in `groups`, keyed by the same instance key: the representative, the verdict, the choice (`all`, `spot-check` or `one-by-one`), the instances it covered, the spot-checks, and `overruledBy` when a spot-check disagreed. A decision carried from an earlier session also has `carried: { session, tester, carriedAt }`, and the verdicts it filled in have `carried.fromGroup: true`. Sessions without `groups` still load.
+In `session.json`, a verdict copied from a group decision has `group: { key, applied: true }`; the representative and spot-checks have `applied: false`. The decision itself is in `groups`, keyed by the same instance key: the representative, the verdict, the choice (`all`, `spot-check` or `one-by-one`), the instances it covered, the spot-checks, and `overruledBy` when a spot-check disagreed. A decision carried from an earlier session also has `carried: { session, tester, carriedAt }`, and the verdicts it filled in have `carried.fromGroup: true`. Sessions without `groups` still load. A verdict given in an images-of-text gallery has `group: { key: "gallery:<rule>|<page>|<viewport>|<state>", applied: false }`, and one copied to the same image on another page has `applied: true`; a gallery has no entry in `groups`, because each image has its own answer.
 
 ## Options
 

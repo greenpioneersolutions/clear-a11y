@@ -143,6 +143,13 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
 .read-lines li{overflow-wrap:anywhere}
 .speech-confirmed{background:#e8f3ec;border-left:4px solid #1e6b3a;padding:4px 8px;margin:6px 0 0}
 .error{color:#8a1c14;font-weight:600}
+ul.gallery-list{list-style:none;padding-left:0;margin:6px 0 0}
+.gal-item{margin:0 0 10px;padding:6px;border:1px solid #5c5c5c;border-radius:4px;background:#fff}
+.gal-item.on{border:2px solid #0b4dbd;padding:5px}
+.gal-fig{margin:0;background:#fff}
+.gal-crop{display:block;max-width:100%;height:auto;max-height:160px;object-fit:contain;border:1px solid #8a8a8a;background:#fff}
+.gal-fig figcaption,.gal-caption{font-size:13px;margin:4px 0 0;overflow-wrap:anywhere;background:#fff}
+.gal-item .more{margin:4px 0 0}
 .status{margin:0;padding:0 10px 8px;min-height:0}
 .status:empty{padding:0}
 .sr{position:fixed;left:0;top:0;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -164,6 +171,11 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
       <p><span class="tier"></span> <span class="sc"></span></p>
       <p class="msg"></p>
       <p class="question" hidden><strong>Question:</strong> <span class="qtext"></span></p>
+      <fieldset class="gallery" hidden>
+        <legend class="gallery-legend">Images on this page</legend>
+        <p class="ctx-note">Mark each image that shows words which could be real text. Leave logos, brand names, pictures without words and text whose look is essential unmarked.</p>
+        <ul class="gallery-list"></ul>
+      </fieldset>
       <details class="ctx titles" hidden open>
         <summary class="titles-sum">Page titles</summary>
         <p class="titles-q"></p>
@@ -242,6 +254,7 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
       <div class="actions" role="group" aria-label="Verdict">
         <button type="button" class="primary" data-act="confirmed" aria-keyshortcuts="Alt+Shift+A">Agree</button>
         <button type="button" class="danger" data-act="rejected" aria-keyshortcuts="Alt+Shift+D">Disagree</button>
+        <button type="button" class="primary" data-act="gallery-save" aria-keyshortcuts="Alt+Shift+A" hidden>Save answers</button>
         <button type="button" data-act="skipped" aria-keyshortcuts="Alt+Shift+S">Skip</button>
       </div>
       <p class="keys">Keys: A, D or S in this panel; Alt+Shift+A, D or S anywhere.</p>
@@ -454,6 +467,95 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
       list.appendChild(li);
     }
     moreText(q('.labels-more'), l.more, 'fields, not listed here');
+  };
+
+  /** Images-of-text questions: every candidate on the page, one checkbox each (#210 item 5). */
+  const renderGallery = (it: OverlayItem) => {
+    const box = q('.gallery');
+    const g = it.gallery;
+    if (box) box.hidden = !g;
+    const list = q('.gallery-list');
+    clear(list);
+    if (!g || !list) return;
+    const total = g.images.length;
+    text('.gallery-legend', `Images on this page (${total})`);
+    for (const img of g.images) {
+      // The first image is the one highlighted when the gallery opens.
+      const li = make('li', img.n === 1 ? 'gal-item on' : 'gal-item');
+      li.dataset['n'] = String(img.n);
+      const caption = `Image ${img.n} of ${total}. ${img.caption}`;
+      const crop = img.crop?.startsWith('data:image/') ? img.crop : undefined;
+      if (crop) {
+        // The caption says what the image is; the crop shows it. Only our own data: URI goes in.
+        const fig = make('figure', 'gal-fig');
+        const pic = document.createElement('img');
+        pic.className = 'gal-crop';
+        pic.alt = '';
+        pic.src = crop;
+        fig.append(pic, make('figcaption', '', caption));
+        li.appendChild(fig);
+      } else {
+        li.appendChild(make('p', 'gal-caption', caption));
+      }
+      const none = make(
+        'p',
+        'ctx-note gal-nocrop',
+        'No crop of this image could be shown here. Use Show on page to see it.',
+      );
+      none.hidden = !!crop;
+      li.appendChild(none);
+      if (img.answered) li.appendChild(make('p', 'ctx-note', img.answered));
+      const label = make('label', 'radio');
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.name = 'cr-gallery';
+      check.value = img.findingId;
+      check.checked = img.marked;
+      label.append(check, document.createTextNode(` Image ${img.n} could be real text`));
+      li.appendChild(label);
+      const row = make('div', 'more');
+      const show = make('button', '', `Show image ${img.n} on the page`);
+      show.setAttribute('type', 'button');
+      show.dataset['act'] = 'gallery-show';
+      show.dataset['n'] = String(img.n);
+      row.appendChild(show);
+      li.appendChild(row);
+      list.appendChild(li);
+    }
+    galleryCount();
+  };
+  /** The save button says how many images are marked. */
+  const galleryCount = () => {
+    const g = item?.gallery;
+    if (!g) return;
+    const marked = root?.querySelectorAll('input[name=cr-gallery]:checked').length ?? 0;
+    text(
+      '[data-act=gallery-save]',
+      g.images.length === 1
+        ? marked
+          ? 'Save: it could be real text'
+          : 'Save: not real text'
+        : `Save answers (${marked} of ${g.images.length} marked)`,
+    );
+  };
+  /** Highlights gallery image `n` on the page and scrolls to it. */
+  const showGalleryImage = (n: number) => {
+    const img = item?.gallery?.images.find((i) => i.n === n);
+    if (!img) return;
+    target = find(img.selector);
+    root?.querySelectorAll('.gal-item').forEach((li) => {
+      li.classList.toggle('on', (li as HTMLElement).dataset['n'] === String(n));
+    });
+    if (target && typeof (target as HTMLElement).scrollIntoView === 'function') {
+      target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+    }
+    announce(
+      target
+        ? `Image ${n} is highlighted on the page.`
+        : `Image ${n} was not found on the page in this state.`,
+    );
+    placeFresh = true;
+    schedule();
   };
 
   /** A list of strings, with the count of those left out; returns whether it has any. */
@@ -934,10 +1036,32 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
         send({ type: 'page', url: stop.url, status, ...(note ? { note } : {}) });
         return;
       }
+      case 'gallery-save': {
+        if (busy || view !== 'item' || !item?.gallery) return;
+        const note = (q<HTMLTextAreaElement>('#cr-note')?.value ?? '').trim();
+        const marked = [
+          ...(root?.querySelectorAll<HTMLInputElement>('input[name=cr-gallery]:checked') ?? []),
+        ].map((b) => b.value);
+        refocus = fromPanel;
+        setBusy(true);
+        announce(`${marked.length} of ${item.gallery.images.length} marked. Saving.`);
+        send({
+          type: 'gallery',
+          findingId: item.findingId,
+          marked,
+          ...(note ? { note } : {}),
+        });
+        return;
+      }
       case 'confirmed':
       case 'rejected':
       case 'skipped': {
         if (busy || view !== 'item' || !item) return;
+        // A gallery is answered with its checkboxes: A saves them, D means nothing there.
+        if (item.gallery && action !== 'skipped') {
+          if (action === 'confirmed') act('gallery-save', fromPanel);
+          return;
+        }
         const note = (q<HTMLTextAreaElement>('#cr-note')?.value ?? '').trim();
         refocus = fromPanel;
         setBusy(true);
@@ -1155,10 +1279,27 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
       if (!e.isTrusted) return;
       const btn = (e.target as Element | null)?.closest?.('button[data-act]');
       const name = btn?.getAttribute('data-act');
-      if (name) act(name, true);
+      if (name === 'gallery-show') showGalleryImage(Number(btn?.getAttribute('data-n')));
+      else if (name) act(name, true);
     });
+    // A crop the page's security policy blocks: say so, and offer Show on page.
+    root.addEventListener(
+      'error',
+      (e) => {
+        const pic = e.target as Element | null;
+        if (!(pic instanceof HTMLImageElement) || !pic.classList.contains('gal-crop')) return;
+        const none = pic.closest('.gal-item')?.querySelector<HTMLElement>('.gal-nocrop');
+        pic.remove();
+        if (none) none.hidden = false;
+      },
+      true,
+    );
     root.addEventListener('change', (e) => {
       const input = e.target as HTMLInputElement | null;
+      if (e.isTrusted && input?.name === 'cr-gallery') {
+        galleryCount();
+        return;
+      }
       if (!e.isTrusted || input?.id !== 'cr-order') return;
       orderShown = input.checked;
       schedule();
@@ -1193,7 +1334,22 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
       renderTitles(next);
       renderOutline(next);
       renderLabels(next);
+      renderGallery(next);
       renderScreenReader(next);
+      const inGallery = !!next.gallery;
+      root
+        ?.querySelectorAll<HTMLElement>('[data-act=confirmed], [data-act=rejected]')
+        .forEach((b) => {
+          b.hidden = inGallery;
+        });
+      const save = q('[data-act=gallery-save]');
+      if (save) save.hidden = !inGallery;
+      text(
+        '.item-view .keys',
+        inGallery
+          ? 'Keys: A saves your answers and S skips, in this panel; Alt+Shift+A or S anywhere.'
+          : 'Keys: A, D or S in this panel; Alt+Shift+A, D or S anywhere.',
+      );
       text('.sel', next.selector);
       const warnings = [
         next.stateNote ?? '',
@@ -1228,9 +1384,11 @@ pre.speech-tree{margin:4px 0 0;padding:4px 6px;font:12px/1.4 ui-monospace,SFMono
         const label = { confirmed: 'Agreed', rejected: 'Disagreed', skipped: 'Skipped' };
         saved.hidden = !next.verdict;
         saved.textContent = next.verdict
-          ? next.verdict.carried
-            ? `${next.verdict.carried} Choose again to change it${next.reopen ? ', or ask again to answer it from scratch' : ''}.`
-            : `Your earlier verdict: ${label[next.verdict.verdict]}. Choose again to change it.`
+          ? next.gallery
+            ? 'You answered this gallery. Change the marks and save again to change it.'
+            : next.verdict.carried
+              ? `${next.verdict.carried} Choose again to change it${next.reopen ? ', or ask again to answer it from scratch' : ''}.`
+              : `Your earlier verdict: ${label[next.verdict.verdict]}. Choose again to change it.`
           : '';
       }
       const earlier = q('.earlier');
