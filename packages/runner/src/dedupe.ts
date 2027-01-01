@@ -2,6 +2,7 @@ import {
   applyTierPolicy,
   compareTiers,
   isAiEngine,
+  isColorSchemeState,
   type Finding,
   type PassRecord,
   type ResolvedFinding,
@@ -277,10 +278,15 @@ export function groupDefaultSizeTargets(
  * Drops findings from replayed states that the default state of the same page and viewport already
  * reported for the same rule and selector: a barrier visible in every state is one issue, not one
  * per state. Dedupe is by `ruleId + selector`, not by id, because the id includes the state.
+ * Findings of the dark colour-scheme pass (`color-scheme:dark`, #504) are left alone: the same
+ * element can fail differently in each scheme, so `dropSchemeDuplicates` compares them with their
+ * light finding by message instead.
  */
 export function dropStateDuplicates(findings: readonly Finding[]): Finding[] {
   const key = (f: Finding) =>
     JSON.stringify([f.page.url, f.page.viewport, f.ruleId, f.target.selector]);
   const inDefault = new Set(findings.filter((f) => f.page.state === 'default').map(key));
-  return findings.filter((f) => f.page.state === 'default' || !inDefault.has(key(f)));
+  return findings.filter(
+    (f) => f.page.state === 'default' || isColorSchemeState(f.page.state) || !inDefault.has(key(f)),
+  );
 }

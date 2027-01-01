@@ -46,7 +46,7 @@ packages/                     Libraries. All real logic lives here.
   ui/                         Preact components, design tokens and the report app (HTML report, Atlas).
   browser/                    Playwright sessions: auth state, viewports, CDP access.
   engines/
-    static/                   axe-core layer (IBM Equal Access optional second opinion).
+    static/                   axe-core layer.
     states/                   State explorer: menus, modals, accordions, form error states.
     keyboard/                 Focus order vs visual order, focus visible, traps, focus return.
     widgets/                  ARIA Authoring Practices keyboard contracts.

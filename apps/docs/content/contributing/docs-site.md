@@ -27,7 +27,7 @@ Everything in `apps/docs/src/content/docs/` is generated (and gitignored). `nx r
 | `packages/repo` rule mapping                                                                                                                                            | [Repo lint rules](/reference/rules/repo/lint-rules/).                                                                                         |
 | `apps/cli/dist/cli-reference.json`                                                                                                                                      | The [CLI reference](/reference/cli/). The CLI writes this file about itself (`nx run cli:docs-json`), because one app may not import another. |
 | Config schemas in `@clear-a11y/core` and `@clear-a11y/repo`                                                                                                             | The [configuration reference](/reference/configuration/). Descriptions live in `apps/docs/scripts/config-descriptions.ts`.                    |
-| `bench-results/*.json`                                                                                                                                                  | The tables on [How coverage is measured](/concepts/coverage/).                                                                                |
+| `bench-results/*.json`                                                                                                                                                  | The tables on [How coverage is measured](/concepts/coverage/), and every benchmark number on the website's pages.                             |
 
 To change a guide, edit its source file, not the generated copy. Relative links between source files become links between pages; links to other files in the repository become links to GitHub.
 
@@ -51,6 +51,12 @@ The website's pages and the docs share one look, defined once in `apps/docs`:
 - **The docs use the same look.** `apps/docs/src/styles/custom.css` maps Starlight's colours and fonts onto the tokens (Figtree for text, ink text, focus-blue links and accents, surface code blocks and search dialog), in both themes, and gives everything focusable the brand's focus ring. The sidebar marks the current page with a focus-blue bar and the heavy weight, not colour alone. Starlight's tip, caution and danger asides keep Starlight's own colours, because the brand's red, amber, teal and green mean the finding tiers and nothing else; notes are focus blue. To change a colour, change the token, not the mapping.
 - The [design system](/contributing/design-system/) page shows all of them live, in both themes. It is on the dogfood list, so like every docs page it must have zero findings.
 
+## Benchmark numbers on the website
+
+The website never types a benchmark number. `<BenchNumber metric="seeded.recall" />` (in `apps/docs/src/components/brand/BenchNumber.astro`) reads the committed `bench-results/` at build time, through the same reader as the tables on [How coverage is measured](/concepts/coverage/) and the README's benchmark block, and shows the number with the date of its run and a link to the coverage page. `variant="stat"` shows it as a large stat with a label. The metrics are listed in `apps/docs/src/site/bench.ts`.
+
+`docs:generate` fails the build when a marketing page's source holds a number that looks like a benchmark result: a percentage, a ratio such as 708/718, or a whole number in the same sentence as words like recall, issues or found. A number that isn't a benchmark result, such as the 80% recall goal, is listed in `ALLOWED_NUMBERS` in `apps/docs/scripts/lib/bench-guard.ts` with the reason.
+
 ## Drift checks
 
 `docs:generate` fails when:
@@ -58,7 +64,9 @@ The website's pages and the docs share one look, defined once in `apps/docs`:
 - a rule has no `docs/rules/<engine>/<rule>.md`, or a doc page names a rule that doesn't exist;
 - a doc page's tier differs from the rule's, misses one of its WCAG criteria, or still contains `TODO`;
 - a config option has no description, or a description has no option;
-- a relative link points to a file that doesn't exist.
+- a relative link points to a file that doesn't exist;
+- a benchmark file is missing (`latest.json`) or lacks the fields we quote;
+- a marketing page's source types a benchmark number instead of using `<BenchNumber>`.
 
 ## Practice what we test
 

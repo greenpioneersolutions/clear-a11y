@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Riverside bakery: opening hours and delivery</title>
+    <style>
+      /* Correct pattern for visual/contrast-dark-scheme.html (#504): the same page with a dark
+         palette that works too. In dark mode the note is #a8a8a8 on #121212 (about 8.4:1) and the
+         focus outline is #8ab4f8, which stands out from the #121212 page. Clean in both schemes. */
+      :root { color-scheme: light dark; }
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; margin: 0 16px; }
+      main { max-width: 40rem; }
+      a { color: #1f5f9e; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .note { color: #595959; }
+      @media (prefers-color-scheme: dark) {
+        body { color: #e8e8e8; background: #121212; }
+        a { color: #8ab4f8; }
+        .note { color: #a8a8a8; }
+        :focus-visible { outline-color: #8ab4f8; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Riverside bakery</h1>
+      <p>Fresh bread, cakes and pastries, baked every morning in our kitchen by the river.</p>
+      <p class="note" id="delivery-note">
+        Orders placed before 14:00 are delivered the same day within three miles.
+      </p>
+      <p>
+        Hours change on public holidays, so
+        <a id="hours-link" href="#hours">check our opening hours</a> before you visit.
+      </p>
+      <h2 id="hours">Opening hours</h2>
+      <p>Tuesday to Sunday, 7:00 to 15:00. Closed on Mondays.</p>
+    </main>
+  </body>
+</html>

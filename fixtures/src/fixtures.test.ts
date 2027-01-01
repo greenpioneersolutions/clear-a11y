@@ -25,8 +25,10 @@ const pages = walk(siteDir).filter(
  * file when the option is turned on by default.
  *
  * - visual/target-size-phone-toolbar.html: `visual.targetSizeNarrow` (#207 item 4).
+ * - visual/contrast-dark-scheme.html: `colorSchemes: ["light", "dark"]` (#504); its barriers are
+ *   in the dark palette only. Its correct pattern (contrast-dark-scheme-ok.html) is scored.
  */
-const NOT_SCORED = ['visual/target-size-phone-toolbar.html'];
+const NOT_SCORED = ['visual/target-size-phone-toolbar.html', 'visual/contrast-dark-scheme.html'];
 
 describe('fixtures', () => {
   it.each(expectedFiles.map((f) => [relative(expectedDir, f), f]))(
