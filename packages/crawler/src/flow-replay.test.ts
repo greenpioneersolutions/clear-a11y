@@ -26,6 +26,9 @@ import {
   leafCandidatePoints,
   MAX_LEAF_DEPTH,
   parseLeaf,
+  listenerSignature,
+  sigsWithin,
+  MAX_SIGS,
   quadsBox,
 } from './click-check.js';
 
@@ -589,16 +592,51 @@ describe('click leaves (ADR 0035, Amendment 6)', () => {
     expect(parseLeaf({ path: [{ ...step, slotted: 0 }] })).toBeNull();
     expect(parseLeaf({ path: [], at: { x: 1.5, y: 0 } })).toBeNull();
     expect(parseLeaf({ path: Array.from({ length: MAX_LEAF_DEPTH + 2 }, () => step) })).toBeNull();
-    // The click-type listeners the live run heard on the way (round 9).
-    expect(parseLeaf({ path: [], heard: [{ at: 0, types: ['click', 'pointerdown'] }] })).toEqual({
-      path: [],
-      heard: [{ at: 0, types: ['click', 'pointerdown'] }],
-    });
-    expect(parseLeaf({ path: [], heard: [] })).toEqual({ path: [] });
-    expect(parseLeaf({ path: [], heard: [{ at: -1, types: ['click'] }] })).toBeNull();
-    expect(parseLeaf({ path: [], heard: [{ at: 0, types: ['mouseenter'] }] })).toBeNull();
-    expect(parseLeaf({ path: [], heard: [{ at: 0, types: 'click' }] })).toBeNull();
+    // The click-type listener signatures the live run heard on the way, and on the target, and
+    // the target's own attributes (round 9).
+    const sig = '0123456789abcdef';
+    expect(
+      parseLeaf({ path: [], heard: [{ at: 0, sigs: [sig, sig] }], own: [sig], self: '0a1b2c3d' }),
+    ).toEqual({ path: [], heard: [{ at: 0, sigs: [sig, sig] }], own: [sig], self: '0a1b2c3d' });
+    expect(parseLeaf({ path: [], heard: [], own: [] })).toEqual({ path: [] });
+    expect(parseLeaf({ path: [], heard: [{ at: -1, sigs: [sig] }] })).toBeNull();
+    expect(parseLeaf({ path: [], heard: [{ at: 0, sigs: ['click'] }] })).toBeNull();
+    expect(parseLeaf({ path: [], heard: [{ at: 0, sigs: sig }] })).toBeNull();
     expect(parseLeaf({ path: [], heard: {} })).toBeNull();
+    expect(
+      parseLeaf({ path: [], own: Array.from({ length: MAX_SIGS + 1 }, () => sig) }),
+    ).toBeNull();
+    expect(parseLeaf({ path: [], self: 'x' })).toBeNull();
+  });
+
+  it('tells listeners apart by their code and place, and compares them as multisets', () => {
+    const base = { type: 'click', useCapture: false, lineNumber: 3, columnNumber: 10 };
+    const a = listenerSignature({ ...base, handler: { description: '() => log.push("sel")' } });
+    expect(a).toMatch(/^[0-9a-f]{16}$/);
+    expect(listenerSignature({ ...base, handler: { description: '() => log.push("sel")' } })).toBe(
+      a,
+    );
+    expect(
+      listenerSignature({ ...base, handler: { description: '() => log.push("DELETE")' } }),
+    ).not.toBe(a);
+    expect(
+      listenerSignature({
+        ...base,
+        useCapture: true,
+        handler: { description: '() => log.push("sel")' },
+      }),
+    ).not.toBe(a);
+    expect(
+      listenerSignature({
+        ...base,
+        columnNumber: 11,
+        handler: { description: '() => log.push("sel")' },
+      }),
+    ).not.toBe(a);
+    expect(sigsWithin([], [])).toBe(true);
+    expect(sigsWithin(['a'], ['a', 'b'])).toBe(true);
+    expect(sigsWithin(['a', 'a'], ['a', 'b'])).toBe(false);
+    expect(sigsWithin(['c'], ['a', 'b'])).toBe(false);
   });
 
   it('tries the live click’s place in the element first, inside the target’s box only', () => {

@@ -180,6 +180,14 @@ const MAX_CONTROL_TEXT = 200;
 const MAX_NESTED_CONTROLS = 20;
 
 /**
+ * What `describe` reads as a control inside the target: the click check's controls, plus elements
+ * with an `onclick` attribute. A click can land on those on the live run (a plain click would), so
+ * their names count for the commit-like check (`<div onclick aria-label="Delete">`). Risk only:
+ * it never changes where a click lands.
+ */
+const DESCRIBE_SELECTOR = `${INTERACTIVE_SELECTOR}, [onclick]`;
+
+/**
  * Runs in the page: the parts of an element's accessible name (aria-label, aria-labelledby text,
  * its text, a button input's value, image alt text, title), each cut short, and whether it is a
  * form field.
@@ -460,7 +468,7 @@ export function playwrightFlowDriver(page: Page): FlowDriver {
     describe: () =>
       loc.evaluate(readControl, {
         max: MAX_CONTROL_TEXT,
-        interactive: INTERACTIVE_SELECTOR,
+        interactive: DESCRIBE_SELECTOR,
         maxNested: MAX_NESTED_CONTROLS,
       }),
   });

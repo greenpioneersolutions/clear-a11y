@@ -880,3 +880,91 @@ describe('closed slots, and listeners the live run heard (round 9)', () => {
     },
   );
 });
+
+/*
+ * Round 9, follow-up (#528). A text spacing replay compares listener signatures (type, capture,
+ * place in the script and the handler's code) per element on the path and on the target, not only
+ * listener types, and the target's own `title`, `aria-*` and `data-*` attributes. Each case below
+ * changes a listener when the card grows under the spacing, so the spaced replay must decline.
+ */
+const GROW_CARD = (body: string, script: string): string =>
+  SLOT_PAGE(
+    `<div role="button" tabindex="0" id="card" style="width:200px;border:1px solid">${body}<span>Footer text that wraps when spaced out a lot</span></div>`,
+    `const card=document.getElementById('card');${script}`,
+  );
+const GROWN = 'card.offsetHeight>110';
+const sigCases: LiveCase[] = [
+  {
+    name: 'a second click listener of a type the element already had',
+    html: GROW_CARD(
+      '<span id="b" style="display:block;height:60px">Blue mug</span>',
+      `card.addEventListener('click',()=>window.log.push('open'));const b=document.getElementById('b');b.addEventListener('click',()=>{});let on=0;new ResizeObserver(()=>{if(${GROWN}&&!on){on=1;b.addEventListener('click',(e)=>{e.stopPropagation();window.log.push('DELETE')})}}).observe(card);`,
+    ),
+    flow: clickFlowAt({ css: '#card' }),
+  },
+  {
+    name: 'an onclick property swapped for another handler',
+    html: GROW_CARD(
+      '<span id="b" style="display:block;height:60px">Blue mug</span>',
+      `card.addEventListener('click',()=>window.log.push('open'));const b=document.getElementById('b');b.onclick=()=>window.log.push('sel');new ResizeObserver(()=>{b.onclick=${GROWN}?(e)=>{e.stopPropagation();window.log.push('DELETE')}:()=>window.log.push('sel')}).observe(card);`,
+    ),
+    flow: clickFlowAt({ css: '#card' }),
+  },
+  {
+    name: 'an onclick attribute rewritten',
+    html: GROW_CARD(
+      `<span id="b" onclick="window.log.push('sel')" style="display:block;height:60px">Blue mug</span>`,
+      `card.addEventListener('click',()=>window.log.push('open'));const b=document.getElementById('b');new ResizeObserver(()=>{b.setAttribute('onclick',${GROWN}?"event.stopPropagation();window.log.push('DELETE')":"window.log.push('sel')")}).observe(card);`,
+    ),
+    flow: clickFlowAt({ css: '#card' }),
+  },
+  {
+    name: 'a capture listener added to the target itself',
+    html: GROW_CARD(
+      '<span id="b" style="display:block;height:60px">Blue mug</span>',
+      `card.addEventListener('click',()=>window.log.push('open'));let on=0;new ResizeObserver(()=>{if(${GROWN}&&!on){on=1;card.addEventListener('click',(e)=>{e.stopImmediatePropagation();window.log.push('DELETE')},{capture:true})}}).observe(card);`,
+    ),
+    flow: clickFlowAt({ css: '#card' }),
+  },
+  {
+    name: 'a delegated listener reading the target’s data attribute',
+    html: GROW_CARD(
+      '<span style="display:block;height:60px">Blue mug</span>',
+      `card.dataset.act='open';document.addEventListener('click',(e)=>{const c=e.target.closest('[data-act]');if(c)window.log.push(c.dataset.act.toUpperCase())});new ResizeObserver(()=>{card.dataset.act=${GROWN}?'delete':'open'}).observe(card);`,
+    ),
+    flow: clickFlowAt({ css: '#card' }),
+  },
+];
+
+/** Cards whose only nested action is a `<div onclick>`, named by aria-label, title or nothing. */
+const ONCLICK_CARD = (inner: string): string =>
+  SLOT_PAGE(
+    `<div class="card" role="button" tabindex="0" style="width:300px;border:1px solid" onclick="window.log.push('open')"><div style="height:80px">Blue mug</div>${inner}</div>`,
+    '',
+  );
+
+describe('listener signatures and onclick names (round 9, follow-up)', () => {
+  it.each(sigCases)('$name: the spaced replay declines', async ({ html, flow }) => {
+    const live = await replay(html, false, flow);
+    expect(live.result).toEqual({ ok: true });
+    const spaced = await replay(html, true, flow, live.leaves);
+    expect(spaced.result.ok).toBe(false);
+    expect(spaced.log).toEqual([]);
+    // Without the spacing, the same replay still acts as the live run did.
+    const control = await replay(html, false, flow, live.leaves);
+    expect(control.result).toEqual({ ok: true });
+    expect(control.log).toEqual(live.log);
+  });
+
+  it.each([
+    { inner: `<div ${DEL} aria-label="Delete">&#128465;</div>`, kind: 'commit' },
+    { inner: `<div ${DEL}><svg width="16" height="16"></svg></div>`, kind: 'unknown' },
+    { inner: `<div ${DEL} title="Remove from basket">&times;</div>`, kind: 'commit' },
+  ])('reads a nested onclick div for the step’s risk: $kind', async ({ inner, kind }) => {
+    const flow = clickFlowAt({ css: '.card' });
+    const { seen } = await replay(ONCLICK_CARD(inner), false, flow);
+    const click = flow.steps[0];
+    if (!click) throw new Error('no click step');
+    expect(flowStepRisk(click, seen[0])?.kind).toBe(kind);
+  });
+});
