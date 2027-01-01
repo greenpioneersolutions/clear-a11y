@@ -796,6 +796,24 @@ describe('3.3.4 deleting data in recorded flows and list rows', () => {
     { do: 'scan', state: 'deleted' },
   ];
 
+  it('never counts a control nested in a pressed card as pressed itself (nestedNames stay apart)', () => {
+    const card: FlowStep[] = [
+      { do: 'scan', state: 'delete' },
+      { do: 'click', target: { css: '.card' } },
+      { do: 'scan', state: 'deleted' },
+    ];
+    const pressed = flowPressesBetween(
+      card,
+      0,
+      2,
+      new Map([[1, { name: 'Shipment 123', field: false, nestedNames: ['Delete my account'] }]]),
+    );
+    expect(pressed).toEqual([{ names: ['Shipment 123'], selector: '.card' }]);
+    expect(
+      flowFormJourneyFindings([step, done], [pressed]).filter((f) => f.wcag.includes('3.3.4')),
+    ).toHaveLength(0);
+  });
+
   it('asks when the recording pressed "Delete my account" and the result page has no undo', () => {
     const pressed = [flowPressesBetween(flowSteps, 0, 3)];
     expect(pressed[0]).toEqual([{ names: ['Delete my account'] }]);

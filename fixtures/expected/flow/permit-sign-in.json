@@ -1,0 +1,6 @@
+{
+  "page": "flow/permit-sign-in.html",
+  "title": "Parking permit flow, step 1: sign in with labelled fields (correct pattern)",
+  "correctPattern": true,
+  "issues": []
+}
