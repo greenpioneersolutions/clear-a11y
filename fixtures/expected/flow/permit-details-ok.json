@@ -1,0 +1,6 @@
+{
+  "page": "flow/permit-details-ok.html",
+  "title": "Parking permit flow, step 2: the note in the flow, so Continue stays usable under text spacing (correct pattern)",
+  "correctPattern": true,
+  "issues": []
+}

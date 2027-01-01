@@ -24,6 +24,7 @@ export {
   flowReplayOrder,
   flowTypes,
   LATE_FLOW_ENGINES,
+  journeyWanted,
   mayRestore,
   mostReplaysPerViewport,
   planFlowStep,
@@ -34,6 +35,8 @@ export {
   stepReplays,
   type FlowReplaySlot,
   type FlowStepPlan,
+  type JourneyReplay,
+  type JourneyReplayInput,
   type StepReplays,
   type StepRestore,
   type StepRestorer,
@@ -41,13 +44,44 @@ export {
 } from './flow-restore.js';
 export {
   flowBudgetMs,
+  laterStepReplays,
   pageChangedProblem,
   replayWarning,
   runFlows,
   setupFlows,
   type FlowSetup,
 } from './flow-run.js';
+export {
+  actsOnTarget,
+  blockedReason,
+  nextScanStep,
+  runTextSpacingJourney,
+  stepBlockedFinding,
+  stepBlockedState,
+  stepEvidenceText,
+  TEXT_SPACING_JOURNEY,
+  TEXT_SPACING_JOURNEY_RULES,
+  textSpacingJourneyEnabled,
+  textSpacingJourneyRules,
+  textSpacingStepBlockedRule,
+  waitsToShow,
+  type BlockedReason,
+  type JourneyGate,
+  type JourneyOutcome,
+  type JourneyPageReads,
+  type StepTargetIdentity,
+  type StepTargetState,
+  type TargetMeasure,
+  type TextSpacingJourneyInput,
+} from './text-spacing-journey.js';
+export {
+  identifyStepTarget,
+  journeyPageReads,
+  measureStepTarget,
+} from './text-spacing-journey-page.js';
+export { addReplayStyle, installReplayStyle, REPLAY_STYLE_ID } from './replay-style.js';
 export type {
+  FlowStepJourney,
   FlowStepScanResult,
   ScanOptions,
   ScanProgress,

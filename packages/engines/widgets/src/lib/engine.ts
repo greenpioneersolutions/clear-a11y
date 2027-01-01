@@ -9,6 +9,7 @@ import {
 import type { Finding } from '@clear-a11y/core';
 import { rules } from '../rules/index.js';
 import { parseWidgetsConfig, type WidgetsConfig } from './config.js';
+import { runCarousel } from './contracts/carousel.js';
 import { runCombobox } from './contracts/combobox.js';
 import { runCustomControl } from './contracts/custom-control.js';
 import { probeOrphanDialogs, runDialog } from './contracts/dialog.js';
@@ -54,6 +55,7 @@ const CONTRACTS: Record<WidgetKind, (drv: Driver, widget: Widget) => Promise<Pro
   drag: runDrag,
   'nav-menu': runNavMenu,
   lightbox: runLightbox,
+  carousel: runCarousel,
 };
 
 /** Screenshot crops per page are capped to keep scans fast. */
