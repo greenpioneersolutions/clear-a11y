@@ -565,7 +565,15 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
         ...(input.signal ? { signal: input.signal } : {}),
         ...(deadline !== undefined ? { deadline } : {}),
         onScan: async () => undefined,
-        ...(beforeStep ? { beforeStep: (step, i) => beforeStep(page.page, step, i) } : {}),
+        ...(beforeStep
+          ? {
+              beforeStep: async (step, i) => {
+                await beforeStep(page.page, step, i);
+                // The step may have closed while the hook read the page: don't start the step.
+                if (closed) throw new Error('the step had finished');
+              },
+            }
+          : {}),
         now,
       },
     );

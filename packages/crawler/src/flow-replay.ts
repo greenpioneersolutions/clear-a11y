@@ -143,11 +143,47 @@ export function targetLocator(page: Page, target: FlowTarget): Locator {
 const MAX_CONTROL_TEXT = 200;
 
 /**
+ * What counts as a control of its own inside or over a flow step's target: a click that lands on
+ * one of these (other than the target) would press it, not the target. Passed to in-page code.
+ */
+export const INTERACTIVE_SELECTOR = [
+  'button',
+  'a[href]',
+  'area[href]',
+  'input',
+  'select',
+  'textarea',
+  'summary',
+  '[role="button"]',
+  '[role="link"]',
+  '[role="checkbox"]',
+  '[role="radio"]',
+  '[role="switch"]',
+  '[role="menuitem"]',
+  '[role="menuitemcheckbox"]',
+  '[role="menuitemradio"]',
+  '[role="tab"]',
+  '[role="option"]',
+  '[tabindex]',
+  '[contenteditable]:not([contenteditable="false"])',
+].join(', ');
+
+/** Most controls inside a target whose names are read. */
+const MAX_NESTED_CONTROLS = 20;
+
+/**
  * Runs in the page: the parts of an element's accessible name (aria-label, aria-labelledby text,
  * its text, a button input's value, image alt text, title), each cut short, and whether it is a
- * form field. Every part is kept, so a commit-like word in any of them counts.
+ * form field. The names of controls inside it (aria-label, aria-labelledby text, title, a button's
+ * value, alt) are parts too: a click on the target can land on one of them, so a commit-like word
+ * there counts as well. Every part is kept, so a commit-like word in any of them counts. A
+ * field's value is never read.
  */
-function readControl(el: Element, max: number): FlowControlSeen {
+function readControl(
+  el: Element,
+  input: { max: number; interactive: string; maxNested: number },
+): FlowControlSeen {
+  const max = input.max;
   const tag = el.tagName.toLowerCase();
   const type = (el.getAttribute('type') ?? '').toLowerCase();
   const role = (el.getAttribute('role') ?? '').toLowerCase();
@@ -163,6 +199,27 @@ function readControl(el: Element, max: number): FlowControlSeen {
     .filter((id) => id.length > 0)
     .map((id) => el.ownerDocument.getElementById(id)?.textContent ?? '');
   const alts = [...el.querySelectorAll('img[alt]')].map((img) => img.getAttribute('alt') ?? '');
+  const nested = [...el.querySelectorAll(input.interactive)]
+    .slice(0, input.maxNested)
+    .flatMap((d) => {
+      const dTag = d.tagName.toLowerCase();
+      const dType = (d.getAttribute('type') ?? '').toLowerCase();
+      const buttonLike =
+        dTag === 'button' ||
+        (dTag === 'input' && ['button', 'submit', 'reset', 'image'].includes(dType));
+      const dLabelledBy = (d.getAttribute('aria-labelledby') ?? '')
+        .split(' ')
+        .filter((id) => id.length > 0)
+        .map((id) => d.ownerDocument.getElementById(id)?.textContent ?? '');
+      return [
+        d.getAttribute('aria-label') ?? '',
+        ...dLabelledBy,
+        d.getAttribute('title') ?? '',
+        // A button's value attribute only: a field's value is what was typed.
+        buttonLike ? (d.getAttribute('value') ?? '') : '',
+        d.getAttribute('alt') ?? '',
+      ];
+    });
   const parts = [
     el.getAttribute('aria-label') ?? '',
     ...labelledBy,
@@ -170,10 +227,91 @@ function readControl(el: Element, max: number): FlowControlSeen {
     el.getAttribute('alt') ?? '',
     ...alts,
     el.getAttribute('title') ?? '',
+    ...nested,
   ]
     .map((p) => p.trim().slice(0, max))
     .filter((p) => p.length > 0);
   return parts.length ? { name: parts.join(' | '), field } : { field };
+}
+
+/** Where a click on a target lands, from `clickLanding`. */
+export type ClickLanding = { ok: true; x: number; y: number } | { ok: false; nested: boolean };
+
+/**
+ * Runs in the page: the point a click on `el` goes to (the centre of its first box, as
+ * Playwright picks it) relative to its bounding box, and whether the control there is `el`
+ * itself. The element at the point counts as `el` when no other control (`interactive`) sits
+ * between it and `el`, or when it is in one of `el`'s labels with no other control between, or
+ * when `el` is a label and the control there is the one it labels. Anything else fails, with
+ * `nested` true when the control that would get the click is inside `el`: a click with the
+ * target's own hit test passes for any element inside it, so a text spacing style sheet (or any
+ * layout change) could move a nested "Delete" button under the point (ADR 0035, Amendment 6).
+ */
+function clickLanding(el: Element, interactive: string): ClickLanding {
+  const first = Array.from(el.getClientRects()).find((r) => r.width > 0 && r.height > 0);
+  if (!first) return { ok: false, nested: false };
+  const box = el.getBoundingClientRect();
+  const px = first.left + first.width / 2;
+  const py = first.top + first.height / 2;
+  let hit = document.elementFromPoint(px, py);
+  for (let depth = 0; hit?.shadowRoot && depth < 20; depth++) {
+    const inner: Element | null = hit.shadowRoot.elementFromPoint(px, py);
+    if (!inner || inner === hit) break;
+    hit = inner;
+  }
+  if (!hit) return { ok: false, nested: false };
+  // The hit element and its ancestors, out through shadow roots.
+  const chain: Element[] = [];
+  for (let n: Element | null = hit, d = 0; n && d < 2_000; d++) {
+    chain.push(n);
+    const root = n.getRootNode();
+    n = n.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+  }
+  // null: `stop` is reached with no other control first; an element: the control met first;
+  // undefined: `stop` isn't on the chain.
+  const before = (stop: Element): Element | null | undefined => {
+    const at = chain.indexOf(stop);
+    if (at < 0) return undefined;
+    return chain.slice(0, at).find((c) => c.matches(interactive)) ?? null;
+  };
+  const ok: ClickLanding = { ok: true, x: px - box.left, y: py - box.top };
+  const own = before(el);
+  if (own === null) return ok;
+  if (own && el instanceof HTMLLabelElement && el.control === own) return ok;
+  if (own) return { ok: false, nested: true };
+  const labels =
+    el instanceof HTMLInputElement ||
+    el instanceof HTMLSelectElement ||
+    el instanceof HTMLTextAreaElement ||
+    el instanceof HTMLButtonElement
+      ? Array.from(el.labels ?? [])
+      : [];
+  if (labels.some((label) => before(label) === null)) return ok;
+  return { ok: false, nested: false };
+}
+
+/**
+ * Clicks (or checks) `loc` only where the click lands on the target itself (`clickLanding`), at
+ * that checked point. Playwright's actionability checks run first (a trial that never clicks),
+ * and its hit-target check runs again on the click itself. Never `force`.
+ */
+async function clickOnTarget(
+  loc: Locator,
+  timeout: number,
+  act: (position: { x: number; y: number }, timeout: number) => Promise<void>,
+): Promise<void> {
+  const end = Date.now() + timeout;
+  const left = (): number => Math.max(1, end - Date.now());
+  await loc.click({ trial: true, timeout: left() });
+  const landing = await loc.evaluate(clickLanding, INTERACTIVE_SELECTOR);
+  if (!landing.ok) {
+    throw new FlowStepError(
+      landing.nested
+        ? 'the click point is on another control inside the target, so the step was not done'
+        : 'the click point is not on the target, so the step was not done',
+    );
+  }
+  await act({ x: landing.x, y: landing.y }, left());
 }
 
 /** The real driver, on a Playwright page. Only visible elements count as matches. */
@@ -182,20 +320,30 @@ export function playwrightFlowDriver(page: Page): FlowDriver {
   const element = (loc: Locator): FlowElement => ({
     // Never `force`: Playwright's actionability and hit-target checks stay on, so a click whose
     // point lands on another element (one drawn over the target) fails instead of pressing that
-    // element (ADR 0035, Amendment 6).
-    click: (timeout) => loc.click({ timeout }),
+    // element, and `clickOnTarget` refuses a point on another control inside the target, which
+    // Playwright's own check lets through (ADR 0035, Amendment 6).
+    click: (timeout) =>
+      clickOnTarget(loc, timeout, (position, t) => loc.click({ timeout: t, position })),
     fill: (value, timeout) => loc.fill(value, { timeout }),
     selectOption: async (option, timeout) => {
       await loc.selectOption(option, { timeout });
     },
-    setChecked: (checked, timeout) => loc.setChecked(checked, { timeout }),
+    setChecked: (checked, timeout) =>
+      clickOnTarget(loc, timeout, (position, t) =>
+        loc.setChecked(checked, { timeout: t, position }),
+      ),
     press: (key, timeout) => loc.press(key, { timeout }),
     fieldInfo: () =>
       loc.evaluate((el) => ({
         type: el.getAttribute('type'),
         autocomplete: el.getAttribute('autocomplete'),
       })),
-    describe: () => loc.evaluate(readControl, MAX_CONTROL_TEXT),
+    describe: () =>
+      loc.evaluate(readControl, {
+        max: MAX_CONTROL_TEXT,
+        interactive: INTERACTIVE_SELECTOR,
+        maxNested: MAX_NESTED_CONTROLS,
+      }),
   });
   return {
     url: () => page.url(),
@@ -272,6 +420,8 @@ export interface ReplayFlowOptions {
    * (stopped, out of time) have passed. The page is where the previous step left it. It must only
    * read the page: the runner's text spacing check uses it to read the element a control replay's
    * step acts on (ADR 0035, Amendment 6). Errors thrown here stop the replay like a failed step.
+   * The same checks run again after it, so a hook that used the time never leaves the step a
+   * 1 ms timeout.
    */
   beforeStep?: (step: FlowStep, index: number) => Promise<void>;
   /** Stops the replay between steps. */
@@ -328,14 +478,25 @@ export async function runFlowSteps(
   const landed = flowPageOriginProblem(driver.url(), allowed);
   if (landed) return { ok: false, step: -1, reason: landed };
 
-  for (const [i, step] of flow.steps.entries()) {
+  /** Why step `i` mustn't start: the scan was stopped or the time is up. */
+  const stopBefore = (i: number): ReplayFlowResult | undefined => {
     if (options.signal?.aborted) return { ok: false, step: i, reason: 'the scan was stopped' };
     const now = (options.now ?? Date.now)();
     if (options.deadline !== undefined && now >= options.deadline) {
       return { ok: false, step: i, reason: 'the flow ran out of time (timeoutMs)' };
     }
+    return undefined;
+  };
+  for (const [i, step] of flow.steps.entries()) {
+    const stopped = stopBefore(i);
+    if (stopped) return stopped;
     try {
-      await options.beforeStep?.(step, i);
+      if (options.beforeStep) {
+        await options.beforeStep(step, i);
+        // Checked again: the hook's reads may have used the time, or the scan been stopped.
+        const late = stopBefore(i);
+        if (late) return late;
+      }
       await runStep(driver, flow, step, i, options);
     } catch (err) {
       return { ok: false, step: i, reason: stepFailureReason(step, err) };

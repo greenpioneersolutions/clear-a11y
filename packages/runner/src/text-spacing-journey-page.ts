@@ -238,6 +238,56 @@ function readTarget(el: Element, read: TargetRead): TargetMeasure | StepTargetId
   }
 }
 
+/** Most characters of a selector kept from a page read. */
+const MAX_SELECTOR = 300;
+
+/** Most characters of a role kept from a page read. */
+const MAX_ROLE = 40;
+
+const HITS: readonly TargetMeasure['hit'][] = ['self', 'through', 'none', 'other'];
+
+/** A string cut to `max` characters, or undefined for anything else or an empty string. */
+function shortText(value: unknown, max: number): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const text = value.slice(0, max);
+  return text.length > 0 ? text : undefined;
+}
+
+/**
+ * Checks a `measure` read in Node: `readTarget` runs in the page's own JavaScript, whose built-ins
+ * (`String.prototype.slice`, `Array.prototype.join`) the page can replace, so nothing it returns
+ * is trusted for type or length. Pure. Undefined when it isn't a measure.
+ */
+export function checkedMeasure(raw: unknown): TargetMeasure | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const r = raw as Record<string, unknown>;
+  const hit = HITS.find((h) => h === r['hit']);
+  if (!hit) return undefined;
+  const coveredBy = hit === 'other' ? shortText(r['coveredBy'], MAX_SELECTOR) : undefined;
+  return {
+    inView: r['inView'] === true,
+    clipped: r['clipped'] === true,
+    scrolls: r['scrolls'] === true,
+    hit,
+    ...(coveredBy ? { coveredBy } : {}),
+  };
+}
+
+/**
+ * Checks an `identity` read in Node (see `checkedMeasure`): a string selector, a role of letters
+ * only, and a name, each cut short. Pure. Undefined without a selector.
+ */
+export function checkedIdentity(raw: unknown): StepTargetIdentity | undefined {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const r = raw as Record<string, unknown>;
+  const selector = shortText(r['selector'], MAX_SELECTOR);
+  if (!selector) return undefined;
+  const roleText = shortText(r['role'], MAX_ROLE);
+  const role = roleText && /^[a-z]+$/.test(roleText) ? roleText : undefined;
+  const name = shortText(r['name'], MAX_NAME);
+  return { selector, ...(role ? { role } : {}), ...(name ? { name } : {}) };
+}
+
 /**
  * The step's target on the spacing replay's page where the step failed: how many elements match
  * (shown or not), how many are visible, and for a step that acts on its target and has exactly one
@@ -255,10 +305,11 @@ export async function measureStepTarget(
       const shown = loc.filter({ visible: true });
       const visible = await shown.count();
       if (found === 0 || visible !== 1 || !actsOnTarget(step)) return { found, visible };
-      const measure = (await shown
+      const raw: unknown = await shown
         .first()
-        .evaluate(readTarget, { kind: 'measure' } as TargetRead)) as TargetMeasure;
-      return { found, visible, measure };
+        .evaluate(readTarget, { kind: 'measure' } as TargetRead);
+      const measure = checkedMeasure(raw);
+      return measure ? { found, visible, measure } : { found, visible };
     })(),
     READ_TIMEOUT_MS,
     'text spacing check: reading the step target',
@@ -289,10 +340,11 @@ export async function identifyStepTarget(
     (async (): Promise<StepTargetIdentity | undefined> => {
       const count = await shown.count();
       if (count === 0 || (actsOnTarget(step) && count !== 1)) return undefined;
-      return (await shown.first().evaluate(readTarget, {
+      const raw: unknown = await shown.first().evaluate(readTarget, {
         kind: 'identity',
         max: MAX_NAME,
-      } as TargetRead)) as StepTargetIdentity;
+      } as TargetRead);
+      return checkedIdentity(raw);
     })(),
     READ_TIMEOUT_MS,
     'text spacing check: reading the step target',

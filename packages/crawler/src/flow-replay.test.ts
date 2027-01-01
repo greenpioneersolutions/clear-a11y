@@ -431,25 +431,88 @@ describe('runFlowSteps', () => {
     expect(result).toEqual({ ok: false, step: 1, reason: 'could not read the target' });
     expect(log.some((l) => l.startsWith('fill'))).toBe(false);
   });
+
+  it('checks the time and the stop signal again after beforeStep, so the step never starts late', async () => {
+    let clock = 0;
+    const late = fakeDriver();
+    const timedOut = await runFlowSteps(late.driver, flowOf(steps), {
+      values,
+      allowedOrigins: allowed,
+      onScan: async () => undefined,
+      deadline: 1_000,
+      now: () => clock,
+      beforeStep: async (_step, i) => {
+        // The hook's read used the rest of the time at step 2.
+        if (i === 1) clock = 1_000;
+      },
+    });
+    expect(timedOut).toEqual({
+      ok: false,
+      step: 1,
+      reason: 'the flow ran out of time (timeoutMs)',
+    });
+    expect(late.log.some((l) => l.startsWith('fill'))).toBe(false);
+
+    const stop = new AbortController();
+    const stopped = fakeDriver();
+    const result = await runFlowSteps(stopped.driver, flowOf(steps), {
+      values,
+      allowedOrigins: allowed,
+      onScan: async () => undefined,
+      signal: stop.signal,
+      beforeStep: async (_step, i) => {
+        if (i === 1) stop.abort();
+      },
+    });
+    expect(result).toEqual({ ok: false, step: 1, reason: 'the scan was stopped' });
+    expect(stopped.log.some((l) => l.startsWith('fill'))).toBe(false);
+  });
 });
 
 describe('playwrightFlowDriver', () => {
-  it('clicks with Playwright’s checks on: never force, so a covered target fails instead of pressing what covers it', async () => {
+  /** A fake locator chain: getByRole(...).filter({ visible }).first() / .count() / .click(). */
+  function fakeLocator(landing: unknown) {
     const calls: unknown[] = [];
-    // A fake locator chain: getByRole(...).filter({ visible }).first() / .count() / .click().
     const loc = {
       filter: () => loc,
       first: () => loc,
       waitFor: async () => undefined,
       count: async () => 1,
+      evaluate: async () => landing,
       click: async (options: unknown) => {
-        calls.push(options);
+        calls.push({ click: options });
+      },
+      setChecked: async (checked: boolean, options: unknown) => {
+        calls.push({ setChecked: checked, options });
       },
     };
     const page = { getByRole: () => loc } as unknown as Parameters<typeof playwrightFlowDriver>[0];
-    const driver = playwrightFlowDriver(page);
+    return { driver: playwrightFlowDriver(page), calls };
+  }
+
+  it('clicks with Playwright’s checks on, at the point it checked lands on the target: never force', async () => {
+    const { driver, calls } = fakeLocator({ ok: true, x: 12, y: 8 });
     const el = await driver.find({ role: 'link', name: 'Continue' }, 5_000);
     await el.click(5_000);
-    expect(calls).toEqual([{ timeout: 5_000 }]);
+    expect(calls).toEqual([
+      { click: { trial: true, timeout: expect.any(Number) } },
+      { click: { timeout: expect.any(Number), position: { x: 12, y: 8 } } },
+    ]);
+    expect(JSON.stringify(calls)).not.toContain('force');
+  });
+
+  it('refuses a click whose point is on another control inside the target, and never clicks', async () => {
+    const { driver, calls } = fakeLocator({ ok: false, nested: true });
+    const el = await driver.find({ role: 'button', name: 'Shipment 123' }, 5_000);
+    await expect(el.click(5_000)).rejects.toThrow(/another control inside the target/);
+    // Only the trial, which never clicks.
+    expect(calls).toEqual([{ click: { trial: true, timeout: expect.any(Number) } }]);
+  });
+
+  it('checks a box only at a point on the box itself', async () => {
+    const { driver, calls } = fakeLocator({ ok: false, nested: false });
+    const el = await driver.find({ role: 'checkbox', name: 'Remember me' }, 5_000);
+    await expect(el.setChecked(true, 5_000)).rejects.toThrow(/not on the target/);
+    expect(calls.some((c) => 'setChecked' in (c as object))).toBe(false);
   });
 });
