@@ -1,0 +1,15 @@
+{
+  "page": "at/page-language-fallback.html",
+  "title": "Karibu kwenye maktaba yetu",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/page-language-fallback#1",
+      "wcag": ["3.1.1"],
+      "selector": "html",
+      "layer": "at",
+      "description": "The page is written in Swahili but <html lang> says English, so screen readers read it with English pronunciation.",
+      "ruleId": "at/page-language-mismatch"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+---
+/**
+ * Starlight's social links, after a "Website" link to the marketing home page at the site root
+ * (#216). Starlight shows these in the header from 50rem up and in the mobile menu below that.
+ */
+import Default from '@astrojs/starlight/components/SocialIcons.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+
+<a class="website-link" href={base}>Website</a>
+<Default />
+
+<style>
+  .website-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    color: var(--sl-color-text-accent);
+    font-size: var(--sl-text-sm);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .website-link:hover {
+    color: var(--sl-color-white);
+    text-decoration: underline;
+  }
+</style>

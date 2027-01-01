@@ -68,6 +68,14 @@ Efficient Language Detector, eld (used by @clear-a11y/engine-at)
   unmodified, to detect the language of page text offline.
   Source: https://github.com/nitotm/efficient-language-detector-js
 
+franc-min (used by @clear-a11y/engine-at)
+  Copyright (c) 2014 Titus Wormer.
+  Licensed under the MIT License. Its trigram profiles (data.js) ship with the
+  package; engine-at uses them, unmodified, as a fallback detector for the
+  language of page text, offline. Its dependencies trigram-utils, n-gram and
+  collapse-white-space are by the same author, under the MIT License.
+  Source: https://github.com/wooorm/franc
+
 zod
   Copyright (c) 2025 Colin McDonnell.
   Licensed under the MIT License.

@@ -1,0 +1,74 @@
+---
+/**
+ * A marketing page that isn't written yet (#216): its heading, a plain summary of what it will
+ * hold, and the docs page that covers the same ground today. Each page's own ticket (#219-#226)
+ * replaces this with the real content.
+ */
+import ButtonLink from '../brand/ButtonLink.astro';
+import { DOCS_LINKS, type MarketingPage } from '../../site/pages.ts';
+
+interface Props {
+  page: MarketingPage;
+}
+
+const { page } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const to = (path: string) => `${base}${path}`;
+---
+
+<div class="placeholder">
+  <div class="placeholder__inner">
+    <h1 class="placeholder__title">{page.title}</h1>
+    <p class="placeholder__summary">{page.summary}</p>
+    <p class="placeholder__status">
+      This page is still being written. In the docs,{' '}
+      <a href={to(page.docs.path)}>{page.docs.label}</a>{' '}
+      {page.docs.text}
+    </p>
+    <div class="placeholder__actions">
+      <ButtonLink href={to(DOCS_LINKS.start.path)}>Read the getting started guide</ButtonLink>
+    </div>
+  </div>
+</div>
+
+<style>
+  .placeholder {
+    container: placeholder / inline-size;
+    padding-block: var(--ca-space-8);
+    padding-inline: var(--ca-gutter);
+  }
+  .placeholder__inner {
+    display: grid;
+    gap: var(--ca-space-5);
+    max-width: var(--ca-content-max);
+    margin-inline: auto;
+  }
+  .placeholder__title {
+    font-size: var(--ca-text-2xl);
+    line-height: var(--ca-leading-display);
+    letter-spacing: var(--ca-tracking-display);
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+  .placeholder__summary {
+    max-width: 34em;
+    font-size: var(--ca-text-lg);
+    line-height: 1.5;
+  }
+  .placeholder__status {
+    max-width: var(--ca-measure);
+    font-size: var(--ca-text-md);
+    color: var(--ca-color-muted);
+  }
+  .placeholder__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ca-space-3);
+  }
+  /* px breakpoint, like the hero, so a larger default text size doesn't step the title down. */
+  @container placeholder (min-width: 480px) {
+    .placeholder__title {
+      font-size: var(--ca-text-3xl);
+    }
+  }
+</style>
