@@ -111,6 +111,43 @@ export const PLANTED: readonly PlantedProblem[] = [
     ],
   },
   {
+    id: 'why-color-only-link',
+    page: 'why-it-matters/',
+    wcag: ['1.4.1'],
+    top25: 14,
+    what: 'The “NIST Planning Report 02-3” link in “Fixing late costs more” has no underline, and its color is too close to the text around it to tell it is a link.',
+    why: 'A link shown by color alone is a common use-of-color failure. People who can’t tell the colors apart miss it. The link is still announced as a link and still works.',
+    found: true,
+    findings: [
+      {
+        ruleId: 'static/link-in-text-block',
+        tier: 'violation',
+        selector: '#planted-why-color-only-link',
+      },
+    ],
+  },
+  {
+    id: 'why-gradient-text',
+    page: 'why-it-matters/',
+    wcag: ['1.4.3'],
+    top25: 1,
+    what: 'The “Start small” line near the end is white text on a light blue-to-green gradient, with far too little contrast.',
+    why: 'Text over a gradient or an image is where rules scanners give up and ask a person: axe can’t compute the contrast, so it asks. Clear A11Y measures the real pixels and reports the failure. The line repeats advice the steps above already give.',
+    found: true,
+    findings: [
+      {
+        ruleId: 'visual/contrast-over-background',
+        tier: 'violation',
+        selector: '#planted-why-gradient-text',
+      },
+      {
+        ruleId: 'static/color-contrast',
+        tier: 'needs-review',
+        selector: '#planted-why-gradient-text',
+      },
+    ],
+  },
+  {
     id: 'how-filename-alt',
     page: 'how-it-works/',
     wcag: ['1.1.1'],
