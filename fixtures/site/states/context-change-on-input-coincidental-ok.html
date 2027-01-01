@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Currency shop: Apply buttons, and wording that only sounds like a warning</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      form { margin: 0 0 24px; }
+      label.block { display: block; font-weight: 600; }
+      .note { margin: 0 0 4px; font-size: 0.875rem; color: #4a4a4a; }
+      .row, .option { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      select, button { font: inherit; min-height: 44px; box-sizing: border-box; max-width: 100%; }
+      select { padding: 8px; border: 1px solid #595959; }
+      button { padding: 8px 16px; border: 1px solid #1a5fb4; border-radius: 4px; background: #1a5fb4; color: #fff; cursor: pointer; }
+      input[type='checkbox'] { width: 24px; height: 24px; margin: 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Teapots</h1>
+      <!-- Correct pattern (SC 3.2.2, G80): changing a value never changes the context. The currency
+           list takes effect only when the user presses Apply, and the gift wrap box only when they
+           press Save. The notes keep the wording that only sounds like a warning ("update
+           automatically every hour", "does not reload the page"); with nothing changing the
+           context, no engine reports anything here (#458). -->
+      <form id="currency-form" action="context-change-on-input-coincidental-ok.html" method="get">
+        <p class="note">Exchange rates update automatically every hour.</p>
+        <label class="block" for="currency">Currency</label>
+        <div class="row">
+          <select id="currency" name="currency">
+            <option value="eur" selected>Euro</option>
+            <option value="gbp">Pound sterling</option>
+            <option value="usd">US dollar</option>
+          </select>
+          <button type="submit">Apply</button>
+        </div>
+      </form>
+      <form id="gift-form" action="context-change-on-input-coincidental-ok.html" method="get">
+        <p class="note">Changing your delivery options does not reload the page.</p>
+        <p class="option">
+          <input type="checkbox" id="gift" name="gift" value="yes" />
+          <label for="gift">Add gift wrap</label>
+        </p>
+        <button type="submit">Save</button>
+      </form>
+      <h2>Our teapots</h2>
+      <ul>
+        <li>Cast iron teapot</li>
+        <li>Glass teapot with a strainer</li>
+      </ul>
+    </main>
+  </body>
+</html>

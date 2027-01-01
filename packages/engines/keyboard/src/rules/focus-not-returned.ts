@@ -11,16 +11,4 @@ export const focusNotReturnedRule: RuleMeta = {
   fix: 'When the overlay closes, move focus back to its trigger: `trigger.focus()` in the close handler. Native `<dialog>` restores focus automatically when it closes.',
 };
 
-export interface FocusReturnInput {
-  /** The overlay is closed. Nothing to judge otherwise. */
-  closed: boolean;
-  /** The trigger is still on the page and visible. */
-  triggerAvailable: boolean;
-  /** document.activeElement is the trigger or inside it. */
-  focusOnTrigger: boolean;
-}
-
-/** Pure analysis for keyboard/focus-not-returned. */
-export function detectFocusNotReturned(input: FocusReturnInput): boolean {
-  return input.closed && input.triggerAvailable && !input.focusOnTrigger;
-}
+// The check is a trace monitor: `focusReturned` in ../lib/monitors/focus-returned.ts (#196).

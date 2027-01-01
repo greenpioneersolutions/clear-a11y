@@ -23,12 +23,23 @@ import {
   symbolContrastRule,
   symbolMeetsContrast,
 } from '../rules/symbol-contrast.js';
-import { contrastRatio, parseCssColor, type Rgba, textContrastThreshold } from './color.js';
+import {
+  contrastRatio,
+  NON_TEXT_CONTRAST_THRESHOLD,
+  parseCssColor,
+  type Rgba,
+  textContrastThreshold,
+} from './color.js';
 import { round, type EmitInput, type VisualRun } from './context.js';
-import { contrastFix, type ContrastFixInput } from './contrast-fix.js';
+import { boundaryFix, contrastFix, type ContrastFixInput } from './contrast-fix.js';
 import { ADAPTIVE_FACTOR, extraTimeUntil, mayMeasure, planContrast } from './contrast-plan.js';
-import { colorSource, readMatchedStyles } from './matched-styles.js';
-import { type ColorSuggestion, suggestTextColor } from './suggest-color.js';
+import {
+  type BoundaryColorSource,
+  borderColorSource,
+  colorSource,
+  readMatchedStyles,
+} from './matched-styles.js';
+import { type ColorSuggestion, suggestTextColor, toHex } from './suggest-color.js';
 import type { Box } from './geometry.js';
 import {
   diffMask,
@@ -48,6 +59,7 @@ import {
   controlName,
   drawnBoxConfirmed,
   labelAreaPass,
+  outerRing,
   outerRingWidth,
   sideSpan,
   stateChange,
@@ -710,6 +722,42 @@ export function measureBoundary(
   return result;
 }
 
+/** The cue of a control's boundary whose color a fix changes (#194 item 5). */
+export interface BoundaryCue {
+  /** The border side with the best contrast, or the `box-shadow` ring drawn as the border. */
+  side: Side | 'ring';
+  /** Its color now: the computed border or ring color, else the color seen on screen. */
+  color: Rgba;
+}
+
+/**
+ * Pure (#194 item 5): for a form field or a custom checkbox, radio button or switch, the border
+ * side (or ring) a fix should recolor: the measured side with a visible border and the best
+ * contrast (an underline-only field: its bottom), else a `box-shadow` ring. Undefined for icon
+ * buttons and sliders, whose cue is what is drawn inside, and for a control with neither.
+ */
+export function boundaryCue(
+  c: NonTextCandidate,
+  m: Pick<NonTextMeasure, 'measured' | 'sideRatios' | 'borderSeen'>,
+): BoundaryCue | undefined {
+  if (c.kind !== 'input' && c.kind !== 'toggle') return undefined;
+  let best: { side: Side; ratio: number; seen: Rgba } | undefined;
+  m.measured.forEach((side, i) => {
+    const seen = m.borderSeen[i];
+    if (c.borders[side] < 1 || !seen) return;
+    const computed = parseCssColor(c.borderColors[side]);
+    if (computed && computed.a <= 0) return;
+    const ratio = m.sideRatios[i] ?? 0;
+    if (!best || ratio > best.ratio) best = { side, ratio, seen };
+  });
+  if (best) {
+    const computed = parseCssColor(c.borderColors[best.side]);
+    return { side: best.side, color: computed ?? best.seen };
+  }
+  const ring = outerRing(c.boxShadow);
+  return ring.width > 0 && ring.color ? { side: 'ring', color: ring.color } : undefined;
+}
+
 /**
  * Pure: true when the sides that couldn't be measured can be judged by the ones that were: each
  * has the same border width and color as a measured side, and no box shadow can draw a cue on one
@@ -786,7 +834,7 @@ async function measureNonText(run: VisualRun, c: NonTextCandidate): Promise<void
   // A box is identified by its unchecked look: a checked box's mark shows its state.
   const resting = other && c.checked && c.kind === 'toggle' ? other : shot.img;
   const m = measureBoundary(resting, shot.local, c);
-  if (m) await reportBoundary(run, c, m, shot);
+  if (m) await reportBoundary(run, c, m, shot, blurred);
   if (other) await reportStateChange(run, c, shot, other);
 }
 
@@ -795,6 +843,8 @@ async function reportBoundary(
   c: NonTextCandidate,
   m: NonTextMeasure,
   shot: ControlShot,
+  /** Focus was in the control (put back now): its `:focus` rules would be read as its look. */
+  focused = false,
 ): Promise<void> {
   // A custom box found from computed styles must show its own colors where it was sampled, and
   // a ring drawn outside it (an outer shadow or outline) is not where the samples look.
@@ -826,6 +876,7 @@ async function reportBoundary(
     c.kind === 'slider'
       ? `This slider has no part with 3:1 contrast: its track and thumb reach at most ${round(m.iconRatio ?? 1)}:1 against the page. People with low vision may not see the slider or where it is set.`
       : `This ${what} has no visual cue with 3:1 contrast: its border${ring ? ' (with its box-shadow ring)' : ''} reaches ${round(Math.max(1, ...m.sideRatios))}:1 and its fill ${round(m.fillRatio)}:1 against the page${m.iconRatio !== undefined ? `, ${c.kind === 'toggle' ? 'what is drawn inside it' : 'its icon'} ${round(m.iconRatio)}:1` : ''}. People with low vision may not see the control.`;
+  const fix = await boundaryFixFor(run, c, m, what, focused);
   await run.emit(nonTextContrastRule, {
     selector: c.selector,
     message,
@@ -839,10 +890,68 @@ async function reportBoundary(
         ...(ring ? { ringWidth: ring } : {}),
         ...(c.control ? { control: c.control } : {}),
         ...(c.drawn ? { drawn: c.drawn } : {}),
+        ...(fix?.data ?? {}),
       },
     },
+    ...(fix ? { fix: fix.text } : {}),
     screenshot: true,
   });
+}
+
+/**
+ * The fix of a field or custom toggle boundary finding (#194 item 5): the nearest border (or
+ * ring) color of the same hue with 3:1 against the page next to it, and the CSS rule that sets the
+ * color now, read through CDP (`CSS.getMatchedStylesForNode`). A box drawn by `::before`/`::after`,
+ * and a control that had focus (its `:focus` rules match again now), get the suggestion only. Undefined for icon buttons and sliders (the rule's general fix).
+ */
+async function boundaryFixFor(
+  run: VisualRun,
+  c: NonTextCandidate,
+  m: NonTextMeasure,
+  what: string,
+  focused: boolean,
+): Promise<{ text: string; data: Record<string, unknown> } | undefined> {
+  if (c.kind !== 'input' && c.kind !== 'toggle') return undefined;
+  const cue = boundaryCue(c, m);
+  const outside = toHex(m.outside);
+  if (!cue) return { text: boundaryFix({ what, part: 'border', outside }), data: {} };
+  const suggestion = suggestTextColor({
+    color: cue.color,
+    opacity: 1,
+    backgrounds: [m.outside],
+    threshold: NON_TEXT_CONTRAST_THRESHOLD,
+  });
+  let source: BoundaryColorSource | undefined;
+  if (c.drawn !== 'pseudo' && !focused) {
+    const found = await readMatchedStyles(run.ctx.page, [c.id], (matched, sheets) =>
+      borderColorSource(matched, sheets, cue.side),
+    );
+    source = found.get(c.id);
+  }
+  const part = cue.side === 'ring' ? 'ring' : 'border';
+  return {
+    text: boundaryFix({
+      what,
+      part,
+      outside,
+      ...(suggestion ? { suggestion } : {}),
+      ...(source ? { source } : {}),
+    }),
+    data: {
+      ...(suggestion ? { suggestedColor: suggestion.hex } : {}),
+      ...(source
+        ? {
+            colorRule: {
+              selector: source.selector,
+              property: source.property,
+              value: source.value,
+              ...(source.source ? { source: source.source } : {}),
+              ...(source.sheet ? { sheet: source.sheet } : {}),
+            },
+          }
+        : {}),
+    },
+  };
 }
 
 async function reportStateChange(

@@ -29,6 +29,8 @@ Screen reader users press "Create account" and hear nothing. They don't know the
 
 `likely`: the recording is deterministic, but a page can tell users about errors in ways the recorder can't see (for example, a new page title). See [Understanding 4.1.3 Status Messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html) and [technique ARIA19](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA19).
 
+With the opt-in real screen reader (`"at": { "guidepup": true }`: VoiceOver on macOS or NVDA on Windows, see the [engine-at README](../../../packages/engines/at/README.md#real-screen-reader-guidepup-opt-in)), the engine loads the page again, moves the reader's focus to the submit button, presses it and listens. If the reader says nothing of the error, the finding's confidence goes up (`confirmedBy`); if it reads the error after all, that is recorded as `contradictedBy`. Either way, what the reader said is added to the evidence as a line that names the reader. The tier never changes: a real reader's phrasing varies by version and settings, so it adds evidence, not a verdict.
+
 ## How to fix
 
 After a failed submit, do one of these:

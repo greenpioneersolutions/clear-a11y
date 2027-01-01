@@ -27,6 +27,13 @@ export interface ScreenReaderAdapter {
   enterWebContent(page: Page): Promise<void>;
   /** Moves the reading cursor to the next item (VoiceOver: VO-Right Arrow; NVDA: Down Arrow). */
   next(): Promise<void>;
+  /**
+   * Has the reader say the element with keyboard focus (VoiceOver: VO-Command-F4, which also moves
+   * its cursor there; NVDA: report current focus, NVDA+Tab).
+   */
+  toFocus(): Promise<void>;
+  /** The reader's own press of the item it is on (VoiceOver: VO-Space; NVDA: activate). */
+  act(): Promise<void>;
   /** Everything spoken since start. */
   spokenPhrases(): Promise<string[]>;
 }
@@ -44,6 +51,7 @@ interface GuidepupReader extends GuidepupDriver {
   start(): Promise<void>;
   stop(): Promise<void>;
   next(): Promise<void>;
+  act(): Promise<void>;
   spokenPhraseLog(): Promise<string[]>;
 }
 
@@ -82,6 +90,13 @@ export async function loadGuidepup(
         ? voiceOverToWebContent(reader, mod as GuidepupModule, page, { log })
         : nvdaToWebContent(reader, mod as GuidepupModule, page, { log }),
     next: () => reader.next(),
+    toFocus: () =>
+      reader.perform(
+        reader.keyboardCommands[
+          name === 'voiceover' ? 'moveCursorToKeyboardFocus' : 'reportCurrentFocus'
+        ],
+      ),
+    act: () => reader.act(),
     spokenPhrases: () => reader.spokenPhraseLog(),
   };
 }

@@ -1,0 +1,61 @@
+---
+/**
+ * The one plain line near the top of every marketing page (ADR 0033): this page has known
+ * accessibility problems on purpose. Put it before the main content in reading order, so screen
+ * reader users hear it first, and link it to the full note on Scan this page.
+ */
+import '../../styles/brand/index.css';
+
+interface Props {
+  /** Where the full note is (Scan this page). */
+  href: string;
+}
+
+const { href } = Astro.props;
+---
+
+<div class="ca-disclosure-line">
+  <p class="ca-disclosure-line__text">
+    <svg class="ca-disclosure-line__mark" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+      <circle cx="10" cy="10" r="7" class="ca-disclosure-line__ring"></circle>
+      <circle cx="10" cy="10" r="2.5" class="ca-disclosure-line__dot"></circle>
+    </svg>
+    <span>
+      This page has known accessibility problems, on purpose, so you can watch Clear A11Y find them.
+      <a href={href}>What we planted and why</a>
+    </span>
+  </p>
+</div>
+
+<style>
+  .ca-disclosure-line {
+    padding-block: var(--ca-space-3);
+    padding-inline: var(--ca-gutter);
+    background: var(--ca-color-focus-tint);
+    color: var(--ca-color-ink);
+    font-size: var(--ca-text-sm);
+  }
+  .ca-disclosure-line__text {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--ca-space-3);
+    max-width: var(--ca-content-max);
+    margin: 0 auto;
+    line-height: 1.5;
+  }
+  .ca-disclosure-line__mark {
+    flex: none;
+    margin-top: 0.05em;
+  }
+  .ca-disclosure-line__ring {
+    fill: none;
+    stroke: var(--ca-color-focus);
+    stroke-width: 3;
+  }
+  .ca-disclosure-line__dot {
+    fill: var(--ca-color-ink);
+  }
+  .ca-disclosure-line a {
+    font-weight: var(--ca-weight-ui);
+  }
+</style>

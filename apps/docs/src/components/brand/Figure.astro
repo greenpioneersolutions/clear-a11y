@@ -1,0 +1,56 @@
+---
+/**
+ * A picture, chart or code sample with its caption and, for anything that states a fact, its
+ * source. Put the picture (with its own text alternative) in the slot.
+ */
+import '../../styles/brand/index.css';
+
+interface Props {
+  caption: string;
+  source?: { label: string; href?: string };
+}
+
+const { caption, source } = Astro.props;
+---
+
+<figure class="ca-figure">
+  <div class="ca-figure__body"><slot /></div>
+  <figcaption class="ca-figure__caption">
+    <span>{caption}</span>
+    {
+      source && (
+        <span class="ca-figure__source">
+          Source: {source.href ? <a href={source.href}>{source.label}</a> : source.label}
+        </span>
+      )
+    }
+  </figcaption>
+</figure>
+
+<style>
+  .ca-figure {
+    display: grid;
+    gap: var(--ca-space-4);
+    margin: 0;
+    padding: var(--ca-space-5);
+    border: 1px solid var(--ca-color-line);
+    border-radius: var(--ca-radius-lg);
+    background: var(--ca-color-bg);
+    color: var(--ca-color-ink);
+  }
+  .ca-figure__body {
+    min-width: 0;
+  }
+  .ca-figure__caption {
+    display: grid;
+    gap: var(--ca-space-1);
+    padding-top: var(--ca-space-3);
+    border-top: 1px solid var(--ca-color-line);
+    font-size: var(--ca-text-sm);
+    font-weight: var(--ca-weight-ui);
+  }
+  .ca-figure__source {
+    color: var(--ca-color-muted);
+    font-weight: var(--ca-weight-body);
+  }
+</style>

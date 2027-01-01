@@ -1,0 +1,99 @@
+---
+/**
+ * The first thing on a marketing page: a headline, one or two sentences, the calls to action and
+ * the focus path. Replace the picture with the `art` slot. `level` is the heading level (1 on a
+ * page; lower only in examples).
+ */
+import '../../styles/brand/index.css';
+import FocusPath from './FocusPath.astro';
+
+interface Props {
+  title: string;
+  lead?: string;
+  level?: 1 | 2 | 3 | 4 | 5 | 6;
+}
+
+const { title, lead, level = 1 } = Astro.props;
+const Heading = `h${level}` as const;
+---
+
+<div class="ca-hero">
+  <div class="ca-hero__inner">
+    <div class="ca-hero__copy">
+      <Heading class="ca-hero__title">{title}</Heading>
+      {lead && <p class="ca-hero__lead">{lead}</p>}
+      <slot />
+      {
+        Astro.slots.has('actions') && (
+          <div class="ca-hero__actions">
+            <slot name="actions" />
+          </div>
+        )
+      }
+    </div>
+    <div class="ca-hero__art">
+      <slot name="art"><FocusPath /></slot>
+    </div>
+  </div>
+</div>
+
+<style>
+  .ca-hero {
+    container: ca-hero / inline-size;
+    padding-block: var(--ca-space-8);
+    padding-inline: var(--ca-gutter);
+    background: var(--ca-color-bg);
+    color: var(--ca-color-ink);
+  }
+  .ca-hero__inner {
+    display: grid;
+    gap: var(--ca-space-7);
+    max-width: var(--ca-content-max);
+    margin-inline: auto;
+    align-items: center;
+  }
+  .ca-hero__copy {
+    display: grid;
+    gap: var(--ca-space-5);
+    min-width: 0;
+  }
+  /* Stepped, all in rem, so the headline doubles when the reader doubles their text size. */
+  .ca-hero__title {
+    font-size: var(--ca-text-2xl);
+    line-height: var(--ca-leading-display);
+    letter-spacing: var(--ca-tracking-display);
+    font-weight: var(--ca-weight-heading);
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
+  .ca-hero__lead {
+    font-size: var(--ca-text-lg);
+    line-height: 1.5;
+    color: var(--ca-color-muted);
+    max-width: 34em;
+  }
+  .ca-hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ca-space-3);
+  }
+  .ca-hero__art {
+    min-width: 0;
+  }
+  /* Size steps use px breakpoints: a larger default text size must not step the headline down. */
+  @container ca-hero (min-width: 480px) {
+    .ca-hero__title {
+      font-size: var(--ca-text-3xl);
+    }
+  }
+  @container ca-hero (min-width: 46rem) {
+    .ca-hero__inner {
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    }
+  }
+  @container ca-hero (min-width: 960px) {
+    .ca-hero__title {
+      font-size: var(--ca-text-display);
+    }
+  }
+</style>

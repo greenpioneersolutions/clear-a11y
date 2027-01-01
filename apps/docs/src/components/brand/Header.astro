@@ -1,0 +1,64 @@
+---
+/**
+ * The marketing header: the brand mark and wordmark (a link home), then the site navigation.
+ * On a page this is the banner; the navigation wraps at narrow widths, so there is no menu button
+ * to open.
+ */
+import '../../styles/brand/index.css';
+import BrandMark from './BrandMark.astro';
+import Nav, { type NavItem } from './Nav.astro';
+
+interface Props {
+  homeHref: string;
+  items: NavItem[];
+  current?: string;
+  navLabel?: string;
+}
+
+const { homeHref, items, current, navLabel = 'Site' } = Astro.props;
+---
+
+<header class="ca-header">
+  <div class="ca-header__inner">
+    <a class="ca-header__brand" href={homeHref}>
+      <BrandMark size={22} />
+      <span>Clear A11Y</span>
+    </a>
+    <Nav label={navLabel} items={items} current={current} />
+  </div>
+</header>
+
+<style>
+  .ca-header {
+    padding-block: var(--ca-space-4);
+    padding-inline: var(--ca-gutter);
+    border-bottom: 1px solid var(--ca-color-line);
+    background: var(--ca-color-bg);
+    color: var(--ca-color-ink);
+  }
+  .ca-header__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ca-space-3) var(--ca-space-6);
+    max-width: var(--ca-content-max);
+    margin-inline: auto;
+  }
+  .ca-header__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ca-space-3);
+    min-height: 2.75rem;
+    color: var(--ca-color-ink);
+    font-size: var(--ca-text-lg);
+    font-weight: var(--ca-weight-heading);
+    letter-spacing: -0.01em;
+    text-decoration: none;
+  }
+  .ca-header__brand:hover span {
+    text-decoration: underline;
+    text-decoration-thickness: 0.1em;
+    text-underline-offset: 0.2em;
+  }
+</style>

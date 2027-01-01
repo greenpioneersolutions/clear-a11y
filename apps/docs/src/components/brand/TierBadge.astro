@@ -1,0 +1,74 @@
+---
+/**
+ * A finding tier: its name, its shape and its colour, so colour is never the only cue (WCAG
+ * 1.4.1). The tier colours mean these tiers and nothing else.
+ */
+import '../../styles/brand/index.css';
+import { TIERS, type TierId } from '../../styles/brand/tokens.ts';
+
+interface Props {
+  tier: TierId;
+}
+
+const { tier } = Astro.props;
+const info = TIERS.find((t) => t.id === tier);
+if (!info) throw new Error(`Unknown tier: ${tier}`);
+---
+
+<span class:list={['ca-tier', `ca-tier--${info.token}`]}>
+  <svg class="ca-tier__shape" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+    {info.token === 'violation' && <rect x="1" y="1" width="10" height="10" rx="1" />}
+    {info.token === 'likely' && <path d="M6 0.8 11.4 11H0.6Z" />}
+    {info.token === 'review' && <circle cx="6" cy="6" r="4" class="ca-tier__hollow" />}
+    {info.token === 'resolved' && <path d="M1.5 6.5 4.6 9.4 10.5 2.6" class="ca-tier__tick" />}
+  </svg>
+  {info.label}
+</span>
+
+<style>
+  .ca-tier {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ca-space-2);
+    padding: 0.125rem var(--ca-space-2);
+    border: 1px solid currentColor;
+    border-radius: var(--ca-radius-sm);
+    font-family: var(--ca-font-sans);
+    font-size: var(--ca-text-sm);
+    font-weight: 700;
+    line-height: 1.5;
+    white-space: nowrap;
+  }
+  .ca-tier__shape {
+    flex: none;
+    fill: currentColor;
+  }
+  .ca-tier__hollow {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+  }
+  .ca-tier__tick {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .ca-tier--violation {
+    color: var(--ca-color-violation);
+    background: var(--ca-color-violation-tint);
+  }
+  .ca-tier--likely {
+    color: var(--ca-color-likely);
+    background: var(--ca-color-likely-tint);
+  }
+  .ca-tier--review {
+    color: var(--ca-color-review);
+    background: var(--ca-color-review-tint);
+  }
+  .ca-tier--resolved {
+    color: var(--ca-color-resolved);
+    background: var(--ca-color-resolved-tint);
+  }
+</style>

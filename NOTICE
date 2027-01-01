@@ -201,6 +201,14 @@ contains Starlight's client scripts and styles)
   Licensed under the MIT License.
   Source: https://github.com/withastro/astro, https://github.com/withastro/starlight
 
+Figtree, @fontsource-variable/figtree (the website's typeface; the published
+documentation site serves its font files)
+  Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree).
+  Licensed under the SIL Open Font License, Version 1.1 (OFL-1.1). The font
+  files are used unmodified from the Fontsource package, whose LICENSE file
+  carries the full license text.
+  Source: https://github.com/fontsource/font-files
+
 Third-party test material (benchmark fixtures; not in any package or release)
 ................................................................................
 

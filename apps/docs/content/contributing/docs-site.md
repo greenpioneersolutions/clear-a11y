@@ -31,6 +31,14 @@ Everything in `apps/docs/src/content/docs/` is generated (and gitignored). `nx r
 
 To change a guide, edit its source file, not the generated copy. Relative links between source files become links between pages; links to other files in the repository become links to GitHub.
 
+## Brand tokens and components
+
+The website's marketing pages share one look, defined once in `apps/docs`:
+
+- **Tokens** are CSS custom properties in `apps/docs/src/styles/brand/tokens.css`: colours (light and dark), the type scale, spacing, radius and the focus ring. `tokens.ts` holds the same values for tests, and `tokens.test.ts` checks every text, mark and focus-ring pair for contrast in both themes. The finding-tier colours (violation red, likely amber, needs-review teal, resolved green) mean those tiers and nothing else; focus blue is the brand, links and the focus ring.
+- **Components** are Astro components in `apps/docs/src/components/brand/`: hero, band, figure, stat, card, tier badge, button link, nav, header, footer, disclosure line, disclosure note, essay layout, the brand mark and the focus path. Each imports the tokens and the self-hosted typeface (Figtree), so only pages that use them load either; the Starlight docs pages are unchanged.
+- The [design system](/contributing/design-system/) page shows all of them live, in both themes. It is on the dogfood list, so like every docs page it must have zero findings.
+
 ## Drift checks
 
 `docs:generate` fails when:
@@ -42,7 +50,7 @@ To change a guide, edit its source file, not the generated copy. Relative links 
 
 ## Practice what we test
 
-`docs:test-integration` serves the built site and scans a representative set of pages (home, getting started, the CLI guide and reference, a rule page, the rules indexes, the coverage page, the Top 25 WCAG failures post and the open search dialog) with every engine at desktop and mobile sizes. It fails on any finding, of any tier. It also checks every internal link and anchor in the built site and makes sure no page requests anything from another origin.
+`docs:test-integration` serves the built site and scans a representative set of pages (home, getting started, the CLI guide and reference, a rule page, the rules indexes, the coverage page, the Top 25 WCAG failures post, the design system and the open search dialog) with every engine at desktop and mobile sizes. It fails on any finding, of any tier. It also checks every internal link and anchor in the built site and makes sure no page requests anything from another origin.
 
 The website's marketing pages (the home page, Why it matters now, How it works, Vision, What we believe and Scan this page) are the one exception to "any finding fails" ([ADR 0033](/architecture/adr/0033-website-demo-target/)). They carry a few disclosed, planted problems as a live demo, and their scan must match a committed list of expected findings exactly: an unlisted finding fails, and so does a listed one that is no longer found. The link, origin, script error and 320 px checks apply to them unchanged. Every other page on this site stays at zero findings of any tier.
 

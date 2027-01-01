@@ -25,6 +25,7 @@ import { loadGuidepup, readAloud } from './guidepup.js';
 import { addImageScreenshots } from './image-shots.js';
 import { addOrderScreenshots } from './order-shots.js';
 import { Prober } from './probes.js';
+import { confirmWithReaderActions } from './reader-actions.js';
 import { probeToggles } from './toggle-probes.js';
 import { probeTransientMessages } from './transient-messages.js';
 import { runTreeChecks } from './tree-checks.js';
@@ -130,7 +131,8 @@ export function createAtEngine(): Engine {
 
       const screenReader = await loadGuidepup(config.guidepup, ctx.log);
       if (screenReader) {
-        // A real screen reader can only raise confidence on what the checks above found.
+        // A real screen reader can only raise confidence on what the checks above found. The
+        // probe findings (state and status) are checked by pressing their controls, after the probes.
         try {
           const log = await readAloud(screenReader, ctx.page, config.guidepupMaxStops);
           const confirmed = confirmFindings(findings, log, screenReader.name);
@@ -161,6 +163,30 @@ export function createAtEngine(): Engine {
         if (phases.buttons && !prober.outOfTime()) findings.push(...(await prober.probeFields()));
         if (switcher && !prober.outOfTime())
           findings.push(...(await probeLanguageSwitcher(prober, switcher, findings)));
+        if (screenReader && phases.buttons) {
+          // The real reader presses the controls of state and status findings and listens: it
+          // can only raise confidence or record a contradiction, never re-tier (ADR 0015).
+          const count = (list: readonly Finding[], key: string) =>
+            list.filter((f) => f.evidence.data?.[key] === screenReader.name).length;
+          const before = count(findings, 'confirmedBy');
+          try {
+            const checked = await confirmWithReaderActions(
+              screenReader,
+              ctx.page,
+              findings,
+              () => prober.fresh(false),
+              ctx.log,
+            );
+            findings.splice(0, findings.length, ...checked);
+            ctx.log.info(
+              `engine-at: ${screenReader.name} pressed controls on ${ctx.url}: confirmed ${count(checked, 'confirmedBy') - before}, contradicted ${count(checked, 'contradictedBy')} finding(s)`,
+            );
+          } catch (err) {
+            ctx.log.warn(
+              `engine-at: ${screenReader.name} could not press controls on ${ctx.url}: ${String(err)}`,
+            );
+          }
+        }
         if (findings.some((f) => f.tier === 'violation')) {
           await prober.fresh().catch(() => undefined);
           await addScreenshots(ctx, findings);

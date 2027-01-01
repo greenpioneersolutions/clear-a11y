@@ -6,6 +6,7 @@ import {
   type RawControl,
   type RawLink,
   type RawNav,
+  type RawText,
   type Slot,
 } from './consistency.js';
 import { readWayMarkers } from './multiple-ways-page.js';
@@ -18,12 +19,18 @@ export interface ConsistencyReadLimits {
   maxNavs: number;
   /** Links read per navigation landmark. */
   maxNavLinks: number;
+  /** Texts that may hold a phone number read (3.2.6). */
+  maxTexts: number;
+  /** Text nodes looked at for phone numbers. */
+  maxTextNodes: number;
 }
 
 export const CONSISTENCY_READ_LIMITS: ConsistencyReadLimits = {
   maxControls: 600,
   maxNavs: 10,
   maxNavLinks: 200,
+  maxTexts: 50,
+  maxTextNodes: 20000,
 };
 
 /**
@@ -31,7 +38,9 @@ export const CONSISTENCY_READ_LIMITS: ConsistencyReadLimits = {
  * consistency pass compares across pages: every link and button (destination, the image it shows
  * when it shows no text, accessible name, and whether it is in the page's repeated parts), and
  * every navigation landmark's links in order. Hidden menus count: a menu that is collapsed on this
- * page is still the same navigation. Only reads.
+ * page is still the same navigation. For 3.2.6 it also reads the page's language and the shown
+ * text in the repeated parts, outside links and buttons, that has seven or more digits (a phone
+ * number, which `phoneNumbersIn` finds on the Node side). Only reads.
  */
 export function readConsistency(limits: ConsistencyReadLimits): RawConsistencyView {
   const helpers = window.__clearA11y;
@@ -147,6 +156,7 @@ export function readConsistency(limits: ConsistencyReadLimits): RawConsistencyVi
     el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 
   const controls: RawControl[] = [];
+  const controlEls: Element[] = [];
   const found = document.querySelectorAll(
     'a[href], area[href], button, input[type="image"], input[type="submit"], input[type="button"], [role="link"], [role="button"]',
   );
@@ -155,6 +165,7 @@ export function readConsistency(limits: ConsistencyReadLimits): RawConsistencyVi
     if (el.closest('[aria-hidden="true"], template')) continue;
     const link = linkOf(el);
     const icon = iconOf(el);
+    controlEls.push(el);
     controls.push({
       ...(link ? { link } : {}),
       ...(icon ? { icon } : {}),
@@ -179,7 +190,53 @@ export function readConsistency(limits: ConsistencyReadLimits): RawConsistencyVi
     }
     navs.push({ selector: selectorOf(nav), label: label.slice(0, 300), links });
   }
-  return { controls, navs };
+  // How many read controls come before a node, by binary search (controls are in page order).
+  const controlsBefore = (node: Node): number => {
+    let lo = 0;
+    let hi = controlEls.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      const el = controlEls[mid] as Element;
+      if (el.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  const texts: RawText[] = [];
+  const SKIP_TEXT =
+    'a[href], area[href], button, [role="link"], [role="button"], [aria-hidden="true"], template, script, style, noscript, select, textarea';
+  if (document.body) {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let seen = 0;
+    for (
+      let n = walker.nextNode();
+      n && texts.length < limits.maxTexts && seen < limits.maxTextNodes;
+      n = walker.nextNode()
+    ) {
+      seen++;
+      const value = n.textContent ?? '';
+      let digits = 0;
+      for (let i = 0; i < value.length && i < 2000 && digits < 7; i++) {
+        const code = value.charCodeAt(i);
+        if ((code >= 48 && code <= 57) || (code >= 0xff10 && code <= 0xff19)) digits++;
+      }
+      if (digits < 7) continue;
+      const parent = n.parentElement;
+      if (!parent || !repeatedPart(parent) || parent.closest(SKIP_TEXT) || !rendered(parent))
+        continue;
+      texts.push({
+        text: clean(value.slice(0, 600)).slice(0, 300),
+        selector: selectorOf(parent),
+        slot: slotOf(parent),
+        before: controlsBefore(n),
+      });
+    }
+  }
+  // The page's language: `<html lang>`, or `<body lang>` when `<html>` has none.
+  const lang = clean(
+    document.documentElement.getAttribute('lang') || document.body?.getAttribute('lang'),
+  ).slice(0, 35);
+  return { controls, navs, ...(lang ? { lang } : {}), ...(texts.length ? { texts } : {}) };
 }
 
 /**

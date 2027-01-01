@@ -1,8 +1,9 @@
-import { measureBoundary } from './contrast.js';
+import { boundaryCue, measureBoundary } from './contrast.js';
 import {
   controlName,
   drawnBoxConfirmed,
   labelAreaPass,
+  outerRing,
   outerRingWidth,
   sideSpan,
   stateChange,
@@ -290,5 +291,72 @@ describe('controlName', () => {
     expect(controlName({ kind: 'toggle', control: 'radio' })).toBe('custom radio button');
     expect(controlName({ kind: 'toggle', control: 'switch' })).toBe('switch');
     expect(controlName({ kind: 'slider', control: 'slider' })).toBe('slider');
+  });
+});
+
+describe('outerRing (#194 item 5)', () => {
+  it('gives the widest ring and its color', () => {
+    expect(
+      outerRing('rgb(255, 255, 255) 0px 0px 0px 1px, rgb(221, 221, 221) 0px 0px 0px 3px'),
+    ).toEqual({
+      width: 3,
+      color: { r: 221, g: 221, b: 221, a: 1 },
+    });
+    expect(outerRing('rgba(0, 0, 0, 0.2) 0px 1px 2px 0px')).toEqual({ width: 0 });
+    expect(outerRing(undefined)).toEqual({ width: 0 });
+  });
+});
+
+describe('boundaryCue (#194 item 5)', () => {
+  const field = (over: Partial<NonTextCandidate> = {}): NonTextCandidate => ({
+    id: 1,
+    selector: '#f',
+    box: { x: 4, y: 4, width: 200, height: 36 },
+    borders: { top: 1, right: 1, bottom: 1, left: 1 },
+    borderColors: {
+      top: 'rgb(221, 221, 221)',
+      right: 'rgb(221, 221, 221)',
+      bottom: 'rgb(200, 200, 200)',
+      left: 'rgb(221, 221, 221)',
+    },
+    shadow: false,
+    kind: 'input',
+    ...over,
+  });
+  const seen = (v: number) => ({ r: v, g: v, b: v, a: 1 });
+  const m = {
+    measured: ['top', 'right', 'bottom', 'left'] as ('top' | 'right' | 'bottom' | 'left')[],
+    sideRatios: [1.36, 1.36, 1.67, 1.36],
+    borderSeen: [seen(221), seen(221), seen(200), seen(221)],
+  };
+
+  it('picks the bordered side with the best contrast and its computed color', () => {
+    expect(boundaryCue(field(), m)).toEqual({ side: 'bottom', color: seen(200) });
+  });
+
+  it('skips sides without a visible border', () => {
+    const underline = field({
+      borders: { top: 0, right: 0, bottom: 2, left: 0 },
+      borderColors: {
+        top: 'rgb(0, 0, 0)',
+        right: 'rgb(0, 0, 0)',
+        bottom: 'rgba(0, 0, 0, 0)',
+        left: 'rgb(0, 0, 0)',
+      },
+    });
+    expect(boundaryCue(underline, m)).toBeUndefined();
+  });
+
+  it('falls back to a box-shadow ring drawn as the border', () => {
+    const ring = field({
+      borders: { top: 0, right: 0, bottom: 0, left: 0 },
+      boxShadow: 'rgb(221, 221, 221) 0px 0px 0px 1px',
+    });
+    expect(boundaryCue(ring, m)).toEqual({ side: 'ring', color: seen(221) });
+  });
+
+  it('gives nothing for icon buttons and sliders', () => {
+    expect(boundaryCue(field({ kind: 'icon-button' }), m)).toBeUndefined();
+    expect(boundaryCue(field({ kind: 'slider', control: 'slider' }), m)).toBeUndefined();
   });
 });

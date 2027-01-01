@@ -1,0 +1,25 @@
+{
+  "name": "ai/descriptive-help-more",
+  "source": "synthetic",
+  "request": {
+    "judge": "descriptive-headings-labels",
+    "promptVersion": 2,
+    "match": {
+      "kind": "heading",
+      "text": "More",
+      "sectionFirstSentence": "Our support team answers emails within one working day.",
+      "sectionOverlap": {
+        "score": 0,
+        "sharedWords": [],
+        "headingContentWords": 0,
+        "sectionSentences": 1
+      }
+    }
+  },
+  "response": {
+    "verdict": "fail",
+    "confidence": 0.8,
+    "reason": "\"More\" says there is more content but not what it is; the section is about contacting support.",
+    "suggestion": "Contact support"
+  }
+}

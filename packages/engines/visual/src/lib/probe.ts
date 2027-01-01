@@ -279,6 +279,23 @@ export interface NonTextCandidate {
   label?: Box;
 }
 
+/**
+ * An informative graphic for SC 1.4.11 (#194 item 4): a named inline `<svg>`, a small SVG icon
+ * shown with `<img>`, or an element with `role="img"` (a `<canvas>` chart too).
+ */
+export interface GraphicCandidate {
+  id: number;
+  selector: string;
+  /** Its accessible name (cut to 120 characters), quoted in the finding. */
+  name: string;
+  kind: 'svg' | 'img' | 'role-img' | 'canvas';
+  /**
+   * SVG `<text>` and `<foreignObject>` inside the graphic. They are hidden in both shots, so only
+   * the drawn parts are measured: text is measured as text (SC 1.4.3).
+   */
+  textIds: number[];
+}
+
 /** A link inside a block of text, with its style and the style of the text around it (SC 1.4.1). */
 export interface LinkCandidate {
   id: number;
@@ -486,6 +503,14 @@ export interface VisualProbe {
    */
   setTransitionsOff(off: boolean): void;
   nonTextCandidates(max: number): NonTextCandidate[];
+  /**
+   * Informative graphics, at most `max` (#194 item 4): named inline SVG, SVG icons shown with
+   * `<img>` at most 64 CSS px on a side, and `role="img"` elements without text of their own or
+   * raster content. Left out: decorative graphics (`aria-hidden`, empty `alt`,
+   * `role="presentation"`/`"none"`), logos, graphics inside a control or label (measured with the
+   * control), graphics inside another graphic, and frames. Open shadow roots are walked.
+   */
+  graphicCandidates(max: number): GraphicCandidate[];
   /**
    * Hover and focus triggers, at most `max`: the shared ones (`findHoverTriggers`, resolved from
    * their selectors) and engine-visual's own sources, in priority order, each element once. Only
@@ -3345,6 +3370,109 @@ export function installVisualProbe(): void {
     return out;
   };
 
+  // --- SC 1.4.11: informative graphics (#194 item 4) --------------------------------------------
+  /** The same test as `looksLikeLogo` (graphics.ts), which the probe can't import. */
+  const logoHint = (hints: (string | null | undefined)[]): boolean =>
+    hints.some((h) => {
+      const t = (h ?? '').slice(0, 300).toLowerCase();
+      return (
+        t.includes('logo') ||
+        t.includes('brand') ||
+        t.includes('wordmark') ||
+        t.includes('trademark')
+      );
+    });
+  /** The same test as `isSvgIconImage` (graphics.ts), which the probe can't import. */
+  const svgIconImage = (src: string, w: number, h: number): boolean => {
+    if (w > 64 || h > 64) return false;
+    const v = src.slice(0, 2048).trim().toLowerCase();
+    if (v.startsWith('data:')) return v.startsWith('data:image/svg+xml');
+    const path = v.split('#')[0]?.split('?')[0] ?? '';
+    return path.endsWith('.svg');
+  };
+  /** A graphic's accessible name: aria-label, aria-labelledby, alt, an SVG `<title>`, title. */
+  const graphicName = (el: Element): string => {
+    const aria = squash(el.getAttribute('aria-label'));
+    if (aria) return aria;
+    const by = el.getAttribute('aria-labelledby');
+    if (by) {
+      const root = C.root(el);
+      const text = squash(
+        by
+          .split(' ')
+          .filter(Boolean)
+          .map((ref) => root.getElementById(ref)?.textContent ?? '')
+          .join(' '),
+      );
+      if (text) return text;
+    }
+    if (el.localName === 'img') return squash(el.getAttribute('alt'));
+    if (el.localName === 'svg') {
+      const title = Array.from(el.children).find((c) => c.localName === 'title');
+      const text = squash(title?.textContent);
+      if (text) return text;
+    }
+    return squash(el.getAttribute('title'));
+  };
+  const GRAPHIC_SELECTOR = 'svg, img, [role="img"]';
+  const GRAPHIC_ROLES = new Set(['img', 'graphics-document', 'graphics-symbol']);
+  const graphicCandidate = (el: Element): GraphicCandidate | undefined => {
+    const role = (el.getAttribute('role') ?? '').trim().split(/\s+/)[0] ?? '';
+    const local = el.localName;
+    if (role ? !GRAPHIC_ROLES.has(role) : local !== 'svg' && local !== 'img') return undefined;
+    // The outer graphic is measured whole: an SVG in a chart container or in another SVG is a part.
+    const up = C.parent(el);
+    if (up && C.closest(up, GRAPHIC_SELECTOR)) return undefined;
+    if (C.closest(el, '[aria-hidden="true"], [inert]')) return undefined;
+    if (C.closest(el, `${INTERACTIVE}, label`)) return undefined;
+    if (!H.isVisible(el) || !isRendered(el)) return undefined;
+    const r = el.getBoundingClientRect();
+    if (r.width < 8 || r.height < 8) return undefined;
+    const name = graphicName(el);
+    if (!name) return undefined;
+    const src =
+      local === 'img' ? (el as HTMLImageElement).currentSrc || (el as HTMLImageElement).src : '';
+    if (logoHint([name, src, el.id, el.getAttribute('class')])) return undefined;
+    let kind: GraphicCandidate['kind'];
+    if (local === 'svg') kind = 'svg';
+    else if (local === 'img') {
+      if (!svgIconImage(src, r.width, r.height)) return undefined;
+      kind = 'img';
+    } else if (local === 'canvas') kind = 'canvas';
+    else {
+      // Text of its own is measured as text; raster content may be a photo or a screenshot. An
+      // element drawn only by its own background (no child elements) is usually a CSS photo, and
+      // so is a background image.
+      if (squash((el as HTMLElement).innerText)) return undefined;
+      if (!el.firstElementChild) return undefined;
+      if (el.querySelector('img, picture, video, iframe, object, embed')) return undefined;
+      const urlBg = (e: Element) => getComputedStyle(e).backgroundImage.includes('url(');
+      if (urlBg(el) || Array.from(el.querySelectorAll('*')).some(urlBg)) return undefined;
+      kind = 'role-img';
+    }
+    const texts = Array.from(el.querySelectorAll('text, foreignObject')).filter((t) =>
+      t.closest('svg'),
+    );
+    return {
+      id: idOf(el),
+      selector: selectorOf(el),
+      name: name.length > 120 ? `${name.slice(0, 119)}…` : name,
+      kind,
+      textIds: texts.slice(0, 200).map((t) => idOf(t)),
+    };
+  };
+  const graphicCandidates = (max: number): GraphicCandidate[] => {
+    renderCache.clear();
+    const out: GraphicCandidate[] = [];
+    for (const el of C.elements()) {
+      if (out.length >= max) break;
+      if (el.ownerDocument !== document || !el.matches(GRAPHIC_SELECTOR)) continue;
+      const c = graphicCandidate(el);
+      if (c) out.push(c);
+    }
+    return out;
+  };
+
   // --- SC 1.4.13: hover and focus triggers (#211) -----------------------------------------------
   /** Lower comes first: tooltips before menus, shared sources before engine-visual's own. */
   const SOURCE_RANK: Record<HoverTriggerSource, number> = {
@@ -4402,6 +4530,7 @@ export function installVisualProbe(): void {
     ownTextBoxNow,
     setTransitionsOff,
     nonTextCandidates,
+    graphicCandidates,
     hoverCandidates,
     hoverClosedCount,
     hoverRects,

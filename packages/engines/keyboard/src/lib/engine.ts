@@ -42,7 +42,6 @@ import {
   type ViewChange,
 } from '../rules/context-change-on-focus.js';
 import {
-  detectEscapeDoesNotClose,
   escapeDoesNotCloseRule,
   escapeFindingText,
   hasKeyboardCloseControl,
@@ -50,7 +49,7 @@ import {
   isOverlayKind,
   isOverlayLayer,
 } from '../rules/escape-does-not-close.js';
-import { detectFocusNotReturned, focusNotReturnedRule } from '../rules/focus-not-returned.js';
+import { focusNotReturnedRule } from '../rules/focus-not-returned.js';
 import { focusIndicatorContrastRule, hex, ringSides } from '../rules/focus-indicator-contrast.js';
 import {
   droppedIndicator,
@@ -106,15 +105,10 @@ import {
   parseAdvisedExitKeys,
 } from '../rules/keyboard-trap.js';
 import {
-  detectDialogFocusNotContained,
-  detectOverlayFocusNotContained,
   dialogContainTier,
   overlayFocusNotContainedRule,
 } from '../rules/overlay-focus-not-contained.js';
-import {
-  detectOverlayFocusNotMoved,
-  overlayFocusNotMovedRule,
-} from '../rules/overlay-focus-not-moved.js';
+import { overlayFocusNotMovedRule } from '../rules/overlay-focus-not-moved.js';
 import {
   detectSkipLinkBroken,
   isSkipButtonCandidate,
@@ -178,7 +172,21 @@ import {
   openedContent,
   reachSteps,
 } from './opened-content.js';
-import { closeOverlay, containSteps, findOverlay, isOpen, type OverlayInfo } from './overlay.js';
+import {
+  check,
+  escapeCloses,
+  focusContained,
+  focusMovedIn,
+  focusReturned,
+} from './monitors/index.js';
+import {
+  closeOverlay,
+  containSteps,
+  findOverlay,
+  isOpen,
+  stateOverlayTrace,
+  type OverlayInfo,
+} from './overlay.js';
 import { probeOverlays, restoreStorage, saveStorage, type SavedStorage } from './overlay-probe.js';
 import { describeChange } from './page-change.js';
 import { probePointerActions } from './pointer-probe.js';
@@ -1127,30 +1135,27 @@ async function checkOverlay(
     ...(trigger ? [{ index: 0, selector: trigger, name: 'trigger' }] : []),
   ];
 
-  if (
-    detectOverlayFocusNotMoved({
-      kind: meta?.kind,
-      overlayVisible: true,
-      focusInside: overlay.focusInside,
-    })
-  ) {
+  // The trace of this opening (#196): the monitors below read it, never the page.
+  const trace = stateOverlayTrace(overlay, trigger, isDialogKind(meta?.kind));
+  const notMoved = check(focusMovedIn, trace);
+  if (notMoved) {
     await out.add({
       rule: overlayFocusNotMovedRule,
       selector: overlay.selector,
       confidence: 0.85,
-      message: `Opening this dialog leaves keyboard focus on ${overlay.activeSelector ? `\`${overlay.activeSelector}\`` : 'the page body'}, behind the dialog. ${WHO} must Tab through the page to reach it, and screen reader users may not notice it opened.`,
+      message: `Opening this dialog leaves keyboard focus on ${notMoved.focus ? `\`${notMoved.focus}\`` : 'the page body'}, behind the dialog. ${WHO} must Tab through the page to reach it, and screen reader users may not notice it opened.`,
       evidence: {
         focusPath: [
           ...trail,
           {
             index: trail.length,
-            selector: overlay.activeSelector ?? 'body',
+            selector: notMoved.focus ?? 'body',
             name: 'focus after open',
           },
         ],
         data: {
           overlay: overlay.selector,
-          activeAfterOpen: overlay.activeSelector,
+          activeAfterOpen: notMoved.focus,
           kind: meta?.kind,
         },
       },
@@ -1158,7 +1163,8 @@ async function checkOverlay(
   }
 
   const closed = await closeOverlay(page, overlay.selector, trigger);
-  if (detectEscapeDoesNotClose({ openBefore: true, openAfter: !closed.escapeClosed })) {
+  trace.steps.push(...closed.steps);
+  if (check(escapeCloses, trace)) {
     // A reachable, working close button makes this a question about Escape, not a missed way
     // out (docs/decisions/2026-12-21-escape-with-close-button-is-a-question.md).
     const exit = {
@@ -1186,40 +1192,32 @@ async function checkOverlay(
     });
   }
 
-  if (
-    trigger &&
-    detectFocusNotReturned({
-      closed: closed.closedBy !== null,
-      triggerAvailable: closed.triggerAvailable,
-      focusOnTrigger: closed.focusOnTrigger,
-    })
-  ) {
-    const via = closed.closedBy === 'escape' ? 'Escape' : `its close control`;
+  const notReturned = check(focusReturned, trace);
+  if (trigger && notReturned) {
+    const byEscape = notReturned.via === 'Escape';
+    const via = byEscape ? 'Escape' : `its close control`;
     await out.add(
       {
         rule: focusNotReturnedRule,
-        selector:
-          closed.closedBy === 'close-control' && closed.closeControl
-            ? closed.closeControl
-            : overlay.selector,
+        selector: !byEscape && notReturned.control ? notReturned.control : overlay.selector,
         confidence: 0.85,
-        message: `After closing the ${meta?.kind ?? 'overlay'} with ${via}, focus lands on ${closed.activeAfterClose ? `\`${closed.activeAfterClose}\`` : 'the page body'} instead of returning to the control that opened it (\`${trigger}\`). ${WHO} and screen reader users lose their place.`,
+        message: `After closing the ${meta?.kind ?? 'overlay'} with ${via}, focus lands on ${notReturned.selector ? `\`${notReturned.selector}\`` : 'the page body'} instead of returning to the control that opened it (\`${trigger}\`). ${WHO} and screen reader users lose their place.`,
         evidence: {
           focusPath: [
             ...trail,
-            ...(closed.closeControl
-              ? [{ index: trail.length, selector: closed.closeControl, name: 'close control' }]
+            ...(notReturned.control
+              ? [{ index: trail.length, selector: notReturned.control, name: 'close control' }]
               : []),
             {
-              index: trail.length + (closed.closeControl ? 1 : 0),
-              selector: closed.activeAfterClose ?? 'body',
+              index: trail.length + (notReturned.control ? 1 : 0),
+              selector: notReturned.selector ?? 'body',
               name: 'focus after close',
             },
           ],
           data: {
             overlay: overlay.selector,
-            closedBy: closed.closedBy,
-            activeAfterClose: closed.activeAfterClose,
+            closedBy: byEscape ? 'escape' : 'close-control',
+            activeAfterClose: notReturned.selector,
             trigger,
           },
         },
@@ -1276,13 +1274,20 @@ async function checkDialogContained(
 ): Promise<boolean> {
   const { page } = ctx;
   const kind = ctx.stateMeta?.kind;
+  // The trace of the reopened dialog: a run of Tab presses, then one of Shift+Tab presses.
+  const trace = stateOverlayTrace(overlay, ctx.stateMeta?.triggerSelector, true);
   const forward = await containSteps(page, overlay.selector, overlay.focusables, 'Tab');
-  const forwardEscaped = detectOverlayFocusNotContained(forward) !== null;
-  const backward =
-    forward.length > 0 && !forwardEscaped && (await page.evaluate(isOpen, overlay.selector))
-      ? await containSteps(page, overlay.selector, overlay.focusables, 'Shift+Tab')
-      : [];
-  const escaped = detectDialogFocusNotContained(forward, backward);
+  trace.steps.push(...forward);
+  // The first step puts focus inside; the rest are presses.
+  if (
+    forward.length > 1 &&
+    !check(focusContained, trace) &&
+    (await page.evaluate(isOpen, overlay.selector))
+  )
+    trace.steps.push(
+      ...(await containSteps(page, overlay.selector, overlay.focusables, 'Shift+Tab')),
+    );
+  const escaped = check(focusContained, trace);
   if (escaped) {
     const tier = dialogContainTier(overlay.modal);
     const promise =
@@ -1319,7 +1324,7 @@ async function checkDialogContained(
             kind,
             modal: overlay.modal,
             key: escaped.key,
-            presses: escaped.index + 1,
+            presses: escaped.presses,
             escapedTo: escaped.selector,
           },
         },

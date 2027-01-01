@@ -1,0 +1,89 @@
+---
+/**
+ * The full disclosure on Scan this page (ADR 0033): why the marketing pages carry planted
+ * problems, and each one with its tier, where it is and why it's there. The list comes from the
+ * committed expected-findings list, so the note can't drift from what CI checks.
+ */
+import '../../styles/brand/index.css';
+import type { TierId } from '../../styles/brand/tokens.ts';
+import TierBadge from './TierBadge.astro';
+
+export interface PlantedProblem {
+  problem: string;
+  where: string;
+  tier: TierId;
+  why: string;
+}
+
+interface Props {
+  title?: string;
+  level?: 2 | 3 | 4 | 5 | 6;
+  items?: PlantedProblem[];
+}
+
+const {
+  title = 'Why this page has accessibility problems',
+  level = 2,
+  items = [],
+} = Astro.props;
+const Heading = `h${level}` as const;
+---
+
+<section class="ca-note">
+  <Heading class="ca-note__title">{title}</Heading>
+  <div class="ca-note__body"><slot /></div>
+  {
+    items.length > 0 && (
+      <ul class="ca-note__items">
+        {items.map((item) => (
+          <li class="ca-note__item">
+            <TierBadge tier={item.tier} />
+            <p>
+              <strong>{item.problem}.</strong> {item.where}
+            </p>
+            <p class="ca-note__why">{item.why}</p>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+</section>
+
+<style>
+  .ca-note {
+    display: grid;
+    gap: var(--ca-space-4);
+    padding: var(--ca-space-6) var(--ca-space-5);
+    border-inline-start: var(--ca-path-width) solid var(--ca-color-focus);
+    background: var(--ca-color-focus-tint);
+    color: var(--ca-color-ink);
+  }
+  .ca-note__title {
+    font-size: var(--ca-text-xl);
+  }
+  .ca-note__body {
+    display: grid;
+    gap: var(--ca-space-3);
+    max-width: var(--ca-measure);
+  }
+  .ca-note__items {
+    display: grid;
+    gap: var(--ca-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ca-note__item {
+    display: grid;
+    justify-items: start;
+    gap: var(--ca-space-2);
+    padding: var(--ca-space-4);
+    border: 1px solid var(--ca-color-line);
+    border-radius: var(--ca-radius-md);
+    background: var(--ca-color-bg);
+  }
+  .ca-note__why {
+    color: var(--ca-color-muted);
+    font-size: var(--ca-text-sm);
+  }
+</style>

@@ -43,6 +43,19 @@ The generator fails on drift: a rule without a doc page (or the reverse), a doc 
 
 The workflow sets them from `actions/configure-pages` and the repository it runs in, so forks deploy without changes.
 
+## Brand tokens and components
+
+The website's look (#215) lives in two folders, used by the marketing pages and the design-system page:
+
+| Path                          | What                                                                                                                                                                                                                                                                                                                    |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/styles/brand/tokens.css` | The tokens, as CSS custom properties (`--ca-color-*`, `--ca-text-*`, `--ca-space-*`, `--ca-radius-*`, `--ca-focus-*`). Colours have a light and a dark value; they follow `data-theme` on `<html>`, and `data-ca-theme="light"` or `"dark"` pins a subtree. The finding-tier colours mean those tiers and nothing else. |
+| `src/styles/brand/tokens.ts`  | The same values as data, with every colour pair the components draw. `tokens.test.ts` checks the two files match and that every pair has a contrast ratio of at least 4.5:1 (text) or 3:1 (marks, control edges, focus ring) in both themes.                                                                            |
+| `src/styles/brand/index.css`  | The self-hosted typeface (Figtree, from `@fontsource-variable/figtree`), the tokens and base styles for `.ca` surfaces. Brand components import it, so a page gets it by using one. Starlight's own pages don't load it.                                                                                                |
+| `src/components/brand/`       | Astro components: `Hero`, `Band`, `Figure`, `Stat`, `Card`, `TierBadge`, `ButtonLink`, `Nav`, `Header`, `Footer`, `DisclosureLine`, `DisclosureNote`, `EssayLayout`, the `BrandMark` (SVG) and the `FocusPath` illustration.                                                                                            |
+
+`src/pages/contributing/design-system.astro` shows every token and component live in both themes, at `/contributing/design-system/`. It is on the dogfood list, so it must keep zero findings of any tier.
+
 ## Accessibility
 
 The site must pass Clear A11Y with zero findings on the dogfood pages (`test/dogfood.integration.test.ts`). Theme overrides that fix findings are in `src/styles/custom.css` and the `head` script in `astro.config.mjs`, each with the rule it fixes.

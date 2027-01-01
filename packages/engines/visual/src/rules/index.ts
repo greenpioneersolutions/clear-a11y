@@ -1,4 +1,5 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { graphicContrastRule } from './graphic-contrast.js';
 import { hoverContentOffScreenRule } from './hover-content-off-screen.js';
 import { hoverFocusTextContrastRule } from './hover-focus-text-contrast.js';
 import { textSpacingControlLostRule } from './text-spacing-control-lost.js';
@@ -35,6 +36,7 @@ import { reflowHorizontalScrollRule } from './reflow-horizontal-scroll.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  graphicContrastRule,
   hoverContentOffScreenRule,
   hoverFocusTextContrastRule,
   textSpacingControlLostRule,

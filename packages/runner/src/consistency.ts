@@ -2,8 +2,10 @@ import type { Engine } from '@clear-a11y/browser';
 import { createFinding, type Finding, type RuleMeta } from '@clear-a11y/core';
 import { ENGINE_NAME as AT_ENGINE } from '@clear-a11y/engine-at';
 import { documentKey } from './link-destinations.js';
+import { namesHelp, pathNamesHelp } from './help-words.js';
 import type { PageWayMarkers } from './multiple-ways.js';
 import { pageKey, quote, RUNNER_ENGINE, shortPath } from './page-titles.js';
+import { phoneNumbersIn } from './phone-numbers.js';
 
 /**
  * Checks that compare the pages of one scan (#119 part A): 3.2.3 Consistent Navigation, 3.2.4
@@ -23,8 +25,9 @@ import { pageKey, quote, RUNNER_ENGINE, shortPath } from './page-titles.js';
  *   (`at/repeated-control-unnamed`, `needs-review`): a link or button repeated on several pages
  *   with no accessible name on any of them, so nothing identifies it (W3C BAD's image menu).
  * - **3.2.6** (`at/help-order-inconsistent`, `likely`): a help mechanism (help, contact, support,
- *   FAQ or chat links, phone and email links) on several pages is before the main content on some
- *   and after it on others, or the help mechanisms are in a different order.
+ *   FAQ or chat links in the page's language or English (help-words.ts), phone and email links,
+ *   and phone numbers shown as text (phone-numbers.ts)) on several pages is before the main
+ *   content on some and after it on others, or the help mechanisms are in a different order.
  *
  * Where pages disagree, the pages are grouped by what they agree on and the largest group is the
  * reference (on a tie, the group of the earliest page): findings go on the other pages. None of
@@ -90,7 +93,7 @@ export const helpOrderInconsistentRule: RuleMeta = {
   tier: 'likely',
   title: 'Help is in a different place on different pages',
   description:
-    'A help mechanism that repeats on several pages of the scan (a help, contact, support, FAQ or chat link, a phone number or email link) is in a different place relative to the rest of the page here: before the main content on one page and after it on another, or in a different order among the other help mechanisms. People who need help, often people with cognitive disabilities, look for it where they found it before.',
+    'A help mechanism that repeats on several pages of the scan (a help, contact, support, FAQ or chat link, a phone number shown or linked, or an email link) is in a different place relative to the rest of the page here: before the main content on one page and after it on another, or in a different order among the other help mechanisms. People who need help, often people with cognitive disabilities, look for it where they found it before.',
   fix: 'Put help in the same place on every page, from one shared header or footer component, and keep the help mechanisms in the same order (for example contact details, then the contact form, then the FAQ).',
 };
 
@@ -155,10 +158,27 @@ export interface RawNav {
   links: { link: RawLink; name: string }[];
 }
 
+/**
+ * Text in the page's repeated parts, outside links and buttons, that may hold a phone number (it
+ * has seven or more digits), as the page reader sees it.
+ */
+export interface RawText {
+  text: string;
+  /** The element the text is in. */
+  selector: string;
+  slot: Slot;
+  /** How many of the read controls come before it in the page, so help keeps its page order. */
+  before: number;
+}
+
 /** What the page reader returns (consistency-page.ts). */
 export interface RawConsistencyView {
   controls: RawControl[];
   navs: RawNav[];
+  /** The page's language (`<html lang>`), which picks the help words (help-words.ts). */
+  lang?: string;
+  /** Text that may hold a phone number, in the page's repeated parts (3.2.6). */
+  texts?: RawText[];
   /** Search, process-step marker, title and heading, for the 2.4.5 pass (multiple-ways-page.ts). */
   ways?: PageWayMarkers;
 }
@@ -182,12 +202,28 @@ export interface ConsistencyNav {
   links: { key: string; name: string }[];
 }
 
+/** A phone number shown as text in a page's repeated parts: a help mechanism (3.2.6). */
+export interface PhoneMention {
+  /** The number as a `tel:` key (`phoneNumbersIn`), the same as a `tel:` link to it. */
+  key: string;
+  /** The number as written. */
+  name: string;
+  selector: string;
+  slot: Slot;
+  /** How many of the page's controls come before it. */
+  before: number;
+}
+
 /** What the runner read from one page for the consistency pass (default state, first viewport). */
 export interface PageConsistencyView {
   url: string;
   viewport: string;
   controls: ConsistencyControl[];
   navs: ConsistencyNav[];
+  /** The page's language, lower case (`<html lang>`); absent when it declares none. */
+  lang?: string;
+  /** Phone numbers shown as text in the page's repeated parts, in page order. */
+  phones?: PhoneMention[];
   /** Search, process-step marker, title and heading, for the 2.4.5 pass (`multipleWaysPass`). */
   ways?: PageWayMarkers;
 }
@@ -259,7 +295,38 @@ export function toConsistencyView(
     return { selector: n.selector, label: clipName(n.label), links };
   });
   const ways = raw.ways ? clipWays(raw.ways) : undefined;
-  return { url, viewport, controls, navs, ...(ways ? { ways } : {}) };
+  const lang = raw.lang?.trim().toLowerCase().slice(0, 35);
+  const phones = phoneMentions(raw.texts ?? []);
+  return {
+    url,
+    viewport,
+    controls,
+    navs,
+    ...(lang ? { lang } : {}),
+    ...(phones.length ? { phones } : {}),
+    ...(ways ? { ways } : {}),
+  };
+}
+
+/** Phone numbers kept from one page. */
+const MAX_PHONES = 20;
+
+/** The phone numbers in the texts the page reader returned, in page order. Pure. */
+export function phoneMentions(texts: readonly RawText[]): PhoneMention[] {
+  const out: PhoneMention[] = [];
+  for (const t of [...texts].sort((a, b) => a.before - b.before)) {
+    for (const match of phoneNumbersIn(t.text)) {
+      if (out.length >= MAX_PHONES) return out;
+      out.push({
+        key: match.key,
+        name: clipName(match.text),
+        selector: t.selector,
+        slot: t.slot,
+        before: t.before,
+      });
+    }
+  }
+  return out;
 }
 
 /** The 2.4.5 markers with their text cut to size. Pure. */
@@ -715,16 +782,17 @@ export function unnamedFindings(pages: readonly PageConsistencyView[]): Finding[
 
 // 3.2.6 ------------------------------------------------------------------------------------------
 
-/** Words that name a help mechanism (Understanding 3.2.6: contact details, contact mechanisms, self-help, chat). */
-const HELP_WORDS =
-  /\b(?:help|helpdesk|contact|contacts|support|faq|faqs|chat|livechat)\b|\bfrequently asked\b|\bcustomer service\b|\bget in touch\b/;
-/** A help page's address: a path segment that names help. */
-const HELP_PATH = /\/(?:help|contact|contact-us|contactus|support|faq|faqs)(?:[/.?#-]|$)/;
-
-/** True when a control is a help mechanism: its name or address names help, or it is a phone or email link. Pure. */
-export function isHelp(c: Pick<ConsistencyControl, 'key' | 'name'>): boolean {
+/**
+ * True when a control is a help mechanism (Understanding 3.2.6: contact details, contact
+ * mechanisms, self-help, chat): it is a phone or email link, its name names help in the page's
+ * language or English (`namesHelp`) or is a phone number (`phoneNumbersIn`), or its address is a
+ * help page (`pathNamesHelp`). `lang` is the page's language; without one, every language's words
+ * count. Pure.
+ */
+export function isHelp(c: Pick<ConsistencyControl, 'key' | 'name'>, lang?: string): boolean {
   if (c.key?.startsWith('tel:') || c.key?.startsWith('mailto:')) return true;
-  if (HELP_WORDS.test(nameWords(c.name).join(' '))) return true;
+  if (namesHelp(c.name, lang)) return true;
+  if (phoneNumbersIn(c.name.slice(0, NAME_CHARS)).length > 0) return true;
   if (!c.key) return false;
   let path = c.key;
   try {
@@ -732,7 +800,7 @@ export function isHelp(c: Pick<ConsistencyControl, 'key' | 'name'>): boolean {
   } catch {
     // keep the key as it is
   }
-  return HELP_PATH.test(path.toLowerCase().slice(0, 300));
+  return pathNamesHelp(path.slice(0, 300), lang);
 }
 
 /** One help mechanism on one page. */
@@ -747,26 +815,39 @@ export interface HelpItem {
   index: number;
 }
 
-/** The help mechanisms in a page's repeated parts, by id, in page order. Pure. */
+/**
+ * The help mechanisms in a page's repeated parts, by id, in page order: help links and buttons,
+ * and phone numbers shown as text (keyed like a `tel:` link to the same number, so a number shown
+ * on one page and linked on another is one mechanism). Pure.
+ */
 export function helpItems(page: PageConsistencyView): Map<string, HelpItem> {
   const items = new Map<string, HelpItem>();
-  for (const c of page.controls) {
-    if (!c.repeatedPart || !isHelp(c)) continue;
-    const id = c.key ?? `control:${nameWords(c.name).join(' ')}`;
+  const add = (id: string, name: string, selector: string, slot: Slot) => {
     const item = items.get(id);
     if (item) {
       item.count++;
-      item.slots.add(c.slot);
+      item.slots.add(slot);
     } else
       items.set(id, {
         id,
-        name: c.name || describeKey(id),
-        selector: c.selector,
-        slots: new Set([c.slot]),
+        name: name || describeKey(id),
+        selector,
+        slots: new Set([slot]),
         count: 1,
         index: items.size,
       });
-  }
+  };
+  const phones = page.phones ?? [];
+  let p = 0;
+  page.controls.forEach((c, i) => {
+    for (; p < phones.length && (phones[p] as PhoneMention).before <= i; p++) {
+      const phone = phones[p] as PhoneMention;
+      add(phone.key, phone.name, phone.selector, phone.slot);
+    }
+    if (!c.repeatedPart || !isHelp(c, page.lang)) return;
+    add(c.key ?? `control:${nameWords(c.name).join(' ')}`, c.name, c.selector, c.slot);
+  });
+  for (const phone of phones.slice(p)) add(phone.key, phone.name, phone.selector, phone.slot);
   return items;
 }
 

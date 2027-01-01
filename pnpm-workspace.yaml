@@ -70,4 +70,7 @@ catalog:
   electron-builder: 26.18.0
   preact: ^10.29.8
   astro: ^7.4.4
+  # The website's one typeface (#215), self-hosted from the npm package: the docs site makes no
+  # third-party requests. OFL-1.1, credited in NOTICE.
+  '@fontsource-variable/figtree': ^6.0.1
   '@astrojs/starlight': ^0.42.8

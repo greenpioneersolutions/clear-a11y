@@ -1,0 +1,15 @@
+{
+  "page": "wcag/3-2-6-consistent-help-fr/produits.html",
+  "title": "French shop products page that moves the phone number",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "wcag/3-2-6-consistent-help-fr/produits#1",
+      "wcag": ["3.2.6"],
+      "selector": "#telephone",
+      "layer": "at",
+      "description": "The customer service phone number, shown as text, is in the footer on the home page but in the header on the products page, so help is not in the same relative order across pages.",
+      "ruleId": "at/help-order-inconsistent"
+    }
+  ]
+}

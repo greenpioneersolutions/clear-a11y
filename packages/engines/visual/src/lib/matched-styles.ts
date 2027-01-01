@@ -197,6 +197,94 @@ export function colorSource(
   return undefined;
 }
 
+/** A side of a box, for `borderColorSource`. */
+export type BoxSide = 'top' | 'right' | 'bottom' | 'left';
+
+/** The declaration that sets a control's border color on one side, or its `box-shadow` ring. */
+export interface BoundaryColorSource extends DeclaredValue {
+  /** The property as written: `border`, `border-color`, `border-bottom-color`, `box-shadow`... */
+  property: string;
+}
+
+/**
+ * Pure: the property names that can set the border color of `side`, shorthands included. Logical
+ * properties are mapped for a horizontal, left-to-right writing mode (the common case).
+ */
+export function borderColorProperties(side: BoxSide): string[] {
+  const logical =
+    side === 'top'
+      ? ['border-block', 'border-block-color', 'border-block-start', 'border-block-start-color']
+      : side === 'bottom'
+        ? ['border-block', 'border-block-color', 'border-block-end', 'border-block-end-color']
+        : side === 'left'
+          ? [
+              'border-inline',
+              'border-inline-color',
+              'border-inline-start',
+              'border-inline-start-color',
+            ]
+          : [
+              'border-inline',
+              'border-inline-color',
+              'border-inline-end',
+              'border-inline-end-color',
+            ];
+  return ['border', 'border-color', `border-${side}`, `border-${side}-color`, ...logical];
+}
+
+/**
+ * Pure (#194 item 5): the author declaration that wins the cascade for the border color of `side`
+ * (or, with `'ring'`, for `box-shadow`), as written: a shorthand such as `border: 1px solid #ddd`
+ * and the longhand `border-bottom-color` compete for the same color, so they are one slot here. A
+ * later declaration wins unless the one before it is `!important` and it isn't; the style
+ * attribute comes after every rule. CDP lists each declaration as written (with a source range)
+ * and again as parsed longhands without one; in a rule that has written ones, only those count.
+ * Browser rules are left out. Undefined when only the browser's own styles set it.
+ */
+export function borderColorSource(
+  matched: MatchedStylesLike,
+  sheets: ReadonlyMap<string, SheetInfo>,
+  side: BoxSide | 'ring',
+): BoundaryColorSource | undefined {
+  const names = new Set(side === 'ring' ? ['box-shadow'] : borderColorProperties(side));
+  let out: BoundaryColorSource | undefined;
+  const consider = (
+    list: readonly CssPropertyLike[],
+    selector: string,
+    sheet?: SheetInfo,
+    ruleLine?: number,
+  ) => {
+    const written = list.some((p) => p.range) ? list.filter((p) => p.range) : list;
+    for (const p of written) {
+      if (!names.has(p.name) || p.disabled || p.parsedOk === false) continue;
+      if (out?.important && !p.important) continue;
+      const line = p.range?.startLine ?? ruleLine;
+      const source = sheetSource(sheet, line);
+      const at = sheetLocation(sheet, line);
+      out = {
+        property: p.name,
+        value: p.value,
+        selector,
+        ...(p.important ? { important: true } : {}),
+        ...(source ? { source } : {}),
+        ...(at ? { sheet: at } : {}),
+      };
+    }
+  };
+  for (const m of matched.matchedCSSRules ?? []) {
+    if (m.rule.origin !== 'regular') continue;
+    const sheet = m.rule.styleSheetId ? sheets.get(m.rule.styleSheetId) : undefined;
+    consider(
+      m.rule.style.cssProperties,
+      m.rule.selectorList.text,
+      sheet,
+      m.rule.style.range?.startLine,
+    );
+  }
+  consider(matched.inlineStyle?.cssProperties ?? [], 'style attribute');
+  return out;
+}
+
 /**
  * Reads the winning size, wrap and overflow declarations of probe elements (by id) through CDP
  * (`CSS.getMatchedStylesForNode`), so a finding can name the rule that fixes a box's size. Best

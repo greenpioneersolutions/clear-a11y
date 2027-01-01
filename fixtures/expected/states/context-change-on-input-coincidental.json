@@ -1,0 +1,23 @@
+{
+  "page": "states/context-change-on-input-coincidental.html",
+  "title": "Currency shop: wording that only sounds like a warning",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/context-change-on-input-coincidental#1",
+      "wcag": ["3.2.2"],
+      "selector": "#currency",
+      "layer": "states",
+      "description": "Choosing a currency loads the page again. The note before the list (\"Exchange rates update automatically every hour\") is about the rates, not about choosing, so nothing warned people (reported as likely, not needs-review).",
+      "ruleId": "states/context-change-on-input"
+    },
+    {
+      "id": "states/context-change-on-input-coincidental#2",
+      "wcag": ["3.2.2"],
+      "selector": "#gift",
+      "layer": "states",
+      "description": "Ticking \"Add gift wrap\" submits the form, and the note before it says changing these options does not reload the page: the opposite of a warning (reported as likely).",
+      "ruleId": "states/context-change-on-input"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "page": "visual/graphic-contrast.html",
+  "title": "Your order: faint status icon and chart",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/graphic-contrast#1",
+      "wcag": ["1.4.11"],
+      "selector": "#delivered-icon",
+      "layer": "visual",
+      "description": "The \"Delivered\" status icon is drawn in pale green #a8d5a8 on white (about 1.6:1), and the text next to it doesn't give the status.",
+      "ruleId": "visual/graphic-contrast"
+    },
+    {
+      "id": "visual/graphic-contrast#2",
+      "wcag": ["1.4.11"],
+      "selector": "#orders-chart",
+      "layer": "visual",
+      "description": "The bars of the orders chart are pale blue #bcd4e6 on white (about 1.5:1) and its axis line #c8c8c8 (about 1.7:1); only its text labels are dark.",
+      "ruleId": "visual/graphic-contrast"
+    },
+    {
+      "id": "visual/graphic-contrast#3",
+      "wcag": ["1.4.11"],
+      "selector": "#secure-icon",
+      "layer": "visual",
+      "description": "The 24px \"Secure payment\" padlock icon, an SVG shown with <img>, is #c4c4c4 on white (about 1.7:1).",
+      "ruleId": "visual/graphic-contrast"
+    }
+  ]
+}
