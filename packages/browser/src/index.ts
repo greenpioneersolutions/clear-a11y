@@ -7,6 +7,7 @@ export type {
   Observation,
   PageHelpers,
   PassInput,
+  MaskedShotRequest,
   PreparedMask,
   ScreenshotMasking,
   StateMeta,
@@ -105,9 +106,11 @@ export {
   maskFieldSelector,
   ScreenshotMaskError,
   SCREENSHOT_MASK_ATTRIBUTE,
+  SCREENSHOT_MASK_CLEANUP_MS,
   SCREENSHOT_MASK_COLOR,
   SCREENSHOT_MASK_LIMITS,
   SCREENSHOT_MASK_MAX_BOXES,
+  SCREENSHOT_MASK_MAX_CHECKED_BOXES,
   SCREENSHOT_MASK_TIMEOUT_MS,
   SCREENSHOT_MASK_WORK_BUDGET,
   scrollToShow,
@@ -121,6 +124,17 @@ export {
   type ScrollPoint,
   type TextTree,
 } from './screenshot-mask.js';
+export {
+  captureFrozen,
+  MASK_LAYER_ATTRIBUTE,
+  MASK_VIEW_TRANSITION_WAIT_MS,
+  MaskCleanupError,
+  SCREENSHOT_MASK_CAPTURE_TIMEOUT_MS,
+  SCREENSHOT_MASK_MAX_NODES,
+  type FrozenCapture,
+  type FrozenCaptureRequest,
+  type FrozenCapturer,
+} from './frozen-capture.js';
 export {
   CLICK_EVENTS,
   listenerNodeIds,
