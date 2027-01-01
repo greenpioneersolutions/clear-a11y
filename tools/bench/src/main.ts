@@ -35,6 +35,7 @@ import {
   tierSummaryLine,
   writeResults,
 } from './seeded.js';
+import { runCriterionSuiteCli } from './suites/main.js';
 import { SHARD_KIND, SHARD_VERSION, shardFileName, type BenchShardFile } from './shards.js';
 
 /** Test material we did not write: scored on its own, written to <out>/external/. */
@@ -106,6 +107,7 @@ async function main() {
   const root = findWorkspaceRoot();
   const outDir = isAbsolute(args.out) ? args.out : join(root, args.out);
   if (args.suite === 'external') return external(args, outDir);
+  if (args.suite !== 'seeded') return runCriterionSuiteCli(args.suite, args, outDir);
   // Persona tasks for the fixture pages (deterministic planner, no AI needed).
   const personasFile = fixturesPersonasFile();
   const personas = existsSync(personasFile)
