@@ -10,6 +10,7 @@ import { DRAG_CONTRACT } from './drag.js';
 import { GRID_CONTRACT } from './grid.js';
 import { LISTBOX_CONTRACT } from './listbox.js';
 import { MENUBAR_CONTRACT, MENU_BUTTON_CONTRACT } from './menu.js';
+import { NAV_MENU_CONTRACT } from './nav-menu.js';
 import { RADIO_GROUP_CONTRACT } from './radio-group.js';
 import { SLIDER_CONTRACT } from './slider.js';
 import { TABS_CONTRACT } from './tabs.js';
@@ -59,5 +60,6 @@ export const KEYBOARD_CONTRACTS: Readonly<Record<WidgetKind, KeyboardContract>> 
   'unmarked-accordion': withRelationships(UNMARKED_ACCORDION_CONTRACT),
   'unmarked-menu': withRelationships(UNMARKED_MENU_CONTRACT),
   drag: withRelationships(DRAG_CONTRACT),
+  'nav-menu': withRelationships(NAV_MENU_CONTRACT),
   carousel: withRelationships(CAROUSEL_CONTRACT),
 });

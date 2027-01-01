@@ -3,6 +3,7 @@
   "compilerOptions": {
     "outDir": "./out-tsc/vitest",
     "types": ["vitest/globals", "vitest/importMeta", "vite/client", "node", "vitest"],
+    "lib": ["es2023", "dom", "dom.iterable"],
     "forceConsistentCasingInFileNames": true
   },
   "include": [

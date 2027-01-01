@@ -37,17 +37,18 @@ The site root is the website's home page, not a docs page. The website's pages a
 
 - **The site map** is `apps/docs/src/site/pages.ts`: the home page and the marketing pages (Why it matters now, How it works, Vision, What we believe and Scan this page), with their paths, link text, titles and descriptions, and the docs pages the header and footer link to.
 - **The layout** is `apps/docs/src/layouts/MarketingLayout.astro`: a skip link, the brand header with the site navigation and a link to the docs, the page in `<main>`, and the brand footer with links to the marketing pages, the main docs pages and the project. It follows the theme you picked in the docs, or your system setting.
-- **The docs link back.** A "Website" link sits beside the GitHub link in the docs header (in the menu on small screens), and the site title goes to the home page.
+- **The docs link back.** A "Website" link sits beside the GitHub link in the docs header (in the menu on small screens), the site title (the brand mark and name) goes to the home page, and every docs page ends with the website's footer: the marketing pages, the main docs pages and the project. The header and footer links are built once, in `apps/docs/src/site/links.ts`, for the marketing layout and the docs alike.
 - **To add a page,** add it to `MARKETING_PAGES`, create `apps/docs/src/pages/<path>.astro` wrapped in `MarketingLayout`, and build it from the brand components below. The navigation and the dogfood scan pick it up from the list. Build links from `import.meta.env.BASE_URL`, so they work on GitHub Pages under `/clear-a11y/`. The marketing pages are listed in [ADR 0033](/architecture/adr/0033-website-demo-target/), so a new one needs an amendment there.
 
 Today the marketing pages other than the home page are placeholders: a heading, a summary of what the page will hold, and a link to the docs page that covers the same ground.
 
 ## Brand tokens and components
 
-The website's marketing pages share one look, defined once in `apps/docs`:
+The website's pages and the docs share one look, defined once in `apps/docs`:
 
 - **Tokens** are CSS custom properties in `apps/docs/src/styles/brand/tokens.css`: colours (light and dark), the type scale, spacing, radius and the focus ring. `tokens.ts` holds the same values for tests, and `tokens.test.ts` checks every text, mark and focus-ring pair for contrast in both themes. The finding-tier colours (violation red, likely amber, needs-review teal, resolved green) mean those tiers and nothing else; focus blue is the brand, links and the focus ring.
-- **Components** are Astro components in `apps/docs/src/components/brand/`: hero, band, figure, stat, card, tier badge, button link, nav, header, footer, disclosure line, disclosure note, essay layout, the brand mark and the focus path. Each imports the tokens and the self-hosted typeface (Figtree), so only pages that use them load either; the Starlight docs pages are unchanged.
+- **Components** are Astro components in `apps/docs/src/components/brand/`: hero, band, figure, stat, card, tier badge, button link, nav, header, footer, disclosure line, disclosure note, essay layout, the brand mark and the focus path. Each imports the tokens and the self-hosted typeface (Figtree).
+- **The docs use the same look.** `apps/docs/src/styles/custom.css` maps Starlight's colours and fonts onto the tokens (Figtree for text, ink text, focus-blue links and accents, surface code blocks and search dialog), in both themes, and gives everything focusable the brand's focus ring. The sidebar marks the current page with a focus-blue bar and the heavy weight, not colour alone. Starlight's tip, caution and danger asides keep Starlight's own colours, because the brand's red, amber, teal and green mean the finding tiers and nothing else; notes are focus blue. To change a colour, change the token, not the mapping.
 - The [design system](/contributing/design-system/) page shows all of them live, in both themes. It is on the dogfood list, so like every docs page it must have zero findings.
 
 ## Benchmark numbers on the website
