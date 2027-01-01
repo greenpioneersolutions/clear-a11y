@@ -1,0 +1,6 @@
+{
+  "page": "visual/target-size-chips-ok.html",
+  "title": "Correct pattern: filter chips with 24px remove buttons",
+  "correctPattern": true,
+  "issues": []
+}

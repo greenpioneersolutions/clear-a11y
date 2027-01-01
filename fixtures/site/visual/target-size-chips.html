@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop: filter chips with small remove buttons</title>
+    <!-- Seeded barrier (#207 lead 4): the shared style sheet sizes each remove button with the
+         custom property --chip-icon (14px), 2px from its chip's label button. The 24px circle
+         around it reaches into the label button, so a slip edits the filter instead of removing
+         it (2.5.8). Giving the button min-width and min-height of 24px makes it big enough
+         without overlapping the label, and the finding says so. -->
+    <link rel="stylesheet" href="../_assets/target-size-chips.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Shoes</h1>
+      <h2>Filters</h2>
+      <ul class="chips">
+        <li class="chip">
+          <button class="chip-label" type="button">Size: 8</button>
+          <button id="chip-remove-size" class="chip-remove" type="button" aria-label="Remove the size filter"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M1 1 L9 9 M9 1 L1 9" stroke="#1a1a1a" stroke-width="2" /></svg></button>
+        </li>
+        <li class="chip">
+          <button class="chip-label" type="button">Colour: blue</button>
+          <button id="chip-remove-colour" class="chip-remove" type="button" aria-label="Remove the colour filter"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M1 1 L9 9 M9 1 L1 9" stroke="#1a1a1a" stroke-width="2" /></svg></button>
+        </li>
+        <li class="chip">
+          <button class="chip-label" type="button">Under 50 pounds</button>
+          <button id="chip-remove-price" class="chip-remove" type="button" aria-label="Remove the price filter"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M1 1 L9 9 M9 1 L1 9" stroke="#1a1a1a" stroke-width="2" /></svg></button>
+        </li>
+      </ul>
+    </main>
+  </body>
+</html>

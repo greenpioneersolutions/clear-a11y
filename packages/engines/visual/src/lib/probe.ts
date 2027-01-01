@@ -100,6 +100,23 @@ export interface TargetInfo {
   html: string;
 }
 
+/** What the SC 2.5.8 size fix of a target depends on (#207 lead 4), read from its computed style. */
+export interface TargetFixFacts {
+  display: string;
+  boxSizing: 'content-box' | 'border-box';
+  /** Left and right padding plus border widths, CSS px. */
+  padX: number;
+  /** Top and bottom padding plus border widths, CSS px. */
+  padY: number;
+  /** A replaced element (`img`, `input`, `select`...): a minimum size applies even inline. */
+  replaced: boolean;
+  /**
+   * The spacing fix can be tried by moving it with the CSS `translate` property: it is an HTML
+   * element that can be transformed (not a non-replaced inline box) and has no `translate` yet.
+   */
+  movable: boolean;
+}
+
 export interface ContrastCandidate {
   id: number;
   selector: string;
@@ -467,6 +484,19 @@ export interface VisualProbe {
    * of a target-size finding. It takes no clicks and is removed right after the screenshot.
    */
   targetCircle(box: Box | undefined, diameter: number): void;
+  /** What the size fix of a target depends on (#207 lead 4); undefined when it is gone. */
+  targetFixFacts(id: number): TargetFixFacts | undefined;
+  /**
+   * Tries a fix on target `id` (#207 lead 4): sets `declarations` on its style attribute as
+   * `!important`, with transitions off, and returns the page boxes of `ids` (null for a gone
+   * element) in that layout. The style attribute is then put back exactly as it was, in the same
+   * task, so the page never paints the change. Undefined when the target is gone or not HTML.
+   */
+  targetFixTrial(
+    id: number,
+    declarations: [string, string][],
+    ids: number[],
+  ): (Box | null)[] | undefined;
   /**
    * In page order, up to `limit` of each kind: text elements whose background is not one solid
    * color; placeholders, `::before`/`::after` text and gradient text on any background; elements
@@ -2284,6 +2314,61 @@ export function installVisualProbe(): void {
     c.setAttribute('aria-hidden', 'true');
     document.documentElement.appendChild(c);
     circle = c;
+  };
+
+  // --- SC 2.5.8: trying the suggested fix (#207 lead 4) ---------------------------------------
+  const REPLACED = new Set([
+    'img',
+    'input',
+    'select',
+    'textarea',
+    'video',
+    'canvas',
+    'iframe',
+    'object',
+    'embed',
+  ]);
+  const targetFixFacts = (id: number): TargetFixFacts | undefined => {
+    const el = byId.get(id);
+    if (!el || !el.isConnected) return undefined;
+    const cs = getComputedStyle(el);
+    const n = (v: string) => parseFloat(v) || 0;
+    const replaced = REPLACED.has(el.localName);
+    return {
+      display: cs.display,
+      boxSizing: cs.boxSizing === 'border-box' ? 'border-box' : 'content-box',
+      padX: n(cs.paddingLeft) + n(cs.paddingRight) + n(cs.borderLeftWidth) + n(cs.borderRightWidth),
+      padY: n(cs.paddingTop) + n(cs.paddingBottom) + n(cs.borderTopWidth) + n(cs.borderBottomWidth),
+      replaced,
+      movable:
+        isHtml(el) &&
+        (replaced || cs.display !== 'inline') &&
+        (cs.getPropertyValue('translate') || 'none') === 'none',
+    };
+  };
+  const targetFixTrial = (
+    id: number,
+    declarations: [string, string][],
+    ids: number[],
+  ): (Box | null)[] | undefined => {
+    const el = byId.get(id);
+    if (!el || !el.isConnected || !isHtml(el)) return undefined;
+    const saved = el.getAttribute('style');
+    try {
+      el.style.setProperty('transition', 'none', 'important');
+      for (const [p, v] of declarations) el.style.setProperty(p, v, 'important');
+      return ids.map((i) => {
+        const e = byId.get(i);
+        return e && e.isConnected ? pageBox(e.getBoundingClientRect()) : null;
+      });
+    } finally {
+      // The old values come back with transitions still off, so no transition starts from the
+      // tried values; then the attribute is put back exactly as it was.
+      restoreStyleAttr(el, saved);
+      el.style.setProperty('transition', 'none', 'important');
+      void getComputedStyle(el).getPropertyValue('min-width');
+      restoreStyleAttr(el, saved);
+    }
   };
 
   const hasBgImage = (cs: CSSStyleDeclaration) =>
@@ -4523,6 +4608,8 @@ export function installVisualProbe(): void {
     controlHits,
     overflowingNow,
     targetCircle,
+    targetFixFacts,
+    targetFixTrial,
     contrastCandidates,
     stateTextCandidates,
     stateTextStyle,
