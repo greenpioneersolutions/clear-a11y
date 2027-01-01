@@ -95,7 +95,7 @@ Scan iOS and Android apps the way we scan the web: capture each screen through A
 - [x] **Native checks**: labels, roles, reading order, target size, contrast, text scaling, orientation, keyboard walk (Android) and the iOS platform audit; an AI judge for label quality; React Native `testID` source mapping.
 - [x] **Entry points**: `clear-a11y scan app://<appId>`, MCP `scan_app`, server and desktop app targets, and test-runner adapters (WebdriverIO and a runner-neutral API). Desktop app targets still need a platform setting; until then, scan apps with the CLI.
 - [x] **Fixture app, recordings and benchmark**: an Expo app with seeded barriers, committed recordings so the native benchmark layer runs with no device, and live emulator and simulator jobs in CI.
-- Next: Android's Accessibility Test Framework through instrumentation, iOS keyboard walks (Full Keyboard Access), Flutter semantics.
+- Deferred until 1.0 or a real app team asks ([decision](decisions/2027-01-01-native-maintenance-hold.md)): Android's Accessibility Test Framework through instrumentation, iOS keyboard walks (Full Keyboard Access), Flutter semantics. Until then native scanning is kept at maintenance level: bug fixes, CI green and recordings kept current.
 
 ### v0.3: Depth
 
