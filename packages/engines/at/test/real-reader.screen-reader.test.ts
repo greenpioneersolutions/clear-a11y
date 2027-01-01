@@ -13,7 +13,9 @@ import {
 import { startFixtureServer } from '@clear-a11y/test-utils';
 import {
   confirmFindings,
+  confirmWithReaderActions,
   createAtEngine,
+  readerPlan,
   loadGuidepup,
   MAX_CONFIRMED_SPEECH_CHARS,
   readAloud,
@@ -44,6 +46,17 @@ const ACTION_PAGES = [
   'at/state-missing.html',
   'at/status-message-not-announced.html',
   'at/error-not-announced.html',
+];
+/**
+ * Each barrier page with its correct pattern, which uses the same selectors. The barrier page's
+ * findings are checked against the correct pattern, where the reader should say the message or the
+ * state after its press: this shows whether the reader's answer to its own press is heard at all.
+ */
+const CALIBRATION: [string, string][] = [
+  ['at/status-message-not-announced.html', 'at/status-message-not-announced-ok.html'],
+  ['at/error-not-announced.html', 'at/error-not-announced-ok.html'],
+  ['at/expanded-state-missing.html', 'at/expanded-state-missing-ok.html'],
+  ['at/toggle-state-not-updated.html', 'at/toggle-state-not-updated-ok.html'],
 ];
 /** The probes that find those findings, without the slower field and transient-message probes. */
 const ACTION_CONFIG = { probeFields: 0, transientMessages: 0, guidepupMaxStops: 20 };
@@ -199,5 +212,43 @@ describe.each(ACTION_PAGES)('real screen reader pressing controls on %s', (path)
       if (f.evidence.data?.['contradictedBy']) expect(f.confidence).toBe(was.confidence);
       else expect(f.confidence).toBeGreaterThanOrEqual(was.confidence);
     }
+  });
+});
+
+describe.each(CALIBRATION)('real screen reader on the correct pattern for %s', (barrier, ok) => {
+  it('records what the reader says after pressing the correct pattern', async () => {
+    const plain = await open(barrier, ACTION_CONFIG, true);
+    const findings = (await createAtEngine().run(plain.ctx)).filter((f) => readerPlan(f));
+    await plain.close();
+    const steps: string[] = [];
+    const reader = await loadGuidepup(true, silentLogger);
+    expect(reader).toBeDefined();
+    const live = await open(ok);
+    const url = server.url(ok);
+    const checked = await confirmWithReaderActions(
+      reader!,
+      live.page,
+      findings,
+      () => gotoAndSettle(live.page, url),
+      { ...silentLogger, debug: (m: string) => void steps.push(m.slice(0, 1000)) },
+    );
+    await live.close();
+    // Not asserted yet: hosted-runner results decide whether the reader's answer to its own press
+    // is reliable enough to require a contradiction here.
+    report.push({
+      page: ok,
+      kind: 'calibration',
+      barrier,
+      attempt: report.filter((r) => r['page'] === ok).length + 1,
+      steps,
+      findings: checked.map((f) => ({
+        ruleId: f.ruleId,
+        selector: f.target.selector,
+        confirmedBy: f.evidence.data?.['confirmedBy'] ?? null,
+        contradictedBy: f.evidence.data?.['contradictedBy'] ?? null,
+        announcement: f.evidence.announcement ?? null,
+      })),
+    });
+    expect(findings.length).toBeGreaterThan(0);
   });
 });
