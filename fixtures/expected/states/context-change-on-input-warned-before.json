@@ -1,0 +1,23 @@
+{
+  "page": "states/context-change-on-input-warned-before.html",
+  "title": "Store finder: warnings people read before the control",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "states/context-change-on-input-warned-before#1",
+      "wcag": ["3.2.2"],
+      "selector": "#country",
+      "layer": "states",
+      "description": "Choosing a country reloads the page. The sentence right before the list says so, so this is a question for a reviewer (needs-review): is the warning enough?",
+      "ruleId": "states/context-change-on-input"
+    },
+    {
+      "id": "states/context-change-on-input-warned-before#2",
+      "wcag": ["3.2.2"],
+      "selector": "#map",
+      "layer": "states",
+      "description": "Ticking \"Show the store map\" opens a new window (F37). The label's icon is named \"opens in a new window\", so this is a question for a reviewer (needs-review): is the warning enough?",
+      "ruleId": "states/context-change-on-input"
+    }
+  ]
+}

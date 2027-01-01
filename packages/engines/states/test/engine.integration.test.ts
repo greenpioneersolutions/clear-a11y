@@ -597,6 +597,49 @@ describe('engine-states (integration)', () => {
     expect(f.message).toMatch(/comes after the control/);
   });
 
+  it('does not take wording that only sounds like a warning as advance notice (3.2.2, #458)', async () => {
+    const findings = await run('states/context-change-on-input-coincidental.html');
+    const expected = { '#currency': 'navigation', '#gift': 'form-submit' };
+    for (const [selector, change] of Object.entries(expected)) {
+      const f = expectFinding(findings, { ruleId: 'states/context-change-on-input', selector });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ change, warned: false, warningText: 'none found' });
+    }
+    expect(
+      findings
+        .filter((f) => f.ruleId === 'states/context-change-on-input')
+        .map((f) => f.target.selector)
+        .sort(),
+    ).toEqual(['#currency', '#gift']);
+  });
+
+  it('asks about a real warning right before the control or in its label icon (3.2.2, #458)', async () => {
+    const findings = await run('states/context-change-on-input-warned-before.html');
+    const country = expectFinding(findings, {
+      ruleId: 'states/context-change-on-input',
+      selector: '#country',
+    });
+    expect(country.tier).toBe('needs-review');
+    expect(country.evidence.data).toMatchObject({
+      change: 'navigation',
+      warned: true,
+      warningSource: 'before',
+      warningText: 'Choosing a country reloads the page.',
+    });
+    expect(country.question).toMatch(/Choosing a country reloads the page.*\?$/);
+    const map = expectFinding(findings, {
+      ruleId: 'states/context-change-on-input',
+      selector: '#map',
+    });
+    expect(map.tier).toBe('needs-review');
+    expect(map.evidence.data).toMatchObject({
+      change: 'new-window',
+      warned: true,
+      warningSource: 'label',
+    });
+    expect(String(map.evidence.data?.['warningText'])).toMatch(/opens in a new window/);
+  });
+
   const inputFindings = (findings: Awaited<ReturnType<typeof run>>) =>
     findings.filter((f) => f.ruleId === 'states/context-change-on-input');
 

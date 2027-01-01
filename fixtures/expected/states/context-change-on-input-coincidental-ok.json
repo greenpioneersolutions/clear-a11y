@@ -1,0 +1,6 @@
+{
+  "page": "states/context-change-on-input-coincidental-ok.html",
+  "title": "Currency shop: Apply buttons, and wording that only sounds like a warning",
+  "correctPattern": true,
+  "issues": []
+}
