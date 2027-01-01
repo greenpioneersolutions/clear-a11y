@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Team workspace: treegrids keyboard users can't fully use</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 48rem; margin: 0 auto; padding: 1rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .wrap { max-width: 100%; overflow-x: auto; }
+      table { border-collapse: collapse; width: 100%; max-width: 100%; }
+      th, td { text-align: left; padding: 0.25rem 0.5rem; border-bottom: 1px solid #767676; }
+      tr[aria-level='2'] > td:first-child { padding-left: 1.75rem; }
+      .chev { display: inline-block; width: 1.25rem; cursor: pointer; }
+      .tools { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    </style>
+  </head>
+  <body>
+    <!-- Seeded barriers for widgets/treegrid-keyboard:
+         1. #threads: Down Arrow moves between threads, but a thread opens only with a click on it;
+            Right Arrow, Enter and Space do nothing (2.1.1).
+         2. #files: Right Arrow shows a folder's files, but aria-expanded stays "false" (4.1.2).
+         3. #budget: only the first row is in the Tab sequence and Down Arrow does nothing, so the
+            other rows (tabindex="-1") can't be reached (2.1.1). -->
+    <main>
+      <h1>Team workspace</h1>
+
+      <h2 id="threads-title">Mail threads</h2>
+      <div class="wrap">
+        <table id="threads" role="treegrid" aria-labelledby="threads-title">
+          <thead>
+            <tr role="row"><th role="columnheader">Subject</th><th role="columnheader">From</th></tr>
+          </thead>
+          <tbody>
+            <tr id="thread-1" role="row" aria-level="1" aria-expanded="false" tabindex="0">
+              <td role="gridcell"><span class="chev" aria-hidden="true">▸</span>Venue for the summer party</td>
+              <td role="gridcell">Ana</td>
+            </tr>
+            <tr id="thread-1-reply" role="row" aria-level="2" tabindex="-1" hidden>
+              <td role="gridcell">Re: Venue for the summer party</td>
+              <td role="gridcell">Sam</td>
+            </tr>
+            <tr id="thread-2" role="row" aria-level="1" tabindex="-1">
+              <td role="gridcell">Rota for March</td>
+              <td role="gridcell">Lee</td>
+            </tr>
+            <tr id="thread-3" role="row" aria-level="1" tabindex="-1">
+              <td role="gridcell">New printer</td>
+              <td role="gridcell">Kim</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="files-title">Project files</h2>
+      <div class="wrap">
+        <table id="files" role="treegrid" aria-labelledby="files-title">
+          <thead>
+            <tr role="row"><th role="columnheader">Name</th><th role="columnheader">Size</th></tr>
+          </thead>
+          <tbody>
+            <tr id="folder-src" role="row" aria-level="1" aria-expanded="false" tabindex="0">
+              <td role="gridcell">src</td>
+              <td role="gridcell">3 files</td>
+            </tr>
+            <tr role="row" aria-level="2" tabindex="-1" hidden data-parent="folder-src">
+              <td role="gridcell">index.ts</td>
+              <td role="gridcell">2 KB</td>
+            </tr>
+            <tr role="row" aria-level="2" tabindex="-1" hidden data-parent="folder-src">
+              <td role="gridcell">app.ts</td>
+              <td role="gridcell">5 KB</td>
+            </tr>
+            <tr id="file-readme" role="row" aria-level="1" tabindex="-1">
+              <td role="gridcell">README.md</td>
+              <td role="gridcell">1 KB</td>
+            </tr>
+            <tr id="file-license" role="row" aria-level="1" tabindex="-1">
+              <td role="gridcell">LICENSE</td>
+              <td role="gridcell">11 KB</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="budget-title">Budget</h2>
+      <div class="wrap">
+        <table id="budget" role="treegrid" aria-labelledby="budget-title">
+          <thead>
+            <tr role="row"><th role="columnheader">Item</th><th role="columnheader">Cost</th></tr>
+          </thead>
+          <tbody>
+            <tr id="budget-events" role="row" aria-level="1" aria-expanded="true" tabindex="0">
+              <td role="gridcell">Events</td>
+              <td role="gridcell">£900</td>
+            </tr>
+            <tr id="budget-venue" role="row" aria-level="2" tabindex="-1">
+              <td role="gridcell">Venue</td>
+              <td role="gridcell">£600</td>
+            </tr>
+            <tr id="budget-food" role="row" aria-level="2" tabindex="-1">
+              <td role="gridcell">Food</td>
+              <td role="gridcell">£300</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+    <script>
+      const visibleRows = (grid) =>
+        [...grid.querySelectorAll('tbody tr')].filter((r) => !r.hidden);
+      function focusRow(grid, row) {
+        for (const r of grid.querySelectorAll('tbody tr')) r.tabIndex = r === row ? 0 : -1;
+        row.focus();
+      }
+      function upDown(grid) {
+        grid.addEventListener('keydown', (event) => {
+          if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+          const rows = visibleRows(grid);
+          const next = rows[rows.indexOf(document.activeElement) + (event.key === 'ArrowDown' ? 1 : -1)];
+          if (next) focusRow(grid, next);
+          event.preventDefault();
+        });
+      }
+
+      // 1. Threads: Up and Down work; opening a thread is click-only.
+      const threads = document.getElementById('threads');
+      upDown(threads);
+      const thread = document.getElementById('thread-1');
+      thread.addEventListener('click', () => {
+        const open = thread.getAttribute('aria-expanded') !== 'true';
+        thread.setAttribute('aria-expanded', String(open));
+        document.getElementById('thread-1-reply').hidden = !open;
+        thread.querySelector('.chev').textContent = open ? '▾' : '▸';
+        focusRow(threads, thread);
+      });
+
+      // 2. Files: Right and Left Arrow show and hide the files, but aria-expanded never changes.
+      const files = document.getElementById('files');
+      upDown(files);
+      files.addEventListener('keydown', (event) => {
+        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+        const row = document.activeElement;
+        for (const child of files.querySelectorAll(`[data-parent="${row.id}"]`))
+          child.hidden = event.key === 'ArrowLeft';
+        event.preventDefault();
+      });
+
+      // 3. Budget: no keyboard handling at all.
+    </script>
+  </body>
+</html>

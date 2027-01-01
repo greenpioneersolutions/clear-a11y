@@ -21,6 +21,7 @@ import { runRadioGroup } from './contracts/radio-group.js';
 import { runSlider } from './contracts/slider.js';
 import { runTabs } from './contracts/tabs.js';
 import { runTree } from './contracts/tree.js';
+import { runTreegrid } from './contracts/treegrid.js';
 import { runUnmarked } from './contracts/unmarked.js';
 import { detectWidgets, type Detection } from './detect.js';
 import { Driver, NoFreshPage } from './driver.js';
@@ -45,6 +46,7 @@ const CONTRACTS: Record<WidgetKind, (drv: Driver, widget: Widget) => Promise<Pro
   slider: runSlider,
   radiogroup: runRadioGroup,
   tree: runTree,
+  treegrid: runTreegrid,
   'custom-control': runCustomControl,
   'unmarked-tabs': runUnmarked,
   'unmarked-accordion': runUnmarked,

@@ -14,6 +14,7 @@ export const WIDGET_KINDS = [
   'slider',
   'radiogroup',
   'tree',
+  'treegrid',
   'custom-control',
   'unmarked-tabs',
   'unmarked-accordion',
