@@ -230,7 +230,8 @@ describe('ariaPattern', () => {
     expect(ariaPattern('modal')?.related).toEqual(['lightbox']);
     expect(ariaPattern('Cookie banner')?.kind).toBe('consent-banner');
     expect(ariaPattern('cookie wall')?.related).toEqual(['dialog']);
-    expect(ariaPattern('carousel')).toBeUndefined();
+    expect(ariaPattern('Slideshow')?.kind).toBe('carousel');
+    expect(ariaPattern('spinner wheel')).toBeUndefined();
   });
 });
 

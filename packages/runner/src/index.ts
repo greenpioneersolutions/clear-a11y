@@ -65,6 +65,13 @@ export {
   type EngineShared,
 } from './engines.js';
 export {
+  attachImageText,
+  createLazyOcrEngine,
+  OCR_ENGINE,
+  OCR_MISSING_MESSAGE,
+  ocrRules,
+} from './ocr.js';
+export {
   createStateExplorer,
   exploreStates,
   noStates,

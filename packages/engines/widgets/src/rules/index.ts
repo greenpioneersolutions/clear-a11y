@@ -1,6 +1,7 @@
 import type { RuleMeta } from '@clear-a11y/core';
 import { navMenuKeyboardRule } from './nav-menu-keyboard.js';
 import { dialogControlsKeyboardRule } from './dialog-controls-keyboard.js';
+import { carouselKeyboardRule } from './carousel-keyboard.js';
 import { consentBannerKeyboardRule } from './consent-banner-keyboard.js';
 import { dragKeyboardRule } from './drag-keyboard.js';
 import { widgetRelationshipsRule } from './widget-relationships.js';
@@ -22,6 +23,7 @@ import { tabsKeyboardRule } from './tabs-keyboard.js';
 export const rules: RuleMeta[] = [
   navMenuKeyboardRule,
   dialogControlsKeyboardRule,
+  carouselKeyboardRule,
   consentBannerKeyboardRule,
   dragKeyboardRule,
   widgetRelationshipsRule,

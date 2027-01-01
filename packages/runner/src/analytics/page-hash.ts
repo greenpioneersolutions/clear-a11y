@@ -60,7 +60,7 @@ const isUncheckedEntry = (entry: IncompletePage): entry is IncompletePage & { ru
 
 /**
  * The `incompletePages` entries that cost run analytics coverage: those of engines outside the
- * opt-in families. An opt-in engine's entry (ai, pdf, persona) always flags its family in
+ * opt-in families. An opt-in engine's entry (ai, pdf, persona, ocr) always flags its family in
  * `incompleteFamilies` too, and the run event drops that family from `coverage.optIn`, so the
  * server already ignores its missing findings; the entry stays for diffs and retests
  * (decision 46). An entry whose reason is not a gap and that names its rule (`analyticsUnchecked`)
