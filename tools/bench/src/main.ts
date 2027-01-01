@@ -29,6 +29,13 @@ import {
 } from '@clear-a11y/test-utils';
 import { parseArgs, runsBypassDiagnostic, type BenchArgs } from './args.js';
 import {
+  breakdownsToMarkdown,
+  computeBreakdowns,
+  insertAfterSection,
+  loadExternalBreakdownIssues,
+  loadSeededBreakdownIssues,
+} from './breakdowns.js';
+import {
   gapsLine,
   groupLines,
   logSeededSummary,
@@ -36,10 +43,12 @@ import {
   seededFiles,
   tierSummaryLine,
   writeResults,
+  writeTargetSizeDisagreements,
 } from './seeded.js';
 import { runCriterionSuiteCli } from './suites/main.js';
 import { SHARD_KIND, SHARD_VERSION, shardFileName, type BenchShardFile } from './shards.js';
 import { createTabWalkTimingLog, summarizeTabWalkTiming } from './tab-walk-timing.js';
+import { listTargetSizeDisagreements } from './target-size-disagreements.js';
 
 /** Test material we did not write: scored on its own, written to <out>/external/. */
 async function external(args: BenchArgs, outDir: string) {
@@ -54,11 +63,20 @@ async function external(args: BenchArgs, outDir: string) {
     onPage: (page, n) => console.log(`  ${page}: ${n} finding(s)`),
   });
   const dir = join(outDir, 'external');
+  // Reporting only (#562): 4.1.2 by kind and 1.3.2 by technique, Clear A11Y and the axe-core layer.
+  const breakdowns = computeBreakdowns(
+    await loadExternalBreakdownIssues(fixturesExternalExpectedDir()),
+    result.overall,
+  );
   await writeResults(
     dir,
     args.label,
-    JSON.stringify(result, null, 2) + '\n',
-    externalBenchmarkToMarkdown(result),
+    JSON.stringify({ ...result, ...(breakdowns ? { breakdowns } : {}) }, null, 2) + '\n',
+    insertAfterSection(
+      externalBenchmarkToMarkdown(result),
+      'Recall by kind',
+      breakdownsToMarkdown(breakdowns),
+    ),
   );
   console.log('');
   for (const s of [
@@ -233,9 +251,16 @@ async function main() {
     concurrency: args.concurrency,
     siteScanMs,
   });
-  const run = { result, repo, pdf, ocr, native, ai: Boolean(ai), tabWalk };
+  // Reporting only (#562): never changes what matched.
+  const breakdowns = computeBreakdowns(
+    await loadSeededBreakdownIssues(fixturesExpectedDir()),
+    result,
+  );
+  const targetSize = listTargetSizeDisagreements(site.findingsByPage, site.expected);
+  const run = { result, repo, pdf, ocr, native, ai: Boolean(ai), tabWalk, breakdowns, targetSize };
   const { json, md } = seededFiles(run);
   await writeResults(outDir, args.label, json, md);
+  await writeTargetSizeDisagreements(outDir, targetSize);
   logSeededSummary(run, outDir);
 }
 
