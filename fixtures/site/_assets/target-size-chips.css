@@ -1,0 +1,55 @@
+/* Filter chips for visual/target-size-chips.html and its correct pattern (#207 lead 4). */
+:root {
+  --chip-icon: 14px;
+}
+body {
+  margin: 0;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #1a1a1a;
+  background: #fff;
+}
+main {
+  padding: 16px;
+}
+:focus-visible {
+  outline: 3px solid #1a5fb4;
+  outline-offset: 2px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px 0 0;
+  border: 1px solid #1a1a1a;
+  border-radius: 16px;
+  background: #fff;
+}
+.chip-label {
+  min-height: 28px;
+  padding: 0 8px 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  color: #1a1a1a;
+  font: inherit;
+}
+.chip-remove {
+  width: var(--chip-icon);
+  height: var(--chip-icon);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1a1a1a;
+}
+.chip-remove svg {
+  display: block;
+  margin: auto;
+}

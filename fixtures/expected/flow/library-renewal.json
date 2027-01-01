@@ -1,0 +1,6 @@
+{
+  "page": "flow/library-renewal.html",
+  "title": "Library flow, step 3: renewal details, with a due date that adapts to text spacing (correct pattern)",
+  "correctPattern": true,
+  "issues": []
+}

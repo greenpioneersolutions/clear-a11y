@@ -16,7 +16,20 @@ import { markClickListeners } from './click-listeners.js';
 import { round, type VisualRun } from './context.js';
 import { isUndersized, TARGET_MIN, type Box } from './geometry.js';
 import { settle } from './layout.js';
+import { readMatchedStyles } from './matched-styles.js';
 import type { TargetInfo } from './probe.js';
+import {
+  judgeTrial,
+  needsSpacing,
+  planTargetGrow,
+  sizeRules,
+  spacingShift,
+  targetSizeFix,
+  type SizeRule,
+  type TargetFixPlan,
+  type TrialReport,
+  type TrialResult,
+} from './target-fix.js';
 
 /** Grid spacing of the hit-area samples (CSS px). */
 const HIT_STEP = 2;
@@ -25,6 +38,10 @@ const MAX_HIT_TARGETS = 60;
 /** The phone width of the narrow pass (#207 item 4). Pages scanned this narrow already skip it. */
 const PHONE = VIEWPORTS.mobile;
 const NARROW_MAX = 480;
+/** Failing targets per page view whose fix is looked up and tried (#207 lead 4). */
+const MAX_FIX_TRIALS = 30;
+/** Time the fix trials leave for the rest of the run; below it they stop, quietly (ms). */
+const FIX_TIME_RESERVE = 3_000;
 
 type Measured = TargetInfo & TargetSizeInput;
 
@@ -76,6 +93,127 @@ async function measure(run: VisualRun): Promise<Measurement> {
   return { targets, result: analyzeTargetSize(targets) };
 }
 
+/** The looked-up and tried fix of one failing target (#207 lead 4). */
+interface FixCheck {
+  text?: string;
+  data: Record<string, unknown>;
+}
+
+const trialReport = (r: TrialResult, selectorOf: (id: number) => string): TrialReport => ({
+  width: round(r.box.width),
+  height: round(r.box.height),
+  clears: r.clears,
+  overlaps: r.overlaps.map(selectorOf),
+  newFailures: r.newFailures.map(selectorOf),
+});
+
+/**
+ * SC 2.5.8 fix check (#207 lead 4): for each failing target (up to `MAX_FIX_TRIALS`), names the
+ * CSS rules that set its size (CDP `CSS.getMatchedStylesForNode`, the lookup the contrast and
+ * reflow fixes use), plans the smallest size fix, and tries it in the page for a moment
+ * (`targetFixTrial` puts the style attribute back exactly), measuring every target again. When
+ * growing in place overlaps another target or doesn't clear, the spacing fix is tried too, by
+ * moving the target with `translate`. Evidence and fix text only: the tier never changes. Best
+ * effort: a target that can't be read keeps the rule's general fix.
+ */
+async function checkFixes(run: VisualRun, m: Measurement): Promise<Map<number, FixCheck>> {
+  const out = new Map<number, FixCheck>();
+  const { page } = run.ctx;
+  const failures = m.result.failures.slice(0, MAX_FIX_TRIALS);
+  if (!failures.length || run.timeLeft() < FIX_TIME_RESERVE) return out;
+  const byId = new Map(m.targets.map((t) => [t.id, t]));
+  const selectorOf = (id: number) => byId.get(id)?.selector ?? '';
+  const rules: Map<number, SizeRule[]> = await readMatchedStyles(
+    page,
+    failures.map((f) => f.id),
+    (matched, sheets) => sizeRules(matched, sheets),
+  ).catch(() => new Map<number, SizeRule[]>());
+  const allIds = m.targets.map((t) => t.id);
+  const before = new Set(m.result.failures.map((f) => f.id));
+  const trial = async (id: number, plan: [string, string][]): Promise<TrialResult | undefined> => {
+    const boxes = await page
+      .evaluate(([i, d, all]) => window.__ca11yVisual.targetFixTrial(i, d, all), [
+        id,
+        plan,
+        allIds,
+      ] as [number, [string, string][], number[]])
+      .catch(() => undefined);
+    if (!boxes) return undefined;
+    const after = new Map<number, Box>();
+    allIds.forEach((i, k) => {
+      const b = boxes[k];
+      if (b) after.set(i, b);
+    });
+    return judgeTrial(m.targets, id, after, before);
+  };
+  for (const f of failures) {
+    if (run.timeLeft() < FIX_TIME_RESERVE) break;
+    const t = byId.get(f.id);
+    if (!t) continue;
+    const found = rules.get(f.id) ?? [];
+    const facts = await page
+      .evaluate((id) => window.__ca11yVisual.targetFixFacts(id), f.id)
+      .catch(() => undefined);
+    if (!facts) continue;
+    const grow: TargetFixPlan | undefined = planTargetGrow(t.box, facts);
+    const grown = grow ? await trial(f.id, grow.declarations) : undefined;
+    let spacing: { px: number; neighbor: string; check?: TrialReport } | undefined;
+    const neighbor = f.neighbor === undefined ? undefined : byId.get(f.neighbor);
+    if (neighbor && needsSpacing(grown)) {
+      const shift = spacingShift(t.box, {
+        box: clickBox(neighbor),
+        undersized: !neighbor.exempt && isUndersized(clickBox(neighbor)),
+      });
+      if (shift) {
+        const moved = facts.movable
+          ? await trial(f.id, [['translate', `${shift.dx}px ${shift.dy}px`]])
+          : undefined;
+        spacing = {
+          px: shift.px,
+          neighbor: neighbor.selector,
+          ...(moved ? { check: trialReport(moved, selectorOf) } : {}),
+        };
+      }
+    }
+    const growCheck = grown ? trialReport(grown, selectorOf) : undefined;
+    out.set(f.id, {
+      text: targetSizeFix({
+        ...(grow ? { grow } : {}),
+        ...(growCheck ? { growCheck } : {}),
+        ...(spacing ? { spacing } : {}),
+        rules: found,
+      }),
+      data: {
+        ...(found.length
+          ? {
+              sizeRules: found.map((r) => ({
+                property: r.property,
+                value: r.value,
+                selector: r.selector,
+                ...(r.important ? { important: true } : {}),
+                ...(r.source ? { source: r.source } : {}),
+                ...(r.sheet ? { sheet: r.sheet } : {}),
+                ...(r.customProperty ? { customProperty: r.customProperty } : {}),
+              })),
+            }
+          : {}),
+        ...(grow ? { suggestedCss: grow.css } : {}),
+        ...(growCheck ? { fixCheck: growCheck } : {}),
+        ...(spacing
+          ? {
+              spacingFix: {
+                px: spacing.px,
+                neighbor: spacing.neighbor,
+                ...(spacing.check ? { check: spacing.check } : {}),
+              },
+            }
+          : {}),
+      },
+    });
+  }
+  return out;
+}
+
 const size = (b: Box): string => `${round(b.width, 1)} x ${round(b.height, 1)} CSS px`;
 
 function message(t: Measured, f: TargetSizeFailure, eq: Measured | undefined, at?: string): string {
@@ -109,6 +247,7 @@ async function report(run: VisualRun, m: Measurement, narrow?: Box): Promise<Set
   const { page } = run.ctx;
   const byId = new Map(m.targets.map((t) => [t.id, t]));
   const reported = new Set<string>();
+  const fixes = await checkFixes(run, m);
   for (const f of m.result.failures) {
     const t = byId.get(f.id);
     if (!t) continue;
@@ -116,6 +255,7 @@ async function report(run: VisualRun, m: Measurement, narrow?: Box): Promise<Set
     const eq = f.equivalentTo === undefined ? undefined : byId.get(f.equivalentTo);
     const at = narrow ? `At ${narrow.width} CSS px wide (a phone)` : undefined;
     const q = question(f);
+    const fix = fixes.get(f.id);
     // The screenshot shows the 24px circle the spacing test uses (#207 item 6).
     await page
       .evaluate(([b, d]) => window.__ca11yVisual.targetCircle(b, d), [
@@ -144,8 +284,10 @@ async function report(run: VisualRun, m: Measurement, narrow?: Box): Promise<Set
             ...(t.inShadow ? { inShadow: true } : {}),
             ...(narrow ? { viewportWidth: narrow.width, viewportHeight: narrow.height } : {}),
             reason: f.reason,
+            ...(fix?.data ?? {}),
           },
         },
+        ...(fix?.text ? { fix: fix.text } : {}),
         ...(q ? { question: q } : {}),
         screenshot: true,
       });

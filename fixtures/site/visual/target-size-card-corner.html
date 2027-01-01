@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Saved trips: a card with two small corner buttons</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .card {
+        position: relative; box-sizing: border-box; max-width: 280px;
+        padding: 16px 64px 16px 16px; border: 1px solid #1a1a1a; border-radius: 8px;
+      }
+      .card h2 { margin: 0 0 8px; font-size: 20px; }
+      .card p { margin: 0; }
+      /* Seeded barrier (#207 lead 4): two 14px buttons pinned 4px apart in the card's corner, so
+         the 24px circle around each reaches the other (2.5.8). Growing the remove button to 24px
+         where it is pinned (right: 8px) would make it overlap the favourite button: the finding
+         says so, and that moving it 6px further away is what clears the spacing test. */
+      .card-icon {
+        position: absolute; top: 8px; width: 14px; height: 14px; padding: 0; border: 0;
+        background: none; color: #1a1a1a;
+      }
+      #trip-remove { right: 8px; }
+      .card-icon svg { display: block; margin: auto; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Saved trips</h1>
+      <article class="card">
+        <h2>Lake walk</h2>
+        <p>A flat 5 km loop around the lake, with a cafe at the halfway point.</p>
+        <button id="trip-favorite" class="card-icon" style="right: 26px" type="button" aria-label="Add Lake walk to favourites"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><polygon points="6,0.5 7.6,4.3 11.7,4.6 8.6,7.3 9.5,11.3 6,9.2 2.5,11.3 3.4,7.3 0.3,4.6 4.4,4.3" fill="#1a1a1a" /></svg></button>
+        <button id="trip-remove" class="card-icon" type="button" aria-label="Remove Lake walk"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M1 1 L9 9 M9 1 L1 9" stroke="#1a1a1a" stroke-width="2" /></svg></button>
+      </article>
+    </main>
+  </body>
+</html>
