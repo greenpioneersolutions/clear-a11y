@@ -1,0 +1,136 @@
+---
+/**
+ * The marketing layout (#216): the website's pages beside the Starlight docs, without Starlight's
+ * chrome. A skip link, the brand header (the banner, with the site navigation), the page in
+ * <main>, and the brand footer (links to the marketing pages and the docs).
+ *
+ * The theme follows the docs' theme picker (Starlight's `starlight-theme` in localStorage), or the
+ * system setting when nothing is stored, so a reader who picked a theme in the docs keeps it here.
+ * Everything is self-hosted: the typeface comes from @fontsource-variable/figtree through the
+ * brand styles, and the page makes no requests to other origins.
+ *
+ * Held to the docs standard until the exact-match check of ADR 0033 exists (#225): the dogfood
+ * scan (test/dogfood.integration.test.ts) scans every page in src/site/pages.ts and fails on any
+ * finding of any tier.
+ */
+import '../styles/brand/index.css';
+import Footer from '../components/brand/Footer.astro';
+import Header from '../components/brand/Header.astro';
+import {
+  DOCS_LINKS,
+  HOME,
+  MARKETING_PAGES,
+  documentTitle,
+  type SitePage,
+} from '../site/pages.ts';
+
+interface Props {
+  page: SitePage;
+}
+
+const { page } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const to = (path: string) => `${base}${path}`;
+const repoUrl = (
+  process.env['DOCS_REPO_URL'] || 'https://github.com/greenpioneersolutions/clear-a11y'
+).replace(/\/$/, '');
+const link = (p: { path: string; label: string }) => ({ href: to(p.path), label: p.label });
+
+const navItems = [...MARKETING_PAGES.map(link), link(DOCS_LINKS.home)];
+// The docs links follow the order of the docs sidebar, and the home page is the brand link above
+// the groups, so the links the footer shares with the docs navigation come in the same order
+// (WCAG 3.2.3) and each address has one name (3.2.4).
+const footerGroups = [
+  { title: 'Website', links: MARKETING_PAGES.map(link) },
+  {
+    title: 'Docs',
+    links: [
+      { href: to(DOCS_LINKS.home.path), label: 'Docs home' },
+      link(DOCS_LINKS.start),
+      link(DOCS_LINKS.cli),
+      link(DOCS_LINKS.coverage),
+      link(DOCS_LINKS.rules),
+    ],
+  },
+  {
+    title: 'Project',
+    links: [
+      link(DOCS_LINKS.contributing),
+      link(DOCS_LINKS.design),
+      { href: repoUrl, label: 'Clear A11Y on GitHub' },
+    ],
+  },
+];
+const canonical = Astro.site ? new URL(to(page.path), Astro.site).href : undefined;
+---
+
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{documentTitle(page)}</title>
+    <meta name="description" content={page.description} />
+    {canonical && <link rel="canonical" href={canonical} />}
+    <link rel="icon" href={to('favicon.svg')} type="image/svg+xml" />
+    <meta name="color-scheme" content="light dark" />
+    {/* Same resolution as Starlight's ThemeProvider, inlined so the page never flashes. */}
+    <script is:inline>
+      (function () {
+        var stored = '';
+        try {
+          stored = localStorage.getItem('starlight-theme') || '';
+        } catch (e) {
+          stored = '';
+        }
+        var theme =
+          stored === 'light' || stored === 'dark'
+            ? stored
+            : matchMedia('(prefers-color-scheme: light)').matches
+              ? 'light'
+              : 'dark';
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+  </head>
+  <body class="ca">
+    <a class="site-skip" href="#main">Skip to main content</a>
+    <Header homeHref={to(HOME.path)} items={navItems} current={to(page.path)} />
+    <main id="main" class="site-main">
+      <slot />
+    </main>
+    <Footer homeHref={to(HOME.path)} groups={footerGroups} />
+  </body>
+</html>
+
+<style>
+  :global(html) {
+    background-color: var(--ca-color-bg);
+  }
+  :global(body) {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .site-main {
+    flex: 1 0 auto;
+  }
+  /* Off screen until focused, then shown at the top left, above the header. */
+  .site-skip {
+    position: absolute;
+    inset-block-start: var(--ca-space-3);
+    inset-inline-start: var(--ca-space-3);
+    z-index: 10;
+    padding: var(--ca-space-2) var(--ca-space-4);
+    border-radius: var(--ca-radius-sm);
+    background: var(--ca-color-focus);
+    color: var(--ca-color-on-focus);
+    font-weight: var(--ca-weight-ui);
+    text-decoration: none;
+    transform: translateY(-200%);
+  }
+  .site-skip:focus {
+    transform: none;
+  }
+</style>

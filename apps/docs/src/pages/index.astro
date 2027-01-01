@@ -1,0 +1,67 @@
+---
+/**
+ * The website's home page, at the site root (#216). The docs home moved to /docs/; every other
+ * docs address is unchanged. The full home page is #219: this shell has the hero, an honest status
+ * line and a way into each section.
+ */
+import Band from '../components/brand/Band.astro';
+import ButtonLink from '../components/brand/ButtonLink.astro';
+import Card from '../components/brand/Card.astro';
+import Hero from '../components/brand/Hero.astro';
+import MarketingLayout from '../layouts/MarketingLayout.astro';
+import { DOCS_LINKS, HOME, MARKETING_PAGES } from '../site/pages.ts';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const to = (path: string) => `${base}${path}`;
+---
+
+<MarketingLayout page={HOME}>
+  <Hero
+    title="Testing that works like a person does."
+    lead="Clear A11Y presses the keys, zooms the page and listens to the screen reader, then shows you the evidence."
+  >
+    <Fragment slot="actions">
+      <ButtonLink href={to(DOCS_LINKS.start.path)} variant="primary">Get started</ButtonLink>
+      <ButtonLink href={to(DOCS_LINKS.coverage.path)}>See how we measure</ButtonLink>
+    </Fragment>
+  </Hero>
+
+  <Band
+    tone="surface"
+    title="Early, open and free to try."
+    lead="Clear A11Y is alpha software under the Apache 2.0 licence. Nothing is published to npm yet and the Chrome extension isn't in the Chrome Web Store, so today you build it from source: the getting started guide takes you from cloning the repository to your first scan."
+  />
+
+  <Band title="Find your way around.">
+    <ul class="sections">
+      {
+        MARKETING_PAGES.map((page) => (
+          <li>
+            <Card title={page.label} href={to(page.path)}>
+              {page.description}
+            </Card>
+          </li>
+        ))
+      }
+      <li>
+        <Card title="Documentation" href={to(DOCS_LINKS.home.path)}>
+          Install it, run a scan, read the findings and look up every rule.
+        </Card>
+      </li>
+    </ul>
+  </Band>
+</MarketingLayout>
+
+<style>
+  .sections {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    gap: var(--ca-space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .sections > li {
+    display: grid;
+  }
+</style>

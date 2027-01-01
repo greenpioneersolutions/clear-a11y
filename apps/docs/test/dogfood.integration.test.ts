@@ -8,6 +8,7 @@ import { scan } from '@clear-a11y/runner';
 import { startStaticServer, type StaticServer } from '@clear-a11y/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkLinks, type BuiltPage } from '../scripts/lib/links.ts';
+import { SITE_PAGES } from '../src/site/pages.ts';
 
 /**
  * Practice what we test: the built docs site must pass Clear A11Y. Serves apps/docs/dist (under
@@ -23,12 +24,18 @@ const base = `/${(process.env['DOCS_BASE'] ?? '').replace(/^\/+|\/+$/g, '')}/`.r
 );
 
 /**
- * Home, getting started, a guide, both generated references, a rule page, the rule indexes, the
- * benchmark page, the Top 25 WCAG failures post (a 7-column table at 320 px) and the design system
- * (every brand token and component, in both themes).
+ * The website's marketing pages (the home page at the root and the pages in src/site/pages.ts),
+ * then the docs home, getting started, a guide, both generated references, a rule page, the rule
+ * indexes, the benchmark page, the Top 25 WCAG failures post (a 7-column table at 320 px) and the
+ * design system (every brand token and component, in both themes).
+ *
+ * Marketing pages are held to zero findings of any tier, like the docs, until the exact-match
+ * check of ADR 0033 exists (#225). The site root must never drop out of both checks.
  */
+const MARKETING = SITE_PAGES.map((p) => p.path);
 const PAGES = [
-  '',
+  ...MARKETING,
+  'docs/',
   'getting-started/',
   'guides/cli/',
   'reference/cli/',
@@ -148,6 +155,7 @@ describe('docs site dogfood (integration)', () => {
       try {
         for (const [name, path] of [
           ['home', ''],
+          ['docs-home', 'docs/'],
           ['rule', 'reference/rules/keyboard/focus-order-backward/'],
           ['coverage', 'concepts/coverage/'],
         ] as const) {
@@ -163,6 +171,25 @@ describe('docs site dogfood (integration)', () => {
         await opened.close();
       }
     }
+  });
+
+  it('keeps every marketing page free of sideways scrolling, with one h1 and a unique title', async () => {
+    const titles = new Set<string>();
+    for (const viewport of VIEWPORTS) {
+      const opened = await session.newPage(viewport);
+      try {
+        for (const path of MARKETING) {
+          await opened.page.goto(url(path), { waitUntil: 'networkidle' });
+          const width = await opened.page.evaluate(() => document.documentElement.scrollWidth);
+          expect(width, `/${path} at ${viewport.width} px`).toBeLessThanOrEqual(viewport.width);
+          expect(await opened.page.locator('h1').count(), `/${path}`).toBe(1);
+          if (viewport === VIEWPORTS[0]) titles.add(await opened.page.title());
+        }
+      } finally {
+        await opened.close();
+      }
+    }
+    expect(titles.size).toBe(MARKETING.length);
   });
 
   // One test per page, each with its own time limit, so adding a page adds a test instead of
@@ -191,8 +218,9 @@ describe('docs site dogfood (integration)', () => {
   );
 
   it('passes with the search dialog open and showing results', async () => {
+    // The docs home: the site root is the website's home page, which has no docs search.
     const result = await scan({
-      targets: [url('')],
+      targets: [url('docs/')],
       session,
       config: { viewports: VIEWPORTS },
       states: false,

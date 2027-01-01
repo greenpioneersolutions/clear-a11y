@@ -21,7 +21,7 @@ Everything in `apps/docs/src/content/docs/` is generated (and gitignored). `nx r
 
 | Source                                                                                                                                                                  | Pages                                                                                                                                         |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/docs/content/**`                                                                                                                                                  | Hand-written pages: home, getting started, CLI guide, concepts, blog posts, these contributor guides.                                         |
+| `apps/docs/content/**`                                                                                                                                                  | Hand-written pages: the docs home (`/docs/`), getting started, CLI guide, concepts, blog posts, these contributor guides.                     |
 | The files listed in `scripts/lib/routes.ts` (`IMPORTED_DOCS`): the user guides in `docs/`, some app READMEs, `packages/mcp-tools/SKILL.md`, `CONTRIBUTING.md`, the ADRs | Guides and reference pages that live next to the code they describe. The site imports them, so there is one copy of each.                     |
 | Rule metadata from `@clear-a11y/runner` + `docs/rules/**`                                                                                                               | The [rules reference](/reference/rules/): one page per rule, plus indexes by engine and by WCAG success criterion.                            |
 | `packages/repo` rule mapping                                                                                                                                            | [Repo lint rules](/reference/rules/repo/lint-rules/).                                                                                         |
@@ -30,6 +30,17 @@ Everything in `apps/docs/src/content/docs/` is generated (and gitignored). `nx r
 | `bench-results/*.json`                                                                                                                                                  | The tables on [How coverage is measured](/concepts/coverage/).                                                                                |
 
 To change a guide, edit its source file, not the generated copy. Relative links between source files become links between pages; links to other files in the repository become links to GitHub.
+
+## The website's pages
+
+The site root is the website's home page, not a docs page. The website's pages are plain Astro pages in `apps/docs/src/pages/`, beside the Starlight docs, with their own marketing layout: no sidebar, search or docs header. Every docs address is unchanged, and the docs home is [/docs/](/docs/).
+
+- **The site map** is `apps/docs/src/site/pages.ts`: the home page and the marketing pages (Why it matters now, How it works, Vision, What we believe and Scan this page), with their paths, link text, titles and descriptions, and the docs pages the header and footer link to.
+- **The layout** is `apps/docs/src/layouts/MarketingLayout.astro`: a skip link, the brand header with the site navigation and a link to the docs, the page in `<main>`, and the brand footer with links to the marketing pages, the main docs pages and the project. It follows the theme you picked in the docs, or your system setting.
+- **The docs link back.** A "Website" link sits beside the GitHub link in the docs header (in the menu on small screens), and the site title goes to the home page.
+- **To add a page,** add it to `MARKETING_PAGES`, create `apps/docs/src/pages/<path>.astro` wrapped in `MarketingLayout`, and build it from the brand components below. The navigation and the dogfood scan pick it up from the list. Build links from `import.meta.env.BASE_URL`, so they work on GitHub Pages under `/clear-a11y/`. The marketing pages are listed in [ADR 0033](/architecture/adr/0033-website-demo-target/), so a new one needs an amendment there.
+
+Today the marketing pages other than the home page are placeholders: a heading, a summary of what the page will hold, and a link to the docs page that covers the same ground.
 
 ## Brand tokens and components
 
@@ -50,9 +61,9 @@ The website's marketing pages share one look, defined once in `apps/docs`:
 
 ## Practice what we test
 
-`docs:test-integration` serves the built site and scans a representative set of pages (home, getting started, the CLI guide and reference, a rule page, the rules indexes, the coverage page, the Top 25 WCAG failures post, the design system and the open search dialog) with every engine at desktop and mobile sizes. It fails on any finding, of any tier. It also checks every internal link and anchor in the built site and makes sure no page requests anything from another origin.
+`docs:test-integration` serves the built site and scans a representative set of pages (the website's home page and marketing pages, the docs home, getting started, the CLI guide and reference, a rule page, the rules indexes, the coverage page, the Top 25 WCAG failures post, the design system and the open search dialog) with every engine at desktop and mobile sizes. It fails on any finding, of any tier. It also checks every internal link and anchor in the built site and makes sure no page requests anything from another origin.
 
-The website's marketing pages (the home page, Why it matters now, How it works, Vision, What we believe and Scan this page) are the one exception to "any finding fails" ([ADR 0033](/architecture/adr/0033-website-demo-target/)). They carry a few disclosed, planted problems as a live demo, and their scan must match a committed list of expected findings exactly: an unlisted finding fails, and so does a listed one that is no longer found. The link, origin, script error and 320 px checks apply to them unchanged. Every other page on this site stays at zero findings of any tier.
+The website's marketing pages (the home page, Why it matters now, How it works, Vision, What we believe and Scan this page) are the one exception to "any finding fails" ([ADR 0033](/architecture/adr/0033-website-demo-target/)). They carry a few disclosed, planted problems as a live demo, and their scan must match a committed list of expected findings exactly: an unlisted finding fails, and so does a listed one that is no longer found. The link, origin, script error and 320 px checks apply to them unchanged. Every other page on this site stays at zero findings of any tier. Until that check exists (#225), nothing is planted and the marketing pages are scanned with the docs pages, at zero findings of any tier.
 
 ## Deploying
 

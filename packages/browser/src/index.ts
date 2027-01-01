@@ -18,6 +18,9 @@ export {
   isSameDocument,
   createPageContext,
   reloadPageView,
+  retryInterruptedNavigation,
+  isInterruptedNavigation,
+  NAVIGATION_ATTEMPTS,
   getCdpSession,
   VIEWPORTS,
 } from './session.js';

@@ -12,6 +12,7 @@
   "include": [
     "scripts/**/*.ts",
     "src/styles/brand/**/*.ts",
+    "src/site/**/*.ts",
     "test/**/*.ts",
     "vitest.config.mts",
     "vitest.integration.config.mts"
