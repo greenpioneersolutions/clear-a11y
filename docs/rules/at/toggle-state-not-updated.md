@@ -37,6 +37,8 @@ Screen reader users hear "Email me about new orders, switch, off" after they tur
 
 `violation`: the press is observed, not guessed. The control looked different after each press, and the state it reports did not change. [WCAG 4.1.2 Name, Role, Value](https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html) requires that states the user can set are programmatically set, and that changes to them are available to assistive technology.
 
+With the opt-in real screen reader (`"at": { "guidepup": true }`: VoiceOver on macOS or NVDA on Windows, see the [engine-at README](../../../packages/engines/at/README.md#real-screen-reader-guidepup-opt-in)), the engine loads the page again, moves the reader's focus to the control, presses it as often as the check did and listens. If the reader says the old state, or no new one, the finding's confidence goes up (`confirmedBy`); if it says the state the control now shows ("pressed", "checked", "on"), that is recorded as `contradictedBy`. Either way, what the reader said is added to the evidence as a line that names the reader. The tier never changes: a real reader's phrasing varies by version and settings, so it adds evidence, not a verdict.
+
 ## How to fix
 
 Change the state attribute in the same handler that changes the look, and style the control from the attribute, so the two can't disagree:

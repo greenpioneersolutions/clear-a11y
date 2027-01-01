@@ -35,6 +35,20 @@ export {
   MAX_CONFIRMED_SPEECH_LINES,
 } from './lib/confirm.js';
 export {
+  applyReaderVerdict,
+  confirmByActions,
+  judgeReaderTranscript,
+  planReaderActions,
+  readerPlan,
+  MAX_READER_ACTIONS,
+  type ReaderAction,
+  type ReaderCheck,
+  type ReaderPlan,
+  type ReaderTranscript,
+  type ReaderVerdict,
+} from './lib/confirm-actions.js';
+export { confirmWithReaderActions } from './lib/reader-actions.js';
+export {
   loadLanguageSwitchPicker,
   switcherTarget,
   type LanguageSwitchPicker,

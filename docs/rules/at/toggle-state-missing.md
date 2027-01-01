@@ -29,6 +29,8 @@ Screen reader users hear "Favourite, button" whether the recipe is saved or not.
 
 `likely`: the toggle is observed, but a look that flips back and forth is a strong sign of a state, not proof of one. Answer the finding "not a barrier" if the change is decoration only. [WCAG 4.1.2 Name, Role, Value](https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html) requires states the user can set to be programmatically determinable.
 
+With the opt-in real screen reader (`"at": { "guidepup": true }`: VoiceOver on macOS or NVDA on Windows, see the [engine-at README](../../../packages/engines/at/README.md#real-screen-reader-guidepup-opt-in)), the engine loads the page again, moves the reader's focus to the button, presses it and listens. If the reader never says "toggle button" or "pressed", the finding's confidence goes up (`confirmedBy`); if it does, that is recorded as `contradictedBy`. Either way, what the reader said is added to the evidence as a line that names the reader. The tier never changes: a real reader's phrasing varies by version and settings, so it adds evidence, not a verdict.
+
 ## How to fix
 
 Make it a toggle button: keep the name, add `aria-pressed`, and style the button from it.

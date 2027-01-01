@@ -643,7 +643,9 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
       const before = await this.fields(form.selector);
       const report = await this.press(form.submitter, 'submit');
       if (!report || report.nativeSubmit) continue;
-      findings.push(...(await this.judgeSubmit(form.selector, before, report, true)));
+      findings.push(
+        ...(await this.judgeSubmit(form.selector, before, report, true, form.submitter)),
+      );
     }
     return findings;
   }
@@ -672,6 +674,8 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
     before: FieldAnalysis,
     report: ProbeReport,
     knownTrigger: boolean,
+    /** The submit button pressed, when known (the opt-in real screen reader presses it again). */
+    trigger?: string,
   ): Promise<Finding[]> {
     const out: Finding[] = [];
     const messages = dedupe([...report.changedText, ...report.shown]).filter(
@@ -707,6 +711,7 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
             announcement: formatAnnouncements(report.announcements),
             data: {
               text: msg.text,
+              ...(trigger ? { trigger } : {}),
               errors: silent.map((m) => ({ selector: m.selector, text: m.text })),
               focusAfter: report.focus.after,
             },

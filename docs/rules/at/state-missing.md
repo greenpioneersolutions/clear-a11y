@@ -24,6 +24,8 @@ Screen reader users hear "Monthly, tab, 1 of 2" and "Yearly, tab, 2 of 2", never
 
 `violation`: the attribute values are read straight from the DOM. A tab list always has one active tab, and [WCAG 4.1.2 Name, Role, Value](https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html) requires that state to be programmatically determinable.
 
+With the opt-in real screen reader (`"at": { "guidepup": true }`: VoiceOver on macOS or NVDA on Windows, see the [engine-at README](../../../packages/engines/at/README.md#real-screen-reader-guidepup-opt-in)), the engine loads the page again, moves the reader's focus to the tablist's first tab and listens. If the reader doesn't say "selected", the finding's confidence goes up (`confirmedBy`); if it does, that is recorded as `contradictedBy`. Either way, what the reader said is added to the evidence as a line that names the reader. The tier never changes: a real reader's phrasing varies by version and settings, so it adds evidence, not a verdict.
+
 ## How to fix
 
 Mark the active tab and keep it in sync:

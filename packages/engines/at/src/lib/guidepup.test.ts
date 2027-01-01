@@ -21,6 +21,8 @@ function fakeReader(script: string[]): ScreenReaderAdapter & { calls: string[] }
       calls.push('next');
       said.push(script[Math.min(said.length, script.length - 1)]!);
     },
+    toFocus: async () => void calls.push('focus'),
+    act: async () => void calls.push('act'),
     spokenPhrases: async () => [...said],
   };
 }

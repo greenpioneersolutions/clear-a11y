@@ -41,6 +41,8 @@ Screen reader users press "Add to cart" and hear nothing. They press it again, o
 
 `likely`: the observation is deterministic, but whether a given piece of text is a status message in the sense of [Understanding 4.1.3 Status Messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html) needs a little judgment (some new text is just content).
 
+With the opt-in real screen reader (`"at": { "guidepup": true }`: VoiceOver on macOS or NVDA on Windows, see the [engine-at README](../../../packages/engines/at/README.md#real-screen-reader-guidepup-opt-in)), the engine loads the page again, moves the reader's focus to the button that showed the message, presses it and listens. If the reader says nothing of the message, the finding's confidence goes up (`confirmedBy`); if it reads the message after all, that is recorded as `contradictedBy`. Either way, what the reader said is added to the evidence as a line that names the reader. The tier never changes: a real reader's phrasing varies by version and settings, so it adds evidence, not a verdict.
+
 ## How to fix
 
 Render an empty live region with the page and write messages into it:
@@ -74,4 +76,4 @@ The probes never sign in, submit real forms or check out. Your tests do: wrap an
 
 ## Not covered yet
 
-Timed messages that no action starts (a session warning), successful submits the scan itself would have to make ("Message sent": the probes never trigger them on purpose; a Playwright test can, see above), and confirmation with a real screen reader. Whether a message that was announced has the right urgency is a separate question: [`at/status-message-politeness`](status-message-politeness.md). See [#204](https://github.com/greenpioneersolutions/clear-a11y/issues/204).
+Timed messages that no action starts (a session warning), successful submits the scan itself would have to make ("Message sent": the probes never trigger them on purpose; a Playwright test can, see above), and real screen reader confirmation of messages shown by typing or a change (only messages a button press shows are pressed again). Whether a message that was announced has the right urgency is a separate question: [`at/status-message-politeness`](status-message-politeness.md). See [#204](https://github.com/greenpioneersolutions/clear-a11y/issues/204).
