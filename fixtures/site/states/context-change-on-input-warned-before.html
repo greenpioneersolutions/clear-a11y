@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Store finder: warnings people read before the control</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      form { margin: 0 0 24px; }
+      label.block { display: block; font-weight: 600; }
+      .note { margin: 0 0 4px; font-size: 0.875rem; color: #4a4a4a; }
+      .option { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .icon { width: 16px; height: 16px; vertical-align: -2px; }
+      select { font: inherit; padding: 8px; min-height: 44px; border: 1px solid #595959; box-sizing: border-box; max-width: 100%; }
+      input[type='checkbox'] { width: 24px; height: 24px; margin: 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Find a store</h1>
+      <!-- Seeded barriers (SC 3.2.2), each with a real warning people meet before the control, so
+           both are needs-review: a person checks the warning is enough (G13, #458).
+           1. #country: choosing a country reloads the page. The sentence right before the label
+              says so ("Choosing a country reloads the page."), naming both the choice and the
+              reload.
+           2. #map: ticking "Show the store map" opens the map in a new window (F37). The label's
+              icon is named "opens in a new window", so screen readers read the warning with the
+              label. -->
+      <form id="country-form" action="context-change-on-input-warned-before.html" method="get">
+        <p class="note">Choosing a country reloads the page.</p>
+        <label class="block" for="country">Country</label>
+        <select id="country" name="country">
+          <option value="be" selected>Belgium</option>
+          <option value="nl">Netherlands</option>
+          <option value="lu">Luxembourg</option>
+        </select>
+      </form>
+      <form id="map-form" action="context-change-on-input-warned-before.html" method="get">
+        <p class="option">
+          <input type="checkbox" id="map" name="map" value="yes" />
+          <label for="map">
+            Show the store map
+            <svg class="icon" role="img" aria-label="opens in a new window" viewBox="0 0 16 16" focusable="false">
+              <path fill="currentColor" d="M9 1h6v6h-2V4.4L7.7 9.7 6.3 8.3 11.6 3H9V1zM1 3h6v2H3v8h8V9h2v6H1V3z" />
+            </svg>
+          </label>
+        </p>
+      </form>
+      <h2>Stores in Belgium</h2>
+      <ul>
+        <li>Antwerp, Meir 12</li>
+        <li>Ghent, Veldstraat 40</li>
+      </ul>
+    </main>
+    <script>
+      // Query values come from these lists, not from page text.
+      const COUNTRIES = ['be', 'nl', 'lu'];
+      document.getElementById('country').addEventListener('change', (event) => {
+        const country = COUNTRIES[event.target.selectedIndex] || COUNTRIES[0];
+        window.location.href = 'context-change-on-input-warned-before.html?country=' + country;
+      });
+      document.getElementById('map').addEventListener('change', (event) => {
+        if (event.target.checked) window.open('context-change-on-input-warned-before.html?map=stores', 'map');
+      });
+    </script>
+  </body>
+</html>

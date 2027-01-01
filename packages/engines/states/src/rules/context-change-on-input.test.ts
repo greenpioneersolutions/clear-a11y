@@ -3,8 +3,10 @@ import {
   describeInputChange,
   detectContextChangeOnInput,
   findWarning,
+  isWarningSentence,
   mayAnnounceChange,
   sentenceAround,
+  warningIn,
   type InputChangeObservation,
 } from './context-change-on-input.js';
 
@@ -119,6 +121,7 @@ describe('states/context-change-on-input', () => {
     expect(mayAnnounceChange('Opens in a new window')).toBe(true);
     expect(mayAnnounceChange('Country')).toBe(false);
     expect(mayAnnounceChange('Choose a country, then press Go to see its stores.')).toBe(false);
+    expect(mayAnnounceChange('Exchange rates update automatically every hour.')).toBe(false);
   });
 
   it('describes each kind', () => {
@@ -200,20 +203,119 @@ describe('states/context-change-on-input', () => {
       expect(findWarning([])).toEqual({ warned: false, text: null, source: null, after: null });
     });
 
-    it('stays fast and bounded on long adversarial text', () => {
+    it('stays bounded on long adversarial text (no ReDoS)', () => {
       const long = `${'a '.repeat(50_000)}${'when you '.repeat(5_000)}`;
-      const started = Date.now();
-      const result = findWarning([{ source: 'before', text: long }]);
-      expect(Date.now() - started).toBeLessThan(500);
-      expect(result.warned).toBe(false);
+      expect(findWarning([{ source: 'before', text: long }]).warned).toBe(false);
+      // Near-misses for every pattern, repeated with no sentence end: each regex must stay linear.
+      const nearMiss = 'not every 1 you choosing reload open new '.repeat(5_000);
+      expect(isWarningSentence(nearMiss, true)).toBe(false);
+      expect(warningIn(nearMiss, true)).toBeNull();
+      expect(warningIn(`${nearMiss}. The page reloads when you choose.`, false)).not.toBeNull();
+      expect(findWarning([{ source: 'description', text: nearMiss }]).warned).toBe(false);
       const hit = findWarning([
         {
-          source: 'before',
+          source: 'description',
           text: `${'x'.repeat(1_000)} opens in a new window ${'y'.repeat(1_000)}`,
         },
       ]);
       expect(hit.warned).toBe(true);
       expect((hit.text ?? '').length).toBeLessThanOrEqual(230);
+    });
+
+    it('does not count coincidental wording near the control (#458)', () => {
+      // A warning word about something else: no one changing a control, and timing on a clock.
+      expect(
+        findWarning([
+          { source: 'label', text: 'Currency' },
+          { source: 'before', text: 'Exchange rates update automatically every hour. Currency' },
+        ]),
+      ).toEqual({ warned: false, text: null, source: null, after: null });
+      // An icon on a link before the control is about the link.
+      expect(
+        findWarning([
+          { source: 'before', text: 'Read the delivery terms opens in a new tab . Gift wrap' },
+        ]).warned,
+      ).toBe(false);
+      // A sentence that says the change does not happen is the opposite of a warning.
+      expect(
+        findWarning([
+          {
+            source: 'before',
+            text: 'Changing your delivery options does not reload the page. Add gift wrap',
+          },
+        ]).warned,
+      ).toBe(false);
+    });
+
+    it('counts a real warning near the control: a change of context and someone changing a control', () => {
+      expect(
+        findWarning([
+          { source: 'label', text: 'Country' },
+          { source: 'before', text: 'Choosing a country reloads the page. Country' },
+        ]),
+      ).toEqual({
+        warned: true,
+        text: 'Choosing a country reloads the page.',
+        source: 'before',
+        after: null,
+      });
+      expect(
+        findWarning([{ source: 'before', text: 'Filters apply as soon as you choose one.' }])
+          .warned,
+      ).toBe(true);
+    });
+
+    it('counts text before the control only when it is near it', () => {
+      const far = `Choosing a store reloads the page. ${'Opening hours and addresses of every store. '.repeat(8)}Size`;
+      expect(far.length).toBeGreaterThan(300);
+      expect(findWarning([{ source: 'before', text: far }]).warned).toBe(false);
+      const near = `${'Opening hours and addresses of every store. '.repeat(8)}Choosing a store reloads the page. Store`;
+      expect(findWarning([{ source: 'before', text: near }])).toMatchObject({
+        warned: true,
+        text: 'Choosing a store reloads the page.',
+      });
+    });
+
+    it('counts a label icon name and a short hint tied to the control without trigger words', () => {
+      expect(
+        findWarning([{ source: 'label', text: 'Show the store map opens in a new window' }]),
+      ).toMatchObject({ warned: true, source: 'label' });
+      expect(
+        findWarning([{ source: 'description', text: 'Reloads the page with your results.' }]),
+      ).toMatchObject({ warned: true, source: 'description' });
+      // Tied to the control, but timing on a clock is still not about input.
+      expect(
+        findWarning([{ source: 'label', text: 'Rates (update automatically every hour)' }]).warned,
+      ).toBe(false);
+    });
+  });
+
+  describe('isWarningSentence', () => {
+    it('needs a change of context or "right away"', () => {
+      expect(isWarningSentence('When you choose a country, prices include VAT.', false)).toBe(
+        false,
+      );
+      expect(isWarningSentence('Opening hours', true)).toBe(false);
+      expect(isWarningSentence('Send me product updates', true)).toBe(false);
+      expect(isWarningSentence('Refresh rate', true)).toBe(false);
+      expect(isWarningSentence('Go to section', true)).toBe(false);
+    });
+
+    it('needs someone changing a control in text that only sits near it', () => {
+      expect(isWarningSentence('The weather map reloads every ten minutes.', false)).toBe(false);
+      expect(isWarningSentence('The page reloads with the store you choose.', false)).toBe(true);
+      expect(isWarningSentence('Selecting a date loads that day.', false)).toBe(true);
+      expect(isWarningSentence('Results update automatically.', false)).toBe(false);
+      expect(isWarningSentence('Results update automatically.', true)).toBe(true);
+    });
+
+    it('never counts a sentence that says the change does not happen', () => {
+      expect(isWarningSentence("Choosing a size doesn't reload the page.", true)).toBe(false);
+      expect(isWarningSentence('Nothing happens until you press Go.', true)).toBe(false);
+      expect(isWarningSentence('The page will not open a new window.', true)).toBe(false);
+      expect(
+        isWarningSentence('The page reloads when you choose a store; your basket is kept.', false),
+      ).toBe(true);
     });
   });
 

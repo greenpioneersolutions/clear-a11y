@@ -134,6 +134,16 @@ export function collectInputs(args: { max: number; destructive: string; within?:
     (typeof el.checkVisibility === 'function'
       ? !el.checkVisibility({ visibilityProperty: true })
       : getComputedStyle(el).display === 'none');
+  /** Names of icons inside `el`: an image's alt, an ARIA image's label. `innerText` leaves them out. */
+  const iconNames = (el: Element): string =>
+    Array.from(el.querySelectorAll('img[alt], [role~="img"][aria-label]'))
+      .filter((icon) => !unread(icon))
+      .map((icon) =>
+        clean(icon instanceof HTMLImageElement ? icon.alt : icon.getAttribute('aria-label')),
+      )
+      .filter(Boolean)
+      .join(' ')
+      .slice(0, 200);
   /**
    * Text before and after `el` in reading order (DOM order) inside `box`. Visually hidden text
    * counts (screen readers read it); text hidden from everyone doesn't. An image's alt and an ARIA
@@ -185,7 +195,8 @@ export function collectInputs(args: { max: number; destructive: string; within?:
     const push = (source: NoticePart['source'], text: string) => {
       if (text) parts.push({ source, text });
     };
-    for (const l of labelsOf(el)) push('label', textOf(l, 300));
+    // A label's icon names are part of it ("Show the map" + an "opens in a new window" icon).
+    for (const l of labelsOf(el)) push('label', clean(`${textOf(l, 300)} ${iconNames(l)}`));
     push('label', clean(byIds(el, 'aria-labelledby', 300)));
     push('label', clean(el.getAttribute('aria-label')));
     push('description', clean(byIds(el, 'aria-describedby', 300)));
