@@ -128,5 +128,17 @@
         "checked": "By hand (#194 item 4): passes ACT 7d6734 (the <svg role=\"graphics-document\"> is named \"1 circle\" by its <title>), but the only thing it draws is a yellow circle (fill=\"yellow\", #ffff00) on the white page, about 1.07:1. The page asks \"How many circles are there?\", so the circle is needed to understand the content, and SC 1.4.11 asks 3:1 for it against the adjacent color. visual/graphic-contrast asks about it as needs-review. Rule 7d6734 tests only the accessible name (1.1.1), so the finding is already outside the example's scope; this records that it is a real barrier, not noise. Recorded on the orchestrator's instruction following the #495 precedent, 2027-01-01."
       }
     ]
+  },
+  "testcases/e7aa44/97850b2083474a9c7b9585c2a1cb16b85b370032.html": {
+    "rule": "e7aa44",
+    "example": "Failed Example 1",
+    "layer": "ai",
+    "layerReason": "Needs the AI layer (#400): the paragraph after the audio is labelled as its transcript and is the same markup as Passed Example 1; only listening to moon-speech.mp3 shows the words are wrong. Maintainer decision, 2027-01-01."
+  },
+  "testcases/c5a4ea/4b86a2baaa324f721a4bf646b87993be599b82a1.html": {
+    "rule": "c5a4ea",
+    "example": "Failed Example 3",
+    "layer": "ai",
+    "layerReason": "Needs the AI layer (#400): the paragraph before the video says it gives the same information and is the same markup as Passed Example 3; only watching perspective-video.mp4 shows the text leaves out a sentence. Maintainer decision, 2027-01-01."
   }
 }
