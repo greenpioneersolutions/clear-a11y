@@ -119,6 +119,9 @@
     },
     {
       "path": "./packages/ui"
+    },
+    {
+      "path": "./packages/atlas"
     }
   ],
   "compilerOptions": {}

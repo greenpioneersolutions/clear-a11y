@@ -581,6 +581,18 @@ importers:
         specifier: workspace:*
         version: link:../test-utils
 
+  packages/atlas:
+    dependencies:
+      '@clear-a11y/core':
+        specifier: workspace:*
+        version: link:../core
+      '@clear-a11y/reporter':
+        specifier: workspace:*
+        version: link:../reporter
+      tslib:
+        specifier: 'catalog:'
+        version: 2.9.1
+
   packages/bridge:
     dependencies:
       '@clear-a11y/browser':

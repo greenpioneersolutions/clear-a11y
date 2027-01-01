@@ -1,0 +1,37 @@
+{
+  "name": "@clear-a11y/atlas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "@clear-a11y/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "nx": {
+    "name": "atlas",
+    "tags": [
+      "type:feature",
+      "scope:atlas",
+      "publish:private"
+    ]
+  },
+  "dependencies": {
+    "@clear-a11y/core": "workspace:*",
+    "@clear-a11y/reporter": "workspace:*",
+    "tslib": "catalog:"
+  },
+  "description": "Atlas store (RFC 0003): every scan from every client in one SQLite database, with page history, finding status and search. Used by the Clear A11Y server.",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "sideEffects": false
+}
