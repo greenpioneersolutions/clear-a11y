@@ -3,6 +3,12 @@ import { findRule, hasOwnPage } from '@clear-a11y/knowledge';
 
 export const PROJECT_URL = 'https://github.com/greenpioneersolutions/clear-a11y';
 
+/** The project website: where report footers and the apps point people to learn more (#230). */
+export const WEBSITE_URL = 'https://greenpioneersolutions.github.io/clear-a11y/';
+
+/** The website page on why automated testing needs manual testing beside it. */
+export const WHY_IT_MATTERS_URL = `${WEBSITE_URL}why-it-matters/`;
+
 /** Options shared by the derived reports. */
 export interface RenderOptions {
   /**

@@ -177,8 +177,34 @@ describe('engine-widgets (integration)', () => {
       });
     });
 
-    it('accepts the APG modal dialog', async () => {
+    it('accepts the APG modal dialog (its controls all take focus)', async () => {
       expect(await scan('widgets/dialog-initial-focus-ok.html')).toEqual([]);
+    });
+  });
+
+  describe('widgets/dialog-controls-keyboard', () => {
+    it('finds lightbox and dialog controls Tab never reaches', async () => {
+      const findings = await scan('widgets/dialog-controls-keyboard.html');
+      for (const selector of ['#lb-prev', '#lb-next']) {
+        expect(
+          expectFinding(findings, { ruleId: 'widgets/dialog-controls-keyboard', selector }),
+        ).toMatchObject({ tier: 'violation', wcag: ['2.1.1'] });
+      }
+      const close = expectFinding(findings, {
+        ruleId: 'widgets/dialog-controls-keyboard',
+        selector: '#share-close',
+      });
+      expect(close).toMatchObject({ tier: 'violation' });
+      expect(close.message).toContain('Escape does not close');
+      // The lightbox Close button takes focus: nothing to report on it.
+      expectNoFinding(findings, {
+        ruleId: 'widgets/dialog-controls-keyboard',
+        selector: '#lb-close',
+      });
+    });
+
+    it('accepts a lightbox whose trap cycles through every button, and a native dialog', async () => {
+      expect(await scan('widgets/dialog-controls-keyboard-ok.html')).toEqual([]);
     });
   });
 
@@ -201,6 +227,33 @@ describe('engine-widgets (integration)', () => {
 
     it('accepts the APG FAQ disclosures', async () => {
       expect(await scan('widgets/disclosure-keyboard-ok.html')).toEqual([]);
+    });
+  });
+
+  describe('widgets/nav-menu-keyboard', () => {
+    it('finds submenu links no key reaches and focus dropped after Escape', async () => {
+      const findings = await scan('widgets/nav-menu-keyboard.html');
+      const shop = expectFinding(findings, {
+        ruleId: 'widgets/nav-menu-keyboard',
+        selector: '#shop-toggle',
+      });
+      expect(shop).toMatchObject({ tier: 'violation', wcag: ['2.1.1'] });
+      expect(shop.message).toContain('none of its links');
+      const learn = expectFinding(findings, {
+        ruleId: 'widgets/nav-menu-keyboard',
+        selector: '#learn-toggle',
+      });
+      expect(learn).toMatchObject({ tier: 'violation', wcag: ['2.1.1'] });
+      expect(learn.message).toContain('closes again');
+      expect(
+        expectFinding(findings, { ruleId: 'widgets/nav-menu-keyboard', selector: '#about-toggle' }),
+      ).toMatchObject({ tier: 'likely', wcag: ['2.4.3'] });
+      // The link trigger opens with Enter only, as links do: no disclosure question about Space.
+      expectNoFinding(findings, { ruleId: 'widgets/disclosure-keyboard' });
+    });
+
+    it('accepts the APG disclosure navigation menu', async () => {
+      expect(await scan('widgets/nav-menu-keyboard-ok.html')).toEqual([]);
     });
   });
 

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: navigation submenus with disclosure buttons</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      header { padding: 8px 16px; border-bottom: 1px solid #595959; }
+      .site-nav > ul { position: relative; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 24px; list-style: none; margin: 0; padding: 0; }
+      .site-nav a { display: inline-block; padding: 8px 4px; color: #1a5fb4; }
+      .site-nav button { font: inherit; padding: 8px 4px; color: #1a5fb4; background: none; border: 0; cursor: pointer; }
+      .site-nav ul ul { list-style: none; margin: 0; padding: 0 0 0 12px; }
+      .site-nav .flyout { position: absolute; top: 100%; left: 0; z-index: 1; max-width: 100%; padding: 4px 12px; background: #fff; border: 1px solid #595959; }
+      main { padding: 16px 16px 240px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern, rewritten from the ARIA Authoring Practices "Example Disclosure Navigation
+         Menu" (https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/examples/disclosure-navigation/):
+         native buttons with aria-expanded and aria-controls open each submenu with Enter or Space,
+         the submenu follows its button so Tab moves into its links, it closes when focus leaves
+         it, and Escape closes it and puts focus back on its button. -->
+    <header>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li>
+            <button id="shop-toggle" type="button" aria-expanded="false" aria-controls="shop-menu">Shop</button>
+            <ul id="shop-menu" hidden>
+              <li><a href="/shop/tents/">Tents</a></li>
+              <li><a href="/shop/packs/">Backpacks</a></li>
+              <li><a href="/shop/boots/">Boots</a></li>
+            </ul>
+          </li>
+          <li>
+            <button id="help-toggle" type="button" aria-expanded="false" aria-controls="help-menu">Help</button>
+            <ul id="help-menu" class="flyout" hidden>
+              <li><a href="/help/returns/">Returns</a></li>
+              <li><a href="/help/repairs/">Repairs</a></li>
+            </ul>
+          </li>
+          <li><a href="/contact/">Contact</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Gear for long days outside</h1>
+      <p>Tents, packs and boots tested on the ridgelines they are named after.</p>
+    </main>
+    <script>
+      for (const id of ['shop', 'help']) {
+        const toggle = document.getElementById(`${id}-toggle`);
+        const menu = document.getElementById(`${id}-menu`);
+        const item = toggle.parentElement;
+        const setOpen = (open) => {
+          menu.hidden = !open;
+          toggle.setAttribute('aria-expanded', String(open));
+        };
+        toggle.addEventListener('click', () => setOpen(menu.hidden));
+        item.addEventListener('keydown', (event) => {
+          if (event.key !== 'Escape' || menu.hidden) return;
+          setOpen(false);
+          toggle.focus();
+        });
+        item.addEventListener('focusout', (event) => {
+          if (!item.contains(event.relatedTarget)) setOpen(false);
+        });
+      }
+    </script>
+  </body>
+</html>

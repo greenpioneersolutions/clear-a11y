@@ -45,13 +45,28 @@ const ALIASES: Record<string, string> = {
   'data grid': 'grid',
   datagrid: 'grid',
   'list box': 'listbox',
+  'navigation menu': 'nav-menu',
+  'nav menu': 'nav-menu',
+  'site navigation': 'nav-menu',
+  'disclosure navigation': 'nav-menu',
+  'dropdown navigation': 'nav-menu',
+  'fly-out menu': 'nav-menu',
+  'flyout menu': 'nav-menu',
+  'mega menu': 'nav-menu',
+  'image viewer': 'lightbox',
+  'photo viewer': 'lightbox',
+  'gallery viewer': 'lightbox',
+  'image lightbox': 'lightbox',
 };
 
 const RELATED: Record<string, string[]> = {
   'menu-button': ['menubar'],
-  menubar: ['menu-button'],
+  menubar: ['menu-button', 'nav-menu'],
+  'nav-menu': ['disclosure', 'menubar'],
   combobox: ['listbox'],
   listbox: ['combobox'],
+  lightbox: ['dialog'],
+  dialog: ['lightbox'],
 };
 
 const normalize = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');

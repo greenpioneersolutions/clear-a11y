@@ -19,6 +19,8 @@ export const WIDGET_KINDS = [
   'unmarked-accordion',
   'unmarked-menu',
   'drag',
+  'nav-menu',
+  'lightbox',
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
@@ -30,9 +32,12 @@ export interface Widget {
    * slider, radio group, tree).
    */
   selector: string;
-  /** Related element: popup of a menu button or combobox, region of a disclosure, dialog of a trigger. */
+  /**
+   * Related element: popup of a menu button or combobox, region of a disclosure, dialog of a
+   * trigger, submenu of a navigation menu.
+   */
   related?: string;
-  /** For dialogs: the control that opens it. */
+  /** For dialogs and lightboxes: the control that opens it. */
   trigger?: string;
   /** For custom controls: the explicit role (absent when the element has none). */
   role?: string;

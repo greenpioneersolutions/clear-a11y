@@ -1,4 +1,4 @@
-import { detectStateMissing, stateMissingRule } from './state-missing.js';
+import { detectStateMissing, implicitTabSelection, stateMissingRule } from './state-missing.js';
 
 describe('at/state-missing', () => {
   it('has rule metadata', () => {
@@ -28,5 +28,35 @@ describe('at/state-missing', () => {
       detectStateMissing({ role: 'checkbox', attributes: { 'aria-checked': 'mixed' } }),
     ).toBeUndefined();
     expect(detectStateMissing({ role: 'button', attributes: {} })).toBeUndefined();
+  });
+});
+
+describe('implicitTabSelection (Chrome guesses the focused tab is selected)', () => {
+  it('is on only while no tab carries aria-selected or aria-expanded', () => {
+    expect(implicitTabSelection([{ 'aria-selected': null }, { 'aria-selected': null }])).toBe(true);
+    expect(implicitTabSelection([{}, {}])).toBe(true);
+    // Any aria-selected on any tab turns the guess off for the whole tablist, "false" included.
+    expect(implicitTabSelection([{ 'aria-selected': 'false' }, { 'aria-selected': 'false' }])).toBe(
+      false,
+    );
+    expect(implicitTabSelection([{ 'aria-selected': null }, { 'aria-selected': 'false' }])).toBe(
+      false,
+    );
+    expect(implicitTabSelection([{ 'aria-selected': null, 'aria-expanded': 'false' }])).toBe(false);
+  });
+
+  it('is off in a multi-selectable tablist', () => {
+    expect(implicitTabSelection([{ 'aria-selected': null }], true)).toBe(false);
+  });
+
+  it('does not change what is reported: a tablist with no selected tab is reported either way', () => {
+    for (const group of [
+      [{ 'aria-selected': null }, { 'aria-selected': null }],
+      [{ 'aria-selected': 'false' }, { 'aria-selected': 'false' }],
+    ]) {
+      expect(detectStateMissing({ role: 'tab', attributes: group[0]!, group })).toBe(
+        'aria-selected',
+      );
+    }
   });
 });

@@ -1,41 +1,141 @@
 ---
 /**
- * The website's home page, at the site root (#216). The docs home moved to /docs/; every other
- * docs address is unchanged. The full home page is #219: this shell has the hero, the latest
- * benchmark numbers, an honest status line and a way into each section.
+ * The website's home page, at the site root (#219). Written for leaders who see accessibility as a
+ * checkbox, a cost or someone else's job: the promise, the problem in sourced numbers, our
+ * approach, measured proof, what we believe, the demo and how to start.
  *
- * Benchmark numbers come only from <BenchNumber> (#218), which reads the committed bench-results at
- * build time and shows each number's run date and a link to "How coverage is measured". Don't type
- * one in: docs:generate fails the build (scripts/lib/bench-guard.ts).
+ * Every public statistic names its source and the date it was published or checked, and is
+ * allowed in scripts/lib/bench-guard.ts (ALLOWED_NUMBERS) with that source. Benchmark numbers come
+ * only from <BenchNumber> (#218), which reads the committed bench-results at build time; don't type
+ * one in: docs:generate fails the build.
+ *
+ * No planted problems yet: until the exact-match check of ADR 0033 exists (#225), this page is held
+ * to the docs standard (zero findings of any tier), so it carries no disclosure line either. The
+ * demo band says plainly what is coming.
  */
 import Band from '../components/brand/Band.astro';
 import BenchNumber from '../components/brand/BenchNumber.astro';
 import ButtonLink from '../components/brand/ButtonLink.astro';
 import Card from '../components/brand/Card.astro';
 import Hero from '../components/brand/Hero.astro';
+import Stat from '../components/brand/Stat.astro';
+import TierBadge from '../components/brand/TierBadge.astro';
 import MarketingLayout from '../layouts/MarketingLayout.astro';
-import { DOCS_LINKS, HOME, MARKETING_PAGES } from '../site/pages.ts';
+import { DOCS_LINKS, HOME, marketingPage } from '../site/pages.ts';
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const to = (path: string) => `${base}${path}`;
+const howItWorks = marketingPage('how-it-works/');
+const whatWeBelieve = marketingPage('what-we-believe/');
+const scanThisPage = marketingPage('scan-this-page/');
+const top25 = 'blog/top-25-wcag-failures/';
+
+const sources = {
+  who: 'https://www.who.int/news-room/fact-sheets/detail/disability-and-health',
+  webaim: 'https://webaim.org/projects/million/',
+  deque: 'https://www.deque.com/automated-accessibility-testing-coverage/',
+};
 ---
 
 <MarketingLayout page={HOME}>
   <Hero
-    title="Testing that works like a person does."
-    lead="Clear A11Y presses the keys, zooms the page and listens to the screen reader, then shows you the evidence."
+    title="Accessibility testing that works like a person does."
+    lead="Clear A11Y presses the keys, zooms the page and listens to what a screen reader hears, then shows you the evidence for every problem it finds. It is free, open source and runs on your own machines."
   >
     <Fragment slot="actions">
       <ButtonLink href={to(DOCS_LINKS.start.path)} variant="primary">Get started</ButtonLink>
-      <ButtonLink href={to(DOCS_LINKS.coverage.path)}>See how we measure</ButtonLink>
+      <ButtonLink href={to(howItWorks.path)}>See how it works</ButtonLink>
     </Fragment>
   </Hero>
 
   <Band
-    title="Measured, not claimed."
-    lead="We score Clear A11Y against pages with known barriers and publish the result of every run. Our own test pages show what each engine can catch; pages written by others are the harder test. Both are scanned offline, with no AI."
+    tone="surface"
+    title="Most websites shut someone out."
+    lead="Disabled people use the web with keyboards, screen readers, voice control and zoom. When a site only works with a mouse and perfect eyesight, they can't buy, apply, book or sign in, and they leave."
   >
-    <div class="stats">
+    <div class="grid stats">
+      <Stat
+        value="16%"
+        label="of the world's people, about 1.3 billion of us, live with a significant disability."
+      >
+        <Fragment slot="source">
+          Source: <a href={sources.who}>World Health Organization, Disability fact sheet</a>, 1
+          December 2026.
+        </Fragment>
+      </Stat>
+      <Stat
+        value="95.9%"
+        label="of the top million home pages had accessibility failures that software can detect."
+      >
+        <Fragment slot="source">
+          Source: <a href={sources.webaim}>The WebAIM Million</a>, tested February 2026.
+        </Fragment>
+      </Stat>
+      <Stat
+        value="57%"
+        label="of problems, counted by volume, is the best published figure for an automated rules scanner."
+      >
+        <Fragment slot="source">
+          Source: <a href={sources.deque}>Deque, The Automated Accessibility Coverage Report</a>,
+          checked 1 January 2027.
+        </Fragment>
+      </Stat>
+    </div>
+    <p class="note">
+      Rules scanners read the code as it loads. The rest only shows up when you use the page: where
+      keyboard focus goes, what a screen reader announces, whether the layout still works when it
+      is zoomed, and whether a dialog hands focus back when it closes. Today a person has to find
+      those by hand, late and at a cost.
+    </p>
+  </Band>
+
+  <Band
+    title="Deterministic first. AI second. People decide."
+    lead="Anything a computer can measure, Clear A11Y measures in code. An AI model only helps with judgment calls, and only if you switch one on. Every finding tells you how far to trust it."
+  >
+    <ul class="grid cards">
+      <li>
+        <Card title="It uses the page">
+          A real browser presses Tab, opens menus and dialogs, zooms in, checks contrast on the
+          pixels people see and reads the accessibility tree a screen reader uses.
+        </Card>
+      </li>
+      <li>
+        <Card title="AI helps with judgment">
+          Does this alt text describe the picture? Does this link say where it goes? A model you
+          choose can answer, but it can never fail your build on its own.
+        </Card>
+      </li>
+      <li>
+        <Card title="People have the last word">
+          When a call needs a person, Clear A11Y asks one clear yes-or-no question with the evidence
+          beside it, instead of leaving a tester to hunt from scratch.
+        </Card>
+      </li>
+    </ul>
+    <h3 class="subhead">Three levels of trust</h3>
+    <dl class="tiers">
+      <div>
+        <dt><TierBadge tier="violation" /></dt>
+        <dd>Certain, and measured in code. The only level allowed to fail a build.</dd>
+      </div>
+      <div>
+        <dt><TierBadge tier="likely" /></dt>
+        <dd>A strong signal with a small chance of being wrong. Check it before you fix it.</dd>
+      </div>
+      <div>
+        <dt><TierBadge tier="needs-review" /></dt>
+        <dd>A person decides, from the evidence and one yes-or-no question.</dd>
+      </div>
+    </dl>
+  </Band>
+
+  <Band
+    tone="surface"
+    title="Measured, not claimed."
+    lead="We score Clear A11Y against pages with known problems and publish the result of every run, with the method, so anyone can run it again. These runs use no AI."
+  >
+    <div class="grid stats">
       <BenchNumber
         metric="seeded.recall"
         variant="stat"
@@ -44,36 +144,74 @@ const to = (path: string) => `${base}${path}`;
       <BenchNumber
         metric="external.recall"
         variant="stat"
-        label="of the barriers on outside test pages found, scored against each source's own list."
+        label="of the barriers on test pages written by others found, scored against each source's own list."
       />
       <BenchNumber
         metric="seeded.precision"
         variant="stat"
-        label="of violation findings on our own test pages were real barriers. Violation is the only tier allowed to fail a build."
+        label="of violation findings on our own test pages were real barriers."
       />
     </div>
+    <p class="note">
+      Read these with care. We wrote our own test pages alongside the engines, so they show that
+      Clear A11Y catches what we designed it to catch. Pages written by others are a harder test.
+      Our goal is to find most of what a human accessibility audit finds, and only scoring against
+      real audits can show whether we have reached it.
+    </p>
+  </Band>
+
+  <Band
+    title="What we believe."
+    lead="Accessibility isn't a checkbox you tick once. The same few failures turn up in audit after audit, and most of them are the ones scanners can't see."
+  >
+    <ul class="grid cards">
+      <li>
+        <Card title="The Top 25 WCAG failures" href={to(top25)}>
+          The failures audits find most often, where Clear A11Y stands on each one, and what the
+          rest of the market does.
+        </Card>
+      </li>
+      <li>
+        <Card title="More essays" href={to(whatWeBelieve.path)}>
+          Short, dated pieces on how we think accessibility testing should work.
+        </Card>
+      </li>
+    </ul>
   </Band>
 
   <Band
     tone="surface"
-    title="Early, open and free to try."
-    lead="Clear A11Y is alpha software under the Apache 2.0 licence. Nothing is published to npm yet and the Chrome extension isn't in the Chrome Web Store, so today you build it from source: the getting started guide takes you from cloning the repository to your first scan."
-  />
+    title="Watch it find real problems."
+    lead="Telling you a tool works persuades less than showing you. Soon the pages of this website will carry a few common accessibility problems on purpose, each one disclosed and none that stops you reading or using the page. Clear A11Y will find them in front of you, and every deploy will check that it finds exactly those."
+  >
+    <p class="note">
+      None are planted yet: for now these pages are held to the same bar as our documentation, with
+      no findings at all.{' '}
+      <a href={to(scanThisPage.path)}>How the demo will work</a>
+    </p>
+  </Band>
 
-  <Band title="Find your way around.">
-    <ul class="sections">
-      {
-        MARKETING_PAGES.map((page) => (
-          <li>
-            <Card title={page.label} href={to(page.path)}>
-              {page.description}
-            </Card>
-          </li>
-        ))
-      }
+  <Band
+    title="Start today."
+    lead="Clear A11Y is early software under the Apache 2.0 licence. Nothing is on npm yet and the extension isn't in the Chrome Web Store, so today you build it from source. It takes a few minutes."
+  >
+    <ul class="grid cards">
       <li>
-        <Card title="Documentation" href={to(DOCS_LINKS.home.path)}>
-          Install it, run a scan, read the findings and look up every rule.
+        <Card title="From the command line" href={to(DOCS_LINKS.start.path)}>
+          Clone the repository, build it and scan any address you are allowed to test. The getting
+          started guide walks you through it.
+        </Card>
+      </li>
+      <li>
+        <Card title="In your browser" href={to('guides/extension/')}>
+          Load the Chrome extension unpacked and check the page in front of you, signed in and in
+          any state.
+        </Card>
+      </li>
+      <li>
+        <Card title="With your coding agent" href={to('guides/mcp/')}>
+          Connect Claude Code, Cursor or Copilot through the MCP server, and let your agent scan,
+          fix and check the fix.
         </Card>
       </li>
     </ul>
@@ -81,20 +219,49 @@ const to = (path: string) => `${base}${path}`;
 </MarketingLayout>
 
 <style>
-  .stats {
+  .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
     gap: var(--ca-space-6);
-  }
-  .sections {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
-    gap: var(--ca-space-5);
     margin: 0;
     padding: 0;
+  }
+  .cards {
+    gap: var(--ca-space-5);
     list-style: none;
   }
-  .sections > li {
+  .cards > li {
     display: grid;
+  }
+  .note {
+    max-width: var(--ca-measure);
+    margin-top: var(--ca-space-6);
+    font-size: var(--ca-text-md);
+  }
+  .note:first-child {
+    margin-top: 0;
+  }
+  .subhead {
+    margin-top: var(--ca-space-7);
+    font-size: var(--ca-text-lg);
+  }
+  .tiers {
+    display: grid;
+    gap: var(--ca-space-4);
+    margin: var(--ca-space-4) 0 0;
+    max-width: var(--ca-measure);
+  }
+  .tiers > div {
+    display: grid;
+    gap: var(--ca-space-2);
+  }
+  .tiers dd {
+    margin: 0;
+  }
+  @media (min-width: 40rem) {
+    .tiers > div {
+      grid-template-columns: 10rem minmax(0, 1fr);
+      align-items: baseline;
+    }
   }
 </style>
