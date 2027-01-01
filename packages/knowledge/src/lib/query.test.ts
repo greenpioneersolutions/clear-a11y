@@ -225,7 +225,7 @@ describe('ariaPattern', () => {
     expect(ariaPattern('modal')?.kind).toBe('dialog');
     expect(ariaPattern('autocomplete')?.related).toEqual(['listbox']);
     expect(ariaPattern('Slideshow')?.kind).toBe('carousel');
-    expect(ariaPattern('feed')).toBeUndefined();
+    expect(ariaPattern('spinner wheel')).toBeUndefined();
   });
 });
 
