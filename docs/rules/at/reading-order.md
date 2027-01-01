@@ -19,6 +19,20 @@ A group of items that CSS shows in a different order than the DOM. Screen reader
 
 For each container, the rule compares the order the virtual screen reader speaks the moved children in with their order on screen: top to bottom, then along the line in the container's writing direction (left to right, or right to left on a right-to-left page, so a row floated right on an Arabic or Hebrew page is in order). It reports only containers where the two differ, so a moved item that still ends up in reading order is fine. `evidence.data.reorderedBy` names the CSS that moved them.
 
+### One box moved among the rest
+
+Often only one child is moved: a warning given `order: -1` so it shows above the steps it is about, a box given `order: 1` so it shows last, or one grid item placed in an explicit row or column while the rest are placed automatically. When `order` or explicit grid placement moves some children of a flex or grid container, the rule compares the moved children with their unmoved siblings too, so a lone `order: -1` that draws a warning above the steps is read as the last item and shown as the first. The spoken order and the on-screen order then list every child with something to say, moved or not.
+
+To keep this quiet where the order doesn't change:
+
+- It reports the container only when a moved child is read on a different side of another child than it is shown. A lone `order: 1` on the last child, or `order: -1` on the first, changes nothing, and neither do unmoved siblings that happen to sit out of line with each other.
+- Children with nothing to say take no part: hidden ones, ones with no text, and purely decorative ones (only symbols such as `❦`, `•` or `—`, or an element with a role and no name, such as a separator). An ornament moved above a heading changes nothing a reader takes in.
+- A moved picture with no words of its own doesn't count as a move: a card whose photo is drawn above its heading with `order: -1`, while the heading comes first in the DOM, is a common and sound pattern.
+- Unmoved siblings that are pinned or out of the flow (`position: fixed`, `sticky` or `absolute`), landmarks, dialogs, menus and popovers (or boxes holding one), and tiny or off-screen boxes are left out, as above. A landmark moved on its own (a sidebar given `order: -1`) doesn't bring its siblings in, and neither does a span alone (`grid-column: span 2`), which places nothing.
+- When every moved child is a control on its own (a button given `order: -1` in a row of text), there is no finding: the move changes where a control sits, a focus order question ([`keyboard/focus-order-backward`](../keyboard/focus-order-backward.md), 2.4.3).
+
+A reversed flex direction and `grid-auto-flow: dense` move every child already, so they work as before.
+
 Some moves are left out on purpose, because their place on screen is not a reading sequence:
 
 - boxes pinned with `position: fixed` or `sticky` (page headers, sidebars, cookie banners, chat buttons);
@@ -141,3 +155,5 @@ For columns built from floats, float each column (or each story, its heading and
 - Correct pattern: [`fixtures/site/at/reading-order-float-columns-ok.html`](../../../fixtures/site/at/reading-order-float-columns-ok.html)
 - Barrier (reordered only below 600 px, found at 320 CSS px): [`fixtures/site/at/reading-order-narrow.html`](../../../fixtures/site/at/reading-order-narrow.html)
 - Correct pattern: [`fixtures/site/at/reading-order-narrow-ok.html`](../../../fixtures/site/at/reading-order-narrow-ok.html)
+- Barrier (a lone `order: -1` moves a warning above the steps it refers to): [`fixtures/site/at/reading-order-lone.html`](../../../fixtures/site/at/reading-order-lone.html)
+- Correct pattern (a lone `order` that keeps its place, and one that moves only an ornament): [`fixtures/site/at/reading-order-lone-ok.html`](../../../fixtures/site/at/reading-order-lone-ok.html)
