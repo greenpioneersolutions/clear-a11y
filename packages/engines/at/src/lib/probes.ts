@@ -1,4 +1,10 @@
-import { gotoAndSettle, installHelpers, type Page, type PageContext } from '@clear-a11y/browser';
+import {
+  ensureHelpers,
+  gotoAndSettle,
+  guardHelpers,
+  type Page,
+  type PageContext,
+} from '@clear-a11y/browser';
 import { installCanvasTextRecorder } from './canvas-text.js';
 import type { Finding } from '@clear-a11y/core';
 import {
@@ -131,7 +137,7 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
   }
 
   async install(): Promise<void> {
-    await this.page.addInitScript(installHelpers);
+    await guardHelpers(this.page);
     await this.page.addInitScript(installAtRecorder);
     // After the helpers and the recorder, so only the page's own listeners are recorded.
     await this.page.addInitScript(installListenerSpy);
@@ -145,7 +151,7 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
   /** Fresh load of the page with the recorder; replays the state unless told not to. */
   async fresh(replay = true): Promise<void> {
     await gotoAndSettle(this.page, this.ctx.url, this.ctx.config.timeoutMs);
-    await this.page.evaluate(installHelpers);
+    await ensureHelpers(this.page);
     await this.page.evaluate(installAtRecorder);
     await this.page.evaluate(installListenerSpy);
     // Notices messages that come late or go away again during a probe (and timers that may

@@ -283,6 +283,8 @@ Flow files are untrusted input, like page content. Before anything runs, the who
 - `start` and `go` URLs must be `http:` or `https:` (no `javascript:`, `data:`, `file:` and so on) and can't contain a user name or password;
 - there is no step that runs JavaScript, uploads or downloads a file, or changes browser settings.
 
+The pages a flow visits are untrusted too. The scanner's in-page helpers, which build the selectors and markup snippets in findings, are installed before the page's own scripts run and locked, so a page can't put its own helpers in their place or patch the built-ins they use ([#529](https://github.com/greenpioneersolutions/clear-a11y/issues/529)). What the page itself shows is still its own choice: a hostile page that has seen a typed value can write an encoded copy of it into its markup (an `id`, a label, an attribute), and that text can reach a finding. Redaction only matches the value in the forms listed under [Passwords never go in the file](#passwords-never-go-in-the-file), not an arbitrary encoding such as base64. Flows are for your own sites and test accounts with test data.
+
 ## Config
 
 ```json

@@ -1,5 +1,6 @@
 import {
   createPageContext,
+  guardHelpers,
   nullArtifactSink,
   silentLogger,
   VIEWPORTS,
@@ -118,6 +119,9 @@ export function contextSession(context: BrowserContext): BrowserSession {
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         // Per page: the user's own pages keep their media settings.
         await page.emulateMedia({ reducedMotion: 'reduce' });
+        // Per page too, before the first navigation: the helpers go in before the page's scripts
+        // (#529), without adding a script to the user's other pages.
+        await guardHelpers(page);
       } catch (err) {
         await page.close().catch(() => undefined);
         throw err;

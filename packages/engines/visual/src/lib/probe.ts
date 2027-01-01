@@ -1,4 +1,4 @@
-import { ensureHelpers, installHelpers, type Page } from '@clear-a11y/browser';
+import { ensureFrameHelpers, ensureHelpers, type Page } from '@clear-a11y/browser';
 import type { ClipMeasure } from './clipping.js';
 import { installComposedTree } from './composed.js';
 import { installShadowWalk } from './shadow-walk.js';
@@ -4675,7 +4675,7 @@ export async function ensureProbe(page: Page): Promise<void> {
     page
       .frames()
       .filter((f) => f !== page.mainFrame())
-      .map((f) => f.evaluate(installHelpers).catch(() => undefined)),
+      .map((f) => ensureFrameHelpers(f).catch(() => undefined)),
   );
   await page.evaluate(installComposedTree);
   await installShadowWalk(page);

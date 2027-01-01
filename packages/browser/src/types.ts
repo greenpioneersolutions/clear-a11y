@@ -262,7 +262,10 @@ export interface Engine {
   incompleteFamilies?(): readonly OptInFamily[];
 }
 
-/** Helpers installed in the page as `window.__clearA11y` by `ensureHelpers(page)`. */
+/**
+ * Helpers installed in the page as `window.__clearA11y` by `ensureHelpers(page)`, or before the
+ * page's own scripts by `guardHelpers` (#529). The object is frozen.
+ */
 export interface PageHelpers {
   /** `#id` when unique, otherwise a short CSS path. Stops at the top of a shadow root. */
   selector(el: Element): string;
@@ -299,6 +302,11 @@ export interface PageHelpers {
    * whole is not a visible label.
    */
   labelPieces(el: Element, options?: { whenShown?: boolean }): LabelPiece[];
+  /**
+   * `CSS.escape` as the browser has it, taken when the helpers were installed: use it instead of
+   * `CSS.escape` in a selector that reaches a finding, which the page can replace (#529).
+   */
+  escape(value: string): string;
 }
 
 declare global {

@@ -1,4 +1,4 @@
-import { installHelpers, type PassInput } from '@clear-a11y/browser';
+import { ensureFrameHelpers, ensureHelpers, type PassInput } from '@clear-a11y/browser';
 import type { Finding } from '@clear-a11y/core';
 import { expectFinding, expectNoFinding, fixtureHarness } from '@clear-a11y/test-utils';
 import { createVisualEngine } from '../src/index.js';
@@ -1116,7 +1116,7 @@ describe('engine-visual (integration)', () => {
 
       it('walks open shadow roots in tree order (the composed tree)', async () => {
         const fx = await harness.open('visual/contrast-in-shadow-root.html');
-        await fx.page.evaluate(installHelpers);
+        await ensureHelpers(fx.page);
         await fx.page.evaluate(installComposedTree);
         const walk = await fx.page.evaluate(() => {
           const C = window.__ca11yComposed;
@@ -1148,7 +1148,7 @@ describe('engine-visual (integration)', () => {
 
       it('walks same-origin frames and places their content in the top viewport', async () => {
         const fx = await harness.open('visual/contrast-in-frame.html');
-        for (const frame of fx.page.frames()) await frame.evaluate(installHelpers);
+        for (const frame of fx.page.frames()) await ensureFrameHelpers(frame);
         await fx.page.evaluate(installComposedTree);
         const walk = await fx.page.evaluate(() => {
           const C = window.__ca11yComposed;
