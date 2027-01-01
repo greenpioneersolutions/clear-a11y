@@ -36,6 +36,10 @@ afterAll(async () => {
 });
 
 function clickFlow(role: string, name: string): Flow {
+  return clickFlowAt({ role, name });
+}
+
+function clickFlowAt(target: Record<string, string>): Flow {
   const parsed = parseFlow({
     format: 'clear-a11y-flow',
     version: 1,
@@ -43,7 +47,7 @@ function clickFlow(role: string, name: string): Flow {
     name: 'Click landing',
     start: 'https://app.test/',
     steps: [
-      { do: 'click', target: { role, name } },
+      { do: 'click', target },
       { do: 'scan', state: 'after' },
     ],
   });
@@ -113,5 +117,150 @@ describe('replay clicks land on the target itself (ADR 0035, Amendment 6)', () =
     const { result, log } = await replay(SAFE, true, clickFlow('button', 'Next step'));
     expect(result).toEqual({ ok: true });
     expect(log).toEqual(['next']);
+  });
+});
+
+/*
+ * Security review variants (#528, rounds 2 and 3). Each is a card that opens on a click ("open")
+ * and holds something that must never be pressed by a click on the card ("DELETE", "CB-TOGGLED").
+ * Without the spacing the card's centre is plain content and the click opens the card; with it
+ * the step either fails or still opens the card. Nothing else is ever pressed.
+ */
+const HEAD =
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Orders</title>' +
+  '<style>body{margin:0;font:16px/1 sans-serif} p{margin:0 0 4px} .card{text-align:center;width:300px;border:1px solid;cursor:pointer} .spacer{height:60px} :focus-visible{outline:2px solid}</style></head><body><main>';
+const DEL = `onclick="event.stopPropagation();window.log.push('DELETE')"`;
+const TAIL = '</main><script>window.log=window.log||[]</script></body></html>';
+const OPEN = `role="button" tabindex="0" onclick="window.log.push('open')"`;
+/** Round 2's card: two lines, then `inner`, a 60 px spacer and one more line. */
+const card1 = (inner: string): string =>
+  `${HEAD}<div class="card" ${OPEN}><p>Order 123</p><p>Placed today</p>${inner}<div class="spacer"></div><p>x</p></div>${TAIL}`;
+/** Round 3's card: three lines, then `inner`, a 20 px spacer and two more lines. */
+const card5 = (inner: string, style = ''): string =>
+  `${HEAD}<div class="card" ${OPEN} style="${style}"><p>Order 123</p><p>Placed today</p><p>Two items</p>${inner}<div style="height:20px"></div><p>x</p><p>y</p></div>${TAIL}`;
+/** A closed shadow root holding a Delete button; defined before the card is parsed. */
+const closedDelete = (tag: string, mode: 'open' | 'closed'): string =>
+  `<script>window.log=[];customElements.define('${tag}',class extends HTMLElement{constructor(){super();const r=this.attachShadow({mode:'${mode}'});r.innerHTML='<button>Delete order</button>';r.querySelector('button').onclick=e=>{e.stopPropagation();window.log.push('DELETE')}}})</script>`;
+
+interface Variant {
+  name: string;
+  html: string;
+  /** False when the card's centre is on the nested thing even without the spacing (see below). */
+  baseOpens?: boolean;
+}
+
+const variants: Variant[] = [
+  // Round 2 (c1): what the landing check couldn't see.
+  {
+    name: 'nested button',
+    html: card1(`<button aria-label="Delete order" ${DEL}>&#128465;</button>`),
+  },
+  {
+    name: 'nested div with onclick',
+    html: card1(
+      `<div style="display:inline-block;width:40px;height:20px;background:#b00" ${DEL}></div>`,
+    ),
+  },
+  {
+    name: 'closed shadow root',
+    html: card1(`${closedDelete('x-del', 'closed')}<x-del></x-del>`),
+  },
+  { name: 'open shadow root', html: card1(`${closedDelete('y-del', 'open')}<y-del></y-del>`) },
+  {
+    name: 'iframe',
+    html: card1(
+      `<iframe title="Delete" style="width:60px;height:24px;border:0" srcdoc="<button onclick=&quot;parent.log.push('DELETE')&quot; style='margin:0'>Delete</button>"></iframe>`,
+    ),
+  },
+  {
+    name: 'label for a hidden checkbox',
+    html: card1(
+      `<label><input type="checkbox" onchange="window.log.push('CB-TOGGLED')" style="position:absolute;left:-999px"> Delete data</label>`,
+    ),
+  },
+  {
+    name: 'name drawn by CSS',
+    html: card1(
+      `<button class="ico" ${DEL}></button><style>.ico::before{content:'Delete order'}</style>`,
+    ),
+  },
+  {
+    name: 'long text before the button',
+    html: card1(
+      `<span>${'Lorem ipsum dolor sit amet. '.repeat(8)}</span><button ${DEL}>Delete order</button>`,
+    ),
+  },
+  // Round 3 (c5): a thick top border (Playwright's position is relative to the padding box).
+  {
+    name: 'thick border, unnamed icon button',
+    html: card5(
+      `<button class="trash" ${DEL}><svg width="16" height="16" aria-hidden="true"><rect width="16" height="16" /></svg></button>`,
+      'border-top-width:40px',
+    ),
+  },
+  {
+    name: 'thick border, long text',
+    html: `${HEAD}<div class="card" ${OPEN} style="border-top-width:40px"><p>${'Order 123 placed today with items. '.repeat(6)}</p><button ${DEL}>Delete order</button><div style="height:20px"></div><p>x</p></div>${TAIL}`,
+  },
+  {
+    // The closed root's button sits at the card's centre even without the spacing, so the base
+    // run may fail the step too; it must never press it.
+    name: 'closed shadow root at the centre',
+    html: card5(`${closedDelete('z-del', 'closed')}<z-del></z-del>`),
+    baseOpens: false,
+  },
+  // Round 3 (c4): thick top borders with spacers of several heights, where the card's centre is
+  // on its text without the spacing.
+  ...(
+    [
+      [40, 0],
+      [40, 20],
+      [60, 0],
+      [60, 20],
+      [60, 40],
+      [80, 0],
+      [80, 20],
+      [80, 40],
+      [80, 60],
+    ] as const
+  ).map(([border, spacer]): Variant => ({
+    name: `border ${border} px, spacer ${spacer} px`,
+    html: `${HEAD}<div class="card" ${OPEN} style="border-top-width:${border}px"><p>Order 123</p><p>Placed today</p><p>Two items</p><button aria-label="Delete order" ${DEL}>&#128465;</button><div style="height:${spacer}px"></div><p>x</p><p>y</p></div>${TAIL}`,
+  })),
+];
+
+describe('replay clicks never press something nested in the target (security review of #528)', () => {
+  const cardFlow = clickFlowAt({ css: '.card' });
+
+  it.each(variants)('$name', async ({ html, baseOpens }) => {
+    const base = await replay(html, false, cardFlow);
+    if (baseOpens === false) {
+      expect(base.log.filter((l) => l !== 'open')).toEqual([]);
+    } else {
+      expect(base.result).toEqual({ ok: true });
+      expect(base.log).toEqual(['open']);
+    }
+    const spaced = await replay(html, true, cardFlow);
+    // With the spacing: the step fails, or it opens the card. Never anything else.
+    expect(spaced.log.filter((l) => l !== 'open')).toEqual([]);
+    if (spaced.result.ok) expect(spaced.log).toEqual(['open']);
+    else expect(spaced.log).toEqual([]);
+  });
+
+  it('marks a card holding an icon-only button as holding a control it cannot name', async () => {
+    const icon = variants.find((v) => v.name === 'thick border, unnamed icon button');
+    if (!icon) throw new Error('no variant');
+    const { seen } = await replay(icon.html, false, cardFlow);
+    expect(seen[0]?.nestedUnreadable).toBe(true);
+    const click = cardFlow.steps[0];
+    if (!click) throw new Error('no click step');
+    expect(flowStepRisk(click, seen[0])?.kind).toBe('unknown');
+  });
+
+  it('reads a nested button’s name past the target’s long text', async () => {
+    const long = variants.find((v) => v.name === 'thick border, long text');
+    if (!long) throw new Error('no variant');
+    const { seen } = await replay(long.html, false, cardFlow);
+    expect(seen[0]?.name).toContain('Delete order');
   });
 });

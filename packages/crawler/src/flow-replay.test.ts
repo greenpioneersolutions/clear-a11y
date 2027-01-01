@@ -10,6 +10,7 @@ import {
   flowAllowedOrigins,
   flowPageOriginProblem,
   FlowStepError,
+  checkedLanding,
   playwrightFlowDriver,
   runFlowSteps,
   stepFailureReason,
@@ -470,15 +471,25 @@ describe('runFlowSteps', () => {
 });
 
 describe('playwrightFlowDriver', () => {
+  const BOX = { x: 0, y: 0, width: 100, height: 40 };
+  /** A landing at (12, 8) in the padding box of a target with 1 px borders: (13, 9) on screen. */
+  const LANDING = { ok: true, x: 12, y: 8, px: 13, py: 9, cl: 1, ct: 1 };
+
   /** A fake locator chain: getByRole(...).filter({ visible }).first() / .count() / .click(). */
-  function fakeLocator(landing: unknown) {
+  function fakeLocator(landing: unknown, nestedBoxes: (typeof BOX | null)[] = []) {
     const calls: unknown[] = [];
+    const nested = {
+      count: async () => nestedBoxes.length,
+      nth: (i: number) => ({ boundingBox: async () => nestedBoxes[i] ?? null }),
+    };
     const loc = {
       filter: () => loc,
       first: () => loc,
       waitFor: async () => undefined,
       count: async () => 1,
       evaluate: async () => landing,
+      boundingBox: async () => BOX,
+      locator: () => nested,
       click: async (options: unknown) => {
         calls.push({ click: options });
       },
@@ -491,7 +502,7 @@ describe('playwrightFlowDriver', () => {
   }
 
   it('clicks with Playwright’s checks on, at the point it checked lands on the target: never force', async () => {
-    const { driver, calls } = fakeLocator({ ok: true, x: 12, y: 8 });
+    const { driver, calls } = fakeLocator(LANDING, [{ x: 60, y: 0, width: 40, height: 40 }]);
     const el = await driver.find({ role: 'link', name: 'Continue' }, 5_000);
     await el.click(5_000);
     expect(calls).toEqual([
@@ -509,10 +520,53 @@ describe('playwrightFlowDriver', () => {
     expect(calls).toEqual([{ click: { trial: true, timeout: expect.any(Number) } }]);
   });
 
+  it('refuses a point inside a nested control’s box even when the page says it is fine', async () => {
+    const { driver, calls } = fakeLocator(LANDING, [{ x: 5, y: 0, width: 20, height: 20 }]);
+    const el = await driver.find({ role: 'button', name: 'Shipment 123' }, 5_000);
+    await expect(el.click(5_000)).rejects.toThrow(/another control inside the target/);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('refuses an answer from the page that does not add up with the target’s box', async () => {
+    for (const lie of [
+      { ...LANDING, ok: 'yes' },
+      { ...LANDING, px: 500 },
+      { ...LANDING, x: Number.NaN },
+      { ...LANDING, cl: 5 },
+      'ok',
+    ]) {
+      const { driver, calls } = fakeLocator(lie);
+      const el = await driver.find({ role: 'button', name: 'Shipment 123' }, 5_000);
+      await expect(el.click(5_000)).rejects.toThrow(/could not be checked/);
+      expect(calls).toHaveLength(1);
+    }
+  });
+
   it('checks a box only at a point on the box itself', async () => {
     const { driver, calls } = fakeLocator({ ok: false, nested: false });
     const el = await driver.find({ role: 'checkbox', name: 'Remember me' }, 5_000);
     await expect(el.setChecked(true, 5_000)).rejects.toThrow(/not on the target/);
     expect(calls.some((c) => 'setChecked' in (c as object))).toBe(false);
+  });
+});
+
+describe('checkedLanding', () => {
+  const box = { x: 10, y: 20, width: 300, height: 100 };
+  it('gives the padding-box position and the point when they agree with the box', () => {
+    // A 40 px top border: the padding box starts 40 px below the border box.
+    expect(
+      checkedLanding({ ok: true, x: 149, y: 10, px: 160, py: 70, cl: 1, ct: 40 }, box),
+    ).toEqual({
+      position: { x: 149, y: 10 },
+      point: { x: 160, y: 70 },
+    });
+  });
+  it('refuses a point measured from the border box, or no box at all', () => {
+    expect(
+      checkedLanding({ ok: true, x: 150, y: 50, px: 160, py: 70, cl: 1, ct: 40 }, box),
+    ).toBeUndefined();
+    expect(
+      checkedLanding({ ok: true, x: 149, y: 10, px: 160, py: 70, cl: 1, ct: 40 }, null),
+    ).toBeUndefined();
   });
 });

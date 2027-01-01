@@ -369,6 +369,8 @@ describe('replay budget', () => {
     expect(after({ name: 'Pl\u200bace ord\u00ader', field: false }).replays).toBe(0);
     expect(after({ name: 'Show more', field: false }).replays).toBe(3);
     expect(after({ field: false }).replays).toBe(0);
+    // A control inside it whose name couldn't be read (an icon-only button): fails closed.
+    expect(after({ name: 'Shipment 123', field: false, nestedUnreadable: true }).replays).toBe(0);
     // A harmless file name doesn't hide a commit-like name read from the page.
     expect(
       stepReplays(

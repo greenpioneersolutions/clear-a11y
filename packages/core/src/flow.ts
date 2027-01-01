@@ -683,6 +683,12 @@ function targetName(target: FlowTarget): string | undefined {
 export interface FlowControlSeen {
   name?: string;
   field: boolean;
+  /**
+   * True when the element holds another control whose name couldn't be read (an icon-only
+   * button, a frame or embedded object, a custom element drawing from a closed shadow root): a
+   * click on the element could land on it, so the step fails closed as `unknown`.
+   */
+  nestedUnreadable?: boolean;
 }
 
 /** Roles of targets that name a form field, where Enter or Space may submit the form. */
@@ -745,6 +751,12 @@ export function flowStepRisk(step: FlowStep, seen?: FlowControlSeen): FlowStepRi
     .filter((n) => n.length > 0);
   if (names.some(isCommitLikeName)) {
     return { kind: 'commit', reason: 'presses a control that looks like a commitment' };
+  }
+  if (seen?.nestedUnreadable === true) {
+    return {
+      kind: 'unknown',
+      reason: 'presses a control that holds another control whose name could not be read',
+    };
   }
   if (names.length === 0) {
     return { kind: 'unknown', reason: 'presses a control whose name could not be read' };

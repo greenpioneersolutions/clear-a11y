@@ -144,7 +144,10 @@ const MAX_CONTROL_TEXT = 200;
 
 /**
  * What counts as a control of its own inside or over a flow step's target: a click that lands on
- * one of these (other than the target) would press it, not the target. Passed to in-page code.
+ * one of these (other than the target) would press it, not the target. Frames and embedded
+ * objects count too: what they hold can't be seen from the page. `[onclick]` is a partial
+ * measure: a nested element that only listens for clicks through `addEventListener` can't be
+ * told apart from plain content. Passed to in-page code.
  */
 export const INTERACTIVE_SELECTOR = [
   'button',
@@ -154,6 +157,10 @@ export const INTERACTIVE_SELECTOR = [
   'select',
   'textarea',
   'summary',
+  'iframe',
+  'frame',
+  'object',
+  'embed',
   '[role="button"]',
   '[role="link"]',
   '[role="checkbox"]',
@@ -166,18 +173,27 @@ export const INTERACTIVE_SELECTOR = [
   '[role="option"]',
   '[tabindex]',
   '[contenteditable]:not([contenteditable="false"])',
+  '[onclick]',
 ].join(', ');
 
-/** Most controls inside a target whose names are read. */
+/**
+ * The elements inside a target whose boxes the click point must stay out of (checked from Node,
+ * with Playwright's boxes): the controls above and labels, which pass a click on to their control.
+ */
+const NESTED_BOX_SELECTOR = `${INTERACTIVE_SELECTOR}, label`;
+
+/** Most controls inside a target whose names are read, or whose boxes are checked. */
 const MAX_NESTED_CONTROLS = 20;
 
 /**
  * Runs in the page: the parts of an element's accessible name (aria-label, aria-labelledby text,
  * its text, a button input's value, image alt text, title), each cut short, and whether it is a
- * form field. The names of controls inside it (aria-label, aria-labelledby text, title, a button's
- * value, alt) are parts too: a click on the target can land on one of them, so a commit-like word
- * there counts as well. Every part is kept, so a commit-like word in any of them counts. A
- * field's value is never read.
+ * form field. The controls inside it (open shadow roots included) add parts of their own: their
+ * aria-label, aria-labelledby text, title, a button's value, alt and own text, each cut short on
+ * its own so the target's long text can't push them out. A click on the target can land on one of
+ * them, so a commit-like word there counts as well. It fails closed: a control inside with no name
+ * that can be read (an icon-only button, a frame or embedded object, or a custom element that
+ * draws from a closed shadow root) sets `nestedUnreadable`. A field's value is never read.
  */
 function readControl(
   el: Element,
@@ -199,27 +215,66 @@ function readControl(
     .filter((id) => id.length > 0)
     .map((id) => el.ownerDocument.getElementById(id)?.textContent ?? '');
   const alts = [...el.querySelectorAll('img[alt]')].map((img) => img.getAttribute('alt') ?? '');
-  const nested = [...el.querySelectorAll(input.interactive)]
-    .slice(0, input.maxNested)
-    .flatMap((d) => {
-      const dTag = d.tagName.toLowerCase();
-      const dType = (d.getAttribute('type') ?? '').toLowerCase();
-      const buttonLike =
-        dTag === 'button' ||
-        (dTag === 'input' && ['button', 'submit', 'reset', 'image'].includes(dType));
-      const dLabelledBy = (d.getAttribute('aria-labelledby') ?? '')
-        .split(' ')
-        .filter((id) => id.length > 0)
-        .map((id) => d.ownerDocument.getElementById(id)?.textContent ?? '');
-      return [
-        d.getAttribute('aria-label') ?? '',
-        ...dLabelledBy,
-        d.getAttribute('title') ?? '',
-        // A button's value attribute only: a field's value is what was typed.
-        buttonLike ? (d.getAttribute('value') ?? '') : '',
-        d.getAttribute('alt') ?? '',
-      ];
-    });
+  const clean = (p: string): string => p.trim().slice(0, max);
+  const isCustom = (e: Element): boolean =>
+    e.localName.includes('-') ||
+    (typeof customElements !== 'undefined' && customElements.get(e.localName) !== undefined);
+  // The controls inside, through open shadow roots; custom elements that may draw from a closed
+  // shadow root: no open root, nothing of their own in the light tree, and a box on the page.
+  const controls: Element[] = [];
+  // An object, not a `let`: it is set inside the callbacks below.
+  const seen = { unreadable: false };
+  const visit = (root: Element | ShadowRoot, depth: number): void => {
+    for (const c of root.querySelectorAll(input.interactive)) controls.push(c);
+    for (const e of root.querySelectorAll('*')) {
+      if (e.shadowRoot && depth < 10) visit(e.shadowRoot, depth + 1);
+      else if (!e.shadowRoot && isCustom(e) && (e.textContent ?? '').trim() === '') {
+        const r = e.getBoundingClientRect();
+        if (e.children.length === 0 && r.width > 0 && r.height > 0) seen.unreadable = true;
+      }
+    }
+  };
+  visit(el, 0);
+  if (el.shadowRoot) visit(el.shadowRoot, 1);
+  if (controls.length > input.maxNested) seen.unreadable = true;
+  const nested = controls.slice(0, input.maxNested).flatMap((d) => {
+    const dTag = d.tagName.toLowerCase();
+    const dType = (d.getAttribute('type') ?? '').toLowerCase();
+    if (['iframe', 'frame', 'object', 'embed'].includes(dTag)) seen.unreadable = true;
+    const buttonLike =
+      dTag === 'button' ||
+      (dTag === 'input' && ['button', 'submit', 'reset', 'image'].includes(dType));
+    const dField =
+      (dTag === 'input' && !buttonLike) ||
+      dTag === 'textarea' ||
+      dTag === 'select' ||
+      (d instanceof HTMLElement && d.isContentEditable);
+    const dLabelledBy = (d.getAttribute('aria-labelledby') ?? '')
+      .split(' ')
+      .filter((id) => id.length > 0)
+      .map((id) => d.ownerDocument.getElementById(id)?.textContent ?? '');
+    const dLabels =
+      d instanceof HTMLInputElement ||
+      d instanceof HTMLSelectElement ||
+      d instanceof HTMLTextAreaElement
+        ? Array.from(d.labels ?? []).map((l) => l.textContent ?? '')
+        : [];
+    const own = [
+      d.getAttribute('aria-label') ?? '',
+      ...dLabelledBy,
+      ...dLabels,
+      d.getAttribute('title') ?? '',
+      // A button's value attribute only: a field's value is what was typed.
+      buttonLike ? (d.getAttribute('value') ?? '') : '',
+      d.getAttribute('alt') ?? '',
+      // Its own text, never a field's or an editable region's (what was typed).
+      dField ? '' : (d.textContent ?? ''),
+    ]
+      .map(clean)
+      .filter((p) => p.length > 0);
+    if (own.length === 0) seen.unreadable = true;
+    return own;
+  });
   const parts = [
     el.getAttribute('aria-label') ?? '',
     ...labelledBy,
@@ -227,25 +282,39 @@ function readControl(
     el.getAttribute('alt') ?? '',
     ...alts,
     el.getAttribute('title') ?? '',
-    ...nested,
   ]
-    .map((p) => p.trim().slice(0, max))
-    .filter((p) => p.length > 0);
-  return parts.length ? { name: parts.join(' | '), field } : { field };
+    .map(clean)
+    .filter((p) => p.length > 0)
+    .concat(nested);
+  return {
+    ...(parts.length ? { name: parts.join(' | ') } : {}),
+    field,
+    ...(seen.unreadable ? { nestedUnreadable: true } : {}),
+  };
 }
 
-/** Where a click on a target lands, from `clickLanding`. */
-export type ClickLanding = { ok: true; x: number; y: number } | { ok: false; nested: boolean };
+/**
+ * Where a click on a target lands, from `clickLanding`: `x`/`y` relative to the target's padding
+ * box (Playwright's `position`), `px`/`py` the same point in the viewport, and `cl`/`ct` the
+ * target's left and top border widths, so Node can check the two agree with the target's box.
+ */
+export type ClickLanding =
+  | { ok: true; x: number; y: number; px: number; py: number; cl: number; ct: number }
+  | { ok: false; nested: boolean };
 
 /**
  * Runs in the page: the point a click on `el` goes to (the centre of its first box, as
- * Playwright picks it) relative to its bounding box, and whether the control there is `el`
- * itself. The element at the point counts as `el` when no other control (`interactive`) sits
- * between it and `el`, or when it is in one of `el`'s labels with no other control between, or
- * when `el` is a label and the control there is the one it labels. Anything else fails, with
- * `nested` true when the control that would get the click is inside `el`: a click with the
- * target's own hit test passes for any element inside it, so a text spacing style sheet (or any
- * layout change) could move a nested "Delete" button under the point (ADR 0035, Amendment 6).
+ * Playwright picks it), and whether the control there is `el` itself. Between the element at the
+ * point and `el` there must be no other control: an `interactive` element, a label that passes
+ * clicks to a control other than `el`, or a custom element that may draw from a closed shadow
+ * root (its contents can't be seen, so it fails closed). The point also counts as `el` in one of
+ * `el`'s labels with no other control between, or when `el` is a label and the control there is
+ * the one it labels. Anything else fails, with `nested` true when the control that would get the
+ * click is inside `el`: a click with the target's own hit test passes for any element inside it,
+ * so a text spacing style sheet (or any layout change) could move a nested "Delete" button under
+ * the point (ADR 0035, Amendment 6). This runs in the page's own JavaScript, so Node checks its
+ * answer against Playwright's box, and checks the point against the boxes of the controls inside
+ * the target itself (`clickOnTarget`).
  */
 function clickLanding(el: Element, interactive: string): ClickLanding {
   const first = Array.from(el.getClientRects()).find((r) => r.width > 0 && r.height > 0);
@@ -260,6 +329,9 @@ function clickLanding(el: Element, interactive: string): ClickLanding {
     hit = inner;
   }
   if (!hit) return { ok: false, nested: false };
+  const isCustom = (e: Element): boolean =>
+    e.localName.includes('-') ||
+    (typeof customElements !== 'undefined' && customElements.get(e.localName) !== undefined);
   // The hit element and its ancestors, out through shadow roots.
   const chain: Element[] = [];
   for (let n: Element | null = hit, d = 0; n && d < 2_000; d++) {
@@ -267,14 +339,33 @@ function clickLanding(el: Element, interactive: string): ClickLanding {
     const root = n.getRootNode();
     n = n.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
   }
+  const isControl = (c: Element, i: number): boolean => {
+    if (c === el) return false;
+    if (c.matches(interactive)) return true;
+    if (c instanceof HTMLLabelElement && c.control && c.control !== el) return true;
+    // The hit itself is a custom element with no open root: the point may be on a control in a
+    // closed shadow root, which the page's hit test stops at.
+    return i === 0 && !c.shadowRoot && isCustom(c);
+  };
   // null: `stop` is reached with no other control first; an element: the control met first;
   // undefined: `stop` isn't on the chain.
   const before = (stop: Element): Element | null | undefined => {
     const at = chain.indexOf(stop);
     if (at < 0) return undefined;
-    return chain.slice(0, at).find((c) => c.matches(interactive)) ?? null;
+    return chain.slice(0, at).find(isControl) ?? null;
   };
-  const ok: ClickLanding = { ok: true, x: px - box.left, y: py - box.top };
+  const cl = el.clientLeft;
+  const ct = el.clientTop;
+  // Playwright's `position` is relative to the padding box: past the left and top borders.
+  const ok: ClickLanding = {
+    ok: true,
+    x: px - box.left - cl,
+    y: py - box.top - ct,
+    px,
+    py,
+    cl,
+    ct,
+  };
   const own = before(el);
   if (own === null) return ok;
   if (own && el instanceof HTMLLabelElement && el.control === own) return ok;
@@ -290,10 +381,61 @@ function clickLanding(el: Element, interactive: string): ClickLanding {
   return { ok: false, nested: false };
 }
 
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** A box from Playwright (`boundingBox`), in the viewport. */
+export interface ClickBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /**
- * Clicks (or checks) `loc` only where the click lands on the target itself (`clickLanding`), at
- * that checked point. Playwright's actionability checks run first (a trial that never clicks),
- * and its hit-target check runs again on the click itself. Never `force`.
+ * Checks `clickLanding`'s answer in Node, against the target's box as Playwright measures it
+ * (`clickLanding` runs in the page's own JavaScript, which the page can change): `ok` must be
+ * exactly true, every number finite, the point inside the box, the border widths inside it, and
+ * the position plus the box's corner plus the borders must be the point tested. Returns the
+ * position to click and the point in the viewport, or undefined. Pure.
+ */
+export function checkedLanding(
+  raw: unknown,
+  box: ClickBox | null,
+): { position: { x: number; y: number }; point: { x: number; y: number } } | undefined {
+  if (!box || typeof raw !== 'object' || raw === null) return undefined;
+  const r = raw as Record<string, unknown>;
+  if (r['ok'] !== true) return undefined;
+  const { x, y, px, py, cl, ct } = r;
+  if (!finite(x) || !finite(y) || !finite(px) || !finite(py) || !finite(cl) || !finite(ct)) {
+    return undefined;
+  }
+  const inside = (v: number, start: number, size: number): boolean =>
+    v >= start - 1 && v <= start + size + 1;
+  if (!inside(px, box.x, box.width) || !inside(py, box.y, box.height)) return undefined;
+  if (cl < 0 || ct < 0 || cl > box.width || ct > box.height) return undefined;
+  if (Math.abs(box.x + cl + x - px) > 1 || Math.abs(box.y + ct + y - py) > 1) return undefined;
+  return { position: { x, y }, point: { x: px, y: py } };
+}
+
+/** Whether `point` is inside `box`. Pure. */
+const inBox = (point: { x: number; y: number }, box: ClickBox): boolean =>
+  point.x >= box.x &&
+  point.x <= box.x + box.width &&
+  point.y >= box.y &&
+  point.y <= box.y + box.height;
+
+/**
+ * Clicks (or checks) `loc` only where the click lands on the target itself, at that checked
+ * point:
+ * 1. Playwright's actionability checks (a trial that never clicks).
+ * 2. `clickLanding` in the page, checked in Node against the target's box (`checkedLanding`).
+ * 3. From Node, with Playwright's own boxes (measured outside the page's JavaScript): the point
+ *    must be outside every control and label inside the target (open shadow roots included), so
+ *    a page that changes its own hit test can't pass a point on a nested control. More than
+ *    `MAX_NESTED_CONTROLS` of them fails closed.
+ * 4. The click at that position, with Playwright's hit-target check on again. Never `force`.
+ * A layout change in the few milliseconds between 3 and 4 (a page that moves a control under the
+ * pointer as it arrives) is not caught.
  */
 async function clickOnTarget(
   loc: Locator,
@@ -302,16 +444,30 @@ async function clickOnTarget(
 ): Promise<void> {
   const end = Date.now() + timeout;
   const left = (): number => Math.max(1, end - Date.now());
+  const refuse = (why: string): never => {
+    throw new FlowStepError(`${why}, so the step was not done`);
+  };
   await loc.click({ trial: true, timeout: left() });
-  const landing = await loc.evaluate(clickLanding, INTERACTIVE_SELECTOR);
-  if (!landing.ok) {
-    throw new FlowStepError(
-      landing.nested
-        ? 'the click point is on another control inside the target, so the step was not done'
-        : 'the click point is not on the target, so the step was not done',
+  const raw: unknown = await loc.evaluate(clickLanding, INTERACTIVE_SELECTOR);
+  if (typeof raw === 'object' && raw !== null && (raw as { ok?: unknown }).ok === false) {
+    refuse(
+      (raw as { nested?: unknown }).nested === true
+        ? 'the click point is on another control inside the target'
+        : 'the click point is not on the target',
     );
   }
-  await act({ x: landing.x, y: landing.y }, left());
+  const landing = checkedLanding(raw, await loc.boundingBox({ timeout: left() }));
+  if (!landing) return refuse('the click point on the target could not be checked');
+  const nested = loc.locator(`css=${NESTED_BOX_SELECTOR}`);
+  const count = await nested.count();
+  if (count > MAX_NESTED_CONTROLS) refuse('the target holds too many controls to check');
+  for (let i = 0; i < count; i++) {
+    const box = await nested.nth(i).boundingBox({ timeout: left() });
+    if (box && inBox(landing.point, box)) {
+      refuse('the click point is on another control inside the target');
+    }
+  }
+  await act(landing.position, left());
 }
 
 /** The real driver, on a Playwright page. Only visible elements count as matches. */
