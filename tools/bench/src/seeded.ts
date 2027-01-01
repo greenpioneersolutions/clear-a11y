@@ -11,6 +11,11 @@ import {
   type PdfBenchmarkResult,
   type RepoBenchmarkResult,
 } from '@clear-a11y/runner';
+import {
+  tabWalkTimingLine,
+  tabWalkTimingToMarkdown,
+  type TabWalkTimingSummary,
+} from './tab-walk-timing.js';
 
 /** Everything a seeded run reports: the site result and the layers scored on their own. */
 export interface SeededRun {
@@ -20,6 +25,8 @@ export interface SeededRun {
   native?: NativeBenchmarkResult;
   /** True when the AI layer ran with the mock provider (`--ai=mock`). */
   ai?: boolean;
+  /** What the runner's Tab walk at 320 px and 200% text cost (#507). Timing only, never scored. */
+  tabWalk?: TabWalkTimingSummary;
 }
 
 /** One console line for the gap tally (ADR 0026, decision 54). */
@@ -84,7 +91,7 @@ export async function writeResults(
 
 /** `latest.json` and `latest.md` of a seeded run. A sharded run writes these from `bench:merge`. */
 export function seededFiles(run: SeededRun): { json: string; md: string } {
-  const { result, repo, pdf, native } = run;
+  const { result, repo, pdf, native, tabWalk } = run;
   const json =
     JSON.stringify(
       {
@@ -92,6 +99,7 @@ export function seededFiles(run: SeededRun): { json: string; md: string } {
         ...(repo ? { repo } : {}),
         ...(pdf ? { pdf } : {}),
         ...(native ? { native } : {}),
+        ...(tabWalk ? { timing: { tabWalk } } : {}),
       },
       null,
       2,
@@ -103,7 +111,8 @@ export function seededFiles(run: SeededRun): { json: string; md: string } {
     benchmarkToMarkdown(result).replace(/\n\n/, `\n${aiNote}\n`) +
     (repo ? `\n${repoBenchmarkToMarkdown(repo)}` : '') +
     (pdf ? `\n${pdfBenchmarkToMarkdown(pdf)}` : '') +
-    (native ? `\n${nativeBenchmarkToMarkdown(native)}` : '');
+    (native ? `\n${nativeBenchmarkToMarkdown(native)}` : '') +
+    (tabWalk ? `\n${tabWalkTimingToMarkdown(tabWalk)}` : '');
   return { json, md };
 }
 
@@ -119,6 +128,7 @@ export function logSeededSummary(run: SeededRun, outDir: string): void {
   const tierLine = tierSummaryLine(result);
   if (tierLine) console.log(tierLine);
   if (result.gaps) console.log(gapsLine(result.gaps));
+  if (run.tabWalk) console.log(tabWalkTimingLine(run.tabWalk));
   if (repo) {
     console.log(
       `Repo layer: recall ${(repo.recall * 100).toFixed(1)}% (${repo.matchedIssues}/${repo.expectedIssues}) · ` +
