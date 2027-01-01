@@ -37,6 +37,7 @@ import { keepSafeToProbe, UNSAFE_CONTROL_NAME } from './safe-controls.js';
 import { probeStatusFields, type StatusFieldDriver } from './status-triggers.js';
 import { judgeStaleName, judgeToggleState } from './toggle-probes.js';
 import { installTransientWatcher } from './transient-messages.js';
+import { installTimedMessageWatcher } from './timed-messages.js';
 
 /** The document an action started in, marked so a replacement is told apart. */
 type ActDocument = Document & { __clearA11yActing?: boolean };
@@ -137,6 +138,9 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
     await this.page.addInitScript(installListenerSpy);
     // Records the words scripts draw on canvases (at/canvas-no-alternative, at/image-of-text).
     await this.page.addInitScript(installCanvasTextRecorder);
+    // Credits DOM changes to the page's own timers from the load event (at/timed-message-not-announced).
+    if (this.config.timedMessageMs > 0)
+      await this.page.addInitScript(installTimedMessageWatcher, this.config.timedMessageMs);
     this.page.on('framenavigated', (frame) => {
       if (frame === this.page.mainFrame()) this.navigated = true;
     });

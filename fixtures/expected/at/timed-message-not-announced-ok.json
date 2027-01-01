@@ -1,0 +1,6 @@
+{
+  "page": "at/timed-message-not-announced-ok.html",
+  "title": "Correct pattern: messages a timer shows go into live regions",
+  "correctPattern": true,
+  "issues": []
+}
