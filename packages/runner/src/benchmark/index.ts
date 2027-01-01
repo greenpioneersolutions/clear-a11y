@@ -17,3 +17,4 @@ export * from './audit/index.js';
 export * from './bypass-diagnostic.js';
 export * from './tier-metrics.js';
 export * from './split-recall.js';
+export * from './flash.js';

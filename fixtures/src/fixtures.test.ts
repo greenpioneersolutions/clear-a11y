@@ -2,7 +2,13 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { ExpectedPageSchema, getSuccessCriterion, LAYERS, RECALL_KINDS } from '@clear-a11y/core';
-import { expectedDir, expectedPdfDir, externalExpectedDir, siteDir } from './index.js';
+import {
+  expectedDir,
+  expectedFlashDir,
+  expectedPdfDir,
+  externalExpectedDir,
+  siteDir,
+} from './index.js';
 
 const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -27,8 +33,14 @@ const pages = walk(siteDir).filter(
  * - visual/target-size-phone-toolbar.html: `visual.targetSizeNarrow` (#207 item 4).
  * - visual/contrast-dark-scheme.html: `colorSchemes: ["light", "dark"]` (#504); its barriers are
  *   in the dark palette only. Its correct pattern (contrast-dark-scheme-ok.html) is scored.
+ * - visual/flash-threshold.html: `visual.flash` (#176). The benchmark scores it in its own flash
+ *   section, from fixtures/expected-flash/. Its correct pattern is scored in both.
  */
-const NOT_SCORED = ['visual/target-size-phone-toolbar.html', 'visual/contrast-dark-scheme.html'];
+const NOT_SCORED = [
+  'visual/target-size-phone-toolbar.html',
+  'visual/contrast-dark-scheme.html',
+  'visual/flash-threshold.html',
+];
 
 describe('fixtures', () => {
   it.each(expectedFiles.map((f) => [relative(expectedDir, f), f]))(
@@ -87,6 +99,35 @@ describe('fixtures', () => {
     );
     for (const area of areas)
       expect(existsSync(join(siteDir, area as string, 'ok.html')), area).toBe(true);
+  });
+});
+
+describe('flash section (fixtures/expected-flash)', () => {
+  const files = walk(expectedFlashDir).filter((f) => f.endsWith('.json'));
+
+  it.each(files.map((f) => [relative(expectedFlashDir, f), f]))(
+    '%s is valid and points at a page',
+    (_name, file) => {
+      const page = ExpectedPageSchema.parse(JSON.parse(readFileSync(file, 'utf-8')));
+      expect(relative(expectedFlashDir, file).replace(/\.json$/, '.html')).toBe(page.page);
+      expect(existsSync(join(siteDir, page.page))).toBe(true);
+      if (page.correctPattern) {
+        expect(page.issues).toEqual([]);
+        // A correct pattern is scored by the site benchmark too.
+        expect(existsSync(join(expectedDir, relative(expectedFlashDir, file)))).toBe(true);
+      } else {
+        // A barrier only `visual.flash` finds stays out of the site benchmark.
+        expect(NOT_SCORED).toContain(page.page);
+      }
+      for (const issue of page.issues) {
+        expect(issue.wcag).toContain('2.3.1');
+        expect(issue.layer).toBe('visual');
+      }
+    },
+  );
+
+  it('has a seeded barrier and correct patterns', () => {
+    expect(files.length).toBeGreaterThanOrEqual(2);
   });
 });
 

@@ -2,11 +2,13 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   benchmarkToMarkdown,
+  flashBenchmarkToMarkdown,
   nativeBenchmarkToMarkdown,
   pdfBenchmarkToMarkdown,
   repoBenchmarkToMarkdown,
   type BenchmarkGaps,
   type BenchmarkResult,
+  type FlashBenchmarkResult,
   type NativeBenchmarkResult,
   type PdfBenchmarkResult,
   type RepoBenchmarkResult,
@@ -22,6 +24,8 @@ export interface SeededRun {
   result: BenchmarkResult;
   repo?: RepoBenchmarkResult;
   pdf?: PdfBenchmarkResult;
+  /** The opt-in flash check on its own pages (#176). */
+  flash?: FlashBenchmarkResult;
   native?: NativeBenchmarkResult;
   /** True when the AI layer ran with the mock provider (`--ai=mock`). */
   ai?: boolean;
@@ -91,13 +95,14 @@ export async function writeResults(
 
 /** `latest.json` and `latest.md` of a seeded run. A sharded run writes these from `bench:merge`. */
 export function seededFiles(run: SeededRun): { json: string; md: string } {
-  const { result, repo, pdf, native, tabWalk } = run;
+  const { result, repo, pdf, flash, native, tabWalk } = run;
   const json =
     JSON.stringify(
       {
         ...result,
         ...(repo ? { repo } : {}),
         ...(pdf ? { pdf } : {}),
+        ...(flash ? { flash } : {}),
         ...(native ? { native } : {}),
         ...(tabWalk ? { timing: { tabWalk } } : {}),
       },
@@ -111,6 +116,7 @@ export function seededFiles(run: SeededRun): { json: string; md: string } {
     benchmarkToMarkdown(result).replace(/\n\n/, `\n${aiNote}\n`) +
     (repo ? `\n${repoBenchmarkToMarkdown(repo)}` : '') +
     (pdf ? `\n${pdfBenchmarkToMarkdown(pdf)}` : '') +
+    (flash ? `\n${flashBenchmarkToMarkdown(flash)}` : '') +
     (native ? `\n${nativeBenchmarkToMarkdown(native)}` : '') +
     (tabWalk ? `\n${tabWalkTimingToMarkdown(tabWalk)}` : '');
   return { json, md };
@@ -118,7 +124,7 @@ export function seededFiles(run: SeededRun): { json: string; md: string } {
 
 /** The headline numbers of a seeded run, on the console. */
 export function logSeededSummary(run: SeededRun, outDir: string): void {
-  const { result, repo, pdf, native } = run;
+  const { result, repo, pdf, flash, native } = run;
   const p = result.violation.precision;
   console.log(
     `\nRecall ${(result.recall * 100).toFixed(1)}% (${result.matchedIssues}/${result.expectedIssues}) · ` +
@@ -143,6 +149,13 @@ export function logSeededSummary(run: SeededRun, outDir: string): void {
       `PDF layer: recall ${(pdf.recall * 100).toFixed(1)}% (${pdf.matchedIssues}/${pdf.expectedIssues}) · ` +
         `violation precision ${pct(pdf.violation.precision)} (${pdf.violation.truePositive}/${pdf.violation.total}) · ` +
         `noise in correct PDFs ${pdf.correctPatternNoise.length}`,
+    );
+  }
+  if (flash) {
+    console.log(
+      `Flash layer: recall ${(flash.recall * 100).toFixed(1)}% (${flash.matchedIssues}/${flash.expectedIssues}) · ` +
+        `violation precision ${pct(flash.violation.precision)} (${flash.violation.truePositive}/${flash.violation.total}) · ` +
+        `noise on correct pages ${flash.correctPatternNoise.length}`,
     );
   }
   if (native?.skipped) console.log(`Native layer: skipped (${native.skipped})`);

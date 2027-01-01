@@ -5,6 +5,7 @@ import { checkNonTextContrast, checkTextContrast } from './contrast.js';
 import { ENGINE_NAME, VisualRun } from './context.js';
 import { checkHoverContent, discoverHoverTriggers, HoverMemory } from './hover.js';
 import { checkAnimatedImages } from './animated-images.js';
+import { checkFlash } from './flash.js';
 import { checkGraphicContrast } from './graphic-contrast.js';
 import { measureLayout } from './layout.js';
 import { checkLinkColorOnly } from './links.js';
@@ -58,6 +59,19 @@ export function createVisualEngine(): Engine {
               });
             })
           : Promise.resolve();
+      // SC 2.3.1 (opt-in): records the page for a few seconds on its own page, in parallel too.
+      const flash =
+        config.flash && ctx.state === 'default'
+          ? checkFlash(run, {
+              observeMs: config.flashObserveMs,
+              timeoutMs: ctx.config.timeoutMs,
+            }).catch((err: unknown) => {
+              ctx.log.warn('engine-visual: flash check failed', {
+                url: ctx.url,
+                error: String(err),
+              });
+            })
+          : Promise.resolve();
       await ensureProbe(ctx.page);
       const base = await measureLayout(ctx.page);
 
@@ -106,6 +120,7 @@ export function createVisualEngine(): Engine {
         }
       }
       await motion;
+      await flash;
       return run.findings;
     },
   };
