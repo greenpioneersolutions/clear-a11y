@@ -365,9 +365,10 @@ export interface JourneyReplayInput {
   beforeStep?: (page: Page, step: FlowStep, index: number) => Promise<void>;
   /**
    * The elements the live run's clicks landed on (`ReplayFlowOptions.clickLeaves`): each click
-   * must land on that same element, or it is declined.
+   * must land on that same element, or it is declined. Required: a journey replay never clicks
+   * as a live run does. With no leaves, pass an empty map; every click then declines (`leaf`).
    */
-  clickLeaves?: ReadonlyMap<number, ClickLeaf | null>;
+  clickLeaves: ReadonlyMap<number, ClickLeaf | null>;
 }
 
 /**
@@ -583,7 +584,7 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
         ...(input.signal ? { signal: input.signal } : {}),
         ...(deadline !== undefined ? { deadline } : {}),
         onScan: async () => undefined,
-        ...(j.clickLeaves ? { clickLeaves: j.clickLeaves } : {}),
+        clickLeaves: j.clickLeaves,
         ...(beforeStep
           ? {
               beforeStep: async (step, i) => {

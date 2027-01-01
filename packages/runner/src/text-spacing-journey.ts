@@ -310,9 +310,11 @@ export interface TextSpacingJourneyInput {
   /**
    * The elements the live run's clicks landed on, by step number from 0 (`onClickLeaf`). Both
    * replays must click those same elements, so the spacing can't move a click onto another
-   * element inside the target. Absent (unit tests): the replays click as the live run does.
+   * element inside the target. Required, so a replay can't silently click as the live run does;
+   * a caller with no leaves passes an empty map, and every click then declines (`leaf`), so the
+   * step is not checked.
    */
-  clickLeaves?: ReadonlyMap<number, ClickLeaf | null>;
+  clickLeaves: ReadonlyMap<number, ClickLeaf | null>;
 }
 
 /**
@@ -325,7 +327,7 @@ export async function runTextSpacingJourney(
 ): Promise<JourneyOutcome> {
   const { flow, gate, reads } = input;
   const incomplete: JourneyOutcome = { kind: 'incomplete', reason: 'incomplete' };
-  const leaves = input.clickLeaves ? { clickLeaves: input.clickLeaves } : {};
+  const leaves = { clickLeaves: input.clickLeaves };
   const spaced = await gate.replay({
     steps: input.scanIndex,
     style: input.style ?? TEXT_SPACING_CSS,

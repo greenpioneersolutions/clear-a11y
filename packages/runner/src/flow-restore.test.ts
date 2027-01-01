@@ -1,6 +1,6 @@
 import type { BrowserSession, Logger, OpenedPage, Page } from '@clear-a11y/browser';
 import { FLOW_LIMITS, parseFlow, type Flow, type FlowControlSeen } from '@clear-a11y/core';
-import type { ReplayFlowOptions, ReplayFlowResult } from '@clear-a11y/crawler';
+import type { ClickLeaf, ReplayFlowOptions, ReplayFlowResult } from '@clear-a11y/crawler';
 import {
   carriedAfter,
   createStepRestorer,
@@ -20,6 +20,9 @@ import {
   type FlowReplaySlot,
   type StepRestorerInput,
 } from './flow-restore.js';
+
+/** No click elements recorded: every click on a journey replay declines (the replays here are fakes). */
+const NO_LEAVES = new Map<number, ClickLeaf | null>();
 
 const silent: Logger = {
   debug: () => undefined,
@@ -852,7 +855,7 @@ describe('createStepRestorer journey replays (ADR 0035, Amendment 6)', () => {
         return { ok: true };
       },
     );
-    const done = await restorer.journey?.({ steps: 2, style: SPACING });
+    const done = await restorer.journey?.({ steps: 2, style: SPACING, clickLeaves: NO_LEAVES });
     expect(done?.completed).toBe(true);
     expect(order).toEqual([
       'prepare',
@@ -862,11 +865,11 @@ describe('createStepRestorer journey replays (ADR 0035, Amendment 6)', () => {
     ]);
     // The control replay has no style sheet.
     order.length = 0;
-    expect((await restorer.journey?.({ steps: 1 }))?.completed).toBe(true);
+    expect((await restorer.journey?.({ steps: 1, clickLeaves: NO_LEAVES }))?.completed).toBe(true);
     expect(order).toEqual(['prepare', 'journey 1', 'guard https://shop.test/basket']);
     // Both counted: nothing is left for a third.
     expect(restorer.used).toBe(2);
-    expect(await restorer.journey?.({ steps: 1 })).toBeUndefined();
+    expect(await restorer.journey?.({ steps: 1, clickLeaves: NO_LEAVES })).toBeUndefined();
     expect(await restorer.restore()).toBeUndefined();
     expect(opened).toHaveLength(2);
     await restorer.close();
@@ -885,6 +888,7 @@ describe('createStepRestorer journey replays (ADR 0035, Amendment 6)', () => {
     const seen: string[] = [];
     await restorer.journey?.({
       steps: 99,
+      clickLeaves: NO_LEAVES,
       beforeStep: async (page, _step, i) => {
         seen.push(`${i} ${page.url()}`);
       },
@@ -909,7 +913,7 @@ describe('createStepRestorer journey replays (ADR 0035, Amendment 6)', () => {
       },
       async () => ({ ok: false, step: 1, reason: raw }),
     );
-    const stopped = await restorer.journey?.({ steps: 2, style: SPACING });
+    const stopped = await restorer.journey?.({ steps: 2, style: SPACING, clickLeaves: NO_LEAVES });
     expect(stopped).toMatchObject({ completed: false, step: 1 });
     expect(guarded).toEqual(['https://shop.test/basket']);
     expect(opened[0]?.closed).toBe(false);
@@ -945,7 +949,9 @@ describe('createStepRestorer journey replays (ADR 0035, Amendment 6)', () => {
       step: 1,
       reason: 'x',
     }));
-    expect(await offRestorer.journey?.({ steps: 2, style: SPACING })).toBeUndefined();
+    expect(
+      await offRestorer.journey?.({ steps: 2, style: SPACING, clickLeaves: NO_LEAVES }),
+    ).toBeUndefined();
     expect(off.opened[0]?.closed).toBe(true);
 
     const start = fakeSession('https://shop.test/basket');
@@ -954,7 +960,9 @@ describe('createStepRestorer journey replays (ADR 0035, Amendment 6)', () => {
       step: -1,
       reason: 'could not open start',
     }));
-    expect(await startRestorer.journey?.({ steps: 2, style: SPACING })).toBeUndefined();
+    expect(
+      await startRestorer.journey?.({ steps: 2, style: SPACING, clickLeaves: NO_LEAVES }),
+    ).toBeUndefined();
     expect(start.opened[0]?.closed).toBe(true);
 
     const late = fakeSession('https://shop.test/basket');
@@ -966,7 +974,9 @@ describe('createStepRestorer journey replays (ADR 0035, Amendment 6)', () => {
         return { ok: false, step: 1, reason: 'the flow ran out of time (timeoutMs)' };
       },
     );
-    expect(await lateRestorer.journey?.({ steps: 2, style: SPACING })).toBeUndefined();
+    expect(
+      await lateRestorer.journey?.({ steps: 2, style: SPACING, clickLeaves: NO_LEAVES }),
+    ).toBeUndefined();
     expect(late.opened[0]?.closed).toBe(true);
 
     const unstyled = fakeSession('https://shop.test/basket');
@@ -980,7 +990,9 @@ describe('createStepRestorer journey replays (ADR 0035, Amendment 6)', () => {
       },
       replay,
     );
-    expect(await styleFails.journey?.({ steps: 2, style: SPACING })).toBeUndefined();
+    expect(
+      await styleFails.journey?.({ steps: 2, style: SPACING, clickLeaves: NO_LEAVES }),
+    ).toBeUndefined();
     // No journey runs without the spacing it was asked for.
     expect(replay).not.toHaveBeenCalled();
     expect(unstyled.opened[0]?.closed).toBe(true);

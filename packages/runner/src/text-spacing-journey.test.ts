@@ -1,5 +1,11 @@
 import type { Page } from '@clear-a11y/browser';
 import { FindingSchema, parseFlow, type Flow, type FlowStep } from '@clear-a11y/core';
+import {
+  ClickDeclinedError,
+  runFlowSteps,
+  type ClickLeaf,
+  type FlowDriver,
+} from '@clear-a11y/crawler';
 import { TEXT_SPACING_CSS } from '@clear-a11y/engine-visual';
 import type { JourneyReplay, JourneyReplayInput } from './flow-restore.js';
 import { laterStepReplays } from './flow-run.js';
@@ -44,6 +50,11 @@ const permit = flowOf([
   { do: 'click', target: { role: 'link', name: 'Continue' } },
   { do: 'waitFor', url: 'permit-review' },
   { do: 'scan', state: 'review' },
+]);
+/** The live run's click elements for the permit flow's two clicks (the gates here are fakes). */
+const LIVE_LEAVES: ReadonlyMap<number, ClickLeaf | null> = new Map([
+  [2, { path: [] }],
+  [4, { path: [] }],
 ]);
 const step = (i: number): FlowStep => {
   const s = permit.steps[i];
@@ -235,6 +246,7 @@ describe('runTextSpacingJourney', () => {
       flow: permit,
       scanIndex: 6,
       viewport: 'desktop',
+      clickLeaves: LIVE_LEAVES,
       gate,
       reads,
     });
@@ -257,6 +269,7 @@ describe('runTextSpacingJourney', () => {
       flow: permit,
       scanIndex: 6,
       viewport: 'desktop',
+      clickLeaves: LIVE_LEAVES,
       gate,
       reads: fakeReads(covered),
     });
@@ -272,6 +285,7 @@ describe('runTextSpacingJourney', () => {
         flow: permit,
         scanIndex: 6,
         viewport: 'desktop',
+        clickLeaves: LIVE_LEAVES,
         gate,
         reads: fakeReads(covered),
       }),
@@ -285,6 +299,7 @@ describe('runTextSpacingJourney', () => {
         flow: permit,
         scanIndex: 6,
         viewport: 'desktop',
+        clickLeaves: LIVE_LEAVES,
         gate,
         reads: fakeReads(state),
       });
@@ -301,6 +316,7 @@ describe('runTextSpacingJourney', () => {
         flow: permit,
         scanIndex: 6,
         viewport: 'desktop',
+        clickLeaves: LIVE_LEAVES,
         gate: urlWait.gate,
         reads,
       }),
@@ -313,6 +329,7 @@ describe('runTextSpacingJourney', () => {
         flow: permit,
         scanIndex: 6,
         viewport: 'desktop',
+        clickLeaves: LIVE_LEAVES,
         gate: unusable.gate,
         reads,
       }),
@@ -329,6 +346,7 @@ describe('runTextSpacingJourney', () => {
         flow: permit,
         scanIndex: 6,
         viewport: 'desktop',
+        clickLeaves: LIVE_LEAVES,
         gate: failsToo.gate,
         reads: fakeReads(covered),
       }),
@@ -340,6 +358,7 @@ describe('runTextSpacingJourney', () => {
         flow: permit,
         scanIndex: 6,
         viewport: 'desktop',
+        clickLeaves: LIVE_LEAVES,
         gate: noControl.gate,
         reads: fakeReads(covered),
       }),
@@ -361,6 +380,7 @@ describe('runTextSpacingJourney', () => {
       flow: permit,
       scanIndex: 6,
       viewport: 'desktop',
+      clickLeaves: LIVE_LEAVES,
       gate,
       reads,
     });
@@ -383,6 +403,7 @@ describe('runTextSpacingJourney', () => {
         flow: permit,
         scanIndex: 6,
         viewport: 'desktop',
+        clickLeaves: LIVE_LEAVES,
         gate,
         reads,
       }),
@@ -402,6 +423,7 @@ describe('runTextSpacingJourney', () => {
         flow: permit,
         scanIndex: 6,
         viewport: 'desktop',
+        clickLeaves: LIVE_LEAVES,
         gate,
         reads,
       });
@@ -427,6 +449,7 @@ describe('runTextSpacingJourney', () => {
       flow: permit,
       scanIndex: 6,
       viewport: 'desktop',
+      clickLeaves: LIVE_LEAVES,
       gate,
       reads: fakeReads(covered),
     });
@@ -440,10 +463,76 @@ describe('runTextSpacingJourney', () => {
         flow: permit,
         scanIndex: 6,
         viewport: 'desktop',
+        clickLeaves: LIVE_LEAVES,
         gate: usable.gate,
         reads: fakeReads(one(hitTest())),
       }),
     ).toEqual({ kind: 'incomplete', reason: 'incomplete' });
+  });
+
+  it('declines every click with an empty map of click elements, and gives no result', async () => {
+    // The replay runs the crawler's real step loop. The fake element does what the click check
+    // does first when no element is recorded for the step (`expect: null`): it declines, and
+    // nothing is pressed (shown in a browser in click-landing.integration.test.ts).
+    const none: ReadonlyMap<number, ClickLeaf | null> = new Map();
+    const expected: unknown[] = [];
+    const pressed: number[] = [];
+    const element = {
+      click: async (_t: number, leaf?: { expect?: ClickLeaf | null }) => {
+        expected.push(leaf?.expect);
+        if (leaf?.expect === null) throw new ClickDeclinedError('leaf');
+        pressed.push(1);
+      },
+      fill: async () => undefined,
+      fieldInfo: async () => ({ type: 'text', autocomplete: null }),
+      describe: async () => ({ field: false }),
+    };
+    const driver = {
+      url: () => 'https://council.test/sign-in',
+      goto: async () => undefined,
+      find: async () => element,
+      settle: async () => undefined,
+    } as unknown as FlowDriver;
+    const { gate, asked, released } = fakeGate([]);
+    gate.replay = (async (input: JourneyReplayInput) => {
+      asked.push(input);
+      const result = await runFlowSteps(
+        driver,
+        { ...permit, steps: permit.steps.slice(0, input.steps) },
+        {
+          values: new Map([
+            [0, 'reader'],
+            [1, TYPED],
+          ]),
+          allowedOrigins: ['https://council.test'],
+          onScan: async () => undefined,
+          clickLeaves: input.clickLeaves,
+        },
+      );
+      if (result.ok) return { completed: true, page: pageAt(details) };
+      return {
+        completed: false,
+        step: result.step,
+        page: pageAt(details),
+        ...(result.declined ? { declined: result.declined } : {}),
+      };
+    }) as typeof gate.replay;
+    const reads = fakeReads(covered);
+    const outcome = await runTextSpacingJourney({
+      flow: permit,
+      scanIndex: 6,
+      viewport: 'desktop',
+      clickLeaves: none,
+      gate,
+      reads,
+    });
+    expect(asked.map((a) => a.clickLeaves)).toEqual([none]);
+    // The first click (step 3) asked for an element it can't have, declined, and pressed nothing.
+    expect(expected).toEqual([null]);
+    expect(pressed).toEqual([]);
+    expect(outcome).toEqual({ kind: 'incomplete', reason: 'incomplete' });
+    expect(reads.measured).toBe(0);
+    expect(released).toEqual([details]);
   });
 
   it('passes the live run’s click elements to both replays', async () => {
@@ -479,6 +568,7 @@ describe('runTextSpacingJourney', () => {
         flow: permit,
         scanIndex: 6,
         viewport: 'desktop',
+        clickLeaves: LIVE_LEAVES,
         gate,
         reads: fakeReads(covered),
       }),
