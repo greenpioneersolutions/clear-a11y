@@ -55,6 +55,7 @@ const OPT_IN_LABEL: Record<OptInFamily, string> = {
   ai: 'AI checks',
   pdf: 'PDF checks',
   persona: 'persona walk-throughs',
+  ocr: 'OCR checks',
 };
 
 const DISCOVERY_TEXT: Record<CoverageDiscoveryMethod, string> = {

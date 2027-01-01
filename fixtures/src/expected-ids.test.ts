@@ -1,6 +1,12 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { expectedDir, expectedPdfDir, externalExpectedDir, reposDir } from './index.js';
+import {
+  expectedDir,
+  expectedOcrDir,
+  expectedPdfDir,
+  externalExpectedDir,
+  reposDir,
+} from './index.js';
 
 /**
  * Expected-issue ids name an issue in benchmark reports (matched and missed lists, audit imports),
@@ -32,6 +38,7 @@ function collect(): Array<{ id: string; where: string; page?: string; seeded: bo
   const files = [
     ...walk(expectedDir),
     ...walk(expectedPdfDir),
+    ...walk(expectedOcrDir),
     ...walk(expectedNativeDir),
     ...readdirSync(reposDir)
       .map((r) => join(reposDir, r, 'expected.json'))

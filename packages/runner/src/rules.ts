@@ -15,6 +15,7 @@ import { tabWalkZoomRules } from './tab-walk-zoom.js';
 import { consistencyRules } from './consistency.js';
 import { multipleWaysRules } from './multiple-ways.js';
 import { formJourneyRules } from './form-journey.js';
+import { ocrRules } from './ocr.js';
 import { textSpacingJourneyRules } from './text-spacing-journey.js';
 
 /**
@@ -49,6 +50,8 @@ export function allRules(): RuleMeta[] {
     ...widgetsRules,
     ...voiceRules,
     ...pdfRules,
+    // The opt-in OCR engine's rules, listed even when the optional package isn't installed (#174).
+    ...ocrRules,
     ...nativeRules,
     ...aiRules,
     ...nativeAiRules,

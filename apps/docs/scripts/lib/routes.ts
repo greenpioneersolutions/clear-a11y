@@ -84,6 +84,13 @@ export const IMPORTED_DOCS: readonly ImportedDoc[] = [
       'Check PDFs linked from your pages or kept in your repo with veraPDF: install, options, rules and limits.',
   },
   {
+    source: 'docs/ocr.md',
+    slug: 'guides/ocr',
+    title: 'OCR checks',
+    description:
+      'Read the words in images offline with tesseract.js and find images whose alt text leaves them out: install, rules and limits.',
+  },
+  {
     source: 'docs/native.md',
     slug: 'guides/native',
     title: 'Native apps',
