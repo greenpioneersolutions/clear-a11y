@@ -32,6 +32,22 @@ const PAGES = [
   'at/announcement-order.html',
 ];
 
+/**
+ * Pages whose findings the real reader checks by pressing a control and listening
+ * (`confirm-actions.ts`): 4.1.2 states (expanded, pressed, selected, checked) and silent status
+ * and error messages (4.1.3).
+ */
+const ACTION_PAGES = [
+  'at/expanded-state-missing.html',
+  'at/toggle-state-missing.html',
+  'at/toggle-state-not-updated.html',
+  'at/state-missing.html',
+  'at/status-message-not-announced.html',
+  'at/error-not-announced.html',
+];
+/** The probes that find those findings, without the slower field and transient-message probes. */
+const ACTION_CONFIG = { probeFields: 0, transientMessages: 0, guidepupMaxStops: 20 };
+
 let session: BrowserSession;
 let server: Awaited<ReturnType<typeof startFixtureServer>>;
 const report: Array<Record<string, unknown>> = [];
@@ -55,7 +71,7 @@ afterAll(async () => {
   await server?.close();
 });
 
-async function open(path: string, at: Record<string, unknown> = {}) {
+async function open(path: string, at: Record<string, unknown> = {}, probes = false) {
   const { page, close } = await session.newPage(VIEWPORTS.desktop);
   const url = server.url(path);
   await gotoAndSettle(page, url);
@@ -63,7 +79,7 @@ async function open(path: string, at: Record<string, unknown> = {}) {
     page,
     url,
     viewport: VIEWPORTS.desktop,
-    config: resolveConfig({ at: { probeButtons: 0, probeForms: 0, ...at } }),
+    config: resolveConfig({ at: { ...(probes ? {} : { probeButtons: 0, probeForms: 0 }), ...at } }),
     artifacts: memoryArtifactSink(),
   });
   return { page, ctx, close };
@@ -136,5 +152,42 @@ describe.each(PAGES)('real screen reader on %s', (path) => {
     const withReader = await createAtEngine().run(live.ctx);
     await live.close();
     expect(brief(withReader)).toEqual(brief(without));
+  });
+});
+
+describe.each(ACTION_PAGES)('real screen reader pressing controls on %s', (path) => {
+  it('records what it said and only raises confidence or notes a contradiction', async () => {
+    const plain = await open(path, ACTION_CONFIG, true);
+    const without = await createAtEngine().run(plain.ctx);
+    await plain.close();
+    const live = await open(path, { ...ACTION_CONFIG, guidepup: true }, true);
+    const withReader = await createAtEngine().run(live.ctx);
+    await live.close();
+
+    // Recorded before the assertions, so a failing run still uploads what the reader said.
+    report.push({
+      page: path,
+      kind: 'press',
+      attempt: report.filter((r) => r['page'] === path).length + 1,
+      findings: withReader.map((f) => ({
+        ruleId: f.ruleId,
+        selector: f.target.selector,
+        tier: f.tier,
+        confidence: f.confidence,
+        confirmedBy: f.evidence.data?.['confirmedBy'] ?? null,
+        contradictedBy: f.evidence.data?.['contradictedBy'] ?? null,
+        announcement: f.evidence.announcement ?? null,
+      })),
+    });
+
+    expect(without.length).toBeGreaterThan(0);
+    // Never adds, removes or re-tiers a finding.
+    expect(brief(withReader)).toEqual(brief(without));
+    const before = new Map(without.map((f) => [f.id, f]));
+    for (const f of withReader) {
+      const was = before.get(f.id)!;
+      if (f.evidence.data?.['contradictedBy']) expect(f.confidence).toBe(was.confidence);
+      else expect(f.confidence).toBeGreaterThanOrEqual(was.confidence);
+    }
   });
 });

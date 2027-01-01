@@ -24,6 +24,8 @@ Screen reader users hear "Delivery options, button" before and after pressing it
 
 `violation`: the toggle is observed, not guessed. A control that changes the page between two states has a state, and [WCAG 4.1.2 Name, Role, Value](https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html) requires states to be programmatically determinable. The second press must undo the first, which rules out one-way actions such as "Load more".
 
+With the opt-in real screen reader (`"at": { "guidepup": true }`: VoiceOver on macOS or NVDA on Windows, see the [engine-at README](../../../packages/engines/at/README.md#real-screen-reader-guidepup-opt-in)), the engine loads the page again, moves the reader's focus to the button, presses it and listens. If the reader never says "expanded" or "collapsed", the finding's confidence goes up (`confirmedBy`); if it does, that is recorded as `contradictedBy`. Either way, what the reader said is added to the evidence as a line that names the reader. The tier never changes: a real reader's phrasing varies by version and settings, so it adds evidence, not a verdict.
+
 ## How to fix
 
 Expose and update `aria-expanded`, and point `aria-controls` at the section:

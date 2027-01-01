@@ -1,0 +1,366 @@
+/**
+ * Pure: a real screen reader (VoiceOver or NVDA through Guidepup) confirming state findings
+ * (4.1.2) and silent status and error messages (4.1.3) by pressing the control and listening.
+ *
+ * `confirm.ts` confirms virtual-screen-reader findings from one linear read of the page. The
+ * findings here need an action: the reader's focus is moved to the control (a toggle button, a
+ * disclosure button, a tab, the button that shows a message), the control is pressed, and what the
+ * reader says is compared with the finding. A confirmation raises confidence; a contradiction is
+ * recorded next to the finding. Neither adds, removes or re-tiers a finding (ADR 0015): real
+ * readers phrase things differently, and a phrase they did or didn't say is evidence, not proof.
+ *
+ * The browser and reader side (reload, focus, press, read the log) is in `reader-actions.ts`.
+ */
+import type { Finding } from '@clear-a11y/core';
+import { confirmedSpeech, matchSpoken } from './confirm.js';
+import { confirmWithScreenReader, type SupportedScreenReader } from './guidepup.js';
+
+/** What a real reader is listened to for. */
+export type ReaderCheck =
+  /** A status or error message the recorder saw appear silently: the reader must not say it. */
+  | 'status'
+  /** A button that shows and hides a section with no expanded state: no "expanded"/"collapsed". */
+  | 'expanded'
+  /** A button that toggles only its look, with no pressed state: no "toggle button"/"pressed". */
+  | 'pressed'
+  /** A tablist with no selected tab: the first tab is not said to be "selected". */
+  | 'selected'
+  /** A toggle whose look flips while `aria-pressed`/`aria-checked` stays: no new state said. */
+  | 'toggle-state';
+
+/** How one finding is checked with the real reader. */
+export interface ReaderPlan {
+  check: ReaderCheck;
+  /** The element the reader's focus is moved to (keyboard focus; both readers follow it). */
+  focus: string;
+  /** Presses of that element after it is focused: 0 only focuses it. */
+  presses: 0 | 1 | 2;
+  /** How long to listen after the last press (ms). */
+  listenMs: number;
+  /** The control's accessible name: its words are taken out before looking for state words. */
+  name?: string;
+  /** `status`: the message that appeared. */
+  message?: string;
+  /** `toggle-state`: the control's role and the value its attribute kept. */
+  role?: string;
+  attribute?: 'aria-pressed' | 'aria-checked';
+  stale?: string;
+}
+
+/** What the real reader said: after its focus moved to the control, and after the press(es). */
+export interface ReaderTranscript {
+  focus: readonly string[];
+  after: readonly string[];
+}
+
+export type ReaderVerdict = 'confirmed' | 'contradicted' | 'inconclusive';
+
+/** Shortest and longest time the reader is listened to after a press (ms). */
+export const MIN_LISTEN_MS = 2500;
+export const MAX_LISTEN_MS = 6000;
+/** Most controls the real reader presses per page view (each one reloads the page). */
+export const MAX_READER_ACTIONS = 6;
+/** Most words of a message looked for in what the reader said. */
+const MAX_MESSAGE_WORDS = 12;
+/** Longest text read from a page string before normalizing (bounds the work on hostile input). */
+const MAX_TEXT = 2000;
+
+const norm = (s: string) =>
+  s
+    .slice(0, MAX_TEXT)
+    .toLowerCase()
+    .replace(/[\p{P}\p{S}]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v : undefined);
+
+/** Listen long enough for a message that came late (`shownAtMs`), within the limits. */
+function listenFor(shownAtMs: unknown): number {
+  const late = typeof shownAtMs === 'number' && Number.isFinite(shownAtMs) ? shownAtMs : 0;
+  return Math.min(MAX_LISTEN_MS, Math.max(MIN_LISTEN_MS, Math.round(late) + 2000));
+}
+
+/**
+ * How the real reader checks a finding, or undefined when it can't: another rule, a finding in a
+ * state the page must be brought back to first (the reader reloads the page), a message shown by
+ * typing or a change rather than a press, or evidence without the control to press.
+ */
+export function readerPlan(f: Finding): ReaderPlan | undefined {
+  if (f.page.state !== 'default') return undefined;
+  const data = f.evidence.data ?? {};
+  if (data['confirmedBy'] !== undefined) return undefined;
+  const name = str(f.target.name);
+  const named = name ? { name } : {};
+  switch (f.ruleId) {
+    case 'at/status-message-not-announced':
+    case 'at/error-not-announced': {
+      const trigger = str(data['trigger']);
+      const message = str(data['text']);
+      const action = data['action'];
+      // Status findings say how the message was shown; error findings come from a submit press.
+      if (f.ruleId === 'at/status-message-not-announced' && action !== 'press') return undefined;
+      if (!trigger || !message || messageWords(message).length === 0) return undefined;
+      return {
+        check: 'status',
+        focus: trigger,
+        presses: 1,
+        listenMs: listenFor(data['shownAtMs']),
+        message,
+      };
+    }
+    case 'at/expanded-state-missing':
+      return {
+        check: 'expanded',
+        focus: f.target.selector,
+        presses: 1,
+        listenMs: MIN_LISTEN_MS,
+        ...named,
+      };
+    case 'at/toggle-state-missing':
+      return {
+        check: 'pressed',
+        focus: f.target.selector,
+        presses: 1,
+        listenMs: MIN_LISTEN_MS,
+        ...named,
+      };
+    case 'at/state-missing':
+      // The finding points at the tablist; the reader is moved to its first tab.
+      return {
+        check: 'selected',
+        focus: `${f.target.selector} [role=tab]`,
+        presses: 0,
+        listenMs: 0,
+      };
+    case 'at/toggle-state-not-updated': {
+      const attribute = data['attribute'];
+      const press = data['press'];
+      const values = data['values'];
+      if (attribute !== 'aria-pressed' && attribute !== 'aria-checked') return undefined;
+      if (press !== 1 && press !== 2) return undefined;
+      const stale = Array.isArray(values) ? str(values[press]) : undefined;
+      if (!stale) return undefined;
+      return {
+        check: 'toggle-state',
+        focus: f.target.selector,
+        presses: press,
+        listenMs: MIN_LISTEN_MS,
+        attribute,
+        stale: stale.trim().toLowerCase(),
+        ...(f.target.role ? { role: f.target.role } : {}),
+        ...named,
+      };
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** The first words of a message, normalized: what the reader must not have said. */
+export function messageWords(message: string): string[] {
+  return norm(message).split(' ').filter(Boolean).slice(0, MAX_MESSAGE_WORDS);
+}
+
+/** One press (or focus) of a control by the real reader, and the findings it checks. */
+export interface ReaderAction {
+  focus: string;
+  presses: 0 | 1 | 2;
+  listenMs: number;
+  /** Indexes into the findings list, with each finding's plan. */
+  findings: { index: number; plan: ReaderPlan }[];
+}
+
+/**
+ * The actions the real reader takes on a page view: one per control and number of presses (two
+ * silent messages from the same button share one press), at most `max`, in finding order.
+ */
+export function planReaderActions(
+  findings: readonly Finding[],
+  max: number = MAX_READER_ACTIONS,
+): ReaderAction[] {
+  const actions = new Map<string, ReaderAction>();
+  findings.forEach((f, index) => {
+    const plan = readerPlan(f);
+    if (!plan) return;
+    const key = `${plan.presses}\u0000${plan.focus}`;
+    const known = actions.get(key);
+    if (known) {
+      known.findings.push({ index, plan });
+      known.listenMs = Math.max(known.listenMs, plan.listenMs);
+      return;
+    }
+    if (actions.size >= max) return;
+    actions.set(key, {
+      focus: plan.focus,
+      presses: plan.presses,
+      listenMs: plan.listenMs,
+      findings: [{ index, plan }],
+    });
+  });
+  return [...actions.values()];
+}
+
+/** The phrases as normalized word lists, with the control's name taken out of each. */
+function wordsOf(phrases: readonly string[], name: string | undefined): string[][] {
+  const n = name ? norm(name) : '';
+  return phrases.map((p) => {
+    let text = ` ${norm(p)} `;
+    if (n) text = text.split(` ${n} `).join(' ');
+    return text.split(' ').filter(Boolean);
+  });
+}
+
+/** True when a phrase says `a` (one word) or `a b` (two words in a row). */
+function says(words: readonly string[], phrase: string): boolean {
+  const want = phrase.split(' ');
+  for (let i = 0; i + want.length <= words.length; i++)
+    if (want.every((w, j) => words[i + j] === w)) return true;
+  return false;
+}
+
+/**
+ * Which state the reader said, from its words: "on" for a positive word not after "not" (pressed,
+ * checked, selected, on), "off" for a negative one or a positive one after "not", "mixed" for a
+ * partly checked control. The last state word said wins (readers repeat the control after a press).
+ */
+export function saidState(
+  words: readonly string[],
+  positive: readonly string[],
+  negative: readonly string[],
+): 'on' | 'off' | 'mixed' | undefined {
+  let state: 'on' | 'off' | 'mixed' | undefined;
+  words.forEach((w, i) => {
+    if (w === 'mixed' || ((w === 'half' || w === 'partially') && words[i + 1] === 'checked')) {
+      state = 'mixed';
+    } else if (positive.includes(w)) {
+      if (state === 'mixed' && i > 0 && (words[i - 1] === 'half' || words[i - 1] === 'partially'))
+        return;
+      state = i > 0 && words[i - 1] === 'not' ? 'off' : 'on';
+    } else if (negative.includes(w)) state = 'off';
+  });
+  return state;
+}
+
+/** The state words a reader uses for a toggle, by attribute and role. */
+function toggleWords(plan: ReaderPlan): { positive: string[]; negative: string[] } {
+  if (plan.attribute === 'aria-pressed') return { positive: ['pressed', 'selected'], negative: [] };
+  if (plan.role === 'switch')
+    return { positive: ['on', 'checked'], negative: ['off', 'unchecked'] };
+  return { positive: ['checked', 'ticked'], negative: ['unchecked', 'unticked'] };
+}
+
+const spoke = (phrases: readonly string[]) => phrases.some((p) => norm(p) !== '');
+
+/**
+ * Compares what the real reader said with the finding. `confirmed`: the reader behaved as the
+ * finding says (the message wasn't said, no state was said, the old state was said). `contradicted`:
+ * it said what the finding says it can't (the message, a state word). `inconclusive`: the reader
+ * said nothing when its focus moved to the control, so it may not have been on the page at all.
+ */
+export function judgeReaderTranscript(plan: ReaderPlan, t: ReaderTranscript): ReaderVerdict {
+  const grounded = spoke(t.focus);
+  switch (plan.check) {
+    case 'status': {
+      const words = messageWords(plan.message ?? '');
+      if (words.length && matchSpoken(t.after, [words.join(' ')])) return 'contradicted';
+      return grounded ? 'confirmed' : 'inconclusive';
+    }
+    case 'expanded':
+    case 'pressed':
+    case 'selected': {
+      const all = wordsOf([...t.focus, ...t.after], plan.name);
+      const contradicts = all.some((w) =>
+        plan.check === 'expanded'
+          ? says(w, 'expanded') || says(w, 'collapsed')
+          : plan.check === 'pressed'
+            ? says(w, 'toggle button') || says(w, 'pressed')
+            : saidState(w, ['selected'], []) === 'on',
+      );
+      if (contradicts) return 'contradicted';
+      return grounded ? 'confirmed' : 'inconclusive';
+    }
+    case 'toggle-state': {
+      // The look flipped, so the state it now shows is the other one. Saying it contradicts.
+      const shown = plan.stale === 'true' ? 'off' : plan.stale === 'false' ? 'on' : undefined;
+      const { positive, negative } = toggleWords(plan);
+      const after = wordsOf(t.after, plan.name)
+        .map((w) => saidState(w, positive, negative))
+        .filter((s) => s !== undefined);
+      const last = after.at(-1);
+      if (last && (shown ? last === shown : last !== 'mixed')) return 'contradicted';
+      return grounded ? 'confirmed' : 'inconclusive';
+    }
+  }
+}
+
+/** "VoiceOver" or "NVDA", as people write them. */
+export function readerLabel(reader: SupportedScreenReader): string {
+  return reader === 'voiceover' ? 'VoiceOver' : 'NVDA';
+}
+
+/**
+ * The finding with the real reader's verdict recorded. `confirmed`: higher confidence,
+ * `evidence.data.confirmedBy` and `confirmedSpeech`. `contradicted`: confidence and tier unchanged,
+ * `evidence.data.contradictedBy` and `contradictedSpeech`. Either way what the reader said is added
+ * to `evidence.announcement` as one line naming the reader ("VoiceOver said: Bold, toggle button /
+ * …"), after what was there. `inconclusive`: the finding unchanged. Never adds, removes or re-tiers
+ * a finding.
+ */
+export function applyReaderVerdict(
+  f: Finding,
+  verdict: ReaderVerdict,
+  reader: SupportedScreenReader,
+  t: ReaderTranscript,
+): Finding {
+  if (verdict === 'inconclusive') return f;
+  const log = [...t.focus, ...t.after];
+  const said = confirmedSpeech(
+    log,
+    log.map((_, i) => i),
+  );
+  const line = said ? `${readerLabel(reader)} said: ${said.split('\n').join(' / ')}` : undefined;
+  const announcement = line
+    ? f.evidence.announcement
+      ? `${f.evidence.announcement}\n${line}`
+      : line
+    : f.evidence.announcement;
+  const confirmed = verdict === 'confirmed';
+  return {
+    ...f,
+    confidence: confirmed ? confirmWithScreenReader(f.confidence, true) : f.confidence,
+    evidence: {
+      ...f.evidence,
+      ...(announcement !== undefined ? { announcement } : {}),
+      data: {
+        ...f.evidence.data,
+        ...(confirmed
+          ? { confirmedBy: reader, ...(said ? { confirmedSpeech: said } : {}) }
+          : { contradictedBy: reader, ...(said ? { contradictedSpeech: said } : {}) }),
+      },
+    },
+  };
+}
+
+/**
+ * Applies what the real reader said for each action to the findings it checks. `transcripts[i]` is
+ * what it said for `actions[i]` (undefined when the action could not be done). Same findings, same
+ * order, same tiers.
+ */
+export function confirmByActions(
+  findings: readonly Finding[],
+  actions: readonly ReaderAction[],
+  transcripts: readonly (ReaderTranscript | undefined)[],
+  reader: SupportedScreenReader,
+): Finding[] {
+  const out = [...findings];
+  actions.forEach((action, i) => {
+    const t = transcripts[i];
+    if (!t) return;
+    for (const { index, plan } of action.findings) {
+      const f = out[index];
+      if (f) out[index] = applyReaderVerdict(f, judgeReaderTranscript(plan, t), reader, t);
+    }
+  });
+  return out;
+}
