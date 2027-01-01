@@ -21,7 +21,12 @@ import {
   type NearbyButton,
 } from '../rules/placeholder-only-label.js';
 import { detectRoleMissing, roleMissingRule } from '../rules/role-missing.js';
-import { detectStateMissing, stateMissingRule, type Attributes } from '../rules/state-missing.js';
+import {
+  detectStateMissing,
+  implicitTabSelection,
+  stateMissingRule,
+  type Attributes,
+} from '../rules/state-missing.js';
 import { detectTemplateTextLeft, templateTextLeftRule } from '../rules/template-text-left.js';
 import { axSnippet, mapAxTree, type AxModel, type AxNode } from './ax-tree.js';
 import type { Cdp } from './cdp.js';
@@ -420,8 +425,10 @@ export async function runTreeChecks(ctx: PageContext, cdp: Cdp): Promise<Finding
       .filter((t) => window.__clearA11y!.isVisible(t))
       .map((t) => ({
         selector: window.__clearA11y!.selector(t),
+        multiselectable: t.getAttribute('aria-multiselectable') === 'true',
         tabs: Array.from(t.querySelectorAll('[role=tab]')).map((tab) => ({
           'aria-selected': tab.getAttribute('aria-selected'),
+          'aria-expanded': tab.getAttribute('aria-expanded'),
         })),
       }))
       .filter((t) => t.tabs.length > 0),
@@ -430,15 +437,20 @@ export async function runTreeChecks(ctx: PageContext, cdp: Cdp): Promise<Finding
     const group: Attributes[] = list.tabs;
     const missing = detectStateMissing({ role: 'tab', attributes: group[0]!, group });
     if (!missing) continue;
+    // Chrome guesses the focused tab is selected only while no tab carries aria-selected: that
+    // guess tells the real screen reader check (confirm-actions.ts) a "selected" proves nothing.
+    const implicitSelection = implicitTabSelection(group, list.multiselectable);
     findings.push(
       atFinding(ctx, stateMissingRule, {
         selector: list.selector,
         role: 'tablist',
         confidence: 0.9,
-        message: `None of the ${group.length} tabs in this tablist has aria-selected="true", so screen readers announce every tab as not selected and nobody can tell which panel is showing.`,
+        message: implicitSelection
+          ? `None of the ${group.length} tabs in this tablist has aria-selected, so nothing tells screen readers which tab is active. Outside keyboard focus every tab is announced as not selected, and Chrome's guess that the focused tab is selected follows focus, not the panel on screen, so nobody can tell which panel is showing.`
+          : `None of the ${group.length} tabs in this tablist has aria-selected="true", so screen readers announce every tab as not selected and nobody can tell which panel is showing.`,
         evidence: {
           axTree: `tablist\n${group.map((g, i) => `  tab #${i + 1} (aria-selected=${g['aria-selected'] ?? 'absent'})`).join('\n')}`,
-          data: { missing },
+          data: { missing, implicitSelection },
         },
       }),
     );
