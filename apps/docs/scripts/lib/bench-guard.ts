@@ -45,6 +45,21 @@ export const ALLOWED_NUMBERS: readonly AllowedNumber[] = [
     text: "goal = { value: '80%+', text: 'of what a human audit finds: the goal' }",
     why: 'The same recall target, labelled as the goal at the end of the focus path.',
   },
+  {
+    file: 'src/pages/index.astro',
+    text: 'value="16%"',
+    why: 'WHO Disability fact sheet (https://www.who.int/news-room/fact-sheets/detail/disability-and-health, 1 December 2026): share of the world population with a significant disability. Not our benchmark.',
+  },
+  {
+    file: 'src/pages/index.astro',
+    text: 'value="95.9%"',
+    why: 'The WebAIM Million 2026 (https://webaim.org/projects/million/, tested February 2026): share of the top million home pages with detected WCAG failures. Not our benchmark.',
+  },
+  {
+    file: 'src/pages/index.astro',
+    text: 'value="57%"',
+    why: "Deque's Automated Accessibility Coverage Report (https://www.deque.com/automated-accessibility-testing-coverage/, 57.38% of issues by volume): the best published rules-scanner figure. Not our benchmark.",
+  },
 ];
 
 /** Words that make a whole number in the same sentence read as a benchmark result. Lower case. */
