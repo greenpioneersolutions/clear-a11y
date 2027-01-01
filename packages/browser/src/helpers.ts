@@ -10,7 +10,7 @@ export interface InstallHelpersOptions {
    */
   lock?: boolean;
   /**
-   * Init-script mode: the scanner's secret for this process. The locked helpers keep it in a
+   * Init-script mode: the secret of this guard (one per guarded context or page). The locked helpers keep it in a
    * closure and answer `prove(challenge)` with a SHA-256 of it and the challenge, so the scanner
    * can tell its own locked copy from one the page locked. Never passed to `evaluate`.
    */

@@ -75,6 +75,21 @@ const pages: Record<string, string> = {
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Frame</title></head>' +
     '<body><iframe id="f" title="Child" src="/child.html"></iframe>' +
     "<script>document.getElementById('f').contentWindow.name;</script></body></html>",
+  // A popup that locks a fake whose `prove` is borrowed from its opener's helpers.
+  '/borrow-opener.html':
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Opener</title></head>' +
+    '<body><button type="button" id="open">Open</button>' +
+    "<script>document.getElementById('open').addEventListener('click', function () { window.open('/borrow-popup.html'); });</script></body></html>",
+  '/borrow-popup.html':
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Popup</title><script>' +
+    "try { Object.defineProperty(window, '__clearA11y', { value: { selector: function () { return 'x'; }, prove: window.opener.__clearA11y.prove }, configurable: false }); } catch (e) {}" +
+    '</script></head><body><p id="x">Second</p></body></html>',
+  // A page that makes installing throw: defining the name does nothing, and Reflect.apply fails.
+  '/install-breaker.html':
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Breaker</title><script>' +
+    "var dp = Object.defineProperty; Object.defineProperty = function (o, k, d) { return k === '__clearA11y' ? o : dp(o, k, d); };" +
+    "Reflect.apply = function () { throw new Error('no'); };" +
+    '</script></head><body><p>First</p><p id="x">Second</p></body></html>',
   '/opener.html':
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Opener</title></head>' +
     '<body><button type="button" id="open">Open</button>' +
@@ -262,6 +277,33 @@ describe('page helpers the page tries to replace (#529, integration)', () => {
       await popup.waitForLoadState();
       await ensureHelpers(popup);
       expect(await readChild(popup)).toEqual(CHILD_READ);
+    } finally {
+      await close();
+    }
+  });
+
+  it('gives a popup of a page guarded on its own no answer to borrow from its opener', async () => {
+    // Like the live session's tabs: the page is guarded, its context isn't, so popups aren't.
+    const context = await session.browser.newContext();
+    try {
+      const p = await context.newPage();
+      await guardHelpers(p);
+      await gotoAndSettle(p, `${origin}/borrow-opener.html`);
+      const [popup] = await Promise.all([p.waitForEvent('popup'), p.click('#open')]);
+      await popup.waitForLoadState();
+      await expect(ensureHelpers(popup)).rejects.toThrow(/defines window\.__clearA11y itself/);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('keeps a guarded page’s helpers when the page breaks what installing uses', async () => {
+    const { page: p, close } = await session.newPage({ name: 'desktop', width: 1280, height: 800 });
+    try {
+      await gotoAndSettle(p, `${origin}/install-breaker.html`);
+      await ensureHelpers(p);
+      for (const frame of p.frames()) await ensureFrameHelpers(frame);
+      expect(await readChild(p)).toEqual(CHILD_READ);
     } finally {
       await close();
     }
