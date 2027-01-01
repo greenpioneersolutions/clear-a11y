@@ -16,3 +16,5 @@ export const reposDir = join(root, 'repos');
 export const externalDir = join(root, 'external');
 /** Expected findings for the external sources: expected/external/<source>.json. */
 export const externalExpectedDir = join(expectedDir, 'external');
+/** Criterion suites: fixture pages scored on one success criterion, tool by tool (#194). */
+export const suitesDir = join(root, 'suites');

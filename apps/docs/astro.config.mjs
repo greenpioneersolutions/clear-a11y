@@ -25,12 +25,18 @@ export default defineConfig({
       description:
         'Open-source accessibility testing that works like a human accessibility expert, not just a rules scanner.',
       favicon: '/favicon.svg',
-      customCss: ['./src/styles/custom.css'],
-      // Footer: keeps the GitHub link and theme picker on narrow pages without a sidebar (1.4.10).
+      // The brand (#215, #217): the self-hosted typeface and the tokens first, then custom.css,
+      // which maps Starlight's colours and fonts onto the tokens and holds the fixes found by
+      // scanning this site.
+      customCss: ['./src/styles/brand/index.css', './src/styles/custom.css'],
+      // Footer: keeps the GitHub link and theme picker on narrow pages without a sidebar (1.4.10),
+      // then the website's brand footer with links to the marketing pages (#217).
+      // SiteTitle: the brand mark beside the site name, a link to the website's home page.
       // SocialIcons: adds a "Website" link back to the marketing pages (src/pages/, #216) beside
       // the GitHub link, in the header and in the mobile menu.
       components: {
         Footer: './src/components/Footer.astro',
+        SiteTitle: './src/components/SiteTitle.astro',
         SocialIcons: './src/components/SocialIcons.astro',
       },
       social: [{ icon: 'github', label: 'Clear A11Y on GitHub', href: repoUrl }],

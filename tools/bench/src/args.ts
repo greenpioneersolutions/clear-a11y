@@ -1,3 +1,12 @@
+import {
+  CRITERION_SUITES,
+  SUITE_TOOLS,
+  isCriterionSuite,
+  isSuiteTool,
+  type CriterionSuiteId,
+  type SuiteToolId,
+} from './suites/tools.js';
+
 export interface BenchArgs {
   label?: string;
   out: string;
@@ -14,8 +23,14 @@ export interface BenchArgs {
   /**
    * `seeded` (default): fixtures/site, the pages written alongside the engines.
    * `external`: fixtures/external, test material we did not write, scored separately (ADR 0024).
+   * `non-text-contrast`: a criterion suite (fixtures/suites/<id>.json): its pages scanned by each
+   * tool in `tools` and scored on its one criterion, to <out>/<id>/ (#194).
    */
-  suite: 'seeded' | 'external';
+  suite: 'seeded' | 'external' | CriterionSuiteId;
+  /** Criterion suites only: the tools to run head to head (default: all of `SUITE_TOOLS`). */
+  tools?: SuiteToolId[];
+  /** Criterion suites only: the IBM Equal Access engine file (`ace.js`) for its adapter. */
+  ibmEngine?: string;
   /** External suite only: these source ids (alphagov, w3c-bad, act-rules, govuk-patterns). */
   sources?: string[];
   /**
@@ -89,8 +104,8 @@ export function parseShard(value: string): { index: number; total: number } {
 
 /**
  * Parses `--label=x --out=dir --filter=keyboard/ --concurrency=2 --ai=mock --suite=external
- * --sources=alphagov,act-rules --shard=1/3 --color-schemes=light,dark` (also accepts
- * `--flag value`).
+ * --sources=alphagov,act-rules --shard=1/3 --color-schemes=light,dark --tools=clear-a11y,axe-core
+ * --ibm-engine=<ace.js>` (also accepts `--flag value`).
  */
 export function parseArgs(argv: readonly string[]): BenchArgs {
   const get = getter(argv);
@@ -101,8 +116,28 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
     throw new Error(`--ai only accepts "mock" (synthetic recorded responses), got "${ai}"`);
   }
   const suite = get('suite') ?? 'seeded';
-  if (suite !== 'seeded' && suite !== 'external') {
-    throw new Error(`--suite must be "seeded" or "external", got "${suite}"`);
+  if (suite !== 'seeded' && suite !== 'external' && !isCriterionSuite(suite)) {
+    throw new Error(
+      `--suite must be "seeded", "external" or a criterion suite (${CRITERION_SUITES.join(', ')}), got "${suite}"`,
+    );
+  }
+  const criterion = isCriterionSuite(suite);
+  const tools = get('tools')?.split(',').filter(Boolean);
+  const ibmEngine = get('ibm-engine');
+  if ((tools || ibmEngine) && !criterion) {
+    throw new Error(
+      `--tools and --ibm-engine need a criterion suite (${CRITERION_SUITES.join(', ')})`,
+    );
+  }
+  const unknownTool = tools?.find((t) => !isSuiteTool(t));
+  if (unknownTool) {
+    throw new Error(`--tools accepts ${SUITE_TOOLS.join(', ')}, got "${unknownTool}"`);
+  }
+  if (criterion && get('engines')) {
+    throw new Error('a criterion suite picks what runs with --tools, not --engines');
+  }
+  if (criterion && ai !== undefined) {
+    throw new Error('--ai=mock has recordings for the seeded suite only');
   }
   const sources = get('sources')?.split(',').filter(Boolean);
   if (sources && suite !== 'external') throw new Error('--sources needs --suite=external');
@@ -129,6 +164,8 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
   }
   return {
     suite,
+    ...(tools?.length ? { tools: tools.filter(isSuiteTool) } : {}),
+    ...(ibmEngine ? { ibmEngine } : {}),
     ...(shard ? { shard } : {}),
     ...(sources?.length ? { sources } : {}),
     ...(label ? { label } : {}),
