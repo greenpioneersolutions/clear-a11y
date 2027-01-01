@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Library: your loans, with a due date clipped under text spacing</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      a { color: #1a5fb4; }
+      .loan { max-width: 320px; border: 1px solid #555; padding: 12px; }
+      .loan h2 { margin: 0 0 8px; font-size: 1.25rem; }
+      /* An explicit focus style, so the result does not depend on the platform's default focus ring. */
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Seeded barrier, on the loans step of fixtures/flows/library-loans.flow.json: a one-line
+         box sized to a tight line height. The WCAG line height of 1.5 makes the line taller than
+         the box, so the due date is cut off (1.4.12). At the flow step, reached only after
+         signing in, engine-visual finds it on a replay of the flow (ADR 0035, section 4). */
+      #due-note { height: 1.2em; line-height: 1.1; overflow: hidden; margin: 0 0 8px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your loans</h1>
+      <div class="loan">
+        <h2>The Left Hand of Darkness</h2>
+        <p id="due-note">Due back Friday</p>
+        <p><a href="library-renewal.html">Renewal details</a></p>
+      </div>
+    </main>
+  </body>
+</html>

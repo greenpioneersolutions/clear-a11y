@@ -77,6 +77,8 @@ CLEAR_A11Y_FLOW_SHOP_USER=reader@example.test CLEAR_A11Y_FLOW_SHOP_PASSWORD=made
   node apps/cli/dist/main.js scan http://127.0.0.1:4173/flow/ok.html --flow fixtures/flows/shop-checkout.flow.json
 ```
 
+`flows/library-loans.flow.json` and `flows/library-loans-ok.flow.json` check text spacing (1.4.12) at a signed-in step (#212). Both sign in on `library-sign-in.html` (correct pattern). The first scans `library-loans.html` (one seeded barrier: a due date in a fixed-height box, cut off under the WCAG spacing, which engine-visual finds at the flow step on a replay of the flow). The second follows the "Renewal details" link and scans `library-renewal.html` (the correct pattern: the same box with a minimum height). Their values are `${env:CLEAR_A11Y_FLOW_LIBRARY_USER}` and `${env:CLEAR_A11Y_FLOW_LIBRARY_PASSWORD}`, set the same way.
+
 ## Sample repos (`repos/`)
 
 Each `repos/<name>/` is a tiny source tree (never installed or built, no `node_modules`) with seeded source-level barriers and correct-pattern files, plus `repos/<name>/expected.json`:
