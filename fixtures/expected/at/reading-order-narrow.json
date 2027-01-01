@@ -1,0 +1,15 @@
+{
+  "page": "at/reading-order-narrow.html",
+  "title": "Replace a light switch: reading order barrier at small widths",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/reading-order-narrow#1",
+      "wcag": ["1.3.2"],
+      "selector": "#switch-guide",
+      "layer": "at",
+      "description": "Only below 600 px wide, a max-width media query moves the \"Before you start\" safety box above the instructions with the order property. People who see the page read it first; a screen reader reads it after the instructions, as the DOM has it. The default desktop scan doesn't see it; the runner's reading-order pass at 320 CSS px does.",
+      "ruleId": "at/reading-order"
+    }
+  ]
+}

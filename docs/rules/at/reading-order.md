@@ -40,6 +40,18 @@ Engine-at also reads every floated box with text from the DOM, groups the floats
 
 A column or a story floated as one box (heading and text together, as in the correct pattern) is read in full, so it never matches. Neither does a grid of alike cards floated row by row, where no box is the heading of the one under it, nor short menu items. Boxes as wide as most of the group span the columns and are left out, and so are floats in navigation, menus, dialogs and popups. The finding is on the row when every box involved shares it, otherwise on the element holding the rows. It is always `needs-review`: whether the columns are meant to be read top to bottom is for a person to decide. This part reads the DOM in the engine's sequence checks, not with the virtual screen reader, so `"virtualScreenReader": false` leaves it on.
 
+### At the narrow layout
+
+Sites often move content only on small screens: a `max-width` media query that reverses a row, sets `order` or places grid items by area. The default scan reads the page at one desktop viewport, where the order is still fine. So, once per page, the runner also lays the page out at 320 × 256 CSS px (the size 1.4.10 Reflow names, and the width of a small phone) and runs this check there with the same virtual screen reader.
+
+- It runs in the default state at the scan's first viewport, and only when that viewport is wider than 320 px and no scan viewport is 320 px wide or narrower (the scan then reads the narrow layout itself). It doesn't run at recorded flow steps.
+- A quick look at the loaded page skips it when no width media query or container query sets a property that can move boxes (`order`, flex direction, grid placement, `float`, positioning, `transform`, `display`, writing direction) and no inline script reads the window size. Most pages skip the extra page load.
+- Its findings have `page.viewport` set to `320px`, the same tier and question as above, and a message and question that start with "At 320 CSS px wide". `evidence.data.layout` holds the width and height, and the scan viewport the pass ran from. The screenshot crop shows the narrow layout.
+- A container this rule already reports at a scan viewport isn't reported again at 320 px: only an order that differs at the narrow layout alone gets a second finding.
+- The pass logs how long it took for each page it ran on (`engine-at: reading order at 320 CSS px on … took … ms`).
+
+Turn it off with `"at": { "narrowReadingOrder": false }` (it is also off with `"virtualScreenReader": false`). Columns built from floats (above) are checked at the scan viewport only.
+
 Found by the **virtual screen reader**: engine-at loads [Guidepup's Virtual Screen Reader](https://github.com/guidepup/virtual-screen-reader) into the page (offline, nothing is fetched) and reads the page the way a screen reader's virtual cursor does. It is a model of a screen reader, not a real one, so this rule never reports a `violation`. Turn it off with `"at": { "virtualScreenReader": false }`.
 
 ## Who it affects
@@ -67,6 +79,8 @@ Moved items that are all controls on their own (buttons, links, form fields with
 
 `evidence.announcement` is the spoken order; `evidence.data` has `spokenOrder`, `visualOrder`, `reorderedBy` (the CSS that moved them, for example `float: right` or `position: absolute`), `direction` (`ltr` or `rtl`) and, from the virtual screen reader, `meaning` (see the table above, with `from` and `to` for a split sentence and `text` for text among fields). A `likely` finding also has `sequence`. `itemBoxes` holds each item's box (`x`, `y`, `width`, `height` in page CSS px), item for item with `spokenOrder`. When screenshots are on, `evidence.screenshot` is a crop around those boxes and `screenshotClip` says which part of the page it shows, in the same units.
 
+A finding from the narrow layout also has `layout` (`width`, `height`, `scanViewport`, `scanWidth`), and its `page.viewport` is `320px`.
+
 For columns built from floats, `reorderedBy` is `float (columns built row by row)`, `spokenOrder` is the boxes' text in DOM order, `visualOrder` is the same text column by column, `columns` is how many columns there are, and `headingsSplit` lists each heading, the text under it and what is read in between.
 
 The HTML report shows the two orders side by side: "Screen reader order" next to "On-screen order", as two numbered lists. Each item says where it sits in the other list ("shown 3rd", "read 1st", or "same place"), so you can answer the question without opening the page. Above the lists, the screenshot crop has each item's number in the screen reader order drawn at its top left corner, so following the numbers from 1 shows the reading order on the page itself. With JavaScript, the report's **Reading order** view lists every finding that has this comparison.
@@ -74,6 +88,8 @@ The HTML report shows the two orders side by side: "Screen reader order" next to
 ## How to fix
 
 Write the content in the order it should be read, and don't reorder it with CSS (flex or grid order, right floats, or positioning):
+
+When the order changes only on small screens, put the content in the DOM in the order the small layout shows it, and let the wide layout place it without reordering, for example with a sidebar that comes first in the DOM and first on the line. A media query that only stacks boxes in DOM order is fine; one that moves a box up with `order` or grid placement is what this check reports.
 
 For columns built from floats, float each column (or each story, its heading and its text together) as one element, so the DOM holds one column after the other:
 
@@ -123,3 +139,5 @@ For columns built from floats, float each column (or each story, its heading and
 - Correct pattern: [`fixtures/site/at/reading-order-sentence-ok.html`](../../../fixtures/site/at/reading-order-sentence-ok.html)
 - Barrier (columns built from floats row by row, F1): [`fixtures/site/at/reading-order-float-columns.html`](../../../fixtures/site/at/reading-order-float-columns.html)
 - Correct pattern: [`fixtures/site/at/reading-order-float-columns-ok.html`](../../../fixtures/site/at/reading-order-float-columns-ok.html)
+- Barrier (reordered only below 600 px, found at 320 CSS px): [`fixtures/site/at/reading-order-narrow.html`](../../../fixtures/site/at/reading-order-narrow.html)
+- Correct pattern: [`fixtures/site/at/reading-order-narrow-ok.html`](../../../fixtures/site/at/reading-order-narrow-ok.html)

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Replace a light switch: reading order barrier at small widths</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 60rem; margin: 0 auto; padding: 1rem; }
+      *, *::before, *::after { box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      h2 { font-size: 1.25rem; margin: 0 0 0.5rem; }
+      p { margin: 0; }
+      .guide { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; }
+      .guide > div { min-width: 0; padding: 0.75rem; border: 1px solid #595959; }
+      /* Seeded barrier (1.3.2, F1): on small screens the safety box is moved up with the order
+         property, so people who see the page read it first, while a screen reader still reads it
+         after the instructions, as the DOM has it. At full width the two boxes sit side by side in
+         DOM order. */
+      @media (max-width: 600px) {
+        .guide { grid-template-columns: 1fr; }
+        .guide-warning { order: -1; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Replace a light switch</h1>
+      <div id="switch-guide" class="guide">
+        <div class="guide-steps">
+          <h2>What to do</h2>
+          <p>
+            Unscrew the faceplate, loosen the terminal screws and move each wire to the same
+            terminal on the new switch. Screw the new faceplate on and test the light.
+          </p>
+        </div>
+        <div class="guide-warning">
+          <h2>Before you start</h2>
+          <p>
+            Switch off the lighting circuit at the fuse box and check that the light no longer
+            comes on. Never touch the wires while the circuit is live.
+          </p>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

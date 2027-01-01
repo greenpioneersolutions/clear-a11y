@@ -47,6 +47,12 @@
       "types": "./dist/screen-reader-nav.d.ts",
       "import": "./dist/screen-reader-nav.js",
       "default": "./dist/screen-reader-nav.js"
+    },
+    "./reading-order": {
+      "@clear-a11y/source": "./src/reading-order.ts",
+      "types": "./dist/reading-order.d.ts",
+      "import": "./dist/reading-order.js",
+      "default": "./dist/reading-order.js"
     }
   },
   "files": [

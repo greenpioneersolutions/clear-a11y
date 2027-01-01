@@ -126,7 +126,7 @@ function appNarrowed(native: NarrowingConfig['native']): boolean {
  * `engines`: a scanned page is not covered for the checks that were off.
  *
  * URL and repo scans: an engine in `engines` (all but `pdf` are on by default), the
- * accessibility-tree engine's virtual screen reader, a `visual.*` check set to `false`, a
+ * accessibility-tree engine's virtual screen reader, `at.narrowReadingOrder: false`, a `visual.*` check set to `false`, a
  * per-engine option that turns a check off with `0` (`visual.maxContrastCandidates`,
  * `visual.maxNonTextCandidates`, `visual.maxHoverTriggers`, `visual.maxHoverFocusContrast`,
  * `at.probeButtons`, `at.probeForms`,
@@ -154,6 +154,8 @@ export function enginesNarrowedByConfig(
   if (DEFAULT_ON_ENGINES.some((key) => toggles[key] === false)) return true;
   const at = raw(config.at);
   if (at['virtualScreenReader'] === false) return true;
+  // The runner's reading-order pass at 320 CSS px (narrow-reading-order.ts).
+  if (at['narrowReadingOrder'] === false) return true;
 
   const visual = raw(config.visual);
   if (VISUAL_CHECKS.some((check) => visual[check] === false)) return true;
