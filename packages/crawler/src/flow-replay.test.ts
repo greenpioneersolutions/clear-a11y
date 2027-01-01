@@ -507,6 +507,15 @@ describe('playwrightFlowDriver', () => {
         click: async () => {
           calls.push('mouse click');
         },
+        move: async () => {
+          calls.push('mouse move');
+        },
+        down: async () => {
+          calls.push('mouse down');
+        },
+        up: async () => {
+          calls.push('mouse up');
+        },
       },
     } as unknown as Parameters<typeof playwrightFlowDriver>[0];
     return { driver: playwrightFlowDriver(page), calls };
@@ -519,7 +528,7 @@ describe('playwrightFlowDriver', () => {
     expect(calls).toEqual(['scroll', 'state visible', 'state stable', 'state enabled']);
     const checkbox = await driver.find({ role: 'checkbox', name: 'Remember me' }, 5_000);
     await expect(checkbox.setChecked(true, 5_000)).rejects.toThrow(/could not be checked/);
-    expect(calls.filter((c) => c.endsWith('click'))).toEqual([]);
+    expect(calls.filter((c) => /click|mouse/.test(c))).toEqual([]);
   });
 });
 

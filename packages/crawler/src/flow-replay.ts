@@ -12,7 +12,12 @@ import {
   type FlowStep,
   type FlowTarget,
 } from '@clear-a11y/core';
-import { CLICK_CHECK_REASONS, findClickPoint, INTERACTIVE_SELECTOR } from './click-check.js';
+import {
+  CLICK_CHECK_REASONS,
+  findClickPoint,
+  INTERACTIVE_SELECTOR,
+  settleAfterHover,
+} from './click-check.js';
 
 /**
  * Replays a recorded flow (ADR 0035): runs its steps on a live page and calls back at each `scan`
@@ -151,15 +156,16 @@ const MAX_NESTED_CONTROLS = 20;
  * its text, a button input's value, image alt text, title), each cut short, and whether it is a
  * form field.
  *
- * The controls inside it (`interactive`, through open shadow roots; hidden ones skipped) are read
- * apart, into `nestedNames`: a click on the target can land on one of them, so a commit-like word
+ * The controls inside it (`interactive`, through open shadow roots; hidden ones too, since hovering
+ * can show them) are read apart, into `nestedNames`: a click on the target can land on one of them, so a commit-like word
  * there counts for the step too, but it isn't the element's own name. Each nested name is its
  * aria-label, aria-labelledby text, labels, title, a button's value, alt and its shown text
  * (hidden and aria-hidden parts left out), each cut short on its own.
  *
  * It fails closed: a nested control whose name has no letter or digit (an icon-only button, a
- * "×", a title of "-"), a frame or embedded object, a shadow host with no open root and nothing
- * shown in the light tree, or more than `maxNested` controls sets `nestedUnreadable`. A field's
+ * "×", a title of "-"), a frame or embedded object, a shown custom element with no open shadow
+ * root, or more than `maxNested` controls sets `nestedUnreadable`. Text reads put a space at
+ * every element's edge, so "<div>Delete</div><div>order</div>" reads as two words. A field's
  * value is never read.
  */
 function readControl(
@@ -182,10 +188,36 @@ function readControl(
     .filter((id) => id.length > 0)
     .map((id) => el.ownerDocument.getElementById(id)?.textContent ?? '');
   const alts = [...el.querySelectorAll('img[alt]')].map((img) => img.getAttribute('alt') ?? '');
+  const hidden = (e: Element): boolean => {
+    if (e.hasAttribute('hidden')) return true;
+    const cs = getComputedStyle(e);
+    return cs.display === 'none' || cs.visibility === 'hidden';
+  };
+  // The text in `root` with a space at every element's edge, so markup with no spaces between
+  // elements ("<p>Blue mug</p><div>Remove</div>") doesn't glue words together. `shown` leaves out
+  // hidden and aria-hidden parts. At most `max` characters.
+  const textOf = (root: Node, shown: boolean): string => {
+    let out = '';
+    const walk = (n: Node, depth: number): void => {
+      if (out.length >= max * 4 || depth > 50) return;
+      if (n.nodeType === 3) {
+        out += n.textContent ?? '';
+        return;
+      }
+      if (!(n instanceof Element)) return;
+      if (shown && (hidden(n) || n.getAttribute('aria-hidden') === 'true')) return;
+      out += ' ';
+      for (const c of Array.from(n.childNodes)) walk(c, depth + 1);
+      out += ' ';
+    };
+    for (const c of Array.from(root.childNodes)) walk(c, 0);
+    return out.replace(/\s+/g, ' ').trim().slice(0, max);
+  };
+  const shownText = (root: Node): string => textOf(root, true);
   const parts = [
     el.getAttribute('aria-label') ?? '',
     ...labelledBy,
-    buttonInput ? ((el as HTMLInputElement).value ?? '') : (el.textContent ?? ''),
+    buttonInput ? ((el as HTMLInputElement).value ?? '') : textOf(el, false),
     el.getAttribute('alt') ?? '',
     ...alts,
     el.getAttribute('title') ?? '',
@@ -196,32 +228,12 @@ function readControl(
   // An object, not a `let`: it is set inside the callbacks below.
   const flags = { unreadable: false };
   const readable = (text: string): boolean => /[\p{L}\p{N}]/u.test(text);
-  const hidden = (e: Element): boolean => {
-    if (e.hasAttribute('hidden')) return true;
-    const cs = getComputedStyle(e);
-    return cs.display === 'none' || cs.visibility === 'hidden';
-  };
-  // The text a person sees in `root`: hidden and aria-hidden parts left out, at most `max`.
-  const shownText = (root: Node): string => {
-    let out = '';
-    const walk = (n: Node, depth: number): void => {
-      if (out.length >= max || depth > 50) return;
-      if (n.nodeType === 3) {
-        out += n.textContent ?? '';
-        return;
-      }
-      if (!(n instanceof Element)) return;
-      if (hidden(n) || n.getAttribute('aria-hidden') === 'true') return;
-      for (const c of Array.from(n.childNodes)) walk(c, depth + 1);
-    };
-    for (const c of Array.from(root.childNodes)) walk(c, 0);
-    return out.replace(/\s+/g, ' ').trim().slice(0, max);
-  };
   // The controls inside, through open shadow roots; shadow hosts whose tree can't be read.
   const controls: Element[] = [];
   const visit = (root: Element | ShadowRoot, depth: number): void => {
+    // Hidden ones too: hovering the target can show them under the pointer.
     for (const c of root.querySelectorAll(input.interactive)) {
-      if (!hidden(c)) controls.push(c);
+      controls.push(c);
       if (controls.length > input.maxNested) return;
     }
     for (const e of root.querySelectorAll('*')) {
@@ -229,9 +241,10 @@ function readControl(
       if (e.shadowRoot) {
         if (depth < 10) visit(e.shadowRoot, depth + 1);
         else flags.unreadable = true;
-      } else if (e.localName.includes('-') && !hidden(e) && !readable(shownText(e))) {
-        // A custom element with nothing readable in the light tree: it may draw from a closed
-        // shadow root, whose controls can't be seen.
+      } else if (e.localName.includes('-') && !hidden(e)) {
+        // A shown custom element with no open shadow root may draw from a closed one, whose
+        // controls can't be seen (a `<button>` there wrapping a `<slot>` gets clicks on the light
+        // text too), whatever its light tree says.
         const r = e.getBoundingClientRect();
         if (r.width > 0 && r.height > 0) flags.unreadable = true;
       }
@@ -270,8 +283,9 @@ function readControl(
       // A button's value attribute only: a field's value is what was typed.
       buttonLike ? (d.getAttribute('value') ?? '') : '',
       d.getAttribute('alt') ?? '',
-      // Its shown text, never a field's or an editable region's (what was typed).
-      dField ? '' : shownText(d),
+      // Its text, never a field's or an editable region's (what was typed): what is shown, or
+      // all of it for a control hidden until hover.
+      dField ? '' : hidden(d) ? textOf(d, false) : shownText(d),
     ]
       .map((p) => p.trim().slice(0, max))
       .filter(readable);
@@ -285,6 +299,9 @@ function readControl(
     ...(flags.unreadable ? { nestedUnreadable: true } : {}),
   };
 }
+
+/** Longest wait for the target to be found again once the pointer is on it (ms). */
+const HOVER_FIND_MS = 1_000;
 
 /** Waits between checks of a click point with something drawn over the target (ms). */
 const CLICK_RETRY_WAITS_MS = [100, 250, 500, 500, 1_000, 1_000];
@@ -322,7 +339,6 @@ async function clickOnTarget(page: Page, loc: Locator, timeout: number): Promise
   } catch {
     return refuse(CLICK_CHECK_REASONS.setup);
   }
-  let point: { x: number; y: number };
   try {
     let found = await findClickPoint(page, cdp, loc, box, viewport);
     // Something drawn over the target (a spinner, a toast) may go away, as Playwright's own
@@ -340,11 +356,28 @@ async function clickOnTarget(page: Page, loc: Locator, timeout: number): Promise
       );
     }
     if ('refused' in found) return refuse(CLICK_CHECK_REASONS[found.refused]);
-    point = found.point;
+    const point = found.point;
+    // Hover first: a `:hover` rule or a mouseover handler may reveal or move a nested action.
+    // The check runs again once that settles, and must pass at the same point.
+    await page.mouse.move(point.x, point.y);
+    await settleAfterHover(cdp);
+    // The target may be gone or renamed once hovered (a name from content that now includes a
+    // revealed action): then it isn't the same target any more.
+    const hoveredBox = await loc
+      .boundingBox({ timeout: Math.min(left(), HOVER_FIND_MS) })
+      .catch(() => null);
+    if (!hoveredBox) return refuse(CLICK_CHECK_REASONS.moved);
+    const again = await findClickPoint(page, cdp, loc, hoveredBox, viewport);
+    if ('refused' in again) return refuse(CLICK_CHECK_REASONS[again.refused]);
+    if (again.point.x !== point.x || again.point.y !== point.y) {
+      return refuse(CLICK_CHECK_REASONS.moved);
+    }
+    // No further move: the press lands where the pointer already is.
+    await page.mouse.down();
+    await page.mouse.up();
   } finally {
     await cdp.detach().catch(() => undefined);
   }
-  await page.mouse.click(point.x, point.y);
 }
 
 /** Sets a checkbox or radio by a checked click (`clickOnTarget`), then checks that it changed. */
@@ -617,15 +650,18 @@ async function runStep(
   }
 }
 
-/** Reads the element a step is about to act on for `onControl`; a failed read is left out. */
+/** Reads the element a step is about to act on for `onControl`; a failed read counts as unreadable. */
 async function noteControl(
   el: FlowElement,
   index: number,
   options: ReplayFlowOptions,
 ): Promise<void> {
   if (!options.onControl) return;
-  const seen = await el.describe().catch(() => undefined);
-  if (seen) options.onControl(index, seen);
+  // A read that fails says nothing about what is inside: fail closed, as an unknown step.
+  const seen = await el
+    .describe()
+    .catch((): FlowControlSeen => ({ field: false, nestedUnreadable: true }));
+  options.onControl(index, seen);
 }
 
 /** Replays `flow` on a Playwright page (see `runFlowSteps`). */

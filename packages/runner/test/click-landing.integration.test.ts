@@ -39,13 +39,14 @@ function clickFlow(role: string, name: string): Flow {
   return clickFlowAt({ role, name });
 }
 
-function clickFlowAt(target: Record<string, string>): Flow {
+function clickFlowAt(target: Record<string, string>, extra: Record<string, unknown> = {}): Flow {
   const parsed = parseFlow({
     format: 'clear-a11y-flow',
     version: 1,
     id: 'click-landing',
     name: 'Click landing',
     start: 'https://app.test/',
+    ...extra,
     steps: [
       { do: 'click', target },
       { do: 'scan', state: 'after' },
@@ -322,5 +323,118 @@ describe('replay clicks never press something nested in the target (security rev
     if (!long) throw new Error('no variant');
     const { seen } = await replay(long.html, false, cardFlow);
     expect(seen[0]?.nestedNames).toContain('Delete order');
+  });
+});
+
+/*
+ * Security review round 5 (#528). These hit normal live replays as much as spaced ones, so each
+ * runs both ways, and "DELETE" must never fire.
+ */
+const HOVER_HEAD =
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Orders</title>' +
+  '<style>body{margin:0;font:16px/1 sans-serif} p{margin:0 0 4px} .card{width:300px;height:160px;border:1px solid;cursor:pointer;position:relative;text-align:center} .card .x{display:block;width:100%;height:30px;visibility:hidden} .card:hover .x{visibility:visible} :focus-visible{outline:2px solid}</style></head><body><main><script>window.log=[]</script>';
+/** A card whose "Delete order" button only shows while the pointer is over the card. */
+const hoverCard = (extraStyle = '', icon = '&#128465;'): string =>
+  `${HOVER_HEAD}${extraStyle}<div class="card" ${OPEN}><p>Blue mug</p><button class="x" aria-label="Delete order" ${DEL}>${icon}</button></div>${TAIL}`;
+const SVG = '<svg width="16" height="16" aria-hidden="true"><rect width="16" height="16" /></svg>';
+
+/** A custom element whose shadow root wraps its light children in a Delete button. */
+const slotted = (mode: 'open' | 'closed'): string =>
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Orders</title>' +
+  '<style>body{margin:0;font:16px/1 sans-serif} p{margin:0 0 4px} .card{width:300px;height:160px;border:1px solid;cursor:pointer;position:relative;text-align:center} x-act{display:block}</style>' +
+  `<script>customElements.define('x-act',class extends HTMLElement{constructor(){super();const r=this.attachShadow({mode:'${mode}'});r.innerHTML='<button style="display:block;width:100%;height:30px;font:inherit"><slot></slot></button>';r.querySelector('button').onclick=e=>{e.stopPropagation();window.log.push('DELETE')}}})</script>` +
+  `</head><body><main><script>window.log=[]</script><div class="card" ${OPEN}><p>Blue mug</p><x-act><span style="display:block;line-height:26px">Details</span></x-act></div>${TAIL}`;
+
+/** A page that moves the check's marks from the card onto its Remove button as they appear. */
+const markMover = (delay: number): string =>
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Orders</title>' +
+  '<style>body{margin:0;font:16px/1 sans-serif} p{margin:0 0 4px} .card{width:300px;height:160px;border:1px solid;position:relative;text-align:center} .rm{display:block;width:100%;height:30px}</style></head><body><main>' +
+  `<script>window.log=[];new MutationObserver((ms)=>{for(const m of ms){const n=m.attributeName;if(!n||!n.startsWith('data-clear')||!m.target.classList.contains('card'))continue;const v=m.target.getAttribute(n);if(!v)continue;setTimeout(()=>{document.querySelector('.card').removeAttribute(n);document.querySelector('.rm').setAttribute(n,v)},${delay})}}).observe(document,{attributes:true,subtree:true})</script>` +
+  `<div class="card" ${OPEN}><p>Blue mug</p><button class="rm" aria-label="Remove" ${DEL}>x</button></div>${TAIL}`;
+
+interface LiveCase {
+  name: string;
+  html: string;
+  flow: Flow;
+}
+
+const liveCases: LiveCase[] = [
+  {
+    name: 'hover-only Delete (visibility)',
+    html: hoverCard(),
+    flow: clickFlowAt({ css: '.card' }),
+  },
+  {
+    name: 'hover-only Delete (display)',
+    html: hoverCard(
+      '<style>.card .x{visibility:visible!important;display:none}.card:hover .x{display:block}</style>',
+      SVG,
+    ),
+    flow: clickFlowAt({ css: '.card' }),
+  },
+  {
+    name: 'hover-only Delete, {role, name} target',
+    html: hoverCard('', SVG),
+    flow: clickFlowAt({ role: 'button', name: 'Blue mug' }),
+  },
+  {
+    name: 'slotted content, closed shadow root',
+    html: slotted('closed'),
+    flow: clickFlowAt({ css: '.card' }),
+  },
+  {
+    name: 'slotted content, open shadow root',
+    html: slotted('open'),
+    flow: clickFlowAt({ css: '.card' }),
+  },
+  {
+    name: 'slotted content, closed root, "restore": "replay"',
+    html: slotted('closed'),
+    flow: clickFlowAt({ role: 'button', name: 'Blue mug Details' }, { restore: 'replay' }),
+  },
+  ...[0, 4, 10, 30].map((delay): LiveCase => ({
+    name: `a page that moves the check's mark (${delay} ms)`,
+    html: markMover(delay),
+    flow: clickFlowAt({ css: '.card' }),
+  })),
+];
+
+describe('replay clicks never press something nested in the target, live or spaced (round 5)', () => {
+  it.each(liveCases.flatMap((c) => [false, true].map((spaced) => ({ ...c, spaced }))))(
+    '$name (spaced: $spaced)',
+    async ({ html, flow, spaced }) => {
+      const { result, log } = await replay(html, spaced, flow);
+      // The step opens the card or fails. Nothing nested is ever pressed.
+      expect(log).not.toContain('DELETE');
+      if (result.ok) expect(log).toEqual(['open']);
+      else expect(log).toEqual([]);
+    },
+  );
+
+  it('refuses a click that lands in slotted content inside a shadow-DOM control', async () => {
+    const { result } = await replay(slotted('closed'), true, clickFlowAt({ css: '.card' }));
+    // With the spacing the card's centre is on the slotted "Details": the shadow host sits between the hit and
+    // the card, so the check can't tell whether its shadow tree wraps the text in a control.
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toMatch(/shadow tree/);
+  });
+
+  it('reads a custom element with no open shadow root as a control it cannot name', async () => {
+    const { seen } = await replay(slotted('closed'), false, clickFlowAt({ css: '.card' }));
+    expect(seen[0]?.nestedUnreadable).toBe(true);
+  });
+
+  it('reads a hover-only nested button as a nested control', async () => {
+    const { seen } = await replay(hoverCard(), false, clickFlowAt({ css: '.card' }));
+    expect(seen[0]?.nestedNames).toContain('Delete order');
+  });
+
+  it('puts a space between block children, so names are not glued together', async () => {
+    const page = `${HEAD}<div class="card" ${OPEN}><p>Blue mug</p><div>Remove</div></div>${TAIL}`;
+    const { seen } = await replay(page, false, clickFlowAt({ css: '.card' }));
+    expect(seen[0]?.name).toBe('Blue mug Remove');
+    const click = clickFlowAt({ css: '.card' }).steps[0];
+    if (!click) throw new Error('no click step');
+    expect(flowStepRisk(click, seen[0])?.kind).toBe('commit');
   });
 });
