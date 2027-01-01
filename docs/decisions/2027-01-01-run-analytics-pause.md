@@ -1,0 +1,5 @@
+## 2027-01-01: Run analytics is feature-complete for now
+
+- **Decision:** Treat run analytics ([ADR 0004](../adr/0004-run-analytics.md), [ADR 0026](../adr/0026-run-analytics-v2.md), [ADR 0031](../adr/0031-extension-and-mcp-run-events.md)) as feature-complete. New analytics work is taken on only to fix a bug, or when a team running the analytics server asks for something. Atlas (#75) uses the analytics data as it is; anything new it needs is raised on Atlas's own issue. Revisit once a team has run the analytics server for a few weeks and reported what's missing. Accepted by the maintainer from #122.
+- **Why:** Every entry point already reports, with source and coverage scope, and the server covers finding lifecycle, weekly trends, export, retention and an accessible dashboard. The recent follow-ups were edge-case honesty fixes that each reached fewer users than the one before. Analytics measures what the engines find, so time spent on detection and on proving it against real audits makes the analytics more useful too.
+- **Alternatives:** Keep taking analytics follow-ups as they come up: rejected, because without a real user the priorities are guesses.
