@@ -11,17 +11,7 @@ export const escapeDoesNotCloseRule: RuleMeta = {
   fix: 'Close the overlay on Escape and return focus to the control that opened it. Native `<dialog>` opened with `showModal()` does this for you.',
 };
 
-export interface EscapeInput {
-  /** The overlay was visible before Escape was pressed. */
-  openBefore: boolean;
-  /** The overlay is still visible after Escape. */
-  openAfter: boolean;
-}
-
-/** Pure analysis for keyboard/escape-does-not-close. */
-export function detectEscapeDoesNotClose(input: EscapeInput): boolean {
-  return input.openBefore && input.openAfter;
-}
+// The check is a trace monitor: `escapeCloses` in ../lib/monitors/escape-closes.ts (#196).
 
 /** What closing the overlay without Escape showed (from `closeOverlay`). */
 export interface CloseControlFacts {

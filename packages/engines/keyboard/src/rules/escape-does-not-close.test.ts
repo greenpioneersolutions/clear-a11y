@@ -1,5 +1,4 @@
 import {
-  detectEscapeDoesNotClose,
   escapeDoesNotCloseRule,
   escapeFindingText,
   hasKeyboardCloseControl,
@@ -25,14 +24,7 @@ describe('keyboard/escape-does-not-close', () => {
     expect(escapeDoesNotCloseRule.tier).toBe('needs-review');
   });
 
-  it('detects the barrier: the overlay stays open after Escape', () => {
-    expect(detectEscapeDoesNotClose({ openBefore: true, openAfter: true })).toBe(true);
-  });
-
-  it('does not flag the correct pattern', () => {
-    expect(detectEscapeDoesNotClose({ openBefore: true, openAfter: false })).toBe(false);
-    expect(detectEscapeDoesNotClose({ openBefore: false, openAfter: false })).toBe(false);
-  });
+  // The detection is the `escapeCloses` trace monitor, tested in ../lib/monitors.
 
   it('knows which state kinds are overlays and dialogs', () => {
     expect(isOverlayKind('modal')).toBe(true);
