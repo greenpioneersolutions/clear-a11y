@@ -134,16 +134,60 @@ export function isSameDocument(current: string, next: string): boolean {
   }
 }
 
+/** How many times `retryInterruptedNavigation` tries a navigation in all. */
+export const NAVIGATION_ATTEMPTS = 3;
+
+/**
+ * True for Playwright's error when a `goto` lost to another navigation that committed first,
+ * typically the page's own (a script that navigates after a control changed, a timer, a
+ * meta refresh): `Navigation to "…" is interrupted by another navigation to "…"`.
+ */
+export function isInterruptedNavigation(error: unknown): boolean {
+  return error instanceof Error && error.message.includes('is interrupted by another navigation');
+}
+
+/**
+ * Runs `navigate` (one or more `goto` calls) and, when the page's own navigation interrupted it,
+ * waits for that navigation's document to load (at most 5 seconds) and runs it again, up to
+ * `attempts` times in all. Any other error, or the last interruption, is thrown. For resets
+ * after a probe changed a control: the change may have started a navigation that commits while
+ * the reset's `goto` is in flight.
+ */
+export async function retryInterruptedNavigation<T>(
+  page: Pick<Page, 'waitForLoadState'>,
+  timeoutMs: number,
+  navigate: () => Promise<T>,
+  attempts = NAVIGATION_ATTEMPTS,
+): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await navigate();
+    } catch (error) {
+      if (attempt >= attempts || !isInterruptedNavigation(error)) throw error;
+      // The other navigation has committed (that is when Playwright reports the interruption);
+      // let its document load so the next attempt doesn't collide with it again.
+      await page
+        .waitForLoadState('load', { timeout: Math.min(timeoutMs, 5_000) })
+        .catch(() => undefined);
+    }
+  }
+}
+
 /**
  * Loads `url` as a fresh document (a real reload even for hash URLs) and waits until it settles.
  * Records the main document's response for `ctx.documentResponse` (`documentResponseOf`).
  */
 export async function gotoAndSettle(page: Page, url: string, timeoutMs = 30_000): Promise<void> {
   trackDocumentResponses(page);
-  if (isSameDocument(page.url(), url)) {
-    await page.goto('about:blank', { timeout: timeoutMs });
-  }
-  recordDocumentResponse(page, await page.goto(url, { waitUntil: 'load', timeout: timeoutMs }));
+  const response = await retryInterruptedNavigation(page, timeoutMs, async () => {
+    // Checked on every attempt: a page navigation that interrupted the last one may have left
+    // the page at another address, so the step through about:blank isn't needed any more.
+    if (isSameDocument(page.url(), url)) {
+      await page.goto('about:blank', { timeout: timeoutMs });
+    }
+    return page.goto(url, { waitUntil: 'load', timeout: timeoutMs });
+  });
+  recordDocumentResponse(page, response);
   await page
     .waitForLoadState('networkidle', { timeout: Math.min(timeoutMs, 5_000) })
     .catch(() => undefined);

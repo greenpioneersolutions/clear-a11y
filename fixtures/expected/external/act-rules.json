@@ -6985,7 +6985,7 @@
             "1.2.3"
           ],
           "selector": "*",
-          "layer": "at",
+          "layer": "ai",
           "description": "Video element visual content has accessible alternative: Failed Example 3",
           "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/c5a4ea/proposed/#failed-example-3"
         }
@@ -8241,7 +8241,7 @@
             "1.2.1"
           ],
           "selector": "*",
-          "layer": "at",
+          "layer": "ai",
           "description": "Audio element content has text alternative: Failed Example 1",
           "source": "https://www.w3.org/WAI/standards-guidelines/act/rules/e7aa44/proposed/#failed-example-1"
         }

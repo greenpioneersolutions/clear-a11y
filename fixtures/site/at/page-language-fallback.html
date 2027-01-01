@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Seeded barrier: a library's welcome page written in Swahili, but <html lang> says English.
+     Both are written in the Latin script, so the script check can't tell; eld doesn't know Swahili
+     and isn't sure of the text. The fallback detector (franc-min) reads it as Swahili, so the
+     page is asked about as needs-review. WCAG 3.1.1. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Karibu kwenye maktaba yetu</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      a { color: #1a5fb4; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Karibu kwenye maktaba yetu</h1>
+      <p>Maktaba yetu iko wazi kila siku isipokuwa Jumapili. Unaweza kuazima vitabu, kusoma magazeti na kutumia kompyuta bila malipo.</p>
+      <p>Watoto wanakaribishwa kila Jumamosi asubuhi kwa hadithi na michezo. Tafadhali muulize mkutubi yeyote ikiwa unahitaji msaada wa kupata kitabu.</p>
+      <p>Kadi ya maktaba ni bure kwa wakazi wote wa mji. Leta kitambulisho chako unapokuja kujiandikisha.</p>
+    </main>
+  </body>
+</html>

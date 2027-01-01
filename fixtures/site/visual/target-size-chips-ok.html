@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: filter chips with 24px remove buttons</title>
+    <link rel="stylesheet" href="../_assets/target-size-chips.css" />
+    <!-- Correct pattern (#207 lead 4): the same chips with the token set to 24px, so every remove
+         button is 24 by 24 CSS px and the spacing test doesn't apply (2.5.8). -->
+    <style>
+      :root { --chip-icon: 24px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Shoes</h1>
+      <h2>Filters</h2>
+      <ul class="chips">
+        <li class="chip">
+          <button class="chip-label" type="button">Size: 8</button>
+          <button class="chip-remove" type="button" aria-label="Remove the size filter"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M1 1 L9 9 M9 1 L1 9" stroke="#1a1a1a" stroke-width="2" /></svg></button>
+        </li>
+        <li class="chip">
+          <button class="chip-label" type="button">Colour: blue</button>
+          <button class="chip-remove" type="button" aria-label="Remove the colour filter"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M1 1 L9 9 M9 1 L1 9" stroke="#1a1a1a" stroke-width="2" /></svg></button>
+        </li>
+        <li class="chip">
+          <button class="chip-label" type="button">Under 50 pounds</button>
+          <button class="chip-remove" type="button" aria-label="Remove the price filter"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M1 1 L9 9 M9 1 L1 9" stroke="#1a1a1a" stroke-width="2" /></svg></button>
+        </li>
+      </ul>
+    </main>
+  </body>
+</html>
