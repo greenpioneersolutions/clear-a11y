@@ -6,6 +6,8 @@ Accessibility testing for pull requests. The action works out what a pull reques
 - **Stories**: Storybook stories of the changed components, from a built Storybook.
 - **Source**: accessibility lint of the changed source files (the [repo static layer](../../docs/repo-scanning.md)).
 
+Learn more about Clear A11Y, and why automated testing needs manual testing beside it, on [the website](https://greenpioneersolutions.github.io/clear-a11y/).
+
 It writes **SARIF** for GitHub code scanning, a self-contained **HTML report**, a **job summary** on the run page, and outputs you can gate on. It needs no Clear A11Y account, no API key and no token beyond what your workflow already has. The default AI provider is `none`; nothing leaves the runner unless your config turns on an AI provider or [run analytics](#run-analytics).
 
 ## Quick start

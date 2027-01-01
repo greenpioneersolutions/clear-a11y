@@ -234,6 +234,97 @@ export async function walkInPage(opts: WalkOptions): Promise<VirtualReading> {
       : undefined;
   };
 
+  /** A grid line given by number or name (`grid-column: 2`, `grid-area: side`), not a bare span. */
+  const explicitLine = (v: string) => v !== 'auto' && !v.startsWith('span');
+  /** A flex or grid child that `order` or explicit grid placement draws out of DOM order. */
+  const placed = (cs: CSSStyleDeclaration, grid: boolean) =>
+    cs.order !== '0' ||
+    (grid && (explicitLine(cs.gridRowStart) || explicitLine(cs.gridColumnStart)));
+  const movesSomeCache = new Map<Element, boolean>();
+  /**
+   * A flex or grid container that moves some of its children with `order` or explicit grid
+   * placement, so its unmoved children take part in the comparison (#199). Left out: a reversed
+   * flex direction and `grid-auto-flow: dense`, which move every child already; containers inside
+   * a control or a graphic; and moves of landmarks, overlays and popups (a sidebar placed beside
+   * the content is not a reading sequence). At most the first 200 children are looked at.
+   */
+  const movesSome = (parent: Element, ps: CSSStyleDeclaration) => {
+    const hit = movesSomeCache.get(parent);
+    if (hit !== undefined) return hit;
+    const flex = ps.display.includes('flex');
+    const grid = ps.display.includes('grid');
+    const result =
+      (flex || grid) &&
+      !(flex && ps.flexDirection.endsWith('-reverse')) &&
+      !(grid && ps.gridAutoFlow.includes('dense')) &&
+      !parent.closest(CONTROL) &&
+      !parent.closest('[role=img], svg, math') &&
+      Array.from(parent.children)
+        .slice(0, 200)
+        .some(
+          (k) =>
+            placed(getComputedStyle(k), grid) &&
+            !k.matches(NOT_SEQUENCE) &&
+            !k.querySelector(NOT_SEQUENCE),
+        );
+    movesSomeCache.set(parent, result);
+    return result;
+  };
+  const siblingCache = new Map<
+    Element,
+    { item: string; container: string; direction: 'ltr' | 'rtl' } | null
+  >();
+  /**
+   * The nearest unmoved child (itself or an ancestor) of a container that moves another child with
+   * `order` or grid placement (`movesSome`). Such a child is compared with the moved one, unless it
+   * is not part of the reading sequence: pinned or out of the flow (`position: fixed`, `sticky`,
+   * `absolute`), moved by its own geometry, a landmark, overlay or popup (or holding one), or
+   * tiny or off-screen (text only for screen readers). Hidden children have no box and never take
+   * part; children with nothing to say are dropped outside the page (`isDecorativeChild`).
+   */
+  const siblingOf = (el: Element | null) => {
+    if (!el) return undefined;
+    const hit = siblingCache.get(el);
+    if (hit !== undefined) return hit ?? undefined;
+    let found: { item: string; container: string; direction: 'ltr' | 'rtl' } | null = null;
+    for (
+      let node: Element | null = el, depth = 0;
+      node && node !== document.body && depth < 8;
+      depth++
+    ) {
+      const parent: Element | null = node.parentElement;
+      if (!parent) break;
+      const ps = getComputedStyle(parent);
+      if (movesSome(parent, ps)) {
+        const cs = getComputedStyle(node);
+        const r = node.getBoundingClientRect();
+        const counts =
+          !placed(cs, ps.display.includes('grid')) &&
+          cs.position !== 'fixed' &&
+          cs.position !== 'sticky' &&
+          cs.position !== 'absolute' &&
+          !geometryKind(node, parent, ps) &&
+          !node.matches(NOT_SEQUENCE) &&
+          !node.querySelector(NOT_SEQUENCE) &&
+          r.width >= 4 &&
+          r.height >= 4 &&
+          r.right + scrollX > 0 &&
+          r.bottom + scrollY > 0;
+        if (counts) {
+          found = {
+            item: h.selector(node),
+            container: h.selector(parent),
+            direction: ps.direction === 'rtl' ? 'rtl' : 'ltr',
+          };
+          break;
+        }
+      }
+      node = parent;
+    }
+    siblingCache.set(el, found);
+    return found ?? undefined;
+  };
+
   const textBox = (node: Node) => {
     const range = document.createRange();
     range.selectNodeContents(node);
@@ -283,6 +374,7 @@ export async function walkInPage(opts: WalkOptions): Promise<VirtualReading> {
         ? box(el.getBoundingClientRect())
         : undefined;
     const move = reordered(el);
+    const sibling = siblingOf(el);
     const parts = isText ? undefined : nameParts(el);
     // The reader speaks a <button>'s value after its name; real screen readers don't. Taken out
     // of the phrase outside the page (withoutButtonValue).
@@ -299,6 +391,7 @@ export async function walkInPage(opts: WalkOptions): Promise<VirtualReading> {
       text: isText,
       ...(rect ? { rect } : {}),
       ...(move ? { reorder: move } : {}),
+      ...(sibling ? { sibling } : {}),
       ...(parts ? { nameParts: parts } : {}),
       ...(buttonValue ? { buttonValue } : {}),
     };

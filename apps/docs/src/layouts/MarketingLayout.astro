@@ -16,51 +16,19 @@
 import '../styles/brand/index.css';
 import Footer from '../components/brand/Footer.astro';
 import Header from '../components/brand/Header.astro';
-import {
-  DOCS_LINKS,
-  HOME,
-  MARKETING_PAGES,
-  documentTitle,
-  type SitePage,
-} from '../site/pages.ts';
+import { basePath, footerGroups, headerNav, repoUrl } from '../site/links.ts';
+import { HOME, documentTitle, type SitePage } from '../site/pages.ts';
 
 interface Props {
   page: SitePage;
 }
 
 const { page } = Astro.props;
-const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const base = basePath(import.meta.env.BASE_URL);
 const to = (path: string) => `${base}${path}`;
-const repoUrl = (
-  process.env['DOCS_REPO_URL'] || 'https://github.com/greenpioneersolutions/clear-a11y'
-).replace(/\/$/, '');
-const link = (p: { path: string; label: string }) => ({ href: to(p.path), label: p.label });
-
-const navItems = [...MARKETING_PAGES.map(link), link(DOCS_LINKS.home)];
-// The docs links follow the order of the docs sidebar, and the home page is the brand link above
-// the groups, so the links the footer shares with the docs navigation come in the same order
-// (WCAG 3.2.3) and each address has one name (3.2.4).
-const footerGroups = [
-  { title: 'Website', links: MARKETING_PAGES.map(link) },
-  {
-    title: 'Docs',
-    links: [
-      { href: to(DOCS_LINKS.home.path), label: 'Docs home' },
-      link(DOCS_LINKS.start),
-      link(DOCS_LINKS.cli),
-      link(DOCS_LINKS.coverage),
-      link(DOCS_LINKS.rules),
-    ],
-  },
-  {
-    title: 'Project',
-    links: [
-      link(DOCS_LINKS.contributing),
-      link(DOCS_LINKS.design),
-      { href: repoUrl, label: 'Clear A11Y on GitHub' },
-    ],
-  },
-];
+// The header and footer links come from src/site/links.ts, which the docs pages' footer reads too.
+const navItems = headerNav(to);
+const groups = footerGroups(to, repoUrl(process.env['DOCS_REPO_URL']));
 const canonical = Astro.site ? new URL(to(page.path), Astro.site).href : undefined;
 ---
 
@@ -99,7 +67,7 @@ const canonical = Astro.site ? new URL(to(page.path), Astro.site).href : undefin
     <main id="main" class="site-main">
       <slot />
     </main>
-    <Footer homeHref={to(HOME.path)} groups={footerGroups} />
+    <Footer homeHref={to(HOME.path)} groups={groups} />
   </body>
 </html>
 

@@ -22,6 +22,7 @@ import {
   parseScanResult,
   renderAnalyticsHtml,
   toText,
+  WEBSITE_URL,
   writeReports,
   type AnalyticsDashboardData,
   type ReportFormat,
@@ -212,6 +213,7 @@ export function createProgram(io: Io = processIo): Command {
       'Accessibility testing that works like a human expert: keyboard, states, reflow and the accessibility tree, not just rules.',
     )
     .version(VERSION)
+    .addHelpText('after', `\nLearn more about Clear A11Y: ${WEBSITE_URL}`)
     .configureOutput({ writeOut: io.out, writeErr: io.err })
     // Options belong to the command they follow, so `bench import-audit --out` is the
     // subcommand's --out, not bench's. Global options (--version) go before the command.

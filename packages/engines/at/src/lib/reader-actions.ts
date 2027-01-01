@@ -70,7 +70,8 @@ async function listenOnce(
  * With the opt-in real screen reader: presses the controls of the state and status findings
  * (`planReaderActions`, at most `MAX_READER_ACTIONS` per page view) and records what the reader
  * said on each (`confirmByActions`). Each action starts from a fresh load (`reload`). An action that
- * fails leaves its findings unchanged. Same findings, same order, same tiers.
+ * fails leaves its findings unchanged. Same findings, same order; only a contradicted `likely`
+ * finding changes tier, to `needs-review`.
  */
 export async function confirmWithReaderActions(
   reader: ScreenReaderAdapter,
