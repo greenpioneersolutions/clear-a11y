@@ -1,0 +1,115 @@
+---
+/**
+ * The marketing footer: the mark, one line on what Clear A11Y is, groups of links and the
+ * licence. A 4 px ink rule on top, the same weight as the focus path.
+ */
+import '../../styles/brand/index.css';
+import BrandMark from './BrandMark.astro';
+import type { NavItem } from './Nav.astro';
+
+interface Props {
+  homeHref: string;
+  groups: { title: string; links: NavItem[] }[];
+  navLabel?: string;
+}
+
+const { homeHref, groups, navLabel = 'Footer' } = Astro.props;
+---
+
+<footer class="ca-footer">
+  <div class="ca-footer__inner">
+    <div class="ca-footer__about">
+      <a class="ca-footer__brand" href={homeHref}>
+        <BrandMark size={20} />
+        <span>Clear A11Y</span>
+      </a>
+      <p>Open-source accessibility testing that works like a person does: keyboard, screen, zoom and all.</p>
+    </div>
+    <nav class="ca-footer__nav" aria-label={navLabel}>
+      {
+        groups.map((group) => (
+          <div class="ca-footer__group">
+            <p class="ca-footer__title">{group.title}</p>
+            <ul>
+              {group.links.map((link) => (
+                <li>
+                  <a href={link.href}>{link.label}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      }
+    </nav>
+    <p class="ca-footer__legal">Apache License 2.0. Not legal advice: automated testing finds part of what a full accessibility audit finds.</p>
+  </div>
+</footer>
+
+<style>
+  .ca-footer {
+    container: ca-footer / inline-size;
+    padding-block: var(--ca-space-7);
+    padding-inline: var(--ca-gutter);
+    border-top: var(--ca-path-width) solid var(--ca-color-ink);
+    background: var(--ca-color-surface);
+    color: var(--ca-color-ink);
+    font-size: var(--ca-text-base);
+  }
+  .ca-footer__inner {
+    display: grid;
+    gap: var(--ca-space-6);
+    max-width: var(--ca-content-max);
+    margin-inline: auto;
+  }
+  .ca-footer__about {
+    display: grid;
+    gap: var(--ca-space-3);
+    justify-items: start;
+    max-width: 28em;
+    color: var(--ca-color-muted);
+  }
+  .ca-footer__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ca-space-3);
+    min-height: 2.75rem;
+    color: var(--ca-color-ink);
+    font-size: var(--ca-text-lg);
+    font-weight: var(--ca-weight-heading);
+    text-decoration: none;
+  }
+  .ca-footer__nav {
+    display: grid;
+    gap: var(--ca-space-5);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  }
+  .ca-footer__title {
+    margin-bottom: var(--ca-space-2);
+    font-weight: var(--ca-weight-heading);
+  }
+  .ca-footer__group ul {
+    display: grid;
+    gap: var(--ca-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ca-footer__group a {
+    display: inline-block;
+    padding-block: var(--ca-space-1);
+  }
+  .ca-footer__legal {
+    padding-top: var(--ca-space-4);
+    border-top: 1px solid var(--ca-color-line);
+    font-size: var(--ca-text-sm);
+    color: var(--ca-color-muted);
+  }
+  @container ca-footer (min-width: 48rem) {
+    .ca-footer__inner {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    }
+    .ca-footer__legal {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

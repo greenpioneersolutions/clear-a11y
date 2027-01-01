@@ -1,0 +1,7 @@
+/*
+ * Everything a page needs for the brand (#215): the self-hosted typeface, the tokens and the base
+ * styles for `.ca` surfaces. Brand components import this file, so a page gets it by using one.
+ */
+@import '@fontsource-variable/figtree/index.css';
+@import './tokens.css';
+@import './base.css';

@@ -1,0 +1,116 @@
+/*
+ * Clear A11Y brand tokens (#215): the one place the website's colours, type, spacing, radius and
+ * focus ring are defined. tokens.ts holds the same values for tests and the design-system page;
+ * tokens.test.ts fails when the two differ and checks the contrast of every pair the components
+ * draw, in both themes.
+ *
+ * Themes follow `data-theme` on <html> (set by Starlight's theme picker, which resolves "auto"
+ * from the system setting). Any element can pin a theme for its subtree with
+ * `data-ca-theme="light"` or `data-ca-theme="dark"`, as the design-system page does to show both.
+ *
+ * Colours carry meaning. Violation red, likely amber, needs-review teal and resolved green mean
+ * the finding tiers and nothing else; focus blue is the brand, links and the focus ring.
+ */
+
+:root {
+  /* Type: one family, self-hosted (@fontsource-variable/figtree, OFL-1.1). */
+  --ca-font-sans: 'Figtree Variable', Figtree, ui-sans-serif, system-ui, sans-serif;
+  --ca-font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --ca-weight-body: 400;
+  --ca-weight-ui: 600;
+  --ca-weight-heading: 800;
+
+  --ca-text-sm: 0.875rem;
+  --ca-text-base: 1rem;
+  --ca-text-md: 1.125rem;
+  --ca-text-lg: 1.3125rem;
+  --ca-text-xl: 1.5rem;
+  --ca-text-2xl: 2.25rem;
+  --ca-text-3xl: 3rem;
+  --ca-text-display: 4.5rem;
+
+  --ca-leading-body: 1.6;
+  --ca-leading-heading: 1.12;
+  --ca-leading-display: 1.02;
+  --ca-tracking-display: -0.025em;
+  --ca-measure: 66ch;
+
+  /* Spacing on a 4 px grid. */
+  --ca-space-1: 0.25rem;
+  --ca-space-2: 0.5rem;
+  --ca-space-3: 0.75rem;
+  --ca-space-4: 1rem;
+  --ca-space-5: 1.5rem;
+  --ca-space-6: 2rem;
+  --ca-space-7: 3rem;
+  --ca-space-8: 4rem;
+  --ca-space-9: 6rem;
+
+  /* Radius by size of thing. Pills are for controls and focus-path stops only. */
+  --ca-radius-sm: 0.375rem;
+  --ca-radius-md: 0.75rem;
+  --ca-radius-lg: 1.25rem;
+  --ca-radius-pill: 999px;
+
+  /* Focus ring: 3 px of focus blue, 2 px clear of the control (WCAG 2.4.7, 2.4.11, 1.4.11). */
+  --ca-focus-width: 3px;
+  --ca-focus-offset: 2px;
+
+  /* The focus path line (brand mark, band spine). */
+  --ca-path-width: 4px;
+
+  /* Layout. */
+  --ca-content-max: 72rem;
+  /* Container units: the width of the nearest container, or of the viewport when there is none. */
+  --ca-gutter: max(1rem, 5cqi);
+  /*
+   * Type sizes are rem only (no viewport or container units), so text doubles when the reader
+   * doubles their text size (WCAG 1.4.4). Components step sizes with container queries instead:
+   * the hero headline is 2xl, then 3xl, then display as its container grows. Those breakpoints
+   * are in px, so a larger default text size never steps text down.
+   */
+}
+
+:root,
+[data-ca-theme='light'] {
+  color-scheme: light;
+  --ca-color-bg: #ffffff;
+  --ca-color-surface: #f2f5f9;
+  --ca-color-ink: #0f1d35;
+  --ca-color-muted: #48566b;
+  --ca-color-line: #d3dae4;
+  --ca-color-line-strong: #6b788c;
+  --ca-color-focus: #1457d6;
+  --ca-color-on-focus: #ffffff;
+  --ca-color-focus-tint: #e5edfc;
+  --ca-color-violation: #c0222b;
+  --ca-color-violation-tint: #fdeced;
+  --ca-color-likely: #9a5800;
+  --ca-color-likely-tint: #fdf1dc;
+  --ca-color-review: #00716d;
+  --ca-color-review-tint: #ddf4f2;
+  --ca-color-resolved: #157a3c;
+  --ca-color-resolved-tint: #e2f4e8;
+}
+
+:root[data-theme='dark'],
+[data-ca-theme='dark'] {
+  color-scheme: dark;
+  --ca-color-bg: #0b1322;
+  --ca-color-surface: #131e32;
+  --ca-color-ink: #edf1f7;
+  --ca-color-muted: #a8b3c5;
+  --ca-color-line: #27354d;
+  --ca-color-line-strong: #7887a0;
+  --ca-color-focus: #80b0ff;
+  --ca-color-on-focus: #0b1322;
+  --ca-color-focus-tint: #182c4f;
+  --ca-color-violation: #ff8a85;
+  --ca-color-violation-tint: #3a1a22;
+  --ca-color-likely: #f3b34c;
+  --ca-color-likely-tint: #35280f;
+  --ca-color-review: #4fd0c4;
+  --ca-color-review-tint: #0f302f;
+  --ca-color-resolved: #6bd396;
+  --ca-color-resolved-tint: #132f22;
+}

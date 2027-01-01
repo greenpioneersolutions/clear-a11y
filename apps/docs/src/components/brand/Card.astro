@@ -1,0 +1,68 @@
+---
+/**
+ * A short, self-contained piece of content: a title, a few sentences and, when it is about a
+ * finding, its tier. With `href` the title is the link. Cards sit in a grid the page lays out.
+ */
+import '../../styles/brand/index.css';
+import type { TierId } from '../../styles/brand/tokens.ts';
+import TierBadge from './TierBadge.astro';
+
+interface Props {
+  title: string;
+  level?: 2 | 3 | 4 | 5 | 6;
+  href?: string;
+  tier?: TierId;
+}
+
+const { title, level = 3, href, tier } = Astro.props;
+const Heading = `h${level}` as const;
+---
+
+<div class="ca-card">
+  <Heading class="ca-card__title">
+    {href ? <a href={href}>{title}</a> : title}
+  </Heading>
+  <div class="ca-card__body"><slot /></div>
+  {
+    tier && (
+      <p class="ca-card__tier">
+        Tier <TierBadge tier={tier} />
+      </p>
+    )
+  }
+</div>
+
+<style>
+  .ca-card {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: var(--ca-space-3);
+    min-width: 0;
+    padding: var(--ca-space-5);
+    border: 1px solid var(--ca-color-line);
+    border-radius: var(--ca-radius-md);
+    background: var(--ca-color-bg);
+    color: var(--ca-color-ink);
+  }
+  .ca-card__title {
+    font-size: var(--ca-text-lg);
+    overflow-wrap: anywhere;
+  }
+  .ca-card__title a {
+    color: inherit;
+    text-decoration-color: var(--ca-color-focus);
+  }
+  .ca-card__tier {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ca-space-2);
+    font-size: var(--ca-text-sm);
+    color: var(--ca-color-muted);
+  }
+  .ca-card__body {
+    color: var(--ca-color-muted);
+    max-width: var(--ca-measure);
+  }
+</style>

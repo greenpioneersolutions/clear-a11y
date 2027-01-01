@@ -1,0 +1,1008 @@
+---
+/**
+ * The design system page (#215): every brand token and component, live, in both themes. Held to
+ * the docs standard: zero findings of any tier in the dogfood scan (test/dogfood.integration.test.ts).
+ */
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { contrastRatio } from '@clear-a11y/core';
+import Band from '../../components/brand/Band.astro';
+import BrandMark from '../../components/brand/BrandMark.astro';
+import ButtonLink from '../../components/brand/ButtonLink.astro';
+import Card from '../../components/brand/Card.astro';
+import DisclosureLine from '../../components/brand/DisclosureLine.astro';
+import DisclosureNote from '../../components/brand/DisclosureNote.astro';
+import EssayLayout from '../../components/brand/EssayLayout.astro';
+import Figure from '../../components/brand/Figure.astro';
+import FocusPath from '../../components/brand/FocusPath.astro';
+import Footer from '../../components/brand/Footer.astro';
+import Header from '../../components/brand/Header.astro';
+import Hero from '../../components/brand/Hero.astro';
+import Nav from '../../components/brand/Nav.astro';
+import Stat from '../../components/brand/Stat.astro';
+import TierBadge from '../../components/brand/TierBadge.astro';
+import ThemePair from '../../components/design-system/ThemePair.astro';
+import {
+  COLOR_NAMES,
+  COLOR_ROLES,
+  CONTRAST_PAIRS,
+  MIN_RATIO,
+  TIERS,
+  hexToRgb,
+  palette,
+  radius,
+  space,
+  typeScale,
+  type ColorName,
+  type ThemeName,
+} from '../../styles/brand/tokens.ts';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const to = (path: string) => `${base}${path}`;
+const repoUrl = (
+  process.env['DOCS_REPO_URL'] || 'https://github.com/greenpioneersolutions/clear-a11y'
+).replace(/\/$/, '');
+const self = to('contributing/design-system/');
+
+// One destination per link name, everywhere on the page.
+const L = {
+  home: { href: to(''), label: 'Home' },
+  start: { href: to('getting-started/'), label: 'Getting started' },
+  cli: { href: to('guides/cli/'), label: 'CLI guide' },
+  measured: { href: to('concepts/coverage/'), label: 'How it is measured' },
+  architecture: { href: to('concepts/architecture/'), label: 'Architecture' },
+  rules: { href: to('reference/rules/'), label: 'Rules' },
+  top25: { href: to('blog/top-25-wcag-failures/'), label: 'Top 25 WCAG failures' },
+  contributing: { href: to('contributing/'), label: 'Contributing' },
+  design: { href: self, label: 'Design system' },
+  github: { href: repoUrl, label: 'Clear A11Y on GitHub' },
+};
+const navItems = [L.home, L.start, L.measured, L.rules, L.design];
+const footerGroups = [
+  { title: 'Use it', links: [L.start, L.cli, L.rules] },
+  { title: 'Learn', links: [L.measured, L.architecture, L.top25] },
+  { title: 'Project', links: [L.contributing, L.design, L.github] },
+];
+const adr0033 = to('architecture/adr/0033-website-demo-target/');
+
+const ratio = (theme: ThemeName, fg: ColorName, bg: ColorName) =>
+  contrastRatio(hexToRgb(palette[theme][fg]), hexToRgb(palette[theme][bg]));
+const fmt = (n: number) => `${(Math.floor(n * 10) / 10).toFixed(1)}:1`;
+
+const COLOR_GROUPS: { id: string; title: string; intro: string; names: ColorName[] }[] = [
+  {
+    id: 'colour-paper',
+    title: 'Paper and ink',
+    intro: 'Most of every page: text on a plain ground, with surfaces to group things.',
+    names: ['bg', 'surface', 'ink', 'muted', 'line', 'line-strong'],
+  },
+  {
+    id: 'colour-focus',
+    title: 'Focus blue',
+    intro: 'The brand colour. It marks where you are: links, the focus ring, the end of the path.',
+    names: ['focus', 'on-focus', 'focus-tint'],
+  },
+  {
+    id: 'colour-tiers',
+    title: 'Finding tiers',
+    intro: "The product's own tiers, each with a tint for badges. Only ever used for findings.",
+    names: ['violation', 'violation-tint', 'likely', 'likely-tint', 'review', 'review-tint', 'resolved', 'resolved-tint'],
+  },
+];
+if (COLOR_GROUPS.flatMap((g) => g.names).length !== COLOR_NAMES.length) {
+  throw new Error('Every colour token belongs in one group on the design-system page.');
+}
+
+const GROUND_NAMES: Partial<Record<ColorName, string>> = {
+  bg: 'On the page',
+  surface: 'On a surface',
+  'focus-tint': 'On the focus tint',
+  'violation-tint': 'On the violation tint',
+  'likely-tint': 'On the likely tint',
+  'review-tint': 'On the needs-review tint',
+  'resolved-tint': 'On the resolved tint',
+  focus: 'On the focus colour',
+};
+const grounds = Object.keys(GROUND_NAMES) as ColorName[];
+const sampleLabel = (fg: ColorName, kind: keyof typeof MIN_RATIO) => {
+  const name = kind === 'focus-ring' ? 'focus ring' : `${niceName(fg)} ${kind === 'non-text' ? 'mark' : 'text'}`;
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
+// Each sample names its colour, so no colour is told apart by colour alone (WCAG 1.4.1).
+const SAMPLE_NAMES: Partial<Record<ColorName, string>> = {
+  focus: 'focus blue',
+  violation: 'violation red',
+  likely: 'likely amber',
+  review: 'needs-review teal',
+  resolved: 'resolved green',
+  'line-strong': 'strong line',
+};
+const niceName = (c: ColorName) => SAMPLE_NAMES[c] ?? c.replace(/-/g, ' ');
+
+const typeSteps: { token: keyof typeof typeScale; px: string; weight: number; sample: string }[] = [
+  { token: 'display', px: '72', weight: 800, sample: 'Tests like a person.' },
+  { token: '3xl', px: '48', weight: 800, sample: 'One look for the site.' },
+  { token: '2xl', px: '36', weight: 800, sample: 'Band and page headings.' },
+  { token: 'xl', px: '24', weight: 800, sample: 'Subheadings and pull quotes.' },
+  { token: 'lg', px: '21', weight: 400, sample: 'Lead paragraphs under a headline.' },
+  {
+    token: 'md',
+    px: '18',
+    weight: 400,
+    sample: 'Body text on marketing pages and essays, set about 66 characters to a line.',
+  },
+  { token: 'base', px: '16', weight: 600, sample: 'Labels, links in navigation and buttons.' },
+  { token: 'base', px: '16', weight: 400, sample: 'Interface text: cards, notes and forms.' },
+  { token: 'sm', px: '14', weight: 400, sample: 'Captions, sources, dates and badges.' },
+];
+
+const headings = [
+  { depth: 2, slug: 'principles', text: 'How the brand works' },
+  { depth: 2, slug: 'colour', text: 'Colour' },
+  { depth: 2, slug: 'contrast', text: 'Contrast' },
+  { depth: 3, slug: 'contrast-light', text: 'Light theme' },
+  { depth: 3, slug: 'contrast-dark', text: 'Dark theme' },
+  { depth: 2, slug: 'type', text: 'Type' },
+  { depth: 2, slug: 'spacing', text: 'Spacing and radius' },
+  { depth: 2, slug: 'focus-ring', text: 'Focus ring' },
+  { depth: 2, slug: 'focus-path', text: 'The focus path' },
+  { depth: 2, slug: 'components', text: 'Components' },
+  ...[
+    ['hero', 'Hero'],
+    ['band', 'Band'],
+    ['figure', 'Figure'],
+    ['stat', 'Stat'],
+    ['card', 'Card'],
+    ['tier-badge', 'Tier badge'],
+    ['button-link', 'Button link'],
+    ['nav', 'Nav'],
+    ['header', 'Site header'],
+    ['footer', 'Site footer'],
+    ['disclosure-line', 'Disclosure line'],
+    ['disclosure-note', 'Disclosure note'],
+    ['essay-layout', 'Essay layout'],
+  ].map(([slug, text]) => ({ depth: 3, slug: slug!, text: text! })),
+];
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'Design system',
+    description:
+      'The Clear A11Y brand: colour, type, spacing, the focus path mark and the website components, live in both themes.',
+    // The examples need the width: the contents list below replaces the "On this page" column.
+    tableOfContents: false,
+  }}
+  headings={headings}
+>
+  <p>
+    The website and, later, the docs share one look. This page shows every token and component
+    live. Each example is drawn twice, in the light theme and in the dark theme, whatever theme you
+    picked for the docs. Tokens live in <code>apps/docs/src/styles/brand/</code> and components in
+    <code>apps/docs/src/components/brand/</code>; <a href={to('contributing/docs-site/')}
+      >Docs site</a
+    > explains how they fit into the site.
+  </p>
+  <p>
+    This page is held to the same bar as every docs page: the dogfood scan runs every Clear A11Y
+    engine on it, at 1280 and 320 CSS px, and fails on any finding.
+  </p>
+
+  <nav class="contents" aria-labelledby="contents-title">
+    <h2 id="contents-title" class="contents__title">On this page</h2>
+    <ul class="contents__list">
+      {
+        headings
+          .filter((h) => h.depth === 2)
+          .map((h) => (
+            <li>
+              <a href={`#${h.slug}`}>{h.text}</a>
+            </li>
+          ))
+      }
+    </ul>
+  </nav>
+
+  <h2 id="principles">How the brand works</h2>
+  <ul>
+    <li>
+      <strong>Colours carry meaning.</strong> The palette is the product's own finding tiers, used
+      the same way everywhere. Violation red, likely amber, needs-review teal and resolved green mean
+      those tiers and nothing else. Focus blue is the brand, links and the focus ring. Everything
+      else is ink on paper.
+    </li>
+    <li>
+      <strong>The focus path is the mark.</strong> Numbered tab stops lead to one goal in a focus ring.
+      Its line, 4 px of ink, reappears as the rule on stats, footers and essays, and as the spine that
+      runs through numbered bands.
+    </li>
+    <li>
+      <strong>One typeface.</strong> Figtree, self-hosted from <code>@fontsource-variable/figtree</code
+      >, so the site makes no third-party requests. Extra bold for headings, semibold for labels,
+      regular for reading.
+    </li>
+    <li>
+      <strong>Radius follows size.</strong> Pills for controls and stops, large corners for figures,
+      medium for cards, small for badges.
+    </li>
+  </ul>
+
+  <h2 id="colour">Colour</h2>
+  <p>
+    Each token has a value per theme. Use the custom property (<code>var(--ca-color-ink)</code>),
+    never the value: the theme swaps them.
+  </p>
+  {
+    COLOR_GROUPS.map((group) => (
+      <>
+        <h3 id={group.id}>{group.title}</h3>
+        <p>{group.intro}</p>
+        <ul class="swatches not-content">
+          {group.names.map((name) => (
+            <li class="swatch">
+              <span class="swatch__samples" aria-hidden="true">
+                <span
+                  class="swatch__sample"
+                  data-ca-theme="light"
+                  style={`background: var(--ca-color-${name})`}
+                />
+                <span
+                  class="swatch__sample"
+                  data-ca-theme="dark"
+                  style={`background: var(--ca-color-${name})`}
+                />
+              </span>
+              <span class="swatch__text">
+                <code class="swatch__name">--ca-color-{name}</code>
+                <span class="swatch__role">{COLOR_ROLES[name]}</span>
+                <span class="swatch__values">
+                  Light {palette.light[name]}, dark {palette.dark[name]}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </>
+    ))
+  }
+
+  <h2 id="contrast">Contrast</h2>
+  <p>
+    Every pairing the components draw, shown as itself with its contrast ratio. Text needs 4.5:1;
+    marks (control edges, tier shapes, the focus path) and the focus ring need 3:1 against what is
+    next to them. The unit test
+    <code>apps/docs/src/styles/brand/tokens.test.ts</code> checks all {CONTRAST_PAIRS.length} pairs in
+    both themes, so a token change that breaks one fails CI.
+  </p>
+  <ThemePair level={3} ids={['contrast-light', 'contrast-dark']} pad>
+    {
+      (theme: ThemeName) => (
+        <div class="grounds">
+          {grounds.map((ground) => (
+            <div class="ground" style={`background: var(--ca-color-${ground})`}>
+              <h4 class="ground__title" style={`color: var(--ca-color-${ground === 'focus' ? 'on-focus' : 'ink'})`}>
+                {GROUND_NAMES[ground]}
+              </h4>
+              <ul class="ground__list">
+                {CONTRAST_PAIRS.filter((p) => p.bg === ground).map((p) =>
+                  p.kind === 'text' || p.kind === 'large-text' ? (
+                    <li class="ground__item" style={`color: var(--ca-color-${p.fg})`}>
+                      <span>{sampleLabel(p.fg, p.kind)}</span>
+                      <span class="ground__ratio">{fmt(ratio(theme, p.fg, p.bg))}</span>
+                    </li>
+                  ) : (
+                    <li class="ground__item" style="color: var(--ca-color-ink)">
+                      <span>
+                        <span
+                          class:list={['ground__mark', { 'ground__mark--ring': p.kind === 'focus-ring' }]}
+                          style={`border-color: var(--ca-color-${p.fg})`}
+                          aria-hidden="true"
+                        />
+                        {sampleLabel(p.fg, p.kind)}
+                      </span>
+                      <span class="ground__ratio">{fmt(ratio(theme, p.fg, p.bg))}</span>
+                    </li>
+                  ),
+                )}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )
+    }
+  </ThemePair>
+
+  <h2 id="type">Type</h2>
+  <p>
+    Figtree Variable, one family, weights 400, 600 and 800. The sizes follow the classic scale in
+    Bringhurst's <cite>The Elements of Typographic Style</cite>. Type, spacing and radius are the
+    same in both themes.
+  </p>
+  <div class="ca specimen not-content">
+    <ul class="specimen__list">
+      {
+        typeSteps.map((step) => (
+          <li class="specimen__item">
+            <span
+              class:list={['specimen__sample', { 'specimen__sample--display': step.token === 'display' }]}
+              style={
+                step.token === 'display'
+                  ? undefined
+                  : `font-size: var(--ca-text-${step.token}); font-weight: ${step.weight}`
+              }
+            >
+              {step.sample}
+            </span>
+            <span class="specimen__meta">
+              <code>--ca-text-{step.token}</code>, {step.px} px, weight {step.weight}
+            </span>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+
+  <h2 id="spacing">Spacing and radius</h2>
+  <p>
+    Spacing steps are on a 4 px grid, from <code>--ca-space-1</code> to <code>--ca-space-9</code>.
+  </p>
+  <div class="ca scale not-content">
+    <ul class="scale__list">
+      {
+        Object.entries(space).map(([step, value]) => (
+          <li class="scale__item">
+            <span class="scale__bar" style={`inline-size: var(--ca-space-${step})`} aria-hidden="true" />
+            <span>
+              <code>--ca-space-{step}</code>, {parseFloat(value) * 16} px
+            </span>
+          </li>
+        ))
+      }
+    </ul>
+    <ul class="radii">
+      {
+        Object.entries(radius).map(([step, value]) => (
+          <li class="radii__item">
+            <span class="radii__box" style={`border-radius: var(--ca-radius-${step})`} aria-hidden="true" />
+            <span>
+              <code>--ca-radius-{step}</code>, {value.endsWith('rem') ? `${parseFloat(value) * 16} px` : 'pill'}
+            </span>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+
+  <h2 id="focus-ring">Focus ring</h2>
+  <p>
+    Everything focusable on a brand surface gets the same ring: 3 px of focus blue, 2 px clear of
+    the control (<code>--ca-focus-width</code>, <code>--ca-focus-offset</code>). It has a contrast
+    ratio of at least 3:1 against the page, surfaces and tints in both themes. Press Tab to move
+    through the examples on this page and see it on each link.
+  </p>
+  <ThemePair level={3} pad>
+    {
+      () => (
+        <div class="ring-demo">
+          <span class="ring-demo__control" aria-hidden="true" />
+          <p>A pill control drawn with its focus ring.</p>
+        </div>
+      )
+    }
+  </ThemePair>
+
+  <h2 id="focus-path">The focus path</h2>
+  <p>
+    The brand mark is a keyboard focus path: tab stops on a line that ends in a focus ring around
+    its target. Standing alone it is an image named "Clear A11Y"; next to the wordmark, and
+    wherever it repeats, it is decorative and hidden from screen readers.
+  </p>
+  <ul class="ca marks not-content">
+    <li class="marks__item">
+      <BrandMark label="Clear A11Y" size={48} />
+      <span class="marks__caption">Standing alone: an image named Clear A11Y.</span>
+    </li>
+    <li class="marks__item">
+      <span class="marks__lockup">
+        <BrandMark size={28} />
+        <span>Clear A11Y</span>
+      </span>
+      <span class="marks__caption">With the wordmark: the mark is decorative.</span>
+    </li>
+    <li class="marks__item">
+      <BrandMark size={18} />
+      <span class="marks__caption">Small, repeated: decorative.</span>
+    </li>
+  </ul>
+  <p>
+    The full focus path (<code>FocusPath.astro</code>) illustrates the hero. Its stops are a
+    real sequence, numbered in order. It is built from HTML, an ordered list and a sentence, so
+    screen readers read its words and they grow with the reader's text size.
+  </p>
+  <ThemePair level={3} pad>
+    {(theme: ThemeName) => <FocusPath label={`The focus path, ${theme} theme`} />}
+  </ThemePair>
+
+  <h2 id="components">Components</h2>
+  <p>
+    Import them from <code>apps/docs/src/components/brand/</code>. Each takes a heading
+    <code>level</code> where it has a heading; the examples here use lower levels than a real page
+    would, so this page's outline stays in order.
+  </p>
+
+  <h3 id="hero">Hero</h3>
+  <p>
+    <code>Hero.astro</code>: the headline, a lead, the calls to action and the focus path. Two
+    columns when it has room, one when it doesn't.
+  </p>
+  <ThemePair>
+    {
+      () => (
+        <Hero
+          level={5}
+          title="Testing that works like a person does."
+          lead="Clear A11Y presses the keys, zooms the page and listens to the screen reader, then shows you the evidence."
+        >
+          <Fragment slot="actions">
+            <ButtonLink href={L.start.href} variant="primary">
+              Get started
+            </ButtonLink>
+            <ButtonLink href={L.measured.href}>See how we measure</ButtonLink>
+          </Fragment>
+        </Hero>
+      )
+    }
+  </ThemePair>
+
+  <h3 id="band">Band</h3>
+  <p>
+    <code>Band.astro</code>: a full-width section. Numbered bands sit on the focus path, and the
+    last one ends in the focus ring.
+  </p>
+  <ThemePair>
+    {
+      () => (
+        <>
+          <Band
+            level={5}
+            stop={1}
+            tone="surface"
+            title="Rules scanners see part of the picture."
+            lead="Most real barriers only show up when someone uses the page: focus jumps backward, a dialog never gives focus back, a layout breaks at 320 pixels."
+          />
+          <Band level={5} end title="Try it on your own site." lead="Clone the repository, build it and scan a page in a few minutes.">
+            <ButtonLink href={L.start.href} variant="primary">
+              Get started
+            </ButtonLink>
+          </Band>
+        </>
+      )
+    }
+  </ThemePair>
+
+  <h3 id="figure">Figure</h3>
+  <p><code>Figure.astro</code>: a picture with its caption and source.</p>
+  <ThemePair pad>
+    {
+      () => (
+        <Figure
+          caption="Tab order follows reading order: first, second, third."
+          source={{
+            label: 'Understanding WCAG 2.4.3 Focus Order',
+            href: 'https://www.w3.org/WAI/WCAG22/Understanding/focus-order.html',
+          }}
+        >
+          <svg
+            class="order"
+            viewBox="0 0 320 96"
+            width="320"
+            height="96"
+            role="img"
+            aria-label="Three boxes in a row joined by a line, marked with one, two and three dots from left to right. The third has a focus ring."
+          >
+            <path class="order__line" d="M52 48H268" />
+            <rect class="order__box" x="8" y="20" width="88" height="56" rx="12" />
+            <rect class="order__box" x="116" y="20" width="88" height="56" rx="12" />
+            <rect class="order__box" x="224" y="20" width="88" height="56" rx="12" />
+            <rect class="order__ring" x="217" y="13" width="102" height="70" rx="18" />
+            <circle class="order__dot" cx="52" cy="48" r="6" />
+            <circle class="order__dot" cx="150" cy="48" r="6" />
+            <circle class="order__dot" cx="170" cy="48" r="6" />
+            <circle class="order__dot" cx="248" cy="48" r="6" />
+            <circle class="order__dot" cx="268" cy="48" r="6" />
+            <circle class="order__dot" cx="288" cy="48" r="6" />
+          </svg>
+        </Figure>
+      )
+    }
+  </ThemePair>
+
+  <h3 id="stat">Stat</h3>
+  <p>
+    <code>Stat.astro</code>: one number and what it counts, read as one sentence, with its source.
+  </p>
+  <ThemePair pad>
+    {
+      () => (
+        <div class="grid3">
+          <Stat
+            value="55"
+            label="success criteria at levels A and AA in WCAG 2.2"
+            source="W3C, WCAG 2.2"
+          />
+          <Stat value="3" label="trust tiers on every finding" source="Clear A11Y finding schema" />
+          <Stat value="0" label="findings of any tier allowed on a docs page" source="Dogfood scan in CI" />
+        </div>
+      )
+    }
+  </ThemePair>
+
+  <h3 id="card">Card</h3>
+  <p>
+    <code>Card.astro</code>: a title, a few sentences and, when it is about a finding, its tier.
+    With <code>href</code> the title is the link.
+  </p>
+  <ThemePair pad>
+    {
+      () => (
+        <div class="grid3">
+          <Card level={5} title="Keyboard first">
+            It tabs through the page like a person and notices when focus jumps backward or gets lost.
+          </Card>
+          <Card level={5} title="Evidence on every finding" tier="violation">
+            Each finding says what is wrong, where, and which criterion it breaks. Only certain
+            findings can fail CI.
+          </Card>
+          <Card level={5} title="Browse the rules" href={L.rules.href}>
+            One page per rule: what it catches, who it affects and how to fix it.
+          </Card>
+        </div>
+      )
+    }
+  </ThemePair>
+
+  <h3 id="tier-badge">Tier badge</h3>
+  <p>
+    <code>TierBadge.astro</code>: a finding tier by name, shape and colour, so colour is never the
+    only cue.
+  </p>
+  <ThemePair pad>
+    {
+      () => (
+        <ul class="tiers">
+          {TIERS.map((t) => (
+            <li class="tiers__item">
+              <TierBadge tier={t.id} />
+              <span>{t.meaning}</span>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </ThemePair>
+
+  <h3 id="button-link">Button link</h3>
+  <p>
+    <code>ButtonLink.astro</code>: a link styled as a button. One primary per view; name it by what
+    happens.
+  </p>
+  <ThemePair pad>
+    {
+      () => (
+        <div class="row">
+          <ButtonLink href={L.start.href} variant="primary">
+            Get started
+          </ButtonLink>
+          <ButtonLink href={L.measured.href}>See how we measure</ButtonLink>
+        </div>
+      )
+    }
+  </ThemePair>
+
+  <h3 id="nav">Nav</h3>
+  <p>
+    <code>Nav.astro</code>: links that wrap instead of scrolling sideways. The current page is
+    marked by weight and a solid edge as well as colour.
+  </p>
+  <ThemePair pad>
+    {(theme: ThemeName) => <Nav label={`Example navigation, ${theme} theme`} items={navItems} current={self} />}
+  </ThemePair>
+
+  <h3 id="header">Site header</h3>
+  <p><code>Header.astro</code>: the wordmark, a link home, and the site navigation.</p>
+  <ThemePair>
+    {
+      (theme: ThemeName) => (
+        <Header
+          homeHref={L.home.href}
+          items={navItems}
+          current={self}
+          navLabel={`Example header navigation, ${theme} theme`}
+        />
+      )
+    }
+  </ThemePair>
+
+  <h3 id="footer">Site footer</h3>
+  <p><code>Footer.astro</code>: what Clear A11Y is, groups of links and the licence.</p>
+  <ThemePair>
+    {
+      (theme: ThemeName) => (
+        <Footer
+          homeHref={L.home.href}
+          groups={footerGroups}
+          navLabel={`Example footer navigation, ${theme} theme`}
+        />
+      )
+    }
+  </ThemePair>
+
+  <h3 id="disclosure-line">Disclosure line</h3>
+  <p>
+    <code>DisclosureLine.astro</code>: the plain line near the top of every marketing page, before
+    the main content, that says the page has problems on purpose (<a href={adr0033}>ADR 0033</a>).
+    Here it links to the ADR; on the site it links to Scan this page.
+  </p>
+  <ThemePair>{() => <DisclosureLine href={adr0033} />}</ThemePair>
+
+  <h3 id="disclosure-note">Disclosure note</h3>
+  <p>
+    <code>DisclosureNote.astro</code>: the full note on Scan this page. Its list comes from the
+    committed expected-findings list; the entries below are examples.
+  </p>
+  <ThemePair pad>
+    {
+      () => (
+        <DisclosureNote
+          level={5}
+          items={[
+            {
+              problem: 'Low contrast on a secondary line',
+              where: 'Example: the date under an essay title.',
+              tier: 'likely',
+              why: 'Low contrast text is one of the most common failures in the Top 25.',
+            },
+            {
+              problem: 'A vague link next to a clear one',
+              where: 'Example: a second link in a card.',
+              tier: 'needs-review',
+              why: 'Whether a link makes sense in its sentence is a judgment a person makes.',
+            },
+          ]}
+        >
+          <p>
+            The marketing pages carry a few real, common accessibility problems on purpose, so you
+            can watch Clear A11Y find them. Every page stays usable by keyboard and screen reader.
+            CI checks on every deploy that Clear A11Y finds exactly these problems.
+          </p>
+        </DisclosureNote>
+      )
+    }
+  </ThemePair>
+
+  <h3 id="essay-layout">Essay layout</h3>
+  <p>
+    <code>EssayLayout.astro</code>: a post in What we believe, with the title, dek, byline, date and
+    a body set for reading.
+  </p>
+  <ThemePair>
+    {
+      () => (
+        <EssayLayout
+          level={5}
+          title="Testing has to press the keys."
+          dek="Why we measure how a page behaves, not only how it is written."
+          author="The Clear A11Y maintainers"
+          date="2026-12-14"
+        >
+          <p>
+            A rules scanner reads the markup. A person uses the page: they press Tab, open the menu,
+            zoom to 400% and listen to the screen reader. Most of the barriers they meet only show up
+            that way.
+          </p>
+          <blockquote>
+            <p>Most real barriers only show up through behaviour.</p>
+          </blockquote>
+          <p>
+            So Clear A11Y measures behaviour in a real browser, and asks a person only where a person
+            has to decide.
+          </p>
+          <ol class="ca-sources">
+            <li>
+              <a href="https://www.w3.org/TR/WCAG22/">Web Content Accessibility Guidelines (WCAG) 2.2</a>,
+              W3C.
+            </li>
+          </ol>
+        </EssayLayout>
+      )
+    }
+  </ThemePair>
+</StarlightPage>
+
+<style>
+  /* This page only: a wider content column for the full-width examples (no right-hand column). */
+  :global(:root) {
+    --sl-content-width: 62rem;
+  }
+
+  .contents__title {
+    font-size: var(--sl-text-h4);
+  }
+  .contents__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    padding: 0;
+    list-style: none;
+  }
+  .contents__list li {
+    margin: 0;
+  }
+
+  /* Colour swatches: both themes side by side, with the token, its role and its values. */
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+    gap: 0.75rem;
+    margin: 1rem 0 2rem;
+    padding: 0;
+    list-style: none;
+  }
+  .swatch {
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    min-width: 0;
+    padding: 0.75rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem;
+  }
+  .swatch__samples {
+    display: flex;
+    flex: none;
+  }
+  .swatch__sample {
+    display: block;
+    width: 2rem;
+    height: 3rem;
+    border: 1px solid var(--ca-color-line-strong);
+  }
+  .swatch__sample:first-child {
+    border-radius: 0.375rem 0 0 0.375rem;
+  }
+  .swatch__sample:last-child {
+    border-radius: 0 0.375rem 0.375rem 0;
+  }
+  .swatch__text {
+    display: grid;
+    gap: 0.125rem;
+    min-width: 0;
+    font-size: var(--sl-text-sm);
+  }
+  .swatch__name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .swatch__values {
+    color: var(--sl-color-gray-2);
+  }
+
+  /* Contrast: one panel per background. */
+  .grounds {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    align-items: start;
+    gap: var(--ca-space-3);
+  }
+  .ground {
+    padding: var(--ca-space-4);
+    border: 1px solid var(--ca-color-line);
+    border-radius: var(--ca-radius-md);
+  }
+  .ground__title {
+    margin-bottom: var(--ca-space-2);
+    font-size: var(--ca-text-base);
+  }
+  .ground__list {
+    display: grid;
+    gap: var(--ca-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--ca-text-sm);
+    font-weight: var(--ca-weight-ui);
+  }
+  .ground__item {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 var(--ca-space-3);
+  }
+  .ground__ratio {
+    font-variant-numeric: tabular-nums;
+  }
+  .ground__mark {
+    display: inline-block;
+    width: 0.875rem;
+    height: 0.875rem;
+    margin-inline-end: var(--ca-space-2);
+    border: 3px solid;
+    border-radius: 2px;
+    vertical-align: -0.1em;
+  }
+  .ground__mark--ring {
+    border-radius: var(--ca-radius-pill);
+  }
+
+  /* Type specimens. */
+  .specimen,
+  .scale,
+  .marks {
+    margin: 1rem 0 2rem;
+    padding: var(--ca-space-5);
+    border: 1px solid var(--sl-color-gray-4);
+  }
+  .specimen__list,
+  .scale__list,
+  .radii {
+    display: grid;
+    gap: var(--ca-space-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .specimen {
+    container-type: inline-size;
+  }
+  .specimen__sample--display {
+    font-size: var(--ca-text-display);
+    font-weight: var(--ca-weight-heading);
+    letter-spacing: var(--ca-tracking-display);
+  }
+  /* Shown smaller where 72 px doesn't fit, as the hero steps it down. */
+  @container (max-width: 575px) {
+    .specimen__sample--display {
+      font-size: var(--ca-text-3xl);
+    }
+  }
+  .specimen__item {
+    display: grid;
+    gap: var(--ca-space-1);
+  }
+  .specimen__sample {
+    line-height: var(--ca-leading-heading);
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+  .specimen__meta {
+    font-size: var(--ca-text-sm);
+    color: var(--ca-color-muted);
+  }
+
+  /* Spacing bars and radius boxes. */
+  .scale__list {
+    gap: var(--ca-space-2);
+  }
+  .scale__item {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--ca-space-3);
+    font-size: var(--ca-text-sm);
+  }
+  .scale__bar {
+    display: block;
+    flex: none;
+    height: 0.75rem;
+    background: var(--ca-color-ink);
+  }
+  .radii {
+    grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+    margin-top: var(--ca-space-6);
+  }
+  .radii__item {
+    display: grid;
+    gap: var(--ca-space-2);
+    font-size: var(--ca-text-sm);
+  }
+  .radii__box {
+    display: block;
+    width: 5rem;
+    height: 3.5rem;
+    border: 2px solid var(--ca-color-ink);
+    background: var(--ca-color-surface);
+  }
+
+  /* Focus ring sample. */
+  .ring-demo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ca-space-5);
+  }
+  .ring-demo__control {
+    display: block;
+    width: 9rem;
+    height: 2.75rem;
+    border: 2px solid var(--ca-color-ink);
+    border-radius: var(--ca-radius-pill);
+    outline: var(--ca-focus-width) solid var(--ca-color-focus);
+    outline-offset: var(--ca-focus-offset);
+  }
+
+  /* Marks. */
+  .marks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    align-items: end;
+    gap: var(--ca-space-6);
+    list-style: none;
+  }
+  .marks__item {
+    display: grid;
+    justify-items: start;
+    gap: var(--ca-space-3);
+  }
+  .marks__caption {
+    font-size: var(--ca-text-sm);
+    color: var(--ca-color-muted);
+  }
+  .marks__lockup {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ca-space-3);
+    font-size: var(--ca-text-xl);
+    font-weight: var(--ca-weight-heading);
+    letter-spacing: -0.01em;
+  }
+
+  /* Example layouts. */
+  .grid3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: var(--ca-space-5);
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ca-space-3);
+  }
+  .tiers {
+    display: grid;
+    gap: var(--ca-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .tiers__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ca-space-3);
+  }
+
+  /* The figure example's picture. */
+  .order {
+    display: block;
+    width: 100%;
+    max-width: 20rem;
+    height: auto;
+  }
+  .order__line {
+    stroke: var(--ca-color-ink);
+    stroke-width: 4;
+  }
+  .order__box {
+    fill: var(--ca-color-bg);
+    stroke: var(--ca-color-ink);
+    stroke-width: 2;
+  }
+  .order__ring {
+    fill: none;
+    stroke: var(--ca-color-focus);
+    stroke-width: 3;
+  }
+  .order__dot {
+    fill: var(--ca-color-ink);
+  }
+</style>

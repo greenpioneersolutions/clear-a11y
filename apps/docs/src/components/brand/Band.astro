@@ -1,0 +1,177 @@
+---
+/**
+ * A full-width section of a marketing page. Bands can sit on the focus path: give each one a
+ * `stop` number in reading order and the last one `end`, and a line runs down the left through
+ * every band, from stop to stop, into a focus ring. Only number bands that really are a sequence.
+ *
+ * `tone="surface"` alternates the background. `level` is the heading level (2 on a page).
+ */
+import '../../styles/brand/index.css';
+
+interface Props {
+  title: string;
+  lead?: string;
+  level?: 2 | 3 | 4 | 5 | 6;
+  tone?: 'plain' | 'surface';
+  /** This band's number on the focus path. */
+  stop?: number;
+  /** The last band on the path: the line ends here in a focus ring. */
+  end?: boolean;
+  id?: string;
+}
+
+const { title, lead, level = 2, tone = 'plain', stop, end = false, id } = Astro.props;
+const Heading = `h${level}` as const;
+const onPath = stop !== undefined || end;
+---
+
+<section
+  class:list={[
+    'ca-band',
+    `ca-band--${tone}`,
+    { 'ca-band--path': onPath, 'ca-band--end': end },
+  ]}
+  id={id}
+>
+  <div class="ca-band__inner">
+    {
+      onPath && (
+        <div class="ca-band__path" aria-hidden="true">
+          {end ? (
+            <span class="ca-band__ring">
+              <span class="ca-band__target" />
+            </span>
+          ) : (
+            <span class="ca-band__stop">{stop}</span>
+          )}
+        </div>
+      )
+    }
+    <div class="ca-band__body">
+      <Heading class="ca-band__title">{title}</Heading>
+      {lead && <p class="ca-band__lead">{lead}</p>}
+      {
+        Astro.slots.has('default') && (
+          <div class="ca-band__content">
+            <slot />
+          </div>
+        )
+      }
+    </div>
+  </div>
+</section>
+
+<style>
+  .ca-band {
+    --band-pad: var(--ca-space-8);
+    --band-title-line: calc(var(--ca-text-2xl) * var(--ca-leading-heading));
+    container: ca-band / inline-size;
+    padding-block: var(--band-pad);
+    padding-inline: var(--ca-gutter);
+    color: var(--ca-color-ink);
+    background: var(--ca-color-bg);
+  }
+  .ca-band--surface {
+    background: var(--ca-color-surface);
+  }
+  .ca-band__inner {
+    display: grid;
+    gap: var(--ca-space-4);
+    max-width: var(--ca-content-max);
+    margin-inline: auto;
+  }
+  .ca-band__body {
+    display: grid;
+    gap: var(--ca-space-4);
+    min-width: 0;
+  }
+  .ca-band__title {
+    font-size: var(--ca-text-xl);
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+  .ca-band__lead {
+    font-size: var(--ca-text-md);
+    color: var(--ca-color-muted);
+    max-width: var(--ca-measure);
+  }
+  .ca-band__content {
+    margin-top: var(--ca-space-4);
+    min-width: 0;
+  }
+  .ca-band__path {
+    display: flex;
+  }
+  .ca-band__stop,
+  .ca-band__ring {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: var(--ca-radius-pill);
+    background: inherit;
+  }
+  .ca-band__stop {
+    border: var(--ca-path-width) solid var(--ca-color-ink);
+    font-size: var(--ca-text-base);
+    font-weight: var(--ca-weight-heading);
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .ca-band__ring {
+    border: 5px solid var(--ca-color-focus);
+    outline: 2px dashed var(--ca-color-focus);
+    outline-offset: 3px;
+  }
+  .ca-band__target {
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: var(--ca-radius-pill);
+    background: var(--ca-color-ink);
+  }
+
+  /* A px breakpoint, so a larger default text size doesn't step the title down. */
+  @container ca-band (min-width: 512px) {
+    .ca-band__title {
+      font-size: var(--ca-text-2xl);
+    }
+  }
+
+  @container ca-band (min-width: 32rem) {
+    .ca-band--path .ca-band__inner {
+      grid-template-columns: 3rem minmax(0, 1fr);
+      column-gap: var(--ca-space-6);
+    }
+    /* The path column runs through the band's padding so lines of adjacent bands meet. */
+    /* The line is a background, not a pseudo element, so the stop's number has a background
+       contrast checkers can read. */
+    .ca-band__path {
+      display: block;
+      margin-block: calc(-1 * var(--band-pad));
+      padding-top: calc(var(--band-pad) + (var(--band-title-line) - 3rem) / 2);
+      background: linear-gradient(var(--ca-color-ink), var(--ca-color-ink)) top center /
+        var(--ca-path-width) 100% no-repeat;
+    }
+    .ca-band--end .ca-band__path {
+      background-size: var(--ca-path-width) calc(var(--band-pad) + var(--band-title-line) / 2);
+    }
+    .ca-band__stop,
+    .ca-band__ring {
+      display: grid;
+      width: 3rem;
+      height: 3rem;
+      margin-inline: auto;
+      background: var(--ca-color-bg);
+    }
+    .ca-band--surface .ca-band__stop,
+    .ca-band--surface .ca-band__ring {
+      background: var(--ca-color-surface);
+    }
+    .ca-band__stop {
+      font-size: var(--ca-text-md);
+    }
+  }
+</style>

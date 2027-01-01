@@ -108,6 +108,8 @@ export default defineConfig({
             'contributing/fixtures-and-benchmark',
             'contributing/release-process',
             'contributing/docs-site',
+            // A custom page (src/pages/contributing/design-system.astro). Starlight adds the base.
+            { label: 'Design system', link: '/contributing/design-system/' },
             'roadmap',
           ],
         },

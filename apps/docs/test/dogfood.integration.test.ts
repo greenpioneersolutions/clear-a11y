@@ -24,7 +24,8 @@ const base = `/${(process.env['DOCS_BASE'] ?? '').replace(/^\/+|\/+$/g, '')}/`.r
 
 /**
  * Home, getting started, a guide, both generated references, a rule page, the rule indexes, the
- * benchmark page and the Top 25 WCAG failures post (a 7-column table at 320 px).
+ * benchmark page, the Top 25 WCAG failures post (a 7-column table at 320 px) and the design system
+ * (every brand token and component, in both themes).
  */
 const PAGES = [
   '',
@@ -36,6 +37,7 @@ const PAGES = [
   'reference/rules/by-wcag/',
   'concepts/coverage/',
   'blog/top-25-wcag-failures/',
+  'contributing/design-system/',
 ];
 /** Time limit for the full scan of one page (every engine, both viewports, explored states). */
 const PAGE_SCAN_TIMEOUT_MS = 900_000;

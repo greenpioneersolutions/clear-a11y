@@ -1,0 +1,73 @@
+---
+/**
+ * A row of links that wraps onto more lines instead of scrolling sideways (WCAG 1.4.10). The
+ * current page is marked with `aria-current="page"`, a heavier weight and a solid edge, not by
+ * colour alone (WCAG 1.4.1). Give every navigation on a page its own `label`.
+ */
+import '../../styles/brand/index.css';
+
+export interface NavItem {
+  href: string;
+  label: string;
+}
+
+interface Props {
+  label: string;
+  items: NavItem[];
+  /** The `href` of the page being shown, if it is one of the items. */
+  current?: string;
+}
+
+const { label, items, current } = Astro.props;
+---
+
+<nav class="ca-nav" aria-label={label}>
+  <ul class="ca-nav__list">
+    {
+      items.map((item) => (
+        <li>
+          <a
+            class="ca-nav__link"
+            href={item.href}
+            aria-current={item.href === current ? 'page' : undefined}
+          >
+            {item.label}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</nav>
+
+<style>
+  .ca-nav__list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ca-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .ca-nav__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: var(--ca-space-2) var(--ca-space-4);
+    border: 2px solid var(--ca-color-line);
+    border-radius: var(--ca-radius-pill);
+    color: var(--ca-color-ink);
+    font-family: var(--ca-font-sans);
+    font-size: var(--ca-text-base);
+    font-weight: var(--ca-weight-ui);
+    line-height: 1.25;
+    text-decoration: none;
+  }
+  .ca-nav__link:hover {
+    border-color: var(--ca-color-ink);
+  }
+  .ca-nav__link[aria-current='page'] {
+    border-color: var(--ca-color-ink);
+    background: var(--ca-color-surface);
+    font-weight: var(--ca-weight-heading);
+  }
+</style>

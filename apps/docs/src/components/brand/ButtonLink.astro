@@ -1,0 +1,48 @@
+---
+/**
+ * A link that looks like a button, for calls to action. `primary` is the one thing to do on a
+ * screen (at most one per view); `secondary` is everything else. Name it by what happens.
+ */
+import '../../styles/brand/index.css';
+
+interface Props {
+  href: string;
+  variant?: 'primary' | 'secondary';
+}
+
+const { href, variant = 'secondary' } = Astro.props;
+---
+
+<a class:list={['ca-button', `ca-button--${variant}`]} href={href}><slot /></a>
+
+<style>
+  .ca-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: var(--ca-space-2) var(--ca-space-5);
+    border: 2px solid var(--ca-color-ink);
+    border-radius: var(--ca-radius-pill);
+    font-family: var(--ca-font-sans);
+    font-size: var(--ca-text-base);
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+    text-decoration: none;
+  }
+  .ca-button--primary {
+    color: var(--ca-color-on-focus);
+    background: var(--ca-color-focus);
+    border-color: var(--ca-color-focus);
+  }
+  .ca-button--secondary {
+    color: var(--ca-color-ink);
+    background: var(--ca-color-bg);
+  }
+  .ca-button:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 0.1em;
+    text-underline-offset: 0.2em;
+  }
+</style>

@@ -1,0 +1,49 @@
+---
+/**
+ * One number and what it counts, read as one sentence ("55 WCAG 2.2 success criteria…"). Every
+ * number on the site is sourced and dated: pass `source`. Numbers from the benchmark come from
+ * bench-results at build time, never typed in.
+ */
+import '../../styles/brand/index.css';
+
+interface Props {
+  value: string;
+  label: string;
+  source?: string;
+}
+
+const { value, label, source } = Astro.props;
+---
+
+<p class="ca-stat">
+  <span class="ca-stat__value">{value}</span>
+  <span class="ca-stat__label">{label}</span>
+  {source && <span class="ca-stat__source">{source}</span>}
+</p>
+
+<style>
+  .ca-stat {
+    display: grid;
+    align-content: start;
+    gap: var(--ca-space-2);
+    margin: 0;
+    padding-top: var(--ca-space-4);
+    border-top: var(--ca-path-width) solid var(--ca-color-ink);
+    color: var(--ca-color-ink);
+  }
+  .ca-stat__value {
+    font-size: var(--ca-text-3xl);
+    font-weight: var(--ca-weight-heading);
+    line-height: 1;
+    letter-spacing: var(--ca-tracking-display);
+    font-variant-numeric: tabular-nums;
+  }
+  .ca-stat__label {
+    font-size: var(--ca-text-base);
+    max-width: 24em;
+  }
+  .ca-stat__source {
+    font-size: var(--ca-text-sm);
+    color: var(--ca-color-muted);
+  }
+</style>
