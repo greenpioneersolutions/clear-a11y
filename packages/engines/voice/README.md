@@ -51,7 +51,8 @@ None of these rules reports a `violation`: the engine models voice software rath
 
 ## Documentation
 
-- Docs site: https://greenpioneersolutions.github.io/clear-a11y/ (rules reference, configuration, how coverage is measured)
+- Website: https://greenpioneersolutions.github.io/clear-a11y/ (why it matters, how it works, where it is going)
+- Docs: https://greenpioneersolutions.github.io/clear-a11y/docs/ (rules reference, configuration, how coverage is measured)
 - Source: https://github.com/greenpioneersolutions/clear-a11y/tree/main/packages/engines/voice
 - The voice-control persona (`@clear-a11y/ai`) uses the same model to try whole tasks by voice: see [docs/personas.md](../../../docs/personas.md).
 

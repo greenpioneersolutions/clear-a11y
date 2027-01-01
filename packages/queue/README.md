@@ -147,5 +147,6 @@ See the [self-hosting guide](https://github.com/greenpioneersolutions/clear-a11y
 
 ## Documentation
 
-- Docs site: https://greenpioneersolutions.github.io/clear-a11y/ (self-hosting guide, server API)
+- Website: https://greenpioneersolutions.github.io/clear-a11y/ (why it matters, how it works, where it is going)
+- Docs: https://greenpioneersolutions.github.io/clear-a11y/docs/ (self-hosting guide, server API)
 - Source: https://github.com/greenpioneersolutions/clear-a11y/tree/main/packages/queue

@@ -140,5 +140,6 @@ const links = await readPageLinks(page);
 
 ## Documentation
 
-- Docs site: https://greenpioneersolutions.github.io/clear-a11y/ (CLI guide, configuration reference)
+- Website: https://greenpioneersolutions.github.io/clear-a11y/ (why it matters, how it works, where it is going)
+- Docs: https://greenpioneersolutions.github.io/clear-a11y/docs/ (CLI guide, configuration reference)
 - Source: https://github.com/greenpioneersolutions/clear-a11y/tree/main/packages/crawler

@@ -4,6 +4,8 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server for [Clear A1
 
 This is the "no API key" way to get AI judgment: the deterministic engines run locally, and **your agent** does the judging under your own account. The server never calls an AI model and never signs in to any chat subscription.
 
+Why this matters, and how Clear A11Y tests a page: [the website](https://greenpioneersolutions.github.io/clear-a11y/).
+
 ## Install
 
 The server runs from a clone of the Clear A11Y repository. Build it once (and again after you pull changes):
@@ -259,7 +261,8 @@ More: [docs/mcp.md](../../docs/mcp.md).
 
 ## Documentation
 
-- Docs site: https://greenpioneersolutions.github.io/clear-a11y/ (coding agent guide, MCP server reference)
+- Website: https://greenpioneersolutions.github.io/clear-a11y/ (why it matters, how it works, where it is going)
+- Docs: https://greenpioneersolutions.github.io/clear-a11y/docs/ (coding agent guide, MCP server reference)
 - Source: https://github.com/greenpioneersolutions/clear-a11y/tree/main/apps/mcp
 
 ## License

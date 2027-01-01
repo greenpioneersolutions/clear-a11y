@@ -2,6 +2,8 @@
 
 Command line for [Clear A11Y](https://github.com/greenpioneersolutions/clear-a11y): accessibility testing that works like a human expert. It checks keyboard focus order, hidden states, reflow and the accessibility tree, not only rules.
 
+Why this matters, and how Clear A11Y tests a page: [the website](https://greenpioneersolutions.github.io/clear-a11y/).
+
 ## Install
 
 Clear A11Y runs from a clone of its repository. You need Node.js 22.23.4+, 24 or 26, and pnpm through Corepack:
@@ -244,6 +246,7 @@ Exit codes: `0` success, `1` findings at or above `--fail-on` (for `diff`: a new
 
 ## Documentation
 
+- Website: https://greenpioneersolutions.github.io/clear-a11y/ (why it matters, how it works, where it is going)
 - Getting started: https://greenpioneersolutions.github.io/clear-a11y/getting-started/
 - Full CLI reference (every command and option): https://greenpioneersolutions.github.io/clear-a11y/reference/cli/
 - Source: https://github.com/greenpioneersolutions/clear-a11y/tree/main/apps/cli

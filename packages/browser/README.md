@@ -137,5 +137,6 @@ const session = await launchBrowser({
 
 ## Documentation
 
-- Docs site: https://greenpioneersolutions.github.io/clear-a11y/ (engine contract, configuration)
+- Website: https://greenpioneersolutions.github.io/clear-a11y/ (why it matters, how it works, where it is going)
+- Docs: https://greenpioneersolutions.github.io/clear-a11y/docs/ (engine contract, configuration)
 - Source: https://github.com/greenpioneersolutions/clear-a11y/tree/main/packages/browser

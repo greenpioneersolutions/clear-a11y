@@ -101,5 +101,6 @@ The scan index (`.clear-a11y/index.jsonl`, [RFC 0002](../../docs/rfcs/0002-scan-
 
 ## Documentation
 
-- Docs site: https://greenpioneersolutions.github.io/clear-a11y/ (report formats guide)
+- Website: https://greenpioneersolutions.github.io/clear-a11y/ (why it matters, how it works, where it is going)
+- Docs: https://greenpioneersolutions.github.io/clear-a11y/docs/ (report formats guide)
 - Source: https://github.com/greenpioneersolutions/clear-a11y/tree/main/packages/reporter

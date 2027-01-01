@@ -46,5 +46,6 @@ A unit test fails when `src/report-app.generated.ts` doesn't match a fresh build
 
 ## Documentation
 
-- Docs site: https://greenpioneersolutions.github.io/clear-a11y/
+- Website: https://greenpioneersolutions.github.io/clear-a11y/ (why it matters, how it works, where it is going)
+- Docs: https://greenpioneersolutions.github.io/clear-a11y/docs/
 - Source: https://github.com/greenpioneersolutions/clear-a11y/tree/main/packages/ui
