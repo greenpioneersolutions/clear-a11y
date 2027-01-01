@@ -125,6 +125,9 @@ const OK_PAGES = [
   'visual/non-text-contrast-label-above-ok.html',
   // #194: field boundaries drawn with a box-shadow ring instead of a border.
   'visual/non-text-contrast-ring-ok.html',
+  // #194 item 4: a strong status icon and chart, a light icon on a dark card, and a pale logo,
+  // decorative wave and empty-alt icon that are not measured.
+  'visual/graphic-contrast-ok.html',
   'visual/state-change-contrast-ok.html',
   'visual/target-size-ok.html',
   'visual/target-size-inline-link-ok.html',
@@ -1185,6 +1188,44 @@ describe('engine-visual (integration)', () => {
         selector: '#signup-email',
       });
       expect(f.tier).toBe('likely');
+      // #194 item 5: the rule that sets the border color and the nearest passing color.
+      const { colorRule, suggestedColor } = f.evidence.data as {
+        colorRule: { selector: string; property: string; value: string };
+        suggestedColor: string;
+      };
+      expect(colorRule).toMatchObject({ selector: '#signup-email', property: 'border' });
+      expect(colorRule.value).toContain('#dddddd');
+      expect(suggestedColor).toMatch(/^#[0-9a-f]{6}$/);
+      expect(f.fix).toContain('`#signup-email { border: 1px solid #dddddd }`');
+      expect(f.fix).toContain(`The nearest color with the same hue is ${suggestedColor}, darker`);
+    });
+
+    it('names the box-shadow behind a faint ring in the fix (#194 item 5)', async () => {
+      const f = expectFinding(await scan('visual/non-text-contrast-ring.html'), {
+        ruleId: 'visual/non-text-contrast',
+        selector: '#signup-email',
+      });
+      expect(f.fix).toContain('box-shadow ring color');
+      expect(f.fix).toContain('box-shadow: 0 0 0 1px #dddddd');
+    });
+
+    it('asks about informative graphics with no part at 3:1 (#194 item 4)', async () => {
+      const findings = await scan('visual/graphic-contrast.html');
+      for (const selector of ['#delivered-icon', '#orders-chart', '#secure-icon']) {
+        const f = expectFinding(findings, { ruleId: 'visual/graphic-contrast', selector });
+        expect(f.tier).toBe('needs-review');
+        expect(f.wcag).toEqual(['1.4.11']);
+        expect(f.question).toMatch(/\?$/);
+        const { strongestRatio } = f.evidence.data as { strongestRatio: number };
+        expect(strongestRatio).toBeLessThan(2);
+      }
+      // The chart's dark labels are text and are hidden while it is measured.
+      const chart = expectFinding(findings, {
+        ruleId: 'visual/graphic-contrast',
+        selector: '#orders-chart',
+      });
+      expect((chart.evidence.data as { graphic: string }).graphic).toBe('svg');
+      expect(chart.message).toContain('Orders per month');
     });
 
     it('measures a box-shadow ring as the border of a borderless field (#194)', async () => {

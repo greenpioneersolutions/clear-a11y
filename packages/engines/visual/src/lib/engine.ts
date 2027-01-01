@@ -5,6 +5,7 @@ import { checkNonTextContrast, checkTextContrast } from './contrast.js';
 import { ENGINE_NAME, VisualRun } from './context.js';
 import { checkHoverContent, discoverHoverTriggers, HoverMemory } from './hover.js';
 import { checkAnimatedImages } from './animated-images.js';
+import { checkGraphicContrast } from './graphic-contrast.js';
 import { measureLayout } from './layout.js';
 import { checkLinkColorOnly } from './links.js';
 import { checkMotion } from './motion.js';
@@ -64,6 +65,8 @@ export function createVisualEngine(): Engine {
         [config.targetSize, 'target size', () => checkTargetSize(run)],
         [config.contrast, 'contrast', () => checkTextContrast(run)],
         [config.nonTextContrast, 'non-text contrast', () => checkNonTextContrast(run)],
+        // Informative graphics (#194 item 4): under the same switch and cap as the controls.
+        [config.nonTextContrast, 'graphic contrast', () => checkGraphicContrast(run)],
         [config.linkColor, 'link color', () => checkLinkColorOnly(run)],
         // Moves the pointer and focus; the page's own state only (it would close what another
         // state opened by hover).

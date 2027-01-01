@@ -102,5 +102,31 @@
         "checked": "By hand: passes ACT c249d5 (the \"Disable Motion Actuation\" checkbox stops handleMotionCanBeDisabled from changing the slider) but offers no user interface alternative to the devicemotion motion, which 2.5.4 also requires. The range input is disabled and the page has no buttons or other control that changes the slider value. at/motion-actuation's question names that missing half. Checked against the page source and test-assets/7677a9/slider.js; recorded with the maintainer's approval, 2026-12-31 (decision of 21 December 2026, PR #371)."
       }
     ]
+  },
+  "testcases/7d6734/cc172d9a654d94e00505456845920c099fbabfa7.html": {
+    "rule": "7d6734",
+    "example": "Passed Example 1",
+    "unlisted": [
+      {
+        "wcag": [
+          "1.4.11"
+        ],
+        "selector": "body > svg",
+        "checked": "By hand (#194 item 4): passes ACT 7d6734 (the <svg role=\"img\"> is named \"1 circle\" by its <title>), but the only thing it draws is a yellow circle (fill=\"yellow\", #ffff00) on the white page, about 1.07:1. The page asks \"How many circles are there?\", so the circle is needed to understand the content, and SC 1.4.11 asks 3:1 for it against the adjacent color. visual/graphic-contrast asks about it as needs-review. Rule 7d6734 tests only the accessible name (1.1.1), so the finding is already outside the example's scope; this records that it is a real barrier, not noise. Recorded on the orchestrator's instruction following the #495 precedent, 2027-01-01."
+      }
+    ]
+  },
+  "testcases/7d6734/f2af674524641f89a409d5f91caf512b162d5778.html": {
+    "rule": "7d6734",
+    "example": "Passed Example 3",
+    "unlisted": [
+      {
+        "wcag": [
+          "1.4.11"
+        ],
+        "selector": "body > svg",
+        "checked": "By hand (#194 item 4): passes ACT 7d6734 (the <svg role=\"graphics-document\"> is named \"1 circle\" by its <title>), but the only thing it draws is a yellow circle (fill=\"yellow\", #ffff00) on the white page, about 1.07:1. The page asks \"How many circles are there?\", so the circle is needed to understand the content, and SC 1.4.11 asks 3:1 for it against the adjacent color. visual/graphic-contrast asks about it as needs-review. Rule 7d6734 tests only the accessible name (1.1.1), so the finding is already outside the example's scope; this records that it is a real barrier, not noise. Recorded on the orchestrator's instruction following the #495 precedent, 2027-01-01."
+      }
+    ]
   }
 }
