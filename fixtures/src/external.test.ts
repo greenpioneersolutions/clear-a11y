@@ -5,6 +5,7 @@ import {
   actGroup,
   actScope,
   AAA,
+  ACT_LAYER_OVERRIDES,
   autocompleteOf,
   buildExternalExpected,
   LAYER_BY_SC,
@@ -157,6 +158,23 @@ describe('external suites', () => {
         expect(entry, path).toBeDefined();
         for (const u of unlisted) expect(entry?.reason).toContain(u.checked);
       }
+    }
+  });
+
+  it('labels ACT failed examples relabelled in scoring.json with their layer and a reason (#400)', () => {
+    const notes = JSON.parse(
+      readFileSync(join(externalDir, 'act-rules', 'scoring.json'), 'utf-8'),
+    ) as Record<string, { rule: string; example: string; layer?: string; layerReason?: string }>;
+    const suite = ExternalSuiteSchema.parse(JSON.parse(built['act-rules'] as string));
+    const relabelled = Object.entries(notes).filter(([, n]) => n.layer);
+    expect(relabelled.map(([, n]) => `${n.rule} ${n.example}`)).toEqual(
+      expect.arrayContaining(['c5a4ea Failed Example 3', 'e7aa44 Failed Example 1']),
+    );
+    for (const [path, note] of relabelled) {
+      expect(ACT_LAYER_OVERRIDES.has(note.layer as string), path).toBe(true);
+      expect(note.layerReason?.length, path).toBeGreaterThan(20);
+      const page = suite.pages.find((p) => p.page.endsWith(path));
+      expect(page?.issues.map((i) => i.layer)).toEqual([note.layer]);
     }
   });
 
