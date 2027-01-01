@@ -16,6 +16,7 @@ import { consistencyRules } from './consistency.js';
 import { multipleWaysRules } from './multiple-ways.js';
 import { formJourneyRules } from './form-journey.js';
 import { ocrRules } from './ocr.js';
+import { textSpacingJourneyRules } from './text-spacing-journey.js';
 
 /**
  * Rule metadata from every registered engine, sorted by id. Reporters take this as input (they
@@ -33,6 +34,9 @@ export function allRules(): RuleMeta[] {
     // site pass and flow pass, run when engine-states runs (#119).
     ...formJourneyRules,
     ...visualRules,
+    // A recorded flow step that fails only with WCAG text spacing applied: the runner's journey
+    // check, run when engine-visual runs and flows.maxReplaysPerScan is raised (1.4.12, #212).
+    ...textSpacingJourneyRules,
     ...atRules,
     // Title rules that compare pages: the runner's site pass, run when engine-at runs (#203).
     ...pageTitleSiteRules,

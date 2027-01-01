@@ -1,6 +1,6 @@
 import type { BrowserSession, Logger, OpenedPage, Page } from '@clear-a11y/browser';
 import { FLOW_LIMITS, parseFlow, type Flow, type FlowControlSeen } from '@clear-a11y/core';
-import type { ReplayFlowOptions, ReplayFlowResult } from '@clear-a11y/crawler';
+import type { ClickLeaf, ReplayFlowOptions, ReplayFlowResult } from '@clear-a11y/crawler';
 import {
   carriedAfter,
   createStepRestorer,
@@ -8,6 +8,7 @@ import {
   flowDeadlineExtensionMs,
   flowReplayOrder,
   flowTypes,
+  journeyWanted,
   mayRestore,
   mostReplaysPerViewport,
   planFlowStep,
@@ -19,6 +20,9 @@ import {
   type FlowReplaySlot,
   type StepRestorerInput,
 } from './flow-restore.js';
+
+/** No click elements recorded: every click on a journey replay declines (the replays here are fakes). */
+const NO_LEAVES = new Map<number, ClickLeaf | null>();
 
 const silent: Logger = {
   debug: () => undefined,
@@ -368,6 +372,15 @@ describe('replay budget', () => {
     expect(after({ name: 'Pl\u200bace ord\u00ader', field: false }).replays).toBe(0);
     expect(after({ name: 'Show more', field: false }).replays).toBe(3);
     expect(after({ field: false }).replays).toBe(0);
+    // A control inside it whose name couldn't be read (an icon-only button): fails closed.
+    expect(after({ name: 'Shipment 123', field: false, nestedUnreadable: true }).replays).toBe(0);
+    // A nested commit-like control counts on its own, however long the element's own name is.
+    const long = 'Handmade ceramic mug in speckled blue glaze. '.repeat(20);
+    expect(after({ name: long, field: false, nestedNames: ['Remove'] }).replays).toBe(0);
+    expect(after({ name: long, field: false, nestedNames: ['Show details'] }).replays).toBe(3);
+    // A name with no letter or digit (a glyph, a dash) is no name: the step fails closed.
+    expect(after({ name: '×', field: false }).replays).toBe(0);
+    expect(after({ name: ' - ', field: false }).replays).toBe(0);
     // A harmless file name doesn't hide a commit-like name read from the page.
     expect(
       stepReplays(
@@ -447,6 +460,7 @@ function restorerFor(
     // The fake pages have no routes: the real guard is tested in @clear-a11y/browser.
     guard: async () => undefined,
     prepare: async () => undefined,
+    addStyle: async () => undefined,
     ...overrides,
   });
 }
@@ -717,5 +731,270 @@ describe('createStepRestorer', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('text spacing journey check in the replay plan (ADR 0035, Amendment 6)', () => {
+  const defaults = [
+    engine('engine-keyboard', true, true),
+    engine('engine-visual', true, true),
+    engine('engine-at', true, true),
+  ];
+  const kinds = (slots: { kind: string }[]) => slots.map((s) => s.kind);
+
+  it('never gets a replay at the default limit or below, and is listed not run', () => {
+    expect(journeyWanted(FLOW_LIMITS.defaultReplaysPerScan)).toBe(false);
+    expect(journeyWanted(0)).toBe(false);
+    expect(journeyWanted(FLOW_LIMITS.defaultReplaysPerScan + 1)).toBe(true);
+    const plan = planFlowStep(defaults, FLOW_LIMITS.defaultReplaysPerScan, { journey: true });
+    expect(kinds(plan.slots)).toEqual(['engine', 'engine', 'engine']);
+    expect(plan.journeyNotRun).toBe(true);
+    // Even with a single engine that leaves replays over: the default limit is never spent on it.
+    const alone = planFlowStep([engine('engine-visual', true, true)], 3, { journey: true });
+    expect(kinds(alone.slots)).toEqual(['engine']);
+    expect(alone.journeyNotRun).toBe(true);
+    // With "restore": "none" (no replays) too.
+    expect(planFlowStep(defaults, 0, { journey: true }).journeyNotRun).toBe(true);
+  });
+
+  it('comes last in replay order, after the joined checks, once the limit is raised', () => {
+    const steps = [{ name: 'hover-links' }];
+    const plan = planFlowStep(defaults, 6, { discovery: true, steps, journey: true });
+    expect(kinds(plan.slots)).toEqual([
+      'engine',
+      'engine',
+      'engine',
+      'discovery',
+      'step',
+      'journey',
+    ]);
+    expect(plan.journeyNotRun).toBe(false);
+    // With 5 replays everything before it takes one each and it is left out.
+    const short = planFlowStep(defaults, 5, { discovery: true, steps, journey: true });
+    expect(kinds(short.slots)).not.toContain('journey');
+    expect(short.journeyNotRun).toBe(true);
+  });
+
+  it('is not planned when the step is not the one it runs at', () => {
+    const plan = planFlowStep(defaults, 10);
+    expect(kinds(plan.slots)).not.toContain('journey');
+    expect(plan.journeyNotRun).toBe(false);
+  });
+});
+
+describe('createStepRestorer journey replays (ADR 0035, Amendment 6)', () => {
+  const SPACING = '*{letter-spacing:0.12em!important}';
+
+  it('cuts a journey page read to the time left, and drops it once the budget runs out', async () => {
+    const { session } = fakeSession('https://shop.test/basket');
+    let clock = 0;
+    const restorer = restorerFor({ session, budgetMs: 1_000, now: () => clock }, async () => ({
+      ok: true,
+    }));
+    restorer.start();
+    // 60 ms left: the read is told so, and a target that never shows gives no result after them.
+    clock = 940;
+    const given: number[] = [];
+    const slow = await restorer.journeyRead?.(async (left) => {
+      given.push(left);
+      return new Promise<string>(() => undefined);
+    });
+    expect(given).toEqual([60]);
+    expect(slow).toBeUndefined();
+    // Time up: the read isn't started at all.
+    clock = 1_000;
+    let started = false;
+    expect(
+      await restorer.journeyRead?.(async () => {
+        started = true;
+        return 'read';
+      }),
+    ).toBeUndefined();
+    expect(started).toBe(false);
+  });
+
+  it('waits for a journey page read when the step closes, and drops what it read', async () => {
+    const { session } = fakeSession('https://shop.test/basket');
+    const restorer = restorerFor({ session, budgetMs: 10_000 }, async () => ({ ok: true }));
+    restorer.start();
+    let finished = false;
+    const read = restorer.journeyRead?.(
+      () =>
+        new Promise<string>((resolve) =>
+          setTimeout(() => {
+            finished = true;
+            resolve('read');
+          }, 20),
+        ),
+    );
+    await restorer.close();
+    // close() waited for the read, whose result is dropped because the step is closed.
+    expect(finished).toBe(true);
+    expect(await read).toBeUndefined();
+  });
+
+  it('adds the style sheet before the journey, guards the page after it, and counts toward the limit', async () => {
+    const { session, opened } = fakeSession('https://shop.test/basket');
+    const order: string[] = [];
+    const restorer = restorerFor(
+      {
+        session,
+        limit: 2,
+        prepare: async () => {
+          order.push('prepare');
+        },
+        addStyle: async (_context, css) => {
+          order.push(`style ${css}`);
+        },
+        guard: async (_page, allowed) => {
+          order.push(`guard ${allowed.join(' ')}`);
+        },
+      },
+      async (_page, flow) => {
+        order.push(`journey ${flow.steps.length}`);
+        return { ok: true };
+      },
+    );
+    const done = await restorer.journey?.({ steps: 2, style: SPACING, clickLeaves: NO_LEAVES });
+    expect(done?.completed).toBe(true);
+    expect(order).toEqual([
+      'prepare',
+      `style ${SPACING}`,
+      'journey 2',
+      'guard https://shop.test/basket',
+    ]);
+    // The control replay has no style sheet.
+    order.length = 0;
+    expect((await restorer.journey?.({ steps: 1, clickLeaves: NO_LEAVES }))?.completed).toBe(true);
+    expect(order).toEqual(['prepare', 'journey 1', 'guard https://shop.test/basket']);
+    // Both counted: nothing is left for a third.
+    expect(restorer.used).toBe(2);
+    expect(await restorer.journey?.({ steps: 1, clickLeaves: NO_LEAVES })).toBeUndefined();
+    expect(await restorer.restore()).toBeUndefined();
+    expect(opened).toHaveLength(2);
+    await restorer.close();
+    expect(opened.every((o) => o.closed)).toBe(true);
+  });
+
+  it('never replays past the scan step, and passes beforeStep the replay’s page', async () => {
+    const { session } = fakeSession('https://shop.test/basket');
+    let ran = 0;
+    let before: ((step: never, index: number) => Promise<void>) | undefined;
+    const restorer = restorerFor({ session }, async (_page, flow, options) => {
+      ran = flow.steps.length;
+      before = options.beforeStep as typeof before;
+      return { ok: true };
+    });
+    const seen: string[] = [];
+    await restorer.journey?.({
+      steps: 99,
+      clickLeaves: NO_LEAVES,
+      beforeStep: async (page, _step, i) => {
+        seen.push(`${i} ${page.url()}`);
+      },
+    });
+    // Step 3 of the fake flow is its second scan step: at most 2 steps are replayed before it.
+    expect(ran).toBe(2);
+    await before?.(undefined as never, 1);
+    expect(seen).toEqual(['1 https://shop.test/basket']);
+    await restorer.close();
+  });
+
+  it('returns a replay that stopped at a failed step, guarded, without the raw error', async () => {
+    const { session, opened } = fakeSession('https://shop.test/basket');
+    const guarded: string[] = [];
+    const raw = 'locator.click: <div id="note">reader@example.test</div> intercepts pointer events';
+    const restorer = restorerFor(
+      {
+        session,
+        guard: async (_page, allowed) => {
+          guarded.push(allowed.join(' '));
+        },
+      },
+      async () => ({ ok: false, step: 1, reason: raw }),
+    );
+    const stopped = await restorer.journey?.({ steps: 2, style: SPACING, clickLeaves: NO_LEAVES });
+    expect(stopped).toMatchObject({ completed: false, step: 1 });
+    expect(guarded).toEqual(['https://shop.test/basket']);
+    expect(opened[0]?.closed).toBe(false);
+    expect(restorer.failed).toBe(1);
+    expect(restorer.failures).toEqual(['text spacing check: a replay stopped at step 2']);
+    expect(JSON.stringify(restorer.failures)).not.toContain('reader@example.test');
+    if (stopped) await restorer.release(stopped.page);
+    expect(opened[0]?.closed).toBe(true);
+  });
+
+  it('passes a declined click on with a fixed note, and the live run’s click elements to the replay', async () => {
+    const { session } = fakeSession('https://shop.test/basket');
+    const clickLeaves = new Map([[1, null]]);
+    let passed: unknown;
+    const restorer = restorerFor({ session, guard: async () => undefined }, async (_p, _f, o) => {
+      passed = o.clickLeaves;
+      return { ok: false, step: 1, reason: 'raw <b>page</b> text', declined: 'leaf' };
+    });
+    const stopped = await restorer.journey?.({ steps: 2, style: SPACING, clickLeaves });
+    expect(passed).toBe(clickLeaves);
+    expect(stopped).toMatchObject({ completed: false, step: 1, declined: 'leaf' });
+    expect(restorer.failures).toEqual([
+      'text spacing check: step 2 not checked: the click check declined to click (the click point is not on the element the flow’s own run clicked)',
+    ]);
+    if (stopped) await restorer.release(stopped.page);
+    await restorer.close();
+  });
+
+  it('closes and gives nothing for a replay that left the origins, could not start or ran out of time', async () => {
+    const off = fakeSession('https://evil.test/basket');
+    const offRestorer = restorerFor({ session: off.session }, async () => ({
+      ok: false,
+      step: 1,
+      reason: 'x',
+    }));
+    expect(
+      await offRestorer.journey?.({ steps: 2, style: SPACING, clickLeaves: NO_LEAVES }),
+    ).toBeUndefined();
+    expect(off.opened[0]?.closed).toBe(true);
+
+    const start = fakeSession('https://shop.test/basket');
+    const startRestorer = restorerFor({ session: start.session }, async () => ({
+      ok: false,
+      step: -1,
+      reason: 'could not open start',
+    }));
+    expect(
+      await startRestorer.journey?.({ steps: 2, style: SPACING, clickLeaves: NO_LEAVES }),
+    ).toBeUndefined();
+    expect(start.opened[0]?.closed).toBe(true);
+
+    const late = fakeSession('https://shop.test/basket');
+    let clock = 0;
+    const lateRestorer = restorerFor(
+      { session: late.session, budgetMs: 1_000, now: () => clock },
+      async () => {
+        clock = 5_000;
+        return { ok: false, step: 1, reason: 'the flow ran out of time (timeoutMs)' };
+      },
+    );
+    expect(
+      await lateRestorer.journey?.({ steps: 2, style: SPACING, clickLeaves: NO_LEAVES }),
+    ).toBeUndefined();
+    expect(late.opened[0]?.closed).toBe(true);
+
+    const unstyled = fakeSession('https://shop.test/basket');
+    const replay = vi.fn(async (): Promise<ReplayFlowResult> => ({ ok: true }));
+    const styleFails = restorerFor(
+      {
+        session: unstyled.session,
+        addStyle: async () => {
+          throw new Error('no');
+        },
+      },
+      replay,
+    );
+    expect(
+      await styleFails.journey?.({ steps: 2, style: SPACING, clickLeaves: NO_LEAVES }),
+    ).toBeUndefined();
+    // No journey runs without the spacing it was asked for.
+    expect(replay).not.toHaveBeenCalled();
+    expect(unstyled.opened[0]?.closed).toBe(true);
   });
 });

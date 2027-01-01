@@ -57,6 +57,10 @@ const ALIASES: Record<string, string> = {
   'photo viewer': 'lightbox',
   'gallery viewer': 'lightbox',
   'image lightbox': 'lightbox',
+  slideshow: 'carousel',
+  'image carousel': 'carousel',
+  'content slider': 'carousel',
+  rotator: 'carousel',
 };
 
 const RELATED: Record<string, string[]> = {
