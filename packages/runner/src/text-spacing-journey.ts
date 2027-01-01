@@ -10,6 +10,7 @@ import {
   type FlowStep,
   type RuleMeta,
 } from '@clear-a11y/core';
+import type { ClickLeaf } from '@clear-a11y/crawler';
 import { parseVisualConfig, TEXT_SPACING_CSS } from '@clear-a11y/engine-visual';
 import type { JourneyReplay, JourneyReplayInput } from './flow-restore.js';
 import { RUNNER_ENGINE } from './page-titles.js';
@@ -27,7 +28,9 @@ import { RUNNER_ENGINE } from './page-titles.js';
  * control) up to that step. Only when the control completes the step, and the spacing replay failed
  * it with the same target found on the page and not usable, is there a `likely` finding. Both
  * replays keep every guard of a replay (they are made by the step's restorer) and count toward the
- * step's limit and budget.
+ * step's limit and budget, and both click the same element inside each target that the live run
+ * clicked (`clickLeaves`). A click the click check declined (other than for something drawn over
+ * the target) leaves the step not checked, never a finding.
  */
 
 /** The check's name in a flow step's `enginesNotRun`. */
@@ -304,6 +307,12 @@ export interface TextSpacingJourneyInput {
   reads: JourneyPageReads;
   /** The spacing style sheet; engine-visual's `TEXT_SPACING_CSS` by default. */
   style?: string;
+  /**
+   * The elements the live run's clicks landed on, by step number from 0 (`onClickLeaf`). Both
+   * replays must click those same elements, so the spacing can't move a click onto another
+   * element inside the target. Absent (unit tests): the replays click as the live run does.
+   */
+  clickLeaves?: ReadonlyMap<number, ClickLeaf | null>;
 }
 
 /**
@@ -316,9 +325,11 @@ export async function runTextSpacingJourney(
 ): Promise<JourneyOutcome> {
   const { flow, gate, reads } = input;
   const incomplete: JourneyOutcome = { kind: 'incomplete', reason: 'incomplete' };
+  const leaves = input.clickLeaves ? { clickLeaves: input.clickLeaves } : {};
   const spaced = await gate.replay({
     steps: input.scanIndex,
     style: input.style ?? TEXT_SPACING_CSS,
+    ...leaves,
   });
   if (spaced === 'refused') return { kind: 'not-run' };
   if (!spaced) return incomplete;
@@ -344,6 +355,15 @@ export async function runTextSpacingJourney(
     await gate.release(spaced.page);
     return { kind: 'clear' };
   }
+  // The click check declined to click (another control, a shadow tree, a hover change, not the
+  // live run's element, nothing it could check): that says nothing about whether the spacing
+  // blocks the step, so the step isn't checked (the reason is in the step's replay failures).
+  // Only `outside`, a point on something drawn over the target, goes on to the measurement, which
+  // decides on its own whether the target is covered, clipped, out of view or hidden.
+  if (spaced.declined !== undefined && spaced.declined !== 'outside') {
+    await gate.release(spaced.page);
+    return incomplete;
+  }
   const failure = await readFailure(spaced);
   if (!failure) return incomplete;
   const { index, step: failedStep, url: spacedUrl } = failure;
@@ -355,6 +375,7 @@ export async function runTextSpacingJourney(
   const seen: { url?: string; identity?: StepTargetIdentity } = {};
   const control = await gate.replay({
     steps: index + 1,
+    ...leaves,
     beforeStep: async (page, _step, i) => {
       if (i !== index) return;
       seen.url = page.url();

@@ -17,6 +17,8 @@ import {
   findClickPoint,
   INTERACTIVE_SELECTOR,
   settleAfterHover,
+  type ClickDecline,
+  type ClickLeaf,
 } from './click-check.js';
 
 /**
@@ -72,6 +74,32 @@ export class FlowStepError extends Error {
 }
 
 /**
+ * The click check declined to click (`decline` says why): the step wasn't done, and nothing was
+ * pressed. A replay that stops here says nothing about whether the step works, only that the check
+ * couldn't prove the click safe (ADR 0035, Amendment 6).
+ */
+export class ClickDeclinedError extends FlowStepError {
+  override name = 'ClickDeclinedError';
+  readonly decline: ClickDecline;
+  constructor(decline: ClickDecline) {
+    super(`${CLICK_CHECK_REASONS[decline]}, so the step was not done`);
+    this.decline = decline;
+  }
+}
+
+/** What a click step does with the element it lands on (ADR 0035, Amendment 6). */
+export interface ClickLeafOptions {
+  /**
+   * The element the live run clicked, as a path from the target: the click must land on that
+   * element itself. `null` asks for it when none was recorded, so the click declines (`leaf`).
+   * Absent: any point on the target itself (the live run's click).
+   */
+  expect?: ClickLeaf | null;
+  /** Called after the click with the element it landed on (null when it can't be written). */
+  onLeaf?: (leaf: ClickLeaf | null) => void;
+}
+
+/**
  * Why a step failed, as a message safe for reports: our own `FlowStepError` text, a timeout, or a
  * generic sentence. A Playwright message is never passed on for a `type` step, since its call
  * log could quote the text it typed. Pure.
@@ -88,10 +116,10 @@ export function stepFailureReason(step: FlowStep, err: unknown): string {
 
 /** One element found by a target, with the actions flow steps take on it. */
 export interface FlowElement {
-  click(timeoutMs: number): Promise<void>;
+  click(timeoutMs: number, leaf?: ClickLeafOptions): Promise<void>;
   fill(value: string, timeoutMs: number): Promise<void>;
   selectOption(option: string, timeoutMs: number): Promise<void>;
-  setChecked(checked: boolean, timeoutMs: number): Promise<void>;
+  setChecked(checked: boolean, timeoutMs: number, leaf?: ClickLeafOptions): Promise<void>;
   press(key: string, timeoutMs: number): Promise<void>;
   /** The attributes that decide whether the element is a field for a secret. */
   fieldInfo(): Promise<FlowFieldInfo>;
@@ -307,21 +335,31 @@ const HOVER_FIND_MS = 1_000;
 const CLICK_RETRY_WAITS_MS = [100, 250, 500, 500, 1_000, 1_000];
 
 /**
- * Clicks `loc` only at a point that lands on the target itself (`checkClickPoint`), with a mouse
- * click at exactly that point. Before it, Playwright's element states are waited for (in view,
- * visible, stable, enabled), which sends no input. Never `force`, never a trial click.
- * A layout change in the few milliseconds between the check and the click (a page that moves a
- * control under the pointer as it arrives) is not caught.
+ * Clicks `loc` only at a point that lands on the target itself (`findClickPoint`), with the mouse
+ * at exactly that point. Before it, Playwright's element states are waited for (in view, visible,
+ * stable, enabled), which sends no input. Never `force`, never a trial click. The pointer moves
+ * onto the point first, what hovering starts is waited for, and the point is checked again; the
+ * press and release follow with no further move. With `leaf.expect` (text spacing replays) the
+ * point must be on the element the live run clicked. A layout change in the moment between the
+ * second check and the press is not caught. A refusal throws `ClickDeclinedError`.
  */
-async function clickOnTarget(page: Page, loc: Locator, timeout: number): Promise<void> {
+async function clickOnTarget(
+  page: Page,
+  loc: Locator,
+  timeout: number,
+  leaf: ClickLeafOptions = {},
+): Promise<void> {
   const end = Date.now() + timeout;
   const left = (): number => Math.max(1, end - Date.now());
-  const refuse = (why: string): never => {
-    throw new FlowStepError(`${why}, so the step was not done`);
+  const refuse = (why: ClickDecline): never => {
+    throw new ClickDeclinedError(why);
   };
+  // A replay that must click the live run's element, with none recorded: nothing to compare.
+  if (leaf.expect === null) return refuse('leaf');
+  const expect = leaf.expect;
   await loc.scrollIntoViewIfNeeded({ timeout: left() });
   const handle = await loc.elementHandle({ timeout: left() });
-  if (!handle) return refuse(CLICK_CHECK_REASONS.unknown);
+  if (!handle) return refuse('unknown');
   try {
     await handle.waitForElementState('visible', { timeout: left() });
     await handle.waitForElementState('stable', { timeout: left() });
@@ -337,10 +375,10 @@ async function clickOnTarget(page: Page, loc: Locator, timeout: number): Promise
   try {
     cdp = await page.context().newCDPSession(page);
   } catch {
-    return refuse(CLICK_CHECK_REASONS.setup);
+    return refuse('setup');
   }
   try {
-    let found = await findClickPoint(page, cdp, loc, box, viewport);
+    let found = await findClickPoint(page, cdp, loc, box, viewport, expect);
     // Something drawn over the target (a spinner, a toast) may go away, as Playwright's own
     // click waits for: the whole check runs again, a few times, within the step's time. Any
     // other refusal stops at once.
@@ -353,9 +391,10 @@ async function clickOnTarget(page: Page, loc: Locator, timeout: number): Promise
         loc,
         await loc.boundingBox({ timeout: left() }),
         viewport,
+        expect,
       );
     }
-    if ('refused' in found) return refuse(CLICK_CHECK_REASONS[found.refused]);
+    if ('refused' in found) return refuse(found.refused);
     const point = found.point;
     // Hover first: a `:hover` rule or a mouseover handler may reveal or move a nested action.
     // The check runs again once that settles, and must pass at the same point.
@@ -366,15 +405,14 @@ async function clickOnTarget(page: Page, loc: Locator, timeout: number): Promise
     const hoveredBox = await loc
       .boundingBox({ timeout: Math.min(left(), HOVER_FIND_MS) })
       .catch(() => null);
-    if (!hoveredBox) return refuse(CLICK_CHECK_REASONS.moved);
-    const again = await findClickPoint(page, cdp, loc, hoveredBox, viewport);
-    if ('refused' in again) return refuse(CLICK_CHECK_REASONS[again.refused]);
-    if (again.point.x !== point.x || again.point.y !== point.y) {
-      return refuse(CLICK_CHECK_REASONS.moved);
-    }
+    if (!hoveredBox) return refuse('moved');
+    const again = await findClickPoint(page, cdp, loc, hoveredBox, viewport, expect);
+    if ('refused' in again) return refuse(again.refused);
+    if (again.point.x !== point.x || again.point.y !== point.y) return refuse('moved');
     // No further move: the press lands where the pointer already is.
     await page.mouse.down();
     await page.mouse.up();
+    leaf.onLeaf?.(again.leaf);
   } finally {
     await cdp.detach().catch(() => undefined);
   }
@@ -386,10 +424,11 @@ async function setCheckedOnTarget(
   loc: Locator,
   checked: boolean,
   timeout: number,
+  leaf?: ClickLeafOptions,
 ): Promise<void> {
   const end = Date.now() + timeout;
   if ((await loc.isChecked({ timeout })) === checked) return;
-  await clickOnTarget(page, loc, Math.max(1, end - Date.now()));
+  await clickOnTarget(page, loc, Math.max(1, end - Date.now()), leaf);
   if ((await loc.isChecked({ timeout: Math.max(1, end - Date.now()) })) !== checked) {
     throw new FlowStepError('clicking the control did not change whether it is checked');
   }
@@ -402,12 +441,12 @@ export function playwrightFlowDriver(page: Page): FlowDriver {
     // A click only at a point the browser's own hit test puts on the target itself: never on an
     // element drawn over it, nor on another control inside it, which Playwright's own hit-target
     // check lets through (ADR 0035, Amendment 6). Never `force`, never a trial click.
-    click: (timeout) => clickOnTarget(page, loc, timeout),
+    click: (timeout, leaf) => clickOnTarget(page, loc, timeout, leaf),
     fill: (value, timeout) => loc.fill(value, { timeout }),
     selectOption: async (option, timeout) => {
       await loc.selectOption(option, { timeout });
     },
-    setChecked: (checked, timeout) => setCheckedOnTarget(page, loc, checked, timeout),
+    setChecked: (checked, timeout, leaf) => setCheckedOnTarget(page, loc, checked, timeout, leaf),
     press: (key, timeout) => loc.press(key, { timeout }),
     fieldInfo: () =>
       loc.evaluate((el) => ({
@@ -489,6 +528,21 @@ export interface ReplayFlowOptions {
    * read, so the step stays unknown (ADR 0035, Amendment 1, Proposed).
    */
   onControl?: (index: number, seen: FlowControlSeen) => void;
+  /**
+   * Called after a `click` or `check` step clicked, with the element the click landed on as a path
+   * from the target (null when it can't be written). The runner keeps the live run's, for the text
+   * spacing replays' `clickLeaves` (ADR 0035, Amendment 6).
+   */
+  onClickLeaf?: (index: number, leaf: ClickLeaf | null) => void;
+  /**
+   * The elements the live run's clicks landed on, by step number from 0 (`onClickLeaf`). When set,
+   * every `click` and `check` step that clicks must land on that same element, found from the
+   * target by its path; a step with none recorded, an element that is gone or has no box, or a
+   * point on anything else declines the click (`ClickDeclinedError`, `leaf`). The text spacing
+   * replays use it, so the spacing can't move the click onto another element inside the target
+   * (a `<div>` a listener on the document handles). Absent: any point on the target itself.
+   */
+  clickLeaves?: ReadonlyMap<number, ClickLeaf | null>;
   /** Called after each step that ran, with its number from 0. */
   onStep?: (step: FlowStep, index: number) => void;
   /**
@@ -529,6 +583,11 @@ export type ReplayFlowResult =
       step: number;
       /** Safe to show: names the step and target, never a typed value. */
       reason: string;
+      /**
+       * Set when the step stopped because the click check declined to click (`ClickDeclinedError`),
+       * not because the step failed: the check couldn't prove the click safe.
+       */
+      declined?: ClickDecline;
     };
 
 /**
@@ -575,7 +634,12 @@ export async function runFlowSteps(
       }
       await runStep(driver, flow, step, i, options);
     } catch (err) {
-      return { ok: false, step: i, reason: stepFailureReason(step, err) };
+      return {
+        ok: false,
+        step: i,
+        reason: stepFailureReason(step, err),
+        ...(err instanceof ClickDeclinedError ? { declined: err.decline } : {}),
+      };
     }
     const off = flowPageOriginProblem(driver.url(), allowed);
     if (off) return { ok: false, step: i, reason: off };
@@ -603,7 +667,7 @@ async function runStep(
     case 'click': {
       const el = await driver.find(step.target, timeout);
       await noteControl(el, index, options);
-      await el.click(timeout);
+      await el.click(timeout, clickLeafOptions(index, options));
       await driver.settle(timeout);
       return;
     }
@@ -624,7 +688,9 @@ async function runStep(
       await driver.settle(timeout);
       return;
     case 'check':
-      await (await driver.find(step.target, timeout)).setChecked(step.checked ?? true, timeout);
+      await (
+        await driver.find(step.target, timeout)
+      ).setChecked(step.checked ?? true, timeout, clickLeafOptions(index, options));
       await driver.settle(timeout);
       return;
     case 'press':
@@ -648,6 +714,16 @@ async function runStep(
       return;
     }
   }
+}
+
+/** What step `index`'s click does with the element it lands on, from the replay's options. */
+function clickLeafOptions(index: number, options: ReplayFlowOptions): ClickLeafOptions | undefined {
+  const { clickLeaves, onClickLeaf } = options;
+  if (!clickLeaves && !onClickLeaf) return undefined;
+  return {
+    ...(clickLeaves ? { expect: clickLeaves.get(index) ?? null } : {}),
+    ...(onClickLeaf ? { onLeaf: (leaf: ClickLeaf | null) => onClickLeaf(index, leaf) } : {}),
+  };
 }
 
 /** Reads the element a step is about to act on for `onControl`; a failed read counts as unreadable. */

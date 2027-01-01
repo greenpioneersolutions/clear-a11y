@@ -6,6 +6,7 @@ import {
   type FlowTarget,
 } from '@clear-a11y/core';
 import {
+  ClickDeclinedError,
   exactTextPattern,
   flowAllowedOrigins,
   flowPageOriginProblem,
@@ -19,7 +20,7 @@ import {
   type FlowDriver,
   type FlowElement,
 } from './flow-replay.js';
-import { candidatePoints } from './click-check.js';
+import { candidatePoints, MAX_LEAF_DEPTH, parseLeaf, quadsBox } from './click-check.js';
 
 const SECRET = 'correct-horse-battery';
 
@@ -553,5 +554,90 @@ describe('candidatePoints', () => {
     ).toEqual([{ x: 20, y: 20 }]);
     expect(candidatePoints([], null, view)).toEqual([]);
     expect(candidatePoints([], { x: Number.NaN, y: 0, width: 10, height: 10 }, view)).toEqual([]);
+  });
+});
+
+describe('click leaves (ADR 0035, Amendment 6)', () => {
+  it('reads back a path from the page only when every field is as written', () => {
+    expect(parseLeaf({ path: [] })).toEqual({ path: [] });
+    expect(parseLeaf({ label: 0, path: [{ shadow: true }, { index: 2, tag: 'span' }] })).toEqual({
+      label: 0,
+      path: [{ shadow: true }, { index: 2, tag: 'span' }],
+    });
+    expect(parseLeaf(null)).toBeNull();
+    expect(parseLeaf({ path: [{ index: -1, tag: 'p' }] })).toBeNull();
+    expect(parseLeaf({ path: [{ index: 1.5, tag: 'p' }] })).toBeNull();
+    expect(parseLeaf({ path: [{ index: 0, tag: '' }] })).toBeNull();
+    expect(parseLeaf({ label: 'x', path: [] })).toBeNull();
+    expect(
+      parseLeaf({
+        path: Array.from({ length: MAX_LEAF_DEPTH + 2 }, () => ({ index: 0, tag: 'div' })),
+      }),
+    ).toBeNull();
+  });
+
+  it('boxes the quads of the live run’s element, or none without quads', () => {
+    expect(quadsBox([[10, 20, 30, 20, 30, 40, 10, 40]])).toEqual({
+      x: 10,
+      y: 20,
+      width: 20,
+      height: 20,
+    });
+    expect(quadsBox([])).toBeNull();
+    expect(quadsBox([[1, 2, 3]])).toBeNull();
+  });
+});
+
+describe('runFlowSteps with click leaves', () => {
+  it('passes each click step the live run’s element, and reports a declined click', async () => {
+    const asked: unknown[] = [];
+    const recorded: [number, unknown][] = [];
+    const element = {
+      click: async (_t: number, leaf?: { expect?: unknown; onLeaf?: (l: unknown) => void }) => {
+        asked.push(leaf?.expect);
+        leaf?.onLeaf?.({ path: [] });
+        if (leaf?.expect === null) throw new ClickDeclinedError('leaf');
+      },
+      describe: async () => ({ field: false }),
+    };
+    const driver = {
+      url: () => 'https://app.test/',
+      goto: async () => undefined,
+      find: async () => element,
+      settle: async () => undefined,
+    } as unknown as FlowDriver;
+    const flow = parseFlow({
+      format: 'clear-a11y-flow',
+      version: 1,
+      id: 'leaves',
+      name: 'Leaves',
+      start: 'https://app.test/',
+      steps: [
+        { do: 'click', target: { css: '.a' } },
+        { do: 'click', target: { css: '.b' } },
+      ],
+    });
+    if (!flow.ok) throw new Error('bad flow');
+    const live = await runFlowSteps(driver, flow.flow, {
+      values: new Map(),
+      allowedOrigins: ['https://app.test'],
+      onScan: async () => undefined,
+      onClickLeaf: (i, leaf) => recorded.push([i, leaf]),
+    });
+    expect(live).toEqual({ ok: true });
+    expect(recorded).toEqual([
+      [0, { path: [] }],
+      [1, { path: [] }],
+    ]);
+    asked.length = 0;
+    const spaced = await runFlowSteps(driver, flow.flow, {
+      values: new Map(),
+      allowedOrigins: ['https://app.test'],
+      onScan: async () => undefined,
+      clickLeaves: new Map([[0, { path: [] }]]),
+    });
+    // Step 2 has no element recorded: it asks for one it can't have, and the click declines.
+    expect(asked).toEqual([{ path: [] }, null]);
+    expect(spaced).toMatchObject({ ok: false, step: 1, declined: 'leaf' });
   });
 });

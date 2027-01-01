@@ -18,8 +18,11 @@ import {
   type Viewport,
 } from '@clear-a11y/core';
 import {
+  CLICK_CHECK_REASONS,
   flowPageOriginProblem,
   replayFlow,
+  type ClickDecline,
+  type ClickLeaf,
   type ReplayFlowOptions,
   type ReplayFlowResult,
 } from '@clear-a11y/crawler';
@@ -360,6 +363,11 @@ export interface JourneyReplayInput {
    * It must only read the page. Errors stop the replay like a failed step.
    */
   beforeStep?: (page: Page, step: FlowStep, index: number) => Promise<void>;
+  /**
+   * The elements the live run's clicks landed on (`ReplayFlowOptions.clickLeaves`): each click
+   * must land on that same element, or it is declined.
+   */
+  clickLeaves?: ReadonlyMap<number, ClickLeaf | null>;
 }
 
 /**
@@ -368,7 +376,17 @@ export interface JourneyReplayInput {
  * never passed on (it can quote page markup). Whoever asked closes it with `release`.
  */
 export type JourneyReplay =
-  { completed: true; page: Page } | { completed: false; step: number; page: Page };
+  | { completed: true; page: Page }
+  | {
+      completed: false;
+      step: number;
+      page: Page;
+      /**
+       * Set when the step stopped because the click check declined to click
+       * (`ReplayFlowResult.declined`), not because the step failed.
+       */
+      declined?: ClickDecline;
+    };
 
 /** A step's restorer, with the cleanup the flow runner calls when the step's scan ends. */
 export interface StepRestorer extends StepRestore {
@@ -565,6 +583,7 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
         ...(input.signal ? { signal: input.signal } : {}),
         ...(deadline !== undefined ? { deadline } : {}),
         onScan: async () => undefined,
+        ...(j.clickLeaves ? { clickLeaves: j.clickLeaves } : {}),
         ...(beforeStep
           ? {
               beforeStep: async (step, i) => {
@@ -599,6 +618,13 @@ export function createStepRestorer(input: StepRestorerInput): StepRestorer {
     if (closed) return fail(page, 'the step had finished');
     if (result.ok) return { completed: true, page: page.page };
     failed++;
+    if (result.declined) {
+      // Fixed words only (`CLICK_CHECK_REASONS`): no page text.
+      failures.push(
+        `text spacing check: step ${result.step + 1} not checked: the click check declined to click (${CLICK_CHECK_REASONS[result.declined]})`,
+      );
+      return { completed: false, step: result.step, page: page.page, declined: result.declined };
+    }
     failures.push(`text spacing check: a replay stopped at step ${result.step + 1}`);
     return { completed: false, step: result.step, page: page.page };
   }

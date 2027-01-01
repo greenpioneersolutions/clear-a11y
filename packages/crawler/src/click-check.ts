@@ -20,7 +20,10 @@ import type { CDPSession, Locator, Page } from '@clear-a11y/browser';
  * - the pointer moves onto the point first, what hovering starts is waited for, and the whole
  *   check runs again (a `:hover` rule can reveal or move a nested action); only when it passes
  *   at the same point do the button press and release follow, with no further move. No offset
- *   for Playwright to work out and no `force`.
+ *   for Playwright to work out and no `force`;
+ * - a text spacing replay (`expect`) clicks only the element the live run's click landed on
+ *   (`ClickLeaf`, a path from the target), so a listener on the document sees the same event target
+ *   as on the live run and the spacing can't move the click onto another nested element.
  * No input is sent before the check passes: actionability is waited for with element states, not a
  * trial click (a trial click sends real mouse events the page can see).
  *
@@ -34,7 +37,8 @@ import type { CDPSession, Locator, Page } from '@clear-a11y/browser';
  * measure: listeners added with `addEventListener` on the elements between the hit and the target
  * are read over CDP afterwards (`controlBetween`), but a listener on the document or another
  * ancestor (delegated events, as in React) can't be tied to a nested element, so such an element
- * can't be told apart from plain content. Passed to in-page code.
+ * can't be told apart from plain content: text spacing replays guard against it by clicking the
+ * live run's element (`ClickLeaf`). Passed to in-page code.
  */
 export const INTERACTIVE_SELECTOR = [
   'button',
@@ -143,6 +147,91 @@ export function elementsBeforeStop(this: Node, target: Element, max: number): El
   return chain.slice(0, at);
 }
 
+/**
+ * One step down from a target (or its label) to the element a click landed on: into its open
+ * shadow root, or to its child element number `index` (counting elements only), whose local name
+ * must be `tag`.
+ */
+export type ClickLeafStep = { shadow: true } | { index: number; tag: string };
+
+/**
+ * The element a click landed on, as a path from the target (ADR 0035, Amendment 6). The live run
+ * records it for each click; the text spacing replays must click that same element, so a listener
+ * on the document (delegated events, as in React) sees the same event target as on the live run.
+ * An empty path is the target itself. `label` starts from the target's label number `label`
+ * (`labels`) instead, for a click on a label of the target.
+ */
+export interface ClickLeaf {
+  label?: number;
+  path: readonly ClickLeafStep[];
+}
+
+/** Longest path recorded for a click's element; a deeper one isn't recorded (and can't be followed). */
+export const MAX_LEAF_DEPTH = 32;
+
+/**
+ * Runs in an isolated world, on the hit element (`this`), after the walk passed: the path from the
+ * target (or the target's label, as `walkFromHit` stops) down to it, or null when it is deeper than
+ * `max` or can't be written as a path. Self-contained: it is sent as source text.
+ */
+export function leafPath(this: Node, target: Element, max: number): ClickLeaf | null {
+  let node: Node | null = this.nodeType === 1 ? this : this.parentNode;
+  const up: ClickLeafStep[] = [];
+  // The target first, as `walkFromHit` decides: only when it isn't on the chain, its label.
+  let onChain = false;
+  for (let n: Node | null = node, d = 0; n && d < 5_000; d++) {
+    if (n === target) onChain = true;
+    n = n instanceof ShadowRoot ? n.host : n.parentNode;
+  }
+  while (node && up.length <= max) {
+    if (node === target) return { path: up.reverse() };
+    if (!onChain && node instanceof HTMLLabelElement && node.control === target) {
+      const labels = Array.from((target as HTMLInputElement).labels ?? []);
+      const at = labels.indexOf(node);
+      return at < 0 ? null : { label: at, path: up.reverse() };
+    }
+    if (!(node instanceof Element)) return null;
+    const parent: Node | null = node.parentNode;
+    if (!(parent instanceof Element) && !(parent instanceof ShadowRoot)) return null;
+    up.push({ index: Array.prototype.indexOf.call(parent.children, node), tag: node.localName });
+    if (parent instanceof ShadowRoot) {
+      up.push({ shadow: true });
+      node = parent.host;
+    } else node = parent;
+  }
+  return null;
+}
+
+/**
+ * Runs in an isolated world, on the pinned target (`this`): the element at `leaf`'s path, or null
+ * when any step is missing or has another tag. Self-contained: it is sent as source text.
+ */
+export function findLeaf(this: Element, leaf: ClickLeaf): Element | null {
+  const follow = (target: Element): Element | null => {
+    let at: Element | ShadowRoot | null = target;
+    if (leaf.label !== undefined) {
+      at = Array.from((target as HTMLInputElement).labels ?? [])[leaf.label] ?? null;
+    }
+    for (const step of leaf.path) {
+      if (!at) return null;
+      if ('shadow' in step) {
+        at = at instanceof Element ? at.shadowRoot : null;
+        continue;
+      }
+      const next: Element | undefined = at.children[step.index];
+      if (!next || next.localName !== step.tag) return null;
+      at = next;
+    }
+    return at instanceof Element ? at : null;
+  };
+  return follow(this);
+}
+
+/** Runs in an isolated world, on the hit node (`this`): whether its element is `leaf`. */
+function isLeaf(this: Node, leaf: Element): boolean {
+  return (this.nodeType === 1 ? this : this.parentNode) === leaf;
+}
+
 /** Most elements between the hit and the target that are asked about shadow roots and listeners. */
 const MAX_BETWEEN = 40;
 
@@ -205,14 +294,21 @@ export function candidatePoints(
   return out;
 }
 
+/**
+ * Why the click check declined to click: the walk's refusals, no DevTools session (`setup`), or
+ * (text spacing replays) no point on the element the live run clicked (`leaf`).
+ */
+export type ClickDecline = Exclude<WalkResult, true> | 'setup' | 'leaf';
+
 /** Why the check refused, in words safe to show (no page text). */
-export const CLICK_CHECK_REASONS: Record<Exclude<WalkResult, true> | 'setup', string> = {
+export const CLICK_CHECK_REASONS: Record<ClickDecline, string> = {
   nested: 'the click point is on another control inside the target',
   outside: 'the click point is not on the target',
   shadow: 'the click point is inside a shadow tree the check cannot judge',
   moved: 'hovering the target changed what is at the click point',
   unknown: 'the click point on the target could not be checked',
   setup: 'the click point on the target could not be checked in this browser',
+  leaf: 'the click point is not on the element the flow’s own run clicked',
 };
 
 /**
@@ -352,15 +448,23 @@ async function controlBetween(
   return own.some((l) => CLICK_LISTENER_TYPES.has(l.type)) ? 'nested' : undefined;
 }
 
+/** What `checkPoint` found at one point. */
+type PointVerdict =
+  { ok: true; leaf: ClickLeaf | null } | { ok: false; why: Exclude<WalkResult, true> | 'leaf' };
+
 /**
  * Checks one whole-pixel point for the pinned target: the browser's hit test, `walkFromHit`, then
  * the browser's own view of every element between the hit and the target (`controlBetween`).
+ * With `leafId` (the element the live run clicked, in the isolated world) the hit must be that
+ * element itself (`leaf` otherwise). When it passes, the path from the target to the hit element
+ * comes back (`leafPath`; null when it can't be written).
  */
 async function checkPoint(
   cdp: CDPSession,
   pinned: PinnedTarget,
   page: { x: number; y: number },
-): Promise<WalkResult> {
+  leafId?: string,
+): Promise<PointVerdict> {
   const release = async (objectId: string | undefined): Promise<void> => {
     if (objectId) await cdp.send('Runtime.releaseObject', { objectId }).catch(() => undefined);
   };
@@ -371,13 +475,13 @@ async function checkPoint(
     ignorePointerEventsNone: false,
   });
   // A point in a child frame: whatever is there, it isn't the target.
-  if (hit.frameId !== pinned.mainFrame) return 'nested';
+  if (hit.frameId !== pinned.mainFrame) return { ok: false, why: 'nested' };
   const { object } = await cdp.send('DOM.resolveNode', {
     backendNodeId: hit.backendNodeId,
     executionContextId: pinned.contextId,
   });
   const hitId = object.objectId;
-  if (!hitId) return 'unknown';
+  if (!hitId) return { ok: false, why: 'unknown' };
   let listId: string | undefined;
   try {
     const walked = await cdp.send('Runtime.callFunctionOn', {
@@ -386,10 +490,12 @@ async function checkPoint(
       arguments: [{ objectId: pinned.targetId }, { value: INTERACTIVE_SELECTOR }],
       returnByValue: true,
     });
-    if (walked.exceptionDetails) return 'unknown';
+    if (walked.exceptionDetails) return { ok: false, why: 'unknown' };
     const value: unknown = walked.result.value;
     if (value !== true) {
-      return value === 'nested' || value === 'shadow' || value === 'outside' ? value : 'unknown';
+      const why =
+        value === 'nested' || value === 'shadow' || value === 'outside' ? value : 'unknown';
+      return { ok: false, why };
     }
     const list = await cdp.send('Runtime.callFunctionOn', {
       objectId: hitId,
@@ -397,7 +503,7 @@ async function checkPoint(
       arguments: [{ objectId: pinned.targetId }, { value: MAX_BETWEEN }],
     });
     listId = list.result.objectId;
-    if (list.exceptionDetails || !listId) return 'unknown';
+    if (list.exceptionDetails || !listId) return { ok: false, why: 'unknown' };
     const { result } = await cdp.send('Runtime.getProperties', {
       objectId: listId,
       ownProperties: true,
@@ -406,16 +512,79 @@ async function checkPoint(
     try {
       for (const e of elements) {
         const found = await controlBetween(cdp, e.value?.objectId as string);
-        if (found) return found;
+        if (found) return { ok: false, why: found };
       }
     } finally {
       for (const e of elements) await release(e.value?.objectId);
     }
-    return true;
+    if (leafId) {
+      const same = await cdp.send('Runtime.callFunctionOn', {
+        objectId: hitId,
+        functionDeclaration: isLeaf.toString(),
+        arguments: [{ objectId: leafId }],
+        returnByValue: true,
+      });
+      if (same.exceptionDetails || same.result.value !== true) return { ok: false, why: 'leaf' };
+    }
+    const path = await cdp.send('Runtime.callFunctionOn', {
+      objectId: hitId,
+      functionDeclaration: leafPath.toString(),
+      arguments: [{ objectId: pinned.targetId }, { value: MAX_LEAF_DEPTH }],
+      returnByValue: true,
+    });
+    const leaf = path.exceptionDetails ? null : parseLeaf(path.result.value);
+    return { ok: true, leaf };
   } finally {
     await release(listId);
     await release(hitId);
   }
+}
+
+/** A `ClickLeaf` read back from the page, checked field by field, or null. Pure. */
+export function parseLeaf(value: unknown): ClickLeaf | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const v = value as { label?: unknown; path?: unknown };
+  if (v.label !== undefined && !(Number.isInteger(v.label) && (v.label as number) >= 0))
+    return null;
+  if (!Array.isArray(v.path) || v.path.length > MAX_LEAF_DEPTH + 1) return null;
+  const path: ClickLeafStep[] = [];
+  for (const raw of v.path as unknown[]) {
+    if (typeof raw !== 'object' || raw === null) return null;
+    const step = raw as { shadow?: unknown; index?: unknown; tag?: unknown };
+    if (step.shadow === true) path.push({ shadow: true });
+    else if (
+      Number.isInteger(step.index) &&
+      (step.index as number) >= 0 &&
+      typeof step.tag === 'string' &&
+      step.tag.length > 0 &&
+      step.tag.length <= 100
+    ) {
+      path.push({ index: step.index as number, tag: step.tag });
+    } else return null;
+  }
+  return { ...(v.label !== undefined ? { label: v.label as number } : {}), path };
+}
+
+/** The box around `quads` (viewport CSS pixels), or null when there are none. Pure. */
+export function quadsBox(quads: readonly (readonly number[])[]): ClickBox | null {
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const q of quads) {
+    if (q.length !== 8 || !q.every(finite)) continue;
+    xs.push(q[0] as number, q[2] as number, q[4] as number, q[6] as number);
+    ys.push(q[1] as number, q[3] as number, q[5] as number, q[7] as number);
+  }
+  if (xs.length === 0) return null;
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+}
+
+/** A point `findClickPoint` found, with the element there as a path from the target. */
+export interface FoundPoint {
+  point: { x: number; y: number };
+  /** The path to the element the point is on (`leafPath`), or null when it can't be written. */
+  leaf: ClickLeaf | null;
 }
 
 /**
@@ -424,6 +593,11 @@ async function checkPoint(
  * elements between (`controlBetween`) all land on the target. A point that lands outside the
  * target moves on to the next; one on another control inside it, in a shadow tree or that can't
  * be checked stops the check. Never sends input. `cdp` is the page's DevTools session.
+ *
+ * With `expect` (a text spacing replay: the element the live run clicked), the points are the
+ * centres of that element's boxes, found from the target by its path, and the hit must be that
+ * element itself; a point on something else inside the target moves on to the next, and when none
+ * is left the check declines with `leaf`. An element that is gone, or has no box, declines too.
  */
 export async function findClickPoint(
   page: Page,
@@ -431,33 +605,61 @@ export async function findClickPoint(
   loc: Locator,
   box: ClickBox | null,
   viewport: { width: number; height: number },
-): Promise<{ point: { x: number; y: number } } | { refused: Exclude<WalkResult, true> }> {
+  expect?: ClickLeaf,
+): Promise<FoundPoint | { refused: Exclude<ClickDecline, 'setup'> }> {
   const pinned = await pinTarget(page, cdp, loc);
   if (!pinned) return { refused: 'unknown' };
+  let leafId: string | undefined;
   try {
-    // The target's boxes, as the browser lays them out.
+    let boxes = box;
+    let quadsOf = pinned.targetId;
+    if (expect) {
+      const found = await cdp.send('Runtime.callFunctionOn', {
+        objectId: pinned.targetId,
+        functionDeclaration: findLeaf.toString(),
+        arguments: [{ value: expect }],
+      });
+      leafId = found.exceptionDetails ? undefined : found.result.objectId;
+      if (!leafId) return { refused: 'leaf' };
+      quadsOf = leafId;
+    }
+    // The boxes of the target (or of the element the live run clicked), as the browser lays
+    // them out.
     const { quads } = await cdp
-      .send('DOM.getContentQuads', { objectId: pinned.targetId })
+      .send('DOM.getContentQuads', { objectId: quadsOf })
       .catch(() => ({ quads: [] as number[][] }));
+    if (expect) {
+      boxes = quadsBox(quads);
+      if (!boxes) return { refused: 'leaf' };
+    }
     const metrics = await cdp.send('Page.getLayoutMetrics');
     const vv = metrics.cssVisualViewport;
     // Pinch zoom, or a scroll offset between pixels: the page point isn't a whole pixel.
     if (vv.scale !== 1 || !Number.isInteger(vv.pageX) || !Number.isInteger(vv.pageY)) {
       return { refused: 'unknown' };
     }
-    for (const point of candidatePoints(quads, box, viewport)) {
-      const verdict = await checkPoint(cdp, pinned, {
-        x: vv.pageX + point.x,
-        y: vv.pageY + point.y,
-      });
-      if (verdict === true) return { point };
-      if (verdict === 'outside') continue;
-      return { refused: verdict };
+    let otherLeaf = false;
+    for (const point of candidatePoints(quads, boxes, viewport)) {
+      const verdict = await checkPoint(
+        cdp,
+        pinned,
+        { x: vv.pageX + point.x, y: vv.pageY + point.y },
+        leafId,
+      );
+      if (verdict.ok) return { point, leaf: verdict.leaf };
+      if (verdict.why === 'outside') continue;
+      if (verdict.why === 'leaf') {
+        otherLeaf = true;
+        continue;
+      }
+      return { refused: verdict.why };
     }
-    return { refused: 'outside' };
+    return { refused: otherLeaf ? 'leaf' : 'outside' };
   } catch {
     return { refused: 'unknown' };
   } finally {
+    if (leafId)
+      await cdp.send('Runtime.releaseObject', { objectId: leafId }).catch(() => undefined);
     await cdp.send('Runtime.releaseObject', { objectId: pinned.targetId }).catch(() => undefined);
   }
 }

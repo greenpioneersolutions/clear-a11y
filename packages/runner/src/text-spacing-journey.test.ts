@@ -390,6 +390,82 @@ describe('runTextSpacingJourney', () => {
     expect(reads.identified).toBe(0);
   });
 
+  it('never reports a step the click check declined to click: it is not checked', async () => {
+    for (const declined of ['nested', 'shadow', 'moved', 'leaf', 'unknown', 'setup'] as const) {
+      const { gate, asked, released } = fakeGate([
+        { completed: false, step: 4, page: pageAt(details), declined },
+        { completed: true, page: pageAt(details) },
+      ]);
+      // The target even measures as covered: the decline still decides.
+      const reads = fakeReads(covered);
+      const outcome = await runTextSpacingJourney({
+        flow: permit,
+        scanIndex: 6,
+        viewport: 'desktop',
+        gate,
+        reads,
+      });
+      expect(outcome).toEqual({ kind: 'incomplete', reason: 'incomplete' });
+      // No measurement and no control replay.
+      expect(reads.measured).toBe(0);
+      expect(asked).toHaveLength(1);
+      expect(released).toEqual([details]);
+    }
+  });
+
+  it('measures on its own when the click point was on something drawn over the target', async () => {
+    const { gate, asked } = fakeGate([]);
+    gate.replay = (async (input: JourneyReplayInput) => {
+      asked.push(input);
+      if (asked.length === 1) {
+        return { completed: false, step: 4, page: pageAt(details), declined: 'outside' };
+      }
+      await input.beforeStep?.(pageAt(details), step(4), 4);
+      return { completed: true, page: pageAt(details) };
+    }) as typeof gate.replay;
+    const outcome = await runTextSpacingJourney({
+      flow: permit,
+      scanIndex: 6,
+      viewport: 'desktop',
+      gate,
+      reads: fakeReads(covered),
+    });
+    expect(outcome.kind).toBe('finding');
+    // Not covered by the measurement: no finding, whatever the click check said.
+    const usable = fakeGate([
+      { completed: false, step: 4, page: pageAt(details), declined: 'outside' },
+    ]);
+    expect(
+      await runTextSpacingJourney({
+        flow: permit,
+        scanIndex: 6,
+        viewport: 'desktop',
+        gate: usable.gate,
+        reads: fakeReads(one(hitTest())),
+      }),
+    ).toEqual({ kind: 'incomplete', reason: 'incomplete' });
+  });
+
+  it('passes the live run’s click elements to both replays', async () => {
+    const clickLeaves = new Map([[4, { path: [{ index: 0, tag: 'span' }] }]]);
+    const { gate, asked } = fakeGate([]);
+    gate.replay = (async (input: JourneyReplayInput) => {
+      asked.push(input);
+      if (asked.length === 1) return { completed: false, step: 4, page: pageAt(details) };
+      await input.beforeStep?.(pageAt(details), step(4), 4);
+      return { completed: true, page: pageAt(details) };
+    }) as typeof gate.replay;
+    await runTextSpacingJourney({
+      flow: permit,
+      scanIndex: 6,
+      viewport: 'desktop',
+      gate,
+      reads: fakeReads(covered),
+      clickLeaves,
+    });
+    expect(asked.map((a) => a.clickLeaves)).toEqual([clickLeaves, clickLeaves]);
+  });
+
   it('gives no result when the control reached the step at another address', async () => {
     const { gate, asked } = fakeGate([]);
     gate.replay = (async (input: JourneyReplayInput) => {

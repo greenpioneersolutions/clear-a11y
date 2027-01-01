@@ -1,6 +1,6 @@
 import { launchBrowser, type BrowserSession, type OpenedPage } from '@clear-a11y/browser';
 import { flowStepRisk, parseFlow, type Flow, type FlowControlSeen } from '@clear-a11y/core';
-import { replayFlow } from '@clear-a11y/crawler';
+import { replayFlow, type ClickLeaf } from '@clear-a11y/crawler';
 import { TEXT_SPACING_CSS } from '@clear-a11y/engine-visual';
 import { addReplayStyle } from '../src/replay-style.js';
 
@@ -66,10 +66,20 @@ async function openWith(html: string, spaced: boolean): Promise<OpenedPage> {
   return opened;
 }
 
-async function replay(html: string, spaced: boolean, flow: Flow) {
+/**
+ * Replays `flow` on `html`. It records the element each click landed on (`leaves`), as the live
+ * run does; with `clickLeaves` each click must land on that element, as a text spacing replay's.
+ */
+async function replay(
+  html: string,
+  spaced: boolean,
+  flow: Flow,
+  clickLeaves?: ReadonlyMap<number, ClickLeaf | null>,
+) {
   const opened = await openWith(html, spaced);
   try {
     const seen: FlowControlSeen[] = [];
+    const leaves = new Map<number, ClickLeaf | null>();
     const result = await replayFlow(opened.page, flow, {
       values: new Map(),
       allowedOrigins: ['https://app.test'],
@@ -77,10 +87,14 @@ async function replay(html: string, spaced: boolean, flow: Flow) {
       onControl: (_i, control) => {
         seen.push(control);
       },
+      onClickLeaf: (i, leaf) => {
+        leaves.set(i, leaf);
+      },
+      ...(clickLeaves ? { clickLeaves } : {}),
     });
     const log =
       (await opened.page.evaluate(() => (window as unknown as { log: string[] }).log)) ?? [];
-    return { result, log, seen };
+    return { result, log, seen, leaves };
   } finally {
     await opened.close();
   }
@@ -437,4 +451,77 @@ describe('replay clicks never press something nested in the target, live or spac
     if (!click) throw new Error('no click step');
     expect(flowStepRisk(click, seen[0])?.kind).toBe('commit');
   });
+});
+
+/*
+ * Round 6 (#528): a listener on the document (React's delegated events) handles a nested `<div>`
+ * with no role, no `tabindex` and no `onclick`, so nothing between the hit and the target looks
+ * like a control. A text spacing replay clicks the element the live run clicked, so the spacing
+ * can't move the click onto that `<div>`.
+ */
+const DELEGATED =
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Basket</title>' +
+  '<style>body{margin:0;font:16px/1 sans-serif} p{margin:0 0 4px} .card{width:300px;height:160px;border:1px solid;cursor:pointer;position:relative;text-align:center} .rm{height:30px;line-height:30px}</style></head><body><main>' +
+  `<script>window.log=[];document.addEventListener('click',(e)=>{const a=e.target.closest('[data-k]');if(a){window.log.push('ACT:'+a.dataset.k);return}if(e.target.closest('.card'))window.log.push('open')})</script>` +
+  '<div class="card" role="button" tabindex="0"><p>Blue mug</p><div class="rm" data-k="remove">Remove</div></div>' +
+  '</main></body></html>';
+
+describe('text spacing replays click the element the live run clicked (round 6)', () => {
+  const cardFlow = clickFlowAt({ css: '.card' });
+
+  it('never lets the spacing move the click onto a nested element a document listener handles', async () => {
+    const live = await replay(DELEGATED, false, cardFlow);
+    expect(live.result).toEqual({ ok: true });
+    expect(live.log).toEqual(['open']);
+    // The live run's click landed on the card itself (its centre is empty space).
+    expect(live.leaves.get(0)).toEqual({ path: [] });
+    const spaced = await replay(DELEGATED, true, cardFlow, live.leaves);
+    expect(spaced.log).not.toContain('ACT:remove');
+    if (spaced.result.ok) expect(spaced.log).toEqual(['open']);
+    else {
+      expect(spaced.log).toEqual([]);
+      expect(spaced.result.declined).toBe('leaf');
+    }
+    // An unspaced replay with the same leaves still opens the card.
+    const again = await replay(DELEGATED, false, cardFlow, live.leaves);
+    expect(again.result).toEqual({ ok: true });
+    expect(again.log).toEqual(['open']);
+  });
+
+  it('declines a click with no element recorded for the step, or one that is gone', async () => {
+    const none = await replay(DELEGATED, true, cardFlow, new Map());
+    expect(none.result.ok).toBe(false);
+    if (!none.result.ok) expect(none.result.declined).toBe('leaf');
+    expect(none.log).toEqual([]);
+    const gone = await replay(
+      DELEGATED,
+      false,
+      cardFlow,
+      new Map([[0, { path: [{ index: 5, tag: 'div' }] }]]),
+    );
+    expect(gone.result.ok).toBe(false);
+    if (!gone.result.ok) expect(gone.result.declined).toBe('leaf');
+    expect(gone.log).toEqual([]);
+  });
+
+  it('records the nested element a click landed on, and clicks it again', async () => {
+    const page = `${HEAD}<button class="card" onclick="window.log.push('open')"><span>Add to bag</span></button>${TAIL}`;
+    const flow = clickFlowAt({ role: 'button', name: 'Add to bag' });
+    const live = await replay(page, false, flow);
+    expect(live.leaves.get(0)).toEqual({ path: [{ index: 0, tag: 'span' }] });
+    const spaced = await replay(page, true, flow, live.leaves);
+    expect(spaced.result).toEqual({ ok: true });
+    expect(spaced.log).toEqual(['open']);
+  });
+
+  it.each(liveCases)(
+    '$name: a spaced replay with the live run’s elements never presses Delete',
+    async ({ html, flow }) => {
+      const live = await replay(html, false, flow);
+      const spaced = await replay(html, true, flow, live.leaves);
+      expect(spaced.log).not.toContain('DELETE');
+      if (spaced.result.ok) expect(spaced.log).toEqual(['open']);
+      else expect(spaced.log).toEqual([]);
+    },
+  );
 });

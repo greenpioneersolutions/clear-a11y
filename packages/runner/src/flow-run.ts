@@ -17,6 +17,7 @@ import {
   flowPageOriginProblem,
   FlowStepError,
   replayFlow,
+  type ClickLeaf,
   type ReplayFlowOptions,
 } from '@clear-a11y/crawler';
 import {
@@ -179,6 +180,9 @@ export async function runFlows(
       // names that decide whether a step may be replayed (Amendment 1). Page data, only
       // compared, never logged or reported.
       const seen = new Map<number, FlowControlSeen>();
+      // The element each click of this live run landed on, as a path from its target: the text
+      // spacing replays click the same ones (Amendment 6). Page structure only, never logged.
+      const clickLeaves = new Map<number, ClickLeaf | null>();
       // The forms of each step scanned in this run, in the flow's order: the journey the 3.3.7 and
       // 3.3.4 checks follow once the run ends (`flowFormJourneyFindings`).
       const formSteps: PageFormView[] = [];
@@ -198,6 +202,9 @@ export async function runFlows(
           deadline: Date.now() + flowBudgetMs(flow, config.timeoutMs),
           onControl: (index, control) => {
             seen.set(index, control);
+          },
+          onClickLeaf: (index, leaf) => {
+            clickLeaves.set(index, leaf);
           },
           onStep: (step, index) => {
             steps.push({ step: index + 1, description: describeFlowStep(step) });
@@ -266,6 +273,7 @@ export async function runFlows(
                             viewport: viewport.name,
                             gate,
                             reads: journeyPageReads,
+                            clickLeaves,
                           }),
                       },
                     }

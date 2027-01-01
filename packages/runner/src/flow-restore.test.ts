@@ -920,6 +920,24 @@ describe('createStepRestorer journey replays (ADR 0035, Amendment 6)', () => {
     expect(opened[0]?.closed).toBe(true);
   });
 
+  it('passes a declined click on with a fixed note, and the live run’s click elements to the replay', async () => {
+    const { session } = fakeSession('https://shop.test/basket');
+    const clickLeaves = new Map([[1, null]]);
+    let passed: unknown;
+    const restorer = restorerFor({ session, guard: async () => undefined }, async (_p, _f, o) => {
+      passed = o.clickLeaves;
+      return { ok: false, step: 1, reason: 'raw <b>page</b> text', declined: 'leaf' };
+    });
+    const stopped = await restorer.journey?.({ steps: 2, style: SPACING, clickLeaves });
+    expect(passed).toBe(clickLeaves);
+    expect(stopped).toMatchObject({ completed: false, step: 1, declined: 'leaf' });
+    expect(restorer.failures).toEqual([
+      'text spacing check: step 2 not checked: the click check declined to click (the click point is not on the element the flow’s own run clicked)',
+    ]);
+    if (stopped) await restorer.release(stopped.page);
+    await restorer.close();
+  });
+
   it('closes and gives nothing for a replay that left the origins, could not start or ran out of time', async () => {
     const off = fakeSession('https://evil.test/basket');
     const offRestorer = restorerFor({ session: off.session }, async () => ({
