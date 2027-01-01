@@ -127,6 +127,12 @@ import { reflowMenuCheckEnabled, reflowMenuPass } from './reflow-menu.js';
 import { reflowMenuPageDeps } from './reflow-menu-page.js';
 import { bypassNavigationCheckEnabled, createBypassNavigationCheck } from './bypass-navigation.js';
 import { bypassNavigationPageDeps } from './bypass-navigation-page.js';
+import {
+  createNarrowReadingOrderCheck,
+  dropNarrowDuplicates,
+  narrowReadingOrderCheckEnabled,
+} from './narrow-reading-order.js';
+import { narrowReadingOrderPageDeps } from './narrow-reading-order-page.js';
 
 export const VERSION: string = (
   createRequire(import.meta.url)('../package.json') as { version: string }
@@ -327,6 +333,11 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     // question when the only headings after the block's start are in the menu (2.4.1, #206).
     ...(bypassNavigationCheckEnabled(engines)
       ? [createBypassNavigationCheck(bypassNavigationPageDeps)]
+      : []),
+    // engine-at's reading-order check again at 320 CSS px, where sites often move content with
+    // max-width media queries (1.3.2, #199 lead 2); deduplicated against the scan viewports below.
+    ...(narrowReadingOrderCheckEnabled(engines)
+      ? [createNarrowReadingOrderCheck(narrowReadingOrderPageDeps)]
       : []),
   ];
 
@@ -1080,7 +1091,8 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       const passes = out.passes ?? [];
       // A control the 320 px Tab walk lost that engine-visual already reports as gone (F102)
       // becomes evidence on visual's finding instead of a second finding.
-      const folded = foldTabWalkLosses(out.findings);
+      // A container engine-at already reports at a scan viewport isn't reported again at 320 px.
+      const folded = foldTabWalkLosses(dropNarrowDuplicates(out.findings));
       // Then the menus engine-states opens at 320 px settle or raise visual's question (#197).
       const menus = reflowMenus
         ? await reflowMenuPass(
