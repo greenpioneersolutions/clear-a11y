@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 // Browser tests against fixtures/. Run with `nx test-integration @clear-a11y/engine-at`.
 //
-// CI runs these files on two runners, each with an explicit file list: SPLIT in
+// CI runs these files on three runners, each with an explicit file list: SPLIT in
 // .github/scripts/integration-shard.mjs. A new file must be added to one of its parts, or every
 // integration shard fails.
 export default defineConfig(() => ({
