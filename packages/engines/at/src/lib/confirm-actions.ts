@@ -263,7 +263,9 @@ const spoke = (phrases: readonly string[]) => phrases.some((p) => norm(p) !== ''
  * finding says (the message wasn't said, no state was said, the old state was said). `contradicted`:
  * it said what the finding says it can't (the message, a state word). `inconclusive`: the reader
  * said nothing when its cursor was moved to the control (it may not have been on the page at all),
- * its press never reached the control (`pressed: false`), or the message didn't appear again.
+ * its press never reached the control (`pressed: false`), the message didn't appear again, or
+ * (for a message) nothing at all was heard after the press, so a silence can't be told from a log
+ * that missed the speech.
  */
 export function judgeReaderTranscript(plan: ReaderPlan, t: ReaderTranscript): ReaderVerdict {
   // The reader's press didn't reach the control, so what it said is about something else.
@@ -276,6 +278,9 @@ export function judgeReaderTranscript(plan: ReaderPlan, t: ReaderTranscript): Re
       // The press didn't bring the message back: its silence proves nothing.
       if (t.shown && plan.message !== undefined && !t.shown.includes(plan.message))
         return 'inconclusive';
+      // Silence counts only when the reader was heard answering its own press: VoiceOver's log
+      // can stay empty after a press even when a live region spoke (correct-pattern runs).
+      if (!spoke(t.after)) return 'inconclusive';
       return grounded ? 'confirmed' : 'inconclusive';
     }
     case 'expanded':

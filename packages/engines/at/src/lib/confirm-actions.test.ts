@@ -184,11 +184,13 @@ describe('which findings the real reader checks by pressing', () => {
 describe('what the real reader said, against the finding', () => {
   it('status: silence after the press confirms, the message said contradicts', () => {
     const p = plan(status());
-    // VoiceOver: the button, then nothing about the basket.
-    expect(judgeReaderTranscript(p, t(['Add to cart, button'], []))).toBe('confirmed');
+    // The reader answered its own press (it read the button again) and said nothing of the basket.
     expect(judgeReaderTranscript(p, t(['Add to cart, button'], ['Add to cart, button']))).toBe(
       'confirmed',
     );
+    // Nothing at all was heard after the press: VoiceOver's log stays empty after a press even on
+    // the correct pattern, so this silence proves nothing.
+    expect(judgeReaderTranscript(p, t(['Add to cart, button'], []))).toBe('inconclusive');
     // NVDA read the message after all (it came through another route).
     expect(judgeReaderTranscript(p, t(['Add to cart  button'], ['Added to cart!']))).toBe(
       'contradicted',
@@ -200,7 +202,7 @@ describe('what the real reader said, against the finding', () => {
 
   it('is inconclusive when the press missed the control or the message did not come back', () => {
     const p = plan(status());
-    const quiet = t(['Add to cart, button'], []);
+    const quiet = t(['Add to cart, button'], ['Add to cart, button']);
     expect(judgeReaderTranscript(p, { ...quiet, pressed: false })).toBe('inconclusive');
     expect(judgeReaderTranscript(p, { ...quiet, pressed: true, shown: [] })).toBe('inconclusive');
     expect(judgeReaderTranscript(p, { ...quiet, pressed: true, shown: ['Added to cart'] })).toBe(
@@ -414,7 +416,7 @@ describe('recording the verdict on the finding', () => {
     ];
     const actions = planReaderActions(findings);
     const transcripts: (ReaderTranscript | undefined)[] = [
-      t(['Add to cart, button'], []),
+      t(['Add to cart, button'], ['Add to cart, button']),
       t(['Sign up, button'], ['Enter your email address']),
       undefined,
       t(['Favourite, toggle button'], []),

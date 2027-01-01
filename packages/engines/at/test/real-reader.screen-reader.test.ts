@@ -239,8 +239,8 @@ describe.each(CALIBRATION)('real screen reader on the correct pattern for %s', (
       { ...silentLogger, debug: (m: string) => void steps.push(m.slice(0, 1000)) },
     );
     await live.close();
-    // Not asserted yet: hosted-runner results decide whether the reader's answer to its own press
-    // is reliable enough to require a contradiction here.
+    // On a correct pattern the reader must never confirm the barrier: a silence it confirms here
+    // would be a log that missed the speech. Contradictions are recorded, not required.
     report.push({
       page: ok,
       kind: 'calibration',
@@ -256,5 +256,6 @@ describe.each(CALIBRATION)('real screen reader on the correct pattern for %s', (
       })),
     });
     expect(findings.length).toBeGreaterThan(0);
+    expect(checked.filter((f) => f.evidence.data?.['confirmedBy'])).toEqual([]);
   });
 });
