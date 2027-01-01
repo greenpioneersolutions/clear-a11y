@@ -141,7 +141,12 @@ describe('which findings the real reader checks by pressing', () => {
     expect(readerPlan(status({ confirmedBy: 'voiceover' }))).toBeUndefined();
     expect(
       readerPlan(
-        atFinding(ctx, headingOutlineRule, { selector: 'h3', confidence: 0.6, message: 'x' }),
+        atFinding(ctx, headingOutlineRule, {
+          selector: 'h3',
+          confidence: 0.6,
+          message: 'x',
+          question: 'Is it a heading?',
+        }),
       ),
     ).toBeUndefined();
     // A toggle finding without the values it kept.
