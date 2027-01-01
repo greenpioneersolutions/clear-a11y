@@ -1,0 +1,31 @@
+{
+  "page": "visual/target-size-chips.html",
+  "title": "Shop: filter chips with small remove buttons",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/target-size-chips#remove-size",
+      "wcag": ["2.5.8"],
+      "selector": "#chip-remove-size",
+      "layer": "visual",
+      "description": "The 14px remove button (sized by the --chip-icon custom property) sits 2px from its chip's label button, so its 24px circle reaches into the label button.",
+      "ruleId": "visual/target-size"
+    },
+    {
+      "id": "visual/target-size-chips#remove-colour",
+      "wcag": ["2.5.8"],
+      "selector": "#chip-remove-colour",
+      "layer": "visual",
+      "description": "The 14px remove button (sized by the --chip-icon custom property) sits 2px from its chip's label button, so its 24px circle reaches into the label button.",
+      "ruleId": "visual/target-size"
+    },
+    {
+      "id": "visual/target-size-chips#remove-price",
+      "wcag": ["2.5.8"],
+      "selector": "#chip-remove-price",
+      "layer": "visual",
+      "description": "The 14px remove button (sized by the --chip-icon custom property) sits 2px from its chip's label button, so its 24px circle reaches into the label button.",
+      "ruleId": "visual/target-size"
+    }
+  ]
+}

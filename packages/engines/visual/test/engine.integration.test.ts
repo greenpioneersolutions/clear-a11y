@@ -139,6 +139,9 @@ const OK_PAGES = [
   'visual/target-size-user-agent-ok.html',
   // #207 lead 1: a delegated listener on a row of real buttons, and buttons in a web component.
   'visual/target-size-click-listeners-ok.html',
+  // #207 lead 4: the seeded chips with the size token at 24px, and 24px corner buttons 8px apart.
+  'visual/target-size-chips-ok.html',
+  'visual/target-size-card-corner-ok.html',
   'visual/hover-content-not-dismissible-ok.html',
   'visual/hover-content-not-hoverable-ok.html',
   'visual/hover-content-not-persistent-ok.html',
@@ -1507,7 +1510,11 @@ describe('engine-visual (integration)', () => {
         neighbor: '#page-2',
         authorSized: true,
         reason: 'measured',
+        // #207 lead 4: the pager rule's fixed width, and 24px links push the others along.
+        suggestedCss: 'min-width: 24px; min-height: 24px',
+        fixCheck: { width: 24, height: 24, clears: true, overlaps: [] },
       });
+      expect(f.fix).toContain('#pager a');
     });
 
     it('asks about plain links at the browser default size (#207 item 2)', async () => {
@@ -1588,6 +1595,81 @@ describe('engine-visual (integration)', () => {
         expect(f.evidence.data).toMatchObject({ width: 16, height: 16, inShadow: true });
         expect(f.message).toContain('web component');
       }
+    });
+
+    it('names the style sheet rule and token, and checks the min-size fix in the page (#207 lead 4)', async () => {
+      const findings = await scan('visual/target-size-chips.html');
+      for (const id of ['#chip-remove-size', '#chip-remove-colour', '#chip-remove-price']) {
+        const f = expectFinding(findings, { ruleId: 'visual/target-size', selector: id });
+        // The re-measure is evidence only: the tier stays the measured one.
+        expect(f.tier).toBe('violation');
+        expect(f.evidence.data).toMatchObject({
+          reason: 'measured',
+          suggestedCss: 'min-width: 24px; min-height: 24px',
+          fixCheck: { width: 24, height: 24, clears: true, overlaps: [], newFailures: [] },
+        });
+        expect(f.evidence.data?.['spacingFix']).toBeUndefined();
+        const rules = f.evidence.data?.['sizeRules'] as Record<string, unknown>[];
+        expect(rules.slice(0, 2)).toMatchObject([
+          {
+            property: 'width',
+            value: 'var(--chip-icon)',
+            selector: '.chip-remove',
+            source: 'target-size-chips.css line 45',
+            customProperty: '--chip-icon',
+            sheet: { url: expect.stringContaining('/_assets/target-size-chips.css'), line: 45 },
+          },
+          { property: 'height', selector: '.chip-remove', customProperty: '--chip-icon' },
+        ]);
+        expect(f.fix).toContain('`min-width: 24px; min-height: 24px`');
+        expect(f.fix).toContain('in target-size-chips.css line 45');
+        expect(f.fix).toContain('custom property --chip-icon');
+        expect(f.fix).toContain('overlapped no other target');
+      }
+    });
+
+    it('says when growing a pinned button in place would overlap its neighbor, and tries spacing (#207 lead 4)', async () => {
+      const fx = await harness.open('visual/target-size-card-corner.html');
+      const findings = await createVisualEngine().run(fx.ctx);
+      // Every tried fix was put back exactly: the inline style the page had, and none where it had none.
+      expect(
+        await fx.page.evaluate(() =>
+          ['#trip-favorite', '#trip-remove'].map((s) =>
+            document.querySelector(s)?.getAttribute('style'),
+          ),
+        ),
+      ).toEqual(['right: 26px', null]);
+      await fx.close();
+
+      const remove = expectFinding(findings, {
+        ruleId: 'visual/target-size',
+        selector: '#trip-remove',
+        tier: 'violation',
+      });
+      expect(remove.evidence.data).toMatchObject({
+        suggestedCss: 'min-width: 24px; min-height: 24px',
+        fixCheck: { width: 24, height: 24, clears: true, overlaps: ['#trip-favorite'] },
+        spacingFix: {
+          px: 6,
+          neighbor: '#trip-favorite',
+          check: { clears: true, overlaps: [] },
+        },
+      });
+      expect(remove.fix).toContain('then overlapped #trip-favorite');
+      expect(remove.fix).toContain('leave 6px more space between it and #trip-favorite');
+      expect(remove.fix).toContain(
+        ".card-icon { width: 14px; height: 14px; padding: 0 }` in the page's <style> (line 22)",
+      );
+
+      const favorite = expectFinding(findings, {
+        ruleId: 'visual/target-size',
+        selector: '#trip-favorite',
+        tier: 'violation',
+      });
+      expect(favorite.evidence.data).toMatchObject({
+        fixCheck: { width: 24, height: 24, clears: true, overlaps: [] },
+      });
+      expect(favorite.evidence.data?.['spacingFix']).toBeUndefined();
     });
 
     it.each([

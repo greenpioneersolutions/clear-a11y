@@ -1,0 +1,6 @@
+{
+  "page": "visual/target-size-card-corner-ok.html",
+  "title": "Correct pattern: a card with two 24px corner buttons",
+  "correctPattern": true,
+  "issues": []
+}
