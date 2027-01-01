@@ -579,13 +579,14 @@ describe('the listener check, element fingerprints and pseudo-elements (round 7)
     else expect(spaced.log).toEqual([]);
   });
 
-  it('declines a click on a nested div with its own click listener, even on the live run', async () => {
+  it('never clicks a nested div with its own click listener on the live run: it clicks the card’s own padding', async () => {
     const own = round7[0];
     if (!own) throw new Error('no case');
     const live = await replay(own.html, false, own.flow);
-    expect(live.result.ok).toBe(false);
-    if (!live.result.ok) expect(live.result.declined).toBe('nested');
-    expect(live.log).toEqual([]);
+    // The centre is on the div; the live click moves to a point on the card itself (round 8).
+    expect(live.result).toEqual({ ok: true });
+    expect(live.log).toEqual(['open']);
+    expect(live.leaves.get(0)).toMatchObject({ path: [] });
   });
 
   it('declines when the element at the live run’s position is another one now', async () => {
@@ -609,5 +610,168 @@ describe('the listener check, element fingerprints and pseudo-elements (round 7)
     const spaced = await replay(page, true, clickFlowAt({ css: '.card' }), live.leaves);
     expect(spaced.result).toEqual({ ok: true });
     expect(spaced.log).toEqual(['open']);
+  });
+});
+
+/*
+ * Round 8 (#528): live replays must click what a plain `locator.click()` clicked (the replay
+ * before this check), apart from what the check declines for a real safety reason.
+ */
+const LIVE_HEAD =
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Shop</title>' +
+  '<style>body{margin:20px;font:16px/1.2 sans-serif} button,a{padding:8px 12px;display:inline-flex;align-items:center;gap:6px}</style></head><body><main><script>window.log=[]</script>';
+const live = (body: string, script = ''): string =>
+  `${LIVE_HEAD}${body}</main><script>${script}</script></body></html>`;
+const SPRITE =
+  '<svg style="display:none"><symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 3h18v18H3z"/></symbol></svg>';
+const onB = (sel: string): string =>
+  `document.querySelector('${sel}').addEventListener('click',()=>window.log.push('open'));`;
+const SLOTTED_SAVE = `customElements.define('my-btn',class extends HTMLElement{constructor(){super();const r=this.attachShadow({mode:'open'});r.innerHTML='<button style="padding:10px 20px"><slot></slot></button>';r.querySelector('button').addEventListener('click',()=>window.log.push('open'))}})`;
+
+const liveClicks: LiveCase[] = [
+  {
+    name: 'icon-only button with an SVG sprite (<use>)',
+    html: live(
+      `${SPRITE}<button aria-label="Delete" onclick="window.log.push('open')"><svg width="24" height="24"><use href="#i-trash"/></svg></button>`,
+    ),
+    flow: clickFlowAt({ role: 'button', name: 'Delete' }),
+  },
+  {
+    name: 'link holding a broken image',
+    html: live(
+      `<a href="#x" onclick="window.log.push('open');return false"><img src="/missing.png" alt="Home" width="120" height="40"></a>`,
+    ),
+    flow: clickFlowAt({ role: 'link', name: 'Home' }),
+  },
+  {
+    name: 'web-component button with a slotted label',
+    html: live('<my-btn>Save</my-btn>', SLOTTED_SAVE),
+    flow: clickFlowAt({ role: 'button', name: 'Save' }),
+  },
+  {
+    name: 'inner span with an empty click listener',
+    html: live(
+      '<button id="b"><span class="c">Save</span></button>',
+      `${onB('#b')}document.querySelector('.c').addEventListener('click',()=>{});`,
+    ),
+    flow: clickFlowAt({ role: 'button', name: 'Save' }),
+  },
+  {
+    name: 'icon with tooltip listeners (mouseenter, focusin, touchstart)',
+    html: live(
+      '<button id="b"><i class="ic" style="display:inline-block;width:60px;height:24px;background:#ccc"></i> Share</button>',
+      `${onB('#b')}const i=document.querySelector('.ic');i.addEventListener('mouseenter',()=>{});i.addEventListener('focusin',()=>{});i.addEventListener('touchstart',()=>{},{passive:true});`,
+    ),
+    flow: clickFlowAt({ role: 'button', name: 'Share' }),
+  },
+  {
+    name: 'analytics click listeners on every element',
+    html: live(
+      '<a href="#x" id="a"><span class="lbl">Pricing</span></a>',
+      `${onB('#a')}document.querySelectorAll('body *').forEach((e)=>e.addEventListener('click',()=>{},{passive:true}));`,
+    ),
+    flow: clickFlowAt({ role: 'link', name: 'Pricing' }),
+  },
+  {
+    name: 'ripple pointerdown listener on the inner span',
+    html: live(
+      '<button id="b"><span class="ripple" style="padding:6px 30px">Buy</span></button>',
+      `${onB('#b')}document.querySelector('.ripple').addEventListener('pointerdown',()=>{},{passive:true});`,
+    ),
+    flow: clickFlowAt({ role: 'button', name: 'Buy' }),
+  },
+];
+
+/** A card link whose inner element changes on hover, or carries a countdown. */
+const HOVER_CARD =
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Shop</title>' +
+  '<style>body{margin:0;font:16px/1.2 sans-serif} .card{display:block;width:300px;padding:20px;border:1px solid;color:inherit;text-decoration:none} .in{display:block;padding:20px;background:#eee}</style></head><body><main>' +
+  `<script>window.log=[];document.addEventListener('click',(e)=>{if(e.target.closest('.card')){e.preventDefault();window.log.push('open')}})</script>`;
+const hoverCases: LiveCase[] = [
+  {
+    name: 'hover swaps the inner text',
+    html: `${HOVER_CARD}<a class="card" href="#x"><span class="in">Following</span></a><script>const c=document.querySelector('.card'),s=c.querySelector('.in');c.addEventListener('mouseenter',()=>{s.textContent='Unfollow'});c.addEventListener('mouseleave',()=>{s.textContent='Following'})</script></main></body></html>`,
+    flow: clickFlowAt({ css: '.card' }),
+  },
+  {
+    name: 'hover sets data-state on the inner element',
+    html: `${HOVER_CARD}<a class="card" href="#x"><span class="in" data-state="closed">Share</span></a><script>const c=document.querySelector('.card'),s=c.querySelector('.in');c.addEventListener('pointerenter',()=>{s.dataset.state='delayed-open'});c.addEventListener('pointerleave',()=>{s.dataset.state='closed'})</script></main></body></html>`,
+    flow: clickFlowAt({ css: '.card' }),
+  },
+  {
+    name: 'hover sets data-hovered on the inner element',
+    html: `${HOVER_CARD}<a class="card" href="#x"><span class="in">Share</span></a><script>const s=document.querySelector('.in');s.addEventListener('pointerenter',()=>{s.dataset.hovered='true'});s.addEventListener('pointerleave',()=>{delete s.dataset.hovered})</script></main></body></html>`,
+    flow: clickFlowAt({ css: '.card' }),
+  },
+  {
+    name: 'a countdown elsewhere in the card',
+    html: `${HOVER_CARD}<a class="card" href="#x"><div class="body"><span class="in">Blue mug</span><small class="cd"></small></div></a><script>const cd=document.querySelector('.cd');setInterval(()=>{cd.textContent='ends in '+(Math.floor(Date.now()/50)%100000)},50)</script></main></body></html>`,
+    flow: clickFlowAt({ css: '.card' }),
+  },
+];
+
+describe('live replays click what a plain click clicked (round 8)', () => {
+  it.each(liveClicks)('$name: clicks on the live run', async ({ html, flow }) => {
+    const { result, log } = await replay(html, false, flow);
+    expect(result).toEqual({ ok: true });
+    expect(log).toEqual(['open']);
+  });
+
+  it('replays a slotted web-component label on the same element, spaced and not', async () => {
+    const wc = liveClicks.find((c) => c.name.startsWith('web-component'));
+    if (!wc) throw new Error('no case');
+    const first = await replay(wc.html, false, wc.flow);
+    // The event path starts at the shadow button's <slot>.
+    expect(first.leaves.get(0)).toMatchObject({ path: [{ tag: 'slot' }] });
+    for (const spaced of [true, false]) {
+      const again = await replay(wc.html, spaced, wc.flow, first.leaves);
+      expect(again.result).toEqual({ ok: true });
+      expect(again.log).toEqual(['open']);
+    }
+  });
+
+  it.each(hoverCases)(
+    '$name: the spaced and control replays still click the live run’s element',
+    async ({ html, flow }) => {
+      const first = await replay(html, false, flow);
+      expect(first.result).toEqual({ ok: true });
+      for (const spaced of [true, false]) {
+        const again = await replay(html, spaced, flow, first.leaves);
+        expect(again.result).toEqual({ ok: true });
+        expect(again.log).toEqual(['open']);
+      }
+    },
+  );
+
+  // The live run's element, recorded on a page without the listener; the replays meet a page
+  // where that element has one. It is fixed on a replay, so the click declines.
+  const CARD_IN =
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Shop</title>' +
+    '<style>body{margin:0;font:16px/1 sans-serif} .card{width:300px;height:160px;border:1px solid;cursor:pointer;display:flex;align-items:center;justify-content:center} .in{width:200px;height:60px;background:#eee}</style></head><body><main>' +
+    `<script>window.log=[];document.addEventListener('click',(e)=>{if(e.target.closest('.card'))window.log.push('open')})</script>` +
+    '<div class="card" role="button" tabindex="0" aria-label="Blue mug"><div class="in">Blue mug</div></div>';
+  it.each(['click', 'DOMActivate', 'selectstart'])(
+    'declines a replay whose element now has a %s listener',
+    async (type) => {
+      const plain = `${CARD_IN}</main></body></html>`;
+      const first = await replay(plain, false, clickFlowAt({ css: '.card' }));
+      expect(first.result).toEqual({ ok: true });
+      expect(first.leaves.get(0)).toMatchObject({ path: [{ tag: 'div' }] });
+      const withListener = `${CARD_IN}</main><script>document.querySelector('.in').addEventListener('${type}',()=>window.log.push('ACT'))</script></body></html>`;
+      const again = await replay(withListener, true, clickFlowAt({ css: '.card' }), first.leaves);
+      expect(again.result.ok).toBe(false);
+      if (!again.result.ok) expect(again.result.declined).toBe('nested');
+      expect(again.log).toEqual([]);
+    },
+  );
+
+  it('declines a replay whose element changed only its class (icon fonts)', async () => {
+    const page = (icon: string): string =>
+      `${CARD_IN.replace('<div class="in">Blue mug</div>', `<i class="in ${icon}"></i>`)}</main></body></html>`;
+    const first = await replay(page('ic-eye'), false, clickFlowAt({ css: '.card' }));
+    expect(first.result).toEqual({ ok: true });
+    const again = await replay(page('ic-trash'), true, clickFlowAt({ css: '.card' }), first.leaves);
+    expect(again.result.ok).toBe(false);
+    if (!again.result.ok) expect(again.result.declined).toBe('leaf');
   });
 });

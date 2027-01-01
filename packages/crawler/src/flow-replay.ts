@@ -378,7 +378,10 @@ async function clickOnTarget(
     return refuse('setup');
   }
   try {
-    let found = await findClickPoint(page, cdp, loc, box, viewport, expect);
+    // Before hovering, the live run's element is compared by structure only: hovering can change
+    // its text or attributes on its own. The check after hovering, which lets the press through,
+    // compares its fingerprints too (the live run recorded them after hovering).
+    let found = await findClickPoint(page, cdp, loc, box, viewport, expect, false);
     // Something drawn over the target (a spinner, a toast) may go away, as Playwright's own
     // click waits for: the whole check runs again, a few times, within the step's time. Any
     // other refusal stops at once.
@@ -392,6 +395,7 @@ async function clickOnTarget(
         await loc.boundingBox({ timeout: left() }),
         viewport,
         expect,
+        false,
       );
     }
     if ('refused' in found) return refuse(found.refused);
@@ -406,7 +410,7 @@ async function clickOnTarget(
       .boundingBox({ timeout: Math.min(left(), HOVER_FIND_MS) })
       .catch(() => null);
     if (!hoveredBox) return refuse('moved');
-    const again = await findClickPoint(page, cdp, loc, hoveredBox, viewport, expect);
+    const again = await findClickPoint(page, cdp, loc, hoveredBox, viewport, expect, true);
     if ('refused' in again) return refuse(again.refused);
     if (again.point.x !== point.x || again.point.y !== point.y) return refuse('moved');
     // No further move: the press lands where the pointer already is.

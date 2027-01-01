@@ -22,6 +22,7 @@ import {
 } from './flow-replay.js';
 import {
   candidatePoints,
+  insetPoints,
   leafCandidatePoints,
   MAX_LEAF_DEPTH,
   parseLeaf,
@@ -581,6 +582,11 @@ describe('click leaves (ADR 0035, Amendment 6)', () => {
     expect(parseLeaf({ path: [{ index: 0, tag: 'p' }] })).toBeNull();
     expect(parseLeaf({ path: [{ ...step, print: 'Remove' }] })).toBeNull();
     expect(parseLeaf({ label: 'x', path: [] })).toBeNull();
+    // From a <slot> to the element it takes.
+    expect(parseLeaf({ path: [{ slotted: 0, tag: 'span', print: '0a1b2c3d' }] })).toEqual({
+      path: [{ slotted: 0, tag: 'span', print: '0a1b2c3d' }],
+    });
+    expect(parseLeaf({ path: [{ ...step, slotted: 0 }] })).toBeNull();
     expect(parseLeaf({ path: [], at: { x: 1.5, y: 0 } })).toBeNull();
     expect(parseLeaf({ path: Array.from({ length: MAX_LEAF_DEPTH + 2 }, () => step) })).toBeNull();
   });
@@ -603,6 +609,22 @@ describe('click leaves (ADR 0035, Amendment 6)', () => {
       { x: 150, y: 120 },
     ]);
     expect(leafCandidatePoints(quads, null, undefined, target, view)).toEqual([]);
+  });
+
+  it('puts padding points at the middle of each edge, then the corners, 2 px inside', () => {
+    const view = { width: 800, height: 600 };
+    expect(insetPoints({ x: 10, y: 20, width: 100, height: 40 }, view)).toEqual([
+      { x: 60, y: 22 },
+      { x: 60, y: 57 },
+      { x: 12, y: 40 },
+      { x: 107, y: 40 },
+      { x: 12, y: 22 },
+      { x: 107, y: 22 },
+      { x: 12, y: 57 },
+      { x: 107, y: 57 },
+    ]);
+    expect(insetPoints({ x: 0, y: 0, width: 4, height: 40 }, view)).toEqual([]);
+    expect(insetPoints(null, view)).toEqual([]);
   });
 
   it('boxes the quads of the live run’s element, or none without quads', () => {
