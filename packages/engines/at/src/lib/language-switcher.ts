@@ -163,8 +163,11 @@ export function switcherTarget(
   return target;
 }
 
-/** What the switcher probe reports on: the script check or the detector, never the page's metadata. */
-export type SwitchResult = Exclude<PageLanguageResult, { basis: 'claims' }>;
+/**
+ * What the switcher probe reports on: the script check or the detector, never the page's metadata
+ * or the fallback detector (a switch is judged against the language the switcher names).
+ */
+export type SwitchResult = Exclude<PageLanguageResult, { basis: 'claims' | 'fallback' }>;
 
 /** Pure: the first control that is a language switcher, with its target language. */
 export function pickLanguageSwitcher(

@@ -13,6 +13,7 @@ import {
   partLanguageMismatchRule,
 } from '../rules/part-language-mismatch.js';
 import { languageName, type LanguageVerdict } from './content-language.js';
+import { loadFallbackDetector, type FallbackDetector } from './fallback-detector.js';
 import { atFinding, quote } from './findings.js';
 import {
   confidenceWithHeader,
@@ -65,7 +66,8 @@ export interface RawLanguageRead {
  * element its language comes from. Each group is judged as one piece (the page's group for 3.1.1,
  * every other `lang` element for 3.1.2); inside a group that matched, single passages and quoted
  * phrases are judged on their own (3.1.2). The detector is loaded lazily; if it can't be, the
- * checks are skipped with a warning.
+ * checks are skipped with a warning. The fallback detector for the page's language (#209) is loaded
+ * the same way; without it, the page is judged by eld, the script check and the claims alone.
  */
 export async function runLanguageChecks(ctx: PageContext): Promise<Finding[]> {
   let detector: LanguageDetector;
@@ -76,6 +78,12 @@ export async function runLanguageChecks(ctx: PageContext): Promise<Finding[]> {
       `engine-at: language detector unavailable, content-language checks skipped: ${String(err)}`,
     );
     return [];
+  }
+  let fallback: FallbackDetector | undefined;
+  try {
+    fallback = await loadFallbackDetector();
+  } catch (err) {
+    ctx.log.warn(`engine-at: fallback language detector unavailable: ${String(err)}`);
   }
   const read = await readPageLanguage(ctx.page);
   let claims: RawClaimSources | undefined;
@@ -90,14 +98,14 @@ export async function runLanguageChecks(ctx: PageContext): Promise<Finding[]> {
   const header = ctx.state === 'default' ? ctx.documentResponse?.contentLanguage : undefined;
   claims = withResponseHeader(claims, ctx.url, header);
   const full = claims ? { ...read, claims } : read;
-  const findings = judgeLanguageRead(ctx, full, detector);
+  const findings = judgeLanguageRead(ctx, full, detector, fallback);
   // Say what wasn't checked (#209, ADR 0026): a page too short to judge, or in a language the
   // detector doesn't know, is listed as not checked for this rule instead of passing silently.
   // Too little text has its own reason, which isn't a gap: it doesn't make the run partial
   // (ADR 0026 Amendment 1). An unknown language is a gap (`incomplete`).
   const gap = findings.some((f) => f.ruleId === pageLanguageMismatchRule.id)
     ? null
-    : pageLanguageGapOf(full, detector);
+    : pageLanguageGapOf(full, detector, fallback);
   if (gap) {
     ctx.reportIncomplete?.(incompleteReasonOf(gap), { ruleId: pageLanguageMismatchRule.id });
     ctx.log.debug(`engine-at: page language not checked on ${ctx.url}: ${gap}`, {
@@ -138,18 +146,23 @@ export function incompleteReasonOf(gap: PageLanguageGap): IncompletePageReason {
 export function pageLanguageGapOf(
   read: RawLanguageRead,
   detector: LanguageDetector,
+  fallback?: FallbackDetector,
 ): PageLanguageGap | null {
   const page = pageTextOf(read);
   if (!page) return null;
   const claims = read.claims ? languageClaims(read.claims) : [];
-  return pageLanguageGap({ lang: page.el.lang, texts: page.texts, claims }, detector);
+  return pageLanguageGap({ lang: page.el.lang, texts: page.texts, claims }, detector, fallback);
 }
 
-/** Turns a page read into findings. Exported for tests. */
+/**
+ * Turns a page read into findings. `fallback` is the second detector for the page's language,
+ * asked only when eld can't judge it. Exported for tests.
+ */
 export function judgeLanguageRead(
   ctx: Pick<PageContext, 'url' | 'state' | 'viewport'>,
   read: RawLanguageRead,
   detector: LanguageDetector,
+  fallback?: FallbackDetector,
 ): Finding[] {
   const findings: Finding[] = [];
   const claims = read.claims ? languageClaims(read.claims) : [];
@@ -172,9 +185,11 @@ export function judgeLanguageRead(
     const texts = capped(segments.map((s) => s.text));
     const sample = texts.join(' ');
     if (el.page) {
-      const result = detectPageLanguage({ lang: el.lang, texts, claims }, detector);
+      const result = detectPageLanguage({ lang: el.lang, texts, claims }, detector, fallback);
       if (result) {
-        findings.push(pageFinding(ctx, el, result, sample, detector.name, claims));
+        findings.push(
+          pageFinding(ctx, el, result, sample, detector.name, claims, fallback?.name ?? ''),
+        );
         continue;
       }
     } else if (parts < MAX_FINDINGS) {
@@ -237,12 +252,13 @@ function pageFinding(
   sample: string,
   detectorName: string,
   claims: readonly LanguageClaim[],
+  fallbackName = '',
 ): Finding {
   const base = { selector: el.selector, tier: result.verdict.tier };
   const header = claims.find((c) => c.source === 'http-header');
   // The language the finding says the page is in, for the header's agreement.
   const found =
-    result.basis === 'detector'
+    result.basis === 'detector' || result.basis === 'fallback'
       ? result.verdict.detected
       : result.basis === 'claims'
         ? result.verdict.claimed
@@ -265,6 +281,36 @@ function pageFinding(
         data: {
           basis: 'detector',
           ...evidenceData(v, detectorName, sample),
+          ...claimData(result.agreeing),
+          ...headerData,
+        },
+      },
+    });
+  }
+  if (result.basis === 'fallback') {
+    const v = result.verdict;
+    const why =
+      result.primary === 'unsupported-language'
+        ? `The main language detector doesn't know ${languageName(v.declared)}`
+        : "The main language detector couldn't tell which language the text is in";
+    return atFinding(ctx, pageLanguageMismatchRule, {
+      ...base,
+      confidence: confidence(0.5),
+      message: `The page says its language is ${languageName(v.declared)} (lang="${el.lang}"), but a second language detector reads its text as ${languageName(v.detected)}, for example ${quote(sample)}. ${why}, so only the second one judged it. If the page is in ${languageName(v.detected)}, screen readers will read it with ${languageName(v.declared)} pronunciation.${agreed(result.agreeing)}`,
+      question: `A second language detector reads this page as ${languageName(v.detected)}, but its lang says ${languageName(v.declared)}. Is most of the page written in ${languageName(v.detected)}, so that its lang should be "${v.detected}"?`,
+      evidence: {
+        data: {
+          basis: 'fallback',
+          declared: v.declared,
+          detected: v.detected,
+          letters: v.letters,
+          declaredScore: v.declaredScore,
+          margin: v.margin,
+          ...(v.runnerUp ? { runnerUp: v.runnerUp } : {}),
+          detector: fallbackName,
+          primaryDetector: detectorName,
+          primaryResult: result.primary,
+          text: clip(sample),
           ...claimData(result.agreeing),
           ...headerData,
         },

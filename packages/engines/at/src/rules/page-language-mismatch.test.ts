@@ -1,4 +1,4 @@
-import { stubDetector } from '../../test/stub-detector.js';
+import { stubDetector, stubFallback } from '../../test/stub-detector.js';
 import {
   detectPageLanguage,
   detectPageLanguageMismatch,
@@ -114,6 +114,75 @@ describe('detectPageLanguage', () => {
   });
 });
 
+describe('detectPageLanguage with the fallback detector', () => {
+  const SW =
+    'Maktaba yetu iko wazi kila siku isipokuwa Jumapili. Unaweza kuazima vitabu, kusoma magazeti na kutumia kompyuta bila malipo.';
+
+  it('asks the fallback when eld is not sure, and reports it as needs-review', () => {
+    const fb = stubFallback();
+    const r = detectPageLanguage(
+      { lang: 'en', texts: [SW], claims: [{ source: 'og:locale', value: 'sw_KE', lang: 'sw' }] },
+      stubDetector({ reliable: false }),
+      fb,
+    );
+    expect(r).toMatchObject({
+      basis: 'fallback',
+      primary: 'unsure',
+      verdict: { declared: 'en', detected: 'sw', tier: 'needs-review' },
+      agreeing: [{ source: 'og:locale', value: 'sw_KE', lang: 'sw' }],
+    });
+    expect(fb.seen).toHaveLength(1);
+  });
+
+  it('asks the fallback when eld does not know the language lang names', () => {
+    // The stub eld knows en, fr, nl, de, da, no, cs and sk: not Indonesian.
+    const r = detectPageLanguage(
+      { lang: 'id', texts: [SW] },
+      stubDetector(),
+      stubFallback([
+        ['en', 1],
+        ['fr', 0.85],
+        ['id', 0.78],
+      ]),
+    );
+    expect(r).toMatchObject({
+      basis: 'fallback',
+      primary: 'unsupported-language',
+      verdict: { declared: 'id', detected: 'en' },
+    });
+  });
+
+  it('does not ask the fallback when eld settled the text', () => {
+    const fb = stubFallback();
+    // eld matches the declared language.
+    expect(detectPageLanguage({ lang: 'en', texts: [SW] }, stubDetector(), fb)).toBeNull();
+    // eld finds another language: its finding stands.
+    expect(detectPageLanguage({ lang: 'fr', texts: [SW] }, stubDetector(), fb)).toMatchObject({
+      basis: 'detector',
+    });
+    // Too little text for eld is too little for the fallback too.
+    expect(
+      detectPageLanguage({ lang: 'en', texts: ['Karibu'] }, stubDetector({ reliable: false }), fb),
+    ).toBeNull();
+    expect(fb.seen).toEqual([]);
+  });
+
+  it('never reports a fallback reading as more than needs-review, and none without it', () => {
+    const r = detectPageLanguage(
+      { lang: 'en', texts: [SW.repeat(5)] },
+      stubDetector({ reliable: false }),
+      stubFallback([
+        ['sw', 1],
+        ['en', 0.1],
+      ]),
+    );
+    expect(r?.verdict.tier).toBe('needs-review');
+    expect(
+      detectPageLanguage({ lang: 'en', texts: [SW] }, stubDetector({ reliable: false })),
+    ).toBeNull();
+  });
+});
+
 describe('pageLanguageGap', () => {
   const EN = 'The library is open every weekday from nine until six in the evening.';
   const CY = 'Mae’r llyfrgell ar agor bob dydd o’r wythnos o naw tan chwech gyda’r nos.';
@@ -159,6 +228,21 @@ describe('pageLanguageGap', () => {
         stubDetector(),
       ),
     ).toBeNull();
+  });
+
+  it('records nothing when the fallback detector reads the page as its language', () => {
+    const SW =
+      'Maktaba yetu iko wazi kila siku isipokuwa Jumapili. Unaweza kuazima vitabu, kusoma magazeti na kutumia kompyuta bila malipo.';
+    expect(pageLanguageGap({ lang: 'sw', texts: [SW] }, stubDetector())).toBe(
+      'unsupported-language',
+    );
+    expect(pageLanguageGap({ lang: 'sw', texts: [SW] }, stubDetector(), stubFallback())).toBeNull();
+  });
+
+  it('keeps the gap when the fallback detector does not know the language either', () => {
+    expect(pageLanguageGap({ lang: 'cy', texts: [CY] }, stubDetector(), stubFallback())).toBe(
+      'unsupported-language',
+    );
   });
 
   it('records nothing for a page with no usable lang', () => {

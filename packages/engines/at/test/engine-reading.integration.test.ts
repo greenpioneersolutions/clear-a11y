@@ -620,6 +620,29 @@ describe('engine-at (integration, reading)', () => {
       expect(await scan('at/page-language-script-short-ok.html')).toEqual([]);
     });
 
+    it.each([
+      ['page-language-fallback', 'en', 'sw', 'unsure'],
+      ['page-language-fallback-declared', 'id', 'en', 'unsupported-language'],
+    ])(
+      'asks on the fallback detector when eld cannot judge the page (%s)',
+      async (page, declared, detected, primaryResult) => {
+        const findings = await scan(`at/${page}.html`);
+        const f = expectFinding(findings, {
+          ruleId: 'at/page-language-mismatch',
+          selector: 'html',
+        });
+        expect(f.tier).toBe('needs-review');
+        expect(f.evidence.data).toMatchObject({
+          basis: 'fallback',
+          declared,
+          detected,
+          detector: 'franc-min',
+          primaryResult,
+        });
+        expect(await scan(`at/${page}-ok.html`)).toEqual([]);
+      },
+    );
+
     it('asks when the page metadata names another language and the text is too short', async () => {
       const findings = await scan('at/page-language-claims.html');
       const f = expectFinding(findings, { ruleId: 'at/page-language-mismatch', selector: 'html' });
