@@ -379,6 +379,25 @@ describe('engine-widgets (integration)', () => {
     });
   });
 
+  describe('widgets/consent-banner-keyboard', () => {
+    it('finds a cookie wall keyboard users reach only after the page behind it', async () => {
+      const findings = await scan('widgets/consent-banner-keyboard.html');
+      const f = expectFinding(findings, {
+        ruleId: 'widgets/consent-banner-keyboard',
+        wcag: '2.4.3',
+        selector: '#consent',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.message).toContain('6 controls hidden behind it');
+    });
+
+    it('accepts a banner that comes first in the page', async () => {
+      expectNoFinding(await scan('widgets/consent-banner-keyboard-ok.html'), {
+        ruleId: 'widgets/consent-banner-keyboard',
+      });
+    });
+  });
+
   describe('widgets/widget-relationships', () => {
     it('finds popups, active descendants and tab panels with the wrong roles', async () => {
       const findings = await scan('widgets/widget-relationships.html');

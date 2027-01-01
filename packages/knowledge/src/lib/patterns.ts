@@ -45,6 +45,13 @@ const ALIASES: Record<string, string> = {
   'data grid': 'grid',
   datagrid: 'grid',
   'list box': 'listbox',
+  'cookie banner': 'consent-banner',
+  'cookie consent': 'consent-banner',
+  'cookie notice': 'consent-banner',
+  'cookie wall': 'consent-banner',
+  'consent banner': 'consent-banner',
+  'consent dialog': 'consent-banner',
+  'gdpr banner': 'consent-banner',
 };
 
 const RELATED: Record<string, string[]> = {
@@ -52,6 +59,7 @@ const RELATED: Record<string, string[]> = {
   menubar: ['menu-button'],
   combobox: ['listbox'],
   listbox: ['combobox'],
+  'consent-banner': ['dialog'],
 };
 
 const normalize = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');

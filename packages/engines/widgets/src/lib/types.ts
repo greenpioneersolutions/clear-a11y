@@ -19,6 +19,7 @@ export const WIDGET_KINDS = [
   'unmarked-accordion',
   'unmarked-menu',
   'drag',
+  'consent-banner',
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
@@ -45,6 +46,8 @@ export interface Widget {
   pairs?: RevealPair[];
   /** For drag groups: the dragged items, their handle and what a keyboard user has near them. */
   drag?: DragGroup;
+  /** For consent banners: it blocks the page (a backdrop, aria-modal or a modal dialog). */
+  blocking?: boolean;
 }
 
 /** One control of an unmarked widget and the content it shows. */

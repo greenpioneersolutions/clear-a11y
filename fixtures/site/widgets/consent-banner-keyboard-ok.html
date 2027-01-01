@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: a cookie banner that comes first in the page</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      /* Keeps focused links clear of the banner when the browser scrolls them into view (C43). */
+      html { scroll-padding-bottom: 12rem; }
+      body { margin: 0; padding-bottom: 12rem; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      header, main { padding: 16px; max-width: 40rem; }
+      nav ul { display: flex; flex-wrap: wrap; gap: 8px 16px; list-style: none; margin: 0; padding: 0; }
+      a { color: #1a5fb4; }
+      .consent { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; padding: 12px 16px; background: #fff; border-top: 2px solid #595959; }
+      .consent .bar { display: flex; flex-wrap: wrap; gap: 8px; }
+      .consent h2 { margin: 0 0 4px; font-size: 1.125rem; }
+      .consent p { margin: 0 0 8px; }
+      /* On short screens the banner scrolls with the page instead of covering it. */
+      @media (max-height: 480px) {
+        html { scroll-padding-bottom: 0; }
+        body { padding-bottom: 0; }
+        .consent { position: static; border-top: 0; border-bottom: 2px solid #595959; }
+      }
+      button { font: inherit; padding: 8px 12px; color: #fff; background: #1a5fb4; border: 0; border-radius: 4px; cursor: pointer; }
+      :focus-visible { outline: 3px solid #f6d32d; outline-offset: 2px; box-shadow: 0 0 0 6px #1a5fb4; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern: the cookie banner doesn't block the page, so it is a named region. It is
+         the first thing in the page, so keyboard users meet it first, and the page keeps focused
+         links clear of it with scroll-padding (WCAG technique C43). -->
+    <section id="consent" class="consent" aria-labelledby="consent-title">
+      <h2 id="consent-title">Your cookie choices</h2>
+      <p>We use cookies to count visits and show local adverts.</p>
+      <div class="bar">
+        <button id="consent-accept" type="button">Accept all</button>
+        <button id="consent-reject" type="button">Reject all</button>
+      </div>
+    </section>
+    <header>
+      <nav aria-label="Sections">
+        <ul>
+          <li><a href="/news/">News</a></li>
+          <li><a href="/sport/">Sport</a></li>
+          <li><a href="/weather/">Weather</a></li>
+          <li><a href="/letters/">Letters</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Footbridge over the river reopens</h1>
+      <p>The bridge closed in March for repairs. <a href="/news/bridge-repairs/">Read about the repairs</a>.</p>
+      <p>Cyclists are asked to walk across. <a href="/news/cycling-rules/">See the cycling rules</a>.</p>
+    </main>
+  </body>
+</html>

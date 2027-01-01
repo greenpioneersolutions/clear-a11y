@@ -10,6 +10,7 @@ import type { Finding } from '@clear-a11y/core';
 import { rules } from '../rules/index.js';
 import { parseWidgetsConfig, type WidgetsConfig } from './config.js';
 import { runCombobox } from './contracts/combobox.js';
+import { runConsentBanner } from './contracts/consent-banner.js';
 import { runCustomControl } from './contracts/custom-control.js';
 import { probeOrphanDialogs, runDialog } from './contracts/dialog.js';
 import { runDisclosure } from './contracts/disclosure.js';
@@ -50,6 +51,7 @@ const CONTRACTS: Record<WidgetKind, (drv: Driver, widget: Widget) => Promise<Pro
   'unmarked-accordion': runUnmarked,
   'unmarked-menu': runUnmarked,
   drag: runDrag,
+  'consent-banner': runConsentBanner,
 };
 
 /** Screenshot crops per page are capped to keep scans fast. */

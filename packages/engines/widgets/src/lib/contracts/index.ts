@@ -2,6 +2,7 @@ import { widgetRelationshipsRule } from '../../rules/widget-relationships.js';
 import { RELATIONSHIP_REQUIREMENTS } from '../schema/requirements.js';
 import type { KeyboardContract, WidgetKind } from '../types.js';
 import { COMBOBOX_CONTRACT } from './combobox.js';
+import { CONSENT_BANNER_CONTRACT } from './consent-banner.js';
 import { CUSTOM_CONTROL_CONTRACT } from './custom-control.js';
 import { DIALOG_CONTRACT } from './dialog.js';
 import { DISCLOSURE_CONTRACT } from './disclosure.js';
@@ -58,4 +59,5 @@ export const KEYBOARD_CONTRACTS: Readonly<Record<WidgetKind, KeyboardContract>> 
   'unmarked-accordion': withRelationships(UNMARKED_ACCORDION_CONTRACT),
   'unmarked-menu': withRelationships(UNMARKED_MENU_CONTRACT),
   drag: withRelationships(DRAG_CONTRACT),
+  'consent-banner': withRelationships(CONSENT_BANNER_CONTRACT),
 });
