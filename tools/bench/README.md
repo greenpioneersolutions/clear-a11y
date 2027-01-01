@@ -8,6 +8,8 @@ pnpm nx run bench:run -- --label=s01-axe-baseline  # also writes bench-results/s
 pnpm nx run bench:run -- --filter=keyboard/        # only pages under keyboard/
 pnpm nx run bench:run -- --suite=external          # outside test material -> bench-results/external/latest.{json,md}
 pnpm nx run bench:run -- --suite=external --sources=w3c-bad --filter=w3c-bad/WAI/demos/bad/before/
+pnpm nx run bench:run -- --suite=non-text-contrast # 1.4.11 suite, tool by tool -> bench-results/non-text-contrast/latest.{json,md}
+pnpm nx run bench:run -- --suite=non-text-contrast --ibm-engine=<path to ace.js>  # adds the opt-in IBM Equal Access row
 pnpm nx run bench:run -- --shard=1/3 --out=bench-shard  # one third of the seeded pages, unscored
 pnpm nx run bench:merge -- --from=bench-shard          # score all shards -> bench-results/latest.{json,md}
 pnpm nx run bench:compare -- --base=<dir> --head=bench-results/external  # external results: what head lost and gained against base
@@ -18,6 +20,8 @@ pnpm nx run bench:compare -- --base=<dir> --head=bench-results/external  # exter
 **Compare.** `bench:compare -- --base=<dir or latest.json> --head=<dir or latest.json>` reads two external `latest.json` files and prints markdown: matched / expected, recall, `violation` findings, false positives and partial page views for each; matched issue ids lost and gained; false positives, correct-pattern noise and unmatched findings removed and new (keyed by page, rule and selector); and the overall gap rows (engine, reason, rule) with each side's page views. `--out=<file>` writes the markdown to a file, and `--base-label`/`--head-label` name the sides. It only counts and never rescores. The external workflow runs it on hand-started branch runs against main's latest push run (see `docs/benchmark-external.md`).
 
 **Suites.** `seeded` (default) scores `fixtures/site`, written alongside the engines. `external` scores `fixtures/external`: the GDS audit test pages, the W3C Before and After Demonstration, the W3C ACT Rules test cases and the GOV.UK Design System input-purpose patterns, against each source's own published issue list (ADR 0024). Each source is served on 127.0.0.1 with every other host refused, so the run is offline. Results are per source and together, and never mixed with the seeded numbers. External pages may carry a `scope`: findings on criteria the source did not evaluate are counted as "outside the source's scope" instead of false positives or noise.
+
+**Criterion suites.** `--suite=non-text-contrast` runs a suite for one success criterion (#194): the fixture pages listed in `fixtures/suites/non-text-contrast.json`, scanned by each tool in turn (Clear A11Y with every default engine; axe-core as the `--engines=static` axe-only run; IBM Equal Access through an opt-in adapter that injects `accessibility-checker-engine`'s `ace.js`), and scored on 1.4.11 only against the pages' seeded expected entries. Each page has a pattern group (control, state, focus, graphic), scored as `byGroup`. `--tools=clear-a11y,axe-core,ibm-equal-access` picks the tools, `--filter` narrows the pages, and `--label` works as elsewhere; `--engines`, `--ai`, `--sources` and `--shard` don't apply. The IBM engine is not a dependency of the repo: without it (or `--ibm-engine=<path>`) the IBM row is recorded as skipped with the reason. Results go to `<out>/non-text-contrast/latest.{json,md}`. The code is in `src/suites/`; see `docs/benchmark-non-text-contrast.md`.
 
 Metrics:
 

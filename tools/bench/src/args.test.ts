@@ -28,12 +28,55 @@ describe('parseArgs', () => {
     expect(() => parseArgs(['--ai=anthropic'])).toThrow(/only accepts "mock"/);
   });
 
+  it('selects a criterion suite with its tools and the IBM engine file', () => {
+    expect(parseArgs(['--suite=non-text-contrast'])).toEqual({
+      suite: 'non-text-contrast',
+      out: 'bench-results',
+      concurrency: 4,
+    });
+    expect(
+      parseArgs([
+        '--suite=non-text-contrast',
+        '--tools=axe-core,ibm-equal-access',
+        '--ibm-engine=/tmp/ace.js',
+        '--filter=visual/',
+      ]),
+    ).toMatchObject({
+      suite: 'non-text-contrast',
+      tools: ['axe-core', 'ibm-equal-access'],
+      ibmEngine: '/tmp/ace.js',
+      filter: 'visual/',
+    });
+  });
+
+  it('refuses criterion-suite options elsewhere and other suites’ options on it', () => {
+    expect(() => parseArgs(['--tools=axe-core'])).toThrow(/need a criterion suite/);
+    expect(() => parseArgs(['--suite=external', '--ibm-engine=ace.js'])).toThrow(
+      /need a criterion suite/,
+    );
+    expect(() => parseArgs(['--suite=non-text-contrast', '--tools=pa11y'])).toThrow(
+      /--tools accepts clear-a11y, axe-core, ibm-equal-access, got "pa11y"/,
+    );
+    expect(() => parseArgs(['--suite=non-text-contrast', '--engines=static'])).toThrow(
+      /--tools, not --engines/,
+    );
+    expect(() => parseArgs(['--suite=non-text-contrast', '--ai=mock'])).toThrow(
+      /seeded suite only/,
+    );
+    expect(() => parseArgs(['--suite=non-text-contrast', '--shard=1/2'])).toThrow(
+      /seeded suite only/,
+    );
+    expect(() => parseArgs(['--suite=non-text-contrast', '--sources=alphagov'])).toThrow(
+      /needs --suite=external/,
+    );
+  });
+
   it('selects the external suite and its sources', () => {
     expect(parseArgs(['--suite=external', '--sources=alphagov,act-rules'])).toMatchObject({
       suite: 'external',
       sources: ['alphagov', 'act-rules'],
     });
-    expect(() => parseArgs(['--suite=other'])).toThrow(/seeded" or "external/);
+    expect(() => parseArgs(['--suite=other'])).toThrow(/"seeded", "external" or a criterion suite/);
     expect(() => parseArgs(['--sources=alphagov'])).toThrow(/needs --suite=external/);
     expect(() => parseArgs(['--suite=external', '--ai=mock'])).toThrow(/seeded pages only/);
   });
