@@ -31,7 +31,7 @@ The `guidepup/setup-action` GitHub Action was archived in September 2026; its RE
 
 ## Amendment 1 (2027-01-01, #189, #204): a contradiction lowers a `likely` finding to `needs-review`
 
-- Status: Proposed (needs the maintainer's acceptance; two approvals, as a trust-policy change)
+- Status: Accepted (2027-01-01, by the maintainer; a trust-policy change)
 
 Since the 2027-01-01 decision "The real screen reader presses controls to check state and status findings", the real reader also checks engine-at's state findings (4.1.2) and silent status and error messages (4.1.3) by pressing their controls (`confirm-actions.ts`). A transcript can now contradict a finding, not only fail to confirm it: the reader reads the message the recorder said was silent, or says "toggle button" for a button the check says has no pressed state.
 

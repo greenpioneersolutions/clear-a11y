@@ -7,7 +7,7 @@
  * disclosure button, a tab, the button that shows a message), the control is pressed, and what the
  * reader says is compared with the finding. A confirmation raises confidence; a contradiction is
  * recorded next to the finding and turns a `likely` finding into a `needs-review` question (ADR
- * 0015, Amendment 1, Proposed). Nothing adds or removes a finding or raises a tier: real readers
+ * 0015, Amendment 1). Nothing adds or removes a finding or raises a tier: real readers
  * phrase things differently, and a phrase they did or didn't say is evidence, not proof.
  *
  * The browser and reader side (reload, focus, press, read the log) is in `reader-actions.ts`.
@@ -339,7 +339,7 @@ export function contradictionQuestion(reader: SupportedScreenReader, said: strin
  * `evidence.data.confirmedBy` and `confirmedSpeech`. `contradicted`: `evidence.data.contradictedBy`
  * and `contradictedSpeech`, and a `likely` finding becomes `needs-review` with a question that quotes
  * the reader (`evidence.data.tierBefore` keeps "likely"); a `violation` or `needs-review` keeps its
- * tier, and confidence never changes (ADR 0015, Amendment 1, Proposed). Either way what the reader
+ * tier, and confidence never changes (ADR 0015, Amendment 1). Either way what the reader
  * said is added to `evidence.announcement` as one line naming the reader ("VoiceOver said: Bold,
  * toggle button / …"), after what was there. `inconclusive`: the finding unchanged. Never adds or
  * removes a finding, and never raises a tier.
