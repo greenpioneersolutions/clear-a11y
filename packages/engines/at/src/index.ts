@@ -37,6 +37,7 @@ export {
 export {
   applyReaderVerdict,
   confirmByActions,
+  contradictionQuestion,
   judgeReaderTranscript,
   planReaderActions,
   readerPlan,

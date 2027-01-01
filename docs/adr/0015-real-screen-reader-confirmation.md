@@ -28,3 +28,15 @@ The `guidepup/setup-action` GitHub Action was archived in September 2026; its RE
 - **Raise a confirmed finding's tier.** Rejected: the virtual-screen-reader rules need human judgment (reading order, headings, alt text), so a confirmation makes the evidence stronger, not the verdict.
 - **Run the workflow on every pull request.** Rejected: macOS runners are slow and costly, and forks can't rely on them.
 - **Keep using `guidepup/setup-action`.** Rejected: it is archived.
+
+## Amendment 1 (2027-01-01, #189, #204): a contradiction lowers a `likely` finding to `needs-review`
+
+- Status: Accepted (2027-01-01, by the maintainer; a trust-policy change)
+
+Since the 2027-01-01 decision "The real screen reader presses controls to check state and status findings", the real reader also checks engine-at's state findings (4.1.2) and silent status and error messages (4.1.3) by pressing their controls (`confirm-actions.ts`). A transcript can now contradict a finding, not only fail to confirm it: the reader reads the message the recorder said was silent, or says "toggle button" for a button the check says has no pressed state.
+
+**Change to decision 1.** When the real reader contradicts a `likely` finding it checked by pressing a control, the finding becomes `needs-review`, keeps its confidence, gets a question that quotes what the reader said, and records `evidence.data.tierBefore: "likely"` with `contradictedBy` and `contradictedSpeech`. A contradicted `violation` stays a `violation` (the deterministic check stands; the contradiction is recorded next to it), and a `needs-review` finding keeps its own question. The real reader still never creates or removes a finding and never raises a tier, so it can never produce a `violation`. Virtual-screen-reader findings checked by the linear read are unchanged: a phrase not said there is not a contradiction.
+
+**Why.** `likely` findings are the ones that can be wrong (a page can announce a message in a way the recorder can't see). When a real reader was on the control and said the very words the finding says it can't, asking a person is more honest than keeping the finding at `likely`. A `violation` comes from a deterministic measurement (an attribute that is absent or didn't change), and a reader's phrasing varies by version and settings, so it doesn't override one.
+
+**Alternatives.** Keep every tier and only record the contradiction (the behaviour without this amendment; a contradicted finding still counts as `likely` in CI gates and precision). Remove contradicted findings (a reader's output isn't proof, and removing hides the evidence). Lower `violation`s too (lets a variable phrase override a measurement).
