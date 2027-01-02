@@ -5,6 +5,8 @@ import {
   bypassDiagnosticToMarkdown,
   collectFixtureFindings,
   externalBenchmarkToMarkdown,
+  externalExpectedPages,
+  loadExternalSuites,
   runBypassDiagnostic,
   runFlashBenchmark,
   runExternalBenchmark,
@@ -50,11 +52,14 @@ import {
 import { runCriterionSuiteCli } from './suites/main.js';
 import { SHARD_KIND, SHARD_VERSION, shardFileName, type BenchShardFile } from './shards.js';
 import { createTabWalkTimingLog, summarizeTabWalkTiming } from './tab-walk-timing.js';
-import { listTargetSizeDisagreements } from './target-size-disagreements.js';
+import {
+  listTargetSizeDisagreements,
+  targetSizeDisagreementsLine,
+} from './target-size-disagreements.js';
 
 /** Test material we did not write: scored on its own, written to <out>/external/. */
 async function external(args: BenchArgs, outDir: string) {
-  const result = await runExternalBenchmark({
+  const { targetSize: targetSizeInputs, ...result } = await runExternalBenchmark({
     externalDir: fixturesExternalDir(),
     expectedDir: fixturesExternalExpectedDir(),
     sources: args.sources,
@@ -63,6 +68,8 @@ async function external(args: BenchArgs, outDir: string) {
     concurrency: args.concurrency,
     only: args.engines,
     onPage: (page, n) => console.log(`  ${page}: ${n} finding(s)`),
+    // Reporting only (#562): the target-size disagreement list's inputs, kept out of latest.json.
+    collectTargetSize: true,
   });
   const dir = join(outDir, 'external');
   // Reporting only (#562): 4.1.2 by kind and 1.3.2 by technique, Clear A11Y and the axe-core layer.
@@ -97,6 +104,17 @@ async function external(args: BenchArgs, outDir: string) {
   const tierLine = tierSummaryLine(result.overall);
   if (tierLine) console.log(`all external: ${tierLine}`);
   if (result.overall.gaps) console.log(gapsLine(result.overall.gaps));
+  // Reporting only (#562): where the two target-size rules disagree, in their own files.
+  if (targetSizeInputs) {
+    const suites = await loadExternalSuites(fixturesExternalExpectedDir(), args.sources);
+    const targetSize = listTargetSizeDisagreements(
+      targetSizeInputs.findingsByPage,
+      externalExpectedPages(suites),
+      targetSizeInputs.settledByPage,
+    );
+    await writeTargetSizeDisagreements(dir, targetSize);
+    console.log(targetSizeDisagreementsLine(targetSize));
+  }
   console.log(`Report: ${join(dir, 'latest.md')}`);
   if (runsBypassDiagnostic(args)) await bypassDiagnostic(args, dir);
 }
@@ -238,6 +256,7 @@ async function main() {
       pages: site.expected.map((p) => p.page),
       findingsByPage: Object.fromEntries(site.findingsByPage),
       gaps: site.gaps,
+      targetSizeSettled: Object.fromEntries(site.targetSizeSettled),
       ...(repo ? { repo } : {}),
       ...(pdf ? { pdf } : {}),
       ...(flash ? { flash } : {}),
@@ -269,7 +288,11 @@ async function main() {
     await loadSeededBreakdownIssues(fixturesExpectedDir()),
     result,
   );
-  const targetSize = listTargetSizeDisagreements(site.findingsByPage, site.expected);
+  const targetSize = listTargetSizeDisagreements(
+    site.findingsByPage,
+    site.expected,
+    site.targetSizeSettled,
+  );
   const run = {
     result,
     repo,

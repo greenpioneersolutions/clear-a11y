@@ -193,7 +193,12 @@ export interface PageScanResult {
   errors: ScanError[];
   /** Verified passes recorded by deterministic engines (ADR 0003). */
   passes?: PassRecord[];
-  /** `needs-review` findings dropped because a pass settled them (ADR 0003). */
+  /**
+   * Findings dropped because a deterministic pass settled them: `needs-review` questions (ADR 0003)
+   * and findings of an overlapping rule a settling rule measured, at any tier (ADR 0034), such as
+   * axe-core `target-size` findings engine-visual measured and passed. Never reported as findings;
+   * the benchmark's target-size disagreement list reads them (#562, `settledTargetSizes`).
+   */
   resolved?: ResolvedFinding[];
   /**
    * Page views an engine (or state discovery, as `engine-states`) reported as not finished: its

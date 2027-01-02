@@ -10,7 +10,13 @@ import {
   writeResults,
   writeTargetSizeDisagreements,
 } from './seeded.js';
-import { findingsOfShards, isShardFile, mergeShards, type BenchShardFile } from './shards.js';
+import {
+  findingsOfShards,
+  isShardFile,
+  mergeShards,
+  settledOfShards,
+  type BenchShardFile,
+} from './shards.js';
 import { listTargetSizeDisagreements } from './target-size-disagreements.js';
 
 /** Every `shard-*.json` under `dir` (artifact downloads may nest them in folders). */
@@ -51,7 +57,11 @@ async function main() {
     await loadSeededBreakdownIssues(fixturesExpectedDir()),
     merged.result,
   );
-  const targetSize = listTargetSizeDisagreements(findingsOfShards(shards), expected);
+  const targetSize = listTargetSizeDisagreements(
+    findingsOfShards(shards),
+    expected,
+    settledOfShards(shards),
+  );
   const run = {
     result: merged.result,
     repo: merged.repo,

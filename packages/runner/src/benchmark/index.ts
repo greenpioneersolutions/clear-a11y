@@ -19,3 +19,4 @@ export * from './tier-metrics.js';
 export * from './split-recall.js';
 export * from './flash.js';
 export * from './ocr.js';
+export * from './target-size-settled.js';

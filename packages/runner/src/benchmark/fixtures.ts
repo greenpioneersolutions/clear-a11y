@@ -13,6 +13,11 @@ import { applySitePasses } from './page-sets.js';
 import { collectFindings } from './run.js';
 import { scoreBenchmark } from './score.js';
 import { shardExpected, type BenchmarkShard } from './shard.js';
+import {
+  addSettledTargetSizes,
+  settledTargetSizes,
+  type SettledTargetSize,
+} from './target-size-settled.js';
 import type { BenchmarkGaps, BenchmarkResult } from './types.js';
 
 export interface FixtureBenchmarkOptions extends Omit<ScannerOptions, 'config'> {
@@ -45,6 +50,11 @@ export interface FixtureFindings {
    */
   findingsByPage: Map<string, Finding[]>;
   gaps: BenchmarkGaps;
+  /**
+   * Reporting only (#562): axe-core target-size findings an engine-visual pass settled (ADR 0034),
+   * keyed by fixture page. Never scored; the target-size disagreement list reads it.
+   */
+  targetSizeSettled: Map<string, SettledTargetSize[]>;
 }
 
 /** Serves a fixture site on 127.0.0.1, scans every expected page and scores the result. */
@@ -93,6 +103,8 @@ export async function collectFixtureFindings(
     const consistency = new Map<string, PageConsistencyView[]>();
     // Forms per page, for the journey checks across a set (3.3.7, 3.3.4, #119).
     const forms = new Map<string, PageFormView[]>();
+    // axe-core target-size findings engine-visual measured and passed (reporting only, #562).
+    const settled = new Map<string, SettledTargetSize[]>();
     const byPage = await collectFindings({
       expected,
       baseUrl: base,
@@ -106,6 +118,10 @@ export async function collectFixtureFindings(
         if (scan.consistencyViews?.length)
           consistency.set(pagePathOf(url, base), scan.consistencyViews);
         if (scan.formViews?.length) forms.set(pagePathOf(url, base), scan.formViews);
+        addSettledTargetSizes(
+          settled,
+          settledTargetSizes(scan.resolved ?? [], (u) => pagePathOf(u, base)),
+        );
         return scan.findings;
       },
       onPage: (page, findings) => options.onPage?.(page, findings.length),
@@ -123,6 +139,7 @@ export async function collectFixtureFindings(
         forms,
       ),
       gaps: tally.summary(),
+      targetSizeSettled: settled,
     };
   } finally {
     await scanner.close();

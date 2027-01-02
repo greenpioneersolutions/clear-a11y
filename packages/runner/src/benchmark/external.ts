@@ -21,6 +21,12 @@ import { applyConsistencyPass } from './page-sets.js';
 import { createGapTally } from './gaps.js';
 import { collectFindings } from './run.js';
 import { scoreBenchmark } from './score.js';
+import {
+  addSettledTargetSizes,
+  settledTargetSizes,
+  targetSizeFindings,
+  type SettledTargetSize,
+} from './target-size-settled.js';
 import type { BenchmarkGaps, BenchmarkResult } from './types.js';
 
 /** Loads and validates fixtures/expected/external/<id>.json, optionally only some sources. */
@@ -73,12 +79,35 @@ export interface ExternalBenchmarkResult {
   /** All sources together; page paths are prefixed with `<source id>/`. */
   overall: BenchmarkResult;
   sources: ExternalSourceResult[];
+  /**
+   * Reporting only (#562), with `collectTargetSize`: what the target-size disagreement list
+   * reads. Not scored, and not part of `latest.json` (the bench writes it to its own files).
+   */
+  targetSize?: ExternalTargetSizeInputs;
+}
+
+/**
+ * The inputs of the external target-size disagreement list (#562), keyed by `<source id>/<page>`:
+ * the findings of `static/target-size` and `visual/target-size` as scored, and the axe-core
+ * target-size findings an engine-visual pass settled (ADR 0034), which scoring never sees.
+ */
+export interface ExternalTargetSizeInputs {
+  findingsByPage: Map<string, Finding[]>;
+  settledByPage: Map<string, SettledTargetSize[]>;
 }
 
 const prefixed = (id: string, page: ExpectedPage): ExpectedPage => ({
   ...page,
   page: `${id}/${page.page}`,
 });
+
+/**
+ * Every scored page of the suites, with its path prefixed `<source id>/` as in the overall result.
+ * Pure. The target-size disagreement list (#562) reads it to say what a source lists for a target.
+ */
+export function externalExpectedPages(suites: readonly ExternalSuite[]): ExpectedPage[] {
+  return suites.flatMap((s) => s.pages.map((p) => prefixed(s.source.id, p)));
+}
 
 /**
  * Scores external suites. `findingsBySource` maps a source id to its findings keyed by page path
@@ -155,6 +184,11 @@ export interface ExternalBenchmarkOptions extends Omit<ScannerOptions, 'config' 
   onPage?: (page: string, findings: number) => void;
   /** Every request the offline guard refused (a third-party embed, script or frame). */
   onBlockedRequest?: (blocked: BlockedRequest) => void;
+  /**
+   * Also return `targetSize`, the inputs of the target-size disagreement list (#562). Reporting
+   * only: scores, matching and every other field of the result are the same either way.
+   */
+  collectTargetSize?: boolean;
 }
 
 /** Serves each vendored source on 127.0.0.1 with no network access, scans it and scores it. */
@@ -172,6 +206,8 @@ export async function runExternalBenchmark(
     },
   });
   const sourceGaps = new Map<string, BenchmarkGaps>();
+  // axe-core target-size findings engine-visual measured and passed (reporting only, #562).
+  const settledByPage = new Map<string, SettledTargetSize[]>();
   for (const suite of suites) {
     const id = suite.source.id;
     const pages = suite.pages.filter(
@@ -206,6 +242,11 @@ export async function runExternalBenchmark(
           const scan = await scanner.scanUrl(url);
           tally.add(scan);
           overallTally.add(scan);
+          if (options.collectTargetSize)
+            addSettledTargetSizes(
+              settledByPage,
+              settledTargetSizes(scan.resolved ?? [], (u) => `${id}/${pagePathOf(u, base)}`),
+            );
           if (isSite && scan.consistencyViews?.length)
             consistency.set(pagePathOf(url, base), scan.consistencyViews);
           return scan.findings;
@@ -233,5 +274,26 @@ export async function runExternalBenchmark(
       const gaps = sourceGaps.get(s.source.id);
       return gaps ? { ...s, result: { ...s.result, gaps } } : s;
     }),
+    ...(options.collectTargetSize
+      ? {
+          targetSize: {
+            findingsByPage: externalTargetSizeFindings(findingsBySource),
+            settledByPage,
+          },
+        }
+      : {}),
   };
+}
+
+/**
+ * Pure: the findings of the two target-size rules of every source, keyed by `<source id>/<page>`
+ * like the overall result. Every scanned page keeps its key, with an empty list when it has none.
+ */
+export function externalTargetSizeFindings(
+  findingsBySource: ReadonlyMap<string, ReadonlyMap<string, readonly Finding[]>>,
+): Map<string, Finding[]> {
+  const out = new Map<string, Finding[]>();
+  for (const [id, byPage] of findingsBySource)
+    for (const [page, findings] of targetSizeFindings(byPage)) out.set(`${id}/${page}`, findings);
+  return out;
 }
