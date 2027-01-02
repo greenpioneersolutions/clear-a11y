@@ -1,0 +1,1098 @@
+{
+  "suite": {
+    "id": "non-text-contrast",
+    "name": "Non-text contrast (WCAG 1.4.11)",
+    "criterion": "1.4.11",
+    "description": "Seeded and correct-pattern pages for WCAG 2.2 success criterion 1.4.11 Non-text Contrast (EN 301 549 clause 9.1.4.11), written from the Understanding document and techniques G195, G207 and G209. The expected results are the pages' entries in fixtures/expected, scored on 1.4.11 only. axe-core and IBM Equal Access run on the same pages as Clear A11Y.",
+    "pages": 29,
+    "correctPatternPages": 15,
+    "expectedIssues": 19,
+    "groups": {
+      "control": {
+        "description": "Boundaries of controls: text fields, custom checkboxes, radios, switches, sliders and symbols that are a control's only visible content",
+        "pages": 22,
+        "expectedIssues": 11
+      },
+      "state": {
+        "description": "The change that shows a control's state, such as checked and unchecked",
+        "pages": 2,
+        "expectedIssues": 1
+      },
+      "focus": {
+        "description": "Focus indicators drawn by the author",
+        "pages": 3,
+        "expectedIssues": 4
+      },
+      "graphic": {
+        "description": "Graphics needed to understand the content: status icons and charts",
+        "pages": 2,
+        "expectedIssues": 3
+      }
+    }
+  },
+  "generatedAt": "2027-01-02T02:47:44.997Z",
+  "tools": [
+    {
+      "id": "clear-a11y",
+      "name": "Clear A11Y",
+      "how": "Every default engine with page states, no AI, as in the seeded benchmark.",
+      "result": {
+        "generatedAt": "2027-01-02T02:47:37.429Z",
+        "pages": 29,
+        "correctPatternPages": 15,
+        "expectedIssues": 19,
+        "matchedIssues": 19,
+        "recall": 1,
+        "violation": {
+          "total": 0,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "precision": null
+        },
+        "findings": {
+          "total": 21,
+          "byTier": {
+            "violation": 0,
+            "likely": 18,
+            "needs-review": 3
+          }
+        },
+        "precisionByTier": {
+          "violation": {
+            "total": 0,
+            "matched": 0,
+            "unmatched": 0,
+            "onCorrectPatternPages": 0,
+            "precision": null
+          },
+          "likely": {
+            "total": 18,
+            "matched": 18,
+            "unmatched": 0,
+            "onCorrectPatternPages": 0,
+            "precision": 1
+          },
+          "needs-review": {
+            "total": 3,
+            "matched": 3,
+            "unmatched": 0,
+            "onCorrectPatternPages": 0,
+            "precision": 1
+          }
+        },
+        "precisionBySc": {
+          "1.4.3": {
+            "likely": {
+              "total": 2,
+              "matched": 2,
+              "precision": 1
+            }
+          },
+          "1.4.11": {
+            "likely": {
+              "total": 18,
+              "matched": 18,
+              "precision": 1
+            },
+            "needs-review": {
+              "total": 3,
+              "matched": 3,
+              "precision": 1
+            }
+          }
+        },
+        "questionsPerPage": {
+          "pages": 29,
+          "pagesWithQuestions": 1,
+          "questions": 3,
+          "mean": 0.103,
+          "max": 3,
+          "maxPage": "visual/graphic-contrast.html"
+        },
+        "instanceRecall": {
+          "expected": 19,
+          "matched": 19,
+          "recall": 1,
+          "pageLevel": 0
+        },
+        "issueTypeRecall": {
+          "expected": 14,
+          "matched": 14,
+          "recall": 1
+        },
+        "byGroup": {
+          "control": {
+            "pages": 22,
+            "correctPatternPages": 12,
+            "expectedIssues": 11,
+            "matchedIssues": 11,
+            "recall": 1,
+            "violation": {
+              "total": 0,
+              "truePositive": 0,
+              "falsePositive": 0,
+              "precision": null
+            },
+            "precisionByTier": {
+              "violation": {
+                "total": 0,
+                "matched": 0,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": null
+              },
+              "likely": {
+                "total": 13,
+                "matched": 13,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": 1
+              },
+              "needs-review": {
+                "total": 0,
+                "matched": 0,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": null
+              }
+            },
+            "correctPatternNoise": 0,
+            "correctPatternPagesWithNoise": 0,
+            "matchedByTier": {
+              "violation": 0,
+              "likely": 11,
+              "needs-review": 0
+            },
+            "recallWithoutNeedsReview": 1,
+            "bySc": {
+              "1.4.11": {
+                "expected": 11,
+                "matched": 11,
+                "recall": 1
+              }
+            }
+          },
+          "focus": {
+            "pages": 3,
+            "correctPatternPages": 1,
+            "expectedIssues": 4,
+            "matchedIssues": 4,
+            "recall": 1,
+            "violation": {
+              "total": 0,
+              "truePositive": 0,
+              "falsePositive": 0,
+              "precision": null
+            },
+            "precisionByTier": {
+              "violation": {
+                "total": 0,
+                "matched": 0,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": null
+              },
+              "likely": {
+                "total": 4,
+                "matched": 4,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": 1
+              },
+              "needs-review": {
+                "total": 0,
+                "matched": 0,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": null
+              }
+            },
+            "correctPatternNoise": 0,
+            "correctPatternPagesWithNoise": 0,
+            "matchedByTier": {
+              "violation": 0,
+              "likely": 4,
+              "needs-review": 0
+            },
+            "recallWithoutNeedsReview": 1,
+            "bySc": {
+              "1.4.11": {
+                "expected": 4,
+                "matched": 4,
+                "recall": 1
+              }
+            }
+          },
+          "graphic": {
+            "pages": 2,
+            "correctPatternPages": 1,
+            "expectedIssues": 3,
+            "matchedIssues": 3,
+            "recall": 1,
+            "violation": {
+              "total": 0,
+              "truePositive": 0,
+              "falsePositive": 0,
+              "precision": null
+            },
+            "precisionByTier": {
+              "violation": {
+                "total": 0,
+                "matched": 0,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": null
+              },
+              "likely": {
+                "total": 0,
+                "matched": 0,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": null
+              },
+              "needs-review": {
+                "total": 3,
+                "matched": 3,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": 1
+              }
+            },
+            "correctPatternNoise": 0,
+            "correctPatternPagesWithNoise": 0,
+            "matchedByTier": {
+              "violation": 0,
+              "likely": 0,
+              "needs-review": 3
+            },
+            "recallWithoutNeedsReview": 0,
+            "bySc": {
+              "1.4.11": {
+                "expected": 3,
+                "matched": 3,
+                "recall": 1
+              }
+            }
+          },
+          "state": {
+            "pages": 2,
+            "correctPatternPages": 1,
+            "expectedIssues": 1,
+            "matchedIssues": 1,
+            "recall": 1,
+            "violation": {
+              "total": 0,
+              "truePositive": 0,
+              "falsePositive": 0,
+              "precision": null
+            },
+            "precisionByTier": {
+              "violation": {
+                "total": 0,
+                "matched": 0,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": null
+              },
+              "likely": {
+                "total": 1,
+                "matched": 1,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": 1
+              },
+              "needs-review": {
+                "total": 0,
+                "matched": 0,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": null
+              }
+            },
+            "correctPatternNoise": 0,
+            "correctPatternPagesWithNoise": 0,
+            "matchedByTier": {
+              "violation": 0,
+              "likely": 1,
+              "needs-review": 0
+            },
+            "recallWithoutNeedsReview": 1,
+            "bySc": {
+              "1.4.11": {
+                "expected": 1,
+                "matched": 1,
+                "recall": 1
+              }
+            }
+          }
+        },
+        "bySc": {
+          "1.4.11": {
+            "expected": 19,
+            "matched": 19,
+            "recall": 1
+          }
+        },
+        "byLayer": {
+          "keyboard": {
+            "expected": 4,
+            "matched": 4,
+            "recall": 1
+          },
+          "visual": {
+            "expected": 15,
+            "matched": 15,
+            "recall": 1
+          }
+        },
+        "foundBy": {
+          "keyboard": 4,
+          "visual": 15
+        },
+        "matched": [
+          {
+            "page": "visual/non-text-contrast.html",
+            "id": "visual/non-text-contrast#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The email field has a #ddd border on white (about 1.4:1) and no fill, so its boundary is not visible enough.",
+            "rules": [
+              "visual/non-text-contrast"
+            ]
+          },
+          {
+            "page": "visual/non-text-contrast-dialog.html",
+            "id": "visual/non-text-contrast-dialog#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The email field in the open newsletter dialog has a #ddd border on white (about 1.4:1) and no fill, so its boundary is not visible enough.",
+            "rules": [
+              "visual/non-text-contrast"
+            ]
+          },
+          {
+            "page": "visual/non-text-contrast-focused.html",
+            "id": "visual/non-text-contrast-focused#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The email field has a #ccc border on white (about 1.6:1) and no fill, so its boundary is not visible enough. It starts focused, and its focus ring is not its resting boundary.",
+            "rules": [
+              "visual/non-text-contrast"
+            ]
+          },
+          {
+            "page": "visual/non-text-contrast-ring.html",
+            "id": "visual/non-text-contrast-ring#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The email field has no border and draws its boundary with a 1px #ddd box-shadow ring on white (about 1.4:1), and no fill, so its boundary is not visible enough.",
+            "rules": [
+              "visual/non-text-contrast"
+            ]
+          },
+          {
+            "page": "visual/non-text-contrast-shadow.html",
+            "id": "visual/non-text-contrast-shadow#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The email field inside the design-system component's open shadow root has a #ddd border on white (about 1.4:1) and no fill, so its boundary is not visible enough.",
+            "rules": [
+              "visual/non-text-contrast"
+            ]
+          },
+          {
+            "page": "visual/non-text-contrast-checkbox.html",
+            "id": "visual/non-text-contrast-checkbox#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The custom checkbox (a visually hidden input drawn as the span after it) has a #ccc border on white (about 1.6:1) and a white fill, so the box is not visible enough.",
+            "rules": [
+              "visual/non-text-contrast"
+            ]
+          },
+          {
+            "page": "visual/non-text-contrast-radio.html",
+            "id": "visual/non-text-contrast-radio#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The custom radio buttons have a #d0d0d0 ring on white (about 1.5:1) and a white fill, so they are not visible enough.",
+            "rules": [
+              "visual/non-text-contrast"
+            ]
+          },
+          {
+            "page": "visual/non-text-contrast-switch.html",
+            "id": "visual/non-text-contrast-switch#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The switch's #e0e0e0 track is about 1.3:1 against the page and its white thumb about 1.3:1 against the track, so the switch is not visible enough.",
+            "rules": [
+              "visual/non-text-contrast"
+            ]
+          },
+          {
+            "page": "visual/non-text-contrast-slider.html",
+            "id": "visual/non-text-contrast-slider#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The slider's #e6e6e6 track and #d0d0d0 thumb reach at most about 1.5:1 against the page, and the thumb about 1.3:1 against the track, so neither the slider nor where it is set is visible enough.",
+            "rules": [
+              "visual/non-text-contrast",
+              "visual/state-change-contrast"
+            ]
+          },
+          {
+            "page": "visual/symbol-contrast.html",
+            "id": "visual/symbol-contrast#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The arrow is the link's only visible content and its light gray reaches about 1.7:1 on white. Characters used as symbols are non-text content, so it needs 3:1 (SC 1.4.11).",
+            "rules": [
+              "visual/symbol-contrast"
+            ]
+          },
+          {
+            "page": "visual/symbol-contrast.html",
+            "id": "visual/symbol-contrast#2",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The close button shows only the letter \"X\" and is named \"Close notice\", so the letter is an icon (ACT afw4f7). Its light gray reaches about 2.2:1 on white, under the 3:1 SC 1.4.11 asks for.",
+            "rules": [
+              "visual/symbol-contrast"
+            ]
+          },
+          {
+            "page": "visual/state-change-contrast.html",
+            "id": "visual/state-change-contrast#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "Checked, the custom checkbox only turns #e8e8e8 (about 1.2:1 against its white unchecked fill), so people cannot tell whether it is checked.",
+            "rules": [
+              "visual/state-change-contrast"
+            ]
+          },
+          {
+            "page": "keyboard/focus-low-contrast.html",
+            "id": "keyboard/focus-low-contrast#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "keyboard",
+            "description": "The focus indicator is a 1px light-gray outline on white (about 1.4:1); keyboard users can barely see where focus is.",
+            "rules": [
+              "keyboard/focus-indicator-contrast"
+            ]
+          },
+          {
+            "page": "keyboard/focus-ring-contrast.html",
+            "id": "keyboard/focus-ring-contrast#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "keyboard",
+            "description": "The buttons' focus ring is light gray on a white page and white buttons (about 1.6:1), so people with low vision may not see which button has focus.",
+            "rules": [
+              "keyboard/focus-indicator-contrast"
+            ]
+          },
+          {
+            "page": "keyboard/focus-ring-contrast.html",
+            "id": "keyboard/focus-ring-contrast#2",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "keyboard",
+            "description": "The links in the dark band get a dark-gray focus ring (about 1.6:1 against the band).",
+            "rules": [
+              "keyboard/focus-indicator-contrast"
+            ]
+          },
+          {
+            "page": "keyboard/focus-ring-contrast.html",
+            "id": "keyboard/focus-ring-contrast#3",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "keyboard",
+            "description": "Focus turns the field's dark border light gray (about 1.6:1 against the white field and page), so the focused field's outline is faint.",
+            "rules": [
+              "keyboard/focus-indicator-contrast"
+            ]
+          },
+          {
+            "page": "visual/graphic-contrast.html",
+            "id": "visual/graphic-contrast#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The \"Delivered\" status icon is drawn in pale green #a8d5a8 on white (about 1.6:1), and the text next to it doesn't give the status.",
+            "rules": [
+              "visual/graphic-contrast"
+            ]
+          },
+          {
+            "page": "visual/graphic-contrast.html",
+            "id": "visual/graphic-contrast#2",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The bars of the orders chart are pale blue #bcd4e6 on white (about 1.5:1) and its axis line #c8c8c8 (about 1.7:1); only its text labels are dark.",
+            "rules": [
+              "visual/graphic-contrast"
+            ]
+          },
+          {
+            "page": "visual/graphic-contrast.html",
+            "id": "visual/graphic-contrast#3",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The 24px \"Secure payment\" padlock icon, an SVG shown with <img>, is #c4c4c4 on white (about 1.7:1).",
+            "rules": [
+              "visual/graphic-contrast"
+            ]
+          }
+        ],
+        "missed": [],
+        "falsePositives": [],
+        "unmatchedFindings": [],
+        "correctPatternNoise": [],
+        "correctPatternPagesWithNoise": 0,
+        "gaps": {
+          "scans": 29,
+          "scansPartial": 0,
+          "pageViews": 29,
+          "pageViewsWithGap": 0,
+          "pageViewsPartial": 0,
+          "partialByReason": {},
+          "partialByEngine": {},
+          "pageViewsPartialRuleOnly": 0,
+          "pageViewsTooLittleText": 0,
+          "tooLittleTextByRule": {},
+          "entries": []
+        }
+      }
+    },
+    {
+      "id": "axe-core",
+      "name": "axe-core",
+      "how": "The axe-core layer alone (engine-static, the `--engines=static` axe-only baseline), default page state. Its few checks of our own cite no criterion the suite scores.",
+      "result": {
+        "generatedAt": "2027-01-02T02:47:44.972Z",
+        "pages": 29,
+        "correctPatternPages": 15,
+        "expectedIssues": 19,
+        "matchedIssues": 0,
+        "recall": 0,
+        "violation": {
+          "total": 0,
+          "truePositive": 0,
+          "falsePositive": 0,
+          "precision": null
+        },
+        "findings": {
+          "total": 0,
+          "byTier": {
+            "violation": 0,
+            "likely": 0,
+            "needs-review": 0
+          }
+        },
+        "precisionByTier": {
+          "violation": {
+            "total": 0,
+            "matched": 0,
+            "unmatched": 0,
+            "onCorrectPatternPages": 0,
+            "precision": null
+          },
+          "likely": {
+            "total": 0,
+            "matched": 0,
+            "unmatched": 0,
+            "onCorrectPatternPages": 0,
+            "precision": null
+          },
+          "needs-review": {
+            "total": 0,
+            "matched": 0,
+            "unmatched": 0,
+            "onCorrectPatternPages": 0,
+            "precision": null
+          }
+        },
+        "precisionBySc": {},
+        "questionsPerPage": {
+          "pages": 29,
+          "pagesWithQuestions": 0,
+          "questions": 0,
+          "mean": 0,
+          "max": 0,
+          "maxPage": null
+        },
+        "instanceRecall": {
+          "expected": 19,
+          "matched": 0,
+          "recall": 0,
+          "pageLevel": 0
+        },
+        "issueTypeRecall": {
+          "expected": 14,
+          "matched": 0,
+          "recall": 0
+        },
+        "byGroup": {
+          "control": {
+            "pages": 22,
+            "correctPatternPages": 12,
+            "expectedIssues": 11,
+            "matchedIssues": 0,
+            "recall": 0,
+            "violation": {
+              "total": 0,
+              "truePositive": 0,
+              "falsePositive": 0,
+              "precision": null
+            },
+            "precisionByTier": {
+              "violation": {
+                "total": 0,
+                "matched": 0,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": null
+              },
+              "likely": {
+                "total": 0,
+                "matched": 0,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": null
+              },
+              "needs-review": {
+                "total": 0,
+                "matched": 0,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": null
+              }
+            },
+            "correctPatternNoise": 0,
+            "correctPatternPagesWithNoise": 0,
+            "matchedByTier": {
+              "violation": 0,
+              "likely": 0,
+              "needs-review": 0
+            },
+            "recallWithoutNeedsReview": 0,
+            "bySc": {
+              "1.4.11": {
+                "expected": 11,
+                "matched": 0,
+                "recall": 0
+              }
+            }
+          },
+          "focus": {
+            "pages": 3,
+            "correctPatternPages": 1,
+            "expectedIssues": 4,
+            "matchedIssues": 0,
+            "recall": 0,
+            "violation": {
+              "total": 0,
+              "truePositive": 0,
+              "falsePositive": 0,
+              "precision": null
+            },
+            "precisionByTier": {
+              "violation": {
+                "total": 0,
+                "matched": 0,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": null
+              },
+              "likely": {
+                "total": 0,
+                "matched": 0,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": null
+              },
+              "needs-review": {
+                "total": 0,
+                "matched": 0,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": null
+              }
+            },
+            "correctPatternNoise": 0,
+            "correctPatternPagesWithNoise": 0,
+            "matchedByTier": {
+              "violation": 0,
+              "likely": 0,
+              "needs-review": 0
+            },
+            "recallWithoutNeedsReview": 0,
+            "bySc": {
+              "1.4.11": {
+                "expected": 4,
+                "matched": 0,
+                "recall": 0
+              }
+            }
+          },
+          "graphic": {
+            "pages": 2,
+            "correctPatternPages": 1,
+            "expectedIssues": 3,
+            "matchedIssues": 0,
+            "recall": 0,
+            "violation": {
+              "total": 0,
+              "truePositive": 0,
+              "falsePositive": 0,
+              "precision": null
+            },
+            "precisionByTier": {
+              "violation": {
+                "total": 0,
+                "matched": 0,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": null
+              },
+              "likely": {
+                "total": 0,
+                "matched": 0,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": null
+              },
+              "needs-review": {
+                "total": 0,
+                "matched": 0,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": null
+              }
+            },
+            "correctPatternNoise": 0,
+            "correctPatternPagesWithNoise": 0,
+            "matchedByTier": {
+              "violation": 0,
+              "likely": 0,
+              "needs-review": 0
+            },
+            "recallWithoutNeedsReview": 0,
+            "bySc": {
+              "1.4.11": {
+                "expected": 3,
+                "matched": 0,
+                "recall": 0
+              }
+            }
+          },
+          "state": {
+            "pages": 2,
+            "correctPatternPages": 1,
+            "expectedIssues": 1,
+            "matchedIssues": 0,
+            "recall": 0,
+            "violation": {
+              "total": 0,
+              "truePositive": 0,
+              "falsePositive": 0,
+              "precision": null
+            },
+            "precisionByTier": {
+              "violation": {
+                "total": 0,
+                "matched": 0,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": null
+              },
+              "likely": {
+                "total": 0,
+                "matched": 0,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": null
+              },
+              "needs-review": {
+                "total": 0,
+                "matched": 0,
+                "unmatched": 0,
+                "onCorrectPatternPages": 0,
+                "precision": null
+              }
+            },
+            "correctPatternNoise": 0,
+            "correctPatternPagesWithNoise": 0,
+            "matchedByTier": {
+              "violation": 0,
+              "likely": 0,
+              "needs-review": 0
+            },
+            "recallWithoutNeedsReview": 0,
+            "bySc": {
+              "1.4.11": {
+                "expected": 1,
+                "matched": 0,
+                "recall": 0
+              }
+            }
+          }
+        },
+        "bySc": {
+          "1.4.11": {
+            "expected": 19,
+            "matched": 0,
+            "recall": 0
+          }
+        },
+        "byLayer": {
+          "keyboard": {
+            "expected": 4,
+            "matched": 0,
+            "recall": 0
+          },
+          "visual": {
+            "expected": 15,
+            "matched": 0,
+            "recall": 0
+          }
+        },
+        "foundBy": {},
+        "matched": [],
+        "missed": [
+          {
+            "page": "visual/non-text-contrast.html",
+            "id": "visual/non-text-contrast#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The email field has a #ddd border on white (about 1.4:1) and no fill, so its boundary is not visible enough."
+          },
+          {
+            "page": "visual/non-text-contrast-dialog.html",
+            "id": "visual/non-text-contrast-dialog#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The email field in the open newsletter dialog has a #ddd border on white (about 1.4:1) and no fill, so its boundary is not visible enough."
+          },
+          {
+            "page": "visual/non-text-contrast-focused.html",
+            "id": "visual/non-text-contrast-focused#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The email field has a #ccc border on white (about 1.6:1) and no fill, so its boundary is not visible enough. It starts focused, and its focus ring is not its resting boundary."
+          },
+          {
+            "page": "visual/non-text-contrast-ring.html",
+            "id": "visual/non-text-contrast-ring#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The email field has no border and draws its boundary with a 1px #ddd box-shadow ring on white (about 1.4:1), and no fill, so its boundary is not visible enough."
+          },
+          {
+            "page": "visual/non-text-contrast-shadow.html",
+            "id": "visual/non-text-contrast-shadow#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The email field inside the design-system component's open shadow root has a #ddd border on white (about 1.4:1) and no fill, so its boundary is not visible enough."
+          },
+          {
+            "page": "visual/non-text-contrast-checkbox.html",
+            "id": "visual/non-text-contrast-checkbox#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The custom checkbox (a visually hidden input drawn as the span after it) has a #ccc border on white (about 1.6:1) and a white fill, so the box is not visible enough."
+          },
+          {
+            "page": "visual/non-text-contrast-radio.html",
+            "id": "visual/non-text-contrast-radio#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The custom radio buttons have a #d0d0d0 ring on white (about 1.5:1) and a white fill, so they are not visible enough."
+          },
+          {
+            "page": "visual/non-text-contrast-switch.html",
+            "id": "visual/non-text-contrast-switch#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The switch's #e0e0e0 track is about 1.3:1 against the page and its white thumb about 1.3:1 against the track, so the switch is not visible enough."
+          },
+          {
+            "page": "visual/non-text-contrast-slider.html",
+            "id": "visual/non-text-contrast-slider#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The slider's #e6e6e6 track and #d0d0d0 thumb reach at most about 1.5:1 against the page, and the thumb about 1.3:1 against the track, so neither the slider nor where it is set is visible enough."
+          },
+          {
+            "page": "visual/symbol-contrast.html",
+            "id": "visual/symbol-contrast#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The arrow is the link's only visible content and its light gray reaches about 1.7:1 on white. Characters used as symbols are non-text content, so it needs 3:1 (SC 1.4.11)."
+          },
+          {
+            "page": "visual/symbol-contrast.html",
+            "id": "visual/symbol-contrast#2",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The close button shows only the letter \"X\" and is named \"Close notice\", so the letter is an icon (ACT afw4f7). Its light gray reaches about 2.2:1 on white, under the 3:1 SC 1.4.11 asks for."
+          },
+          {
+            "page": "visual/state-change-contrast.html",
+            "id": "visual/state-change-contrast#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "Checked, the custom checkbox only turns #e8e8e8 (about 1.2:1 against its white unchecked fill), so people cannot tell whether it is checked."
+          },
+          {
+            "page": "keyboard/focus-low-contrast.html",
+            "id": "keyboard/focus-low-contrast#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "keyboard",
+            "description": "The focus indicator is a 1px light-gray outline on white (about 1.4:1); keyboard users can barely see where focus is."
+          },
+          {
+            "page": "keyboard/focus-ring-contrast.html",
+            "id": "keyboard/focus-ring-contrast#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "keyboard",
+            "description": "The buttons' focus ring is light gray on a white page and white buttons (about 1.6:1), so people with low vision may not see which button has focus."
+          },
+          {
+            "page": "keyboard/focus-ring-contrast.html",
+            "id": "keyboard/focus-ring-contrast#2",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "keyboard",
+            "description": "The links in the dark band get a dark-gray focus ring (about 1.6:1 against the band)."
+          },
+          {
+            "page": "keyboard/focus-ring-contrast.html",
+            "id": "keyboard/focus-ring-contrast#3",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "keyboard",
+            "description": "Focus turns the field's dark border light gray (about 1.6:1 against the white field and page), so the focused field's outline is faint."
+          },
+          {
+            "page": "visual/graphic-contrast.html",
+            "id": "visual/graphic-contrast#1",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The \"Delivered\" status icon is drawn in pale green #a8d5a8 on white (about 1.6:1), and the text next to it doesn't give the status."
+          },
+          {
+            "page": "visual/graphic-contrast.html",
+            "id": "visual/graphic-contrast#2",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The bars of the orders chart are pale blue #bcd4e6 on white (about 1.5:1) and its axis line #c8c8c8 (about 1.7:1); only its text labels are dark."
+          },
+          {
+            "page": "visual/graphic-contrast.html",
+            "id": "visual/graphic-contrast#3",
+            "wcag": [
+              "1.4.11"
+            ],
+            "layer": "visual",
+            "description": "The 24px \"Secure payment\" padlock icon, an SVG shown with <img>, is #c4c4c4 on white (about 1.7:1)."
+          }
+        ],
+        "falsePositives": [],
+        "unmatchedFindings": [],
+        "correctPatternNoise": [],
+        "correctPatternPagesWithNoise": 0,
+        "gaps": {
+          "scans": 29,
+          "scansPartial": 0,
+          "pageViews": 29,
+          "pageViewsWithGap": 0,
+          "pageViewsPartial": 0,
+          "partialByReason": {},
+          "partialByEngine": {},
+          "pageViewsPartialRuleOnly": 0,
+          "pageViewsTooLittleText": 0,
+          "tooLittleTextByRule": {},
+          "entries": []
+        }
+      }
+    },
+    {
+      "id": "ibm-equal-access",
+      "name": "IBM Equal Access",
+      "how": "`accessibility-checker-engine` with its `IBM_Accessibility` policy, default page state; its criteria are IBM’s own rule-to-checkpoint mapping. Opt-in: the engine is not a dependency of the repo.",
+      "skipped": "accessibility-checker-engine is not installed. It is not a dependency of the repo: install it (`pnpm add -w -D accessibility-checker-engine`, without committing the change) or pass `--ibm-engine=<path to ace.js>` to add the IBM Equal Access row"
+    }
+  ],
+  "notInSuite": []
+}

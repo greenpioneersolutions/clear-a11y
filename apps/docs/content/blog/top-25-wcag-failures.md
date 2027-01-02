@@ -3,7 +3,7 @@ title: The top 25 accessibility failures, and where Clear A11Y stands
 description: The 25 most often failed WCAG success criteria, how typical tools and paid platforms handle them, how Clear A11Y handles each one today, and the path to 80% of what a human audit finds.
 ---
 
-Published 13 December 2026. Updated 14 December 2026 with a cross-check against WebAIM's research, twice on 20 December 2026, four times on 21 December 2026, four times on 22 December 2026, once on 23 December 2026, three times on 28 December 2026, three times on 29 December 2026, twice on 30 December 2026, twice on 31 December 2026 and once on 1 January 2027, with fresh benchmark runs after new checks merged, and corrected on 1 January 2027.
+Published 13 December 2026. Updated 14 December 2026 with a cross-check against WebAIM's research, twice on 20 December 2026, four times on 21 December 2026, four times on 22 December 2026, once on 23 December 2026, three times on 28 December 2026, three times on 29 December 2026, twice on 30 December 2026, twice on 31 December 2026, once on 1 January 2027 and once on 2 January 2027, with fresh benchmark runs after new checks merged, and corrected on 1 January 2027.
 
 **Of the 25 most-failed accessibility checks, Clear A11Y is ahead of typical tools on 24.**
 
@@ -16,7 +16,7 @@ We looked across the open market and the published research on what accessibilit
 | **100%**  | of our hard failures are real (target: 95% or better) |
 | **80%+**  | our goal: of what a human audit finds                 |
 
-Our figures are from the 1 January 2027 benchmark run; [How to read these numbers](#how-to-read-these-numbers) explains them.
+Our figures are from the 2 January 2027 benchmark run; [How to read these numbers](#how-to-read-these-numbers) explains them.
 
 ## The 25 at a glance
 
@@ -25,6 +25,20 @@ Ranked from most to least often failed, grouped by Clear A11Y's status on each. 
 - **Ahead of typical tools (24):** 1.4.3 Contrast (minimum), 4.1.2 Name, role, value, 1.1.1 Non-text content, 1.3.1 Info and relationships, 2.4.4 Link purpose, 2.4.7 Focus visible, 2.1.1 Keyboard, 3.3.2 Labels or instructions, 1.4.11 Non-text contrast, 2.4.3 Focus order, 1.4.10 Reflow, 1.4.4 Resize text, 1.3.2 Meaningful sequence, 1.4.1 Use of color, 2.4.6 Headings and labels, 3.1.1 Language of page, 2.4.2 Page titled, 4.1.3 Status messages, 2.5.3 Label in name, 2.4.1 Bypass blocks, 1.3.5 Identify input purpose, 1.4.5 Images of text, 1.4.13 Content on hover or focus, 1.4.12 Text spacing.
 - **On par or in progress (1):** 2.5.8 Target size (minimum).
 - **Gap (0):** none.
+
+:::note[What changed on 2 January]
+The checks merged since the 1 January run were measured on `main` early on 2 January 2027. On the four test sources nothing moved: Clear A11Y still finds 92.1% of the known issues (410 of 445) and the rules scanner alone 51.2% (228 of 445). Every hard failure is still real (100%), no known issue found before is missed now, and the false alarms are the same 7 on 6 passing pages. Most of the new checks test things these sources don't hold, so they show on our own seeded pages:
+
+- **Keyboard tests for more widgets (2.1.1, 2.4.3, 4.1.2):** [fly-out navigation submenus](/reference/rules/widgets/nav-menu-keyboard/), [every control of an open dialog or lightbox](/reference/rules/widgets/dialog-controls-keyboard/), [carousels](/reference/rules/widgets/carousel-keyboard/), [cookie banners that Tab reaches only after the whole page](/reference/rules/widgets/consent-banner-keyboard/), [treegrids](/reference/rules/widgets/treegrid-keyboard/) and [feeds you can't Tab past](/reference/rules/widgets/feed-keyboard/).
+- **Language and reading order (3.1.1, 1.3.2):** a question when [a frame's document has no language](/reference/rules/at/frame-language-missing/), a second language detector when the first can't judge a page, and the reading order read again at 320 CSS px and for a lone item moved out of line with its neighbors.
+- **Status messages (4.1.3):** [messages a timer or the page load shows that aren't announced](/reference/rules/at/timed-message-not-announced/). With a real screen reader turned on (opt-in), it now presses controls to confirm state and status findings, and a finding the screen reader contradicts becomes a question.
+- **Contrast and target size (1.4.3, 1.4.11, 2.5.8):** a question about [graphics needed to understand the content with no part at 3:1](/reference/rules/visual/graphic-contrast/). Fixes now suggest a color or size that passes for rules-scanner contrast failures, faint control boundaries and small targets, and name the CSS to change for the last two. A separate 1.4.11 test on our own pages finds 19 of 19 issues, and the rules scanner alone none. There is also an option to scan again in the dark color scheme.
+- **Opt-in checks:** [flashing content](/reference/rules/visual/flash-threshold/) (2.3.1) and [words in an image that its alt text leaves out](/reference/rules/ocr/image-text-not-in-alt/) (1.1.1, read with offline OCR). Each is scored on its own pages: 1 of 1 and 3 of 3 found.
+- **Recorded flows (1.4.12):** a flow can be replayed with text spacing on, and a step that fails only with it is reported.
+- **Seeded pages:** 52 new pages, 29 of them correct versions. The seeded pages grew from 718 to 760 issues, and all 42 new ones are found (750 of 760, 98.7%). There are still no findings at all on the correct-pattern pages, which grew from 523 to 552. On 4.1.2 the seeded pages now show the gap a rules scanner leaves: of 115 issues, Clear A11Y finds 114 and the rules scanner's checks 48.
+
+No row of the [criterion table](#criterion-by-criterion-on-the-same-pages) moved and no criterion changed status.
+:::
 
 :::note[What changed on 1 January]
 The checks merged late on 31 December 2026 and early on 1 January 2027 were measured on `main` on 1 January. On the four test sources nothing moved: Clear A11Y still finds 92.1% of the known issues (410 of 445) and the rules scanner alone 51.2% (228 of 445). Every hard failure is still real (100%), no known issue found before is missed now, and the false alarms are the same 7 on 6 passing pages.
@@ -295,7 +309,7 @@ Three criteria moved from "gap" to "ahead" because of them: 2.4.4, 2.4.6 and 2.4
 | Clear A11Y today (no AI)                 | 92.1%                       |
 | Our goal (of what a human audit finds)   | 80%+                        |
 
-On our own seeded test pages, Clear A11Y finds 98.6%, with no false hard failures.
+On our own seeded test pages, Clear A11Y finds 98.7%, with no false hard failures.
 
 ### What that lead is made of
 
@@ -337,7 +351,7 @@ The same test sites, all four sources, scored for each of the 25, with every eng
 | 24   | 1.4.13 Content on hover or focus | 1 (listed after 2.1.1)         | 1 (100%)     | 0 (0%)              |
 | 25   | 1.4.12 Text spacing              | 14                             | 14 (100%)    | 14 (100%)           |
 
-Where we tie the scanner on a criterion we rate "ahead" (1.4.3, 4.1.2, 2.5.3, 1.4.12), the test sites only hold cases a scanner can also see. Our extra checks, such as text over images and gradients, states and values that aren't updated, voice commands and controls that text spacing covers, aren't exercised there: on 4.1.2 the test sites only test names and roles. The GOV.UK Design System patterns, a fourth source added on 22 December, test missing and wrong autocomplete purposes (1.3.5). We find all 19 of their issues and the rules scanner finds none, because it only checks that a token is valid: that is why 1.3.5 reads 29 against 10. On contrast (1.4.3) the two Before and After pages that list failure F24, a text color set with no background color, used to go unmatched because our pixel check settles the scanner's open contrast questions as passing; a question about colors set in HTML without the other half of the pair now finds them ([#188](https://github.com/greenpioneersolutions/clear-a11y/issues/188)). Each ticket asks for test cases that show the difference. Two criteria, 1.4.11 and 4.1.3, have no cases on these sites at all. 1.4.13 has one, the GDS page whose tooltips don't get keyboard focus; it lists 2.1.1 first, so it is counted in the 2.1.1 row as well as its own. On our own seeded pages the benchmark now splits three criteria by kind. 1.3.5 finds all 32 issues there, whether the hint is missing, `off`, wrong, conflicting or invalid. 4.1.2 finds all 76 whose main criterion it is, whether the name, role, state or value is wrong. 4.1.3, which has no cases here, finds every silent update whatever the action that should announce it; its two misses are messages too vague to help ("Done"), which need an AI judge.
+Where we tie the scanner on a criterion we rate "ahead" (1.4.3, 4.1.2, 2.5.3, 1.4.12), the test sites only hold cases a scanner can also see. Our extra checks, such as text over images and gradients, states and values that aren't updated, voice commands and controls that text spacing covers, aren't exercised there: on 4.1.2 the test sites only test names and roles. The GOV.UK Design System patterns, a fourth source added on 22 December, test missing and wrong autocomplete purposes (1.3.5). We find all 19 of their issues and the rules scanner finds none, because it only checks that a token is valid: that is why 1.3.5 reads 29 against 10. On contrast (1.4.3) the two Before and After pages that list failure F24, a text color set with no background color, used to go unmatched because our pixel check settles the scanner's open contrast questions as passing; a question about colors set in HTML without the other half of the pair now finds them ([#188](https://github.com/greenpioneersolutions/clear-a11y/issues/188)). Each ticket asks for test cases that show the difference. Two criteria, 1.4.11 and 4.1.3, have no cases on these sites at all. 1.4.13 has one, the GDS page whose tooltips don't get keyboard focus; it lists 2.1.1 first, so it is counted in the 2.1.1 row as well as its own. On our own seeded pages the benchmark now splits three criteria by kind. 1.3.5 finds all 32 issues there, whether the hint is missing, `off`, wrong, conflicting or invalid. 4.1.2 finds all 80 whose main criterion it is, whether the name, role, state or value is wrong. 4.1.3, which has no cases here, finds every silent update whatever the action that should announce it; its two misses are messages too vague to help ("Done"), which need an AI judge.
 
 ## The industry
 
@@ -495,7 +509,7 @@ The ranking combines what audits around the market report most often, cross-chec
 
 ## How to read these numbers
 
-Our figures come from a reproducible benchmark on public test sites, run without AI: the 1 January 2027 run recorded in the repository, on `main` at `dae944c`, with every check merged by then. The rules-scanner figure is the axe-core layer on its own, run the same day on the same pages and the same issue lists, on `ecb3ce7`, which adds only a decision record (ADR 0037) to `dae944c`. The headline figures (92.1% for us and 51.2% for the scanner) and the criterion table use all four sources (445 issues); on the three sources used before 23 December, the figures are 91.8% and 53.5%. Industry figures are what the market reports and are measured on different material, so they show scale, not a head-to-head result. We haven't yet scored Clear A11Y against a real human audit or measured its AI judges with a live model, and the 80% goal will only be claimed once we have. No automated tool, ours included, can show that a site conforms to WCAG. WebAIM's figures are the share of home pages with at least one automatically detected failure. They show how common a problem is across the web, not how many issues an audit of one site will find.
+Our figures come from a reproducible benchmark on public test sites, run without AI: the 2 January 2027 run recorded in the repository, on `main` at `4b70b1a`, with every check merged by then. The rules-scanner figure is the axe-core layer on its own, run the same day on the same commit, the same pages and the same issue lists. The headline figures (92.1% for us and 51.2% for the scanner) and the criterion table use all four sources (445 issues); on the three sources used before 23 December, the figures are 91.8% and 53.5%. Industry figures are what the market reports and are measured on different material, so they show scale, not a head-to-head result. We haven't yet scored Clear A11Y against a real human audit or measured its AI judges with a live model, and the 80% goal will only be claimed once we have. No automated tool, ours included, can show that a site conforms to WCAG. WebAIM's figures are the share of home pages with at least one automatically detected failure. They show how common a problem is across the web, not how many issues an audit of one site will find.
 
 See [How coverage is measured](/concepts/coverage/) and [External baseline and gap report](/concepts/benchmark-external/) for the method, and rerun it yourself with `pnpm nx run bench:run -- --suite=external`.
 

@@ -1,14 +1,14 @@
 # Clear A11Y external benchmark
 
-Generated 2027-01-01T16:09:28.574Z. Test material we did not write: 4 source(s), 705 scored pages (339 passing examples), 445 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
+Generated 2027-01-02T03:24:26.616Z. Test material we did not write: 4 source(s), 705 scored pages (339 passing examples), 445 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
 
 | Source | Pages (passing) | Recall (any tier) | Precision of `violation` | Noise on passing pages | Findings outside the source's scope | Excluded list items |
 |---|---|---|---|---|---|---|
-| [W3C ACT Rules test cases](https://www.w3.org/WAI/standards-guidelines/act/rules/) | 600 (328) | 91.9% (250/272) | 100.0% (193/193) | 6 of 328 pages (7 findings) | 504 | 38 |
+| [W3C ACT Rules test cases](https://www.w3.org/WAI/standards-guidelines/act/rules/) | 600 (328) | 91.9% (250/272) | 100.0% (193/193) | 6 of 328 pages (7 findings) | 539 | 38 |
 | [GDS accessibility tool audit test pages](https://github.com/alphagov/accessibility-tool-audit) | 78 (0) | 96.3% (78/81) | 100.0% (34/34) | n/a (no passing pages) | 26 | 61 |
 | [GOV.UK Design System patterns (input purpose)](https://design-system.service.gov.uk/) | 19 (7) | 100.0% (19/19) | n/a (0/0) | 0 of 7 pages (0 findings) | 6 | 0 |
 | [W3C WAI Before and After Demonstration (BAD)](https://www.w3.org/WAI/demos/bad/) | 8 (4) | 86.3% (63/73) | 100.0% (176/176) | 0 of 4 pages (0 findings) | 56 | 37 |
-| **All external sources** | 705 (339) | 92.1% (410/445) | 100.0% (403/403) | 6 of 339 pages (7 findings) | 592 | 136 |
+| **All external sources** | 705 (339) | 92.1% (410/445) | 100.0% (403/403) | 6 of 339 pages (7 findings) | 627 | 136 |
 
 Findings: 661 counted (violation 403, likely 83, needs-review 175).
 
@@ -16,8 +16,8 @@ Findings: 661 counted (violation 403, likely 83, needs-review 175).
 
 | Layer | Recall | Matched / expected |
 |---|---|---|
-| ai | 82.6% | 57/69 |
-| at | 95.1% | 156/164 |
+| ai | 80.3% | 57/71 |
+| at | 96.3% | 156/162 |
 | keyboard | 100.0% | 39/39 |
 | states | 90.9% | 10/11 |
 | static | 84.4% | 76/90 |
@@ -146,13 +146,44 @@ Recall of a criterion split by the `kind` its expected entries are tagged with i
 | 4.1.2 | Name, Role, Value | Name or description missing or wrong (`name`) | 100.0% | 50/50 |
 | 4.1.2 | Name, Role, Value | Role missing, wrong or hidden (`role`) | 100.0% | 11/11 |
 
+## 4.1.2 by kind: Clear A11Y and the axe-core layer
+
+Every expected issue that lists 4.1.2 Name, Role, Value, at any position, split by the part assistive technology gets wrong. An issue whose first criterion is 4.1.2 takes its `kind` tag (the "Recall by kind" table counts only these); an issue that lists 4.1.2 after another criterion takes its kind from its description, then its rule id, or counts as "other". Found means matched by a finding that cites 4.1.2. The axe-core column counts the issues an axe-core rule (`static/`) matched in the same run. It can differ slightly from a separate axe-only run (`--engines=static`), where no other engine opens menus or dialogs first. Reporting only.
+
+| Kind | Expected | Clear A11Y | axe-core layer |
+|---|---|---|---|
+| Name or description missing or wrong (`name`) | 58 | 100.0% (58/58) | 98.3% (57/58) |
+| Role missing, wrong or hidden (`role`) | 13 | 100.0% (13/13) | 84.6% (11/13) |
+| **All 4.1.2** | 71 | 100.0% (71/71) | 95.8% (68/71) |
+
+Kind from: the `kind` tag 61 · the description 10.
+
+## 1.3.2 by technique: Clear A11Y and the axe-core layer
+
+Every expected issue that lists 1.3.2 Meaningful Sequence, split by the failure or sufficient technique of Understanding 1.3.2 it is about. The technique comes from the entry's optional `techniques` tag, else the codes its description names, else its rule id; an issue about two techniques counts in both rows, so the rows can add up to more than the total. H34 and H56 rows are text whose direction needs marks or `dir` and has neither. Found means matched by a finding that cites 1.3.2; the axe-core column counts issues an axe-core rule matched in the same run. Reporting only.
+
+| Technique | What it is about | Expected | Clear A11Y | axe-core layer |
+|---|---|---|---|---|
+| F1 | Changing the meaning of content by positioning information with CSS | 2 | 100.0% (2/2) | 0.0% (0/2) |
+| F49 | An HTML layout table that does not make sense when linearized | 2 | 100.0% (2/2) | 0.0% (0/2) |
+| Other | no technique named | 3 | 100.0% (3/3) | 0.0% (0/3) |
+| **All 1.3.2** | each issue once | 5 | 100.0% (5/5) | 0.0% (0/5) |
+
+Technique from: the description 2 · nothing (other) 3.
+
+Not classified (3), counted as "other"; tag them to move them to a technique:
+
+- `alphagov/content-content-is-not-in-correct-reading-order-in-source-code`: Content: Content is not in correct reading order in source code
+- `w3c-bad/before-tickets/1.3.2`: 1.3.2 Meaningful Sequence: fail
+- `w3c-bad/before-survey/1.3.2`: 1.3.2 Meaningful Sequence: fail
+
 ## Reporting-only metrics (all sources)
 
 | Metric | Value |
 |---|---|
 | Precision of `likely` (reporting only) | 100.0% (83/83) |
 | Precision of `needs-review` (reporting only) | 95.4% (167/175) |
-| Review questions per page | mean 0.59, max 17 (`w3c-bad/WAI/demos/bad/before/home.html`); 414 on 241 of 705 pages |
+| Review questions per page | mean 0.64, max 17 (`w3c-bad/WAI/demos/bad/before/home.html`); 449 on 263 of 705 pages |
 | Instance recall | 100.0% (19/19); 426 page-level issues left out |
 | Recall by issue type | 92.0% (403/438) |
 

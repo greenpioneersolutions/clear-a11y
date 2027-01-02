@@ -1,0 +1,220 @@
+{
+  "pages": 1033,
+  "agreed": 18,
+  "axeOnly": 0,
+  "visualOnly": 11,
+  "unknown": 3,
+  "unlisted": 0,
+  "disagreements": [
+    {
+      "page": "visual/target-size-click-listeners.html",
+      "state": "default",
+      "viewport": "desktop",
+      "selector": "#photo-delete",
+      "axeCore": "not reported",
+      "visual": "reported",
+      "tier": "needs-review",
+      "size": {
+        "width": 14,
+        "height": 14
+      },
+      "reason": "listener-only",
+      "expected": "barrier"
+    },
+    {
+      "page": "visual/target-size-click-listeners.html",
+      "state": "default",
+      "viewport": "desktop",
+      "selector": "#photo-like",
+      "axeCore": "not reported",
+      "visual": "reported",
+      "tier": "needs-review",
+      "size": {
+        "width": 14,
+        "height": 14
+      },
+      "reason": "listener-only",
+      "expected": "barrier"
+    },
+    {
+      "page": "visual/target-size-click-listeners.html",
+      "state": "default",
+      "viewport": "desktop",
+      "selector": "#photo-share",
+      "axeCore": "not reported",
+      "visual": "reported",
+      "tier": "needs-review",
+      "size": {
+        "width": 14,
+        "height": 14
+      },
+      "reason": "listener-only",
+      "expected": "barrier"
+    },
+    {
+      "page": "visual/target-size-custom-checkbox.html",
+      "state": "default",
+      "viewport": "desktop",
+      "selector": "#pick-1",
+      "axeCore": "not reported",
+      "visual": "reported",
+      "tier": "violation",
+      "size": {
+        "width": 1248,
+        "height": 16
+      },
+      "reason": "measured",
+      "expected": "barrier"
+    },
+    {
+      "page": "visual/target-size-custom-checkbox.html",
+      "state": "default",
+      "viewport": "desktop",
+      "selector": "#pick-2",
+      "axeCore": "not reported",
+      "visual": "reported",
+      "tier": "violation",
+      "size": {
+        "width": 1248,
+        "height": 16
+      },
+      "reason": "measured",
+      "expected": "barrier"
+    },
+    {
+      "page": "visual/target-size-custom-checkbox.html",
+      "state": "default",
+      "viewport": "desktop",
+      "selector": "#pick-3",
+      "axeCore": "not reported",
+      "visual": "reported",
+      "tier": "violation",
+      "size": {
+        "width": 1248,
+        "height": 16
+      },
+      "reason": "measured",
+      "expected": "barrier"
+    },
+    {
+      "page": "visual/target-size-default-links.html",
+      "state": "default",
+      "viewport": "desktop",
+      "selector": "#guide-planting",
+      "axeCore": "unknown",
+      "visual": "reported",
+      "tier": "needs-review",
+      "size": {
+        "width": 53.34,
+        "height": 17
+      },
+      "reason": "default-size",
+      "expected": "barrier"
+    },
+    {
+      "page": "visual/target-size-default-links.html",
+      "state": "default",
+      "viewport": "desktop",
+      "selector": "#guide-pruning",
+      "axeCore": "unknown",
+      "visual": "reported",
+      "tier": "needs-review",
+      "size": {
+        "width": 50.67,
+        "height": 17
+      },
+      "reason": "default-size",
+      "expected": "barrier"
+    },
+    {
+      "page": "visual/target-size-default-links.html",
+      "state": "default",
+      "viewport": "desktop",
+      "selector": "#guide-watering",
+      "axeCore": "unknown",
+      "visual": "reported",
+      "tier": "needs-review",
+      "size": {
+        "width": 58.25,
+        "height": 17
+      },
+      "reason": "default-size",
+      "expected": "barrier"
+    },
+    {
+      "page": "visual/target-size-star-rating.html",
+      "state": "default",
+      "viewport": "desktop",
+      "selector": "#star-1",
+      "axeCore": "not reported",
+      "visual": "reported",
+      "tier": "violation",
+      "size": {
+        "width": 14,
+        "height": 14
+      },
+      "reason": "measured",
+      "expected": "barrier"
+    },
+    {
+      "page": "visual/target-size-star-rating.html",
+      "state": "default",
+      "viewport": "desktop",
+      "selector": "#star-2",
+      "axeCore": "not reported",
+      "visual": "reported",
+      "tier": "violation",
+      "size": {
+        "width": 14,
+        "height": 14
+      },
+      "reason": "measured",
+      "expected": "barrier"
+    },
+    {
+      "page": "visual/target-size-star-rating.html",
+      "state": "default",
+      "viewport": "desktop",
+      "selector": "#star-3",
+      "axeCore": "not reported",
+      "visual": "reported",
+      "tier": "violation",
+      "size": {
+        "width": 14,
+        "height": 14
+      },
+      "reason": "measured",
+      "expected": "barrier"
+    },
+    {
+      "page": "visual/target-size-star-rating.html",
+      "state": "default",
+      "viewport": "desktop",
+      "selector": "#star-4",
+      "axeCore": "not reported",
+      "visual": "reported",
+      "tier": "violation",
+      "size": {
+        "width": 14,
+        "height": 14
+      },
+      "reason": "measured",
+      "expected": "barrier"
+    },
+    {
+      "page": "visual/target-size-star-rating.html",
+      "state": "default",
+      "viewport": "desktop",
+      "selector": "#star-5",
+      "axeCore": "not reported",
+      "visual": "reported",
+      "tier": "violation",
+      "size": {
+        "width": 14,
+        "height": 14
+      },
+      "reason": "measured",
+      "expected": "barrier"
+    }
+  ]
+}
