@@ -9,8 +9,10 @@
  * edited (the ADA Title II dates moved once already, by the interim final rule of 20 April 2026).
  * The percentages are outside figures, allowed in scripts/lib/bench-guard.ts with their sources.
  *
- * No planted problems: until the exact-match check of ADR 0033 exists (#225), this page keeps zero
- * findings of any tier.
+ * Planted problems (ADR 0033): this page carries two, each marked `data-planted` and listed with its
+ * reason in src/site/planted.ts: the NIST link in "Fixing late costs more" is told apart from the
+ * text around it by color only, and the "Start small" strip puts white text on a light gradient.
+ * The dogfood scan fails unless it finds exactly those.
  */
 import Band from '../components/brand/Band.astro';
 import ButtonLink from '../components/brand/ButtonLink.astro';
@@ -193,7 +195,12 @@ const src = {
     <p class="note">
       A study for the US National Institute of Standards and Technology found that defects cost more
       to fix the later they are found, and that finding them closer to where they are introduced
-      would save billions a year (<a href={src.nist}>NIST Planning Report 02-3</a>, May 2002). The
+      would save billions a year ({/* Planted problem why-color-only-link (ADR 0033, src/site/planted.ts). */}<a
+        class="planted-plain-link"
+        id="planted-why-color-only-link"
+        data-planted="why-color-only-link"
+        href={src.nist}>NIST Planning Report 02-3</a
+      >, May 2002). The
       W3C’s business case for accessibility points to savings when accessibility is built into
       existing development cycles (<a href={src.wai}>W3C Web Accessibility Initiative</a>, updated 15
       July 2024). We don’t quote a multiplier: the popular “100 times” figure{' '}
@@ -240,6 +247,10 @@ const src = {
         </p>
       </li>
     </ol>
+    {/* Planted problem why-gradient-text (ADR 0033, src/site/planted.ts): white on a light gradient. */}
+    <p class="planted-gradient" id="planted-why-gradient-text" data-planted="why-gradient-text">
+      Start small: one journey this week is better than a perfect plan next year.
+    </p>
     <div class="actions">
       <ButtonLink href={to(DOCS_LINKS.start.path)} variant="primary">Get started</ButtonLink>
       <ButtonLink href={to('blog/top-25-wcag-failures/')}>The failures audits find most</ButtonLink>
@@ -278,6 +289,24 @@ const src = {
   }
   .note {
     max-width: var(--ca-measure);
+    font-size: var(--ca-text-md);
+  }
+  /* Planted problem why-color-only-link: no underline, and a color under 3:1 from the text. */
+  .note .planted-plain-link {
+    color: #2d5a8c;
+    text-decoration: none;
+  }
+  :global([data-theme='dark']) .note .planted-plain-link {
+    color: #a9c4ee;
+  }
+  /* Planted problem why-gradient-text: white text on a light gradient, about 2:1 or less. */
+  .planted-gradient {
+    max-width: var(--ca-measure);
+    margin-top: var(--ca-space-6);
+    padding: var(--ca-space-4) var(--ca-space-5);
+    border-radius: var(--ca-radius-md);
+    background: linear-gradient(90deg, #7fb0ff, #a8e0c8);
+    color: #ffffff;
     font-size: var(--ca-text-md);
   }
   .steps {

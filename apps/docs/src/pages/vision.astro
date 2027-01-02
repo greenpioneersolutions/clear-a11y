@@ -5,8 +5,9 @@
  * which stays the source of truth: this page links to it (the docs' /roadmap/ page) rather than
  * repeating it. When ROADMAP moves, update "Where we are today" and "What comes next" here.
  *
- * No planted problems: until the exact-match check of ADR 0033 exists (#225), this page keeps zero
- * findings of any tier.
+ * Planted problems (ADR 0033): this page carries two, each marked `data-planted` and listed with its
+ * reason in src/site/planted.ts: the caveat's title is a styled paragraph, and the "back to top"
+ * arrow after the roadmap link is too faint. The dogfood scan fails unless it finds exactly those.
  */
 import Band from '../components/brand/Band.astro';
 import BenchNumber from '../components/brand/BenchNumber.astro';
@@ -206,7 +207,10 @@ const promises = [
       />
     </div>
     <div class="caveat">
-      <h3 class="caveat__title">Read this before quoting the numbers.</h3>
+      {/* Planted problem vision-fake-heading (ADR 0033, src/site/planted.ts): a heading in looks only. */}
+      <p class="caveat__title" id="planted-vision-fake-heading" data-planted="vision-fake-heading">
+        Read this before quoting the numbers
+      </p>
       <p>
         Our own test pages were written alongside the engines, so they show that the engines catch
         the barriers we designed them to catch. Pages written by others are a harder test. Only
@@ -262,7 +266,17 @@ const promises = [
         ))
       }
     </ol>
-    <p class="note"><a href={to(roadmap)}>The full roadmap</a></p>
+    <p class="note">
+      <a href={to(roadmap)}>The full roadmap</a>
+      {/* Planted problem vision-faint-arrow (ADR 0033, src/site/planted.ts): a faint symbol link. */}
+      <a
+        class="planted-arrow"
+        id="planted-vision-faint-arrow"
+        data-planted="vision-faint-arrow"
+        href="#main"
+        aria-label="Back to the top of the page">↑</a
+      >
+    </p>
   </Band>
 
   <Band
@@ -342,7 +356,22 @@ const promises = [
     background: var(--ca-color-bg);
   }
   .caveat__title {
+    margin: 0;
     font-size: var(--ca-text-md);
+    font-weight: var(--ca-weight-heading);
+  }
+  /* Planted problem vision-faint-arrow: a light grey arrow, well under 3:1 in both themes. */
+  .planted-arrow {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    margin-inline-start: var(--ca-space-4);
+    /* The color, not opacity: opacity would fade the focus ring too, and that ring stays clear. */
+    color: color-mix(in srgb, var(--ca-color-ink) 25%, var(--ca-color-bg));
+    text-decoration: none;
+    font-size: var(--ca-text-lg);
   }
   .numbered {
     display: grid;

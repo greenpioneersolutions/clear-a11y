@@ -9,8 +9,11 @@
  * The diagrams are HTML, not pictures: each is an ordered list a screen reader reads in order, and
  * the arrows between its boxes are decoration drawn with CSS borders. They reflow to one column.
  *
- * No planted problems: until the exact-match check of ADR 0033 exists (#225), this page keeps zero
- * findings of any tier.
+ * Planted problems (ADR 0033): this page carries three, each marked `data-planted` and listed with
+ * reason in src/site/planted.ts: a picture of the pipeline with a file name for alt text, one link
+ * in the last section with no focus indicator, and that section's vague heading, "More stuff.",
+ * which a person flags and Clear A11Y doesn't yet (without an AI provider). The dogfood scan fails
+ * unless it finds exactly the first two.
  */
 import Band from '../components/brand/Band.astro';
 import ButtonLink from '../components/brand/ButtonLink.astro';
@@ -248,6 +251,16 @@ const workflows = [
         ))
       }
     </ol>
+    {/* Planted problem how-filename-alt (ADR 0033, src/site/planted.ts): file-name alt text. */}
+    <img
+      class="pipeline-picture"
+      id="planted-how-filename-alt"
+      data-planted="how-filename-alt"
+      src={to('demo/pipeline.svg')}
+      alt="pipeline_diagram_v2.png"
+      width="640"
+      height="120"
+    />
     <p class="note">
       The Chrome extension in Solo mode runs only the rules, in the tab, with nothing saved. Local
       mode sends the tab through a bridge on your own machine, paired with a one-time code, and
@@ -381,11 +394,20 @@ const workflows = [
 
   <Band
     tone="surface"
-    title="Go deeper."
+    title="More stuff."
+    planted="how-vague-heading"
     lead="The documentation covers each piece in detail."
   >
     <ul class="links">
-      <li><a href={to('concepts/architecture/')}>Architecture: engines, the runner and the Finding</a></li>
+      {/* Planted problem how-focus-hidden (ADR 0033, src/site/planted.ts): no focus indicator. */}
+      <li>
+        <a
+          class="planted-no-focus"
+          id="planted-how-focus-hidden"
+          data-planted="how-focus-hidden"
+          href={to('concepts/architecture/')}>Architecture: engines, the runner and the Finding</a
+        >
+      </li>
       <li><a href={to(DOCS_LINKS.rules.path)}>Every rule, with its WCAG criterion and tier</a></li>
       <li><a href={to(DOCS_LINKS.coverage.path)}>How we measure what Clear A11Y finds</a></li>
       <li><a href={to(DOCS_LINKS.cli.path)}>The command line, command by command</a></li>
@@ -589,6 +611,18 @@ const workflows = [
     gap: var(--ca-space-2);
     margin: 0;
     padding-inline-start: var(--ca-space-5);
+  }
+  /* Planted problem how-focus-hidden: the focus ring removed, with nothing in its place. */
+  .links .planted-no-focus:focus,
+  .links .planted-no-focus:focus-visible {
+    outline: none;
+  }
+  .pipeline-picture {
+    display: block;
+    width: 100%;
+    max-width: 40rem;
+    height: auto;
+    margin-top: var(--ca-space-6);
   }
   .links {
     display: grid;

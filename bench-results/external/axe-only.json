@@ -1,9 +1,9 @@
 {
   "suite": "external",
-  "generatedAt": "2027-01-01T15:41:12.488Z",
+  "generatedAt": "2027-01-02T02:51:15.031Z",
   "label": "axe-only",
   "overall": {
-    "generatedAt": "2027-01-01T15:41:12.488Z",
+    "generatedAt": "2027-01-02T02:51:15.031Z",
     "label": "axe-only",
     "pages": 705,
     "correctPatternPages": 339,
@@ -749,14 +749,14 @@
     },
     "byLayer": {
       "ai": {
-        "expected": 69,
+        "expected": 71,
         "matched": 16,
-        "recall": 0.232
+        "recall": 0.225
       },
       "at": {
-        "expected": 164,
+        "expected": 162,
         "matched": 99,
-        "recall": 0.604
+        "recall": 0.611
       },
       "keyboard": {
         "expected": 39,
@@ -4091,7 +4091,7 @@
         "wcag": [
           "1.2.3"
         ],
-        "layer": "at",
+        "layer": "ai",
         "description": "Video element visual content has accessible alternative: Failed Example 3"
       },
       {
@@ -4172,7 +4172,7 @@
         "wcag": [
           "1.2.1"
         ],
-        "layer": "at",
+        "layer": "ai",
         "description": "Audio element content has text alternative: Failed Example 1"
       },
       {
@@ -6439,7 +6439,7 @@
       },
       "excluded": 38,
       "result": {
-        "generatedAt": "2027-01-01T15:41:12.488Z",
+        "generatedAt": "2027-01-02T02:51:15.031Z",
         "pages": 600,
         "correctPatternPages": 328,
         "expectedIssues": 272,
@@ -7098,14 +7098,14 @@
         },
         "byLayer": {
           "ai": {
-            "expected": 46,
+            "expected": 48,
             "matched": 9,
-            "recall": 0.196
+            "recall": 0.188
           },
           "at": {
-            "expected": 101,
+            "expected": 99,
             "matched": 83,
-            "recall": 0.822
+            "recall": 0.838
           },
           "keyboard": {
             "expected": 10,
@@ -9797,7 +9797,7 @@
             "wcag": [
               "1.2.3"
             ],
-            "layer": "at",
+            "layer": "ai",
             "description": "Video element visual content has accessible alternative: Failed Example 3"
           },
           {
@@ -9878,7 +9878,7 @@
             "wcag": [
               "1.2.1"
             ],
-            "layer": "at",
+            "layer": "ai",
             "description": "Audio element content has text alternative: Failed Example 1"
           },
           {
@@ -10236,7 +10236,7 @@
       },
       "excluded": 61,
       "result": {
-        "generatedAt": "2027-01-01T15:41:12.488Z",
+        "generatedAt": "2027-01-02T02:51:15.031Z",
         "pages": 78,
         "correctPatternPages": 0,
         "expectedIssues": 81,
@@ -11503,7 +11503,7 @@
       },
       "excluded": 0,
       "result": {
-        "generatedAt": "2027-01-01T15:41:12.488Z",
+        "generatedAt": "2027-01-02T02:51:15.031Z",
         "pages": 19,
         "correctPatternPages": 7,
         "expectedIssues": 19,
@@ -11804,7 +11804,7 @@
       },
       "excluded": 37,
       "result": {
-        "generatedAt": "2027-01-01T15:41:12.488Z",
+        "generatedAt": "2027-01-02T02:51:15.031Z",
         "pages": 8,
         "correctPatternPages": 4,
         "expectedIssues": 73,
@@ -13581,5 +13581,119 @@
         }
       }
     }
-  ]
+  ],
+  "breakdowns": {
+    "kind412": {
+      "total": {
+        "expected": 71,
+        "clearA11y": {
+          "matched": 68,
+          "recall": 0.958
+        },
+        "axeCore": {
+          "matched": 68,
+          "recall": 0.958
+        }
+      },
+      "byKind": {
+        "name": {
+          "expected": 58,
+          "clearA11y": {
+            "matched": 57,
+            "recall": 0.983
+          },
+          "axeCore": {
+            "matched": 57,
+            "recall": 0.983
+          }
+        },
+        "role": {
+          "expected": 13,
+          "clearA11y": {
+            "matched": 11,
+            "recall": 0.846
+          },
+          "axeCore": {
+            "matched": 11,
+            "recall": 0.846
+          }
+        }
+      },
+      "classifiedBy": {
+        "kind": 61,
+        "description": 10,
+        "rule": 0,
+        "none": 0
+      },
+      "other": []
+    },
+    "technique132": {
+      "total": {
+        "expected": 5,
+        "clearA11y": {
+          "matched": 0,
+          "recall": 0
+        },
+        "axeCore": {
+          "matched": 0,
+          "recall": 0
+        }
+      },
+      "byTechnique": {
+        "F1": {
+          "expected": 2,
+          "clearA11y": {
+            "matched": 0,
+            "recall": 0
+          },
+          "axeCore": {
+            "matched": 0,
+            "recall": 0
+          }
+        },
+        "F49": {
+          "expected": 2,
+          "clearA11y": {
+            "matched": 0,
+            "recall": 0
+          },
+          "axeCore": {
+            "matched": 0,
+            "recall": 0
+          }
+        },
+        "other": {
+          "expected": 3,
+          "clearA11y": {
+            "matched": 0,
+            "recall": 0
+          },
+          "axeCore": {
+            "matched": 0,
+            "recall": 0
+          }
+        }
+      },
+      "classifiedBy": {
+        "tag": 0,
+        "description": 2,
+        "rule": 0,
+        "none": 3
+      },
+      "other": [
+        {
+          "id": "alphagov/content-content-is-not-in-correct-reading-order-in-source-code",
+          "description": "Content: Content is not in correct reading order in source code"
+        },
+        {
+          "id": "w3c-bad/before-tickets/1.3.2",
+          "description": "1.3.2 Meaningful Sequence: fail"
+        },
+        {
+          "id": "w3c-bad/before-survey/1.3.2",
+          "description": "1.3.2 Meaningful Sequence: fail"
+        }
+      ]
+    }
+  }
 }

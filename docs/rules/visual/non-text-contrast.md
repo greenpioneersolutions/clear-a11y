@@ -86,6 +86,8 @@ For a custom checkbox, radio button or switch, give the box, ring or track a bor
 
 For a slider, make the track or the thumb at least 3:1 against the page.
 
+In a repo scan, when the border color of a field or custom control comes from a design token in the repo (a CSS custom property, a Sass variable or a W3C Design Tokens JSON token), the fix names the token and its file and line, so you can change it once for every element that uses it (`evidence.data.designTokens`; see [Repo scanning](../../repo-scanning.md#design-tokens-the-token-behind-a-failing-color)).
+
 ## WCAG
 
 [SC 1.4.11 Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) (AA): visual information required to identify user interface components and states has at least 3:1 contrast against adjacent colors.

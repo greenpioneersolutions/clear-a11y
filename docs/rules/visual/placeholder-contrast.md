@@ -57,6 +57,8 @@ input::placeholder {
 
 Keep instructions in a visible label or hint as well: a placeholder disappears as soon as people type, so it can't be the only place a format is explained (see [`at/placeholder-only-label`](../at/placeholder-only-label.md)).
 
+In a repo scan, when the placeholder color comes from a design token in the repo (a CSS custom property, a Sass variable or a W3C Design Tokens JSON token), the fix names the token and its file and line, so you can change it once for every element that uses it (`evidence.data.designTokens`; see [Repo scanning](../../repo-scanning.md#design-tokens-the-token-behind-a-failing-color)).
+
 ## WCAG
 
 [SC 1.4.3 Contrast (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) (AA). Text needs a contrast ratio of at least 4.5:1, or 3:1 when it is large; text in inactive components is exempt.

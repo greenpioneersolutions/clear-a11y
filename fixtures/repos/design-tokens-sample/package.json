@@ -1,0 +1,6 @@
+{
+  "name": "design-tokens-sample",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Design tokens in CSS custom properties, Sass variables, a W3C Design Tokens file and a Vue style block, for naming the token behind a failing contrast color."
+}
