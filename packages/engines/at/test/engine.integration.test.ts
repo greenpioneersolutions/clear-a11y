@@ -830,6 +830,26 @@ describe('engine-at (integration)', () => {
       expect(urgent.evidence.data?.['urgency']).toBe('urgent');
       expect(await scan('at/status-message-politeness-ok.html')).toEqual([]);
     });
+
+    it('finds messages a timer shows on load with no action, and their politeness (#562)', async () => {
+      const findings = await scan('at/timed-message-not-announced.html');
+      for (const selector of ['#draft-note', '#session-warning']) {
+        const f = expectFinding(findings, { ruleId: 'at/timed-message-not-announced', selector });
+        expect(f.tier).toBe('likely');
+        expect(f.evidence.data?.['action']).toBe('timer');
+      }
+      const routine = expectFinding(findings, {
+        ruleId: 'at/status-message-politeness',
+        selector: '#jobs-alert',
+      });
+      expect(routine.evidence.data).toMatchObject({ action: 'timer', urgency: 'routine' });
+      const urgent = expectFinding(findings, {
+        ruleId: 'at/status-message-politeness',
+        selector: '#connection-status',
+      });
+      expect(urgent.evidence.data).toMatchObject({ action: 'timer', urgency: 'urgent' });
+      expect(await scan('at/timed-message-not-announced-ok.html')).toEqual([]);
+    });
   });
 
   describe('messages that disappear too quickly (2.2.1, #143)', () => {
