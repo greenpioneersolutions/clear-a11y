@@ -1,5 +1,6 @@
 import {
   createPageContext,
+  guardHelpers,
   nullArtifactSink,
   silentLogger,
   VIEWPORTS,
@@ -29,6 +30,7 @@ import {
 } from './dedupe.js';
 import { settleScrollRegions } from './scroll-regions.js';
 import { createEngines } from './engines.js';
+import { attachImageText } from './ocr.js';
 import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
 import { runEngine, takeDocuments } from './run-engine.js';
 import { createScanner, MAX_OBSERVATIONS, type PageScanResult } from './scan.js';
@@ -118,6 +120,9 @@ export function contextSession(context: BrowserContext): BrowserSession {
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         // Per page: the user's own pages keep their media settings.
         await page.emulateMedia({ reducedMotion: 'reduce' });
+        // Per page too, before the first navigation: the helpers go in before the page's scripts
+        // (#529), without adding a script to the user's other pages.
+        await guardHelpers(page);
       } catch (err) {
         await page.close().catch(() => undefined);
         throw err;
@@ -252,6 +257,11 @@ export async function scanLivePage(
       await scanner.close();
     }
   }
+
+  // The words engine-ocr read in images go with at/image-of-text findings (ADR 0037), and its
+  // worker thread is let go: a live scan is one page.
+  attachImageText(out.findings, observations);
+  await Promise.all(inPlace.map((e) => e.close?.().catch(() => undefined)));
 
   const passes = out.passes ?? [];
   const scroll = settleScrollRegions(

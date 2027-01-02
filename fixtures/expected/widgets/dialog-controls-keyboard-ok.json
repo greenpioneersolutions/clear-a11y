@@ -1,0 +1,6 @@
+{
+  "page": "widgets/dialog-controls-keyboard-ok.html",
+  "title": "Correct pattern: a lightbox and a share dialog whose controls all take focus",
+  "correctPattern": true,
+  "issues": []
+}

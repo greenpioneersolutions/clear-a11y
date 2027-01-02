@@ -1,0 +1,15 @@
+{
+  "page": "widgets/feed-keyboard.html",
+  "title": "Valley Gazette: a news feed keyboard users can't get past",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "widgets/feed-keyboard#1",
+      "wcag": ["2.1.1"],
+      "selector": "#news",
+      "layer": "widgets",
+      "description": "The news feed loads more stories each time its end comes into view, so tabbing through it never reaches the footer links, and there is no key to jump past it.",
+      "ruleId": "widgets/feed-keyboard"
+    }
+  ]
+}

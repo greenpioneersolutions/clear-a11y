@@ -1,12 +1,386 @@
 ---
-// Placeholder until its own ticket writes the page (see src/site/pages.ts for its summary).
-import PlaceholderPage from '../components/site/PlaceholderPage.astro';
+/**
+ * Vision (#221): where Clear A11Y is going. Ported from the "Clear A11Y vision" artifact, with
+ * every benchmark number from <BenchNumber> (#218) and the plans summarised from docs/ROADMAP.md,
+ * which stays the source of truth: this page links to it (the docs' /roadmap/ page) rather than
+ * repeating it. When ROADMAP moves, update "Where we are today" and "What comes next" here.
+ *
+ * No planted problems: until the exact-match check of ADR 0033 exists (#225), this page keeps zero
+ * findings of any tier.
+ */
+import Band from '../components/brand/Band.astro';
+import BenchNumber from '../components/brand/BenchNumber.astro';
+import ButtonLink from '../components/brand/ButtonLink.astro';
+import Card from '../components/brand/Card.astro';
+import Hero from '../components/brand/Hero.astro';
 import MarketingLayout from '../layouts/MarketingLayout.astro';
-import { marketingPage } from '../site/pages.ts';
+import { DOCS_LINKS, marketingPage } from '../site/pages.ts';
 
 const page = marketingPage('vision/');
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const to = (path: string) => `${base}${path}`;
+const repoUrl = (
+  process.env['DOCS_REPO_URL'] || 'https://github.com/greenpioneersolutions/clear-a11y'
+).replace(/\/$/, '');
+const roadmap = 'roadmap/';
+
+const audiences = [
+  {
+    title: 'Developers',
+    text: 'Scan localhost or a repo, fix with your coding agent, and scan again before you push.',
+  },
+  {
+    title: 'Accessibility testers',
+    text: 'Open a queue that is already filled in, confirm or reject each item with one key, and retest in minutes.',
+  },
+  {
+    title: 'Platform and enterprise teams',
+    text: 'Fail pull requests on violations only, scan the whole site every night, and watch the trend on your own server.',
+  },
+  {
+    title: 'Small teams and nonprofits',
+    text: 'The same depth of testing, free, from the command line or on a server you host.',
+  },
+];
+
+/** What has shipped, from docs/ROADMAP.md, each with the guide that covers it. */
+const shipped = [
+  {
+    title: 'Guided review',
+    href: 'guides/review/',
+    text: 'A tester confirms or rejects each finding on the live page with one key, logs what the tool missed and exports an audit report.',
+  },
+  {
+    title: 'Retest',
+    href: 'guides/retest/',
+    text: 'Checks an earlier report again, finds each element even when its selector changed, and marks every item resolved, still open or changed.',
+  },
+  {
+    title: 'Voice, screen readers and keyboards',
+    href: DOCS_LINKS.rules.path,
+    text: 'Simulated voice control, a virtual screen reader for reading order and landmarks, keyboard contracts for common widgets, and opt-in checks with real VoiceOver.',
+  },
+  {
+    title: 'AI that judges content',
+    href: 'guides/providers/',
+    text: 'With your own model: images, labels and messages read together, the way a person reads them. Never a violation on its own.',
+  },
+  {
+    title: 'Coding agents',
+    href: 'guides/mcp/',
+    text: 'An MCP server that scans, explains each rule, gives code-level fix guidance and retests the fix, with no extra API key.',
+  },
+  {
+    title: 'Tickets and fix pull requests',
+    href: 'guides/tickets/',
+    text: 'Findings go to Jira, Azure DevOps or GitHub Issues with evidence and no duplicates; a model drafts a fix, a retest proves it, a person approves it.',
+  },
+  {
+    title: 'Where teams already test',
+    href: 'guides/playwright/',
+    text: 'A Playwright fixture that scans every page and state your tests reach, and a Chrome extension for the page in front of you.',
+  },
+  {
+    title: 'Continuous checks and analytics you own',
+    href: 'guides/coverage-map/',
+    text: 'Watch mode, nightly scans on your own server, a map of what has been checked, and a dashboard of what was found and fixed.',
+  },
+  {
+    title: 'PDFs and native apps',
+    href: 'guides/native/',
+    text: 'Linked PDFs checked with veraPDF, and iOS and Android screens checked through Appium.',
+  },
+];
+
+/** What comes next, in order, from docs/ROADMAP.md. */
+const next = [
+  {
+    title: 'Proof against real audits',
+    text: 'Score the engines against findings from real, sanitized human audits and publish the method. This is the only number that settles the goal.',
+  },
+  {
+    title: 'Close the biggest gaps',
+    text: 'Work through what pages written by others show we miss: the language of content, use of color, page-level checks on realistic sites, and judgment criteria with a real AI model.',
+  },
+  {
+    title: 'Tune trust from people’s answers',
+    text: 'Use the verdicts testers give in guided review to calibrate when a finding is likely and when it needs a person.',
+  },
+  {
+    title: 'Meet more teams where they work',
+    text: 'Team mode and guided review in the extension, recording a flow in the browser, a Chrome Web Store listing and a Cypress adapter.',
+  },
+  {
+    title: 'More depth',
+    text: 'More widget contracts (tree grids, carousels, feeds), NVDA on Windows, and source mapping for Vue, Svelte and Angular.',
+  },
+  {
+    title: 'A stable version',
+    text: 'Freeze the finding format so teams can build on it, with a published benchmark against human audits.',
+  },
+];
+
+const notNow = [
+  {
+    title: 'A hosted service',
+    text: 'Self-hosting stays first-class. Nothing depends on our servers.',
+  },
+  {
+    title: 'Replacing human audits',
+    text: 'We aim to make audits faster and catch regressions between them.',
+  },
+  {
+    title: 'Features that run on a consumer chat login',
+    text: 'AI runs only with your own API key, your cloud account or a local model.',
+  },
+  {
+    title: 'Deeper native app checks',
+    text: 'Native scanning stays at maintenance level until a stable version, or until a real app team asks.',
+  },
+];
+
+const promises = [
+  {
+    title: 'Open and self-hosted',
+    text: 'No required service, account or secret. A fresh copy builds and tests offline.',
+  },
+  {
+    title: 'Deterministic first',
+    text: 'Code measures what it can. AI handles judgment calls and never raises a violation alone.',
+  },
+  {
+    title: 'Evidence or it didn’t happen',
+    text: 'Every finding shows the WCAG criterion, the element and the proof.',
+  },
+  {
+    title: 'Honest numbers',
+    text: 'The method and its caveats are published with every benchmark result.',
+  },
+  {
+    title: 'Your data stays yours',
+    text: 'Nothing leaves your machine unless you point it somewhere.',
+  },
+  {
+    title: 'Practice what we test',
+    text: 'Our own reports, documentation and apps are scanned by Clear A11Y on every change.',
+  },
+];
 ---
 
 <MarketingLayout page={page}>
-  <PlaceholderPage page={page} />
+  <Hero
+    title="Vision"
+    lead="Expert accessibility testing shouldn’t depend on a licence or a sales call. We are building a free engine that finds 80% or more of what a human accessibility audit finds, and we will prove it by measurement, not claim it."
+  >
+    <Fragment slot="actions">
+      <ButtonLink href={to(roadmap)} variant="primary">Read the roadmap</ButtonLink>
+      <ButtonLink href={to(DOCS_LINKS.start.path)}>Try it on your site</ButtonLink>
+    </Fragment>
+  </Hero>
+
+  <Band
+    tone="surface"
+    title="Rules scanners only see part of the picture."
+    lead="Rules catch what the markup alone can show. Most real barriers only appear when you use the page: focus jumping backwards, a dialog that never gives focus back, a layout that breaks when zoomed. Clear A11Y measures that behaviour in a real browser. Here is the difference on test pages written by others, scanned the same day with no AI."
+  >
+    <div class="grid stats">
+      <BenchNumber
+        metric="externalAxeOnly.recall"
+        variant="stat"
+        label="of the barriers on those pages found by a rules scanner alone (axe-core)."
+      />
+      <BenchNumber
+        metric="external.recall"
+        variant="stat"
+        label="of the same barriers found by Clear A11Y’s engines."
+      />
+      <BenchNumber
+        metric="seeded.precision"
+        variant="stat"
+        label="of violation findings on our own test pages were real barriers."
+      />
+      <BenchNumber
+        metric="seeded.noise"
+        variant="stat"
+        label="built to be correct had any finding at all."
+      />
+    </div>
+    <div class="caveat">
+      <h3 class="caveat__title">Read this before quoting the numbers.</h3>
+      <p>
+        Our own test pages were written alongside the engines, so they show that the engines catch
+        the barriers we designed them to catch. Pages written by others are a harder test. Only
+        scoring against real human audits will settle the goal, and that is first on our list.
+      </p>
+    </div>
+  </Band>
+
+  <Band
+    title="Built for teams without a big accessibility budget."
+    lead="The same engine serves the person fixing the code, the person checking it and the team that has to prove it."
+  >
+    <ul class="grid cards">
+      {
+        audiences.map((a) => (
+          <li>
+            <Card title={a.title}>{a.text}</Card>
+          </li>
+        ))
+      }
+    </ul>
+  </Band>
+
+  <Band
+    tone="surface"
+    title="Where we are today."
+    lead="Clear A11Y is early, but much of the first wave has shipped. Each card links to its guide."
+  >
+    <ul class="grid cards">
+      {
+        shipped.map((s) => (
+          <li>
+            <Card title={s.title} href={to(s.href)}>
+              {s.text}
+            </Card>
+          </li>
+        ))
+      }
+    </ul>
+  </Band>
+
+  <Band
+    title="What comes next."
+    lead="In order. The roadmap holds the detail and is kept up to date with every change."
+  >
+    <ol class="numbered">
+      {
+        next.map((n) => (
+          <li>
+            <h3 class="numbered__title">{n.title}</h3>
+            <p>{n.text}</p>
+          </li>
+        ))
+      }
+    </ol>
+    <p class="note"><a href={to(roadmap)}>The full roadmap</a></p>
+  </Band>
+
+  <Band
+    tone="surface"
+    title="Not now."
+    lead="Saying no keeps the project focused. These are out of scope, at least for now."
+  >
+    <ul class="grid cards">
+      {
+        notNow.map((n) => (
+          <li>
+            <Card title={n.title}>{n.text}</Card>
+          </li>
+        ))
+      }
+    </ul>
+  </Band>
+
+  <Band title="Promises we keep." lead="However the project grows, these hold.">
+    <ol class="numbered numbered--grid">
+      {
+        promises.map((p) => (
+          <li>
+            <h3 class="numbered__title">{p.title}</h3>
+            <p>{p.text}</p>
+          </li>
+        ))
+      }
+    </ol>
+  </Band>
+
+  <Band
+    tone="surface"
+    title="Come build it with us."
+    lead="Clear A11Y gets better every time someone reports a barrier it missed. Each report becomes a test page, so the same miss can’t happen twice."
+  >
+    <ul class="asks">
+      <li>Report a missed barrier: a tiny HTML example is enough.</li>
+      <li>Flag a false positive, so we can fix the rule.</li>
+      <li>Propose a rule: one command sets up the files it needs.</li>
+      <li>Pick up an item from the roadmap.</li>
+    </ul>
+    <div class="actions">
+      <ButtonLink href={repoUrl}>View Clear A11Y on GitHub</ButtonLink>
+      <ButtonLink href={`${repoUrl}/issues/new/choose`}>Open an issue</ButtonLink>
+      <ButtonLink href={to(DOCS_LINKS.contributing.path)}>How to contribute</ButtonLink>
+    </div>
+  </Band>
 </MarketingLayout>
+
+<style>
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    gap: var(--ca-space-6);
+    margin: 0;
+    padding: 0;
+  }
+  .cards {
+    gap: var(--ca-space-5);
+    list-style: none;
+  }
+  .cards > li {
+    display: grid;
+  }
+  .note {
+    margin-top: var(--ca-space-6);
+    font-size: var(--ca-text-md);
+  }
+  .caveat {
+    display: grid;
+    gap: var(--ca-space-2);
+    max-width: var(--ca-measure);
+    margin-top: var(--ca-space-7);
+    padding: var(--ca-space-5);
+    border-inline-start: var(--ca-path-width) solid var(--ca-color-focus);
+    background: var(--ca-color-bg);
+  }
+  .caveat__title {
+    font-size: var(--ca-text-md);
+  }
+  .numbered {
+    display: grid;
+    gap: var(--ca-space-5);
+    max-width: var(--ca-measure);
+    margin: 0;
+    padding-inline-start: var(--ca-space-6);
+  }
+  .numbered > li::marker {
+    font-weight: var(--ca-weight-heading);
+  }
+  .numbered > li > p {
+    margin-top: var(--ca-space-1);
+  }
+  .numbered__title {
+    font-size: var(--ca-text-md);
+  }
+  .numbered--grid {
+    max-width: none;
+  }
+  @media (min-width: 48rem) {
+    .numbered--grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: var(--ca-space-8);
+    }
+  }
+  .asks {
+    display: grid;
+    gap: var(--ca-space-2);
+    max-width: var(--ca-measure);
+    margin: 0;
+    padding-inline-start: var(--ca-space-5);
+    font-size: var(--ca-text-md);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ca-space-3);
+    margin-top: var(--ca-space-6);
+  }
+</style>

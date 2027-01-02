@@ -1,0 +1,15 @@
+{
+  "page": "visual/flash-threshold.html",
+  "title": "Flash sale banner that flashes four times a second",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/flash-threshold#1",
+      "wcag": ["2.3.1"],
+      "selector": "#sale-banner",
+      "layer": "visual",
+      "description": "The sale banner, a 176 x 176 px grey square (more than a quarter of a 10 degree field), changes brightness by more than 10% eight times a second for three seconds after the page loads: four flashes a second, above the general flash threshold.",
+      "ruleId": "visual/flash-threshold"
+    }
+  ]
+}

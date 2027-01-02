@@ -1,5 +1,12 @@
 import { createFinding, scFromAxeTag, type Finding, type PageRef } from '@clear-a11y/core';
 import type { AxeResults, NodeResult, Result } from 'axe-core';
+import {
+  axeContrastData,
+  contrastSuggestionData,
+  contrastSuggestionFix,
+  suggestContrastColor,
+  type ContrastSuggestion,
+} from './contrast-suggestion.js';
 
 export const ENGINE_NAME = 'engine-static';
 
@@ -57,6 +64,21 @@ export function wcagFromTags(tags: readonly string[]): string[] {
 const clean = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
 /**
+ * Pure: the nearest passing color for an axe `color-contrast` violation, when axe reported both
+ * colors and the ratio it needed (#188 item 4). Questions get none: there axe couldn't be sure of
+ * the colors, so a color computed from them could be wrong.
+ */
+export function contrastSuggestionFor(
+  ruleId: string,
+  node: Pick<NodeResult, 'any' | 'all' | 'none'>,
+  kind: 'violation' | 'incomplete',
+): ContrastSuggestion | undefined {
+  if (ruleId !== 'color-contrast' || kind !== 'violation') return undefined;
+  const data = axeContrastData(node);
+  return data ? suggestContrastColor(data) : undefined;
+}
+
+/**
  * axe's reason for an incomplete result (the `messageKey` of the check that could not decide,
  * for example `bgOverlap` for a contrast question about text something is drawn over). Kept as
  * `evidence.data.axeReason`, so later steps can settle questions with that cause.
@@ -83,6 +105,7 @@ function toFinding(
   const summary = clean(node.failureSummary).replace(/^Fix (any|all) of the following:\s*/i, '');
   const violation = kind === 'violation';
   const reason = violation ? undefined : axeReason(node);
+  const suggestion = contrastSuggestionFor(rule.id, node, kind);
   return createFinding({
     ruleId: `static/${rule.id}`,
     wcag,
@@ -93,7 +116,7 @@ function toFinding(
     page,
     target: { selector: axeTargetToSelector(node.target) },
     message: summary ? `${clean(rule.help)}: ${summary}` : clean(rule.help),
-    fix: `${clean(rule.description)} See ${rule.helpUrl}`,
+    fix: `${suggestion ? `${contrastSuggestionFix(suggestion)} ` : ''}${clean(rule.description)} See ${rule.helpUrl}`,
     evidence: {
       html: node.html.length > 300 ? `${node.html.slice(0, 299)}…` : node.html,
       data: {
@@ -101,6 +124,7 @@ function toFinding(
         impact: node.impact ?? rule.impact ?? null,
         helpUrl: rule.helpUrl,
         ...(reason ? { axeReason: reason } : {}),
+        ...(suggestion ? contrastSuggestionData(suggestion) : {}),
       },
     },
     ...(violation

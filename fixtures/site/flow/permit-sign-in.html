@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Parking permits: sign in</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; margin: 1rem; color: #1a1a1a; }
+      label { display: block; margin-top: 1rem; }
+      input { box-sizing: border-box; max-width: 100%; font: inherit; padding: 6px; }
+      button { margin-top: 1rem; padding: 10px 16px; font: inherit; }
+      /* An explicit focus style, so the result does not depend on the platform's default focus ring. */
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sign in to renew your parking permit</h1>
+      <!-- Correct pattern, and the first step of fixtures/flows/permit-renewal.flow.json and
+           permit-renewal-ok.flow.json: labelled fields with autocomplete tokens. Any email and
+           password sign in; the page never shows them. -->
+      <form id="sign-in" action="permit-details.html" method="get">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" />
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" />
+        <button type="submit">Sign in</button>
+      </form>
+    </main>
+    <script>
+      document.getElementById('sign-in').addEventListener('submit', (event) => {
+        event.preventDefault();
+        const email = document.getElementById('email');
+        const password = document.getElementById('password');
+        if (!email.value || !password.value) return;
+        location.assign('permit-details.html');
+      });
+    </script>
+  </body>
+</html>

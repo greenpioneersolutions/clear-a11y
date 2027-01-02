@@ -143,7 +143,7 @@ describe('knowledge tools', () => {
 
   it('aria_pattern returns a contract, and lists known widgets for an unknown name', () => {
     expect(runAriaPattern('tabs').checks.length).toBeGreaterThan(0);
-    expect(() => runAriaPattern('carousel')).toThrow(/Known widgets: tabs, menu-button/);
+    expect(() => runAriaPattern('spinner wheel')).toThrow(/Known widgets: tabs, menu-button/);
   });
 
   it('aria_pattern lists what each relationship must point at, with an example the check accepts', () => {
@@ -361,7 +361,7 @@ describe('knowledge tools over MCP (in memory)', () => {
 
   it('returns tool errors for unknown rules, patterns and scans', async () => {
     expect((await call('explain_rule', { ruleId: 'nope/nope' })).isError).toBe(true);
-    expect((await call('aria_pattern', { name: 'carousel' })).isError).toBe(true);
+    expect((await call('aria_pattern', { name: 'spinner wheel' })).isError).toBe(true);
     expect((await call('fix_guidance', { scanId: 's-x-000000', findingId: 'f' })).isError).toBe(
       true,
     );

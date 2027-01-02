@@ -121,6 +121,9 @@
       "path": "./packages/ui"
     },
     {
+      "path": "./packages/engines/ocr"
+    },
+    {
       "path": "./packages/atlas"
     }
   ],

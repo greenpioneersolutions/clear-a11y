@@ -450,7 +450,7 @@ export function collectInputs(args: { max: number; destructive: string; within?:
         el.closest('[role~="combobox"]') ||
         (id &&
           document.querySelector(
-            `[aria-controls~="${CSS.escape(id)}"], [aria-owns~="${CSS.escape(id)}"]`,
+            `[aria-controls~="${H.escape(id)}"], [aria-owns~="${H.escape(id)}"]`,
           ));
       if (popupOf) continue;
       const options = Array.from(el.querySelectorAll('[role~="option"]')).filter(visible);

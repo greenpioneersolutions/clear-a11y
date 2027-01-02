@@ -14,6 +14,7 @@ import {
   trackDocumentResponses,
 } from './document-response.js';
 import { startEgressGuard, type EgressGuard, type EgressOptions } from './egress/guard.js';
+import { guardHelpers } from './guard-helpers.js';
 import { silentLogger } from './logger.js';
 import type {
   ArtifactSink,
@@ -106,6 +107,8 @@ export async function launchBrowser(options: LaunchOptions = {}): Promise<Browse
         bypassCSP: true,
         locale: 'en-US',
       });
+      // The page helpers go in before any page script, locked, in every document (#529).
+      await guardHelpers(context);
       const page = await context.newPage();
       return { page, context, close: () => context.close() };
     },

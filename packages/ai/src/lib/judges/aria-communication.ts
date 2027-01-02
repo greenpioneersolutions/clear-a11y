@@ -1,4 +1,4 @@
-import type { Observation, PageContext } from '@clear-a11y/browser';
+import type { AnnouncementObservation, PageContext } from '@clear-a11y/browser';
 import { isFormInvalidState } from './error-clarity.js';
 import { isAmbiguousLabelInName } from './label-in-name.js';
 import { ensureToolkit } from './page-toolkit.js';
@@ -207,7 +207,7 @@ interface PageRead {
 
 /** Runs in the page. Reads labels, descriptions and messages, resolving observation triggers. */
 function readPage(
-  observed: Array<Pick<Observation, 'text' | 'region' | 'politeness' | 'trigger'>>,
+  observed: Array<Pick<AnnouncementObservation, 'text' | 'region' | 'politeness' | 'trigger'>>,
 ): PageRead {
   const h = window.__clearA11y!;
   const t = window.__clearA11yAi!;

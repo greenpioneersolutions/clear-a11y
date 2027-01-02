@@ -20,7 +20,7 @@ Three axe rules deal with language, and each covers one case:
 | The page language isn't a valid code                    | `<html lang="english">`  | [`html-lang-valid`](html-lang-valid.md) |
 | A part of the page has a language code that isn't valid | `<blockquote lang="sp">` | [`valid-lang`](valid-lang.md)           |
 
-Only the top-level page is checked, not the pages inside its frames.
+Only the top-level page is checked, not the documents inside its frames. [`at/frame-language-missing`](../at/frame-language-missing.md) asks about same-origin frames whose document has no `lang`.
 
 The usual causes are templates and starter kits that leave `lang` out, pages built outside the main layout (error pages, HTML emails, one-off landing pages), and single-page apps that render into a `<div id="app">` and never touch the `<html>` element in `index.html`.
 

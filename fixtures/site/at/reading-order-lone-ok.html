@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Update your router: reading order correct pattern for lone order changes</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+      *, *::before, *::after { box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      h2 { font-size: 1.25rem; margin: 0; }
+      #update-steps, #router-card { display: flex; flex-direction: column; gap: 0.75rem; }
+      #update-steps ol { margin: 0; padding-left: 1.5rem; }
+      #update-steps .note { margin: 0; }
+      #router-card { margin-top: 1.5rem; padding: 0.75rem; border: 1px solid #595959; }
+      #router-card p { margin: 0; }
+      .ornament { color: #595959; text-align: center; }
+      /* Correct pattern 1: order: 1 on the last child. It stays last, so nothing changes place. */
+      #update-steps .note { order: 1; }
+      /* Correct pattern 2: order: -1 draws a purely decorative ornament above the heading. It has
+         no words, so the heading and text are read in the order they are shown. */
+      #router-card .ornament { order: -1; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Update your router</h1>
+      <!-- Correct pattern (WCAG 1.3.2): each lone `order` change either keeps the moved box where
+           it already was in the reading order, or moves only decoration. A screen reader reads
+           the content in the order it is shown. -->
+      <div id="update-steps">
+        <ol>
+          <li>Open the router app and choose Settings.</li>
+          <li>Choose Check for updates.</li>
+          <li>Leave the router switched on until its light turns green.</li>
+        </ol>
+        <p class="note">The update takes about five minutes.</p>
+      </div>
+      <div id="router-card">
+        <h2>Your router</h2>
+        <p>Model R2, bought in 2025, with the latest update installed.</p>
+        <p class="ornament">❦</p>
+      </div>
+    </main>
+  </body>
+</html>

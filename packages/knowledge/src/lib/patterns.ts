@@ -53,6 +53,27 @@ const ALIASES: Record<string, string> = {
   'fly-out menu': 'nav-menu',
   'flyout menu': 'nav-menu',
   'mega menu': 'nav-menu',
+  'image viewer': 'lightbox',
+  'photo viewer': 'lightbox',
+  'gallery viewer': 'lightbox',
+  'image lightbox': 'lightbox',
+  slideshow: 'carousel',
+  'image carousel': 'carousel',
+  'content slider': 'carousel',
+  rotator: 'carousel',
+  'cookie banner': 'consent-banner',
+  'cookie consent': 'consent-banner',
+  'cookie notice': 'consent-banner',
+  'cookie wall': 'consent-banner',
+  'consent banner': 'consent-banner',
+  'consent dialog': 'consent-banner',
+  'gdpr banner': 'consent-banner',
+  'tree grid': 'treegrid',
+  'tree-grid': 'treegrid',
+  'tree table': 'treegrid',
+  'infinite scroll': 'feed',
+  'infinite feed': 'feed',
+  'news feed': 'feed',
 };
 
 const RELATED: Record<string, string[]> = {
@@ -61,6 +82,9 @@ const RELATED: Record<string, string[]> = {
   'nav-menu': ['disclosure', 'menubar'],
   combobox: ['listbox'],
   listbox: ['combobox'],
+  lightbox: ['dialog'],
+  dialog: ['lightbox'],
+  'consent-banner': ['dialog'],
 };
 
 const normalize = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');
