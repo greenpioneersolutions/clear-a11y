@@ -43,6 +43,7 @@ async function main() {
     result: merged.result,
     repo: merged.repo,
     pdf: merged.pdf,
+    flash: merged.flash,
     ocr: merged.ocr,
     native: merged.native,
     ai: merged.options.ai === 'mock',

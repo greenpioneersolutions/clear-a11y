@@ -19,6 +19,8 @@ export const fixturesExpectedDir = (): string => join(fixturesDir(), 'expected')
 export const fixturesReposDir = (): string => join(fixturesDir(), 'repos');
 /** Expected findings for the fixture PDFs (the PDF benchmark layer). */
 export const fixturesPdfExpectedDir = (): string => join(fixturesDir(), 'expected-pdf');
+/** Expected findings for the opt-in flash check (the flash benchmark layer, #176). */
+export const fixturesFlashExpectedDir = (): string => join(fixturesDir(), 'expected-flash');
 /** Expected findings for the opt-in OCR engine (the OCR benchmark layer, #174). */
 export const fixturesOcrExpectedDir = (): string => join(fixturesDir(), 'expected-ocr');
 /** Native app fixtures: the Expo app (fixtures/native/app) and recorded captures (fixtures/native/recorded). */

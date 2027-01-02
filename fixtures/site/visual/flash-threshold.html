@@ -1,0 +1,44 @@
+<!doctype html>
+<!--
+  WARNING: FLASHING CONTENT. This page flashes a grey square four times a second for three
+  seconds after it loads. The square is kept as small, as soft (grey, no red, the smallest change
+  in brightness that counts) and as short as the check allows, but it is still at the WCAG 2.3.1
+  limit by design. Don't open it if you are sensitive to flashing light. It doesn't flash when
+  your system asks for reduced motion (prefers-reduced-motion: reduce).
+
+  Seeded barrier (WCAG 2.3.1): a 176 x 176 CSS px square (30,976 px², more than a quarter of a
+  341 x 256 px field) changes between #595959 and #808080 (relative luminance 0.100 and 0.216, a
+  change of 0.116) eight times a second: four flashes a second, for three seconds. Found only
+  with `visual.flash` on; the benchmark scores it in its own section (fixtures/expected-flash/).
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flash sale banner that flashes four times a second</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0; }
+      main { padding: 16px; max-width: 48rem; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .warning { border: 2px solid #1a1a1a; padding: 8px 12px; margin: 0 0 16px; }
+      .banner { width: 176px; max-width: 100%; height: 176px; box-sizing: border-box; background: #595959; animation: flash 250ms steps(1, end) 12 both; }
+      @keyframes flash {
+        0% { background: #595959; }
+        50% { background: #808080; }
+        100% { background: #808080; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .banner { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="warning"><strong>Warning:</strong> this test page flashes a grey square for three seconds after it loads.</p>
+      <h1>Flash sale</h1>
+      <p>Everything in the shop is 30% off until Sunday.</p>
+      <div class="banner" id="sale-banner" aria-hidden="true"></div>
+      <p>Prices shown at checkout include the discount.</p>
+    </main>
+  </body>
+</html>

@@ -236,7 +236,7 @@ export const ScanResultSchema = z.object({
    */
   checked: z.array(PassRecordSchema).optional(),
   /**
-   * Opt-in rule families (`ai`, `pdf`, `persona`, `ocr`) that were on but did not finish on every page
+   * Opt-in rule families (`ai`, `pdf`, `persona`, `ocr`, `flash`) that were on but did not finish on every page
    * and state they should have: a failed, capped or out-of-budget AI request, a PDF left
    * unchecked (veraPDF missing, `pdf.maxDocuments`, `pdf.maxBytes`, a failed download), a skipped
    * or failed persona task. Run analytics leaves these out of `coverage.optIn`, so their missing

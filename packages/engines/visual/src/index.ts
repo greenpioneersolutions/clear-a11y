@@ -58,6 +58,14 @@ export {
   type ImageFormat,
 } from './lib/image-frames.js';
 export {
+  analyzeFlashes,
+  AREA_LIMIT_PX,
+  FLASH,
+  type CellRecording,
+  type FlashMeasure,
+} from './lib/flash-analysis.js';
+export { decodeGif, gifFrameAt, type DecodedGif } from './lib/gif-decode.js';
+export {
   coverConfirmed,
   gapBetween,
   pathSamples,
