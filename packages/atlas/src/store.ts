@@ -7,10 +7,30 @@ import type {
   ScanError,
   Tier,
 } from '@clear-a11y/core';
+import {
+  coverageCutoff,
+  DEFAULT_SITE_MAX_AGE_DAYS,
+  MAX_SITE_MAX_AGE_DAYS,
+  MIN_SITE_MAX_AGE_DAYS,
+  pageCoverageViews,
+  summarizeCoverage,
+  type PageViewTouch,
+} from './coverage.js';
 import { compareFindings, compareSlices, type ScanSlice, type StoredView } from './history.js';
 import { replayFindingStatus, type FindingStatus, type PageScan } from './lifecycle.js';
 import { migrate } from './migrations.js';
 import { prepareScan, type PreparedScan, type SnapshotCoverage } from './prepare.js';
+import {
+  ADD_PAGES_SOURCES,
+  buildSiteTree,
+  MAX_ADD_PAGES,
+  pagePath,
+  type AddPagesSource,
+  type DiscoveredBy,
+  type SiteMap,
+  type SiteMapOptions,
+  type SiteMapPage,
+} from './site-map.js';
 import { normalizeUrl } from './url.js';
 
 /** Who sent a scan (RFC 0003). People arrive with SSO; until then clients and `anonymous`. */
@@ -62,12 +82,14 @@ export interface SiteRow {
   origin: string;
   displayName: string;
   pages: number;
+  /** The site's maximum scan age in days: its own setting, or the default (90). */
+  maxAgeDays: number;
 }
 
 export interface PageRow {
   url: string;
   site?: string;
-  discoveredBy: 'sitemap' | 'crawl' | 'link' | 'scan';
+  discoveredBy: DiscoveredBy;
   firstSeen: string;
   lastScanned?: string;
 }
@@ -129,6 +151,22 @@ export interface ScanScope {
   viewport?: string;
 }
 
+/** What `addPages` did. Pages Atlas already knew count in neither. */
+export interface AddPagesOutcome {
+  /** New pages. */
+  added: number;
+  /** URLs that aren't http(s) web pages, or aren't URLs at all. */
+  skipped: number;
+}
+
+/** Site settings to change. Leave a field out to keep it. */
+export interface SiteSettings {
+  /** Trimmed; 1 to 200 characters. */
+  displayName?: string;
+  /** Maximum scan age for the site map, in whole days (1 to 3650); null for the default (90). */
+  maxAgeDays?: number | null;
+}
+
 export interface ListScansQuery {
   limit?: number;
   offset?: number;
@@ -163,6 +201,22 @@ export interface AtlasStore {
    * (`compareSlices`). `undefined` when either scan isn't stored.
    */
   compareScans(baselineId: string, currentId: string, scope?: ScanScope): RunDiff | undefined;
+  /**
+   * Adds pages found by discovery (a sitemap, a crawl or links; runner's `discoverPages`, run by
+   * the CLI or server: Atlas never fetches anything). URLs are normalized; ones that aren't http(s)
+   * are skipped. New pages are never scanned yet. A page Atlas already knew keeps everything, except
+   * that one first seen only in a scan takes the discovery method, so it stops being an orphan.
+   * One transaction; at most `MAX_ADD_PAGES` URLs per call (RangeError above that).
+   */
+  addPages(urls: readonly string[], discoveredBy: AddPagesSource): AddPagesOutcome;
+  /** Changes a site's settings. False for an unknown site; RangeError for an invalid value. */
+  setSiteSettings(origin: string, settings: SiteSettings): boolean;
+  /**
+   * The site map of one site: every known page, scanned or not, with the coverage map's statuses
+   * (RFC 0002) per page view, open findings, and a tree by URL path. The maximum scan age is
+   * `options.maxAgeDays`, else the site's setting, else 90 days. `undefined` for an unknown site.
+   */
+  siteMap(origin: string, options: SiteMapOptions): SiteMap | undefined;
   close(): void;
 }
 
@@ -172,6 +226,19 @@ export const MAX_LIMIT = 1000;
 
 const clampLimit = (n: number | undefined) =>
   Math.max(1, Math.min(MAX_LIMIT, Math.floor(n ?? DEFAULT_LIMIT)));
+
+/** The longest site display name `setSiteSettings` accepts. */
+const MAX_DISPLAY_NAME = 200;
+
+/** A site key as stored: the origin of a web URL, or the value unchanged. */
+function siteKey(origin: string): string {
+  try {
+    const u = new URL(origin);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.origin : origin;
+  } catch {
+    return origin;
+  }
+}
 
 interface ScanDbRow {
   id: string;
@@ -355,11 +422,21 @@ class SqliteAtlasStore implements AtlasStore {
   }
 
   listSites(): SiteRow[] {
-    return this.all<{ origin: string; display_name: string; pages: number }>(
-      `SELECT s.origin, s.display_name, COUNT(p.id) AS pages
+    return this.all<{
+      origin: string;
+      display_name: string;
+      max_age_days: number | null;
+      pages: number;
+    }>(
+      `SELECT s.origin, s.display_name, s.max_age_days, COUNT(p.id) AS pages
        FROM site s LEFT JOIN page p ON p.site_id = s.id
        GROUP BY s.id ORDER BY s.origin`,
-    ).map((r) => ({ origin: r.origin, displayName: r.display_name, pages: Number(r.pages) }));
+    ).map((r) => ({
+      origin: r.origin,
+      displayName: r.display_name,
+      pages: Number(r.pages),
+      maxAgeDays: r.max_age_days === null ? DEFAULT_SITE_MAX_AGE_DAYS : Number(r.max_age_days),
+    }));
   }
 
   listPages(site?: string): PageRow[] {
@@ -444,6 +521,225 @@ class SqliteAtlasStore implements AtlasStore {
     }));
   }
 
+  addPages(urls: readonly string[], discoveredBy: AddPagesSource): AddPagesOutcome {
+    if (!(ADD_PAGES_SOURCES as readonly string[]).includes(discoveredBy)) {
+      throw new RangeError(
+        `discoveredBy must be one of ${ADD_PAGES_SOURCES.join(', ')}, not ${String(discoveredBy)}.`,
+      );
+    }
+    if (urls.length > MAX_ADD_PAGES) {
+      throw new RangeError(
+        `addPages takes at most ${MAX_ADD_PAGES} URLs per call (got ${urls.length}). Split the list.`,
+      );
+    }
+    const now = new Date().toISOString();
+    return this.tx(() => {
+      let added = 0;
+      let skipped = 0;
+      const sites = new Map<string, number>();
+      for (const raw of urls) {
+        const { url, site } = typeof raw === 'string' ? normalizeUrl(raw) : { url: '' };
+        if (!site) {
+          skipped++;
+          continue;
+        }
+        let siteId = sites.get(site);
+        if (siteId === undefined) {
+          siteId = this.upsertSite(site, now);
+          sites.set(site, siteId);
+        }
+        const { changes } = this.run(
+          `INSERT INTO page (site_id, url, discovered_by, first_seen, last_scanned)
+           VALUES (?, ?, ?, ?, NULL)
+           ON CONFLICT (url) DO NOTHING`,
+          siteId,
+          url,
+          discoveredBy,
+          now,
+        );
+        if (Number(changes) > 0) added++;
+        else {
+          // Known from a scan only: discovery has now found it, so it isn't an orphan.
+          this.run(
+            `UPDATE page SET discovered_by = ? WHERE url = ? AND discovered_by = 'scan'`,
+            discoveredBy,
+            url,
+          );
+        }
+      }
+      return { added, skipped };
+    });
+  }
+
+  setSiteSettings(origin: string, settings: SiteSettings): boolean {
+    const displayName = settings.displayName?.trim();
+    if (
+      settings.displayName !== undefined &&
+      (displayName === undefined ||
+        displayName.length === 0 ||
+        displayName.length > MAX_DISPLAY_NAME)
+    ) {
+      throw new RangeError(`displayName must be 1 to ${MAX_DISPLAY_NAME} characters.`);
+    }
+    const { maxAgeDays } = settings;
+    if (
+      maxAgeDays !== undefined &&
+      maxAgeDays !== null &&
+      !(
+        Number.isInteger(maxAgeDays) &&
+        maxAgeDays >= MIN_SITE_MAX_AGE_DAYS &&
+        maxAgeDays <= MAX_SITE_MAX_AGE_DAYS
+      )
+    ) {
+      throw new RangeError(
+        `maxAgeDays must be a whole number of days from ${MIN_SITE_MAX_AGE_DAYS} to ${MAX_SITE_MAX_AGE_DAYS}, or null for the default.`,
+      );
+    }
+    return this.tx(() => {
+      const site = this.get<{ id: number }>(
+        'SELECT id FROM site WHERE origin = ?',
+        siteKey(origin),
+      );
+      if (!site) return false;
+      if (displayName !== undefined)
+        this.run('UPDATE site SET display_name = ? WHERE id = ?', displayName, site.id);
+      if (maxAgeDays !== undefined)
+        this.run('UPDATE site SET max_age_days = ? WHERE id = ?', maxAgeDays, site.id);
+      return true;
+    });
+  }
+
+  siteMap(origin: string, options: SiteMapOptions): SiteMap | undefined {
+    const now = options.now.getTime();
+    if (Number.isNaN(now)) throw new RangeError('siteMap needs a valid `now` date.');
+    if (
+      options.maxAgeDays !== undefined &&
+      !(Number.isFinite(options.maxAgeDays) && options.maxAgeDays > 0)
+    ) {
+      throw new RangeError('maxAgeDays must be a positive number of days.');
+    }
+    const site = this.get<{
+      id: number;
+      origin: string;
+      display_name: string;
+      max_age_days: number | null;
+    }>('SELECT id, origin, display_name, max_age_days FROM site WHERE origin = ?', siteKey(origin));
+    if (!site) return undefined;
+    const siteMaxAge = site.max_age_days === null ? null : Number(site.max_age_days);
+    const maxAgeDays = options.maxAgeDays ?? siteMaxAge ?? DEFAULT_SITE_MAX_AGE_DAYS;
+    const cutoff = coverageCutoff(options.now, maxAgeDays);
+
+    const pageRows = this.all<{
+      id: number;
+      url: string;
+      discovered_by: DiscoveredBy;
+      first_seen: string;
+      last_scanned: string | null;
+      scanned: number;
+    }>(
+      `SELECT p.id, p.url, p.discovered_by, p.first_seen, p.last_scanned,
+              EXISTS (SELECT 1 FROM scan_view v WHERE v.page_id = p.id) AS scanned
+       FROM page p WHERE p.site_id = ? ORDER BY p.url`,
+      site.id,
+    );
+    const viewports = this.all<{ viewport: string }>(
+      `SELECT DISTINCT v.viewport FROM scan_view v JOIN page p ON p.id = v.page_id
+       WHERE p.site_id = ?`,
+      site.id,
+    ).map((r) => r.viewport);
+
+    // Every snapshot of the site, with its scan: one touch per scan and page view.
+    const touches = new Map<number, PageViewTouch[]>();
+    for (const r of this.all<{
+      page_id: number;
+      viewport: string;
+      state: string;
+      coverage: SnapshotCoverage;
+      scan_id: string;
+      source: string | null;
+      narrowed: string | null;
+      opt_in: string;
+      finished_at: string;
+      received_at: string;
+    }>(
+      `SELECT v.page_id, v.viewport, sn.state, sn.coverage, s.id AS scan_id, s.source, s.narrowed,
+              s.opt_in, s.finished_at, s.received_at
+       FROM snapshot sn JOIN scan_view v ON v.id = sn.view_id JOIN scan s ON s.id = v.scan_id
+       JOIN page p ON p.id = v.page_id
+       WHERE p.site_id = ?`,
+      site.id,
+    )) {
+      const touch: PageViewTouch = {
+        scanId: r.scan_id,
+        finishedAt: r.finished_at,
+        receivedAt: r.received_at,
+        coverage: r.coverage,
+        viewport: r.viewport,
+        state: r.state,
+        optIn: JSON.parse(r.opt_in) as string[],
+        ...(r.narrowed !== null ? { narrowed: r.narrowed } : {}),
+        ...(r.source !== null ? { source: r.source } : {}),
+      };
+      const id = Number(r.page_id);
+      const list = touches.get(id);
+      if (list) list.push(touch);
+      else touches.set(id, [touch]);
+    }
+
+    const counts = new Map<number, { open: SiteMapPage['open']; notRechecked: number }>();
+    for (const r of this.all<{ page_id: number; status: string; tier: Tier; n: number }>(
+      `SELECT fs.page_id, fs.status, fs.tier, COUNT(*) AS n
+       FROM finding_status fs JOIN page p ON p.id = fs.page_id
+       WHERE p.site_id = ? AND fs.status IN ('open', 'not-rechecked')
+       GROUP BY fs.page_id, fs.status, fs.tier`,
+      site.id,
+    )) {
+      const id = Number(r.page_id);
+      let c = counts.get(id);
+      if (!c) {
+        c = { open: { violation: 0, likely: 0, needsReview: 0 }, notRechecked: 0 };
+        counts.set(id, c);
+      }
+      const n = Number(r.n);
+      if (r.status === 'not-rechecked') c.notRechecked += n;
+      else if (r.tier === 'violation') c.open.violation += n;
+      else if (r.tier === 'likely') c.open.likely += n;
+      else c.open.needsReview += n;
+    }
+
+    const discovered = pageRows.some(
+      (p) => p.discovered_by === 'sitemap' || p.discovered_by === 'crawl',
+    );
+    const pages: SiteMapPage[] = pageRows.map((p) => {
+      const id = Number(p.id);
+      const c = counts.get(id);
+      return {
+        url: p.url,
+        path: pagePath(p.url),
+        discoveredBy: p.discovered_by,
+        firstSeen: p.first_seen,
+        ...(p.last_scanned ? { lastScanned: p.last_scanned } : {}),
+        neverScanned: Number(p.scanned) === 0,
+        orphan: discovered && p.discovered_by === 'scan',
+        views: pageCoverageViews(p.url, touches.get(id) ?? [], viewports, cutoff),
+        open: c?.open ?? { violation: 0, likely: 0, needsReview: 0 },
+        notRechecked: c?.notRechecked ?? 0,
+      };
+    });
+
+    return {
+      site: { origin: site.origin, displayName: site.display_name, maxAgeDays: siteMaxAge },
+      maxAgeDays,
+      summary: {
+        ...summarizeCoverage(pages),
+        neverScanned: pages.filter((p) => p.neverScanned).length,
+        orphans: pages.filter((p) => p.orphan).length,
+      },
+      pages,
+      tree: buildSiteTree(pages),
+    };
+  }
+
   close(): void {
     this.db.close();
   }
@@ -496,18 +792,20 @@ class SqliteAtlasStore implements AtlasStore {
     );
   }
 
+  /** Creates the site for a web origin if it's new; returns its id. */
+  private upsertSite(origin: string, at: string): number {
+    this.run(
+      `INSERT INTO site (origin, display_name, created_at) VALUES (?, ?, ?)
+       ON CONFLICT (origin) DO NOTHING`,
+      origin,
+      new URL(origin).host,
+      at,
+    );
+    return Number(this.get<{ id: number }>('SELECT id FROM site WHERE origin = ?', origin)?.id);
+  }
+
   private upsertPage(url: string, site: string | undefined, scannedAt: string): number {
-    let siteId: number | null = null;
-    if (site) {
-      this.run(
-        `INSERT INTO site (origin, display_name, created_at) VALUES (?, ?, ?)
-         ON CONFLICT (origin) DO NOTHING`,
-        site,
-        new URL(site).host,
-        scannedAt,
-      );
-      siteId = Number(this.get<{ id: number }>('SELECT id FROM site WHERE origin = ?', site)?.id);
-    }
+    const siteId = site ? this.upsertSite(site, scannedAt) : null;
     this.run(
       `INSERT INTO page (site_id, url, discovered_by, first_seen, last_scanned)
        VALUES (?, ?, 'scan', ?, ?)
