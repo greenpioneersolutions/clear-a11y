@@ -22,6 +22,7 @@ import {
   type RedactionSet,
   type ScanResult,
 } from '@clear-a11y/core';
+import { withEncodedForms } from './encoded-redaction.js';
 
 /**
  * Recorded flows in the runner (ADR 0035, ADR 0036): reading the flow files and the secrets file,
@@ -310,7 +311,8 @@ export function prepareFlows(
     resolvedValues.push(...result.resolved);
     return { ...base, values: result.values };
   });
-  return { prepared, redaction: createRedactionSet(resolvedValues) };
+  // Encoded copies of the values (base64, hex and the rest) are redacted too (#565).
+  return { prepared, redaction: withEncodedForms(createRedactionSet(resolvedValues)) };
 }
 
 /** Secret names (`${secret:name}`) the flows use, once each. */
@@ -371,34 +373,37 @@ export function flowStopMessage(flow: Flow, stepIndex: number, reason: string): 
 }
 
 /**
- * A finding with every resolved value replaced by `[redacted]` (ADR 0036, section 4). Its id is
+ * A finding with every resolved value replaced by `[redacted]` (ADR 0036, section 4), also in its
+ * encoded forms (`withEncodedForms`: base64, hex, percent, entities, string escapes). Its id is
  * computed again from the redacted fields when redaction changed any of them, so the id doesn't
  * change when a password does. Pure.
  */
 export function redactFinding(finding: Finding, redaction: RedactionSet): Finding {
   if (redaction.fieldValues.length === 0) return finding;
-  const redacted = redaction.redactDeep(finding);
+  const redacted = withEncodedForms(redaction).redactDeep(finding);
   if (JSON.stringify(redacted) === JSON.stringify(finding)) return finding;
   return { ...redacted, id: findingId(redacted) };
 }
 
 /**
- * The whole result with every resolved value replaced: findings (ids recomputed), errors, pages,
- * resolved findings, flow records and the rest. Reports, run events and the scan index are built
- * from this, so none of them can hold a typed value. Pure.
+ * The whole result with every resolved value replaced, as typed and encoded: findings (ids
+ * recomputed), errors, pages, resolved findings, flow records and the rest. Reports, run events
+ * and the scan index are built from this, so none of them can hold a typed value. Pure.
  */
 export function redactScanResult(result: ScanResult, redaction: RedactionSet): ScanResult {
   if (redaction.fieldValues.length === 0) return result;
+  const set = withEncodedForms(redaction);
   const { findings, ...rest } = result;
   return {
-    ...redaction.redactDeep(rest),
-    findings: findings.map((f) => redactFinding(f, redaction)),
+    ...set.redactDeep(rest),
+    findings: findings.map((f) => redactFinding(f, set)),
   };
 }
 
-/** A logger whose messages and data pass through the redaction set first. */
-export function redactingLogger(log: Logger, redaction: RedactionSet): Logger {
-  if (redaction.fieldValues.length === 0) return log;
+/** A logger whose messages and data pass through the redaction set first, encoded forms too. */
+export function redactingLogger(log: Logger, plain: RedactionSet): Logger {
+  if (plain.fieldValues.length === 0) return log;
+  const redaction = withEncodedForms(plain);
   const wrap =
     (fn: Logger['info']): Logger['info'] =>
     (message, data) =>
