@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/hover-link-unreachable-page-open-ok.html",
+  "title": "Harbour Web Studio: submenu button that calls the page's own open()",
+  "correctPattern": true,
+  "issues": []
+}

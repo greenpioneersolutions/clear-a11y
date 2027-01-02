@@ -7,6 +7,7 @@ import { pageChange, sameResult, type PageChange, type PageSignature } from './p
 import { focusInView, nextFrames } from './page-scripts.js';
 import { pressGuard } from './press-guard.js';
 import { preparePage } from './screenshot.js';
+import { replaceWindowOpen } from './window-open-guard.js';
 
 /** Wait after moving the pointer, and between the two snapshots that prove the page is still. */
 const SETTLE_MS = 150;
@@ -21,14 +22,16 @@ declare global {
 
 /**
  * Runs in the page: makes `window.open` do nothing and count its calls, so a probe can see that
- * an action tried to open a window without one opening.
+ * an action tried to open a window without one opening. Installed with `replaceWindowOpen`, so a
+ * page's own global `open` stays (#583): calling it opens no window and isn't counted.
  */
-export function stubWindowOpen(): void {
-  window.__ca11yOpened = 0;
-  window.open = () => {
+export function countWindowOpens(): void {
+  const stub = () => {
     window.__ca11yOpened = (window.__ca11yOpened ?? 0) + 1;
     return null;
   };
+  Object.defineProperty(stub, '__ca11yOpenStub', { value: true });
+  window.open = stub;
 }
 
 /**
@@ -119,7 +122,10 @@ async function act(
   const { page } = run.ctx;
   await gotoAndSettle(page, run.base, run.ctx.config.timeoutMs);
   await preparePage(page);
-  await page.evaluate(stubWindowOpen);
+  await page.evaluate(() => {
+    window.__ca11yOpened = 0;
+  });
+  await replaceWindowOpen(page, countWindowOpens);
   const point = await page.evaluate(pointOn, selector);
   if (!point) return undefined;
   await page.mouse.move(point.x, point.y);

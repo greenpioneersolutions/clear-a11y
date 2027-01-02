@@ -79,6 +79,8 @@ Left out, so they are never reported:
 
 Enter is not pressed on a top-level link to another page (it would follow the link), and neither Enter nor Space on a submit button. If a key press leaves the page anyway, the page is reloaded.
 
+While the keys are pressed, requests other than GET and HEAD are stopped and `window.open` is replaced so a press can't open a window. A page whose script declares its own global `function open()` (an ARIA Authoring Practices menu button that calls `open(0)`) keeps it: the stub goes in before the page's scripts run, so the page's declaration replaces it, and after load `window.open` is replaced only while it is still the browser's own. Otherwise the page's own handlers would call the stub, the keys would seem to do nothing, and reachable links would be reported.
+
 The check runs in each page's default state, when both the `keyboard` and `states` engines are on. It first looks for triggers on the page already loaded for the other engines, without moving the pointer, and only loads the page again to hover and press keys when it finds one, so pages without hover menus cost a few milliseconds.
 
 It has its own time budget per page: a quarter of `timeoutMs`, at most 20 seconds (hovering may use 40% of it, the keyboard half the rest). When the budget runs out before every trigger was hovered or every link was tried, the rule is reported as not fully checked for that page ([ADR 0026](../../adr/0026-run-analytics-v2.md)) instead of guessing; links not tried yet are never reported.
@@ -93,4 +95,4 @@ It has its own time budget per page: a quarter of `timeoutMs`, at most 20 second
 ## Examples
 
 - Barrier: [`fixtures/site/keyboard/hover-link-unreachable.html`](../../../fixtures/site/keyboard/hover-link-unreachable.html)
-- Correct patterns: [`hover-link-unreachable-ok.html`](../../../fixtures/site/keyboard/hover-link-unreachable-ok.html) (disclosure button), [`hover-link-unreachable-focus-within-ok.html`](../../../fixtures/site/keyboard/hover-link-unreachable-focus-within-ok.html) (`:focus-within`)
+- Correct patterns: [`hover-link-unreachable-ok.html`](../../../fixtures/site/keyboard/hover-link-unreachable-ok.html) (disclosure button), [`hover-link-unreachable-focus-within-ok.html`](../../../fixtures/site/keyboard/hover-link-unreachable-focus-within-ok.html) (`:focus-within`), [`hover-link-unreachable-page-open-ok.html`](../../../fixtures/site/keyboard/hover-link-unreachable-page-open-ok.html) (a disclosure button whose handler calls the page's own global `open()`)
