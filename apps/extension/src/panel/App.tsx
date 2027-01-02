@@ -9,6 +9,9 @@ import { Summary } from './Summary.js';
 import { downloadName } from './format.js';
 import { selectedFinding, type PanelAction, type PanelState } from './store.js';
 
+/** The project website (#230). */
+const WEBSITE_URL = 'https://greenpioneersolutions.github.io/clear-a11y/';
+
 export interface AppProps {
   state: PanelState;
   dispatch: (action: PanelAction) => void;
@@ -99,6 +102,12 @@ export function App({ state, dispatch, send }: AppProps) {
           <p class="muted">Select a finding to see the details and how to fix it.</p>
         )}
       </section>
+      <p class="muted">
+        {/* A new tab: a plain link would replace this side panel. */}
+        <a href={WEBSITE_URL} target="_blank" rel="noopener noreferrer">
+          Learn more about Clear A11Y on its website (opens in a new tab)
+        </a>
+      </p>
     </main>
   );
 }

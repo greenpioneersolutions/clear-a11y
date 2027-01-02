@@ -2,7 +2,13 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { ExpectedPageSchema, getSuccessCriterion, LAYERS, RECALL_KINDS } from '@clear-a11y/core';
-import { expectedDir, expectedPdfDir, externalExpectedDir, siteDir } from './index.js';
+import {
+  expectedDir,
+  expectedOcrDir,
+  expectedPdfDir,
+  externalExpectedDir,
+  siteDir,
+} from './index.js';
 
 const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -27,8 +33,15 @@ const pages = walk(siteDir).filter(
  * - visual/target-size-phone-toolbar.html: `visual.targetSizeNarrow` (#207 item 4).
  * - visual/contrast-dark-scheme.html: `colorSchemes: ["light", "dark"]` (#504); its barriers are
  *   in the dark palette only. Its correct pattern (contrast-dark-scheme-ok.html) is scored.
+ * - ocr/image-text-not-in-alt.html: `engines.ocr` and the optional engine-ocr package (#174). The
+ *   seeded benchmark scores it in its OCR section instead, from expected-ocr/ (below). Its correct
+ *   pattern (ocr/ok.html) is scored in both.
  */
-const NOT_SCORED = ['visual/target-size-phone-toolbar.html', 'visual/contrast-dark-scheme.html'];
+const NOT_SCORED = [
+  'visual/target-size-phone-toolbar.html',
+  'visual/contrast-dark-scheme.html',
+  'ocr/image-text-not-in-alt.html',
+];
 
 describe('fixtures', () => {
   it.each(expectedFiles.map((f) => [relative(expectedDir, f), f]))(
@@ -87,6 +100,29 @@ describe('fixtures', () => {
     );
     for (const area of areas)
       expect(existsSync(join(siteDir, area as string, 'ok.html')), area).toBe(true);
+  });
+});
+
+describe('OCR expected findings (expected-ocr/)', () => {
+  const files = walk(expectedOcrDir).filter((f) => f.endsWith('.json'));
+
+  it('are valid, point at ocr/ pages, and cover every OCR page', () => {
+    const scored = files.map((file) => {
+      const page = ExpectedPageSchema.parse(JSON.parse(readFileSync(file, 'utf-8')));
+      expect(relative(expectedOcrDir, file).replace(/\.json$/, '.html')).toBe(page.page);
+      expect(page.page.startsWith('ocr/'), page.page).toBe(true);
+      expect(existsSync(join(siteDir, page.page))).toBe(true);
+      if (page.correctPattern) expect(page.issues).toEqual([]);
+      else expect(page.issues.length).toBeGreaterThan(0);
+      for (const issue of page.issues) {
+        expect(issue.layer).toBe('ocr');
+        expect(issue.id.startsWith(`${page.page.replace(/\.html$/, '')}#`), issue.id).toBe(true);
+        for (const sc of issue.wcag) expect(getSuccessCriterion(sc)).toBeDefined();
+      }
+      return page.page;
+    });
+    const ocrPages = pages.map((p) => relative(siteDir, p)).filter((p) => p.startsWith('ocr/'));
+    expect(scored.sort()).toEqual(ocrPages.sort());
   });
 });
 

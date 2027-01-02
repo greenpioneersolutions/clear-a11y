@@ -31,8 +31,10 @@ function allPersonaTasksRun(config: Pick<ClearA11yConfig, 'personas' | 'ai'>): b
  *   other judges' findings unchecked).
  * - `pdf`: `engines.pdf` is on.
  * - `persona`: `personas.tasks` lists tasks and all of them can run.
+ * - `ocr`: `engines.ocr` is on (an OCR engine that isn't installed reports every page view
+ *   incomplete, which drops the family again).
  *
- * App scans run the native engine set, which has no PDF or persona engine: only `ai` can apply
+ * App scans run the native engine set, which has no PDF, persona or OCR engine: only `ai` can apply
  * (the native AI judge, when a provider is set and `ai.judges` is empty or lists
  * `native-label-quality`).
  */
@@ -54,6 +56,7 @@ export function optInFromConfig(
   if (config.ai.provider !== 'none' && config.ai.judges.length === 0) out.push('ai');
   if (config.engines.pdf) out.push('pdf');
   if (allPersonaTasksRun(config)) out.push('persona');
+  if (config.engines.ocr) out.push('ocr');
   return out;
 }
 

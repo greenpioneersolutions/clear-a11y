@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Brightside Bakery: this week's offers</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      img, input[type='image'] { max-width: 100%; height: auto; }
+      input[type='email'] { box-sizing: border-box; max-width: 100%; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      figure { margin: 16px 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>This week at Brightside Bakery</h1>
+      <!-- Only opt-in OCR scans (engines.ocr) find these barriers, so the seeded benchmark's site
+           scan leaves this page out and its OCR section scores it instead
+           (fixtures/expected-ocr/ocr/image-text-not-in-alt.json). -->
+
+      <!-- Seeded barrier (1.1.1, likely): a banner whose alt text names the picture, not its words
+           ("Winter coats half price this week"). -->
+      <p><img id="coats-offer" src="../_assets/ocr/coats-offer-text.png" alt="Offer" width="600" height="150" /></p>
+
+      <!-- Seeded barrier (1.1.1, needs-review): a strip of words marked as decoration. Nothing else
+           on the page says "Free delivery on every order". -->
+      <p><img id="free-delivery" src="../_assets/ocr/free-delivery-text.png" alt="" width="520" height="120" /></p>
+
+      <!-- Seeded barrier (1.1.1, likely): an image button that says "Join our weekly newsletter"
+           but is named "Go". -->
+      <h2>Newsletter</h2>
+      <form action="#" method="get">
+        <p>
+          <label for="email">Email address</label><br />
+          <input id="email" name="email" type="email" autocomplete="email" />
+        </p>
+        <p><input id="join" type="image" src="../_assets/ocr/join-newsletter-button.png" alt="Go" width="340" height="64" /></p>
+      </form>
+
+      <!-- Not a 1.1.1 barrier: ACT rule 0va7u6, Failed Example 1 style. The alt says the words, so
+           OCR stays quiet; it is still an image of text (1.4.5), and the words OCR read go with
+           at/image-of-text's question about it. -->
+      <h2>Season's greetings</h2>
+      <p><img id="greeting" src="../_assets/ocr/happy-new-year-text.png" alt="Happy new year to all our customers" width="620" height="140" /></p>
+
+      <!-- Not a 1.1.1 barrier: the caption says the words the picture shows, so OCR leaves it out. -->
+      <figure>
+        <img id="hours" src="../_assets/ocr/opening-hours-text.png" alt="" width="560" height="110" />
+        <figcaption>Open every day from eight till six.</figcaption>
+      </figure>
+    </main>
+  </body>
+</html>

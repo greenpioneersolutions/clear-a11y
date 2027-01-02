@@ -66,10 +66,11 @@ export type CoverageScope = z.infer<typeof CoverageScopeSchema>;
 
 /**
  * Rule families that only run when the user turns them on: AI judges (`ai/`, an AI provider),
- * PDF checks (`pdf/`, `engines.pdf`) and persona agents (`persona/`, `personas.tasks`). A run
- * without a family can't find its findings, so their absence proves nothing.
+ * PDF checks (`pdf/`, `engines.pdf`), persona agents (`persona/`, `personas.tasks`) and OCR checks
+ * (`ocr/`, `engines.ocr`). A run without a family can't find its findings, so their absence proves
+ * nothing. New families are appended, so stored lists keep their order.
  */
-export const OPT_IN_FAMILIES = ['ai', 'pdf', 'persona'] as const;
+export const OPT_IN_FAMILIES = ['ai', 'pdf', 'persona', 'ocr'] as const;
 export const OptInFamilySchema = z.enum(OPT_IN_FAMILIES);
 export type OptInFamily = z.infer<typeof OptInFamilySchema>;
 
@@ -84,12 +85,14 @@ export function optInFamilyOf(ruleId: string): OptInFamily | undefined {
 }
 
 /**
- * The opt-in family of an engine, from its name: `engine-pdf` (or `pdf`) for PDF checks, `ai*`
- * (`ai-judges`, `ai-alt-text`, `ai-native-label-quality`) for AI judges, `persona*` (`persona`,
- * `persona-keyboard-only`) for persona agents. Undefined for every other engine.
+ * The opt-in family of an engine, from its name: `engine-pdf` (or `pdf`) for PDF checks,
+ * `engine-ocr` (or `ocr`) for OCR checks, `ai*` (`ai-judges`, `ai-alt-text`,
+ * `ai-native-label-quality`) for AI judges, `persona*` (`persona`, `persona-keyboard-only`) for
+ * persona agents. Undefined for every other engine.
  */
 export function familyOfEngine(engine: string): OptInFamily | undefined {
   if (engine === 'engine-pdf' || engine === 'pdf') return 'pdf';
+  if (engine === 'engine-ocr' || engine === 'ocr') return 'ocr';
   if (engine.startsWith('ai')) return 'ai';
   if (engine.startsWith('persona')) return 'persona';
   return undefined;

@@ -36,6 +36,10 @@ describe('engine-at (integration, reading)', () => {
       // A sentence split by the reading order: still a question, about the two halves.
       ['at/reading-order-sentence.html', ['at/reading-order #delivery-note needs-review [1.3.2]']],
       ['at/reading-order-sentence-ok.html', []],
+      // A lone order: -1 draws a warning ahead of the steps it refers to: compared with the
+      // unmoved steps (#199). A lone move that keeps its place, or moves only decoration, is fine.
+      ['at/reading-order-lone.html', ['at/reading-order #reset-steps needs-review [1.3.2]']],
+      ['at/reading-order-lone-ok.html', []],
       [
         'at/heading-outline.html',
         [

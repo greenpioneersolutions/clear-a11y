@@ -43,8 +43,10 @@ async function main() {
     result: merged.result,
     repo: merged.repo,
     pdf: merged.pdf,
+    ocr: merged.ocr,
     native: merged.native,
     ai: merged.options.ai === 'mock',
+    ...(merged.tabWalk ? { tabWalk: merged.tabWalk } : {}),
   };
   const { json, md } = seededFiles(run);
   await writeResults(outDir, args.label, json, md);

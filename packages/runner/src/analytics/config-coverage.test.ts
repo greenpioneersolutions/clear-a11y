@@ -32,6 +32,16 @@ describe('optInFromConfig', () => {
     expect(optIn({ engines: { pdf: true } })).toEqual(['pdf']);
   });
 
+  it('has ocr with engines.ocr on, and never for an app scan', () => {
+    expect(optIn({ engines: { ocr: true } })).toEqual(['ocr']);
+    expect(optIn({ engines: { pdf: true, ocr: true } })).toEqual(['pdf', 'ocr']);
+    expect(optInFromConfig(resolveConfig({ engines: { ocr: true } }), 'app')).toEqual([]);
+  });
+
+  it('does not count engines.ocr off (its default) as narrowing the run', () => {
+    expect(narrowed({ engines: { ocr: false } })).toBe(false);
+  });
+
   it('has persona when personas lists tasks that can all run', () => {
     expect(optIn({ personas: { tasks: [task()] } })).toEqual(['persona']);
     expect(optIn({ personas: { tasks: [] } })).toEqual([]);

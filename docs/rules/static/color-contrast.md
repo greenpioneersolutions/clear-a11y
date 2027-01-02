@@ -53,6 +53,8 @@ People with low vision, people with color vision deficiencies, and older people,
 
 Change the text color, the background color, or both, until the pair reaches the ratio. Check the pair with a contrast checker (browser devtools show the ratio when you inspect a color) and keep the brand hue but make it darker or lighter.
 
+**The finding suggests a color.** When axe reports both colors and the ratio it needs, a `violation` finding's fix names the nearest text color with the same hue that has a contrast ratio above that ratio: only the lightness changes (in OkLab, so the step looks even), darker or lighter, whichever is the smaller change. For example, `#777777` on white (4.48:1) gets `#767676` (4.54:1); large `#aaaaaa` text on white gets `#949494` (3.03:1); `#555555` on `#333333` gets the lighter `#9b9b9b` (4.54:1). When no text color of that hue can get there (only possible with a custom ratio above about 4.58:1), the fix names the nearest background color instead. The evidence has the same as data: `suggestedColor` and `suggestedRatio`, plus `suggestedFor: "background"` when it is the background, the same keys as the visual layer's contrast findings. The colors are the ones axe measured, with any opacity already applied: if the text or a parent is faded with `opacity`, remove the opacity too. There is no suggestion for `needs-review` findings, where axe couldn't be sure of the colors, or when a text shadow was part of axe's calculation.
+
 ```css
 /* Before: 2.85:1 */
 .note {
