@@ -253,17 +253,19 @@ async function measureTextContrast(run: VisualRun): Promise<void> {
   let measured = 0;
   // Text over something that moves (video, a carousel, an animated gradient) is measured in
   // several stepped frames instead of one shot (#188 lead 3), within its own share of the time.
-  const moving = new Set(
-    await page
-      .evaluate(movingCandidates, {
-        ids: plan.order
-          .filter(({ candidate: c }) => !c.part && !c.symbols)
-          .map(({ candidate: c }) => c.id),
-        max: MAX_MOVING_CANDIDATES,
-        windowMs: FRAME_WINDOW_MS,
-      })
-      .catch(() => [] as number[]),
-  );
+  // Looked up once, when the first candidate is really measured: a pass the budget stops before
+  // its first measurement reads nothing more from the page.
+  let moving: Set<number> | undefined;
+  const findMoving = async (): Promise<Set<number>> => {
+    const ids = plan.order
+      .filter(({ candidate: c }) => !c.part && !c.symbols)
+      .map(({ candidate: c }) => c.id);
+    if (!ids.length) return new Set();
+    const found: unknown = await page
+      .evaluate(movingCandidates, { ids, max: MAX_MOVING_CANDIDATES, windowMs: FRAME_WINDOW_MS })
+      .catch(() => []);
+    return new Set(Array.isArray(found) ? (found as number[]) : []);
+  };
   const movingUntil = movingTimeUntil(start, timeLeft);
   try {
     for (const { candidate: c, copies } of plan.order) {
@@ -289,6 +291,7 @@ async function measureTextContrast(run: VisualRun): Promise<void> {
       measured++;
       // About 18 screenshots: not started when the run is close to its end.
       const framesFit = Date.now() < movingUntil && run.timeLeft() > 8_000;
+      moving ??= await findMoving();
       if (fg && !copies.length && moving.has(c.id) && framesFit) {
         const frames = await measureMovingFrames(
           run,
