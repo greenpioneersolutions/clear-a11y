@@ -33,11 +33,15 @@ const prepared = prepareEncodedRedaction([PASSWORD, USER]);
 
 /**
  * Whether any base64 run left in `out`, decoded at any of its four shifts, holds 3 or more
- * consecutive bytes of `bytes`. An independent decoder: CSS escapes dropped, `%2B`/`%2F` read,
+ * consecutive bytes of `bytes`. The text around an encoded value must share no 3 bytes with it,
+ * or this reports that text as a leak. An independent decoder: CSS escapes dropped, `%2B`/`%2F` read,
  * both alphabets.
  */
 function leaksBytes(out: string, bytes: Uint8Array): boolean {
-  for (const m of out.matchAll(/[A-Za-z0-9+/\-_=%\\]+/g)) {
+  // Each piece between redaction markers is decoded on its own, and the marker's own letters
+  // are never read as base64.
+  const pieces = out.split(REDACTED).join(' ');
+  for (const m of pieces.matchAll(/[A-Za-z0-9+/\-_=%\\]+/g)) {
     const clean = m[0]
       .replace(/\\3(\d) ?/g, '$1')
       .replace(/\\/g, '')
@@ -73,7 +77,9 @@ describe('redacting encoded copies of typed values', () => {
     'base64 after 1 byte': b64(`x${PASSWORD}`),
     'base64 after 2 bytes': b64(`xy${PASSWORD}`),
     'base64 after 3 bytes': b64(`xyz${PASSWORD}`),
-    'base64 inside a longer base64 string': b64(`{"user":"a","password":"${PASSWORD}","n":1}`),
+    // The JSON around the value shares no 3 bytes with it (a key named "password" would: "pas"),
+    // so any 3 bytes of the value left after redaction are a leak, not the text around it.
+    'base64 inside a longer base64 string': b64(`{"user":"a","secret":"${PASSWORD}","n":1}`),
     'URL-safe base64 after 1 byte': b64url(`x${PASSWORD}`),
     'URL-safe base64 after 2 bytes': b64url(`xy${PASSWORD}`),
     'base64 of the user name': b64(USER),
