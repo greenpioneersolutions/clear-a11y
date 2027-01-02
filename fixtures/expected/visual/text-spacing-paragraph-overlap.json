@@ -1,0 +1,15 @@
+{
+  "page": "visual/text-spacing-paragraph-overlap.html",
+  "title": "Rain jacket: care paragraphs run into the next note under paragraph spacing",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/text-spacing-paragraph-overlap#1",
+      "wcag": ["1.4.12"],
+      "selector": "#reproof-text | #storage-note",
+      "layer": "visual",
+      "description": "The care text is three paragraphs built from div elements in a card with a fixed height; with the WCAG paragraph spacing of 2em after each paragraph the last one runs into the storage note under the card.",
+      "ruleId": "visual/text-spacing-clipped"
+    }
+  ]
+}

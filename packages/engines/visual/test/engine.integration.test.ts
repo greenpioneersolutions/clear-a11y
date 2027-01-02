@@ -648,6 +648,23 @@ describe('engine-visual (integration)', () => {
       expect(f.tier).toBe('likely');
       expect(f.evidence.data).toMatchObject({ coverage: 'paragraph-spacing' });
       expect(f.message).toContain('div or li blocks that work as paragraphs');
+      // A crop from before any spacing, next to the crop with it (#562).
+      expect(f.evidence.screenshot).toEqual(expect.any(String));
+      expect(f.evidence.data?.['beforeScreenshot']).toEqual(expect.any(String));
+    });
+
+    it('finds div paragraphs that run into the note after their card, with a before crop (#562)', async () => {
+      const findings = await scan('visual/text-spacing-paragraph-overlap.html');
+      const f = findings.find(
+        (x) =>
+          x.ruleId === 'visual/text-spacing-clipped' &&
+          ['#reproof-text', '#storage-note'].includes(x.target.selector),
+      );
+      expect(f?.tier).toBe('likely');
+      expect(f?.evidence.data).toMatchObject({ coverage: 'paragraph-spacing' });
+      expect(f?.evidence.data?.['overlap']).toMatch(/^#(reproof-text|storage-note)$/);
+      expect(f?.evidence.screenshot).toEqual(expect.any(String));
+      expect(f?.evidence.data?.['beforeScreenshot']).toEqual(expect.any(String));
     });
 
     it('measures a label drawn by ::before with its generated text on and off (#212 item 5)', async () => {
