@@ -1,9 +1,12 @@
 import { createFinding, type ExpectedPage, type Finding } from '@clear-a11y/core';
+import type { SettledTargetSize } from '@clear-a11y/runner';
 import {
   alsoReportedBy,
   AXE_TARGET_SIZE,
   cell,
   listTargetSizeDisagreements,
+  passReasonText,
+  targetSizeDisagreementsLine,
   targetSizeDisagreementsToMarkdown,
   targetsOf,
   VISUAL_TARGET_SIZE,
@@ -99,7 +102,14 @@ describe('listTargetSizeDisagreements', () => {
 
   it('lists targets only one rule reported and counts the ones both did', () => {
     const list = listTargetSizeDisagreements(byPage);
-    expect(list).toMatchObject({ pages: 3, agreed: 1, axeOnly: 2, visualOnly: 1, unknown: 0 });
+    expect(list).toMatchObject({
+      pages: 3,
+      agreed: 1,
+      axeOnly: 2,
+      visualOnly: 1,
+      resolved: 0,
+      unknown: 0,
+    });
     expect(list.disagreements.map((d) => [d.page, d.selector, d.axeCore, d.visual])).toEqual([
       ['visual/a.html', '#axe', 'reported', 'not reported'],
       ['visual/a.html', '#visual', 'not reported', 'reported'],
@@ -169,6 +179,120 @@ describe('listTargetSizeDisagreements', () => {
   });
 });
 
+const settled = (selector: string, opts: Partial<SettledTargetSize> = {}): SettledTargetSize => ({
+  page: 'visual/a.html',
+  state: 'default',
+  viewport: 'desktop',
+  selector,
+  tier: 'violation',
+  size: { width: 16, height: 16 },
+  hitArea: { width: 44, height: 44 },
+  reason: 'hit-area',
+  ...opts,
+});
+
+describe('listTargetSizeDisagreements with the resolved record', () => {
+  it('lists axe-core findings engine-visual measured and passed, with the size and reason', () => {
+    const list = listTargetSizeDisagreements(
+      { 'visual/a.html': [finding(AXE_TARGET_SIZE, '#axe', { tier: 'needs-review' })] },
+      undefined,
+      {
+        'visual/a.html': [settled('button.close', { name: 'Close' })],
+        // A page with no target-size findings still counts as read.
+        'visual/c.html': [
+          settled('a.next', {
+            page: 'visual/c.html',
+            tier: 'needs-review',
+            reason: 'equivalent-href',
+            equivalent: 'a.big',
+          }),
+        ],
+      },
+    );
+    expect(list).toMatchObject({ pages: 2, axeOnly: 1, resolved: 2 });
+    expect(list.disagreements.map((d) => [d.page, d.selector, d.axeCore, d.visual])).toEqual([
+      ['visual/a.html', '#axe', 'reported', 'not reported'],
+      ['visual/a.html', 'button.close', 'reported', 'passed'],
+      ['visual/c.html', 'a.next', 'reported', 'passed'],
+    ]);
+    expect(list.disagreements[1]).toEqual({
+      page: 'visual/a.html',
+      state: 'default',
+      viewport: 'desktop',
+      selector: 'button.close',
+      name: 'Close',
+      axeCore: 'reported',
+      visual: 'passed',
+      tier: 'violation',
+      size: { width: 16, height: 16 },
+      hitArea: { width: 44, height: 44 },
+      reason: 'hit-area',
+    });
+    expect(list.disagreements[2]).toMatchObject({ equivalent: 'a.big', tier: 'needs-review' });
+  });
+
+  it('lists a resolved target once per page view, and never again if a finding already listed it', () => {
+    const list = listTargetSizeDisagreements(
+      { 'visual/a.html': [finding(AXE_TARGET_SIZE, '#x', { tier: 'needs-review' })] },
+      undefined,
+      new Map([
+        [
+          'visual/a.html',
+          [settled('#x'), settled('#y'), settled('#y'), settled('#y', { viewport: 'phone' })],
+        ],
+      ]),
+    );
+    expect(list.resolved).toBe(2);
+    expect(list.disagreements.map((d) => [d.selector, d.viewport, d.visual])).toEqual([
+      ['#x', 'desktop', 'not reported'],
+      ['#y', 'desktop', 'passed'],
+      ['#y', 'phone', 'passed'],
+    ]);
+  });
+
+  it('says what the expected files list for a resolved target', () => {
+    const expected: ExpectedPage[] = [
+      {
+        page: 'visual/a.html',
+        title: 'A',
+        correctPattern: false,
+        issues: [
+          {
+            id: 'visual/a#1',
+            wcag: ['2.5.8'],
+            selector: '#tiny',
+            layer: 'visual',
+            description: 'Small icon',
+          },
+        ],
+      },
+      { page: 'visual/b-ok.html', title: 'B', correctPattern: true, issues: [] },
+    ];
+    const list = listTargetSizeDisagreements({}, expected, {
+      'visual/a.html': [settled('#tiny'), settled('#other')],
+      'visual/b-ok.html': [settled('#ok', { page: 'visual/b-ok.html' })],
+    });
+    expect(list.disagreements.map((d) => [d.selector, d.expected])).toEqual([
+      ['#other', 'not listed'],
+      ['#tiny', 'barrier'],
+      ['#ok', 'correct-pattern page'],
+    ]);
+  });
+});
+
+describe('passReasonText', () => {
+  it("puts engine-visual's pass reason in words, with its code", () => {
+    expect(passReasonText('hit-area')).toBe('click area measured 24 × 24 or more (hit-area)');
+    expect(passReasonText('user-agent')).toBe('user-agent exception (user-agent)');
+    expect(passReasonText('equivalent-href', 'a.big|x')).toBe(
+      'equivalent: a large enough link to the same address (equivalent-href), `a.big\\|x`',
+    );
+    expect(passReasonText('odd|reason')).toBe('odd\\|reason');
+    expect(passReasonText('constructor')).toBe('constructor');
+    expect(passReasonText(undefined)).toBe('');
+  });
+});
+
 describe('targetSizeDisagreementsToMarkdown', () => {
   it('writes a table with pipes in selectors escaped', () => {
     const md = targetSizeDisagreementsToMarkdown(
@@ -193,6 +317,38 @@ describe('targetSizeDisagreementsToMarkdown', () => {
     );
     expect(md).toContain('`a[data-x="c:\\\\d\\|e\\\\"]`');
     expect(cell('x\\|y')).toBe('x\\\\\\|y');
+  });
+
+  it('writes the resolved targets in their own table, after the reported ones', () => {
+    const list = listTargetSizeDisagreements(
+      { 'visual/a.html': [finding(AXE_TARGET_SIZE, '#axe', { tier: 'needs-review' })] },
+      undefined,
+      { 'visual/a.html': [settled('button.close', { hitArea: { width: 44.4, height: 43.6 } })] },
+    );
+    const md = targetSizeDisagreementsToMarkdown(list);
+    expect(md).toContain('axe-core reported, engine-visual passed (resolved): 1');
+    const heading = md.indexOf(
+      '## axe-core reported, engine-visual measured and passed (resolved)',
+    );
+    expect(heading).toBeGreaterThan(md.indexOf('| visual/a.html | default | desktop | `#axe` |'));
+    expect(md).toContain(
+      '| visual/a.html | default | desktop | `button.close` | violation | 16 × 16 | 44 × 44 | click area measured 24 × 24 or more (hit-area) |',
+    );
+    expect(targetSizeDisagreementsLine(list)).toContain(
+      'axe-core reported, engine-visual passed 1',
+    );
+  });
+
+  it('writes only the resolved table when nothing else disagrees', () => {
+    const md = targetSizeDisagreementsToMarkdown(
+      listTargetSizeDisagreements({}, undefined, {
+        'visual/a.html': [settled('#x', { reason: 'spacing', hitArea: undefined })],
+      }),
+    );
+    expect(md).not.toContain('| axe-core | engine-visual |');
+    expect(md).toContain(
+      '| visual/a.html | default | desktop | `#x` | violation | 16 × 16 |  | spacing exception: its 24 px circle touches no other target (spacing) |',
+    );
   });
 
   it('says so when nothing disagrees', () => {

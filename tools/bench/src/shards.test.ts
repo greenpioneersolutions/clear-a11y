@@ -6,7 +6,13 @@ import {
   type ScanResult,
 } from '@clear-a11y/core';
 import { createGapTally, scoreBenchmark, shardExpected } from '@clear-a11y/runner';
-import { mergeShards, SHARD_KIND, SHARD_VERSION, type BenchShardFile } from './shards.js';
+import {
+  mergeShards,
+  settledOfShards,
+  SHARD_KIND,
+  SHARD_VERSION,
+  type BenchShardFile,
+} from './shards.js';
 
 const BASE = 'http://127.0.0.1:4000/';
 const NOW = new Date(0);
@@ -320,5 +326,42 @@ describe('mergeShards', () => {
       /not expected: at\/label\.html/,
     );
     expect(() => mergeShards(expected, [])).toThrow(/no shard files/);
+  });
+});
+
+describe('settledOfShards', () => {
+  const record = (page: string, selector: string) => ({
+    page,
+    state: 'default',
+    viewport: 'desktop',
+    selector,
+    tier: 'violation' as const,
+    reason: 'hit-area',
+  });
+
+  it("joins every shard's resolved target-size record by page, in shard order", () => {
+    const [one, two] = shardFiles(2) as [BenchShardFile, BenchShardFile];
+    one.targetSizeSettled = { 'visual/a.html': [record('visual/a.html', '#2')] };
+    two.targetSizeSettled = {
+      'visual/a.html': [record('visual/a.html', '#1')],
+      'visual/b.html': [record('visual/b.html', '#3')],
+    };
+    const merged = settledOfShards([two, one]);
+    expect([...merged].map(([p, rs]) => [p, rs.map((r) => r.selector)])).toEqual([
+      ['visual/a.html', ['#2', '#1']],
+      ['visual/b.html', ['#3']],
+    ]);
+  });
+
+  it('adds nothing for shard files written before the record existed, and never changes the score', () => {
+    const files = shardFiles(2);
+    expect(settledOfShards(files).size).toBe(0);
+    const withRecord = files.map((f) => ({
+      ...f,
+      targetSizeSettled: { 'visual/a.html': [record('visual/a.html', '#x')] },
+    }));
+    expect(mergeShards(expected, withRecord, { now: NOW }).result).toEqual(
+      mergeShards(expected, files, { now: NOW }).result,
+    );
   });
 });

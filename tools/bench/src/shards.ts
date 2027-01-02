@@ -10,6 +10,7 @@ import {
   type OcrBenchmarkResult,
   type PdfBenchmarkResult,
   type RepoBenchmarkResult,
+  type SettledTargetSize,
 } from '@clear-a11y/runner';
 import {
   summarizeTabWalkTiming,
@@ -43,6 +44,12 @@ export interface BenchShardFile {
   /** Findings keyed by fixture page, after the page-set passes. */
   findingsByPage: Record<string, Finding[]>;
   gaps: BenchmarkGaps;
+  /**
+   * axe-core target-size findings an engine-visual pass settled (ADR 0034), keyed by fixture page,
+   * for the target-size disagreement list (#562). Never scored. Optional, so shard files written
+   * before it still merge (their list then has no resolved rows).
+   */
+  targetSizeSettled?: Record<string, SettledTargetSize[]>;
   repo?: RepoBenchmarkResult;
   pdf?: PdfBenchmarkResult;
   flash?: FlashBenchmarkResult;
@@ -176,6 +183,20 @@ export function findingsOfShards(shards: readonly BenchShardFile[]): Map<string,
   for (const s of [...shards].sort((a, b) => a.shard.index - b.shard.index))
     for (const [page, findings] of Object.entries(s.findingsByPage))
       byPage.set(page, [...(byPage.get(page) ?? []), ...findings]);
+  return byPage;
+}
+
+/**
+ * Every shard's record of settled axe-core target-size findings (#562), keyed by page and joined
+ * in shard order like `findingsOfShards`. Shards written before the record existed add nothing.
+ */
+export function settledOfShards(
+  shards: readonly BenchShardFile[],
+): Map<string, SettledTargetSize[]> {
+  const byPage = new Map<string, SettledTargetSize[]>();
+  for (const s of [...shards].sort((a, b) => a.shard.index - b.shard.index))
+    for (const [page, records] of Object.entries(s.targetSizeSettled ?? {}))
+      byPage.set(page, [...(byPage.get(page) ?? []), ...records]);
   return byPage;
 }
 
