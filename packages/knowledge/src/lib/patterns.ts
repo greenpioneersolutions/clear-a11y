@@ -61,6 +61,13 @@ const ALIASES: Record<string, string> = {
   'image carousel': 'carousel',
   'content slider': 'carousel',
   rotator: 'carousel',
+  'cookie banner': 'consent-banner',
+  'cookie consent': 'consent-banner',
+  'cookie notice': 'consent-banner',
+  'cookie wall': 'consent-banner',
+  'consent banner': 'consent-banner',
+  'consent dialog': 'consent-banner',
+  'gdpr banner': 'consent-banner',
   'tree grid': 'treegrid',
   'tree-grid': 'treegrid',
   'tree table': 'treegrid',
@@ -74,6 +81,7 @@ const RELATED: Record<string, string[]> = {
   listbox: ['combobox'],
   lightbox: ['dialog'],
   dialog: ['lightbox'],
+  'consent-banner': ['dialog'],
 };
 
 const normalize = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');
