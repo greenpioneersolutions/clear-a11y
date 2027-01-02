@@ -250,4 +250,5 @@ export const RELATIONSHIP_REQUIREMENTS: Readonly<
   'nav-menu': [],
   lightbox: [],
   carousel: [],
+  'consent-banner': [],
 });

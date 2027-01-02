@@ -29,6 +29,7 @@ import { groupNotLabelledRule } from './group-not-labelled.js';
 import { messageDisappearsTooQuicklyRule } from './message-disappears-too-quickly.js';
 import { partLanguageMismatchRule } from './part-language-mismatch.js';
 import { pageLanguageMismatchRule } from './page-language-mismatch.js';
+import { frameLanguageMissingRule } from './frame-language-missing.js';
 import { cssGeneratedContentRule } from './css-generated-content.js';
 import { hintNotAssociatedRule } from './hint-not-associated.js';
 import { tableHeaderNotMarkedRule } from './table-header-not-marked.js';
@@ -106,6 +107,7 @@ export const rules: RuleMeta[] = [
   messageDisappearsTooQuicklyRule,
   partLanguageMismatchRule,
   pageLanguageMismatchRule,
+  frameLanguageMissingRule,
   cssGeneratedContentRule,
   hintNotAssociatedRule,
   tableHeaderNotMarkedRule,

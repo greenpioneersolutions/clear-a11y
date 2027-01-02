@@ -3,6 +3,7 @@ import { RELATIONSHIP_REQUIREMENTS } from '../schema/requirements.js';
 import type { KeyboardContract, WidgetKind } from '../types.js';
 import { CAROUSEL_CONTRACT } from './carousel.js';
 import { COMBOBOX_CONTRACT } from './combobox.js';
+import { CONSENT_BANNER_CONTRACT } from './consent-banner.js';
 import { CUSTOM_CONTROL_CONTRACT } from './custom-control.js';
 import { DIALOG_CONTRACT } from './dialog.js';
 import { LIGHTBOX_CONTRACT } from './dialog-controls.js';
@@ -64,4 +65,5 @@ export const KEYBOARD_CONTRACTS: Readonly<Record<WidgetKind, KeyboardContract>> 
   'nav-menu': withRelationships(NAV_MENU_CONTRACT),
   lightbox: withRelationships(LIGHTBOX_CONTRACT),
   carousel: withRelationships(CAROUSEL_CONTRACT),
+  'consent-banner': withRelationships(CONSENT_BANNER_CONTRACT),
 });
