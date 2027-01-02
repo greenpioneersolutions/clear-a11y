@@ -1,0 +1,15 @@
+{
+  "page": "visual/state-indicator-contrast.html",
+  "title": "Rain jacket: pale selected tab",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/state-indicator-contrast#selected-tab",
+      "wcag": ["1.4.11"],
+      "selector": "#tab-overview | #tab-sizes | #tab-reviews",
+      "layer": "visual",
+      "description": "The selected tab is marked only by a #d9d9d9 underline, about 1.4:1 against the white page and tab, with no other change, so people with low vision can't tell which tab is selected. The other ids cover states where another tab was selected.",
+      "ruleId": "visual/state-indicator-contrast"
+    }
+  ]
+}

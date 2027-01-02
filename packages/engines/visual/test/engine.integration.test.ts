@@ -129,6 +129,10 @@ const OK_PAGES = [
   // decorative wave and empty-alt icon that are not measured.
   'visual/graphic-contrast-ok.html',
   'visual/state-change-contrast-ok.html',
+  // #194 item 2b: a selected tab with a clear underline and switches with a clear thumb.
+  'visual/state-indicator-contrast-ok.html',
+  // A current link dimmed behind an open modal's backdrop: inert, so not measured.
+  'visual/state-indicator-contrast-modal-ok.html',
   'visual/target-size-ok.html',
   'visual/target-size-inline-link-ok.html',
   // #207: a ::after hit area, checkboxes inside tall labels, equivalent links to the same
@@ -736,6 +740,9 @@ describe('engine-visual (integration)', () => {
       'visual/text-spacing-inline-important.html',
       // Content on hover, lifted for a capture of what it covers.
       'visual/hover-content-not-persistent-ok.html',
+      // ARIA states and classes set to a peer's for a shot, then put back (#194 item 2b).
+      'visual/state-indicator-contrast.html',
+      'visual/state-indicator-contrast-switch.html',
     ])('%s', async (path) => {
       const fx = await harness.open(path);
       const body = () => fx.page.evaluate(() => document.body.outerHTML);
@@ -1412,6 +1419,80 @@ describe('engine-visual (integration)', () => {
           ruleId: 'visual/non-text-contrast',
           evidence: { data: { cue: 'fill-against-label-area' } },
         });
+      });
+    });
+
+    describe('state indicators of ARIA widgets (#194 item 2b)', () => {
+      const only = {
+        ...Object.fromEntries(OTHER_CHECKS.map((c) => [c, false])),
+        motion: false,
+        nonTextContrast: true,
+      };
+
+      it('finds a selected tab marked only by a faint underline', async () => {
+        const fx = await harness.open('visual/state-indicator-contrast.html', {
+          config: { visual: only },
+        });
+        const findings = await createVisualEngine().run(fx.ctx);
+        const selected = await fx.page.evaluate(() =>
+          Array.from(document.querySelectorAll('[role=tab]')).map((t) =>
+            t.getAttribute('aria-selected'),
+          ),
+        );
+        await fx.close();
+        const f = expectFinding(findings, {
+          ruleId: 'visual/state-indicator-contrast',
+          selector: '#tab-overview',
+        });
+        expect(f.tier).toBe('violation');
+        expect(f.wcag).toEqual(['1.4.11']);
+        expect(f.evidence.data).toMatchObject({
+          attribute: 'aria-selected',
+          comparedWith: '#tab-sizes',
+          verified: true,
+          strongPixels: 0,
+        });
+        const { adjacentRatio } = f.evidence.data as { adjacentRatio: number };
+        expect(adjacentRatio).toBeLessThan(2);
+        // Put back as it was.
+        expect(selected).toEqual(['true', 'false', 'false']);
+      });
+
+      it('finds a switch whose on state is only a faint thumb position', async () => {
+        const fx = await harness.open('visual/state-indicator-contrast-switch.html', {
+          config: { visual: only },
+        });
+        const findings = await createVisualEngine().run(fx.ctx);
+        const checked = await fx.page.evaluate(() =>
+          Array.from(document.querySelectorAll('[role=switch]')).map((t) =>
+            t.getAttribute('aria-checked'),
+          ),
+        );
+        await fx.close();
+        const f = expectFinding(findings, {
+          ruleId: 'visual/state-indicator-contrast',
+          selector: '#email-alerts',
+        });
+        expect(f.tier).toBe('violation');
+        expect(f.evidence.data).toMatchObject({
+          attribute: 'aria-checked',
+          comparedWith: '#text-alerts',
+          verified: true,
+        });
+        // The switch's edge is clear: only its state is reported.
+        expectNoFinding(findings, { ruleId: 'visual/non-text-contrast' });
+        expect(checked).toEqual(['true', 'false']);
+      });
+
+      it('asks about a pressed button shown only by a pale background', async () => {
+        // The states engine's 1.4.1 barrier page: the "List" button turns from #f3f4f6 to #dbeafe.
+        const f = expectFinding(await scan('states/selected-color-only.html', only), {
+          ruleId: 'visual/state-indicator-contrast',
+          selector: '#view-list',
+        });
+        expect(f.tier).toBe('needs-review');
+        expect(f.evidence.data).toMatchObject({ attribute: 'aria-pressed', fill: true });
+        expect(f.question).toMatch(/\?$/);
       });
     });
   });

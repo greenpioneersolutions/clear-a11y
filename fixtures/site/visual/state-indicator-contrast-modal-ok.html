@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop: current page link behind an open search dialog</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; max-width: 40rem; }
+      .site-nav ul { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; margin: 0 0 16px; padding: 0; }
+      .site-nav a { display: inline-block; padding: 4px 0; color: #1a1a1a; border-bottom: 4px solid transparent; }
+      /* Correct pattern: the current page's #1a5fb4 underline is 6.4:1 against the white page. The
+         search dialog below opens on load with a dark backdrop, which dims the underline to about
+         2.7:1. The menu is then inert behind the dialog and out of reach, so it is not measured in
+         that state: only what people can see and use is. */
+      .site-nav a[aria-current='page'] { border-bottom-color: #1a5fb4; }
+      dialog { width: min(24rem, calc(100vw - 4rem)); padding: 16px; color: #1a1a1a; background: #ffffff; border: 2px solid #1a1a1a; }
+      dialog::backdrop { background: rgb(0 0 0 / 0.6); }
+      label { display: block; margin-bottom: 4px; }
+      input { font: inherit; padding: 8px; box-sizing: border-box; width: 100%; border: 1px solid #767676; background: #ffffff; color: #1a1a1a; }
+      button { font: inherit; min-height: 44px; padding: 0 16px; margin-top: 12px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li><a href="/" id="nav-home">Home</a></li>
+          <li><a href="/shop" id="nav-shop" aria-current="page">Shop</a></li>
+          <li><a href="/help" id="nav-help">Help</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Shop</h1>
+      <p>Rain jackets, boots and umbrellas.</p>
+      <dialog id="search" aria-labelledby="search-title">
+        <h2 id="search-title" tabindex="-1" autofocus>Search the shop</h2>
+        <form method="dialog">
+          <label for="search-query">Search for</label>
+          <input id="search-query" type="search" />
+          <button type="submit">Close</button>
+        </form>
+      </dialog>
+    </main>
+    <script>
+      // The search dialog opens as the page loads, as a "search" shortcut would.
+      document.getElementById('search').showModal();
+    </script>
+  </body>
+</html>
