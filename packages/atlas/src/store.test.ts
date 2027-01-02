@@ -180,3 +180,56 @@ describe('Atlas store', () => {
     expect(store.listScans({ limit: 2, offset: 4 })).toHaveLength(1);
   });
 });
+
+describe('Atlas history and comparisons', () => {
+  const page2 = 'https://example.com/about';
+  const c = finding({ id: 'c', page: { url: page2, state: 'default', viewport: 'desktop' } });
+  const twoPages = [{ url: 'https://example.com/' }, { url: page2 }];
+
+  it("lists a page's versions newest first, with counts and coverage", () => {
+    const first = ingest(at(result([a, b, c], twoPages), 1));
+    const second = ingest(at(result([b], twoPages), 2), { source: 'extension' });
+    const history = store.pageHistory('https://example.com');
+    expect(history.map((v) => v.scanId)).toEqual([second.scanId, first.scanId]);
+    expect(history[0]).toMatchObject({
+      viewport: 'desktop',
+      source: 'extension',
+      lifecycle: false,
+      counts: { violation: 0, likely: 1, needsReview: 0 },
+      states: [{ state: 'default', coverage: 'covered' }],
+      errors: 0,
+      incomplete: 0,
+    });
+    expect(history[1]?.counts).toEqual({ violation: 1, likely: 1, needsReview: 0 });
+    expect(store.pageHistory('https://example.com/', { limit: 1, offset: 1 })).toHaveLength(1);
+    expect(store.pageHistory('https://example.com/', { viewport: 'mobile' })).toEqual([]);
+    expect(store.pageHistory('https://example.com/missing')).toEqual([]);
+  });
+
+  it('shows the findings of one version, whole or for one page', () => {
+    const { scanId } = ingest(result([a, b, c], twoPages));
+    expect(store.scanFindings(scanId)?.map((f) => f.id)).toEqual(['a', 'c', 'b']);
+    expect(store.scanFindings(scanId, { url: `${page2}/` })?.map((f) => f.id)).toEqual(['c']);
+    expect(store.scanFindings('nope')).toBeUndefined();
+  });
+
+  it('compares two scans, whole or for one page', () => {
+    const first = ingest(at(result([a, b, c], twoPages), 1));
+    const second = ingest(at(result([b], twoPages), 2));
+    const whole = store.compareScans(first.scanId, second.scanId);
+    expect(whole?.fixed.map((f) => f.id)).toEqual(['a', 'c']);
+    expect(whole?.recurring.map((f) => f.id)).toEqual(['b']);
+    const one = store.compareScans(first.scanId, second.scanId, { url: page2 });
+    expect(one?.fixed.map((f) => f.id)).toEqual(['c']);
+    expect(one?.recurring).toEqual([]);
+    expect(store.compareScans(first.scanId, 'nope')).toBeUndefined();
+  });
+
+  it('never calls a finding fixed when the later scan was from the extension', () => {
+    const first = ingest(at(result([a]), 1));
+    const second = ingest(at(result([]), 2), { source: 'extension' });
+    const d = store.compareScans(first.scanId, second.scanId);
+    expect(d?.fixed).toEqual([]);
+    expect(d?.unverified.map((f) => f.id)).toEqual(['a']);
+  });
+});
