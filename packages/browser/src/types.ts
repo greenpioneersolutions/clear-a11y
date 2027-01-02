@@ -278,7 +278,7 @@ export interface Engine {
    */
   close?(): Promise<void>;
   /**
-   * Opt-in rule families (`ai`, `pdf`, `persona`, `ocr`) this engine instance was on for but could not
+   * Opt-in rule families (`ai`, `pdf`, `persona`, `ocr`, `flash`) this engine instance was on for but could not
    * finish on every page and state it should have: a failed or capped AI request, a PDF left
    * unchecked, a skipped persona task. Cumulative for the instance; the runner reads it once when
    * it assembles the result (`ScanResult.incompleteFamilies`), so those families' missing

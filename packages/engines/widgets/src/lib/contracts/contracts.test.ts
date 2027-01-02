@@ -38,6 +38,9 @@ describe('KEYBOARD_CONTRACTS', () => {
     expect(KEYBOARD_CONTRACTS.tree.checks.flatMap((c) => c.keys)).toEqual(
       expect.arrayContaining(['Tab', 'ArrowDown', 'ArrowRight', 'Enter', 'click']),
     );
+    expect(KEYBOARD_CONTRACTS.treegrid.checks.flatMap((c) => c.keys)).toEqual(
+      expect.arrayContaining(['Tab', 'ArrowDown', 'ArrowRight', 'Enter', 'Space', 'click']),
+    );
     expect(KEYBOARD_CONTRACTS.feed.checks.flatMap((c) => c.keys)).toEqual(['Tab', 'Control+End']);
     expect(KEYBOARD_CONTRACTS.grid.checks[1]?.keys).toEqual([
       'ArrowRight',

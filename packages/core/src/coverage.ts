@@ -47,7 +47,7 @@ export const CoverageViewSchema = z.strictObject({
   status: CoverageStatusSchema,
   /** Entry points of every indexed scan that touched this page view, finished or not. */
   sources: uniqueList(RunEventSourceSchema),
-  /** Opt-in families (`ai`, `pdf`, `persona`, `ocr`) finished by any scan that listed it as covered. */
+  /** Opt-in families (`ai`, `pdf`, `persona`, `ocr`, `flash`) finished by any scan that listed it as covered. */
   optIn: uniqueList(OptInFamilySchema, OPT_IN_FAMILIES.length),
   /** When the newest scan that touched it finished (ISO 8601). Absent when not scanned. */
   lastScannedAt: z.iso.datetime({ offset: true }).optional(),

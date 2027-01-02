@@ -14,6 +14,7 @@ import {
 } from '../rules/part-language-mismatch.js';
 import { languageName, type LanguageVerdict } from './content-language.js';
 import { loadFallbackDetector, type FallbackDetector } from './fallback-detector.js';
+import { runFrameLanguageChecks } from './frame-language.js';
 import { atFinding, quote } from './findings.js';
 import {
   confidenceWithHeader,
@@ -68,6 +69,7 @@ export interface RawLanguageRead {
  * phrases are judged on their own (3.1.2). The detector is loaded lazily; if it can't be, the
  * checks are skipped with a warning. The fallback detector for the page's language (#209) is loaded
  * the same way; without it, the page is judged by eld, the script check and the claims alone.
+ * Same-origin frames whose document has no `lang` are checked here too (`runFrameLanguageChecks`).
  */
 export async function runLanguageChecks(ctx: PageContext): Promise<Finding[]> {
   let detector: LanguageDetector;
@@ -99,6 +101,9 @@ export async function runLanguageChecks(ctx: PageContext): Promise<Finding[]> {
   claims = withResponseHeader(claims, ctx.url, header);
   const full = claims ? { ...read, claims } : read;
   const findings = judgeLanguageRead(ctx, full, detector, fallback);
+  // Same-origin frames whose document sets no language (#562): a frame doesn't take the page's.
+  const pageLang = read.langs.find((l) => l.page)?.lang ?? null;
+  findings.push(...(await runFrameLanguageChecks(ctx, detector, pageLang)));
   // Say what wasn't checked (#209, ADR 0026): a page too short to judge, or in a language the
   // detector doesn't know, is listed as not checked for this rule instead of passing silently.
   // Too little text has its own reason, which isn't a gap: it doesn't make the run partial

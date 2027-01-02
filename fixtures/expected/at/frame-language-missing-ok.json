@@ -1,0 +1,6 @@
+{
+  "page": "at/frame-language-missing-ok.html",
+  "title": "Visit the library: frames whose pages set their own language",
+  "correctPattern": true,
+  "issues": []
+}

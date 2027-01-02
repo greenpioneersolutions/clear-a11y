@@ -6,6 +6,7 @@ import {
   collectFixtureFindings,
   externalBenchmarkToMarkdown,
   runBypassDiagnostic,
+  runFlashBenchmark,
   runExternalBenchmark,
   runNativeBenchmark,
   runOcrBenchmark,
@@ -18,6 +19,7 @@ import {
   fixturesExpectedDir,
   fixturesExternalDir,
   fixturesExternalExpectedDir,
+  fixturesFlashExpectedDir,
   fixturesNativeExpectedDir,
   fixturesNativeRecordedDir,
   fixturesOcrExpectedDir,
@@ -172,6 +174,16 @@ async function main() {
           onDocument: (doc, n) => console.log(`  ${doc}: ${n} finding(s)`),
         })
       : undefined;
+  // Flash layer: the opt-in flash check (visual.flash, SC 2.3.1) on the pages of
+  // fixtures/expected-flash, scored separately. The site scan leaves its barrier page out.
+  const flash =
+    layers && (!args.filter || args.filter.startsWith('flash'))
+      ? await runFlashBenchmark({
+          siteDir: fixturesSiteDir(),
+          expectedDir: fixturesFlashExpectedDir(),
+          onPage: (page, n) => console.log(`  ${page} (flash): ${n} finding(s)`),
+        })
+      : undefined;
   // OCR layer: the opt-in engine-ocr on the pages of fixtures/expected-ocr, scored separately. The
   // site scan leaves its barrier pages out (the site numbers are unchanged).
   const ocr =
@@ -210,6 +222,7 @@ async function main() {
       gaps: site.gaps,
       ...(repo ? { repo } : {}),
       ...(pdf ? { pdf } : {}),
+      ...(flash ? { flash } : {}),
       ...(ocr ? { ocr } : {}),
       ...(native ? { native } : {}),
       timing: { siteScanMs, concurrency: args.concurrency, tabWalk: timing.entries },
@@ -233,7 +246,7 @@ async function main() {
     concurrency: args.concurrency,
     siteScanMs,
   });
-  const run = { result, repo, pdf, ocr, native, ai: Boolean(ai), tabWalk };
+  const run = { result, repo, pdf, flash, ocr, native, ai: Boolean(ai), tabWalk };
   const { json, md } = seededFiles(run);
   await writeResults(outDir, args.label, json, md);
   logSeededSummary(run, outDir);

@@ -15,6 +15,14 @@ export const VisualConfigSchema = z.looseObject({
   motion: z.boolean().default(true),
   /** SC 2.2.2: animated GIF, APNG and WebP images without a pause control. */
   animatedImages: z.boolean().default(true),
+  /**
+   * SC 2.3.1: record the page at 30 frames a second of page time and measure general and red
+   * flashes (after EA's IRIS). Off by default: it takes several seconds per page. Default state
+   * only.
+   */
+  flash: z.boolean().default(false),
+  /** Page time the flash check records (ms). At least one second, at most ten. */
+  flashObserveMs: z.number().int().min(1_000).max(10_000).default(3_000),
   /** SC 1.3.4: content restricted to portrait or landscape. */
   orientation: z.boolean().default(true),
   /** How long the page is watched for script-driven motion (ms). */

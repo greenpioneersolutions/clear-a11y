@@ -3,6 +3,7 @@ import { navMenuKeyboardRule } from './nav-menu-keyboard.js';
 import { dialogControlsKeyboardRule } from './dialog-controls-keyboard.js';
 import { carouselKeyboardRule } from './carousel-keyboard.js';
 import { consentBannerKeyboardRule } from './consent-banner-keyboard.js';
+import { treegridKeyboardRule } from './treegrid-keyboard.js';
 import { feedKeyboardRule } from './feed-keyboard.js';
 import { dragKeyboardRule } from './drag-keyboard.js';
 import { widgetRelationshipsRule } from './widget-relationships.js';
@@ -26,6 +27,7 @@ export const rules: RuleMeta[] = [
   dialogControlsKeyboardRule,
   carouselKeyboardRule,
   consentBannerKeyboardRule,
+  treegridKeyboardRule,
   feedKeyboardRule,
   dragKeyboardRule,
   widgetRelationshipsRule,
