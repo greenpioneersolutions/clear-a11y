@@ -201,7 +201,7 @@ claude mcp add --transport http clear-a11y-team https://a11y.example.com/mcp \
 
 The server keeps every scan it runs in Atlas ([RFC 0003](rfcs/0003-atlas.md)), at `$DATA_DIR/atlas.db`: each page's history, which findings are open, fixed or not re-checked, a site map and search, under `/atlas`. On the first start it adds the newest 1,000 scans already in `DATA_DIR`. Scheduled scans can mark findings fixed; scans started with `POST /scans` open and reopen findings but never mark one fixed. Routes and details: [server README](../apps/server/README.md#atlas).
 
-To share Atlas read-only with your team before sign-in exists, set `ATLAS_OPEN_READ=true`. The Atlas read routes then answer without the token; Atlas changes and every other route (scans, schedules, runs, `/mcp`) still need it.
+To share Atlas read-only with your team before sign-in exists, set `ATLAS_OPEN_READ=true`. The Atlas read routes then answer without the token; Atlas changes and every other route (scans, schedules, runs, `/mcp`) still need it. Reads without the token are limited to `ATLAS_OPEN_READ_PER_MINUTE` per client IP (default 120); requests with the token are never limited.
 
 > **Privacy:** with `ATLAS_OPEN_READ` on, anyone who can reach the server can read every uploaded URL, selector and screenshot. Turn it on only where everyone who can reach the server may see all of that.
 

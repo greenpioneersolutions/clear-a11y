@@ -372,6 +372,30 @@ describe('Atlas API with ATLAS_OPEN_READ=true', () => {
   });
 });
 
+describe('Atlas API with ATLAS_OPEN_READ=true and a low open-read limit', () => {
+  let app: INestApplication;
+  let dir: string;
+  const auth = { Authorization: `Bearer ${TOKEN}` };
+  const http = () => request(app.getHttpServer());
+
+  beforeAll(async () => {
+    ({ app, dir } = await start({
+      CLEAR_A11Y_TOKEN: TOKEN,
+      ATLAS_OPEN_READ: 'true',
+      ATLAS_OPEN_READ_PER_MINUTE: '2',
+    }));
+  });
+  afterAll(() => stop(app, dir));
+
+  it('limits reads without the token per client, but never reads with it', async () => {
+    await http().get('/atlas/sites').expect(200);
+    await http().get('/atlas/sites').expect(200);
+    const limited = await http().get('/atlas/sites').expect(429);
+    expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+    for (let i = 0; i < 3; i++) await http().get('/atlas/sites').set(auth).expect(200);
+  });
+});
+
 describe('Atlas API on loopback with no token', () => {
   let app: INestApplication;
   let dir: string;

@@ -572,6 +572,7 @@ The tools are the same code as the local `@clear-a11y/mcp` server ([`@clear-a11y
 | `CLEAR_A11Y_MCP_MAX_CONCURRENT`       | `1`                       | Scans and keyboard walks `/mcp` runs at once (1 to 16).                                                                                                                                   |
 | `CLEAR_A11Y_ALLOW_APP_SCANS`          | `off`                     | `on` (also `true` or `1`) accepts native app scans (`kind: "app"`). See [Native app scans](#native-app-scans).                                                                            |
 | `CLEAR_A11Y_APPIUM_URL`               | `http://127.0.0.1:4723`   | The Appium server app scans drive (an `http://` or `https://` URL). Requests cannot change it.                                                                                            |
+| `ATLAS_OPEN_READ_PER_MINUTE`          | `120`                     | Atlas reads without the token, per client IP per minute, while `ATLAS_OPEN_READ` is on; `0` turns it off. Requests with the token are never limited.                                      |
 | `ATLAS_OPEN_READ`                     | `off`                     | `on` (also `true` or `1`) lets Atlas read routes answer without the token. Admin routes and every other route still need it. See [Read-only sharing](#read-only-sharing-atlas_open_read). |
 
 ## Security model

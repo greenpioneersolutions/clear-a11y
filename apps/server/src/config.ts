@@ -75,6 +75,11 @@ export interface ServerConfig {
    * routes and every other route still need it. Off by default.
    */
   atlasOpenRead: boolean;
+  /**
+   * `ATLAS_OPEN_READ_PER_MINUTE`: Atlas reads without the token, per client IP per minute, while
+   * `ATLAS_OPEN_READ` is on. `0` turns the limit off. Requests with the token are never limited.
+   */
+  atlasOpenReadPerMinute: number;
 }
 
 const LOOPBACK_NAMES = new Set(['localhost', 'ip6-localhost', 'ip6-loopback']);
@@ -136,6 +141,7 @@ const EnvSchema = z.object({
     }, 'CLEAR_A11Y_APPIUM_URL must be an http:// or https:// URL, e.g. http://127.0.0.1:4723')
     .default('http://127.0.0.1:4723'),
   ATLAS_OPEN_READ: z.enum(['true', 'false', '1', '0', 'on', 'off']).default('off'),
+  ATLAS_OPEN_READ_PER_MINUTE: int(0, 100_000).default(120),
 });
 
 const list = (value: string) =>
@@ -247,5 +253,6 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     appiumUrl: trimTrailingSlashes(e.CLEAR_A11Y_APPIUM_URL),
     atlasDbPath: join(dataDir, 'atlas.db'),
     atlasOpenRead: ['true', '1', 'on'].includes(e.ATLAS_OPEN_READ),
+    atlasOpenReadPerMinute: e.ATLAS_OPEN_READ_PER_MINUTE,
   };
 }

@@ -204,6 +204,12 @@ describe('loadServerConfig', () => {
     expect(loadServerConfig({ ATLAS_OPEN_READ: value }).atlasOpenRead).toBe(expected);
   });
 
+  it('limits anonymous Atlas reads to 120 a minute by default', () => {
+    expect(loadServerConfig({}).atlasOpenReadPerMinute).toBe(120);
+    expect(loadServerConfig({ ATLAS_OPEN_READ_PER_MINUTE: '0' }).atlasOpenReadPerMinute).toBe(0);
+    expect(() => loadServerConfig({ ATLAS_OPEN_READ_PER_MINUTE: '-1' })).toThrow(ConfigError);
+  });
+
   it('refuses other ATLAS_OPEN_READ values', () => {
     expect(() => loadServerConfig({ ATLAS_OPEN_READ: 'yes' })).toThrow(ConfigError);
     expect(() => loadServerConfig({ ATLAS_OPEN_READ: 'yes' })).toThrow(/ATLAS_OPEN_READ/);

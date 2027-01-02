@@ -1,5 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import {
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   Optional,
@@ -13,6 +15,7 @@ import { atlasAccess } from '@clear-a11y/atlas';
 import { AtlasService } from '../atlas/atlas.service.js';
 import type { ServerConfig } from '../config.js';
 import { SERVER_CONFIG } from '../tokens.js';
+import { FixedWindowLimiter } from './rate-limit.js';
 
 const PUBLIC_KEY = 'clear-a11y:public';
 /** Marks a route as reachable without the bearer token (only /health). */
@@ -46,11 +49,16 @@ export function bearerToken(header: string | string[] | undefined): string | und
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
+  /** Anonymous Atlas reads per client IP (`ATLAS_OPEN_READ_PER_MINUTE`). */
+  private readonly openReadLimiter: FixedWindowLimiter;
+
   constructor(
     @Inject(SERVER_CONFIG) private readonly config: ServerConfig,
     @Inject(Reflector) private readonly reflector: Reflector,
     @Optional() @Inject(AtlasService) private readonly atlas?: AtlasService,
-  ) {}
+  ) {
+    this.openReadLimiter = new FixedWindowLimiter(config.atlasOpenReadPerMinute);
+  }
 
   canActivate(context: ExecutionContext): boolean {
     const expected = this.config.token;
@@ -64,9 +72,21 @@ export class AuthGuard implements CanActivate {
       headers: Record<string, string | string[] | undefined>;
       method?: string;
       path?: string;
+      ip?: string;
     }>();
     if (tokenMatches(bearerToken(req.headers['authorization']), expected)) return true;
-    if (this.isOpenAtlasRead(context, req)) return true;
+    if (this.isOpenAtlasRead(context, req)) {
+      const wait = this.openReadLimiter.take(req.ip ?? 'unknown');
+      if (!wait) return true;
+      context
+        .switchToHttp()
+        .getResponse<{ setHeader(n: string, v: string): void }>()
+        .setHeader('Retry-After', String(wait));
+      throw new HttpException(
+        'Too many Atlas requests without the token; try again later.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
     const res = context.switchToHttp().getResponse<{ setHeader(n: string, v: string): void }>();
     res.setHeader('WWW-Authenticate', 'Bearer realm="clear-a11y"');
     throw new UnauthorizedException('Missing or invalid bearer token.');
