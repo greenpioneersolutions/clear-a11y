@@ -1,0 +1,19 @@
+/* Design tokens: the colors every component uses. */
+:root {
+  --gray-900: #1a1a1a;
+  --gray-600: #595959;
+  --gray-500: #777777;
+  --gray-400: #999;
+
+  --color-text: var(--gray-900);
+  --color-text-secondary: var(--gray-600);
+  --color-text-muted: #777;
+  --color-caption: var(--gray-500);
+  --color-link: rgb(26 95 180);
+  --color-placeholder: hsl(0 0% 55%);
+  --color-border-field: rgba(153, 153, 153, 1);
+}
+
+[data-theme='dark'] {
+  --color-text-muted: #a0a0a0; /* not #777: only the light definition matches a #777777 failure */
+}

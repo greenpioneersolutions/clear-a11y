@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createFinding, ScanResultSchema, type Finding } from '@clear-a11y/core';
 import { fixturesReposDir } from '@clear-a11y/test-utils';
-import { mapFindingsToSource, scanRepo } from '../src/index.js';
+import { loadDesignTokens, mapFindingsToSource, scanRepo } from '../src/index.js';
 
 interface Expected {
   correctFiles: string[];
@@ -260,5 +260,130 @@ describe('mapFindingsToSource on the React sample', () => {
     // "icon-button" is used in four places: a candidate list, never a guessed location.
     expect(closeLink?.source).toBeUndefined();
     expect(attr?.source).toEqual({ file: 'src/components/Banner.tsx', line: 7 });
+  });
+});
+
+describe('design tokens on the design-tokens sample', () => {
+  const root = repoDir('design-tokens-sample');
+  const contrast = (
+    ruleId: string,
+    data: Record<string, unknown>,
+    message = 'Text has too little contrast.',
+  ): Finding =>
+    createFinding({
+      ruleId,
+      wcag: ['1.4.3'],
+      tier: 'violation',
+      confidence: 0.95,
+      engine: ruleId.startsWith('static/') ? 'engine-static' : 'engine-visual',
+      page: { url: 'http://127.0.0.1:5173/' },
+      target: { selector: '.note' },
+      message,
+      fix: 'Change the color.',
+      evidence: { data },
+    });
+  const axe = (fg: string) =>
+    contrast(
+      'static/color-contrast',
+      { axeRule: 'color-contrast', suggestedColor: '#767676', suggestedRatio: 4.54 },
+      `Elements must meet minimum color contrast ratio thresholds: Element has insufficient color contrast of 4.47 (foreground color: ${fg}, background color: #ffffff, font size: 12.0pt (16px), font weight: normal). Expected contrast ratio of 4.5:1`,
+    );
+  const tokensOf = (f: Finding | undefined) =>
+    (
+      f?.evidence.data?.['designTokens'] as {
+        tokens: { name: string; file: string; line: number }[];
+      }
+    )?.tokens.map((t) => `${t.name} ${t.file}:${t.line}`);
+
+  it('reads CSS, Sass, a Vue style block and a W3C tokens file, skipping non-color tokens', async () => {
+    const index = await loadDesignTokens(root);
+    expect(index.truncated).toBe(false);
+    expect(index.byColor.get('#777777')?.map((t) => `${t.name} ${t.file}:${t.line}`)).toEqual([
+      '$text-faint src/styles/_legacy.scss:2',
+      '$border-soft src/styles/_legacy.scss:4',
+      '--gray-500 src/styles/tokens.css:5',
+      '--color-text-muted src/styles/tokens.css:10',
+      '--color-caption src/styles/tokens.css:11',
+      'color.gray.500 tokens/color.tokens.json:5',
+      'color.text.subtle tokens/color.tokens.json:9',
+    ]);
+    expect(index.byName.get('--badge-fg')?.[0]).toMatchObject({
+      file: 'src/components/Badge.vue',
+      line: 7,
+      colors: ['#6e6e6e'],
+    });
+    // Strings are not definitions, and a dimension token is not a color token.
+    expect(index.byName.has('--not-a-token')).toBe(false);
+    expect(index.byName.has('spacing.small')).toBe(false);
+  });
+
+  it('names the referenced token, the value matches and nothing for a color no token has', async () => {
+    const [muted, dark, placeholder, border, badge, several, single, none] =
+      await mapFindingsToSource(
+        [
+          contrast('visual/contrast-over-background', {
+            color: 'rgb(119, 119, 119)',
+            colorRule: { selector: '.note', property: 'color', value: 'var(--color-text-muted)' },
+            suggestedColor: '#767676',
+          }),
+          contrast('visual/contrast-over-background', {
+            color: 'rgb(160, 160, 160)',
+            colorRule: { selector: '.note', property: 'color', value: 'var(--color-text-muted)' },
+          }),
+          contrast('visual/placeholder-contrast', { color: 'rgb(140, 140, 140)' }),
+          contrast('visual/non-text-contrast', {
+            colorRule: {
+              selector: 'input',
+              property: 'border-color',
+              value: 'var(--color-border-field)',
+            },
+          }),
+          contrast('visual/contrast-over-background', { color: 'rgb(110, 110, 110)' }),
+          axe('#777777'),
+          axe('#999999'),
+          axe('#4a4a4a'),
+        ],
+        root,
+        { css: false, files: [] },
+      );
+    expect(muted?.evidence.data?.['designTokens']).toMatchObject({
+      color: '#777777',
+      part: 'text',
+      match: 'reference',
+      total: 1,
+    });
+    expect(tokensOf(muted)).toEqual(['--color-text-muted src/styles/tokens.css:10']);
+    expect(muted?.fix).toBe(
+      'Change the color. The text color #777777 comes from the design token `--color-text-muted` in src/styles/tokens.css:10; the suggested passing color is #767676. Change the token, not this one element, if it is meant for this use: every element that uses it gets the fix.',
+    );
+    // The dark theme's definition of the same token.
+    expect(tokensOf(dark)).toEqual(['--color-text-muted src/styles/tokens.css:18']);
+    expect(tokensOf(placeholder)).toEqual(['--color-placeholder src/styles/tokens.css:13']);
+    expect(border?.evidence.data?.['designTokens']).toMatchObject({
+      part: 'border',
+      match: 'reference',
+    });
+    expect(tokensOf(border)).toEqual(['--color-border-field src/styles/tokens.css:14']);
+    expect(tokensOf(badge)).toEqual(['--badge-fg src/components/Badge.vue:7']);
+    // Seven tokens have #777777: aliases first, five listed.
+    expect(several?.evidence.data?.['designTokens']).toMatchObject({ match: 'value', total: 7 });
+    expect(tokensOf(several)).toEqual([
+      '$border-soft src/styles/_legacy.scss:4',
+      '--color-caption src/styles/tokens.css:11',
+      'color.text.subtle tokens/color.tokens.json:9',
+      '$text-faint src/styles/_legacy.scss:2',
+      '--gray-500 src/styles/tokens.css:5',
+    ]);
+    expect(several?.fix).toContain(
+      'The text color #777777 is the value of 7 design tokens (the first 5 are listed): `$border-soft` in src/styles/_legacy.scss:4 (an alias of `$text-faint`), ',
+    );
+    expect(tokensOf(single)).toEqual([
+      '--gray-400 src/styles/tokens.css:6',
+      '--color-border-field src/styles/tokens.css:14',
+    ]);
+    expect(none?.evidence.data?.['designTokens']).toBeUndefined();
+    expect(none?.fix).toBe('Change the color.');
+    // Ids and tiers don't change.
+    expect(muted?.tier).toBe('violation');
   });
 });

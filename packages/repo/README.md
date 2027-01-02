@@ -71,28 +71,31 @@ Strategies: the `data-clear-a11y-src="src/Card.tsx:12"` attribute convention (al
 
 Findings whose evidence names the CSS rule responsible (engine-keyboard's `focusStyleRules`, engine-visual's `colorRule.sheet` and `cause[].sheet`) also get `evidence.data.cssSource` (`file`, `line`, `via`) when that rule is found in the repo: the dev server serves the repo file as it is (checked line by line), or the style sheet's source map points at the original file. Only the page's own local server is read, redirects aren't followed and sizes are bounded. When the element itself can't be located, the stylesheet line becomes the finding's `source` (strategy `css-rule`); an existing `source` is never replaced. See [Repo scanning](../../docs/repo-scanning.md#css-rules-the-stylesheet-line).
 
+Contrast findings (`static/color-contrast` and engine-visual's contrast rules) whose failing color is the color of a design token in the repo also get `evidence.data.designTokens` and a sentence in their fix: "The text color #777777 comes from the design token `--color-text-muted` in src/styles/tokens.css:10; the suggested passing color is #767676." Tokens are CSS custom properties, Sass variables and W3C Design Tokens JSON files; aliases are followed and colors are compared exactly. The token the CSS rule references (`var(--name)`) wins; otherwise every token with the same color is listed (at most five). Pass `designTokens: false` to turn it off. See [Repo scanning](../../docs/repo-scanning.md#design-tokens-the-token-behind-a-failing-color).
+
 `linkHandlerSources(findings)` runs after the mapping on a repo scan's static and runtime findings together. A runtime 3.2.1 or 3.2.2 finding (`keyboard/context-change-on-focus`, `states/context-change-on-input`) on the same element as `repo/context-change/on-focus` or `on-input` takes the handler's file and line as its `source`, and the repo finding is folded into it. See [Repo scanning](../../docs/repo-scanning.md#changes-of-context-the-handler-line).
 
 ## API
 
-| Export                                                        | Purpose                                                                           |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `scanRepo(options)`                                           | Static layer: detect + lint + normalize into `{ result, detection, notices }`.    |
-| `detectRepo(path)` / `detectFromInput()`                      | Package manager, frameworks, Storybook, TypeScript, source folders, linters.      |
-| `listSourceFiles(root, dirs, options)`                        | Safe file walk (skips build output, tests, stories, symlinks, large files).       |
-| `lintRepo()` / `lintSource()`                                 | The lint layer, on disk or in memory.                                             |
-| `lintSvelteSource()`, `loadSvelteCompiler()`                  | Svelte compiler warnings for one `.svelte` file; load the optional peer `svelte`. |
-| `toFindings()` / `RULE_MAP`                                   | Normalization and the WCAG/tier map.                                              |
-| `mapFindingsToSource()`                                       | Runtime → source mapping.                                                         |
-| `linkHandlerSources()`, `matchHandler()`                      | Runtime 3.2.1/3.2.2 findings → the handler line the repo rules found.             |
-| `cssRuleRefOf()`, `createCssSourceResolver()`                 | A finding's CSS rule (style sheet URL and line) → a repo stylesheet and line.     |
-| `sourceAttributesProbe`, `reactDebugSourceProbe`              | Page-side helpers for Playwright's `evaluate`.                                    |
-| `chooseRuntime(detection, config)`                            | Which runtime layer applies (Storybook URL, built Storybook, dev server, none).   |
-| `parseStoryIndex()`, `selectStories()`, `storyIframeUrl()`    | Storybook `index.json` (v3 to v5), filtering and caps, preview iframe URLs.       |
-| `readStaticStoryIndex()`, `fetchStoryIndex()`, `isLocalUrl()` | Load the index from `storybook-static/` or a localhost Storybook.                 |
-| `detectFramework()`, `buildDevCommand()`                      | Dev-server framework and the `<pm> run <script>` command with port and env.       |
-| `planDevServer()`, `startDevServer()`                         | Plan (reads package.json, checks `node_modules`) and start with readiness wait.   |
-| `spawnManaged()`, `killTree()`, `waitForReady()`              | Child process in its own group, tree kill, readiness polling.                     |
+| Export                                                                  | Purpose                                                                           |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `scanRepo(options)`                                                     | Static layer: detect + lint + normalize into `{ result, detection, notices }`.    |
+| `detectRepo(path)` / `detectFromInput()`                                | Package manager, frameworks, Storybook, TypeScript, source folders, linters.      |
+| `listSourceFiles(root, dirs, options)`                                  | Safe file walk (skips build output, tests, stories, symlinks, large files).       |
+| `lintRepo()` / `lintSource()`                                           | The lint layer, on disk or in memory.                                             |
+| `lintSvelteSource()`, `loadSvelteCompiler()`                            | Svelte compiler warnings for one `.svelte` file; load the optional peer `svelte`. |
+| `toFindings()` / `RULE_MAP`                                             | Normalization and the WCAG/tier map.                                              |
+| `mapFindingsToSource()`                                                 | Runtime → source mapping.                                                         |
+| `linkHandlerSources()`, `matchHandler()`                                | Runtime 3.2.1/3.2.2 findings → the handler line the repo rules found.             |
+| `cssRuleRefOf()`, `createCssSourceResolver()`                           | A finding's CSS rule (style sheet URL and line) → a repo stylesheet and line.     |
+| `loadDesignTokens()`, `createDesignTokenLoader()`, `withDesignTokens()` | A contrast finding's failing color → the repo's design tokens with that color.    |
+| `sourceAttributesProbe`, `reactDebugSourceProbe`                        | Page-side helpers for Playwright's `evaluate`.                                    |
+| `chooseRuntime(detection, config)`                                      | Which runtime layer applies (Storybook URL, built Storybook, dev server, none).   |
+| `parseStoryIndex()`, `selectStories()`, `storyIframeUrl()`              | Storybook `index.json` (v3 to v5), filtering and caps, preview iframe URLs.       |
+| `readStaticStoryIndex()`, `fetchStoryIndex()`, `isLocalUrl()`           | Load the index from `storybook-static/` or a localhost Storybook.                 |
+| `detectFramework()`, `buildDevCommand()`                                | Dev-server framework and the `<pm> run <script>` command with port and env.       |
+| `planDevServer()`, `startDevServer()`                                   | Plan (reads package.json, checks `node_modules`) and start with readiness wait.   |
+| `spawnManaged()`, `killTree()`, `waitForReady()`                        | Child process in its own group, tree kill, readiness polling.                     |
 
 Docs: [Repo scanning](../../docs/repo-scanning.md).
 

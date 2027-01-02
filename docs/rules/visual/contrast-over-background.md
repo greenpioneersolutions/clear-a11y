@@ -82,6 +82,8 @@ Give the text a background it can rely on:
 
 Check the contrast against the lightest (or darkest) part of the image that sits behind the letters, not the average.
 
+**In a repo scan, the finding names the design token.** When the CSS rule that sets the color uses a custom property (`color: var(--color-text-muted)`) that the repo defines, the fix names that token with its file and line: "The text color #777777 comes from the design token `--color-text-muted` in src/styles/tokens.css:10; the suggested passing color is #767676." Change the token, and every element that uses it gets the fix. When the rule sets the color some other way, every token in the repo with the same color is listed (up to five), as a hint you check. The same data is in `evidence.data.designTokens`. See [Repo scanning](../../repo-scanning.md#design-tokens-the-token-behind-a-failing-color).
+
 ## WCAG
 
 [SC 1.4.3 Contrast (Minimum)](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) (AA). The Understanding document notes that for text over images, the contrast is measured against the background around the letters.
