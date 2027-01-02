@@ -117,6 +117,10 @@ export interface EssayPage extends SitePage {
   dek: string;
   /** First published, ISO (2027-01-01). */
   date: string;
+  /** Who wrote it. Essays are the project's public voice: a maintainer approves each one. */
+  author: string;
+  /** Topics, shown on the essay, in the index and as categories in the feed. */
+  tags: readonly string[];
 }
 
 /** The essays in What we believe, newest first. */
@@ -129,6 +133,30 @@ export const ESSAYS: readonly EssayPage[] = [
       'The WCAG success criteria accessibility audits fail most often, what it takes to catch each kind, and where Clear A11Y stands.',
     dek: 'Most of them are the ones a rules scanner can’t see. Here is the list, what it takes to catch each kind, and where Clear A11Y stands on every one.',
     date: '2027-01-01',
+    author: 'The Clear A11Y maintainers',
+    tags: ['WCAG', 'Testing'],
+  },
+  {
+    path: 'what-we-believe/deterministic-first/',
+    label: 'Deterministic first, AI second, people decide',
+    title: 'Deterministic first, AI second, people decide',
+    description:
+      'The three principles behind Clear A11Y, in plain language: measure what code can measure, ask AI only for judgment, and let people make the final call.',
+    dek: 'Three principles decide how Clear A11Y tests a page, and why you can trust what it tells you.',
+    date: '2027-01-01',
+    author: 'The Clear A11Y maintainers',
+    tags: ['Principles', 'AI', 'Trust'],
+  },
+  {
+    path: 'what-we-believe/what-automation-still-misses/',
+    label: 'What automation still misses',
+    title: 'What automation still misses',
+    description:
+      'Where rules scanners and AI fall short in accessibility testing, what recent research says about closing the gap, and what still needs a person.',
+    dek: 'Rules scanners and AI both fall short in predictable places. Here is where, what the research says about closing the gap, and what still needs a person.',
+    date: '2027-01-01',
+    author: 'The Clear A11Y maintainers',
+    tags: ['Testing', 'AI', 'Research'],
   },
 ];
 

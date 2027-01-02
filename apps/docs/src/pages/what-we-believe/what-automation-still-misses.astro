@@ -1,0 +1,150 @@
+---
+/**
+ * Essay (#223): "What automation still misses", from the 2026-12 market review (#186). Every claim
+ * was checked against its source on 1 January 2027, and corrected where the review overstated it:
+ * Deque's figures are for Claude with open-source axe-core; the GDS ranking comes from mostly
+ * automated monitoring; InterA11y's baseline is "LLM-driven"; the "first EAA fines" claim is left
+ * out (no primary source). The two preprint figures are allowed in scripts/lib/bench-guard.ts.
+ *
+ * Not a marketing page under ADR 0033: no planted problems, and the docs dogfood scan holds it to
+ * zero findings (ESSAYS in src/site/pages.ts).
+ */
+import EssayLayout from '../../components/brand/EssayLayout.astro';
+import MarketingLayout from '../../layouts/MarketingLayout.astro';
+import { DOCS_LINKS, essayPage, marketingPage } from '../../site/pages.ts';
+
+const page = essayPage('what-we-believe/what-automation-still-misses/');
+const whyItMatters = marketingPage('why-it-matters/');
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const to = (path: string) => `${base}${path}`;
+
+const src = {
+  gds: 'https://www.gov.uk/government/publications/accessibility-monitoring-of-public-sector-websites-and-mobile-apps-from-2022-to-2024',
+  dequeClaude: 'https://www.deque.com/get-predictable-results-using-claude-for-accessibility-testing/',
+  interA11y: 'https://arxiv.org/abs/2610.39488',
+  detectBench: 'https://arxiv.org/abs/2611.35506',
+  dequeIgt: 'https://www.deque.com/blog/intelligent-automation-and-the-new-era-of-guided-testing/',
+  levelAccess: 'https://www.levelaccess.com/blog/scale-your-impact-with-ai-summer-25-release-recap/',
+  etsi: 'https://www.etsi.org/deliver/etsi_en/301500_301599/301549/04.01.01_60/',
+};
+---
+
+<MarketingLayout page={page}>
+  <EssayLayout
+    title={page.title}
+    dek={page.dek}
+    author={page.author}
+    date={page.date}
+    tags={page.tags}
+  >
+    <p>
+      Automated accessibility testing has come a long way, and it still misses much of what matters
+      to the people who run into barriers. It helps to be precise about where, because the gaps are
+      predictable, and so are the ways to close them.
+    </p>
+
+    <h2>Rules see the code, not the experience</h2>
+    <p>
+      A rules scanner reads the page as it loads. It is excellent at what is present or absent in
+      the code: a missing label, an image with no text alternative, a colour pair that is too faint.
+      It can’t use the page.
+    </p>
+    <p>
+      In the UK, the Government Digital Service monitored 1,203 public sector websites between 2022
+      and 2024, mostly with automated testing and some manual checks. The most common failures were
+      focus visible (2.4.7), contrast (1.4.3), keyboard (2.1.1), reflow (1.4.10) and name, role,
+      value (4.1.2). Three of those five only show up when you use the page with a keyboard or zoom
+      in.
+    </p>
+
+    <h2>AI on its own doesn’t close the gap</h2>
+    <p>
+      A language model can read a page and say a lot about it, but reading isn’t testing. In a
+      report from December 2026, Deque had Claude check a simple React app whose defects experts had
+      already listed. Prompted on its own, or running the open-source axe-core rules, it covered
+      well under half of them.
+    </p>
+    <p>
+      Two research papers from late 2026 point to why. Both are preprints, not yet peer reviewed.
+      InterA11y, from researchers mostly at the University of Washington, was tested on 197 elements
+      from 54 real pages, labelled by experts. With small rubrics and tools that inspect or operate
+      the page deterministically, it reached a recall of 79.0% against 44.4% for the strongest
+      model-driven approach it was compared with, at a precision of 93.1%. A11yDetectBench, from
+      Microsoft, found that giving a model a probe for what the keyboard can reach made a large
+      difference on keyboard problems, while adding more reference text to the prompt didn’t help
+      and mostly hurt. In the authors’ words, adding more rule text is not enough.
+    </p>
+    <blockquote>What holds AI auditors back is evidence, not knowledge of the rules.</blockquote>
+    <p>
+      That is why Clear A11Y measures first, and why we work on handing our AI judges the evidence
+      our engines collect, rather than more rule text.
+    </p>
+
+    <h2>The market is competing on the tester’s time</h2>
+    <p>
+      The big vendors now compete on how much of a tester’s time they save. Deque’s automated guided
+      tests answer the guided-test questions themselves and leave confirming or overriding each
+      answer to a person. Level Access groups problems that repeat across pages and apps, so a team
+      can deal with them in one go.
+    </p>
+    <p>
+      They are right about the goal: a person’s time should go on decisions, not on searching. We
+      think the way there should be open, measured in public and able to run on your own machines.
+    </p>
+
+    <h2>The bar keeps rising</h2>
+    <p>
+      The European standard for accessible technology, EN 301 549, was republished as version 4.1.1
+      in September 2026 and now points to WCAG 2.2 Level AA instead of 2.1. The European
+      Accessibility Act has applied since 28 June 2025, and in the United States the first deadline
+      of the ADA Title II web rule, for large state and local governments, is 26 April 2027.{' '}
+      <a href={to(whyItMatters.path)}>What the law asks, with sources</a>
+    </p>
+
+    <h2>What still needs a person</h2>
+    <p>
+      Even with the best measurement and a good model, some questions stay human. Does this alt
+      text say what the image means here? Does this error message help someone put it right? Does
+      this checkout make sense to someone using a screen reader? The honest aim for automation
+      isn’t to replace the audit. It is to catch everything that can be caught before a tester opens
+      the page, and to turn the rest into quick questions with the evidence attached.
+    </p>
+    <p>
+      That is also how we hold ourselves to account: against what a human audit finds, with the
+      method published. We haven’t yet scored Clear A11Y against a real human audit, and until we
+      have, our goal stays a goal.{' '}
+      <a href={to(DOCS_LINKS.coverage.path)}>{DOCS_LINKS.coverage.label}</a>
+    </p>
+
+    <h2>Sources</h2>
+    <ol class="ca-sources">
+      <li>
+        Government Digital Service,{' '}
+        <a href={src.gds}
+          >Accessibility monitoring of public sector websites and mobile apps, 2022 to 2024</a
+        >, 17 December 2024.
+      </li>
+      <li>
+        Deque, <a href={src.dequeClaude}>Get predictable results using Claude for accessibility
+        testing</a>, December 2026.
+      </li>
+      <li>
+        Zhong and others, <a href={src.interA11y}>InterA11y</a>, arXiv preprint, 29 October 2026.
+      </li>
+      <li>
+        Chen and others, <a href={src.detectBench}>A11yDetectBench</a>, arXiv preprint, 26 November
+        2026.
+      </li>
+      <li>
+        Deque, <a href={src.dequeIgt}>Intelligent automation and the new era of guided testing</a>,
+        21 September 2026.
+      </li>
+      <li>
+        Level Access, <a href={src.levelAccess}>Summer 2025 release recap</a>, 15 July 2025.
+      </li>
+      <li>
+        ETSI, <a href={src.etsi}>EN 301 549 version 4.1.1</a>, 2 September 2026.
+      </li>
+    </ol>
+  </EssayLayout>
+</MarketingLayout>

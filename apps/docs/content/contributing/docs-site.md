@@ -40,7 +40,7 @@ The site root is the website's home page, not a docs page. The website's pages a
 - **The docs link back.** A "Website" link sits beside the GitHub link in the docs header (in the menu on small screens), the site title (the brand mark and name) goes to the home page, and every docs page ends with the website's footer: the marketing pages, the main docs pages and the project. The header and footer links are built once, in `apps/docs/src/site/links.ts`, for the marketing layout and the docs alike.
 - **To add a page,** add it to `MARKETING_PAGES`, create `apps/docs/src/pages/<path>.astro` wrapped in `MarketingLayout`, and build it from the brand components below. The navigation and the dogfood scan pick it up from the list. Build links from `import.meta.env.BASE_URL`, so they work on GitHub Pages under `/clear-a11y/`. The marketing pages are listed in [ADR 0033](/architecture/adr/0033-website-demo-target/), so a new one needs an amendment there.
 
-Today the marketing pages other than the home page are placeholders: a heading, a summary of what the page will hold, and a link to the docs page that covers the same ground.
+- **Essays** in What we believe are listed in `ESSAYS` in the same file, each with its date, author and topics. Create `apps/docs/src/pages/what-we-believe/<slug>.astro` wrapped in `MarketingLayout` and `EssayLayout`; the index page, the RSS feed (`/what-we-believe/rss.xml`) and the dogfood scan pick it up from the list. Essays aren't marketing pages under ADR 0033: they carry no planted problems and keep zero findings, like the docs.
 
 ## Brand tokens and components
 
@@ -56,6 +56,16 @@ The website's pages and the docs share one look, defined once in `apps/docs`:
 The website never types a benchmark number. `<BenchNumber metric="seeded.recall" />` (in `apps/docs/src/components/brand/BenchNumber.astro`) reads the committed `bench-results/` at build time, through the same reader as the tables on [How coverage is measured](/concepts/coverage/) and the README's benchmark block, and shows the number with the date of its run and a link to the coverage page. `variant="stat"` shows it as a large stat with a label. The metrics are listed in `apps/docs/src/site/bench.ts`.
 
 `docs:generate` fails the build when a marketing page's source holds a number that looks like a benchmark result: a percentage, a ratio such as 708/718, or a whole number in the same sentence as words like recall, issues or found. A number that isn't a benchmark result, such as the 80% recall goal, is listed in `ALLOWED_NUMBERS` in `apps/docs/scripts/lib/bench-guard.ts` with the reason.
+
+## Writing for the website
+
+The website speaks for the project, to people who may know nothing about accessibility yet. Everything on it follows these rules:
+
+- **Benchmark numbers come from the data.** Use `<BenchNumber>`, never a typed number (see above).
+- **Every public statistic carries its source and a date:** a link to the source, and the date it was published or checked. Say "about" for estimates. Laws and compliance dates change, so check them again whenever a page that quotes them is edited.
+- **Never claim that a site is "WCAG compliant", "passes WCAG" or "conforms".** Automated testing finds part of what a full audit finds, ours included.
+- **Essays need a maintainer's approval**, because they are the project's public voice. Say so in the pull request, and don't merge an essay until a maintainer has read it.
+- **Write plainly,** for someone new to accessibility, and never leave a reader with fear and no next step.
 
 ## Drift checks
 
