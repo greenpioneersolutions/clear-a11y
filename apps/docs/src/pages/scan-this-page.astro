@@ -1,12 +1,154 @@
 ---
-// Placeholder until its own ticket writes the page (see src/site/pages.ts for its summary).
-import PlaceholderPage from '../components/site/PlaceholderPage.astro';
+/**
+ * Scan this page (ADR 0033): what we planted on the marketing pages, where, why, and whether
+ * Clear A11Y finds it. The list comes from src/site/planted.ts, the same list the dogfood scan
+ * checks on every pull request and deploy, so the two can't disagree.
+ *
+ * #225 writes this first version: the list. #226 adds the full note, the published report of the
+ * built site, how to run the scan yourself and the presenter script.
+ *
+ * This page has no planted problems of its own and keeps zero findings of any tier.
+ */
+import Band from '../components/brand/Band.astro';
+import Hero from '../components/brand/Hero.astro';
+import TierBadge from '../components/brand/TierBadge.astro';
 import MarketingLayout from '../layouts/MarketingLayout.astro';
-import { marketingPage } from '../site/pages.ts';
+import { marketingPage, SITE_PAGES } from '../site/pages.ts';
+import { PLANTED } from '../site/planted.ts';
 
 const page = marketingPage('scan-this-page/');
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const to = (path: string) => `${base}${path}`;
+
+const found = PLANTED.filter((p) => p.found).length;
+const notYet = PLANTED.length - found;
+const groups = SITE_PAGES.map((site) => ({
+  site,
+  problems: PLANTED.filter((p) => p.page === site.path),
+})).filter((g) => g.problems.length);
+const tiers = (findings: (typeof PLANTED)[number]['findings']) => [
+  ...new Set(findings.map((f) => f.tier)),
+];
 ---
 
 <MarketingLayout page={page}>
-  <PlaceholderPage page={page} />
+  <Hero
+    title={page.title}
+    lead="The pages of this website carry a few real, common accessibility problems on purpose. This page lists each one: where it is, what is wrong, why we left it there and whether Clear A11Y finds it."
+  />
+
+  <Band
+    tone="surface"
+    title="Why there are problems on purpose."
+    lead="Telling you a tool works persuades less than showing you. So our marketing pages are also our test subject. Every problem comes from the failures accessibility audits find most often, and none of them stops you reading or using a page by keyboard or screen reader."
+  >
+    <p class="note">
+      Every pull request and every deploy scans these pages and checks that Clear A11Y finds exactly
+      the problems below: nothing missing and nothing extra. Today it finds {found} of them. {
+        notYet === 1
+          ? 'The other one is a problem a person finds and Clear A11Y doesn’t yet.'
+          : `The other ${notYet} are problems a person finds and Clear A11Y doesn’t yet.`
+      }
+    </p>
+    <p class="note">
+      Our documentation is held to a different standard: it must pass our own scans with no
+      findings at all.{' '}
+      <a href={to('architecture/adr/0033-website-demo-target/')}>The decision behind this (ADR 0033)</a>
+    </p>
+  </Band>
+
+  {
+    groups.map(({ site, problems }) => (
+      <Band title={site.label}>
+        <p class="note">
+          <a href={to(site.path)}>Open {site.label === 'Home' ? 'the home page' : site.label}</a>
+        </p>
+        <ul class="problems">
+          {problems.map((p) => (
+            <li class="problem">
+              <p>{p.what}</p>
+              <p>{p.why}</p>
+              <dl class="problem__facts">
+                <div>
+                  <dt>WCAG</dt>
+                  <dd>{p.wcag.join(', ')}</dd>
+                </div>
+                <div>
+                  <dt>Top 25 rank</dt>
+                  <dd>{p.top25}</dd>
+                </div>
+                <div>
+                  <dt>Clear A11Y</dt>
+                  <dd>
+                    {p.found ? (
+                      <span class="problem__tiers">
+                        Found as {tiers(p.findings).map((t) => <TierBadge tier={t} />)}
+                      </span>
+                    ) : (
+                      'Not found yet: a person finds it'
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </li>
+          ))}
+        </ul>
+      </Band>
+    ))
+  }
 </MarketingLayout>
+
+<style>
+  .note {
+    max-width: var(--ca-measure);
+    margin-top: var(--ca-space-5);
+    font-size: var(--ca-text-md);
+  }
+  .note:first-child {
+    margin-top: 0;
+  }
+  .problems {
+    display: grid;
+    gap: var(--ca-space-5);
+    max-width: var(--ca-measure);
+    margin: var(--ca-space-6) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .problem {
+    display: grid;
+    gap: var(--ca-space-3);
+    padding: var(--ca-space-5);
+    border: 1px solid var(--ca-color-line-strong);
+    border-radius: var(--ca-radius-md);
+    background: var(--ca-color-bg);
+  }
+  .problem p {
+    margin: 0;
+  }
+  .problem__facts {
+    display: grid;
+    gap: var(--ca-space-2);
+    margin: 0;
+  }
+  .problem__facts > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ca-space-2);
+  }
+  .problem__facts dt {
+    font-weight: var(--ca-weight-ui);
+  }
+  .problem__facts dt::after {
+    content: ':';
+  }
+  .problem__facts dd {
+    margin: 0;
+  }
+  .problem__tiers {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ca-space-2);
+  }
+</style>
