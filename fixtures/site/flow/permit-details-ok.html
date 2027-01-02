@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Parking permits: renew your permit (the note in the flow)</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      label { display: block; }
+      input { box-sizing: border-box; max-width: 100%; font: inherit; padding: 6px; }
+      /* An explicit focus style, so the result does not depend on the platform's default focus ring. */
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .panel { max-width: 18rem; box-sizing: border-box; border: 1px solid #555; padding: 12px; margin-top: 1rem; }
+      /* Correct pattern, on the step of fixtures/flows/permit-renewal-ok.flow.json before its scan
+         step: the note is in the flow, so the Continue link follows it however tall the WCAG
+         text spacing makes it, and the journey goes on. */
+      #permit-note { margin: 0 0 4px; line-height: 1; }
+      #continue { display: inline-block; padding: 0.25em 0; line-height: 1.2; color: #0b4f9c; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Renew your parking permit</h1>
+      <label for="vehicle">Vehicle registration</label>
+      <input id="vehicle" name="vehicle" type="text" />
+      <div class="panel">
+        <p id="permit-note">Your permit<br />runs for a year<br />from the day<br />you renew it<br />online</p>
+        <a id="continue" href="permit-review.html">Continue</a>
+      </div>
+    </main>
+  </body>
+</html>

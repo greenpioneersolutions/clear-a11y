@@ -8,7 +8,8 @@
       "wcag": ["1.3.2"],
       "selector": "#cleaning-steps | #step-remove | #step-wait",
       "layer": "visual",
-      "description": "The steps are reordered visually with CSS; in reading order \"Remove the filter cover\" comes before \"Wait 30 minutes for the heater to cool down\", which changes the meaning (and is unsafe)."
+      "description": "The steps are reordered visually with CSS; in reading order \"Remove the filter cover\" comes before \"Wait 30 minutes for the heater to cool down\", which changes the meaning (and is unsafe).",
+      "techniques": ["F1"]
     }
   ]
 }

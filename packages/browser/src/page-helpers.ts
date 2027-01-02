@@ -3,6 +3,7 @@
  * pull in Playwright, so it can be bundled into a Chrome extension content script.
  */
 export { installHelpers } from './helpers.js';
+export type { InstallHelpersOptions } from './helpers.js';
 export {
   clipPathHidesAll,
   clipRectHidesAll,

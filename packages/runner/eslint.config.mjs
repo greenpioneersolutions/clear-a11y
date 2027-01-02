@@ -13,6 +13,9 @@ export default [
             '{projectRoot}/vitest*.config.{js,ts,mjs,mts}',
             '{projectRoot}/test/**/*',
           ],
+          // engine-ocr is an optional peer, imported at run time with a non-literal specifier
+          // (src/ocr.ts) that the dependency graph can't see.
+          ignoredDependencies: ['@clear-a11y/engine-ocr'],
         },
       ],
     },

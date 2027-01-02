@@ -1,5 +1,5 @@
 import type { Page } from 'playwright';
-import { ensureHelpers } from './helpers.js';
+import { ensureHelpers } from './guard-helpers.js';
 import type { PageHelpers } from './types.js';
 
 /**

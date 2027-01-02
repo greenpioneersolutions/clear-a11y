@@ -1,0 +1,15 @@
+{
+  "page": "at/page-language-template-copied.html",
+  "title": "Taller de Bicicletas Norte: reparaciones y revisiones",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/page-language-template-copied#1",
+      "wcag": ["3.1.1"],
+      "selector": "html",
+      "layer": "at",
+      "description": "The page was built from a template copied from an English site: its text is all Spanish, but <html lang> still says English, so screen readers read the whole page with English pronunciation.",
+      "ruleId": "at/page-language-mismatch"
+    }
+  ]
+}

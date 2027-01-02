@@ -1,6 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { expectedDir, expectedPdfDir, externalExpectedDir, reposDir } from './index.js';
+import {
+  expectedDir,
+  expectedFlashDir,
+  expectedOcrDir,
+  expectedPdfDir,
+  externalExpectedDir,
+  reposDir,
+} from './index.js';
 
 /**
  * Expected-issue ids name an issue in benchmark reports (matched and missed lists, audit imports),
@@ -32,6 +39,8 @@ function collect(): Array<{ id: string; where: string; page?: string; seeded: bo
   const files = [
     ...walk(expectedDir),
     ...walk(expectedPdfDir),
+    ...walk(expectedFlashDir),
+    ...walk(expectedOcrDir),
     ...walk(expectedNativeDir),
     ...readdirSync(reposDir)
       .map((r) => join(reposDir, r, 'expected.json'))
@@ -41,7 +50,9 @@ function collect(): Array<{ id: string; where: string; page?: string; seeded: bo
   for (const file of files) {
     const data = JSON.parse(readFileSync(file, 'utf-8')) as PageFile;
     const where = relative(root, file);
-    const seeded = file.startsWith(expectedDir) && !file.startsWith(externalExpectedDir);
+    const seeded =
+      (file.startsWith(expectedDir) && !file.startsWith(externalExpectedDir)) ||
+      file.startsWith(expectedFlashDir);
     for (const issue of data.issues ?? [])
       out.push({ id: issue.id, where, page: data.page, seeded });
     for (const page of data.pages ?? [])

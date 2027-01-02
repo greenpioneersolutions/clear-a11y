@@ -47,6 +47,11 @@ catalog:
   # Fallback language detector for engine-at's page-language check (#209): asked only when eld
   # can't judge the page, and only ever raises needs-review questions. Pinned for the same reason.
   franc-min: 6.2.0
+  # Offline OCR for the opt-in engine-ocr (#174, ADR 0037): pure WebAssembly, and the English
+  # `4.0.0_best_int` model shipped inside @tesseract.js-data/eng. Pinned: a new model or engine
+  # build changes what the OCR rules read and report.
+  tesseract.js: 7.0.0
+  '@tesseract.js-data/eng': 1.0.0
   commander: ^15.0.0
   '@modelcontextprotocol/sdk': ^1.32.2
   eslint-plugin-jsx-a11y: ^6.10.2

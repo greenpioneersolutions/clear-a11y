@@ -1,7 +1,7 @@
 import {
   captureElement,
+  ensureFrameHelpers,
   ensureHelpers,
-  installHelpers,
   type Engine,
   type Page,
   type PageContext,
@@ -300,7 +300,7 @@ async function injectAxeInFrames(page: Page): Promise<void> {
     try {
       if (!sameOriginFrame(top, await frame.evaluate(() => self.origin))) continue;
       if (!(await frame.evaluate(() => typeof window.axe !== 'undefined'))) await injectAxe(frame);
-      await frame.evaluate(installHelpers);
+      await ensureFrameHelpers(frame);
     } catch {
       // Detached or navigating: axe leaves the frame out.
     }

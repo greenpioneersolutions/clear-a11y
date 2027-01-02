@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Storm shell jacket: a lightbox and a share dialog with controls Tab skips</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      .gallery { display: flex; flex-wrap: wrap; gap: 12px; list-style: none; margin: 0; padding: 0; }
+      .gallery a { display: block; color: #1a5fb4; }
+      .gallery img { display: block; width: 120px; max-width: 100%; height: auto; border: 1px solid #595959; }
+      button { font: inherit; padding: 6px 12px; color: #fff; background: #1a5fb4; border: 0; border-radius: 4px; cursor: pointer; }
+      .lightbox { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; background: rgb(0 0 0 / 0.85); color: #fff; }
+      .lightbox img { max-width: 100%; max-height: 50vh; height: auto; background: #fff; }
+      .lightbox .bar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+      .share { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / 0.6); }
+      .share .box { max-width: 100%; padding: 16px; background: #fff; border-radius: 6px; }
+      .share .bar { display: flex; flex-wrap: wrap; gap: 8px; }
+      [hidden] { display: none !important; }
+      :focus-visible { outline: 3px solid #f6d32d; outline-offset: 2px; box-shadow: 0 0 0 6px #1a5fb4; }
+    </style>
+  </head>
+  <body>
+    <!-- Seeded barriers for widgets/dialog-controls-keyboard:
+         1. The photo lightbox (a data-lightbox gallery, no dialog role) moves focus to its Close
+            button and keeps it there, but its Previous and Next buttons have tabindex="-1" and the
+            arrow keys do nothing, so keyboard users see one photo only (2.1.1).
+         2. The Share dialog keeps Tab between its two share buttons, its Close button has
+            tabindex="-1" and Escape does nothing, so keyboard users can't close it (2.1.1). -->
+    <main>
+      <h1>Storm shell jacket</h1>
+      <p>Three layers, taped seams and a hood that fits over a helmet.</p>
+      <h2>Photos</h2>
+      <ul class="gallery">
+        <li><a id="photo-front" href="../_assets/image-set/jacket-front.svg" data-lightbox="jacket"><img src="../_assets/image-set/jacket-front.svg" alt="" /><span>Jacket, front</span></a></li>
+        <li><a id="photo-back" href="../_assets/image-set/jacket-back.svg" data-lightbox="jacket"><img src="../_assets/image-set/jacket-back.svg" alt="" /><span>Jacket, back</span></a></li>
+        <li><a id="photo-lining" href="../_assets/image-set/jacket-lining.svg" data-lightbox="jacket"><img src="../_assets/image-set/jacket-lining.svg" alt="" /><span>Jacket, lining</span></a></li>
+      </ul>
+      <p><button id="share-open" type="button" aria-haspopup="dialog" aria-controls="share">Share this jacket</button></p>
+    </main>
+
+    <div id="lightbox" class="lightbox" hidden>
+      <img id="lb-image" src="../_assets/image-set/jacket-front.svg" alt="" />
+      <p id="lb-caption"></p>
+      <div class="bar">
+        <button id="lb-prev" type="button" tabindex="-1">Previous photo</button>
+        <button id="lb-close" type="button">Close</button>
+        <button id="lb-next" type="button" tabindex="-1">Next photo</button>
+      </div>
+    </div>
+
+    <div id="share" class="share" role="dialog" aria-modal="true" aria-labelledby="share-title" hidden>
+      <div class="box">
+        <h2 id="share-title">Share this jacket</h2>
+        <div class="bar">
+          <button id="share-copy" type="button">Copy link</button>
+          <button id="share-email" type="button">Email a friend</button>
+          <button id="share-close" type="button" tabindex="-1">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const links = Array.from(document.querySelectorAll('[data-lightbox]'));
+      const lightbox = document.getElementById('lightbox');
+      const image = document.getElementById('lb-image');
+      const caption = document.getElementById('lb-caption');
+      const close = document.getElementById('lb-close');
+      let index = 0;
+      let opener = null;
+      const show = (i) => {
+        index = (i + links.length) % links.length;
+        image.src = links[index].getAttribute('href');
+        image.alt = links[index].textContent.trim();
+        caption.textContent = `${links[index].textContent.trim()}, photo ${index + 1} of ${links.length}`;
+      };
+      const closeLightbox = () => {
+        lightbox.hidden = true;
+        opener?.focus();
+      };
+      links.forEach((link, i) =>
+        link.addEventListener('click', (event) => {
+          event.preventDefault();
+          opener = link;
+          show(i);
+          lightbox.hidden = false;
+          close.focus();
+        }),
+      );
+      document.getElementById('lb-prev').addEventListener('click', () => show(index - 1));
+      document.getElementById('lb-next').addEventListener('click', () => show(index + 1));
+      close.addEventListener('click', closeLightbox);
+      // Keeps focus on Close: Tab and Shift+Tab go nowhere else. Escape closes.
+      lightbox.addEventListener('keydown', (event) => {
+        if (event.key === 'Tab') {
+          event.preventDefault();
+          close.focus();
+        } else if (event.key === 'Escape') closeLightbox();
+      });
+
+      const share = document.getElementById('share');
+      const shareOpen = document.getElementById('share-open');
+      const copy = document.getElementById('share-copy');
+      const email = document.getElementById('share-email');
+      shareOpen.addEventListener('click', () => {
+        share.hidden = false;
+        copy.focus();
+      });
+      document.getElementById('share-close').addEventListener('click', () => {
+        share.hidden = true;
+        shareOpen.focus();
+      });
+      // Tab moves between the two share buttons only.
+      share.addEventListener('keydown', (event) => {
+        if (event.key !== 'Tab') return;
+        event.preventDefault();
+        (document.activeElement === copy ? email : copy).focus();
+      });
+    </script>
+  </body>
+</html>

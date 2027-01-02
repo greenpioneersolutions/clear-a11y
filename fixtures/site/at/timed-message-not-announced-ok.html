@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: messages a timer shows go into live regions</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; margin: 0 auto; max-width: 40rem; padding: 0 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .note { color: #1a1a1a; }
+      .warning { box-sizing: border-box; background: #fff4e5; border: 2px solid #8a4600; padding: 8px 12px; }
+      .warning:empty { padding: 0; border: 0; }
+      .visually-hidden {
+        position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+        overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Your job search</h1>
+      <p>Your cover letter for the gardener role at Riverside Parks is a draft. It is kept for you
+        while you are signed in.</p>
+      <!-- Correct pattern (WCAG 4.1.3, ARIA22 and ARIA19). Timers the page starts on load show
+           every message (300 to 450 ms after the load event), each into a live region that is on
+           the page, empty, from load:
+           1. The autosave timer writes "Draft saved at 10:42" into role="status".
+           2. The session timer writes "Your session expires in 2 minutes" into role="alert": a
+              time-sensitive warning is spoken right away.
+           3. The search timer shows "4 new results for your saved search" in a plain paragraph
+              and writes the same words into a visually hidden role="status" region, so screen
+              readers hear it.
+           4. A tip timer swaps in the tip of the day. It is content, not a status message (no
+              result, progress, saved or expiring state), so it needs no live region. -->
+      <p id="draft-status" class="note" role="status"></p>
+      <div id="session-alert" class="warning" role="alert"></div>
+
+      <h2>Saved search: gardening jobs near Leeds</h2>
+      <p>We look for new jobs while this page is open.</p>
+      <p id="results-note" class="note"></p>
+      <div id="results-status" class="visually-hidden" role="status"></div>
+
+      <h2>Tip of the day</h2>
+      <p id="tip">Today's tip is on its way.</p>
+    </main>
+    <script>
+      window.addEventListener('load', () => {
+        setTimeout(() => {
+          document.getElementById('draft-status').textContent = 'Draft saved at 10:42';
+        }, 300);
+        setTimeout(() => {
+          document.getElementById('session-alert').textContent =
+            'Your session expires in 2 minutes';
+        }, 350);
+        setTimeout(() => {
+          const text = '4 new results for your saved search';
+          document.getElementById('results-note').textContent = text;
+          document.getElementById('results-status').textContent = text;
+        }, 400);
+        setTimeout(() => {
+          document.getElementById('tip').textContent =
+            'Pin a job to keep it at the top of your list.';
+        }, 450);
+      });
+    </script>
+  </body>
+</html>

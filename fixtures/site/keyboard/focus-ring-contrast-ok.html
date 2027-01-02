@@ -21,6 +21,13 @@
          is enough (Understanding 1.4.11, "Relationship with Focus Visible"). */
       .actions .primary { background: #1a5fb4; border-color: #1a5fb4; color: #fff; }
       .actions .primary:focus-visible { outline: 2px solid #fff; outline-offset: -5px; }
+      /* Correct pattern 5: a two-tone ring. The 3 px light-gray outline has only 1.6:1 against
+         the white page, but the 1 px near-black line inside it (a box shadow) has about 17:1,
+         and the part of the indicator with the most contrast is the one that counts
+         (Understanding 1.4.11 and 2.4.7). */
+      .actions .print:focus-visible {
+        outline: 3px solid #cccccc; outline-offset: 1px; box-shadow: 0 0 0 1px #1a1a1a;
+      }
 
       .band { background: #1a1a1a; color: #fff; padding: 16px; }
       .band ul { display: flex; flex-wrap: wrap; gap: 24px; list-style: none; margin: 0; padding: 0; }
@@ -45,6 +52,7 @@
       <div class="actions">
         <button id="save-trip" class="primary" type="button">Save trip</button>
         <button id="share-trip" type="button">Share trip</button>
+        <button id="print-trip" class="print" type="button">Print trip</button>
       </div>
       <nav class="band" aria-label="Trip sections">
         <ul>
