@@ -1,0 +1,15 @@
+{
+  "page": "at/captcha-sign-in-sum.html",
+  "title": "Sign-in that asks a sum",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/captcha-sign-in-sum#1",
+      "wcag": ["3.3.8"],
+      "selector": "#sum-answer",
+      "layer": "at",
+      "description": "Signing in asks people to solve a sum (\"What is 3 + 4?\"), a cognitive function test, and the page offers no other way to sign in.",
+      "ruleId": "at/captcha-sign-in"
+    }
+  ]
+}

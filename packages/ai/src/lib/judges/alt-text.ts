@@ -1,6 +1,7 @@
 import type { PageContext } from '@clear-a11y/browser';
+import { CAPTCHA_PROVIDER_SELECTOR, isCaptchaImage } from '@clear-a11y/core';
 import type { CompletionImage } from '../providers/types.js';
-import { ensureToolkit } from './page-toolkit.js';
+import { ensureToolkit, type CaptchaImageSignals } from './page-toolkit.js';
 import { isDefaultState, quote, takeUpTo, type Candidate, type Judge } from './types.js';
 
 /** Last path segment of an image URL, without query or hash. Data URIs give "". */
@@ -27,6 +28,19 @@ interface RawImage {
   context: string;
   heading: string;
   html: string;
+  /** Host-page signals for `isCaptchaImage`: CAPTCHA images are never judged (#232). */
+  captcha: CaptchaImageSignals;
+}
+
+/**
+ * Pure: the images a judge may send, without CAPTCHA images (`isCaptchaImage`) or images inside a
+ * provider's widget. A model asked to describe a text CAPTCHA would be solving it, so neither its
+ * crop nor its alt text is ever sent (#232).
+ */
+export function withoutCaptchaImages<T extends { captcha?: CaptchaImageSignals }>(
+  images: readonly T[],
+): T[] {
+  return images.filter((img) => !img.captcha || !isCaptchaImage(img.captcha));
 }
 
 /** Largest crop sent to a model, in CSS px per side. Bigger images are judged from text only. */
@@ -55,37 +69,42 @@ export const altTextJudge: Judge = {
   runsIn: isDefaultState,
   async select(ctx, { limit, images, capped }) {
     await ensureToolkit(ctx.page);
-    // One past the limit, so the judge can tell whether the cap dropped an image.
-    const found = await ctx.page.evaluate((max: number): RawImage[] => {
-      const h = window.__clearA11y!;
-      const t = window.__clearA11yAi!;
-      const els = Array.from(
-        document.querySelectorAll(
-          'img[alt]:not([alt=""]), input[type=image][alt]:not([alt=""]), [role=img][aria-label]',
-        ),
-      ).filter((el) => h.isVisible(el) && !t.hidden(el));
-      return els.slice(0, max).map((el) => {
-        const link = el.closest('a[href], button, [role=link], [role=button]');
-        const figure = el.closest('figure');
-        const alt = el.getAttribute('alt') ?? el.getAttribute('aria-label') ?? '';
-        const r = el.getBoundingClientRect();
-        const block = t.block(el);
-        return {
-          selector: h.selector(el),
-          kind: el.matches('img') ? 'img' : el.matches('input') ? 'input-image' : 'role-img',
-          alt: t.clean(alt, 300),
-          src: el.getAttribute('src') ?? '',
-          width: Math.round(r.width),
-          height: Math.round(r.height),
-          inLink: link ? t.clean(t.text(link).replace(alt, ''), 120) : '',
-          caption: figure ? t.clean(figure.querySelector('figcaption')?.textContent, 200) : '',
-          context: block,
-          heading: t.headingBefore(el),
-          html: h.snippet(el),
-        };
-      });
-    }, limit + 1);
-    const raw = takeUpTo(found, limit, capped);
+    // Read past the limit: CAPTCHA images are dropped after the read (#232), and one past what is
+    // left tells the judge whether the cap dropped an image.
+    const found = await ctx.page.evaluate(
+      ({ max, provider }: { max: number; provider: string }): RawImage[] => {
+        const h = window.__clearA11y!;
+        const t = window.__clearA11yAi!;
+        const els = Array.from(
+          document.querySelectorAll(
+            'img[alt]:not([alt=""]), input[type=image][alt]:not([alt=""]), [role=img][aria-label]',
+          ),
+        ).filter((el) => h.isVisible(el) && !t.hidden(el));
+        return els.slice(0, max).map((el) => {
+          const link = el.closest('a[href], button, [role=link], [role=button]');
+          const figure = el.closest('figure');
+          const alt = el.getAttribute('alt') ?? el.getAttribute('aria-label') ?? '';
+          const r = el.getBoundingClientRect();
+          const block = t.block(el);
+          return {
+            selector: h.selector(el),
+            kind: el.matches('img') ? 'img' : el.matches('input') ? 'input-image' : 'role-img',
+            alt: t.clean(alt, 300),
+            src: el.getAttribute('src') ?? '',
+            width: Math.round(r.width),
+            height: Math.round(r.height),
+            inLink: link ? t.clean(t.text(link).replace(alt, ''), 120) : '',
+            caption: figure ? t.clean(figure.querySelector('figcaption')?.textContent, 200) : '',
+            context: block,
+            heading: t.headingBefore(el),
+            html: h.snippet(el),
+            captcha: t.captchaSignals(el, provider),
+          };
+        });
+      },
+      { max: limit * 2 + 1, provider: CAPTCHA_PROVIDER_SELECTOR },
+    );
+    const raw = takeUpTo(withoutCaptchaImages(found), limit, capped);
     const pageTitle = raw.length ? await ctx.page.title().catch(() => '') : '';
     const out: Candidate[] = [];
     for (const r of raw) {

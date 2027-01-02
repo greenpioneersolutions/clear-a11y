@@ -1,7 +1,8 @@
 import type { PageContext } from '@clear-a11y/browser';
+import { CAPTCHA_PROVIDER_SELECTOR } from '@clear-a11y/core';
 import type { CompletionImage } from '../providers/types.js';
-import { fileNameOf } from './alt-text.js';
-import { ensureToolkit } from './page-toolkit.js';
+import { fileNameOf, withoutCaptchaImages } from './alt-text.js';
+import { ensureToolkit, type CaptchaImageSignals } from './page-toolkit.js';
 import { isDefaultState, quote, type Candidate, type Judge, type SetMember } from './types.js';
 
 /** Most images sent in one set request, in reading order. */
@@ -43,6 +44,8 @@ export interface RawSetImage {
   textBefore: string;
   textAfter: string;
   html: string;
+  /** Host-page signals for `isCaptchaImage`: CAPTCHA images are never sent (#232). Never sent itself. */
+  captcha?: CaptchaImageSignals;
 }
 
 /** What the model gets for one image. `n` is its reading-order number on the page. */
@@ -191,58 +194,70 @@ export const altTextSetJudge: Judge = {
   runsIn: isDefaultState,
   async select(ctx, { images, capped }) {
     await ensureToolkit(ctx.page);
-    const raw = await ctx.page.evaluate((max: number): RawSetImage[] => {
-      const h = window.__clearA11y!;
-      const t = window.__clearA11yAi!;
-      const els = Array.from(
-        document.querySelectorAll('img[alt], input[type=image][alt], [role=img][aria-label]'),
-      ).filter((el) => h.isVisible(el) && !t.hidden(el));
-      const siblingText = (el: Element, dir: 'previous' | 'next'): string => {
-        // Walk out of inline wrappers (a link, a figure) to the nearest sibling with text.
-        let node: Element | null = el.closest('a, button, figure') ?? el;
-        for (let depth = 0; node && depth < 3; depth++) {
-          let sib = dir === 'previous' ? node.previousElementSibling : node.nextElementSibling;
-          while (sib && !t.clean((sib as HTMLElement).innerText)) {
-            sib = dir === 'previous' ? sib.previousElementSibling : sib.nextElementSibling;
+    const raw = await ctx.page.evaluate(
+      ({ max, provider }: { max: number; provider: string }): RawSetImage[] => {
+        const h = window.__clearA11y!;
+        const t = window.__clearA11yAi!;
+        const els = Array.from(
+          document.querySelectorAll('img[alt], input[type=image][alt], [role=img][aria-label]'),
+        ).filter((el) => h.isVisible(el) && !t.hidden(el));
+        const siblingText = (el: Element, dir: 'previous' | 'next'): string => {
+          // Walk out of inline wrappers (a link, a figure) to the nearest sibling with text.
+          let node: Element | null = el.closest('a, button, figure') ?? el;
+          for (let depth = 0; node && depth < 3; depth++) {
+            let sib = dir === 'previous' ? node.previousElementSibling : node.nextElementSibling;
+            while (sib && !t.clean((sib as HTMLElement).innerText)) {
+              sib = dir === 'previous' ? sib.previousElementSibling : sib.nextElementSibling;
+            }
+            if (sib) return t.clean((sib as HTMLElement).innerText, 200);
+            node = node.parentElement;
           }
-          if (sib) return t.clean((sib as HTMLElement).innerText, 200);
-          node = node.parentElement;
-        }
-        return '';
-      };
-      return els.slice(0, max).map((el) => {
-        const control = el.closest('a[href], button, [role=link], [role=button]');
-        const figure = el.closest('figure');
-        const alt = el.getAttribute('alt') ?? el.getAttribute('aria-label') ?? '';
-        const r = el.getBoundingClientRect();
-        const controlText = control ? t.clean(t.text(control).replace(alt, ''), 120) : '';
-        const block = t.block(el);
-        return {
-          selector: h.selector(el),
-          element: el.matches('img') ? 'img' : el.matches('input') ? 'input-image' : 'role-img',
-          alt: t.clean(alt, 300),
-          src: el.getAttribute('src') ?? '',
-          width: Math.round(r.width),
-          height: Math.round(r.height),
-          ...(control
-            ? {
-                control: {
-                  kind: control.matches('a, [role=link]') ? ('link' as const) : ('button' as const),
-                  text: controlText,
-                  ...(control.getAttribute('href') ? { href: control.getAttribute('href')! } : {}),
-                },
-              }
-            : {}),
-          caption: figure ? t.clean(figure.querySelector('figcaption')?.textContent, 200) : '',
-          nearbyText: t.clean(block, 300),
-          heading: t.headingBefore(el),
-          textBefore: siblingText(el, 'previous'),
-          textAfter: siblingText(el, 'next'),
-          html: h.snippet(el),
+          return '';
         };
-      });
-    }, MAX_SET_IMAGES * 2);
-    const content = pickSetImages(raw, capped);
+        return els.slice(0, max).map((el) => {
+          const control = el.closest('a[href], button, [role=link], [role=button]');
+          const figure = el.closest('figure');
+          const alt = el.getAttribute('alt') ?? el.getAttribute('aria-label') ?? '';
+          const r = el.getBoundingClientRect();
+          const controlText = control ? t.clean(t.text(control).replace(alt, ''), 120) : '';
+          const block = t.block(el);
+          return {
+            selector: h.selector(el),
+            element: el.matches('img') ? 'img' : el.matches('input') ? 'input-image' : 'role-img',
+            alt: t.clean(alt, 300),
+            src: el.getAttribute('src') ?? '',
+            width: Math.round(r.width),
+            height: Math.round(r.height),
+            ...(control
+              ? {
+                  control: {
+                    kind: control.matches('a, [role=link]')
+                      ? ('link' as const)
+                      : ('button' as const),
+                    text: controlText,
+                    ...(control.getAttribute('href')
+                      ? { href: control.getAttribute('href')! }
+                      : {}),
+                  },
+                }
+              : {}),
+            caption: figure ? t.clean(figure.querySelector('figcaption')?.textContent, 200) : '',
+            nearbyText: t.clean(block, 300),
+            heading: t.headingBefore(el),
+            textBefore: siblingText(el, 'previous'),
+            textAfter: siblingText(el, 'next'),
+            html: h.snippet(el),
+            captcha: t.captchaSignals(el, provider),
+          };
+        });
+      },
+      { max: MAX_SET_IMAGES * 2, provider: CAPTCHA_PROVIDER_SELECTOR },
+    );
+    // CAPTCHA images never reach the model, as a crop or as text (#232). The cap counts the raw read.
+    if (raw.length >= MAX_SET_IMAGES * 2) capped?.();
+    const content = pickSetImages(withoutCaptchaImages(raw), capped).map(
+      ({ captcha: _captcha, ...img }) => img,
+    );
     if (!shouldReviewSet(content)) return [];
 
     for (const img of content) {

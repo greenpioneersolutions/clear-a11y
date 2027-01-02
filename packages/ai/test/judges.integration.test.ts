@@ -460,3 +460,70 @@ describe('aria-communication: labels and messages (mock provider, synthetic reco
     expect(provider.requests).toHaveLength(0);
   });
 });
+
+describe('CAPTCHA images never reach a provider (#232)', () => {
+  /** Everything a request carried that came from the page: data block, metadata and crops. */
+  const sent = (provider: ReturnType<typeof recordedProvider>) =>
+    provider.requests.map((r) => `${r.prompt} ${JSON.stringify(r.meta ?? {})}`).join('\n');
+
+  it('sends no request, crop or text for a CAPTCHA image, on seeded and correct-pattern pages', async () => {
+    for (const path of [
+      'at/captcha-purpose-missing.html',
+      'at/captcha-alt-answer.html',
+      'at/captcha-no-alternative.html',
+      'at/captcha-sign-in.html',
+      'at/captcha-sign-in-alternative.html',
+      'at/captcha-purpose-missing-ok.html',
+      'at/captcha-no-alternative-ok.html',
+      'at/captcha-image-selection-ok.html',
+    ]) {
+      const provider = recordedProvider();
+      const fx = await harness.open(path);
+      const findings = await runJudges(fx.ctx, provider, ['alt-text', 'alt-text-set']);
+      expect({ path, findings }).toEqual({ path, findings: [] });
+      expect({ path, requests: provider.requests.length }).toEqual({ path, requests: 0 });
+    }
+  });
+
+  it('leaves the CAPTCHA out of an image set and out of its crops', async () => {
+    const provider = recordedProvider();
+    const fx = await page(`
+      <p><img id="truck" src="_assets/image-set/icon-truck.svg" alt="Free delivery" width="48" height="48"> Orders ship free.</p>
+      <p><img id="lock" src="_assets/image-set/icon-lock.svg" alt="Secure checkout" width="48" height="48"> Payments are encrypted.</p>
+      <form>
+        <img id="captcha-image" src="_assets/captcha/characters.svg" alt="x7K9pQ" width="160" height="100">
+        <label for="captcha-answer">Characters in the image</label>
+        <input id="captcha-answer" name="captcha">
+      </form>`);
+    const findings = await runJudges(fx.ctx, provider, ['alt-text', 'alt-text-set']);
+    expect(provider.requests.length).toBeGreaterThan(0);
+    expect(sent(provider)).not.toContain('x7K9pQ');
+    expect(sent(provider)).not.toContain('captcha');
+    expect(findings.filter((f) => f.target.selector === '#captcha-image')).toEqual([]);
+    // alt-text: one request per other image, one crop each. alt-text-set: two members, two crops.
+    const single = provider.requests.filter((r) => r.meta?.judge === 'alt-text');
+    expect(single).toHaveLength(2);
+    for (const r of single) expect(r.images?.length ?? 0).toBeLessThanOrEqual(1);
+    const set = provider.requests.find((r) => r.meta?.judge === 'alt-text-set');
+    expect((set?.meta?.input['images'] as unknown[] | undefined)?.length).toBe(2);
+    expect(set?.images?.length ?? 0).toBeLessThanOrEqual(2);
+  });
+
+  it('never sends an image inside a provider widget', async () => {
+    const provider = recordedProvider();
+    const fx = await page(`
+      <div class="h-captcha" data-sitekey="10000000-ffff-ffff-ffff-000000000001">
+        <img id="in-widget" src="_assets/image-set/icon-lock.svg" alt="Select the lock" width="48" height="48">
+      </div>`);
+    await runJudges(fx.ctx, provider, ['alt-text']);
+    expect(provider.requests).toHaveLength(0);
+  });
+
+  it('still judges a product photo named captcha-solver.png (not a CAPTCHA)', async () => {
+    const provider = recordedProvider();
+    const fx = await harness.open('at/captcha-word-ok.html');
+    await runJudges(fx.ctx, provider, ['alt-text']);
+    expect(provider.requests).toHaveLength(1);
+    expect(provider.requests[0]!.meta?.input['fileName']).toBe('captcha-solver.png');
+  });
+});

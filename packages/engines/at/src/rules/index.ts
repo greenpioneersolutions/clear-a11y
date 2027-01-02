@@ -1,4 +1,9 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { captchaSignInRule } from './captcha-sign-in.js';
+import { captchaProviderRule } from './captcha-provider.js';
+import { captchaNoAlternativeRule } from './captcha-no-alternative.js';
+import { captchaAltAnswerRule } from './captcha-alt-answer.js';
+import { captchaPurposeMissingRule } from './captcha-purpose-missing.js';
 import { timedMessageNotAnnouncedRule } from './timed-message-not-announced.js';
 import { sensoryReferenceRule } from './sensory-reference.js';
 import { templateTextLeftRule } from './template-text-left.js';
@@ -78,6 +83,11 @@ import { nameNotUpdatedRule } from './name-not-updated.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  captchaSignInRule,
+  captchaProviderRule,
+  captchaNoAlternativeRule,
+  captchaAltAnswerRule,
+  captchaPurposeMissingRule,
   timedMessageNotAnnouncedRule,
   sensoryReferenceRule,
   templateTextLeftRule,

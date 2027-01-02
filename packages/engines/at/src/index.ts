@@ -76,3 +76,10 @@ export {
 } from './lib/spoken-around.js';
 export { readSpokenAround, AROUND_MAX_STOPS, type ReadAroundOptions } from './lib/read-around.js';
 export { rules } from './rules/index.js';
+export {
+  analyzeCaptchas,
+  readCaptchaInventory,
+  runCaptchaChecks,
+  type CaptchaCheckResult,
+  type CaptchaInventoryEntry,
+} from './lib/captcha-checks.js';

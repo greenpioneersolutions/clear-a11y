@@ -226,6 +226,106 @@ describe('engine-at (integration)', () => {
       expect(await scan('at/template-text-left-ok.html')).toEqual([]);
     });
 
+    it('finds CAPTCHAs on the host page and asks about their purpose text and alternatives (#232)', async () => {
+      const captcha = (
+        findings: readonly { ruleId: string; target: { selector: string }; tier: string }[],
+      ) =>
+        findings
+          .filter((f) => f.ruleId.startsWith('at/captcha-'))
+          .map((f) => `${f.ruleId} ${f.target.selector} ${f.tier}`)
+          .sort();
+      expect(captcha(await scan('at/captcha-purpose-missing.html'))).toEqual([
+        'at/captcha-no-alternative #captcha-image likely',
+        'at/captcha-purpose-missing #captcha-image likely',
+      ]);
+      expect(captcha(await scan('at/captcha-alt-answer.html'))).toEqual([
+        'at/captcha-alt-answer #captcha-image needs-review',
+      ]);
+      expect(captcha(await scan('at/captcha-no-alternative.html'))).toEqual([
+        'at/captcha-no-alternative #captcha-image likely',
+      ]);
+      expect(captcha(await scan('at/captcha-sign-in.html'))).toEqual([
+        'at/captcha-sign-in #captcha-image likely',
+      ]);
+      expect(captcha(await scan('at/captcha-sign-in-sum.html'))).toEqual([
+        'at/captcha-sign-in #sum-answer likely',
+      ]);
+      const alternative = expectFinding(await scan('at/captcha-sign-in-alternative.html'), {
+        ruleId: 'at/captcha-sign-in',
+        selector: '#captcha-image',
+      });
+      expect(alternative.tier).toBe('needs-review');
+      expect(alternative.question).toMatch(/\?$/);
+      expect(alternative.evidence.data?.['captcha']).toMatchObject({
+        challenge: 'text',
+        signIn: true,
+        signInMethods: ['passkey', 'email-link'],
+      });
+      const provider = expectFinding(await scan('at/captcha-provider.html'), {
+        ruleId: 'at/captcha-provider',
+        selector: '#newsletter-captcha',
+      });
+      expect(provider.tier).toBe('needs-review');
+      expect(provider.question).toContain('https://support.google.com/recaptcha/answer/6175971');
+      expect(provider.evidence.data?.['captcha']).toMatchObject({
+        source: 'provider',
+        provider: 'recaptcha',
+        mode: 'visible',
+      });
+      // No CAPTCHA finding is ever a violation.
+      for (const path of ['at/captcha-purpose-missing.html', 'at/captcha-sign-in.html']) {
+        for (const f of await scan(path)) {
+          if (f.ruleId.startsWith('at/captcha-')) expect(f.tier).not.toBe('violation');
+        }
+      }
+      for (const ok of [
+        'at/captcha-purpose-missing-ok.html',
+        'at/captcha-no-alternative-ok.html',
+        'at/captcha-sign-in-ok.html',
+        'at/captcha-image-selection-ok.html',
+        'at/captcha-word-ok.html',
+      ]) {
+        expect({ ok, findings: await scan(ok) }).toEqual({ ok, findings: [] });
+      }
+    });
+
+    it('never presses, types into, pastes into or submits anything in a CAPTCHA form (#232)', async () => {
+      for (const path of [
+        'at/captcha-sign-in.html',
+        'at/captcha-sign-in-sum.html',
+        'at/captcha-purpose-missing-ok.html',
+      ]) {
+        const fx = await harness.open(path);
+        const touched: string[] = [];
+        await fx.page.exposeFunction('__captchaTouched', (what: string) => {
+          touched.push(what);
+        });
+        await fx.page.addInitScript(() => {
+          const types = ['click', 'pointerdown', 'keydown', 'paste', 'submit', 'input', 'change'];
+          for (const type of types) {
+            document.addEventListener(
+              type,
+              (e) => {
+                const t = e.target instanceof Element ? e.target : null;
+                const form = t?.closest('form');
+                const inCaptchaForm =
+                  !!form?.querySelector('#captcha-image') || !!form?.querySelector('#sum-answer');
+                if (t && (t.closest('fieldset') || inCaptchaForm)) {
+                  (window as unknown as { __captchaTouched(w: string): void }).__captchaTouched(
+                    `${type} ${t.id || t.localName}`,
+                  );
+                }
+              },
+              true,
+            );
+          }
+        });
+        await fx.page.reload();
+        await createAtEngine().run(fx.ctx);
+        expect({ path, touched }).toEqual({ path, touched: [] });
+      }
+    });
+
     it('asks about instructions that point at something only by position, shape or sound (#460)', async () => {
       const findings = await scan('at/sensory-reference.html');
       const refs = findings

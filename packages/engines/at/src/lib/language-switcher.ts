@@ -5,6 +5,7 @@ import {
   pageLanguageMismatchRule,
   type PageLanguageResult,
 } from '../rules/page-language-mismatch.js';
+import { keepAwayFromCaptcha } from './captcha-guard.js';
 import type { AtConfig } from './config.js';
 import { closeLanguages, languageName, primaryLanguage } from './content-language.js';
 import { atFinding, quote } from './findings.js';
@@ -330,6 +331,8 @@ export async function probeLanguageSwitcher(
   }
   try {
     await d.fresh();
+    // #232: a switcher in a CAPTCHA, or in a form that holds one, is never pressed.
+    if (!(await keepAwayFromCaptcha(d.page, [switcher.selector], (s) => s)).length) return [];
     const obs = await d.act(switcher.selector, 'press', false, false, async () => {
       try {
         await d.page

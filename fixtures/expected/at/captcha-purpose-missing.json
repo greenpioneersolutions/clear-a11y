@@ -1,0 +1,23 @@
+{
+  "page": "at/captcha-purpose-missing.html",
+  "title": "Contact form with a CAPTCHA that says nothing of its purpose",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/captcha-purpose-missing#1",
+      "wcag": ["1.1.1"],
+      "selector": "#captcha-image",
+      "layer": "at",
+      "description": "The CAPTCHA image's alt text, \"Distorted characters\", doesn't say it is a CAPTCHA or security check, so screen reader users don't know what they are being asked to do.",
+      "ruleId": "at/captcha-purpose-missing"
+    },
+    {
+      "id": "at/captcha-purpose-missing#2",
+      "wcag": ["1.1.1"],
+      "selector": "#captcha-image",
+      "layer": "at",
+      "description": "The CAPTCHA has no audio version and no other way past it, so blind users can't send the contact form.",
+      "ruleId": "at/captcha-no-alternative"
+    }
+  ]
+}

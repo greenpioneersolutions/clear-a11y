@@ -7,6 +7,7 @@ import {
   type ReaderTranscript,
 } from './confirm-actions.js';
 import type { ScreenReaderAdapter } from './guidepup.js';
+import { keepAwayFromCaptcha } from './captcha-guard.js';
 
 type ClickCounter = Window & { __clearA11yReaderClicks?: number };
 
@@ -25,6 +26,8 @@ async function listenOnce(
   reload: () => Promise<void>,
 ): Promise<ReaderTranscript | undefined> {
   await reload();
+  // #232: a screen reader never presses anything in a CAPTCHA or a form that holds one.
+  if (!(await keepAwayFromCaptcha(page, [action.focus], (s) => s)).length) return undefined;
   await reader.enterWebContent(page);
   const focused = await page.evaluate((sel) => {
     const el = document.querySelector<HTMLElement>(sel);

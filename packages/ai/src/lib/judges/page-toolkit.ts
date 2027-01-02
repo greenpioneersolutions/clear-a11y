@@ -1,4 +1,8 @@
 import { ensureHelpers, type Page } from '@clear-a11y/browser';
+import type { CaptchaSignals } from '@clear-a11y/core';
+
+/** What the host page says about an image, for `isCaptchaImage` from `@clear-a11y/core` (#232). */
+export type CaptchaImageSignals = CaptchaSignals & { inProviderWidget: boolean };
 
 /** Read-only DOM helpers the judges use inside the page (`window.__clearA11yAi`). */
 export interface AiPageToolkit {
@@ -16,6 +20,12 @@ export interface AiPageToolkit {
   describedBy(el: Element): string;
   /** Hidden from everyone (display/visibility) or from assistive technology (aria-hidden, inert). */
   hidden(el: Element): boolean;
+  /**
+   * The host page's signals about an image (id, class, name, src, alt, the text field next to it,
+   * its container's text, whether it sits in a provider widget), so Node can leave CAPTCHA images
+   * out of every judge with `isCaptchaImage` (#232). Reads the host page only.
+   */
+  captchaSignals(el: Element, providerSelector: string): CaptchaImageSignals;
 }
 
 declare global {
@@ -88,7 +98,69 @@ export function installAiToolkit(): void {
     const style = getComputedStyle(el);
     return style.display === 'none' || style.visibility === 'hidden';
   };
-  const toolkit: AiPageToolkit = { clean, name, text, block, headingBefore, describedBy, hidden };
+  const captchaSignals = (el: Element, providerSelector: string): CaptchaImageSignals => {
+    const TEXT_TYPES = ['', 'text', 'search', 'tel', 'number'];
+    const isTextField = (f: Element) =>
+      f instanceof HTMLTextAreaElement ||
+      (f instanceof HTMLInputElement && TEXT_TYPES.includes(f.type.toLowerCase()));
+    const near = el.closest('fieldset, form') ?? el.parentElement?.parentElement ?? document.body;
+    const fields = Array.from(near.querySelectorAll('input, textarea')).filter(
+      (f) => isTextField(f) && !hidden(f),
+    );
+    const fieldText = fields
+      .map((f) => {
+        const labels = (f as HTMLInputElement).labels;
+        return [
+          labels
+            ? Array.from(labels)
+                .map((l) => l.textContent ?? '')
+                .join(' ')
+            : '',
+          f.getAttribute('aria-label') ?? '',
+          f.getAttribute('placeholder') ?? '',
+          f.getAttribute('name') ?? '',
+          f.id,
+        ].join(' ');
+      })
+      .join(' ');
+    let container: Element | null = null;
+    try {
+      container =
+        el.parentElement?.closest('fieldset, form, [id*="captcha" i], [class*="captcha" i]') ??
+        null;
+    } catch {
+      container = null;
+    }
+    let inProviderWidget = false;
+    try {
+      inProviderWidget = !!el.parentElement?.closest(providerSelector);
+    } catch {
+      inProviderWidget = false;
+    }
+    return {
+      tag: el.localName,
+      type: el instanceof HTMLInputElement ? el.type.toLowerCase() : '',
+      id: el.id,
+      className: clean(el.getAttribute('class'), 200),
+      name: clean(el.getAttribute('name'), 80),
+      src: clean(el.getAttribute('src'), 500),
+      alt: clean(el.getAttribute('alt') ?? el.getAttribute('aria-label'), 200),
+      nearTextInput: fields.length > 0,
+      fieldText: clean(fieldText, 300),
+      instructions: container ? clean((container as HTMLElement).innerText, 300) : '',
+      inProviderWidget,
+    };
+  };
+  const toolkit: AiPageToolkit = {
+    clean,
+    name,
+    text,
+    block,
+    headingBefore,
+    describedBy,
+    hidden,
+    captchaSignals,
+  };
   Object.defineProperty(window, '__clearA11yAi', { value: toolkit, configurable: true });
 }
 

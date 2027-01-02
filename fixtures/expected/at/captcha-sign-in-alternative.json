@@ -1,0 +1,15 @@
+{
+  "page": "at/captcha-sign-in-alternative.html",
+  "title": "Sign-in with a text CAPTCHA and a passkey or email link",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/captcha-sign-in-alternative#1",
+      "wcag": ["3.3.8"],
+      "selector": "#captcha-image",
+      "layer": "at",
+      "description": "The password route asks people to transcribe characters from an image; a person checks that the passkey and emailed-link routes really avoid the test.",
+      "ruleId": "at/captcha-sign-in"
+    }
+  ]
+}

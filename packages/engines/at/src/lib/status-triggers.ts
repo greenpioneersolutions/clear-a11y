@@ -1,5 +1,6 @@
 import type { Page } from '@clear-a11y/browser';
 import { isUnsafeToActivate, NEVER_PRESS_PATTERN, type Finding } from '@clear-a11y/core';
+import { keepAwayFromCaptcha } from './captcha-guard.js';
 import type { AtConfig } from './config.js';
 import { quote } from './findings.js';
 import type { ProbeDriver } from './interaction-probes.js';
@@ -266,8 +267,13 @@ export async function probeStatusFields(d: StatusFieldDriver): Promise<Finding[]
   if (any && !any.length) return [];
   await d.fresh();
   // Read again in Node: the in-page pattern misses zero-width and full-width names.
-  const fields = safeStatusFields(
-    await d.page.evaluate(listStatusFields, args).catch(() => [] as StatusField[]),
+  // #232: never type into, change or tick anything in a CAPTCHA or a form that holds one.
+  const fields = await keepAwayFromCaptcha(
+    d.page,
+    safeStatusFields(
+      await d.page.evaluate(listStatusFields, args).catch(() => [] as StatusField[]),
+    ),
+    (f) => f.selector,
   );
   const findings: Finding[] = [];
   const reported = new Set<string>();

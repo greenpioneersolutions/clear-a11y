@@ -1,0 +1,15 @@
+{
+  "page": "at/captcha-sign-in.html",
+  "title": "Sign-in form that asks people to type the characters in an image",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/captcha-sign-in#1",
+      "wcag": ["3.3.8"],
+      "selector": "#captcha-image",
+      "layer": "at",
+      "description": "Signing in asks people to transcribe characters from an image, a cognitive function test, and the page offers no other way to sign in.",
+      "ruleId": "at/captcha-sign-in"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign in with a passkey or an email link; the CAPTCHA is on the contact form</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      *, *::before, *::after { box-sizing: border-box; }
+      a { color: #1a4f8b; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      img { max-width: 100%; height: auto; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 12px; }
+      input, textarea { font: inherit; border: 2px solid #767676; padding: 4px; max-width: 100%; }
+      fieldset { border: 2px solid #767676; margin: 0 0 12px; padding: 8px 12px; max-width: 100%; }
+      button { font: inherit; min-height: 44px; padding: 8px 16px; border: 2px solid #1a4f8b; border-radius: 4px; background: #fff; color: #1a4f8b; }
+      button[type='submit'] { background: #1a4f8b; color: #fff; }
+      .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sign in</h1>
+      <!-- Correct pattern (WCAG 3.3.8): signing in needs no puzzle. It works with a password
+           manager, a passkey or an emailed link. The only CAPTCHA on the page is on the contact
+           form, which is not a sign-in step, and it says what it is for and has an audio version
+           (1.1.1). -->
+      <form id="login" action="#">
+        <div class="field">
+          <label for="username">Email address</label>
+          <input id="username" type="email" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" type="password" autocomplete="current-password" required />
+        </div>
+        <button type="submit">Sign in</button>
+      </form>
+      <div class="actions">
+        <button type="button" id="passkey">Sign in with a passkey</button>
+      </div>
+      <p>Or <a href="?method=email-link">email me a sign-in link</a>.</p>
+      <h2>Contact us</h2>
+      <form id="contact" action="#">
+        <div class="field">
+          <label for="name">Your name</label>
+          <input id="name" type="text" autocomplete="name" />
+        </div>
+        <div class="field">
+          <label for="email">Email address</label>
+          <input id="email" type="email" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="message">Message</label>
+          <textarea id="message" rows="4"></textarea>
+        </div>
+        <fieldset>
+          <legend>Security check</legend>
+          <img id="captcha-image" src="../_assets/captcha/characters.svg" alt="CAPTCHA security check: type the characters in this image. An audio version is below." width="160" height="100" />
+          <div class="actions">
+            <button type="button" id="captcha-audio">Play audio challenge</button>
+          </div>
+          <div class="field">
+            <label for="captcha-answer">Characters in the image</label>
+            <input id="captcha-answer" name="captcha" type="text" autocapitalize="off" spellcheck="false" />
+          </div>
+        </fieldset>
+        <button type="submit">Send message</button>
+      </form>
+    </main>
+  </body>
+</html>
