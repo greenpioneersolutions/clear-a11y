@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop report: a pale data line, a faint chart drawn on a canvas and a faint icon link</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; max-width: 640px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      figure { margin: 24px 0; }
+      .chart { display: block; width: 100%; max-width: 480px; height: auto; }
+      #returns-chart text { font-size: 14px; fill: #1a1a1a; }
+      .links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .icon-link { display: inline-flex; padding: 10px; }
+      .icon-link svg { width: 24px; height: 24px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Shop report</h1>
+      <!-- Seeded barrier 1 (SC 1.4.11, #194 item 4): the data line is pale blue #a6c8e8 on white,
+           about 1.7:1. The axis lines are dark #333333, so the chart as a whole has a part with
+           3:1, but the line that carries the data doesn't. Measured part by part, the axis is a
+           guide (straight horizontal and vertical lines) and the line is the faint part. The month
+           labels are text (1.4.3) and are not measured. -->
+      <figure>
+        <figcaption>Returns this year</figcaption>
+        <svg
+          id="returns-chart"
+          class="chart"
+          role="img"
+          viewBox="0 0 480 240"
+          aria-label="Returns per month: 14 in January, 20 in February, 16 in March, 26 in April, 22 in May and 29 in June."
+        >
+          <line x1="40" y1="20" x2="40" y2="200" stroke="#333333" stroke-width="2" />
+          <line x1="40" y1="200" x2="460" y2="200" stroke="#333333" stroke-width="2" />
+          <polyline
+            points="70,160 150,110 230,140 310,70 390,100 450,50"
+            fill="none"
+            stroke="#a6c8e8"
+            stroke-width="3"
+          />
+          <text x="70" y="224" text-anchor="middle">Jan</text>
+          <text x="150" y="224" text-anchor="middle">Feb</text>
+          <text x="230" y="224" text-anchor="middle">Mar</text>
+          <text x="310" y="224" text-anchor="middle">Apr</text>
+          <text x="390" y="224" text-anchor="middle">May</text>
+          <text x="450" y="224" text-anchor="middle">Jun</text>
+        </svg>
+      </figure>
+
+      <!-- Seeded barrier 2 (SC 1.4.11): the same kind of chart drawn on a canvas, named as a line
+           chart. The data line is pale blue #a6c8e8 (about 1.7:1) and the axes are dark. A canvas
+           is a bitmap, so its parts are read from its colours: the axes are straight full-length
+           runs (guides), and the pale blue is the faint part. -->
+      <figure>
+        <figcaption>Refunds this year</figcaption>
+        <canvas
+          id="refunds-chart"
+          class="chart"
+          width="480"
+          height="240"
+          role="img"
+          aria-label="Refunds per month, line chart: 12 in January, 9 in February, 15 in March, 7 in April and 5 in May."
+        ></canvas>
+      </figure>
+
+      <!-- Seeded barrier 3 (SC 1.4.11, G207): an icon-only link whose house icon is pale grey
+           #c8c8c8 on white, about 1.7:1. The icon is all the link shows. -->
+      <p class="links">
+        <a class="icon-link" href="/" aria-label="Home">
+          <svg id="home-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+            <path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z" fill="#c8c8c8" />
+          </svg>
+        </a>
+        <span>Back to the shop</span>
+      </p>
+    </main>
+    <script>
+      const canvas = document.getElementById('refunds-chart');
+      const g = canvas.getContext('2d');
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, 480, 240);
+      g.strokeStyle = '#333333';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(40, 20);
+      g.lineTo(40, 200);
+      g.lineTo(460, 200);
+      g.stroke();
+      g.strokeStyle = '#a6c8e8';
+      g.lineWidth = 3;
+      g.beginPath();
+      const points = [
+        [70, 90],
+        [170, 130],
+        [270, 60],
+        [370, 150],
+        [450, 170],
+      ];
+      points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.stroke();
+    </script>
+  </body>
+</html>

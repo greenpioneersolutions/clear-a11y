@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shop report: strong data lines over pale gridlines, and a clear icon link</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; max-width: 640px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      figure { margin: 24px 0; }
+      .chart { display: block; width: 100%; max-width: 480px; height: auto; }
+      #returns-chart text { font-size: 14px; fill: #1a1a1a; }
+      .grid line { stroke: #e0e0e0; stroke-width: 1; }
+      .links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .icon-link { display: inline-flex; padding: 10px; }
+      .icon-link svg { width: 24px; height: 24px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Shop report</h1>
+      <!-- Correct pattern (SC 1.4.11). The data line is dark blue #1a5fb4 on white (about 6.3:1).
+           The gridlines are pale (#e0e0e0 and #e6e6e6, about 1.3:1), but gridlines only help to read
+           values; the line carries the data, so the faint gridlines are not asked about. One set is
+           marked as a grid by its class, the other is a plain path of horizontal lines. -->
+      <figure>
+        <figcaption>Returns this year</figcaption>
+        <svg
+          id="returns-chart"
+          class="chart"
+          role="img"
+          viewBox="0 0 480 240"
+          aria-label="Returns per month: 14 in January, 20 in February, 16 in March, 26 in April, 22 in May and 29 in June."
+        >
+          <g class="grid">
+            <line x1="40" y1="40" x2="460" y2="40" />
+            <line x1="40" y1="120" x2="460" y2="120" />
+          </g>
+          <path d="M40 80H460M40 160H460" fill="none" stroke="#e6e6e6" stroke-width="1" />
+          <line x1="40" y1="20" x2="40" y2="200" stroke="#333333" stroke-width="2" />
+          <line x1="40" y1="200" x2="460" y2="200" stroke="#333333" stroke-width="2" />
+          <polyline
+            points="70,160 150,110 230,140 310,70 390,100 450,50"
+            fill="none"
+            stroke="#1a5fb4"
+            stroke-width="3"
+          />
+          <text x="70" y="224" text-anchor="middle">Jan</text>
+          <text x="150" y="224" text-anchor="middle">Feb</text>
+          <text x="230" y="224" text-anchor="middle">Mar</text>
+          <text x="310" y="224" text-anchor="middle">Apr</text>
+          <text x="390" y="224" text-anchor="middle">May</text>
+          <text x="450" y="224" text-anchor="middle">Jun</text>
+        </svg>
+      </figure>
+
+      <!-- Correct pattern: the same chart drawn on a canvas, named as a line chart. Pale #e0e0e0
+           gridlines run the full width; the data line is dark blue #1a5fb4 and the axes are dark. -->
+      <figure>
+        <figcaption>Refunds this year</figcaption>
+        <canvas
+          id="refunds-chart"
+          class="chart"
+          width="480"
+          height="240"
+          role="img"
+          aria-label="Refunds per month, line chart: 12 in January, 9 in February, 15 in March, 7 in April and 5 in May."
+        ></canvas>
+      </figure>
+
+      <!-- Correct pattern (G207): an icon-only link whose gear icon is #1a1a1a on white (about
+           17:1). Its name is the word people use for the icon. -->
+      <p class="links">
+        <a class="icon-link" href="/" aria-label="Settings">
+          <svg id="settings-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24">
+            <path
+              d="M10 2h4l.6 3 2.2 1.3 2.9-1 2 3.4-2.3 2v2.6l2.3 2-2 3.4-2.9-1-2.2 1.3L14 22h-4l-.6-3-2.2-1.3-2.9 1-2-3.4 2.3-2v-2.6l-2.3-2 2-3.4 2.9 1L9.4 5zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"
+              fill="#1a1a1a"
+              fill-rule="evenodd"
+            />
+          </svg>
+        </a>
+        <span>Shop settings</span>
+      </p>
+    </main>
+    <script>
+      const canvas = document.getElementById('refunds-chart');
+      const g = canvas.getContext('2d');
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, 480, 240);
+      // Gridlines at half pixels, so each is one crisp row.
+      g.strokeStyle = '#e0e0e0';
+      g.lineWidth = 1;
+      g.beginPath();
+      for (const y of [40.5, 80.5, 120.5, 160.5]) {
+        g.moveTo(40, y);
+        g.lineTo(460, y);
+      }
+      g.stroke();
+      g.strokeStyle = '#333333';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(40, 20);
+      g.lineTo(40, 200);
+      g.lineTo(460, 200);
+      g.stroke();
+      g.strokeStyle = '#1a5fb4';
+      g.lineWidth = 3;
+      g.beginPath();
+      const points = [
+        [70, 90],
+        [170, 130],
+        [270, 60],
+        [370, 150],
+        [450, 170],
+      ];
+      points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.stroke();
+    </script>
+  </body>
+</html>

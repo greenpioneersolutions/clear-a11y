@@ -24,6 +24,9 @@ export interface GraphicColor {
   ratio: number;
 }
 
+/** Share of a part's pixels that must reach a ratio for the part to count as reaching it. */
+export const PART_SHARE = 0.05;
+
 /** Fewest pixels that count as a part of a graphic: a map pin or a status dot is enough. */
 export const MIN_PART_PIXELS = 10;
 
@@ -45,6 +48,12 @@ export interface GraphicMeasure {
    * `partPixels`-th strongest pixel rated. Under 3:1, no part of the graphic reaches 3:1.
    */
   strongest: number;
+  /**
+   * The contrast the strongest 5% of the rated pixels reach (at least `partPixels` of them): what
+   * one part drawn in one colour shows past its anti-aliased edges and the few pixels where it
+   * crosses another part, such as a pale data line over a dark axis (#562).
+   */
+  partRatio: number;
   /** Rated pixels with at least 3:1 against the pixel behind them. */
   strongPixels: number;
   /** Median contrast of those pixels against the pixel behind each one. */
@@ -113,6 +122,13 @@ export function measureGraphic(shown: RgbaImage, hidden: RgbaImage): GraphicMeas
   return {
     samples: indexes.length,
     strongest: desc[Math.min(desc.length, partPixels(picked.length)) - 1] ?? 1,
+    partRatio:
+      desc[
+        Math.min(
+          desc.length,
+          Math.max(partPixels(picked.length), Math.ceil(picked.length * PART_SHARE)),
+        ) - 1
+      ] ?? 1,
     strongPixels: ratios.filter((r) => r >= NON_TEXT_CONTRAST_THRESHOLD).length,
     median: ratios.length ? percentile(ratios, 50) : 1,
     colors,

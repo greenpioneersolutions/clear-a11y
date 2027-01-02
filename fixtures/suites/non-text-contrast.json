@@ -174,6 +174,16 @@
       "page": "visual/graphic-contrast-ok.html",
       "group": "graphic",
       "pattern": "Status icon, chart and padlock icon with strong contrast"
+    },
+    {
+      "page": "visual/graphic-contrast-parts.html",
+      "group": "graphic",
+      "pattern": "Pale data line under a dark axis, in SVG and on a canvas, and a faint icon-only link"
+    },
+    {
+      "page": "visual/graphic-contrast-parts-ok.html",
+      "group": "graphic",
+      "pattern": "Dark data line over pale gridlines, in SVG and on a canvas, and a clear icon-only link"
     }
   ]
 }
