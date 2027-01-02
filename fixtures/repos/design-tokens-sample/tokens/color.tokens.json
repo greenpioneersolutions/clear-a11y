@@ -1,0 +1,16 @@
+{
+  "color": {
+    "$type": "color",
+    "gray": {
+      "500": { "$value": "#777777" },
+      "700": { "$value": { "colorSpace": "srgb", "components": [0.349, 0.349, 0.349], "hex": "#595959" } }
+    },
+    "text": {
+      "subtle": { "$value": "{color.gray.500}" }
+    }
+  },
+  "spacing": {
+    "$type": "dimension",
+    "small": { "$value": "#777777" }
+  }
+}

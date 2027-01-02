@@ -9,9 +9,9 @@
  * only from <BenchNumber> (#218), which reads the committed bench-results at build time; don't type
  * one in: docs:generate fails the build.
  *
- * No planted problems yet: until the exact-match check of ADR 0033 exists (#225), this page is held
- * to the docs standard (zero findings of any tier), so it carries no disclosure line either. The
- * demo band says plainly what is coming.
+ * Planted problems (ADR 0033): this page carries three, each marked `data-planted` and listed with
+ * its reason in src/site/planted.ts. The dogfood scan fails unless it finds exactly those, so don't
+ * fix them by accident, and don't add any other finding. The layout shows the disclosure line.
  */
 import Band from '../components/brand/Band.astro';
 import BenchNumber from '../components/brand/BenchNumber.astro';
@@ -21,14 +21,16 @@ import Hero from '../components/brand/Hero.astro';
 import Stat from '../components/brand/Stat.astro';
 import TierBadge from '../components/brand/TierBadge.astro';
 import MarketingLayout from '../layouts/MarketingLayout.astro';
-import { DOCS_LINKS, HOME, marketingPage } from '../site/pages.ts';
+import { repoUrl } from '../site/links.ts';
+import { DOCS_LINKS, HOME, essayPage, marketingPage } from '../site/pages.ts';
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const to = (path: string) => `${base}${path}`;
 const howItWorks = marketingPage('how-it-works/');
 const whatWeBelieve = marketingPage('what-we-believe/');
 const scanThisPage = marketingPage('scan-this-page/');
-const top25 = 'blog/top-25-wcag-failures/';
+const top25 = essayPage('what-we-believe/top-25-accessibility-failures/');
+const repo = repoUrl(process.env['DOCS_REPO_URL']);
 
 const sources = {
   who: 'https://www.who.int/news-room/fact-sheets/detail/disability-and-health',
@@ -166,9 +168,9 @@ const sources = {
   >
     <ul class="grid cards">
       <li>
-        <Card title="The Top 25 WCAG failures" href={to(top25)}>
-          The failures audits find most often, where Clear A11Y stands on each one, and what the
-          rest of the market does.
+        <Card title={top25.title} href={to(top25.path)}>
+          Most of them are the ones a rules scanner can’t see. The list, and where Clear A11Y
+          stands on each one.
         </Card>
       </li>
       <li>
@@ -182,12 +184,14 @@ const sources = {
   <Band
     tone="surface"
     title="Watch it find real problems."
-    lead="Telling you a tool works persuades less than showing you. Soon the pages of this website will carry a few common accessibility problems on purpose, each one disclosed and none that stops you reading or using the page. Clear A11Y will find them in front of you, and every deploy will check that it finds exactly those."
+    lead="Telling you a tool works persuades less than showing you. The pages of this website carry a few common accessibility problems on purpose, each one disclosed and none that stops you reading or using the page. Run Clear A11Y on them and it finds them in front of you."
   >
     <p class="note">
-      None are planted yet: for now these pages are held to the same bar as our documentation, with
-      no findings at all.{' '}
-      <a href={to(scanThisPage.path)}>How the demo will work</a>
+      <a href={to(scanThisPage.path)}>What we planted, and what Clear A11Y finds</a>
+    </p>
+    {/* Planted problem home-faint-text (ADR 0033, src/site/planted.ts): low contrast on purpose. */}
+    <p class="note planted-faint" id="planted-home-faint-text" data-planted="home-faint-text">
+      Checked again on every deploy.
     </p>
   </Band>
 
@@ -215,6 +219,29 @@ const sources = {
         </Card>
       </li>
     </ul>
+    {/* Planted problem home-learn-more (ADR 0033, src/site/planted.ts): two vague "Learn more" links. */}
+    <p class="note">
+      New to the terminal?{' '}
+      <a id="planted-home-learn-more-cli" data-planted="home-learn-more" href={to(DOCS_LINKS.start.path)}
+        >Learn more</a
+      >. Would you rather stay in your browser?{' '}
+      <a
+        id="planted-home-learn-more-extension"
+        data-planted="home-learn-more"
+        href={to('guides/extension/')}>Learn more</a
+      >.
+    </p>
+    {/* Planted problem home-icon-link (ADR 0033, src/site/planted.ts): an icon link with no name. */}
+    <p class="note">
+      <a class="icon-link" id="planted-home-icon-link" data-planted="home-icon-link" href={repo}>
+        <svg viewBox="0 0 16 16" width="32" height="32" aria-hidden="true" focusable="false">
+          <path
+            fill="currentColor"
+            d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
+          ></path>
+        </svg>
+      </a>
+    </p>
   </Band>
 </MarketingLayout>
 
@@ -240,6 +267,15 @@ const sources = {
   }
   .note:first-child {
     margin-top: 0;
+  }
+  /* Planted problem home-faint-text: half opacity leaves the text well under 4.5:1 in both themes. */
+  .planted-faint {
+    opacity: 0.45;
+  }
+  .icon-link {
+    display: inline-flex;
+    padding: var(--ca-space-2);
+    color: var(--ca-color-ink);
   }
   .subhead {
     margin-top: var(--ca-space-7);

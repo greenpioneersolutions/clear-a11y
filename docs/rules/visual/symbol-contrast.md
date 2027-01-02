@@ -64,6 +64,8 @@ Give the symbol a color with at least 3:1 against its background, or add visible
 <a class="next-link" href="/offers?page=2" aria-label="Next page">→</a>
 ```
 
+In a repo scan, when the symbol color comes from a design token in the repo (a CSS custom property, a Sass variable or a W3C Design Tokens JSON token), the fix names the token and its file and line, so you can change it once for every element that uses it (`evidence.data.designTokens`; see [Repo scanning](../../repo-scanning.md#design-tokens-the-token-behind-a-failing-color)).
+
 ## WCAG
 
 - [SC 1.4.11 Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) (AA): graphical objects needed to understand the content have at least 3:1 contrast against adjacent colors. Its "symbolic or graphical text characters" section covers symbols written as characters.

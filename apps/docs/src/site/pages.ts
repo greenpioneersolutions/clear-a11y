@@ -4,9 +4,9 @@
  * they work under `/` and under `/clear-a11y/` alike.
  *
  * The marketing layout, the placeholder pages and the docs dogfood scan all read this list, so a
- * page added here gets its navigation link and its zero-findings scan in one change. Until the
- * exact-match check of ADR 0033 exists (#225), every marketing page is held to zero findings of
- * any tier, like the docs.
+ * page added here gets its navigation link and its dogfood scan in one change. Marketing pages
+ * must show exactly the planted problems in src/site/planted.ts (ADR 0033); every other page keeps
+ * zero findings of any tier.
  */
 
 export interface SitePage {
@@ -98,7 +98,7 @@ export const MARKETING_PAGES: readonly MarketingPage[] = [
     title: 'Scan this page',
     description: 'How this site demonstrates Clear A11Y on its own pages.',
     summary:
-      'The marketing pages of this site will carry a few real, common accessibility problems on purpose, so you can watch Clear A11Y find them. This page will list each one, where it is and why it is there, show the latest report of this site, and explain how to run the same scan yourself. None are planted yet: today these pages are held to the same bar as the docs, zero findings of any tier.',
+      'The marketing pages of this site carry a few real, common accessibility problems on purpose, so you can watch Clear A11Y find them. This page lists each one, where it is and why it is there, and will show the latest report of this site and explain how to run the same scan yourself.',
     docs: {
       path: 'architecture/adr/0033-website-demo-target/',
       label: 'ADR 0033',
@@ -106,6 +106,38 @@ export const MARKETING_PAGES: readonly MarketingPage[] = [
     },
   },
 ];
+
+/**
+ * An essay in What we believe (#223, #224): a page in the marketing layout, set with the essay
+ * layout. Essays are not marketing pages under ADR 0033: they carry no planted problems and stay
+ * in the docs dogfood scan's zero-findings list, like the docs.
+ */
+export interface EssayPage extends SitePage {
+  /** The line under the title. */
+  dek: string;
+  /** First published, ISO (2027-01-01). */
+  date: string;
+}
+
+/** The essays in What we believe, newest first. */
+export const ESSAYS: readonly EssayPage[] = [
+  {
+    path: 'what-we-believe/top-25-accessibility-failures/',
+    label: 'The accessibility failures audits find most',
+    title: 'The accessibility failures audits find most',
+    description:
+      'The WCAG success criteria accessibility audits fail most often, what it takes to catch each kind, and where Clear A11Y stands.',
+    dek: 'Most of them are the ones a rules scanner can’t see. Here is the list, what it takes to catch each kind, and where Clear A11Y stands on every one.',
+    date: '2027-01-01',
+  },
+];
+
+/** The essay at `path`; throws at build time for a path that isn't in the list. */
+export function essayPage(path: string): EssayPage {
+  const page = ESSAYS.find((p) => p.path === path);
+  if (!page) throw new Error(`No essay at "${path}" in src/site/pages.ts.`);
+  return page;
+}
 
 /** Docs pages the shared header and footer link to. */
 export const DOCS_LINKS = {
