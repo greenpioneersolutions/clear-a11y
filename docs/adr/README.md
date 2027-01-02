@@ -60,3 +60,4 @@ Small decisions made along the way go in [`docs/decisions/`](../decisions/), one
 | [0035](0035-recorded-flow-format.md)            | Recorded flows: our own versioned JSON format                           | Accepted |
 | [0036](0036-flow-credentials.md)                | Credentials in recorded flows                                           | Accepted |
 | [0037](0037-offline-ocr-engine.md)              | Offline OCR in an opt-in engine                                         | Accepted |
+| [0044](0044-verdict-overrides.md)               | Local rule overrides may lower a tier but never raise it                | Proposed |
