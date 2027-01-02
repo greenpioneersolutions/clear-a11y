@@ -455,13 +455,17 @@ async function reportGeneratedText(
  * Wider coverage (#212 item 5): the bookmarklet gives only `<p>` its 2em paragraph spacing. Blocks
  * built from `<div>` or `<li>` that work as paragraphs (`paragraphBlocks`) get it too in a second
  * pass, compared with the layout under the exact spacing (`after`), so only what that extra
- * spacing changes is reported. Never `violation`; the blocks' style attributes are put back.
+ * spacing changes is reported. Never `violation`; the blocks' style attributes are put back. Each
+ * finding gets a crop from before any spacing (`beforeScreenshot`, #562), like the exact pass's
+ * findings: both the paragraph spacing and the exact spacing are turned off for the crops and put
+ * back for the crop with the spacing.
  */
 async function reportParagraphSpacing(
   run: VisualRun,
   after: LayoutSnapshot,
   rendered: ReadonlySet<number>,
   reported: Set<string>,
+  setSpacing: (on: boolean) => Promise<void>,
 ): Promise<void> {
   const { page } = run.ctx;
   if (run.outOfTime(WIDENED_PASS_MS)) return;
@@ -486,16 +490,38 @@ async function reportParagraphSpacing(
     const declared = clipped.length
       ? await causesFor(run, clipped)
       : new Map<number, Declarations>();
+    // Off in the reverse order they went on: the paragraph spacing's saved style attributes were
+    // read with the exact spacing on.
+    const setAll = async (on: boolean) => {
+      if (on) {
+        await setSpacing(true);
+        await page.evaluate((i) => window.__ca11yVisual.setParagraphSpacing(i), ids);
+      } else {
+        await page.evaluate(() => window.__ca11yVisual.setParagraphSpacing(null));
+        await setSpacing(false);
+      }
+    };
+    const before = await beforeShots(
+      run,
+      [...clipped.map((c) => c.after.selector), ...overlaps.map((o) => o.text.selector)],
+      setAll,
+    );
     for (const c of clipped) {
+      const beforeShot = before.get(c.after.selector);
       await emitClip(run, c, declared.get(c.after.id), {
         coverage: 'paragraph-spacing',
         tier: widenedTier(c),
+        ...(beforeShot ? { beforeShot } : {}),
       });
       reported.add(c.after.selector);
     }
     for (const o of overlaps) {
       if (reported.has(o.text.selector)) continue;
-      await emitOverlap(run, o, { coverage: 'paragraph-spacing' });
+      const beforeShot = before.get(o.text.selector);
+      await emitOverlap(run, o, {
+        coverage: 'paragraph-spacing',
+        ...(beforeShot ? { beforeShot } : {}),
+      });
       reported.add(o.text.selector);
     }
   } finally {
@@ -538,7 +564,7 @@ export async function checkTextSpacing(run: VisualRun, base: LayoutSnapshot): Pr
     };
     const reported = await reportSpacedLayout(run, base, after, rendered, atRest, setSpacing);
     await reportGeneratedText(run, base, after, generated, reported, setSpacing);
-    await reportParagraphSpacing(run, after, rendered, reported);
+    await reportParagraphSpacing(run, after, rendered, reported, setSpacing);
   } finally {
     await setSpacing(false);
   }

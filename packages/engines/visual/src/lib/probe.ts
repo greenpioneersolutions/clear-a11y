@@ -8,6 +8,7 @@ import type { FontMeasure } from './text-size.js';
 import type { TruncationFacts } from './truncation-answer.js';
 import type { InlineSpacingMeasure } from '../rules/text-spacing-inline-important.js';
 import type { ParagraphCandidate } from './spacing-coverage.js';
+import type { GraphicPart } from './graphic-parts.js';
 import type { ControlHit, HitOutcome } from '../rules/text-spacing-control-lost.js';
 import type { LinkTextStyle } from '../rules/link-color-only.js';
 import type { ContentItem } from '../rules/reflow-content-lost.js';
@@ -312,14 +313,21 @@ export interface NonTextCandidate {
 
 /**
  * An informative graphic for SC 1.4.11 (#194 item 4): a named inline `<svg>`, a small SVG icon
- * shown with `<img>`, or an element with `role="img"` (a `<canvas>` chart too).
+ * shown with `<img>`, an element with `role="img"` (a `<canvas>` chart too), an `<img>` or
+ * `<canvas>` named as a chart, or the SVG icon of an icon-only link (#562).
  */
 export interface GraphicCandidate {
   id: number;
   selector: string;
-  /** Its accessible name (cut to 120 characters), quoted in the finding. */
+  /** Its accessible name (cut to 120 characters), quoted in the finding; a link icon's is the link's. */
   name: string;
-  kind: 'svg' | 'img' | 'role-img' | 'canvas';
+  kind: 'svg' | 'img' | 'role-img' | 'canvas' | 'link-icon';
+  /**
+   * How its parts are measured one by one when the whole graphic reaches 3:1 (#562): `svg` for an
+   * inline SVG larger than an icon (a side over 64 CSS px), shape by shape; `raster` for an `<img>`
+   * or `<canvas>` named as a chart, colour by colour. Icons are measured whole only.
+   */
+  parts?: 'svg' | 'raster';
   /**
    * SVG `<text>` and `<foreignObject>` inside the graphic. They are hidden in both shots, so only
    * the drawn parts are measured: text is measured as text (SC 1.4.3).
@@ -563,6 +571,13 @@ export interface VisualProbe {
    * control), graphics inside another graphic, and frames. Open shadow roots are walked.
    */
   graphicCandidates(max: number): GraphicCandidate[];
+  /**
+   * The drawn shapes of the inline SVG graphic `id` (#562): `path`, `line`, `polyline`, `polygon`,
+   * `circle`, `ellipse` and `rect` with a visible fill or stroke, outside `defs`, `clipPath`,
+   * `mask`, `marker`, `pattern`, `symbol`, `text` and `foreignObject`. Null when it isn't an SVG or
+   * has more than `max` shapes (a map or an illustration).
+   */
+  graphicParts(id: number, max: number): GraphicPart[] | null;
   /**
    * Hover and focus triggers, at most `max`: the shared ones (`findHoverTriggers`, resolved from
    * their selectors) and engine-visual's own sources, in priority order, each element once. Only
@@ -3635,32 +3650,79 @@ export function installVisualProbe(): void {
     }
     return squash(el.getAttribute('title'));
   };
-  const GRAPHIC_SELECTOR = 'svg, img, [role="img"]';
+  const GRAPHIC_SELECTOR = 'svg, img, canvas, [role="img"]';
   const GRAPHIC_ROLES = new Set(['img', 'graphics-document', 'graphics-symbol']);
+  /** The same test as `namedAsChart` (graphic-parts.ts), which the probe can't import. */
+  const CHART_WORDS = new Set(['chart', 'charts', 'graph', 'graphs']);
+  const namedAsChart = (name: string): boolean => {
+    let word = '';
+    for (const ch of `${name.slice(0, 300).toLowerCase()} `) {
+      if (ch >= 'a' && ch <= 'z') word += ch;
+      else {
+        if (CHART_WORDS.has(word)) return true;
+        word = '';
+      }
+    }
+    return false;
+  };
+  /**
+   * The link an SVG or `<img>` is the only content of (#562): a link (`a[href]` or `role="link"`)
+   * that shows no text, so the icon is all people see of it. Its own `aria-hidden` or role doesn't
+   * matter: hiding an icon from screen readers doesn't hide it from the eye.
+   */
+  const iconLinkOf = (el: Element): Element | undefined => {
+    if (el.localName !== 'svg' && el.localName !== 'img') return undefined;
+    const up = C.parent(el);
+    const control = up ? C.closest(up, `${INTERACTIVE}, label`) : null;
+    if (!control || !control.matches('a[href], [role="link"]')) return undefined;
+    return squash((control as HTMLElement).innerText) ? undefined : control;
+  };
   const graphicCandidate = (el: Element): GraphicCandidate | undefined => {
     const role = (el.getAttribute('role') ?? '').trim().split(/\s+/)[0] ?? '';
     const local = el.localName;
-    if (role ? !GRAPHIC_ROLES.has(role) : local !== 'svg' && local !== 'img') return undefined;
+    const link = iconLinkOf(el);
+    if (
+      !link &&
+      (role ? !GRAPHIC_ROLES.has(role) : local !== 'svg' && local !== 'img' && local !== 'canvas')
+    )
+      return undefined;
     // The outer graphic is measured whole: an SVG in a chart container or in another SVG is a part.
     const up = C.parent(el);
     if (up && C.closest(up, GRAPHIC_SELECTOR)) return undefined;
-    if (C.closest(el, '[aria-hidden="true"], [inert]')) return undefined;
-    if (C.closest(el, `${INTERACTIVE}, label`)) return undefined;
+    if (C.closest(link ?? el, '[aria-hidden="true"], [inert]')) return undefined;
+    if (!link && C.closest(el, `${INTERACTIVE}, label`)) return undefined;
     if (!H.isVisible(el) || !isRendered(el)) return undefined;
     const r = el.getBoundingClientRect();
     if (r.width < 8 || r.height < 8) return undefined;
-    const name = graphicName(el);
+    const name = (link && graphicName(link)) || graphicName(el);
     if (!name) return undefined;
     const src =
       local === 'img' ? (el as HTMLImageElement).currentSrc || (el as HTMLImageElement).src : '';
-    if (logoHint([name, src, el.id, el.getAttribute('class')])) return undefined;
+    const hints = [name, src, el.id, el.getAttribute('class')];
+    if (link) hints.push(link.id, link.getAttribute('class'));
+    if (logoHint(hints)) return undefined;
+    const chart = namedAsChart(name);
     let kind: GraphicCandidate['kind'];
-    if (local === 'svg') kind = 'svg';
-    else if (local === 'img') {
-      if (!svgIconImage(src, r.width, r.height)) return undefined;
-      kind = 'img';
-    } else if (local === 'canvas') kind = 'canvas';
-    else {
+    let parts: GraphicCandidate['parts'];
+    if (link) {
+      if (local === 'img' && !svgIconImage(src, r.width, r.height)) return undefined;
+      kind = 'link-icon';
+    } else if (local === 'svg') {
+      kind = 'svg';
+      if (r.width > 64 || r.height > 64) parts = 'svg';
+    } else if (local === 'img') {
+      // An SVG icon, or a raster chart read colour by colour; other raster images may be photos.
+      if (svgIconImage(src, r.width, r.height)) kind = 'img';
+      else if (chart) {
+        kind = 'img';
+        parts = 'raster';
+      } else return undefined;
+    } else if (local === 'canvas') {
+      // A canvas with no graphic role counts only when its name says it is a chart.
+      if (!role && !chart) return undefined;
+      kind = 'canvas';
+      if (chart) parts = 'raster';
+    } else {
       // Text of its own is measured as text; raster content may be a photo or a screenshot. An
       // element drawn only by its own background (no child elements) is usually a CSS photo, and
       // so is a background image.
@@ -3679,8 +3741,77 @@ export function installVisualProbe(): void {
       selector: selectorOf(el),
       name: name.length > 120 ? `${name.slice(0, 119)}…` : name,
       kind,
+      ...(parts ? { parts } : {}),
       textIds: texts.slice(0, 200).map((t) => idOf(t)),
     };
+  };
+  /** Containers whose shapes are never drawn where they stand (#562). */
+  const NOT_DRAWN = new Set([
+    'defs',
+    'clippath',
+    'mask',
+    'marker',
+    'pattern',
+    'symbol',
+    'text',
+    'foreignobject',
+  ]);
+  const PART_TAGS = 'path, line, polyline, polygon, circle, ellipse, rect';
+  const graphicParts = (id: number, max: number): GraphicPart[] | null => {
+    const svg = byId.get(id);
+    if (!svg || !svg.isConnected || svg.localName !== 'svg') return null;
+    const box = svg.getBoundingClientRect();
+    const whole = box.width * box.height;
+    if (whole <= 0) return null;
+    const shapes = Array.from(svg.querySelectorAll(PART_TAGS));
+    if (shapes.length > max) return null;
+    const out: GraphicPart[] = [];
+    for (const el of shapes) {
+      let hidden = false;
+      const hints: string[] = [];
+      for (let a: Element | null = el; a && a !== svg; a = a.parentElement) {
+        if (NOT_DRAWN.has(a.localName.toLowerCase())) hidden = true;
+        hints.push(a.getAttribute('class') ?? '', a.id);
+      }
+      if (hidden) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility !== 'visible' || Number(cs.opacity) === 0)
+        continue;
+      const r = el.getBoundingClientRect();
+      if (r.width + r.height <= 0) continue;
+      const stroked =
+        cs.stroke !== 'none' &&
+        (parseFloat(cs.strokeWidth) || 0) > 0 &&
+        Number(cs.strokeOpacity) > 0;
+      const filled = el.localName !== 'line' && cs.fill !== 'none' && Number(cs.fillOpacity) > 0;
+      if (!stroked && !filled) continue;
+      // Cut just past the longest length read, so a longer one reads as not straight.
+      const geometry = (attr: string) => (el.getAttribute(attr) ?? '').slice(0, 4001);
+      const part: GraphicPart = {
+        id: idOf(el),
+        tag: el.localName as GraphicPart['tag'],
+        fill: filled ? cs.fill : '',
+        stroke: stroked ? cs.stroke : '',
+        hints: hints.join(' ').slice(0, 300).toLowerCase(),
+        width: r.width,
+        height: r.height,
+        area: Math.min(1, (r.width * r.height) / whole),
+      };
+      if (el.localName === 'path') part.path = geometry('d');
+      else if (el.localName === 'polyline' || el.localName === 'polygon')
+        part.points = geometry('points');
+      else if (el.localName === 'line') {
+        const l = el as SVGLineElement;
+        part.line = [
+          l.x1.baseVal.value,
+          l.y1.baseVal.value,
+          l.x2.baseVal.value,
+          l.y2.baseVal.value,
+        ];
+      }
+      out.push(part);
+    }
+    return out;
   };
   const graphicCandidates = (max: number): GraphicCandidate[] => {
     renderCache.clear();
@@ -4756,6 +4887,7 @@ export function installVisualProbe(): void {
     setTransitionsOff,
     nonTextCandidates,
     graphicCandidates,
+    graphicParts,
     hoverCandidates,
     hoverClosedCount,
     hoverRects,

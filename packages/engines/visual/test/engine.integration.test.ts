@@ -128,6 +128,8 @@ const OK_PAGES = [
   // #194 item 4: a strong status icon and chart, a light icon on a dark card, and a pale logo,
   // decorative wave and empty-alt icon that are not measured.
   'visual/graphic-contrast-ok.html',
+  // #562: a dark data line over pale gridlines, in SVG and on a canvas, and a clear icon link.
+  'visual/graphic-contrast-parts-ok.html',
   'visual/state-change-contrast-ok.html',
   // #194 item 2b: a selected tab with a clear underline and switches with a clear thumb.
   'visual/state-indicator-contrast-ok.html',
@@ -648,6 +650,23 @@ describe('engine-visual (integration)', () => {
       expect(f.tier).toBe('likely');
       expect(f.evidence.data).toMatchObject({ coverage: 'paragraph-spacing' });
       expect(f.message).toContain('div or li blocks that work as paragraphs');
+      // A crop from before any spacing, next to the crop with it (#562).
+      expect(f.evidence.screenshot).toEqual(expect.any(String));
+      expect(f.evidence.data?.['beforeScreenshot']).toEqual(expect.any(String));
+    });
+
+    it('finds div paragraphs that run into the note after their card, with a before crop (#562)', async () => {
+      const findings = await scan('visual/text-spacing-paragraph-overlap.html');
+      const f = findings.find(
+        (x) =>
+          x.ruleId === 'visual/text-spacing-clipped' &&
+          ['#reproof-text', '#storage-note'].includes(x.target.selector),
+      );
+      expect(f?.tier).toBe('likely');
+      expect(f?.evidence.data).toMatchObject({ coverage: 'paragraph-spacing' });
+      expect(f?.evidence.data?.['overlap']).toMatch(/^#(reproof-text|storage-note)$/);
+      expect(f?.evidence.screenshot).toEqual(expect.any(String));
+      expect(f?.evidence.data?.['beforeScreenshot']).toEqual(expect.any(String));
     });
 
     it('measures a label drawn by ::before with its generated text on and off (#212 item 5)', async () => {
@@ -1242,6 +1261,47 @@ describe('engine-visual (integration)', () => {
       });
       expect((chart.evidence.data as { graphic: string }).graphic).toBe('svg');
       expect(chart.message).toContain('Orders per month');
+    });
+
+    it('asks about the faint part of a chart whose axis is dark, and a faint link icon (#562)', async () => {
+      const findings = await scan('visual/graphic-contrast-parts.html');
+      // SVG: the pale data line, measured on its own after the dark axis is left out as a guide.
+      const svg = expectFinding(findings, {
+        ruleId: 'visual/graphic-contrast',
+        selector: '#returns-chart',
+      });
+      expect(svg.tier).toBe('needs-review');
+      expect(svg.question).toMatch(/\?$/);
+      expect(svg.question).toContain('#a6c8e8');
+      const svgData = svg.evidence.data as {
+        method: string;
+        strongestRatio: number;
+        faintPart: { color: string; kind: string; ratio: number };
+      };
+      expect(svgData.method).toBe('real-pixel-parts');
+      expect(svgData.strongestRatio).toBeGreaterThan(3);
+      expect(svgData.faintPart).toMatchObject({ color: '#a6c8e8', kind: 'line' });
+      expect(svgData.faintPart.ratio).toBeLessThan(2);
+      // Canvas named as a line chart: read colour by colour.
+      const canvas = expectFinding(findings, {
+        ruleId: 'visual/graphic-contrast',
+        selector: '#refunds-chart',
+      });
+      const canvasData = canvas.evidence.data as {
+        method: string;
+        faintPart: { kind: string; ratio: number };
+      };
+      expect(canvasData.method).toBe('real-pixel-colors');
+      expect(canvasData.faintPart.kind).toBe('color');
+      expect(canvasData.faintPart.ratio).toBeLessThan(2);
+      // The icon of an icon-only link, measured whole like other icons.
+      const icon = expectFinding(findings, {
+        ruleId: 'visual/graphic-contrast',
+        selector: '#home-icon',
+      });
+      expect((icon.evidence.data as { graphic: string }).graphic).toBe('link-icon');
+      expect(icon.message).toContain('"Home"');
+      expect(findings.filter((f) => f.ruleId === 'visual/graphic-contrast')).toHaveLength(3);
     });
 
     it('measures a box-shadow ring as the border of a borderless field (#194)', async () => {

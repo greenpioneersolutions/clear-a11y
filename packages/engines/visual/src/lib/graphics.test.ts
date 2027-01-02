@@ -65,6 +65,29 @@ describe('measureGraphic (#194 item 4)', () => {
     expect(m?.strongest).toBeGreaterThan(3);
   });
 
+  it('rates a part by its strongest 5%, so a few crossings over a dark axis do not pass it (#562)', () => {
+    // A pale 200 x 3 line (#a6c8e8) with 12 pixels where it crosses a dark axis (#333 behind).
+    const page = (x: number): Rgb => (x >= 100 && x < 104 ? [51, 51, 51] : [255, 255, 255]);
+    const line = (_x: number, y: number): Rgb | undefined =>
+      y >= 10 && y < 13 ? [166, 200, 232] : undefined;
+    const m = measureGraphic(image(200, 24, page, line), image(200, 24, page));
+    expect(m?.samples).toBe(600);
+    // 12 strong pixels reach the 10 that `strongest` needs, but not 5% of 600.
+    expect(m?.strongest).toBeGreaterThan(3);
+    expect(m?.partRatio).toBeCloseTo(1.74, 1);
+  });
+
+  it('rates a box with a dark outline and a pale fill by its outline (#562)', () => {
+    // A 40 x 40 box: a 2px #333 outline (304 of 1,600 pixels) around a #eeeeee fill.
+    const box = (x: number, y: number): Rgb | undefined => {
+      if (x < 10 || x >= 50 || y < 10 || y >= 50) return undefined;
+      return x < 12 || x >= 48 || y < 12 || y >= 48 ? [51, 51, 51] : [238, 238, 238];
+    };
+    const m = measureGraphic(image(60, 60, white, box), image(60, 60, white));
+    expect(m?.partRatio).toBeGreaterThan(3);
+    expect(m?.median).toBeLessThan(3);
+  });
+
   it('counts a graphic drawn in the page color as empty', () => {
     const m = measureGraphic(image(24, 24, white, icon([255, 255, 255])), image(24, 24, white));
     expect(m?.samples).toBe(0);

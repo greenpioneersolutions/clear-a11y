@@ -1,0 +1,31 @@
+{
+  "page": "visual/graphic-contrast-parts.html",
+  "title": "Shop report: a pale data line, a faint chart drawn on a canvas and a faint icon link",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/graphic-contrast-parts#1",
+      "wcag": ["1.4.11"],
+      "selector": "#returns-chart",
+      "layer": "visual",
+      "description": "The data line of the returns chart is pale blue #a6c8e8 on white (about 1.7:1); only the axis lines are dark, and they don't carry the data.",
+      "ruleId": "visual/graphic-contrast"
+    },
+    {
+      "id": "visual/graphic-contrast-parts#2",
+      "wcag": ["1.4.11"],
+      "selector": "#refunds-chart",
+      "layer": "visual",
+      "description": "The refunds line chart, drawn on a canvas, draws its data line in pale blue #a6c8e8 on white (about 1.7:1) next to dark axes.",
+      "ruleId": "visual/graphic-contrast"
+    },
+    {
+      "id": "visual/graphic-contrast-parts#3",
+      "wcag": ["1.4.11"],
+      "selector": "#home-icon",
+      "layer": "visual",
+      "description": "The house icon, all an icon-only \"Home\" link shows, is pale grey #c8c8c8 on white (about 1.7:1).",
+      "ruleId": "visual/graphic-contrast"
+    }
+  ]
+}
