@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Autumn sale: white heading on a dark scrim over a drifting gradient</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; max-width: 48rem; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Correct pattern for visual/contrast-moving-background.html (1.4.3, #188 lead 3): the same
+         pale gradient drifts behind the text, but the text sits on a dark scrim (75% opaque), so
+         white text has about 8:1 in every frame: the scrim lets the drift show through, and
+         every frame is measured and passes. The drift is slow and soft (no flashes),
+         and the button next to it pauses it (2.2.2). */
+      .hero {
+        padding: 32px 24px;
+        box-sizing: border-box;
+        background-image: linear-gradient(120deg, #fff4c2, #d9eeff, #ffdce3, #fff4c2);
+        background-size: 300% 100%;
+        animation: drift 12s linear infinite;
+      }
+      .hero.paused { animation-play-state: paused; }
+      @keyframes drift {
+        from { background-position: 0% 50%; }
+        to { background-position: 100% 50%; }
+      }
+      .scrim { padding: 16px; box-sizing: border-box; background: rgba(20, 24, 32, 0.75); border-radius: 4px; }
+      #hero-title { margin: 0 0 8px; color: #ffffff; }
+      #hero-caption { margin: 0 0 16px; color: #ffffff; font-size: 18px; }
+      button { font: inherit; min-height: 44px; padding: 8px 12px; color: #1a1a1a; background: #ffffff; border: 2px solid #ffffff; border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Autumn sale</h1>
+      <section class="hero" id="sale-hero" aria-labelledby="hero-title">
+        <div class="scrim">
+          <h2 id="hero-title">Everything 30 percent off</h2>
+          <p id="hero-caption">Coats, boots and scarves until Sunday.</p>
+          <button type="button" id="pause-hero" aria-pressed="false">Pause background animation</button>
+        </div>
+      </section>
+      <p>Prices at checkout include the discount.</p>
+    </main>
+    <script>
+      const hero = document.getElementById('sale-hero');
+      const pause = document.getElementById('pause-hero');
+      pause.addEventListener('click', () => {
+        const paused = hero.classList.toggle('paused');
+        pause.setAttribute('aria-pressed', String(paused));
+      });
+    </script>
+  </body>
+</html>

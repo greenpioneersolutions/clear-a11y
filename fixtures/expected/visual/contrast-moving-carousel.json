@@ -1,0 +1,23 @@
+{
+  "page": "visual/contrast-moving-carousel.html",
+  "title": "Home: white caption over rotating slides, one of them pale",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/contrast-moving-carousel#title",
+      "wcag": ["1.4.3"],
+      "selector": "#promo-title",
+      "layer": "visual",
+      "description": "White heading over a slideshow: readable on the two dark slides, about 1.1:1 on the pale one, so it can't be read for a third of the time.",
+      "ruleId": "visual/contrast-over-background"
+    },
+    {
+      "id": "visual/contrast-moving-carousel#caption",
+      "wcag": ["1.4.3"],
+      "selector": "#promo-caption",
+      "layer": "visual",
+      "description": "White caption over the same slideshow: about 9:1 on the dark slides and 1.1:1 on the pale one.",
+      "ruleId": "visual/contrast-over-background"
+    }
+  ]
+}

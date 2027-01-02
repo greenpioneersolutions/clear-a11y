@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Autumn sale: white heading over a drifting pale gradient</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; max-width: 48rem; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Seeded barrier (1.4.3, #188 lead 3): white text over a pale gradient that drifts forever.
+         Every colour the gradient passes through is pale (about 1.1:1 to 1.3:1 with white), so
+         the text fails in every frame, whichever one the reader sees. The drift is slow and soft
+         (no flashes), and the button next to it pauses it (2.2.2). It keeps moving when reduced
+         motion is asked for, as many real sites do, so the scan sees it move. */
+      .hero {
+        padding: 32px 24px;
+        box-sizing: border-box;
+        background-image: linear-gradient(120deg, #fff4c2, #d9eeff, #ffdce3, #fff4c2);
+        background-size: 300% 100%;
+        animation: drift 12s linear infinite;
+      }
+      .hero.paused { animation-play-state: paused; }
+      @keyframes drift {
+        from { background-position: 0% 50%; }
+        to { background-position: 100% 50%; }
+      }
+      #hero-title { margin: 0 0 8px; color: #ffffff; }
+      #hero-caption { margin: 0 0 16px; color: #ffffff; font-size: 18px; }
+      button { font: inherit; min-height: 44px; padding: 8px 12px; color: #ffffff; background: #1a1a1a; border: 2px solid #1a1a1a; border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Autumn sale</h1>
+      <section class="hero" id="sale-hero" aria-labelledby="hero-title">
+        <h2 id="hero-title">Everything 30 percent off</h2>
+        <p id="hero-caption">Coats, boots and scarves until Sunday.</p>
+        <button type="button" id="pause-hero" aria-pressed="false">Pause background animation</button>
+      </section>
+      <p>Prices at checkout include the discount.</p>
+    </main>
+    <script>
+      const hero = document.getElementById('sale-hero');
+      const pause = document.getElementById('pause-hero');
+      pause.addEventListener('click', () => {
+        const paused = hero.classList.toggle('paused');
+        pause.setAttribute('aria-pressed', String(paused));
+      });
+    </script>
+  </body>
+</html>

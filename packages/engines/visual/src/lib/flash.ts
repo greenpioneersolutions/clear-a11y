@@ -48,7 +48,7 @@ export interface FrozenPage {
   timers: number;
 }
 
-interface FlashState {
+export interface FlashState {
   animations: Map<Animation, { base: number; rate: number }>;
   videos: { el: HTMLVideoElement; loop: boolean }[];
   svgs: SVGSVGElement[];
@@ -103,7 +103,9 @@ export function freezePage(hide: string[]): FrozenPage {
 /**
  * Runs in the page: moves page time forward by `dt` ms (running timers and animation frames),
  * then shows every paused animation, video and SVG at `t` ms of page time. Animations created
- * since the last step are paused and run on from where they are. Self-contained.
+ * since the last step are paused and run on from where they are. Self-contained. The text
+ * contrast over moving backgrounds (#188, `moving-frames.ts`) steps with it too, on the scan's
+ * own page, with `dt` 0 and no frame clock.
  */
 export async function stepPage(args: { t: number; dt: number }): Promise<void> {
   const state = window.__ca11yFlash;
@@ -134,7 +136,9 @@ export async function stepPage(args: { t: number; dt: number }): Promise<void> {
       new Promise<void>((resolve) => {
         const done = () => resolve();
         el.addEventListener('seeked', done, { once: true });
-        void clock?.sleep(500).then(done);
+        // Without the frame clock (the text-contrast frames step the scan's own page, #188), the
+        // page's timers run on real time, so its own setTimeout is the fallback.
+        void (clock ? clock.sleep(500) : new Promise<void>((r) => setTimeout(r, 500))).then(done);
         el.currentTime = target;
       }),
     );

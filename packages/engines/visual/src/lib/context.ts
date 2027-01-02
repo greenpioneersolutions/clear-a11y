@@ -96,12 +96,15 @@ export class VisualRun {
    * open while it is taken. Undefined when the area is empty or the capture fails. With `evidence`
    * (the default) the capture gets the mask on a flow step that typed a value (ADR 0036, section
    * 4), and fails when the mask can't be computed. Pass `evidence: false` for a capture only
-   * measured: the mask would change its pixels, and it is not stored on such a step.
+   * measured: the mask would change its pixels, and it is not stored on such a step. Pass
+   * `animations: 'allow'` to capture a frame the caller paused an animation at (#188): Playwright's
+   * `'disabled'` cancels infinite animations for the shot and restarts them.
    */
   async grabViewportArea(
     area: Box,
     pad = 16,
     evidence = true,
+    animations: 'allow' | 'disabled' = 'disabled',
   ): Promise<{ png: Uint8Array; clip: Box } | undefined> {
     try {
       const size = await this.ctx.page.evaluate(() => ({
@@ -110,7 +113,7 @@ export class VisualRun {
       }));
       const clip = padRect(area, pad, size);
       if (clip.width < 2 || clip.height < 2) return undefined;
-      const options = { clip, animations: 'disabled', caret: 'initial' } as const;
+      const options = { clip, animations, caret: 'initial' } as const;
       const png = evidence
         ? await takeScreenshot(this.ctx, options)
         : await this.ctx.page.screenshot(options);

@@ -99,6 +99,8 @@ const OK_PAGES = [
   // focus view and the review overlay): the badge edges over the photo are not glyphs.
   'visual/generated-text-badge-ok.html',
   'visual/contrast-gradient-text-ok.html',
+  // #188 lead 3: white text on a scrim over a drifting gradient, passing in every frame.
+  'visual/contrast-moving-background-ok.html',
   // #188 item 3: hover and focus styles that stay readable (darker, or inverted to white on
   // dark), one that only changes a border or an underline, and a disabled button's pale hover.
   'visual/hover-focus-text-contrast-ok.html',
@@ -887,6 +889,86 @@ describe('engine-visual (integration)', () => {
         expect((await passesOn('visual/contrast-in-frame-ok.html')).map((p) => p.selector)).toEqual(
           ['#promo-frame >>> #frame-title'],
         );
+      });
+
+      describe('text over a moving background (#188 lead 3)', () => {
+        const frameData = (f: Finding) => f.evidence.data?.['frames'] as Record<string, unknown>;
+
+        it('is a violation when the text fails in every stepped frame', async () => {
+          const findings = await scan('visual/contrast-moving-background.html');
+          for (const selector of ['#hero-title', '#hero-caption']) {
+            const f = expectFinding(findings, {
+              ruleId: 'visual/contrast-over-background',
+              selector,
+            });
+            expect(f.tier).toBe('violation');
+            expect(frameData(f)).toMatchObject({
+              count: 8,
+              windowMs: 8000,
+              mode: 'stepped',
+              failing: 8,
+              measured: 8,
+            });
+            expect(f.evidence.data?.['median']).toBeLessThan(1.5);
+            expect(f.message).toContain('in all 8 frames');
+          }
+        });
+
+        it('is likely when only the pale slide of a slideshow fails, with each frame listed', async () => {
+          const findings = await scan('visual/contrast-moving-carousel.html');
+          for (const selector of ['#promo-title', '#promo-caption']) {
+            const f = expectFinding(findings, {
+              ruleId: 'visual/contrast-over-background',
+              selector,
+            });
+            expect(f.tier).toBe('likely');
+            const frames = frameData(f);
+            expect(frames).toMatchObject({ count: 8, mode: 'stepped', failing: 3, measured: 8 });
+            // The pale slide shows from 3 to 6 seconds of its 9-second cycle.
+            expect(frames['worstAtMs']).toBeGreaterThanOrEqual(3000);
+            expect(frames['worstAtMs']).toBeLessThan(6000);
+            expect(frames['ratios']).toHaveLength(8);
+          }
+        });
+
+        it('gives the same verdict on every run', async () => {
+          const tiers = async () =>
+            (await scan('visual/contrast-moving-carousel.html'))
+              .filter((f) => f.ruleId === 'visual/contrast-over-background')
+              .map(
+                (f) => `${f.target.selector}:${f.tier}:${JSON.stringify(frameData(f)['ratios'])}`,
+              )
+              .sort();
+          expect(await tiers()).toEqual(await tiers());
+        });
+
+        it('records a pass from every frame for text on a scrim, settling axe the same way', async () => {
+          const passes = await passesOn('visual/contrast-moving-background-ok.html');
+          const bySelector = Object.fromEntries(passes.map((p) => [p.selector, p.evidence?.data]));
+          for (const selector of ['#hero-title', '#hero-caption']) {
+            expect(bySelector[selector]).toMatchObject({
+              method: 'real-pixel',
+              background: 'background-image',
+              frames: { count: 8, mode: 'stepped', failing: 0, measured: 8 },
+            });
+          }
+        });
+
+        it('puts the animations back as they were', async () => {
+          // Only the contrast check, so no other check touches the page's animation.
+          const only = Object.fromEntries(
+            [...OTHER_CHECKS, 'motion'].filter((c) => c !== 'contrast').map((c) => [c, false]),
+          );
+          const fx = await harness.open('visual/contrast-moving-background.html', {
+            config: { visual: only },
+          });
+          await createVisualEngine().run(fx.ctx);
+          const state = await fx.page.evaluate(() =>
+            document.getAnimations().map((a) => a.playState),
+          );
+          await fx.close();
+          expect(state).toEqual(['running']);
+        });
       });
 
       it('reports a faint arrow that is all its link shows (1.4.11)', async () => {
