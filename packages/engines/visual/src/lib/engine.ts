@@ -16,6 +16,7 @@ import { checkReflow } from './reflow.js';
 import { checkTextResize, checkZoomShortcuts } from './resize.js';
 import { checkTextSpacing } from './spacing.js';
 import { checkHoverFocusTextContrast } from './state-contrast.js';
+import { checkStateIndicatorContrast } from './state-indicator-check.js';
 import { checkTargetSize } from './targets.js';
 
 export { ENGINE_NAME };
@@ -91,6 +92,12 @@ export function createVisualEngine(): Engine {
         [config.nonTextContrast, 'non-text contrast', () => checkNonTextContrast(run)],
         // Informative graphics (#194 item 4): under the same switch and cap as the controls.
         [config.nonTextContrast, 'graphic contrast', () => checkGraphicContrast(run)],
+        // States of ARIA widgets (#194 item 2b): sets and puts back state attributes, no events.
+        [
+          config.nonTextContrast,
+          'state indicator contrast',
+          () => checkStateIndicatorContrast(run),
+        ],
         [config.linkColor, 'link color', () => checkLinkColorOnly(run)],
         // Moves the pointer and focus; the page's own state only (it would close what another
         // state opened by hover).
