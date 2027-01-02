@@ -103,6 +103,8 @@ export const MIGRATIONS: readonly string[] = [
    );
    CREATE INDEX finding_status_status ON finding_status (status, tier);
    CREATE INDEX finding_status_rule ON finding_status (rule_id);`,
+  // 2: a site's maximum scan age for the site map, in days. NULL means the default (90).
+  `ALTER TABLE site ADD COLUMN max_age_days INTEGER;`,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
