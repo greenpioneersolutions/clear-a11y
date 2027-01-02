@@ -38,6 +38,31 @@ export {
   type SiteSettings,
 } from './store.js';
 export {
+  formatQuery,
+  ftsMatchExpression,
+  isEmptyQuery,
+  MAX_QUERY_LENGTH,
+  MAX_QUERY_TOKENS,
+  MAX_SCANNED_DAYS,
+  parseQuery,
+  SEARCH_STATUSES,
+  type ParsedQuery,
+  type ScannedFilter,
+  type SearchStatus,
+} from './query.js';
+export {
+  DEFAULT_FINDING_STATUSES,
+  MAX_SAVED_SEARCH_NAME,
+  SEARCH_KINDS,
+  type FindingHit,
+  type PageHit,
+  type SavedSearch,
+  type SearchKind,
+  type SearchOptions,
+  type SearchResult,
+} from './search.js';
+export { findingHitsToCsv, pageHitsToCsv, toCsv, type CsvCell } from './csv.js';
+export {
   compareTouches,
   coverageCutoff,
   coverageView,
