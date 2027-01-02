@@ -1,0 +1,6 @@
+{
+  "page": "widgets/consent-banner-keyboard-ok.html",
+  "title": "Correct pattern: a cookie banner that comes first in the page",
+  "correctPattern": true,
+  "issues": []
+}

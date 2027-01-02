@@ -1,0 +1,23 @@
+{
+  "page": "widgets/consent-banner-keyboard.html",
+  "title": "Valley Gazette: a cookie wall keyboard users reach last",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "widgets/consent-banner-keyboard#1",
+      "wcag": ["2.4.3"],
+      "selector": "#consent",
+      "layer": "widgets",
+      "description": "The cookie wall covers the page and says aria-modal=\"true\", but it is last in the page and focus doesn't move into it, so keyboard users tab through every link behind the backdrop before they can answer it.",
+      "ruleId": "widgets/consent-banner-keyboard"
+    },
+    {
+      "id": "widgets/consent-banner-keyboard#2",
+      "wcag": ["2.4.11"],
+      "selector": "#nav-news | #nav-sport | #nav-weather | #nav-letters | #link-repairs | #link-cycling",
+      "layer": "keyboard",
+      "description": "The links behind the cookie wall's backdrop take keyboard focus while completely covered, so nobody can see where focus is.",
+      "ruleId": "keyboard/focus-obscured"
+    }
+  ]
+}
