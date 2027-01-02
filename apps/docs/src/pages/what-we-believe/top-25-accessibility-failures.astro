@@ -1,0 +1,176 @@
+---
+/**
+ * The Top 25 essay (#224): the lead essay in What we believe, for leaders. It distils the docs post
+ * (content/blog/top-25-wcag-failures.md), which keeps the full criterion-by-criterion analysis and
+ * its change notes and stays the one source of the ranking: the list below is parsed from the
+ * post's table at build time (src/site/top25.ts), and benchmark numbers come from <BenchNumber>.
+ *
+ * Not a marketing page under ADR 0033: no planted problems, and the docs dogfood scan holds it to
+ * zero findings of any tier (ESSAYS in src/site/pages.ts).
+ */
+import BenchNumber from '../../components/brand/BenchNumber.astro';
+import EssayLayout from '../../components/brand/EssayLayout.astro';
+import MarketingLayout from '../../layouts/MarketingLayout.astro';
+import { DOCS_LINKS, essayPage, marketingPage } from '../../site/pages.ts';
+import { countBy, parseTop25, type FoundBy, type Top25Status } from '../../site/top25.ts';
+import post from '../../../content/blog/top-25-wcag-failures.md?raw';
+
+const page = essayPage('what-we-believe/top-25-accessibility-failures/');
+const scanThisPage = marketingPage('scan-this-page/');
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const to = (path: string) => `${base}${path}`;
+
+const items = parseTop25(post);
+const found = countBy(items, 'foundBy', ['people', 'people and tools', 'tools']);
+const status = countBy(items, 'status', ['ahead', 'on par', 'gap']);
+const foundByText: Record<FoundBy, string> = {
+  people: 'people',
+  'people and tools': 'people and tools',
+  tools: 'tools',
+};
+const statusText: Record<Top25Status, string> = {
+  ahead: 'ahead of typical tools',
+  'on par': 'on par with typical tools',
+  gap: 'behind typical tools',
+};
+const webaim = 'https://webaim.org/projects/million/';
+---
+
+<MarketingLayout page={page}>
+  <EssayLayout
+    title={page.title}
+    dek={page.dek}
+    author="The Clear A11Y maintainers"
+    date={page.date}
+  >
+    <p>
+      Accessibility audits are remarkably repetitive. Look across what auditors log, and the same
+      WCAG success criteria keep coming up, project after project. We ranked the {items.length} that
+      come up most often, and checked the ranking against the largest public scan of the web.
+    </p>
+
+    <h2>Most need someone to use the page</h2>
+    <p>
+      Of the {items.length}, {found.get('people')} are usually found only by people,{' '}
+      {found.get('people and tools')} by people and tools together, and {found.get('tools')} by tools
+      alone.
+    </p>
+    <p>
+      A rules scanner reads the code as it loads. It can tell that an image has no text alternative
+      or that a pair of colours is too faint. It can’t press Tab to see where focus goes, zoom in to
+      see whether the page still fits, or hear what a screen reader says when a form fails. Those
+      problems are left for a person to find by hand, late in a project and at a cost.
+    </p>
+
+    <h2>The list</h2>
+    <p>
+      Ranked from most to least often failed, with who usually finds each one in an audit and how
+      Clear A11Y compares with typical tools today.
+    </p>
+    <ol class="top25">
+      {
+        items.map((item) => (
+          <li>
+            <span class="top25__name">
+              <span class="top25__sc">{item.criterion}</span> {item.name}
+            </span>
+            <span class="top25__meta">
+              Usually found by {foundByText[item.foundBy]}. Clear A11Y: {statusText[item.status]}.
+            </span>
+          </li>
+        ))
+      }
+    </ol>
+
+    <h2>Where Clear A11Y stands</h2>
+    <p>
+      On test pages written by others, each with its own list of known problems, a rules scanner on
+      its own found <BenchNumber metric="externalAxeOnly.recall" /> of them. Clear A11Y’s engines
+      found <BenchNumber metric="external.recall" /> on the same pages, the same day, with no AI.
+    </p>
+    <p>
+      On this list, Clear A11Y checks more of what the criterion asks than typical tools on{' '}
+      {status.get('ahead')}, and is on par on {status.get('on par')}. Ahead doesn’t mean it catches
+      every case. Some calls still need a person, such as whether alt text describes the picture or
+      a heading describes its section. For those, Clear A11Y asks one yes-or-no question and shows
+      the evidence, rather than guessing.
+    </p>
+    <p>
+      We haven’t yet scored Clear A11Y against a real human audit. Our goal is to find most of what
+      one finds, and we will only claim it once we have measured it.
+    </p>
+
+    <h2>What a million home pages show</h2>
+    <p>
+      In February 2026, WebAIM tested the home pages of the top million websites with its automated
+      checker: 95.9% of them had detectable failures. Six kinds make up almost everything it found:
+      low-contrast text, missing alt text, missing form labels, empty links, empty buttons and a
+      missing page language. They have been the same six for seven years, and every one sits near
+      the top of our list.
+    </p>
+    <p>
+      The scan also shows the blind spot. An automated checker only counts what code can detect, so
+      focus, keyboard use, reflow and status messages never appear in its numbers. That is where
+      most of this list lives.
+    </p>
+
+    <h2>Why this list matters for this site</h2>
+    <p>
+      Soon the marketing pages of this website will carry a few problems on purpose, so you can
+      watch Clear A11Y find them. Each one will come from this list.{' '}
+      <a href={to(scanThisPage.path)}>How the demo will work</a>
+    </p>
+
+    <h2>Read the full analysis</h2>
+    <p>
+      The documentation has the detail for every criterion: what typical tools do, how Clear A11Y
+      checks it, the numbers behind each row and every change since the list was first published.{
+        ' '
+      }
+      <a href={to('blog/top-25-wcag-failures/')}>The full Top 25 analysis</a>
+    </p>
+
+    <h2>Sources</h2>
+    <ol class="ca-sources">
+      <li>
+        <a href={webaim}>The WebAIM Million, 2026</a>: an automated scan of the top million home
+        pages, February 2026.
+      </li>
+      <li>
+        Clear A11Y’s own benchmark: <a href={to(DOCS_LINKS.coverage.path)}
+          >{DOCS_LINKS.coverage.label}</a
+        > and <a href={to('concepts/benchmark-external/')}>the external baseline</a>.
+      </li>
+      <li>
+        <a href={to('blog/top-25-wcag-failures/')}>The full Top 25 analysis</a> in the
+        documentation, with its method and sources.
+      </li>
+    </ol>
+  </EssayLayout>
+</MarketingLayout>
+
+<style>
+  .top25 {
+    display: grid;
+    gap: var(--ca-space-3);
+    margin: 0;
+    padding-inline-start: var(--ca-space-7);
+  }
+  .top25 > li::marker {
+    font-weight: var(--ca-weight-heading);
+    font-variant-numeric: tabular-nums;
+  }
+  .top25__name {
+    display: block;
+    font-weight: var(--ca-weight-heading);
+  }
+  .top25__sc {
+    font-variant-numeric: tabular-nums;
+  }
+  .top25__meta {
+    display: block;
+    font-size: var(--ca-text-sm);
+    line-height: 1.5;
+    color: var(--ca-color-muted);
+  }
+</style>

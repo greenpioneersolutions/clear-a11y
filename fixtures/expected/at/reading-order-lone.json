@@ -1,0 +1,15 @@
+{
+  "page": "at/reading-order-lone.html",
+  "title": "Reset your router: a lone order change reading order barrier",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/reading-order-lone#1",
+      "wcag": ["1.3.2"],
+      "selector": "#reset-steps",
+      "layer": "at",
+      "description": "A warning that refers to the steps is last in the DOM and drawn above them by a lone order: -1; the steps themselves are not moved. People who see the page read the warning first; a screen reader reads it after the last step, when the router has already been reset.",
+      "ruleId": "at/reading-order"
+    }
+  ]
+}

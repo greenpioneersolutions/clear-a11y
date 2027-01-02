@@ -26,7 +26,7 @@ A status message that is announced, but with an urgency that may not fit it:
 
 - A time-sensitive warning written into `role="status"` or `aria-live="polite"`: a time limit running out ("Your place in the queue expires in 1 minute"), a lost connection, or unsaved work about to be lost. A polite region waits until the screen reader has finished, which may be too late.
 
-The engine reads what was announced after each press, typing, change and form submit (the same probes as [`at/status-message-not-announced`](status-message-not-announced.md), including messages that come up to 3 s late). For each live region that was rendered when it changed, it takes the text a screen reader would read and sorts it:
+The engine reads what was announced after each press, typing, change and form submit (the same probes as [`at/status-message-not-announced`](status-message-not-announced.md), including messages that come up to 3 s late), and what the page's own timers announce after load with no action at all (the timer probe of [`at/timed-message-not-announced`](timed-message-not-announced.md): a "4 new results" notice, a session warning). A finding from a timer says so in its message and has `evidence.data.action` `"timer"`. For each live region that was rendered when it changed, it takes the text a screen reader would read and sorts it:
 
 - **urgent** when it speaks of a time limit or loss: "expires", "timed out", "signed out", "connection lost", "you're offline", "unsaved changes", "will be lost";
 - **routine** when it confirms or reports ("saved", "added", "copied", "sent", "results", "found", "showing", "sorted", "loading", "characters left") and has no word of failure or negation ("not", "could not", "failed", "error", "invalid", "required");
@@ -62,6 +62,8 @@ Put an empty region of each kind on the page when it loads, and write each messa
 - Barrier: [`fixtures/site/at/status-message-politeness.html`](../../../fixtures/site/at/status-message-politeness.html)
 - Correct pattern: [`fixtures/site/at/status-message-politeness-ok.html`](../../../fixtures/site/at/status-message-politeness-ok.html)
 
+- Timer messages: [`fixtures/site/at/timed-message-not-announced.html`](../../../fixtures/site/at/timed-message-not-announced.html) (a routine "4 new results for your saved search" in `role="alert"`, and "Connection lost. Trying to reconnect" in `role="status"`, each written by a timer after load), correct pattern [`fixtures/site/at/timed-message-not-announced-ok.html`](../../../fixtures/site/at/timed-message-not-announced-ok.html)
+
 ## Not covered yet
 
-Messages that no action starts (a session warning on a timer), and messages written into a live region at page load. See [#204](https://github.com/greenpioneersolutions/clear-a11y/issues/204).
+Timers that fire later than `at.timedMessageMs` after load (2 s by default), and messages written into a live region while the page is still loading, before the load event. See [#204](https://github.com/greenpioneersolutions/clear-a11y/issues/204) and [#562](https://github.com/greenpioneersolutions/clear-a11y/issues/562).

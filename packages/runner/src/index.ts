@@ -24,6 +24,7 @@ export {
   flowReplayOrder,
   flowTypes,
   LATE_FLOW_ENGINES,
+  journeyWanted,
   mayRestore,
   mostReplaysPerViewport,
   planFlowStep,
@@ -34,6 +35,8 @@ export {
   stepReplays,
   type FlowReplaySlot,
   type FlowStepPlan,
+  type JourneyReplay,
+  type JourneyReplayInput,
   type StepReplays,
   type StepRestore,
   type StepRestorer,
@@ -41,13 +44,44 @@ export {
 } from './flow-restore.js';
 export {
   flowBudgetMs,
+  laterStepReplays,
   pageChangedProblem,
   replayWarning,
   runFlows,
   setupFlows,
   type FlowSetup,
 } from './flow-run.js';
+export {
+  actsOnTarget,
+  blockedReason,
+  nextScanStep,
+  runTextSpacingJourney,
+  stepBlockedFinding,
+  stepBlockedState,
+  stepEvidenceText,
+  TEXT_SPACING_JOURNEY,
+  TEXT_SPACING_JOURNEY_RULES,
+  textSpacingJourneyEnabled,
+  textSpacingJourneyRules,
+  textSpacingStepBlockedRule,
+  waitsToShow,
+  type BlockedReason,
+  type JourneyGate,
+  type JourneyOutcome,
+  type JourneyPageReads,
+  type StepTargetIdentity,
+  type StepTargetState,
+  type TargetMeasure,
+  type TextSpacingJourneyInput,
+} from './text-spacing-journey.js';
+export {
+  identifyStepTarget,
+  journeyPageReads,
+  measureStepTarget,
+} from './text-spacing-journey-page.js';
+export { addReplayStyle, installReplayStyle, REPLAY_STYLE_ID } from './replay-style.js';
 export type {
+  FlowStepJourney,
   FlowStepScanResult,
   ScanOptions,
   ScanProgress,
@@ -64,6 +98,13 @@ export {
   type EngineRegistration,
   type EngineShared,
 } from './engines.js';
+export {
+  attachImageText,
+  createLazyOcrEngine,
+  OCR_ENGINE,
+  OCR_MISSING_MESSAGE,
+  ocrRules,
+} from './ocr.js';
 export {
   createStateExplorer,
   exploreStates,
@@ -187,6 +228,7 @@ export {
   compareWalks,
   createZoomWalkCheck,
   foldTabWalkLosses,
+  isTabWalkTiming,
   lossFinding,
   lossMessage,
   lossQuestion,
@@ -203,9 +245,13 @@ export {
   zoomWalkOptions,
   DEFAULT_ZOOM_WALK_MAX_STOPS,
   REFLOW_LAYOUT,
+  TAB_WALK_TIMING,
   type ComparedStop,
   type StopSight,
   type TabStopLoss,
+  type TabWalkPart,
+  type TabWalkSkip,
+  type TabWalkTiming,
   type ToggleFact,
   type WalkComparison,
   type WalkView,

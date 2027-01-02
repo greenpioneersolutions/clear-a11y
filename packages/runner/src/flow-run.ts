@@ -17,6 +17,7 @@ import {
   flowPageOriginProblem,
   FlowStepError,
   replayFlow,
+  type ClickLeaf,
   type ReplayFlowOptions,
 } from '@clear-a11y/crawler';
 import {
@@ -43,6 +44,8 @@ import {
 import { flowScreenshotMasking, maskingSummary } from './flow-screenshots.js';
 import type { CollectedScan, Scanner } from './scan.js';
 import { flowFormJourneyFindings, flowPressesBetween, type PageFormView } from './form-journey.js';
+import { runTextSpacingJourney, textSpacingJourneyEnabled } from './text-spacing-journey.js';
+import { journeyPageReads } from './text-spacing-journey-page.js';
 
 /** Flows read, checked and resolved before the scan starts (ADR 0036: before the first step). */
 export interface FlowSetup {
@@ -133,6 +136,8 @@ export async function runFlows(
 
   // Replays per `scan` step and viewport: only the user's config sets it (ADR 0035, Amendment 2).
   const replayLimit = config.flows.maxReplaysPerScan;
+  // The text spacing journey check runs when engine-visual's text spacing checks do (Amendment 6).
+  const journeyEnabled = textSpacingJourneyEnabled(scanner.engines, config.visual);
   for (const prepared of setup.prepared) {
     const { flow } = prepared;
     const viewports = flowViewports(flow, config.viewports);
@@ -175,12 +180,17 @@ export async function runFlows(
       // names that decide whether a step may be replayed (Amendment 1). Page data, only
       // compared, never logged or reported.
       const seen = new Map<number, FlowControlSeen>();
+      // The element each click of this live run landed on, as a path from its target: the text
+      // spacing replays click the same ones (Amendment 6). Page structure only, never logged.
+      const clickLeaves = new Map<number, ClickLeaf | null>();
       // The forms of each step scanned in this run, in the flow's order: the journey the 3.3.7 and
       // 3.3.4 checks follow once the run ends (`flowFormJourneyFindings`).
       const formSteps: PageFormView[] = [];
       // The flow step number of each of `formSteps`: what the recording pressed between two of
       // them decides whether the later one is a deletion's result (3.3.4).
       const formStepIndex: number[] = [];
+      // The text spacing journey check runs once per flow and viewport (Amendment 6).
+      let journeyPassed = false;
       try {
         // `deadline` moves later after a scan step whose replays took time: replay work has its
         // own budget per step (`stepReplayBudgetMs`), so it never eats the later steps' time.
@@ -192,6 +202,9 @@ export async function runFlows(
           deadline: Date.now() + flowBudgetMs(flow, config.timeoutMs),
           onControl: (index, control) => {
             seen.set(index, control);
+          },
+          onClickLeaf: (index, leaf) => {
+            clickLeaves.set(index, leaf);
           },
           onStep: (step, index) => {
             steps.push({ step: index + 1, description: describeFlowStep(step) });
@@ -206,6 +219,13 @@ export async function runFlows(
             // and none when an earlier step pressed a commit-like control or one the check can't
             // judge (Amendment 1).
             const plan = stepReplays(flow, index, replayLimit, seen);
+            // The journey check goes to the last `scan` step that gets replays, as far as the
+            // flow shows from here: no later one may be replayed (Amendment 6). If the live run
+            // later finds a commit-like name and that step gets none, the check is listed not
+            // run there.
+            const journeyHere =
+              journeyEnabled && !journeyPassed && !laterStepReplays(flow, index, replayLimit, seen);
+            if (journeyHere) journeyPassed = true;
             if (plan.skipped && plan.replays === 0 && flow.restore === undefined) {
               options.log.warn(
                 `flow "${flow.id}" step ${index + 1}: no replays of this step: ${plan.skipped}`,
@@ -243,6 +263,21 @@ export async function runFlows(
                     ? { artifacts: nullArtifactSink }
                     : {}),
                 restorer,
+                ...(journeyHere
+                  ? {
+                      journey: {
+                        run: (gate) =>
+                          runTextSpacingJourney({
+                            flow,
+                            scanIndex: index,
+                            viewport: viewport.name,
+                            gate,
+                            reads: journeyPageReads,
+                            clickLeaves,
+                          }),
+                      },
+                    }
+                  : {}),
               });
             } finally {
               // Every context a replay opened is closed before the flow goes on.
@@ -343,6 +378,22 @@ export function replayWarning(
     ? ' Each replay repeats the journey from its start, including what it types, so a sign-in is repeated each time: use a test account, or start from `auth.storageState`.'
     : ' Each replay repeats the journey from its start.';
   return `flow "${flow.id}" may be replayed up to ${most} times in this run (flows.maxReplaysPerScan is ${limit}).${signIn}`;
+}
+
+/**
+ * Whether a `scan` step after step `index` may get replays, judged from the flow file and what the
+ * live run read so far (`stepReplays`): when none may, step `index` is the last `scan` step that
+ * gets replays, where the text spacing journey check runs (ADR 0035, Amendment 6). Pure.
+ */
+export function laterStepReplays(
+  flow: Pick<Flow, 'restore' | 'steps'>,
+  index: number,
+  limit: number,
+  seen?: ReadonlyMap<number, FlowControlSeen>,
+): boolean {
+  return flow.steps.some(
+    (step, j) => j > index && step.do === 'scan' && stepReplays(flow, j, limit, seen).replays > 0,
+  );
 }
 
 function flowError(flow: Flow, viewport: string, message: string) {

@@ -22,7 +22,7 @@ export interface LifecycleRun {
   scope: CoverageScope;
   truncated: boolean;
   /**
-   * Opt-in rule families the run had on (`ai`, `pdf`, `persona`), so findings of those families
+   * Opt-in rule families the run had on (`ai`, `pdf`, `persona`, `ocr`, `flash`), so findings of those families
    * could be found again. Missing means none.
    */
   optIn?: readonly OptInFamily[];

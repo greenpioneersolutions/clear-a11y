@@ -79,6 +79,7 @@ import {
 } from './color-scheme.js';
 import { assertLandedOnTarget } from './egress.js';
 import { createEngines } from './engines.js';
+import { attachImageTextTo } from './ocr.js';
 import { ENGINE_NAME as AT_ENGINE } from '@clear-a11y/engine-at';
 import {
   ENGINE_NAME as STATES_ENGINE,
@@ -101,7 +102,13 @@ import {
 import { expandStatesIncomplete } from './states-incomplete.js';
 import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
 import { runEngine, takeDocuments } from './run-engine.js';
-import { siteTitlePass, type PageTitleView } from './page-titles.js';
+import { RUNNER_ENGINE, siteTitlePass, type PageTitleView } from './page-titles.js';
+import {
+  TEXT_SPACING_JOURNEY,
+  TEXT_SPACING_JOURNEY_RULES,
+  type JourneyGate,
+  type JourneyOutcome,
+} from './text-spacing-journey.js';
 import { linkDestinationPass } from './link-destinations.js';
 import { incomingLinkTitlePass, type PageLinksView } from './incoming-link-titles.js';
 import { createRouteTitleCheck, readTitleView, routeTitleCheckEnabled } from './route-titles.js';
@@ -266,12 +273,22 @@ export interface Scanner {
       artifacts?: ArtifactSink;
       masking?: ScreenshotMasking;
       restorer?: StepRestore;
+      /**
+       * The text spacing journey check, at the flow's last `scan` step that gets replays (ADR
+       * 0035, Amendment 6): it gets replays last, after the joined checks, within the step's limit.
+       */
+      journey?: FlowStepJourney;
     },
   ): Promise<FlowStepScanResult>;
   close(): Promise<void>;
 }
 
 export { sendsPageContent };
+
+/** The text spacing journey check as `scanFlowStep` runs it (`runTextSpacingJourney`). */
+export interface FlowStepJourney {
+  run(gate: JourneyGate): Promise<JourneyOutcome>;
+}
 
 const DEFAULT_STATE: DiscoveredState = { id: 'default', meta: { kind: 'default' } };
 
@@ -510,6 +527,12 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       for (const engine of readOnly.filter(applies).filter((e) => e.readsObservations)) {
         await runEngine(engine, ctxFor(shared.page, state), out, { config, log });
       }
+      // The words engine-ocr read in images go with at/image-of-text findings (ADR 0037).
+      attachImageTextTo(
+        out.findings,
+        { url, state: state.id, viewport: viewport.name },
+        observations,
+      );
       if (shared !== base) await shared.close();
     }
     // engine-states' findings carry the states it opened; its budget cut on default covers them.
@@ -611,6 +634,7 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       artifacts?: ArtifactSink;
       masking?: ScreenshotMasking;
       restorer?: StepRestore;
+      journey?: FlowStepJourney;
     },
   ): Promise<FlowStepScanResult> {
     const { state, viewport, restorer, masking } = input;
@@ -674,6 +698,7 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     const plan = planFlowStep(engines, restorer?.left ?? 0, {
       discovery: discoveryOnFlow,
       steps: worth,
+      journey: input.journey !== undefined,
     });
     const notRun: string[] = plan.notRun.map((e) => e.name);
     /** Records an engine or joined check that didn't run here (or whose findings were dropped). */
@@ -694,6 +719,9 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     if (plan.discoveryNotRun) notRun.push(STATES_ENGINE);
     for (const step of plan.stepsNotRun) {
       notRunHere(step.flowName ?? step.name, step.name, step.ruleIds);
+    }
+    if (plan.journeyNotRun) {
+      notRunHere(TEXT_SPACING_JOURNEY, RUNNER_ENGINE, TEXT_SPACING_JOURNEY_RULES);
     }
     // The step's forms, read on the live page before any engine: `runFlows` follows them along the
     // flow (3.3.7, 3.3.4). Only reads; whether a field holds a value is read, never the value.
@@ -735,7 +763,9 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
         }
         return restorer.restore();
       };
-      if (slot.kind === 'discovery') {
+      if (slot.kind === 'journey') {
+        await runJourney(allowance, usedHere);
+      } else if (slot.kind === 'discovery') {
         await exploreOnReplay(replay, () => allowance - usedHere());
       } else {
         const engine = slot.kind === 'engine' ? slot.engine : slot.step;
@@ -763,6 +793,7 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     for (const engine of plan.live.filter((e) => e.readsObservations)) {
       await runEngine(engine, live(page), out, { config, log });
     }
+    attachImageTextTo(out.findings, { url, state, viewport: viewport.name }, liveObservations);
 
     /**
      * Runs one engine or joined check on a fresh replay of the step, with `ctx.restore` for its own
@@ -854,6 +885,45 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
         finished = true;
         // Each replay's browser context is closed once the engine is done with it.
         for (const p of used) await restorer.release(p);
+      }
+    }
+
+    /**
+     * The text spacing journey check (ADR 0035, Amendment 6), last in replay order: its journey
+     * replays (with the spacing on, then the control without it) come from the step's restorer,
+     * within the check's allowance. It gets no replay: listed not run. A replay that gave no
+     * result, or no replay left for the control: `incomplete` or `cap` for its rule. Nothing it
+     * does reaches the live page.
+     */
+    async function runJourney(allowance: number, usedHere: () => number): Promise<void> {
+      if (!restorer || !input.journey) return;
+      const journey = restorer.journey?.bind(restorer);
+      const outcome: JourneyOutcome = await input.journey
+        .run({
+          replay: async (j) => {
+            if (!journey || !mayRestore(usedHere(), allowance, restorer.left)) return 'refused';
+            return journey(j);
+          },
+          release: (p) => restorer.release(p),
+          read: (work) =>
+            restorer.journeyRead ? restorer.journeyRead(work) : Promise.resolve(undefined),
+        })
+        .catch((): JourneyOutcome => ({ kind: 'incomplete', reason: 'incomplete' }));
+      if (outcome.kind === 'not-run') {
+        notRunHere(TEXT_SPACING_JOURNEY, RUNNER_ENGINE, TEXT_SPACING_JOURNEY_RULES);
+      } else if (outcome.kind === 'incomplete') {
+        for (const ruleId of TEXT_SPACING_JOURNEY_RULES) {
+          (out.incompletePages ??= []).push({
+            url,
+            state,
+            viewport: viewport.name,
+            engine: RUNNER_ENGINE,
+            reason: outcome.reason,
+            ruleId,
+          });
+        }
+      } else if (outcome.kind === 'finding') {
+        out.findings.push(outcome.finding);
       }
     }
 
@@ -1041,6 +1111,7 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
     for (const engine of enginesNotRun) {
       // Joined checks were recorded with their rules above, and engines whose replay failed too.
       if (joinSteps.some((s) => (s.flowName ?? s.name) === engine)) continue;
+      if (engine === TEXT_SPACING_JOURNEY) continue;
       const recorded = (out.incompletePages ?? []).some(
         (e) =>
           e.engine === engine &&
@@ -1122,6 +1193,8 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       };
     },
     async close() {
+      // Engines that keep something for the whole scan (engine-ocr's worker thread) let it go.
+      await Promise.all(engines.map((e) => e.close?.().catch(() => undefined)));
       if (ownSession) await session.close();
     },
   };

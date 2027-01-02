@@ -5,6 +5,7 @@ import {
   createZoomWalkCheck,
   DEFAULT_ZOOM_WALK_MAX_STOPS,
   foldTabWalkLosses,
+  isTabWalkTiming,
   lossFinding,
   lossMessage,
   lossQuestion,
@@ -15,6 +16,7 @@ import {
   pressableToggles,
   reflowTabStopLostRule,
   stopSight,
+  TAB_WALK_TIMING,
   tabWalkZoomRules,
   textResizeTabStopLostRule,
   toPathStop,
@@ -52,9 +54,15 @@ const walkOf = (stops: ComparedStop[], end: WalkView['end'] = 'wrapped'): WalkVi
 
 const views = { base: DESKTOP, after: NARROW };
 
+const silentLog = () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() });
+
 const ctxIn = (
   state = 'default',
-  over: { config?: Record<string, unknown>; viewport?: typeof DESKTOP } = {},
+  over: {
+    config?: Record<string, unknown>;
+    viewport?: typeof DESKTOP;
+    log?: ReturnType<typeof silentLog>;
+  } = {},
   reportIncomplete = vi.fn(),
 ): PageContext =>
   ({
@@ -63,7 +71,14 @@ const ctxIn = (
     viewport: over.viewport ?? DESKTOP,
     config: { timeoutMs: 30_000, keyboard: {}, visual: {}, ...over.config },
     reportIncomplete,
+    log: over.log ?? silentLog(),
   }) as unknown as PageContext;
+
+/** The data of every timing line a logger received (#507). */
+const timingsOf = (log: ReturnType<typeof silentLog>) =>
+  log.info.mock.calls
+    .filter(([message]) => message === TAB_WALK_TIMING)
+    .map(([, data]) => data as Record<string, unknown>);
 
 describe('stopSight', () => {
   it('tells shown stops from hidden, covered, guard and dropped ones', () => {
@@ -622,6 +637,76 @@ describe('createZoomWalkCheck', () => {
     // The page is loaded again before the next layout.
     expect(deps.reload).toHaveBeenCalledTimes(1);
   });
+  describe('timing lines for the benchmark (#507)', () => {
+    it('logs the pre-check, the walk at the scan viewport and each zoom layout', async () => {
+      const log = silentLog();
+      const deps = depsWith();
+      const step = createZoomWalkCheck(deps);
+      const ctx = ctxIn('default', { log });
+      expect(await step.worthRunning(ctx)).toBe(true);
+      await step.run(ctx);
+      const lines = timingsOf(log);
+      expect(lines.map((l) => l['part'])).toEqual(['precheck', 'scan', 'reflow', 'text-size']);
+      for (const line of lines) {
+        expect(isTabWalkTiming(TAB_WALK_TIMING, line)).toBe(true);
+        expect(line).toMatchObject({
+          url: 'https://a.test/',
+          viewport: 'desktop',
+          state: 'default',
+        });
+        expect(line['ms']).toBeGreaterThanOrEqual(0);
+      }
+      expect(lines[0]).toMatchObject({ ran: true });
+      expect(lines[1]).toMatchObject({ stops: 2, end: 'wrapped' });
+      expect(lines[2]).toMatchObject({ stops: 1, end: 'wrapped' });
+      expect(lines[2]?.['walkMs']).toBeLessThanOrEqual(lines[2]?.['ms'] as number);
+    });
+
+    it('logs a pre-check that skips the page, and no walks', async () => {
+      const log = silentLog();
+      const deps = depsWith({ precheck: vi.fn(async () => false) });
+      expect(await createZoomWalkCheck(deps).worthRunning(ctxIn('default', { log }))).toBe(false);
+      expect(timingsOf(log)).toEqual([expect.objectContaining({ part: 'precheck', ran: false })]);
+    });
+
+    it('logs a capped walk with its end, and layouts it skipped with the reason', async () => {
+      const log = silentLog();
+      const capped = walkOf([stop('#home', 'Home'), stop('#help', 'Help')], 'max');
+      const deps = depsWith({
+        walks: [capped, capped],
+        inMode: vi.fn(async (_ctx, mode, fn) => (mode === 'text-size' ? undefined : fn())),
+      });
+      await createZoomWalkCheck(deps).run(ctxIn('default', { log }));
+      const lines = timingsOf(log);
+      expect(lines.map((l) => [l['part'], l['end'] ?? l['skipped']])).toEqual([
+        ['scan', 'max'],
+        ['reflow', 'max'],
+        ['text-size', 'no-layout'],
+      ]);
+    });
+
+    it('logs layouts it has no time for as skipped', async () => {
+      const log = silentLog();
+      const ctx = ctxIn('default', { config: { timeoutMs: 1_000 }, log });
+      await createZoomWalkCheck(depsWith()).run(ctx);
+      expect(timingsOf(log).map((l) => [l['part'], l['skipped']])).toEqual([
+        ['scan', undefined],
+        ['reflow', 'time-budget'],
+        ['text-size', 'time-budget'],
+      ]);
+    });
+
+    it('reads only well-formed timing lines', () => {
+      const line = { url: 'u', viewport: 'desktop', state: 'default', part: 'reflow', ms: 12 };
+      expect(isTabWalkTiming(TAB_WALK_TIMING, line)).toBe(true);
+      expect(isTabWalkTiming('other message', line)).toBe(false);
+      expect(isTabWalkTiming(TAB_WALK_TIMING, undefined)).toBe(false);
+      expect(isTabWalkTiming(TAB_WALK_TIMING, { ...line, part: 'zoom' })).toBe(false);
+      expect(isTabWalkTiming(TAB_WALK_TIMING, { ...line, ms: Number.NaN })).toBe(false);
+      expect(isTabWalkTiming(TAB_WALK_TIMING, { ...line, ms: '12' })).toBe(false);
+    });
+  });
+
   describe('on a recorded flow step (ADR 0035, Amendment 2)', () => {
     const flowCtx = (report = vi.fn()): PageContext =>
       ({

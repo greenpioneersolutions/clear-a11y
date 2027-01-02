@@ -1,0 +1,43 @@
+{
+  "page": "at/timed-message-not-announced.html",
+  "title": "Job board: messages a timer shows that screen readers never hear",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/timed-message-not-announced#autosave",
+      "kind": "timer",
+      "wcag": ["4.1.3"],
+      "selector": "#draft-note",
+      "layer": "at",
+      "description": "An autosave timer writes \"Draft saved at 10:42\" into a plain paragraph with no live region, so screen reader users are never told their draft was saved.",
+      "ruleId": "at/timed-message-not-announced"
+    },
+    {
+      "id": "at/timed-message-not-announced#session",
+      "kind": "timer",
+      "wcag": ["4.1.3"],
+      "selector": "#session-warning",
+      "layer": "at",
+      "description": "A session timer reveals \"Your session expires in 2 minutes\" in a plain div with no live region, so screen reader users are never warned that their time is running out.",
+      "ruleId": "at/timed-message-not-announced"
+    },
+    {
+      "id": "at/timed-message-not-announced#routine-alert",
+      "kind": "timer",
+      "wcag": ["4.1.3"],
+      "selector": "#jobs-alert",
+      "layer": "at",
+      "description": "A timer writes the routine \"4 new results for your saved search\" into a role=\"alert\" region, which cuts off whatever a screen reader is reading. It belongs in role=\"status\" (ARIA22).",
+      "ruleId": "at/status-message-politeness"
+    },
+    {
+      "id": "at/timed-message-not-announced#urgent-status",
+      "kind": "timer",
+      "wcag": ["4.1.3"],
+      "selector": "#connection-status",
+      "layer": "at",
+      "description": "A timer writes the urgent \"Connection lost. Trying to reconnect\" into a role=\"status\" region, so it waits until the screen reader has finished reading. It belongs in role=\"alert\" (ARIA19).",
+      "ruleId": "at/status-message-politeness"
+    }
+  ]
+}

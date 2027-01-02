@@ -530,6 +530,76 @@ export function zoomWalkOptions(
   return { maxStops, modes };
 }
 
+/**
+ * The message of the log line the step writes for each part it times (#507): the pre-check, the
+ * walk at the scan viewport and each zoom layout. The benchmark passes a logger that collects these
+ * lines to report what the 320 px walk costs next to the walk at the scan viewport.
+ */
+export const TAB_WALK_TIMING = 'tab walk timing';
+
+/** What was timed: the pre-check, the walk at the scan viewport (`scan`) or a zoom layout. */
+export type TabWalkPart = 'precheck' | 'scan' | ZoomMode;
+
+/** Why a zoom layout wasn't walked. */
+export type TabWalkSkip = 'time-budget' | 'no-replay' | 'no-layout';
+
+/** The data of one `TAB_WALK_TIMING` log line. */
+export interface TabWalkTiming {
+  url: string;
+  viewport: string;
+  state: string;
+  part: TabWalkPart;
+  /**
+   * How long the part took, in ms. For a zoom layout: reloading the page before it (when an earlier
+   * layout opened toggles), switching to the layout, the walk, opening toggles and switching back.
+   */
+  ms: number;
+  /** The Tab presses alone, in ms (walks only). */
+  walkMs?: number;
+  /** Stops the walk reached (walks only). */
+  stops?: number;
+  /** Why the walk ended (walks only); `max` is the `keyboard.zoomWalkMaxStops` cap. */
+  end?: WalkEnd;
+  /** Pre-check only: whether the walks run on this page view. */
+  ran?: boolean;
+  /** A zoom layout that wasn't walked, and why. */
+  skipped?: TabWalkSkip;
+}
+
+const TIMING_PARTS: readonly string[] = ['precheck', 'scan', 'reflow', 'text-size'];
+
+/** True for the data of a `TAB_WALK_TIMING` log line (pure; the benchmark reads log lines with it). */
+export function isTabWalkTiming(
+  message: string,
+  data: Record<string, unknown> | undefined,
+): data is Record<string, unknown> & TabWalkTiming {
+  return (
+    message === TAB_WALK_TIMING &&
+    !!data &&
+    typeof data['url'] === 'string' &&
+    typeof data['viewport'] === 'string' &&
+    typeof data['state'] === 'string' &&
+    typeof data['part'] === 'string' &&
+    TIMING_PARTS.includes(data['part']) &&
+    typeof data['ms'] === 'number' &&
+    Number.isFinite(data['ms'])
+  );
+}
+
+/** Writes one `TAB_WALK_TIMING` line for this page view. */
+function logTiming(
+  ctx: PageContext,
+  timing: Omit<TabWalkTiming, 'url' | 'viewport' | 'state'>,
+): void {
+  const data: TabWalkTiming = {
+    url: ctx.url,
+    viewport: ctx.viewport.name,
+    state: ctx.state,
+    ...timing,
+  };
+  ctx.log.info(TAB_WALK_TIMING, { ...data });
+}
+
 /** The step's time budget on one page: 60% of `timeoutMs`, at most `ZOOM_WALK_MAX_MS`. Pure. */
 export const zoomWalkBudgetMs = (timeoutMs: number): number =>
   Math.min(ZOOM_WALK_MAX_MS, Math.floor(timeoutMs * 0.6));
@@ -588,7 +658,10 @@ export function createZoomWalkCheck(deps: ZoomWalkDeps): CrossEngineStep {
       if (!isOwnPageState(ctx)) return false;
       const options = zoomWalkOptions(ctx.config);
       if (!options.maxStops || !modesFor(ctx, options).length) return false;
-      return deps.precheck(ctx);
+      const started = Date.now();
+      const ran = await deps.precheck(ctx);
+      logTiming(ctx, { part: 'precheck', ms: Date.now() - started, ran });
+      return ran;
     },
     async run(ctx) {
       if (!isOwnPageState(ctx)) return [];
@@ -601,11 +674,16 @@ export function createZoomWalkCheck(deps: ZoomWalkDeps): CrossEngineStep {
         ctx.reportIncomplete?.(reason, { ruleId: RULE_OF[mode].id });
       const started = Date.now();
       const base = await deps.walk(ctx, options.maxStops);
+      const baseMs = Date.now() - started;
+      logTiming(ctx, {
+        part: 'scan',
+        ms: baseMs,
+        walkMs: baseMs,
+        stops: base.stops.length,
+        end: base.end,
+      });
       // What one more walk will take: the estimate, or this walk's own time when it was slower.
-      const perWalk = Math.max(
-        walkCostMs(base.stops.length),
-        Math.round((Date.now() - started) * 1.3) + 1_500,
-      );
+      const perWalk = Math.max(walkCostMs(base.stops.length), Math.round(baseMs * 1.3) + 1_500);
       // Stops past the cap weren't compared.
       if (base.end === 'max') for (const mode of modes) report('cap', mode);
       if (!base.stops.length) return [];
@@ -614,18 +692,24 @@ export function createZoomWalkCheck(deps: ZoomWalkDeps): CrossEngineStep {
       for (const mode of modes) {
         if (timeLeftMs(ctx, deadline) < perWalk) {
           report('time-budget', mode);
+          logTiming(ctx, { part: mode, ms: 0, skipped: 'time-budget' });
           continue;
         }
+        const modeStarted = Date.now();
         if (dirty) {
           if (!(await deps.reload(ctx))) {
             // A flow step with no replay left: this layout isn't walked.
             report('cap', mode);
+            logTiming(ctx, { part: mode, ms: Date.now() - modeStarted, skipped: 'no-replay' });
             continue;
           }
           dirty = false;
         }
+        let walked: { ms: number; walk: WalkView } | undefined;
         const found = await deps.inMode(ctx, mode, async () => {
+          const walkStarted = Date.now();
           const after = await deps.walk(ctx, options.maxStops);
+          walked = { ms: Date.now() - walkStarted, walk: after };
           const size = mode === 'reflow' ? REFLOW_LAYOUT : ctx.viewport;
           const cmp = compareWalks(base, after, { base: ctx.viewport, after: size });
           if (cmp.unjudged) report(after.end === 'max' ? 'cap' : 'incomplete', mode);
@@ -678,6 +762,20 @@ export function createZoomWalkCheck(deps: ZoomWalkDeps): CrossEngineStep {
             }),
           );
         });
+        // `walked` is set inside the callback, which TypeScript can't see.
+        const w = walked as { ms: number; walk: WalkView } | undefined;
+        logTiming(
+          ctx,
+          w
+            ? {
+                part: mode,
+                ms: Date.now() - modeStarted,
+                walkMs: w.ms,
+                stops: w.walk.stops.length,
+                end: w.walk.end,
+              }
+            : { part: mode, ms: Date.now() - modeStarted, skipped: 'no-layout' },
+        );
         if (found) findings.push(...found);
       }
       return findings;

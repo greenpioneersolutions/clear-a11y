@@ -2,7 +2,7 @@ import { ConfigSchema, flowOriginProblem, resolveConfig } from './config.js';
 import { layerOf } from './rule.js';
 
 describe('config', () => {
-  it('defaults to no AI provider and all deterministic engines on, except opt-in PDF checks', () => {
+  it('defaults to no AI provider and all deterministic engines on, except opt-in PDF and OCR checks', () => {
     const c = resolveConfig();
     expect(c.ai.provider).toBe('none');
     expect(c.at.guidepup).toBe(false);
@@ -16,6 +16,7 @@ describe('config', () => {
       widgets: true,
       voice: true,
       pdf: false,
+      ocr: false,
     });
     expect(c.pdf).toEqual({
       sameOrigin: true,

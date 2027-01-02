@@ -36,6 +36,10 @@ describe('engine-at (integration, reading)', () => {
       // A sentence split by the reading order: still a question, about the two halves.
       ['at/reading-order-sentence.html', ['at/reading-order #delivery-note needs-review [1.3.2]']],
       ['at/reading-order-sentence-ok.html', []],
+      // A lone order: -1 draws a warning ahead of the steps it refers to: compared with the
+      // unmoved steps (#199). A lone move that keeps its place, or moves only decoration, is fine.
+      ['at/reading-order-lone.html', ['at/reading-order #reset-steps needs-review [1.3.2]']],
+      ['at/reading-order-lone-ok.html', []],
       [
         'at/heading-outline.html',
         [
@@ -618,6 +622,28 @@ describe('engine-at (integration, reading)', () => {
       expect(f.tier).toBe('needs-review');
       expect(f.evidence.data).toMatchObject({ basis: 'script', foundScript: 'Thai', letters: 8 });
       expect(await scan('at/page-language-script-short-ok.html')).toEqual([]);
+    });
+
+    it('finds a Spanish page built from an English template that kept lang="en"', async () => {
+      const findings = await scan('at/page-language-template-copied.html');
+      const f = expectFinding(findings, { ruleId: 'at/page-language-mismatch', selector: 'html' });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ basis: 'detector', declared: 'en', detected: 'es' });
+      expect(findings.filter((x) => x.ruleId === 'at/part-language-mismatch')).toEqual([]);
+      expect(await scan('at/page-language-template-copied-ok.html')).toEqual([]);
+    });
+
+    it('asks about same-origin frames whose document has no lang', async () => {
+      const findings = await scan('at/frame-language-missing.html');
+      for (const selector of ['#hours-frame', '#parking-frame']) {
+        const f = expectFinding(findings, { ruleId: 'at/frame-language-missing', selector });
+        expect(f.tier).toBe('needs-review');
+        expect(f.wcag).toEqual(['3.1.1']);
+        expect(f.question).toMatch(/\?$/);
+        expect(f.evidence.data).toMatchObject({ frameUrl: 'about:srcdoc', pageLang: 'en' });
+      }
+      expect(findings.filter((x) => x.ruleId === 'at/frame-language-missing')).toHaveLength(2);
+      expect(await scan('at/frame-language-missing-ok.html')).toEqual([]);
     });
 
     it.each([

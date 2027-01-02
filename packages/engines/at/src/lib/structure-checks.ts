@@ -77,7 +77,7 @@ export async function runStructureChecks(ctx: PageContext): Promise<Finding[]> {
       'input, select, textarea, fieldset, [role=combobox], [role=listbox], [role=textbox], [role=searchbox], [role=spinbutton], [role=slider], [role=checkbox], [role=switch], [role=radio], [role=radiogroup], [role=group]';
     const labelsControl = (el: Element): boolean =>
       !!el.id &&
-      Array.from(document.querySelectorAll(`[aria-labelledby~="${CSS.escape(el.id)}"]`)).some((c) =>
+      Array.from(document.querySelectorAll(`[aria-labelledby~="${h.escape(el.id)}"]`)).some((c) =>
         c.matches(LABELLED_FORM),
       );
     const isBlock = (el: Element) => {

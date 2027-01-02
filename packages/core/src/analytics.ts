@@ -66,15 +66,31 @@ export type CoverageScope = z.infer<typeof CoverageScopeSchema>;
 
 /**
  * Rule families that only run when the user turns them on: AI judges (`ai/`, an AI provider),
- * PDF checks (`pdf/`, `engines.pdf`) and persona agents (`persona/`, `personas.tasks`). A run
- * without a family can't find its findings, so their absence proves nothing.
+ * PDF checks (`pdf/`, `engines.pdf`), persona agents (`persona/`, `personas.tasks`), OCR checks
+ * (`ocr/`, `engines.ocr`) and the flash check (`visual/flash-threshold`, `visual.flash`). A run
+ * without a family can't find its findings, so their absence proves nothing. New families are
+ * appended, so stored lists keep their order.
  */
-export const OPT_IN_FAMILIES = ['ai', 'pdf', 'persona'] as const;
+export const OPT_IN_FAMILIES = ['ai', 'pdf', 'persona', 'ocr', 'flash'] as const;
 export const OptInFamilySchema = z.enum(OPT_IN_FAMILIES);
 export type OptInFamily = z.infer<typeof OptInFamilySchema>;
 
-/** The opt-in family of a rule id (`ai/alt-text` -> `ai`), or undefined for rules that always run. */
+/**
+ * Opt-in rules inside an engine that otherwise always runs, by exact rule id: their prefix names
+ * that engine, so the prefix can't tell their family. The other rules of the engine stay outside
+ * every family.
+ */
+const OPT_IN_RULES: Readonly<Record<string, OptInFamily>> = {
+  // engine-visual's flash check runs only with `visual.flash` (#176).
+  'visual/flash-threshold': 'flash',
+};
+
+/**
+ * The opt-in family of a rule id (`ai/alt-text` -> `ai`, `visual/flash-threshold` -> `flash`), or
+ * undefined for rules that always run.
+ */
 export function optInFamilyOf(ruleId: string): OptInFamily | undefined {
+  if (Object.hasOwn(OPT_IN_RULES, ruleId)) return OPT_IN_RULES[ruleId];
   const slash = ruleId.indexOf('/');
   if (slash < 1) return undefined;
   const prefix = ruleId.slice(0, slash);
@@ -84,12 +100,15 @@ export function optInFamilyOf(ruleId: string): OptInFamily | undefined {
 }
 
 /**
- * The opt-in family of an engine, from its name: `engine-pdf` (or `pdf`) for PDF checks, `ai*`
- * (`ai-judges`, `ai-alt-text`, `ai-native-label-quality`) for AI judges, `persona*` (`persona`,
- * `persona-keyboard-only`) for persona agents. Undefined for every other engine.
+ * The opt-in family of an engine, from its name: `engine-pdf` (or `pdf`) for PDF checks,
+ * `engine-ocr` (or `ocr`) for OCR checks, `ai*` (`ai-judges`, `ai-alt-text`,
+ * `ai-native-label-quality`) for AI judges, `persona*` (`persona`, `persona-keyboard-only`) for
+ * persona agents. Undefined for every other engine, engine-visual included: its opt-in flash rule
+ * has a family by rule id (`optInFamilyOf`), its other rules have none.
  */
 export function familyOfEngine(engine: string): OptInFamily | undefined {
   if (engine === 'engine-pdf' || engine === 'pdf') return 'pdf';
+  if (engine === 'engine-ocr' || engine === 'ocr') return 'ocr';
   if (engine.startsWith('ai')) return 'ai';
   if (engine.startsWith('persona')) return 'persona';
   return undefined;

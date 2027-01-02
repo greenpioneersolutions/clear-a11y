@@ -77,6 +77,33 @@ export function currentImageUrls(selectors: string[]): string[] {
   });
 }
 
+/**
+ * Downloads an image file through the browser context (its cookies, so signed-in images load too),
+ * or reads a `data:` URL, up to 8 MB. Null for other schemes and failed requests.
+ */
+export async function fetchImageBytes(page: Page, url: string): Promise<Uint8Array | null> {
+  if (url.startsWith('data:')) {
+    const comma = url.indexOf(',');
+    if (comma < 0) return null;
+    const meta = url.slice(5, comma);
+    const data = url.slice(comma + 1);
+    const buf = meta.endsWith(';base64')
+      ? Buffer.from(data, 'base64')
+      : Buffer.from(decodeURIComponent(data), 'latin1');
+    return new Uint8Array(buf.subarray(0, MAX_BYTES));
+  }
+  if (!/^https?:/i.test(url)) return null;
+  const res = await page.request.get(url, {
+    timeout: FETCH_TIMEOUT_MS,
+    maxRetries: 0,
+    // Only the first 8 MB are read; servers that ignore ranges send the whole file.
+    headers: { Range: `bytes=0-${MAX_BYTES - 1}` },
+  });
+  if (!res.ok()) return null;
+  const body = await res.body();
+  return new Uint8Array(body.subarray(0, MAX_BYTES));
+}
+
 /** Downloads and reads image files, once per URL. */
 class ImageReader {
   private readonly cache = new Map<string, Promise<ImageAnimation | null>>();
@@ -94,28 +121,8 @@ class ImageReader {
     return hit;
   }
 
-  private async fetch(url: string): Promise<Uint8Array | null> {
-    if (url.startsWith('data:')) {
-      const comma = url.indexOf(',');
-      if (comma < 0) return null;
-      const meta = url.slice(5, comma);
-      const data = url.slice(comma + 1);
-      const buf = meta.endsWith(';base64')
-        ? Buffer.from(data, 'base64')
-        : Buffer.from(decodeURIComponent(data), 'latin1');
-      return new Uint8Array(buf.subarray(0, MAX_BYTES));
-    }
-    if (!/^https?:/i.test(url)) return null;
-    // The browser context's request API shares its cookies, so signed-in images load too.
-    const res = await this.page.request.get(url, {
-      timeout: FETCH_TIMEOUT_MS,
-      maxRetries: 0,
-      // Only the first 8 MB are read; servers that ignore ranges send the whole file.
-      headers: { Range: `bytes=0-${MAX_BYTES - 1}` },
-    });
-    if (!res.ok()) return null;
-    const body = await res.body();
-    return new Uint8Array(body.subarray(0, MAX_BYTES));
+  private fetch(url: string): Promise<Uint8Array | null> {
+    return fetchImageBytes(this.page, url);
   }
 
   async lengthOf(url: string): Promise<AnimationLength | null> {

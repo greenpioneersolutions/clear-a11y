@@ -5,10 +5,17 @@ import {
   type BenchmarkGaps,
   type BenchmarkResult,
   type BenchmarkShard,
+  type FlashBenchmarkResult,
   type NativeBenchmarkResult,
+  type OcrBenchmarkResult,
   type PdfBenchmarkResult,
   type RepoBenchmarkResult,
 } from '@clear-a11y/runner';
+import {
+  summarizeTabWalkTiming,
+  type TabWalkTimingEntry,
+  type TabWalkTimingSummary,
+} from './tab-walk-timing.js';
 
 /** Marks a file as a shard file, so `bench:merge` never mistakes another JSON file for one. */
 export const SHARD_KIND = 'clear-a11y-bench-shard';
@@ -38,7 +45,22 @@ export interface BenchShardFile {
   gaps: BenchmarkGaps;
   repo?: RepoBenchmarkResult;
   pdf?: PdfBenchmarkResult;
+  flash?: FlashBenchmarkResult;
+  ocr?: OcrBenchmarkResult;
   native?: NativeBenchmarkResult;
+  /**
+   * The shard's site scan wall time and the runner's Tab walk timing lines (#507). Optional, so
+   * shard files written before it still merge; timing is never scored.
+   */
+  timing?: ShardTiming;
+}
+
+/** What a shard timed: its site scan and the Tab walk at 320 px and 200% text (#507). */
+export interface ShardTiming {
+  siteScanMs: number;
+  /** Pages the shard scanned at the same time (`--concurrency`). */
+  concurrency: number;
+  tabWalk: TabWalkTimingEntry[];
 }
 
 /** File name of a shard's output, e.g. `shard-1-of-3.json`. */
@@ -55,7 +77,11 @@ export interface MergedBenchmark {
   options: ShardRunOptions;
   repo?: RepoBenchmarkResult;
   pdf?: PdfBenchmarkResult;
+  flash?: FlashBenchmarkResult;
+  ocr?: OcrBenchmarkResult;
   native?: NativeBenchmarkResult;
+  /** The Tab walk timing of every shard together, when every shard recorded it (#507). */
+  tabWalk?: TabWalkTimingSummary;
 }
 
 const sameOptions = (a: ShardRunOptions, b: ShardRunOptions) =>
@@ -125,18 +151,49 @@ export function mergeShards(
 
   // A finding is keyed by the page it was reported on, which is normally the scanned page but can
   // be a page of another shard: join the lists rather than replace them.
-  const byPage = new Map<string, Finding[]>();
-  for (const s of [...shards].sort((a, b) => a.shard.index - b.shard.index))
-    for (const [page, findings] of Object.entries(s.findingsByPage))
-      byPage.set(page, [...(byPage.get(page) ?? []), ...findings]);
-
-  const scored = scoreBenchmark(expected, byPage, options);
-  const carrier = shards.find((s) => s.repo || s.pdf || s.native);
+  const scored = scoreBenchmark(expected, findingsOfShards(shards), options);
+  const carrier = shards.find((s) => s.repo || s.pdf || s.flash || s.ocr || s.native);
+  const tabWalk = mergeTabWalkTiming(shards);
   return {
     result: { ...scored, gaps: mergeGaps(shards.map((s) => s.gaps)) },
     options: first.options,
     ...(carrier?.repo ? { repo: carrier.repo } : {}),
     ...(carrier?.pdf ? { pdf: carrier.pdf } : {}),
+    ...(carrier?.flash ? { flash: carrier.flash } : {}),
+    ...(carrier?.ocr ? { ocr: carrier.ocr } : {}),
     ...(carrier?.native ? { native: carrier.native } : {}),
+    ...(tabWalk ? { tabWalk } : {}),
   };
+}
+
+/**
+ * Every shard's findings, keyed by page. A finding is keyed by the page it was reported on, which
+ * is normally the scanned page but can be a page of another shard: the lists are joined rather
+ * than replaced, in shard order.
+ */
+export function findingsOfShards(shards: readonly BenchShardFile[]): Map<string, Finding[]> {
+  const byPage = new Map<string, Finding[]>();
+  for (const s of [...shards].sort((a, b) => a.shard.index - b.shard.index))
+    for (const [page, findings] of Object.entries(s.findingsByPage))
+      byPage.set(page, [...(byPage.get(page) ?? []), ...findings]);
+  return byPage;
+}
+
+/**
+ * The Tab walk timing of all shards as one summary, with a row per shard (#507). Undefined unless
+ * every shard recorded timing: a summary of some shards would read as the cost of the whole run.
+ * The concurrency shown is the highest any shard used.
+ */
+export function mergeTabWalkTiming(
+  shards: readonly BenchShardFile[],
+): TabWalkTimingSummary | undefined {
+  const timed = shards.flatMap((s) => (s.timing ? [{ index: s.shard.index, ...s.timing }] : []));
+  if (!timed.length || timed.length !== shards.length) return undefined;
+  return summarizeTabWalkTiming(
+    timed.flatMap((t) => t.tabWalk),
+    {
+      concurrency: Math.max(...timed.map((t) => t.concurrency)),
+      shards: timed.map((t) => ({ index: t.index, siteScanMs: t.siteScanMs, entries: t.tabWalk })),
+    },
+  );
 }

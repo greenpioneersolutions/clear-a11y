@@ -27,6 +27,7 @@ import { addOrderScreenshots } from './order-shots.js';
 import { Prober } from './probes.js';
 import { confirmWithReaderActions } from './reader-actions.js';
 import { probeToggles } from './toggle-probes.js';
+import { probeTimedMessages } from './timed-messages.js';
 import { probeTransientMessages } from './transient-messages.js';
 import { runTreeChecks } from './tree-checks.js';
 import { runVirtualChecks } from './virtual-checks.js';
@@ -87,7 +88,9 @@ export function phasesFor(ctx: Pick<PageContext, 'state' | 'stateMeta'>): {
  *    been told. One language switcher (a "Français" button that rewrites the page in place) is
  *    pressed and the page's language judged again. Switchers in menus and `<select>` pickers are
  *    tried by the state explorer; in the `language` state it records, the page's language is
- *    judged against the language chosen.
+ *    judged against the language chosen. After the field probe, the page is loaded again and
+ *    left alone, to find status messages its own timers show after load (a session warning, an
+ *    autosave "Saved") that no live region announces.
  */
 export function createAtEngine(): Engine {
   return {
@@ -161,6 +164,9 @@ export function createAtEngine(): Engine {
         if (phases.buttons && !prober.outOfTime())
           findings.push(...(await probeTransientMessages(prober, config)));
         if (phases.buttons && !prober.outOfTime()) findings.push(...(await prober.probeFields()));
+        // Status messages the page's own timers show after load, with no action (4.1.3).
+        if (phases.buttons && !prober.outOfTime())
+          findings.push(...(await probeTimedMessages(prober, config)));
         if (switcher && !prober.outOfTime())
           findings.push(...(await probeLanguageSwitcher(prober, switcher, findings)));
         if (screenReader && phases.buttons) {

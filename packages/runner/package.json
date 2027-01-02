@@ -65,7 +65,16 @@
     "access": "public"
   },
   "devDependencies": {
+    "@clear-a11y/engine-ocr": "workspace:*",
     "@clear-a11y/test-utils": "workspace:*"
+  },
+  "peerDependencies": {
+    "@clear-a11y/engine-ocr": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@clear-a11y/engine-ocr": {
+      "optional": true
+    }
   },
   "nx": {
     "tags": [

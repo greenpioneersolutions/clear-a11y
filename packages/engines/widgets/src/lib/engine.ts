@@ -9,9 +9,12 @@ import {
 import type { Finding } from '@clear-a11y/core';
 import { rules } from '../rules/index.js';
 import { parseWidgetsConfig, type WidgetsConfig } from './config.js';
+import { runCarousel } from './contracts/carousel.js';
 import { runCombobox } from './contracts/combobox.js';
+import { runConsentBanner } from './contracts/consent-banner.js';
 import { runCustomControl } from './contracts/custom-control.js';
 import { probeOrphanDialogs, runDialog } from './contracts/dialog.js';
+import { runLightbox } from './contracts/dialog-controls.js';
 import { runDisclosure } from './contracts/disclosure.js';
 import { runDrag } from './contracts/drag.js';
 import { runGrid } from './contracts/grid.js';
@@ -22,6 +25,8 @@ import { runRadioGroup } from './contracts/radio-group.js';
 import { runSlider } from './contracts/slider.js';
 import { runTabs } from './contracts/tabs.js';
 import { runTree } from './contracts/tree.js';
+import { runTreegrid } from './contracts/treegrid.js';
+import { runFeed } from './contracts/feed.js';
 import { runUnmarked } from './contracts/unmarked.js';
 import { detectWidgets, type Detection } from './detect.js';
 import { Driver, NoFreshPage } from './driver.js';
@@ -46,12 +51,17 @@ const CONTRACTS: Record<WidgetKind, (drv: Driver, widget: Widget) => Promise<Pro
   slider: runSlider,
   radiogroup: runRadioGroup,
   tree: runTree,
+  treegrid: runTreegrid,
+  feed: runFeed,
   'custom-control': runCustomControl,
   'unmarked-tabs': runUnmarked,
   'unmarked-accordion': runUnmarked,
   'unmarked-menu': runUnmarked,
   drag: runDrag,
   'nav-menu': runNavMenu,
+  lightbox: runLightbox,
+  carousel: runCarousel,
+  'consent-banner': runConsentBanner,
 };
 
 /** Screenshot crops per page are capped to keep scans fast. */
