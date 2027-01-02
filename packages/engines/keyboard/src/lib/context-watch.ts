@@ -15,14 +15,16 @@ import {
   type RouteChange,
   type ViewObservation,
 } from '../rules/context-change-on-focus.js';
+import { openIsReplaceable } from './window-open-guard.js';
 
 /**
  * Watches for changes of context during the focus walk (SC 3.2.1).
  *
  * In the page, a recorder logs what each Tab press caused: the elements that received focus
  * (from `focus` as well as `focusin`, which Chromium skips when a focus handler moves focus on),
- * `window.open()` calls (answered with `null`, so no window really opens), submit events,
- * modal dialogs that appeared and the start of a navigation (`beforeunload`). The log restarts
+ * `window.open()` calls (answered with `null`, so no window really opens; a page's own global
+ * `open` is left alone), submit events, modal dialogs that appeared and the start of a
+ * navigation (`beforeunload`). The log restarts
  * on every Tab keydown, so focus changes made by the engine itself between presses (the
  * focus-indicator measurements blur and refocus) are never attributed to a press. A keydown
  * inside an iframe never reaches the top document, so the engine also calls `discard()` after
@@ -105,6 +107,11 @@ const MAX_VIEW_READS = 40;
 
 /** Limits for the in-page recorder. */
 interface RecorderLimits {
+  /**
+   * Whether `window.open` may be replaced by the recorder: false when the page declares its own
+   * global `open` (a menu's `open(0)`), which must keep working and opens no window (#583).
+   */
+  replaceOpen: boolean;
   maxLate: number;
   focusSettleMs: number;
   inputGapMs: number;
@@ -439,11 +446,16 @@ export function installContextRecorder(limits: RecorderLimits): void {
       recordRoute(from, location.href, 'traverse');
     });
   }
-  // Record instead of opening: no real window, no request to the site.
-  window.open = function (url?: string | URL): WindowProxy | null {
-    record('new-window', () => opened.push(url === undefined ? '' : String(url)));
-    return null;
-  };
+  // Record instead of opening: no real window, no request to the site. A page's own global
+  // `open` stays: calling it opens no window.
+  if (limits.replaceOpen) {
+    const recorder = function (url?: string | URL): WindowProxy | null {
+      record('new-window', () => opened.push(url === undefined ? '' : String(url)));
+      return null;
+    };
+    Object.defineProperty(recorder, '__ca11yOpenStub', { value: true });
+    window.open = recorder;
+  }
   window.__ca11yContextWatch = {
     reset: clear,
     arm: () => arm(true),
@@ -653,6 +665,7 @@ export async function startContextWatch(page: Page): Promise<ContextWatch> {
   await page.route('**/*', handler);
   page.on('popup', onPopup);
   await page.evaluate(installContextRecorder, {
+    replaceOpen: await openIsReplaceable(page),
     maxLate: MAX_LATE,
     focusSettleMs: FOCUS_SETTLE_MS,
     inputGapMs: INPUT_GAP_MS,

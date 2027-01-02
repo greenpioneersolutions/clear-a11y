@@ -41,6 +41,7 @@ import { markHoverListeners } from './hover-listeners.js';
 import { decodePng } from './png.js';
 import type { HoverTrigger, NewContent } from './probe.js';
 import { findShadowHoverTriggers } from './shadow-hover.js';
+import { openIsReplaceable } from './window-open-guard.js';
 
 /** Virtual time for show delays after a hover or a focus (moved forward on the held clock). */
 const OPEN_VIRTUAL_MS = 400;
@@ -112,8 +113,8 @@ declare global {
 /**
  * Runs the hover checks with the page held in place: main-frame navigations get an empty `204`
  * (a focus handler that loads another page, a context change of its own under 3.2.1), requests
- * other than GET and HEAD are aborted, and `window.open` does nothing. Everything is put back
- * afterwards.
+ * other than GET and HEAD are aborted, and `window.open` does nothing (a page's own global
+ * `open` is left alone). Everything is put back afterwards.
  */
 async function heldInPlace(page: Page, fn: () => Promise<void>): Promise<void> {
   const guard: Parameters<Page['route']>[1] = async (route) => {
@@ -136,10 +137,16 @@ async function heldInPlace(page: Page, fn: () => Promise<void>): Promise<void> {
     await route.fallback().catch(() => undefined);
   };
   await page.route('**/*', guard);
-  await page.evaluate(() => {
-    if (!window.__ca11yVisualOpen) window.__ca11yVisualOpen = window.open;
-    window.open = () => null;
-  });
+  // A page that declares its own global `open` keeps it: its hover and focus handlers may call it
+  // (#583).
+  if (await openIsReplaceable(page)) {
+    await page.evaluate(() => {
+      if (!window.__ca11yVisualOpen) window.__ca11yVisualOpen = window.open;
+      const stub = () => null;
+      Object.defineProperty(stub, '__ca11yOpenStub', { value: true });
+      window.open = stub;
+    });
+  }
   try {
     await fn();
   } finally {

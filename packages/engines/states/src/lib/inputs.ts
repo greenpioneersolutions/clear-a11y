@@ -17,6 +17,7 @@ import {
 import type { StatesOptions } from './options.js';
 import { isDestructiveName, sameDocument } from './safety.js';
 import { visibleSetDiff } from './visible-set-diff.js';
+import { openIsReplaceable } from './window-open-guard.js';
 
 export type { InputCandidate } from './custom-controls.js';
 
@@ -556,9 +557,10 @@ declare global {
 /**
  * Records submits, `window.open()` calls (answered with `null`: no window opens), modals and
  * history-API URL changes, and whether the element passed to `watch()` received focus.
- * Self-contained: runs in the page.
+ * Self-contained: runs in the page. `window.open` is replaced only when `replaceOpen` is true: a
+ * page that declares its own global `open` keeps it, and calling it opens no window (#583).
  */
-export function installInputRecorder(): void {
+export function installInputRecorder(replaceOpen: boolean): void {
   if (window.__ca11yInputRecorder) return;
   const H = window.__clearA11y as PageHelpers;
   const modals = (): Set<Element> =>
@@ -594,10 +596,14 @@ export function installInputRecorder(): void {
     submitted.push(H.selector(this));
     submit.call(this); // the route guard keeps the request from leaving the browser
   };
-  window.open = function (url?: string | URL): WindowProxy | null {
-    opened.push(url === undefined ? '' : String(url));
-    return null;
-  };
+  if (replaceOpen) {
+    const recorder = function (url?: string | URL): WindowProxy | null {
+      opened.push(url === undefined ? '' : String(url));
+      return null;
+    };
+    Object.defineProperty(recorder, '__ca11yOpenStub', { value: true });
+    window.open = recorder;
+  }
   window.__ca11yInputRecorder = {
     reset() {
       before = modals();
@@ -775,7 +781,7 @@ export async function probeInput(
     popups.push(popup.url());
     void popup.close().catch(() => undefined);
   };
-  await page.evaluate(installInputRecorder);
+  await page.evaluate(installInputRecorder, await openIsReplaceable(page));
   const before = await snapshot(page, opts.maxElements);
   page.on('request', onRequest);
   page.on('popup', onPopup);
@@ -941,7 +947,7 @@ export async function probeFocusOnly(
   waitMs = FOCUS_ONLY_WAIT_MS,
 ): Promise<AfterFocus | null> {
   const focusTarget = input.focusSelector ?? input.selector;
-  await page.evaluate(installInputRecorder);
+  await page.evaluate(installInputRecorder, await openIsReplaceable(page));
   await page.evaluate(watchFocus, focusTarget);
   await page.locator(focusTarget).first().focus({ timeout: opts.candidateTimeoutMs });
   const deadline = Date.now() + waitMs;
