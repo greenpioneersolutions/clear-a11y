@@ -567,6 +567,9 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
           h.isVisible(el) &&
           !el.disabled &&
           !el.readOnly &&
+          // One box of a split code or a partial-password prompt holds one character, not the
+          // user's data: 1.3.5 doesn't apply (at/partial-password and at/split-code-paste do).
+          !(el instanceof HTMLInputElement && el.maxLength === 1) &&
           !closestDeep(el, '[aria-hidden=true], [inert], [role=search], search') &&
           // Custom comboboxes turn browser autofill off on purpose: it would fight their own popup.
           el.getAttribute('role') !== 'combobox' &&
@@ -673,7 +676,7 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
             : `The field ${what} seems to ask for the user's own ${token} but turns autofill off with autocomplete="off", so its purpose is not identified in code.`,
         ...(tier === 'needs-review'
           ? {
-              question: `Does this field collect the user's own ${token}, with no good reason to turn autofill off (as there is for one-time codes or fields about someone else)? If so, it needs autocomplete="${token}" instead of "off".`,
+              question: `Does this field collect the user's own ${token}, with no good reason to turn autofill off (as there is for one-time codes or fields about someone else), so it needs autocomplete="${token}" instead of "off"?`,
             }
           : {}),
         fix: notForwarded

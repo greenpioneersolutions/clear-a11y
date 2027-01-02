@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Check it is you: code boxes that take a pasted code</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      button { font: inherit; }
+      * { box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .field { display: flex; flex-direction: column; max-width: 280px; margin-bottom: 12px; }
+      input { font: inherit; border: 2px solid #767676; padding: 4px; max-width: 100%; }
+      fieldset { border: 1px solid #595959; margin: 0 0 12px; padding: 8px 12px 12px; max-width: 100%; }
+      legend { font-weight: 600; }
+      .boxes { display: flex; flex-wrap: wrap; gap: 8px; }
+      .box { display: flex; flex-direction: column; }
+      .box label { font-size: 0.875rem; }
+      .box input { width: 3rem; min-height: 44px; font-size: 1.25rem; text-align: center; }
+      .actions button { min-height: 44px; padding: 4px 16px; border: 2px solid #1a4f8b; background: #1a4f8b; color: #fff; border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Check it's you</h1>
+      <p>We sent a 6-digit code to the phone number on your account. You can paste it into the first box.</p>
+      <!-- Correct pattern: pasting the whole code into the first box fills every box. -->
+      <form id="verify" action="#">
+        <fieldset id="code-boxes">
+          <legend>Code from your text message</legend>
+          <div class="boxes">
+            <div class="box"><label for="digit-1">Digit 1</label><input id="digit-1" name="digit-1" maxlength="1" inputmode="numeric" /></div>
+            <div class="box"><label for="digit-2">Digit 2</label><input id="digit-2" name="digit-2" maxlength="1" inputmode="numeric" /></div>
+            <div class="box"><label for="digit-3">Digit 3</label><input id="digit-3" name="digit-3" maxlength="1" inputmode="numeric" /></div>
+            <div class="box"><label for="digit-4">Digit 4</label><input id="digit-4" name="digit-4" maxlength="1" inputmode="numeric" /></div>
+            <div class="box"><label for="digit-5">Digit 5</label><input id="digit-5" name="digit-5" maxlength="1" inputmode="numeric" /></div>
+            <div class="box"><label for="digit-6">Digit 6</label><input id="digit-6" name="digit-6" maxlength="1" inputmode="numeric" /></div>
+          </div>
+        </fieldset>
+        <div class="actions"><button type="submit">Verify</button></div>
+      </form>
+    </main>
+    <script>
+      // Correct pattern: a pasted code is spread across the boxes.
+      const boxes = [...document.querySelectorAll('#code-boxes input')];
+      boxes[0].addEventListener('paste', (event) => {
+        const code = (event.clipboardData?.getData('text') ?? '').replace(/[^0-9]/g, '');
+        if (!code) return;
+        event.preventDefault();
+        boxes.forEach((box, i) => {
+          box.value = code.charAt(i);
+        });
+      });
+    </script>
+  </body>
+</html>

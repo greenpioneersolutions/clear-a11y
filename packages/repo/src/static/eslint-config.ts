@@ -6,6 +6,7 @@ import jsxA11y from 'eslint-plugin-jsx-a11y';
 import vueA11y from 'eslint-plugin-vuejs-accessibility';
 import tseslint from 'typescript-eslint';
 import vueParser from 'vue-eslint-parser';
+import { authPastePlugin } from './auth-paste/plugin.js';
 import { contextChangePlugin } from './context-change/plugin.js';
 import { imagesOfTextPlugin, type ImagesOfTextSettings } from './images-of-text/plugin.js';
 import { inputPurposePlugin } from './input-purpose/plugin.js';
@@ -137,6 +138,13 @@ export function jsxConfig(
       languageOptions: jsxLanguageOptions,
       rules: ruleSettings('context-change', {}),
     },
+    {
+      name: 'clear-a11y/auth-paste-jsx',
+      files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'],
+      plugins: { 'auth-paste': authPastePlugin },
+      languageOptions: jsxLanguageOptions,
+      rules: ruleSettings('auth-paste', {}),
+    },
     imagesOfTextConfig('jsx', ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'], images, jsxLanguageOptions),
   ];
 }
@@ -188,6 +196,12 @@ export function vueConfig(images: ImagesOfTextSettings = {}): Linter.Config[] {
       plugins: { 'context-change': contextChangePlugin },
       rules: ruleSettings('context-change', {}),
     },
+    {
+      name: 'clear-a11y/auth-paste-vue',
+      files: ['**/*.vue'],
+      plugins: { 'auth-paste': authPastePlugin },
+      rules: ruleSettings('auth-paste', {}),
+    },
     imagesOfTextConfig('vue', ['**/*.vue'], images),
   ];
 }
@@ -202,8 +216,8 @@ export interface AngularPlugin {
 
 /**
  * Angular component templates (*.html). `images` holds the repo's SVG files that draw words. The
- * context-change rules don't run here: an Angular handler's code is in the component class, in
- * another file.
+ * context-change and auth-paste rules don't run here: an Angular handler's code is in the component
+ * class, in another file.
  */
 export function angularConfig(
   ng: AngularPlugin,

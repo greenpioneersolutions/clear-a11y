@@ -1,0 +1,24 @@
+{
+  "page": "at/username-autocomplete-off.html",
+  "title": "Sign in: the username turns autofill off",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/username-autocomplete-off#1",
+      "wcag": ["3.3.8"],
+      "selector": "#username",
+      "layer": "at",
+      "description": "The username field of the sign-in form sets autocomplete=\"off\", so password managers may not match and fill the saved sign-in (H100).",
+      "ruleId": "at/username-autocomplete-off"
+    },
+    {
+      "id": "at/username-autocomplete-off#2",
+      "wcag": ["1.3.5"],
+      "selector": "#username",
+      "layer": "at",
+      "description": "The username field asks for the user's username but sets autocomplete=\"off\" instead of \"username\", so its purpose is not identified in code.",
+      "ruleId": "at/autocomplete-missing",
+      "kind": "off"
+    }
+  ]
+}

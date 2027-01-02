@@ -1,7 +1,12 @@
 {
   "repo": "vue-sample",
   "title": "Vue 3 single-file components with seeded source-level barriers",
-  "correctFiles": ["src/App.vue", "src/components/ProductTileOk.vue", "src/static/PrivacyOk.html"],
+  "correctFiles": [
+    "src/App.vue",
+    "src/components/ProductTileOk.vue",
+    "src/components/CodeFormOk.vue",
+    "src/static/PrivacyOk.html"
+  ],
   "issues": [
     {
       "id": "vue-sample#image-no-alt",
@@ -56,6 +61,15 @@
       "wcag": ["3.1.1"],
       "layer": "repo",
       "description": "A static page has lang=\"\", which says its language is unknown."
+    },
+    {
+      "id": "vue-sample#code-paste-prevent",
+      "file": "src/components/CodeForm.vue",
+      "line": 5,
+      "rule": "auth-paste/paste-blocked",
+      "wcag": ["3.3.8"],
+      "layer": "repo",
+      "description": "The verification code field has @paste.prevent, which cancels every paste, so people can't paste the code from a text message or an authenticator app."
     }
   ]
 }
