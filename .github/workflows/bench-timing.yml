@@ -1,0 +1,82 @@
+name: Benchmark timing (dark colour scheme)
+
+# Started by hand only. Measures what the dark colour-scheme pass (`colorSchemes`, #504) adds to a
+# scan: the seeded suite runs unsharded twice, in parallel jobs, once light only and once with
+# `--color-schemes=light,dark`, and each job writes its site scan wall time to the job summary.
+# The two jobs run on different runners, so the difference is an estimate; run it more than once
+# to see the spread. Timing runs are never scored and never committed (tools/bench/README.md).
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to time (default the branch the run starts from).
+        required: false
+        default: ''
+      filter:
+        description: >-
+          Only pages whose path starts with this (for example `visual/`). Default every seeded
+          page.
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-timing-${{ inputs.ref || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  timing:
+    name: Seeded scan (${{ matrix.schemes }})
+    runs-on: ubuntu-latest
+    # An unsharded seeded run takes about an hour (four CI shards take about 15 minutes of scanning
+    # each, January 2027); the dark pass adds to that.
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        schemes: [light, 'light,dark']
+    steps:
+      # The inputs reach the shell only through env, never inline in a script.
+      - name: Check the filter input
+        env:
+          FILTER: ${{ inputs.filter }}
+        run: |
+          if [[ ! "$FILTER" =~ ^[A-Za-z0-9._/-]*$ ]]; then
+            echo "::error::filter must be a path prefix (letters, digits, . _ / -)"
+            exit 1
+          fi
+
+      - name: Check out
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Set up pnpm, Node.js, dependencies and Chromium
+        uses: ./.github/actions/setup
+        with:
+          playwright: 'true'
+
+      - name: Run the seeded benchmark
+        env:
+          FILTER: ${{ inputs.filter }}
+          SCHEMES: ${{ matrix.schemes }}
+        run: |
+          args=(--out=bench-timing)
+          if [ "$SCHEMES" != light ]; then args+=("--color-schemes=$SCHEMES"); fi
+          if [ -n "$FILTER" ]; then args+=("--filter=$FILTER"); fi
+          pnpm nx run bench:run -- "${args[@]}" 2>&1 | tee bench-timing.log
+
+      - name: Add the site scan time to the job summary
+        if: always()
+        env:
+          REF: ${{ inputs.ref || github.sha }}
+          FILTER: ${{ inputs.filter }}
+          SCHEMES: ${{ matrix.schemes }}
+        run: |
+          {
+            echo "Timed ref: \`$REF\` (commit \`$(git rev-parse HEAD)\`) · colour schemes: \`$SCHEMES\` · filter: \`${FILTER:-none}\`"
+            echo
+            grep -h 'Site scan:' bench-timing.log 2>/dev/null || echo "No site scan time was printed."
+          } >> "$GITHUB_STEP_SUMMARY"
