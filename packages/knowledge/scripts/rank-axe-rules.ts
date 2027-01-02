@@ -6,7 +6,8 @@
  *
  * Scans, with the static layer only (axe-core, no states, no AI, offline):
  * - the seeded suite: every page in fixtures/expected (fixtures/site),
- * - each external source: fixtures/external/<id> (GDS, W3C BAD, W3C ACT test cases),
+ * - each external source: fixtures/external/<id> (GDS, W3C BAD, W3C ACT test cases), except the
+ *   ones reported separately (PACE),
  * - the Playwright example's site: fixtures/playwright-example/site.
  *
  * Needs Chromium (`pnpm exec playwright install chromium`). It launches a browser, so take the
@@ -71,8 +72,15 @@ const EXTERNAL_LABELS: Record<string, string> = {
   'w3c-bad': 'BAD',
   'act-rules': 'ACT',
 };
+/**
+ * External sources left out of the ranking: their numbers are reported apart from the external
+ * total (`SEPARATE_SOURCES` in tools/bench), and PACE's 288 AI-generated form fragments would
+ * weigh the ranking toward the label rules.
+ */
+const UNRANKED_SOURCES = new Set(['pace']);
 for (const suite of await loadExternalSuites(join(fixtures, 'expected', 'external'))) {
   const id = suite.source.id;
+  if (UNRANKED_SOURCES.has(id)) continue;
   plans.push({
     source: { id, label: EXTERNAL_LABELS[id] ?? id, pages: suite.pages.length },
     root: join(fixtures, 'external', id, suite.source.siteDir),
