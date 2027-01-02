@@ -1,8 +1,17 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
-import type { Finding, IncompletePage, OptInFamily, ScanError, Tier } from '@clear-a11y/core';
+import type {
+  Finding,
+  IncompletePage,
+  OptInFamily,
+  RunDiff,
+  ScanError,
+  Tier,
+} from '@clear-a11y/core';
+import { compareFindings, compareSlices, type ScanSlice, type StoredView } from './history.js';
 import { replayFindingStatus, type FindingStatus, type PageScan } from './lifecycle.js';
 import { migrate } from './migrations.js';
-import { prepareScan, type PreparedScan } from './prepare.js';
+import { prepareScan, type PreparedScan, type SnapshotCoverage } from './prepare.js';
+import { normalizeUrl } from './url.js';
 
 /** Who sent a scan (RFC 0003). People arrive with SSO; until then clients and `anonymous`. */
 export interface ActorInput {
@@ -87,6 +96,39 @@ export interface FindingStatusQuery {
   tier?: Tier;
 }
 
+/** One scan of one page at one viewport: a dot on the page's version timeline. */
+export interface PageVersion {
+  scanId: string;
+  viewport: string;
+  finishedAt: string;
+  receivedAt: string;
+  actorId?: string;
+  source?: string;
+  /** The scan may mark findings fixed (ADR 0026, ADR 0031). */
+  lifecycle: boolean;
+  narrowed?: string;
+  /** Each state the scan looked at, and how well it covered it. */
+  states: { state: string; coverage: SnapshotCoverage }[];
+  /** Findings this scan reported on the page at this viewport. */
+  counts: { violation: number; likely: number; needsReview: number };
+  /** Engine errors and unfinished-work entries on the page at this viewport. */
+  errors: number;
+  incomplete: number;
+}
+
+export interface PageHistoryQuery {
+  /** Only this viewport. Default: every viewport. */
+  viewport?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Limits a scan to one page (normalized like everything else) and, optionally, one viewport. */
+export interface ScanScope {
+  url?: string;
+  viewport?: string;
+}
+
 export interface ListScansQuery {
   limit?: number;
   offset?: number;
@@ -109,6 +151,18 @@ export interface AtlasStore {
   listSites(): SiteRow[];
   listPages(site?: string): PageRow[];
   findingStatuses(query?: FindingStatusQuery): FindingStatusEntry[];
+  /** A page's versions, newest first: one per scan and viewport. Empty for an unknown page. */
+  pageHistory(url: string, query?: PageHistoryQuery): PageVersion[];
+  /**
+   * The findings one scan reported, read-only, sorted by severity; with a scope, only that page
+   * (and viewport). `undefined` when the scan isn't stored.
+   */
+  scanFindings(scanId: string, scope?: ScanScope): Finding[] | undefined;
+  /**
+   * Compares two stored scans, whole or for one page, with `diffScans` and the lifecycle rules
+   * (`compareSlices`). `undefined` when either scan isn't stored.
+   */
+  compareScans(baselineId: string, currentId: string, scope?: ScanScope): RunDiff | undefined;
   close(): void;
 }
 
@@ -468,12 +522,15 @@ class SqliteAtlasStore implements AtlasStore {
     return Number(this.get<{ id: number }>('SELECT id FROM page WHERE url = ?', url)?.id);
   }
 
-  /** Replays every scan of one page, per viewport, and rewrites its `finding_status` rows. */
-  private rebuildPage(pageId: number): void {
-    this.run('DELETE FROM finding_status WHERE page_id = ?', pageId);
+  /**
+   * Loads stored page views with their findings, as the lifecycle replays them. `where` filters
+   * `scan_view v`, `scan s` and `page p`; rows come oldest first per viewport.
+   */
+  private loadViews(where: string, ...params: SQLInputValue[]): StoredView[] {
     const views = this.all<{
       id: number;
       scan_id: string;
+      url: string;
       viewport: string;
       loaded_states: string;
       errors: string;
@@ -484,34 +541,137 @@ class SqliteAtlasStore implements AtlasStore {
       opt_in: string;
       finished_at: string;
     }>(
-      `SELECT v.id, v.scan_id, v.viewport, v.loaded_states, v.errors, v.incomplete, v.retest_fixed,
-              s.lifecycle, s.narrowed, s.opt_in, s.finished_at
-       FROM scan_view v JOIN scan s ON s.id = v.scan_id
-       WHERE v.page_id = ?
-       ORDER BY v.viewport, s.finished_at, s.received_at, s.id`,
-      pageId,
+      `SELECT v.id, v.scan_id, p.url, v.viewport, v.loaded_states, v.errors, v.incomplete,
+              v.retest_fixed, s.lifecycle, s.narrowed, s.opt_in, s.finished_at
+       FROM scan_view v JOIN scan s ON s.id = v.scan_id JOIN page p ON p.id = v.page_id
+       WHERE ${where}
+       ORDER BY v.viewport, s.finished_at, s.received_at, s.id, p.url`,
+      ...params,
     );
-    const byViewport = new Map<string, PageScan[]>();
-    for (const v of views) {
-      const findings = this.all<{ finding: string }>(
+    return views.map((v) => ({
+      url: v.url,
+      viewport: v.viewport,
+      scanId: v.scan_id,
+      finishedAt: v.finished_at,
+      lifecycle: v.lifecycle === 1,
+      narrowed: v.narrowed !== null,
+      optIn: JSON.parse(v.opt_in) as OptInFamily[],
+      loadedStates: JSON.parse(v.loaded_states) as string[],
+      errors: JSON.parse(v.errors) as ScanError[],
+      incompletePages: JSON.parse(v.incomplete) as IncompletePage[],
+      findings: this.all<{ finding: string }>(
         `SELECT o.finding FROM finding_occurrence o JOIN snapshot sn ON sn.id = o.snapshot_id
          WHERE sn.view_id = ? ORDER BY sn.state, o.finding_id`,
         v.id,
-      ).map((r) => JSON.parse(r.finding) as Finding);
-      const list = byViewport.get(v.viewport) ?? [];
-      list.push({
-        scanId: v.scan_id,
-        finishedAt: v.finished_at,
-        lifecycle: v.lifecycle === 1,
-        narrowed: v.narrowed !== null,
-        optIn: JSON.parse(v.opt_in) as OptInFamily[],
-        loadedStates: JSON.parse(v.loaded_states) as string[],
-        errors: JSON.parse(v.errors) as ScanError[],
-        incompletePages: JSON.parse(v.incomplete) as IncompletePage[],
-        findings,
-        retestFixed: JSON.parse(v.retest_fixed) as string[],
-      });
-      byViewport.set(v.viewport, list);
+      ).map((r) => JSON.parse(r.finding) as Finding),
+      retestFixed: JSON.parse(v.retest_fixed) as string[],
+    }));
+  }
+
+  /** One scan, whole or limited by `scope`. `undefined` when the scan isn't stored. */
+  private slice(scanId: string, scope: ScanScope = {}): ScanSlice | undefined {
+    const scan = this.get<{ finished_at: string; tool_version: string; entry: string | null }>(
+      'SELECT finished_at, tool_version, entry FROM scan WHERE id = ?',
+      scanId,
+    );
+    if (!scan) return undefined;
+    const where = ['v.scan_id = ?'];
+    const params: SQLInputValue[] = [scanId];
+    if (scope.url !== undefined) {
+      where.push('p.url = ?');
+      params.push(normalizeUrl(scope.url).url);
+    }
+    if (scope.viewport !== undefined) {
+      where.push('v.viewport = ?');
+      params.push(scope.viewport);
+    }
+    const views = this.loadViews(where.join(' AND '), ...params);
+    const target = scan.entry ? (JSON.parse(scan.entry) as { target?: string }).target : undefined;
+    return {
+      scanId,
+      finishedAt: scan.finished_at,
+      toolVersion: scan.tool_version,
+      targets: scope.url !== undefined ? views.map((v) => v.url) : target ? [target] : [],
+      views,
+    };
+  }
+
+  pageHistory(url: string, query: PageHistoryQuery = {}): PageVersion[] {
+    const params: SQLInputValue[] = [normalizeUrl(url).url];
+    if (query.viewport !== undefined) params.push(query.viewport);
+    const rows = this.all<{
+      view_id: number;
+      viewport: string;
+      errors: string;
+      incomplete: string;
+      id: string;
+      actor_id: string | null;
+      source: string | null;
+      lifecycle: number;
+      narrowed: string | null;
+      finished_at: string;
+      received_at: string;
+    }>(
+      `SELECT v.id AS view_id, v.viewport, v.errors, v.incomplete, s.id, s.actor_id, s.source,
+              s.lifecycle, s.narrowed, s.finished_at, s.received_at
+       FROM scan_view v JOIN scan s ON s.id = v.scan_id JOIN page p ON p.id = v.page_id
+       WHERE p.url = ? ${query.viewport === undefined ? '' : 'AND v.viewport = ?'}
+       ORDER BY s.finished_at DESC, s.received_at DESC, s.id DESC, v.viewport
+       LIMIT ? OFFSET ?`,
+      ...params,
+      clampLimit(query.limit),
+      Math.max(0, Math.floor(query.offset ?? 0)),
+    );
+    return rows.map((r) => {
+      const counts = { violation: 0, likely: 0, needsReview: 0 };
+      for (const t of this.all<{ tier: Tier; n: number }>(
+        `SELECT o.tier, COUNT(*) AS n FROM finding_occurrence o
+         JOIN snapshot sn ON sn.id = o.snapshot_id WHERE sn.view_id = ? GROUP BY o.tier`,
+        r.view_id,
+      )) {
+        if (t.tier === 'violation') counts.violation += Number(t.n);
+        else if (t.tier === 'likely') counts.likely += Number(t.n);
+        else counts.needsReview += Number(t.n);
+      }
+      return {
+        scanId: r.id,
+        viewport: r.viewport,
+        finishedAt: r.finished_at,
+        receivedAt: r.received_at,
+        ...(r.actor_id ? { actorId: r.actor_id } : {}),
+        ...(r.source ? { source: r.source } : {}),
+        lifecycle: r.lifecycle === 1,
+        ...(r.narrowed ? { narrowed: r.narrowed } : {}),
+        states: this.all<{ state: string; coverage: SnapshotCoverage }>(
+          'SELECT state, coverage FROM snapshot WHERE view_id = ? ORDER BY state',
+          r.view_id,
+        ).map((sn) => ({ state: sn.state, coverage: sn.coverage })),
+        counts,
+        errors: (JSON.parse(r.errors) as unknown[]).length,
+        incomplete: (JSON.parse(r.incomplete) as unknown[]).length,
+      };
+    });
+  }
+
+  scanFindings(scanId: string, scope?: ScanScope): Finding[] | undefined {
+    const slice = this.slice(scanId, scope);
+    return slice?.views.flatMap((v) => v.findings).sort(compareFindings);
+  }
+
+  compareScans(baselineId: string, currentId: string, scope?: ScanScope): RunDiff | undefined {
+    const baseline = this.slice(baselineId, scope);
+    const current = this.slice(currentId, scope);
+    return baseline && current ? compareSlices(baseline, current) : undefined;
+  }
+
+  /** Replays every scan of one page, per viewport, and rewrites its `finding_status` rows. */
+  private rebuildPage(pageId: number): void {
+    this.run('DELETE FROM finding_status WHERE page_id = ?', pageId);
+    const byViewport = new Map<string, PageScan[]>();
+    for (const view of this.loadViews('v.page_id = ?', pageId)) {
+      const list = byViewport.get(view.viewport) ?? [];
+      list.push(view);
+      byViewport.set(view.viewport, list);
     }
     for (const [viewport, scans] of byViewport) {
       for (const row of replayFindingStatus(scans)) {

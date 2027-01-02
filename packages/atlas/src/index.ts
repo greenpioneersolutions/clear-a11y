@@ -28,7 +28,10 @@ export {
   type IngestInput,
   type IngestOutcome,
   type ListScansQuery,
+  type PageHistoryQuery,
   type PageRow,
+  type PageVersion,
+  type ScanScope,
   type ScanRow,
   type SiteRow,
 } from './store.js';
@@ -41,3 +44,10 @@ export {
   type ImportProblem,
   type ImportResult,
 } from './import.js';
+export {
+  compareFindings,
+  compareSlices,
+  sliceToScanResult,
+  type ScanSlice,
+  type StoredView,
+} from './history.js';
