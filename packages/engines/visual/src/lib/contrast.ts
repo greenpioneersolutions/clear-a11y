@@ -32,7 +32,16 @@ import {
 } from './color.js';
 import { round, type EmitInput, type VisualRun } from './context.js';
 import { boundaryFix, contrastFix, type ContrastFixInput } from './contrast-fix.js';
-import { ADAPTIVE_FACTOR, extraTimeUntil, mayMeasure, planContrast } from './contrast-plan.js';
+import {
+  ADAPTIVE_FACTOR,
+  candidateRank,
+  extraTimeUntil,
+  type MeasureWindow,
+  mayMeasure,
+  measureWindowClosed,
+  planContrast,
+  settleTimeUntil,
+} from './contrast-plan.js';
 import {
   type BoundaryColorSource,
   borderColorSource,
@@ -212,7 +221,14 @@ async function measureTextContrast(run: VisualRun): Promise<void> {
   );
   // One candidate per color pair first, copies measured once, kinds in order (#188).
   const plan = planContrast(found.candidates);
-  const extraUntil = extraTimeUntil(Date.now(), run.timeLeft());
+  const start = Date.now();
+  const timeLeft = run.timeLeft();
+  // Text axe asks about gets more room past the configured number than the other kinds (#574).
+  const limits: MeasureWindow = {
+    base,
+    extraUntil: extraTimeUntil(start, timeLeft),
+    settleUntil: settleTimeUntil(start, timeLeft),
+  };
   const pending: PendingReport[] = [];
   let unreadableColors = 0;
   let truncated = found.truncated;
@@ -225,9 +241,12 @@ async function measureTextContrast(run: VisualRun): Promise<void> {
         // A candidate skipped anyway is not work the budget cut, so check that first.
         if (!fg || fg.a === 0) continue;
       }
-      if (!mayMeasure(measured, base, Date.now(), extraUntil)) {
+      const now = Date.now();
+      if (!mayMeasure(measured, candidateRank(c), now, limits)) {
         truncated = true;
-        break;
+        // A closed window for one kind may leave room for another further on in the plan.
+        if (measureWindowClosed(measured, now, limits)) break;
+        continue;
       }
       if (run.outOfTime(2_000)) {
         run.ctx.log.debug('engine-visual: contrast budget exhausted', {

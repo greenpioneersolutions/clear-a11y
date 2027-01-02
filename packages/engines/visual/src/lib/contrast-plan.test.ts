@@ -3,8 +3,12 @@ import {
   ADAPTIVE_MAX_MS,
   candidateRank,
   extraTimeUntil,
+  type MeasureWindow,
   mayMeasure,
+  measureWindowClosed,
   planContrast,
+  SETTLE_SHARE,
+  settleTimeUntil,
 } from './contrast-plan.js';
 import type { ContrastCandidate } from './probe.js';
 
@@ -76,25 +80,80 @@ describe('planContrast (#188)', () => {
   });
 });
 
+const w = (more: Partial<MeasureWindow> = {}): MeasureWindow => ({
+  base: 40,
+  extraUntil: 2_000,
+  settleUntil: 2_000,
+  ...more,
+});
+
 describe('mayMeasure and extraTimeUntil (#188)', () => {
   it('always measures the configured number', () => {
-    expect(mayMeasure(39, 40, 10_000, 0)).toBe(true);
+    expect(mayMeasure(39, 0, 10_000, w({ extraUntil: 0, settleUntil: 0 }))).toBe(true);
+    expect(mayMeasure(39, 2, 10_000, w({ extraUntil: 0, settleUntil: 0 }))).toBe(true);
   });
 
   it(`goes on to ${ADAPTIVE_FACTOR} times the configured number while extra time is left`, () => {
-    expect(mayMeasure(40, 40, 1_000, 2_000)).toBe(true);
-    expect(mayMeasure(40 * ADAPTIVE_FACTOR - 1, 40, 1_000, 2_000)).toBe(true);
-    expect(mayMeasure(40 * ADAPTIVE_FACTOR, 40, 1_000, 2_000)).toBe(false);
-    expect(mayMeasure(40, 40, 2_000, 2_000)).toBe(false);
+    for (const rank of [0, 1, 2] as const) {
+      expect(mayMeasure(40, rank, 1_000, w())).toBe(true);
+      expect(mayMeasure(40 * ADAPTIVE_FACTOR - 1, rank, 1_000, w())).toBe(true);
+      expect(mayMeasure(40 * ADAPTIVE_FACTOR, rank, 1_000, w())).toBe(false);
+      expect(mayMeasure(40, rank, 2_000, w())).toBe(false);
+    }
   });
 
   it('measures nothing when the check is off', () => {
-    expect(mayMeasure(0, 0, 0, 10_000)).toBe(false);
+    expect(mayMeasure(0, 0, 0, w({ base: 0, extraUntil: 10_000, settleUntil: 10_000 }))).toBe(
+      false,
+    );
   });
 
   it('gives the extra a quarter of the time left, at most its ceiling', () => {
     expect(extraTimeUntil(1_000, 8_000)).toBe(3_000);
     expect(extraTimeUntil(0, 10_000_000)).toBe(ADAPTIVE_MAX_MS);
     expect(extraTimeUntil(500, -100)).toBe(500);
+  });
+});
+
+describe('text axe asks about gets its own window (#574)', () => {
+  // BAD's ticket page: 83 candidates, the last list item the 83rd. With 20 s left when the pass
+  // started, the quarter (5 s) ran out right around it, so it was measured in some runs only.
+  const start = 1_000;
+  const left = 20_000;
+  const limits = w({
+    extraUntil: extraTimeUntil(start, left),
+    settleUntil: settleTimeUntil(start, left),
+  });
+
+  it('keeps measuring text axe asks about after the extra time for the other kinds ran out', () => {
+    const at = start + 5_500;
+    expect(mayMeasure(82, 0, at, limits)).toBe(true);
+    expect(mayMeasure(82, 1, at, limits)).toBe(false);
+    expect(mayMeasure(82, 2, at, limits)).toBe(false);
+    // The pass skips the other kinds and goes on to the text axe asks about further on.
+    expect(measureWindowClosed(82, at, limits)).toBe(false);
+  });
+
+  it(`gives it ${SETTLE_SHARE * 100}% of the time left, with no ceiling in ms`, () => {
+    expect(settleTimeUntil(1_000, 20_000)).toBe(11_000);
+    expect(settleTimeUntil(0, 10_000_000)).toBe(5_000_000);
+    expect(settleTimeUntil(500, -100)).toBe(500);
+  });
+
+  it('never gives it less time than the other kinds', () => {
+    for (const t of [0, 1_000, 20_000, 80_000, 10_000_000])
+      expect(settleTimeUntil(0, t)).toBeGreaterThanOrEqual(extraTimeUntil(0, t));
+  });
+
+  it('still stops it at the count ceiling and at the end of its own window', () => {
+    expect(mayMeasure(40 * ADAPTIVE_FACTOR, 0, start, limits)).toBe(false);
+    expect(mayMeasure(82, 0, limits.settleUntil, limits)).toBe(false);
+  });
+
+  it('stops the pass when both windows are closed or the count is at its ceiling', () => {
+    expect(measureWindowClosed(39, 1_000_000, limits)).toBe(false);
+    expect(measureWindowClosed(82, limits.settleUntil, limits)).toBe(true);
+    expect(measureWindowClosed(40 * ADAPTIVE_FACTOR, start, limits)).toBe(true);
+    expect(measureWindowClosed(0, start, w({ base: 0 }))).toBe(true);
   });
 });

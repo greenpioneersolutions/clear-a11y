@@ -32,8 +32,8 @@ export const VisualConfigSchema = z.looseObject({
   /**
    * Text-contrast candidates always measured per page view (two screenshots each): text on
    * non-solid backgrounds, placeholders, `::before`/`::after` text, gradient text and symbols, one
-   * per color pair first. Up to four times as many while a quarter of the time left allows. `0`
-   * switches text contrast off.
+   * per color pair first. Up to four times as many while time allows: half the time left for text
+   * axe-core asks about, a quarter for the other kinds (#574). `0` switches text contrast off.
    */
   maxContrastCandidates: z.number().int().nonnegative().default(40),
   maxNonTextCandidates: z.number().int().nonnegative().default(40),
