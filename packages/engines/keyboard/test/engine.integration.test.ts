@@ -126,6 +126,8 @@ describe('engine-keyboard (integration)', () => {
       'keyboard/iframe-excluded-from-tab-order-ok.html',
       'keyboard/shadow-dom-components-ok.html',
       'keyboard/hover-only-content-ok.html',
+      // A hover submenu whose button calls the page's own global open(): never stubbed (#583).
+      'keyboard/hover-link-unreachable-page-open-ok.html',
       // Tooltips drawn with CSS generated content that show on focus too, a link effect that
       // draws its own text again, and an arrow (#193).
       'keyboard/hover-only-content-css-ok.html',

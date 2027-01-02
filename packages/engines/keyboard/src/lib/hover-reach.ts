@@ -21,6 +21,7 @@ import {
 import { unsafeToPress } from './behavior-overlay.js';
 import { pressGuard } from './press-guard.js';
 import { ENGINE_NAME } from './engine.js';
+import { guardWindowOpen } from './window-open-guard.js';
 
 /**
  * Links another engine saw appear when the pointer rested on `trigger` (engine-states'
@@ -218,8 +219,9 @@ async function settleClosed(page: Page, settleMs: number): Promise<void> {
  * `ctx.page` must be a fresh load of the page in its default state; it is reloaded between
  * menus after keys other than Tab, and whenever a key press left the page. While it runs, as in
  * the overlay probe, requests other than GET and HEAD are aborted, navigations to another
- * document get an empty `204` and `window.open` does nothing, and Enter and Space are never
- * pressed on controls with destructive or setting names, so a press can't change anything.
+ * document get an empty `204` and `window.open` does nothing (unless the page declares its own
+ * global `open`, which is left alone), and Enter and Space are never pressed on controls with
+ * destructive or setting names, so a press can't change anything.
  */
 export async function checkHoverLinks(
   ctx: PageContext,
@@ -238,12 +240,8 @@ export async function checkHoverLinks(
     const guard = pressGuard(page, url);
     guarded.push({ page, guard });
     await page.route('**/*', guard);
-    await page.addInitScript(() => {
-      window.open = () => null;
-    });
-    await page.evaluate(() => {
-      window.open = () => null;
-    });
+    // A page's own global `open` (an APG menu button's `open(0)`) stays (#583).
+    await guardWindowOpen(page);
   };
   await protect(ctx.page);
   try {

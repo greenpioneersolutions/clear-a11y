@@ -1,6 +1,7 @@
 import { isSameDocument, type Page } from '@clear-a11y/browser';
 import { isUnsafeToActivate } from '@clear-a11y/core';
 import type { Driver } from './driver.js';
+import { openIsReplaceable } from './window-open-guard.js';
 
 /**
  * True when a control's name says pressing it could change data, end the session or spend money:
@@ -55,19 +56,35 @@ declare global {
 }
 
 /** Runs in the page: `window.open` only counts calls, so a pressed control can't open a window. */
-function stubWindowOpen(): void {
-  window.__ca11yWidgetsOpened ??= 0;
-  window.open = () => {
+function countWindowOpens(): void {
+  const stub = () => {
     window.__ca11yWidgetsOpened = (window.__ca11yWidgetsOpened ?? 0) + 1;
     return null;
   };
+  Object.defineProperty(stub, '__ca11yOpenStub', { value: true });
+  window.open = stub;
+}
+
+/**
+ * Stubs `window.open` on the loaded page (counting calls), only while it is the browser's own or
+ * a check's stub: a page that declares its own global `open` (an APG menu button's `open(0)`)
+ * keeps it, so its keys still work, and calling it opens no window (#583).
+ */
+async function stubWindowOpen(page: Page): Promise<void> {
+  await page
+    .evaluate(() => {
+      window.__ca11yWidgetsOpened ??= 0;
+    })
+    .catch(() => undefined);
+  if (await openIsReplaceable(page)) await page.evaluate(countWindowOpens).catch(() => undefined);
 }
 
 /**
  * The safety rules for scripts that click and press keys on controls the engine knows nothing
  * about (custom controls, unmarked widgets), the same ones engine-keyboard's overlay probe uses:
  * requests other than GET and HEAD are aborted, navigations to another document are answered
- * with an empty `204` (so the browser stays on the page), `window.open` does nothing, and
+ * with an empty `204` (so the browser stays on the page), `window.open` does nothing (a page's
+ * own global `open` is left alone), and
  * cookies, localStorage and sessionStorage are put back before every fresh load and at the end.
  * The guard counts the navigations it stopped, so a link-like control whose only effect is to go
  * to another page still counts as doing something. Requests are not counted: analytics beacons
@@ -144,7 +161,7 @@ export class PressGuard {
           .then(async (cookies) => ({ cookies, ...(await page.evaluate(readStorage)) }))
           .catch(() => null);
     await guard.guard(page);
-    await page.evaluate(stubWindowOpen).catch(() => undefined);
+    await stubWindowOpen(page);
     return guard;
   }
 
@@ -156,7 +173,7 @@ export class PressGuard {
     await this.restore();
     await this.drv.fresh();
     await this.guard(this.drv.page);
-    await this.drv.page.evaluate(stubWindowOpen).catch(() => undefined);
+    await stubWindowOpen(this.drv.page);
   }
 
   /** `window.open` calls on the current document. */

@@ -39,10 +39,13 @@ export function installLoadWindowRecorder(max: number): void {
   if (window !== window.top) return; // frames: the popup event sees what they open
   const opened: string[] = [];
   Object.defineProperty(window, '__ca11yLoadWindows', { value: opened, configurable: true });
-  window.open = function (url?: string | URL): WindowProxy | null {
+  const recorder = function (url?: string | URL): WindowProxy | null {
     if (opened.length < max) opened.push(url === undefined ? '' : String(url));
     return null;
   };
+  // Marked as a check's stub, so a later check on this document may replace it (#583).
+  Object.defineProperty(recorder, '__ca11yOpenStub', { value: true });
+  window.open = recorder;
 }
 
 function readLoadWindows(): string[] {

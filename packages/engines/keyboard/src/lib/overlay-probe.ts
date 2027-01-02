@@ -41,6 +41,7 @@ import { focusInView, nextFrames } from './page-scripts.js';
 import { pressGuard } from './press-guard.js';
 import { preparePage } from './screenshot.js';
 import { MIN_PRESS_GAP_MS, type WalkResult } from './walker.js';
+import { stubWindowOpen } from './window-open-guard.js';
 
 /**
  * Overlays the page declares. The state explorer opens these as their own states, where
@@ -166,8 +167,7 @@ declare global {
 /**
  * Runs in the page with the trigger already focused (focusing scrolls it into view, which can
  * show scroll-driven bars): remembers which positioned elements are showing, by identity and by
- * selector and size, so a node a framework re-renders unchanged doesn't count as revealed. Also
- * replaces `window.open`, so a pressed control can't open a window.
+ * selector and size, so a node a framework re-renders unchanged doesn't count as revealed.
  */
 export function markOverlayBaseline(): void {
   const h = window.__clearA11y;
@@ -184,7 +184,6 @@ export function markOverlayBaseline(): void {
   }
   window.__ca11yOverlayBaseline = seen;
   window.__ca11yOverlaySeen = keys;
-  window.open = () => null;
 }
 
 /** One element the press revealed, with the facts `isBehaviorOverlay` needs. */
@@ -362,6 +361,8 @@ async function probeTrigger(
   await page.waitForTimeout(OVERLAY_OPEN_WAIT_MS);
   await page.evaluate(nextFrames);
   await page.evaluate(markOverlayBaseline);
+  // So a pressed control can't open a window; a page's own global `open` stays (#583).
+  await stubWindowOpen(page);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(OVERLAY_OPEN_WAIT_MS);
   await page.evaluate(nextFrames);
