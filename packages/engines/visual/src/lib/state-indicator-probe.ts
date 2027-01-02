@@ -38,9 +38,11 @@ export interface StateIndicatorProbe {
   candidates(max: number): { widgets: StateWidget[]; found: number };
   /**
    * Scrolls the widget into view and returns its viewport box and the part of the viewport where
-   * it can be seen (cut by every ancestor that clips its overflow). Undefined when gone.
+   * it can be seen (cut by every ancestor that clips its overflow). Undefined when gone, or when
+   * something else is drawn over the widget's center (a backdrop, a sticky bar), or over its
+   * peer's center when that is on screen: its pixels are then not what people see of it.
    */
-  view(id: number): { box: Box; bounds: Box } | undefined;
+  view(id: number, peerId?: number): { box: Box; bounds: Box } | undefined;
   /** Blurs the element when focus is in it. True when it did. */
   blurIfFocused(id: number): boolean;
   focus(id: number): void;
@@ -232,11 +234,68 @@ export function installStateIndicatorProbe(): void {
   };
   const disabled = (el: Element) =>
     el.getAttribute('aria-disabled') === 'true' || (el as HTMLButtonElement).disabled === true;
+  /**
+   * The open modal, if any: a `<dialog>` shown with `showModal()`, or a shown `aria-modal="true"`
+   * element. Content outside it is inert and dimmed by its backdrop. The same test as the visual
+   * probe's `openModal` (this probe is installed on its own, so it can't share the closure).
+   */
+  const openModal = (): Element | null => {
+    const native = document.querySelector('dialog:modal');
+    if (native) return native;
+    return (
+      Array.from(document.querySelectorAll('[aria-modal="true"]')).find((m) => {
+        const r = m.getBoundingClientRect();
+        const cs = getComputedStyle(m);
+        return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none';
+      }) ?? null
+    );
+  };
+  /**
+   * Out of people's reach in this state: inert, hidden from assistive technology
+   * (`aria-hidden="true"` on it or an ancestor), or outside the open modal (behind its backdrop).
+   */
+  const unreachable = (el: Element, modal: Element | null): boolean => {
+    if (C.closest(el, '[inert], [aria-hidden="true"]')) return true;
+    return !!modal && !C.contains(modal, el) && !C.contains(el, modal);
+  };
+  /**
+   * The element hit at a viewport point, inside open shadow roots too (`elementFromPoint` on the
+   * document stops at the host), as the visual probe's `deepHit`.
+   */
+  const deepHit = (x: number, y: number): Element | null => {
+    let hit = document.elementFromPoint(x, y);
+    for (let depth = 0; hit?.shadowRoot && depth < 32; depth++) {
+      const inner = hit.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === hit) break;
+      hit = inner;
+    }
+    return hit;
+  };
+  /** The point hit at the element's center is the element or inside it (nothing covers it). */
+  const onTop = (el: Element): boolean => {
+    const r = el.getBoundingClientRect();
+    const hit = deepHit(r.x + r.width / 2, r.y + r.height / 2);
+    return !!hit && C.contains(el, hit);
+  };
+  /** The element's center is inside the viewport. */
+  const centerOnScreen = (el: Element): boolean => {
+    const r = el.getBoundingClientRect();
+    const x = r.x + r.width / 2;
+    const y = r.y + r.height / 2;
+    return (
+      x >= 0 &&
+      y >= 0 &&
+      x < document.documentElement.clientWidth &&
+      y < document.documentElement.clientHeight
+    );
+  };
+  let modalNow: Element | null = null;
   const measurable = (el: Element): boolean => {
     if (el.ownerDocument !== document) return false; // In a frame: its pixels sit at an offset.
     if (el.localName.includes('-')) return false; // A custom element may react to its attributes.
     if (el.matches('input, select, textarea, option')) return false; // visual/state-change-contrast.
     if (disabled(el) || !H.isVisible(el)) return false;
+    if (unreachable(el, modalNow)) return false;
     const r = el.getBoundingClientRect();
     return r.width >= 8 && r.height >= 8 && r.width <= MAX_BOX.width && r.height <= MAX_BOX.height;
   };
@@ -265,6 +324,7 @@ export function installStateIndicatorProbe(): void {
     const widgets: StateWidget[] = [];
     const groups = new Set<Element>();
     let found = 0;
+    modalNow = openModal();
     for (const el of C.elements()) {
       const state = stateOf(el);
       if (!state || !measurable(el)) continue;
@@ -300,10 +360,15 @@ export function installStateIndicatorProbe(): void {
     return { widgets, found };
   };
 
-  const view = (id: number): { box: Box; bounds: Box } | undefined => {
+  const view = (id: number, peerId?: number): { box: Box; bounds: Box } | undefined => {
     const el = byId.get(id);
     if (!el || !el.isConnected) return undefined;
     el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    const modal = openModal();
+    if (unreachable(el, modal) || !onTop(el)) return undefined;
+    const peer = peerId === undefined ? undefined : byId.get(peerId);
+    if (peer && (unreachable(peer, modal) || (centerOnScreen(peer) && !onTop(peer))))
+      return undefined;
     const r = el.getBoundingClientRect();
     let left = 0;
     let top = 0;

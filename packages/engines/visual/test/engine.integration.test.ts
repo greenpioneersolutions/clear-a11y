@@ -131,6 +131,8 @@ const OK_PAGES = [
   'visual/state-change-contrast-ok.html',
   // #194 item 2b: a selected tab with a clear underline and switches with a clear thumb.
   'visual/state-indicator-contrast-ok.html',
+  // A current link dimmed behind an open modal's backdrop: inert, so not measured.
+  'visual/state-indicator-contrast-modal-ok.html',
   'visual/target-size-ok.html',
   'visual/target-size-inline-link-ok.html',
   // #207: a ::after hit area, checkboxes inside tall labels, equivalent links to the same

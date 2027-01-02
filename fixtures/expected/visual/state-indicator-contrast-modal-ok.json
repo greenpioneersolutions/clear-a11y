@@ -1,0 +1,6 @@
+{
+  "page": "visual/state-indicator-contrast-modal-ok.html",
+  "title": "Shop: current page link behind an open search dialog",
+  "correctPattern": true,
+  "issues": []
+}

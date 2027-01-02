@@ -146,6 +146,11 @@
       "pattern": "Selected tab with a clear underline and switches with a clear thumb"
     },
     {
+      "page": "visual/state-indicator-contrast-modal-ok.html",
+      "group": "state",
+      "pattern": "Current page link with a clear underline, dimmed behind an open modal dialog"
+    },
+    {
       "page": "keyboard/focus-low-contrast.html",
       "group": "focus",
       "pattern": "Faint 1px focus outline on links"

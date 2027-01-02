@@ -83,7 +83,10 @@ interface StateShots {
 async function captureStates(page: Page, w: StateWidget): Promise<StateShots | undefined> {
   const blurred = await page.evaluate((id) => window.__ca11yStateIndicator.blurIfFocused(id), w.id);
   try {
-    const view = await page.evaluate((id) => window.__ca11yStateIndicator.view(id), w.id);
+    const view = await page.evaluate(
+      ([id, peer]) => window.__ca11yStateIndicator.view(id, peer ?? undefined),
+      [w.id, w.peerId ?? null] as const,
+    );
     if (!view) return undefined;
     const clip = viewportClip(view.box, STATE_PAD, view.bounds);
     if (!clip || !showsWhole(clip, view.box)) return undefined;
