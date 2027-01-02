@@ -1,6 +1,6 @@
 # ADR 0045: Distribution without npm
 
-- Status: Proposed (needs the maintainer's decision; until then the clone-only decision of 2026-12-07 stands and nothing below changes)
+- Status: Accepted (2027-01-01, phase 1 as written; #125)
 - Date: 2027-01-01
 
 ## Context
@@ -29,7 +29,7 @@ The options are not exclusive.
 | **C. GitHub Release downloads:** the extension as a zip, desktop installers          | Testers                                                                                                                                      | The zip is the existing build output, zipped: no signing, no account. Installers need Electron packaging per platform, plus an Apple Developer account (yearly fee) for signing and notarization and a Windows certificate or signing service. | The zip: load-unpacked needs Chrome's developer mode, which some managed browsers block, and it never updates itself. Unsigned installers: macOS blocks them behind a System Settings override and Windows SmartScreen warns, which teaches users to click through warnings. |
 | **D. Chrome Web Store listing**                                                      | Testers and anyone with Chrome: one click, automatic updates                                                                                 | The ADR 0027 checklist (optional `debugger` with a Solo fallback, the store ID in the bridge defaults), a store developer account, a privacy policy, and a review for every release                                                            | `debugger` is a broad permission and may not pass review as designed (ADR 0027). Someone has to own the store account. Review can delay a release.                                                                                                                           |
 
-## Decision (proposed)
+## Decision
 
 **Phase 1: keep the clone as the supported developer path, and add two CI-built downloads that need no Node toolchain and no paid signing.**
 
@@ -59,7 +59,7 @@ The options are not exclusive.
 - The zip doesn't update itself. Users download the next release by hand, and docs/extension.md says so.
 - Docs to change when this lands: the README quickstart (a "without a clone" path next to the clone path), docs/containers.md (pull instead of build, for both runtimes), docs/extension.md (install from the zip), docs/self-hosting.md and the Atlas docs (pull the server image), docs/release.md, and the docs site's getting-started page.
 - No change to the Finding schema or any public package API.
-- **Nothing changes until the maintainer accepts this ADR.** Each adopted part then becomes its own issue: the images, the zip, the `release.yml` rework and the docs. Changes to `.github/workflows/` belong to the orchestrator, not to the lane that wrote this ADR.
+- **Accepted on 2027-01-01.** Each part becomes its own issue: the images, the zip, the `release.yml` rework and the docs. Changes to `.github/workflows/` belong to the orchestrator, not to the lane that wrote this ADR.
 
 ## Alternatives considered
 

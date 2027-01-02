@@ -60,4 +60,4 @@ Small decisions made along the way go in [`docs/decisions/`](../decisions/), one
 | [0035](0035-recorded-flow-format.md)            | Recorded flows: our own versioned JSON format                           | Accepted |
 | [0036](0036-flow-credentials.md)                | Credentials in recorded flows                                           | Accepted |
 | [0037](0037-offline-ocr-engine.md)              | Offline OCR in an opt-in engine                                         | Accepted |
-| [0045](0045-distribution-without-npm.md)        | Distribution without npm                                                | Proposed |
+| [0045](0045-distribution-without-npm.md)        | Distribution without npm                                                | Accepted |
