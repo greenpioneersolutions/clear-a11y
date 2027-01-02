@@ -58,7 +58,12 @@ Text in a shadow root or a frame is named the way engine-static names axe-core's
 
 Placeholders, generated text and symbols with exactly the same colors, size class and solid CSS background are measured once and the result stands for all of them, because their contrast is the same. Text on images, gradients and overlaps is always measured one by one.
 
-The configured number is always measured (time budget permitting). Past it, the pass goes on to four times that number while it is inside a quarter of the time left when it started (at most 20 seconds), so the checks after it keep their time.
+The configured number is always measured (time budget permitting). Past it, the pass goes on to four times that number, in the same order, while it is inside the time for the candidate's kind, so the checks after it keep their time:
+
+- text axe-core asks about (this rule's candidates): half the time left when the pass started. Each one left unmeasured leaves an axe question open, so it gets the most room (#574: with a quarter, the last of 83 candidates on W3C BAD's ticket page was measured in some runs and not in others, so its question came and went);
+- placeholders, generated text, gradient text and symbols: a quarter of the time left when the pass started, at most 20 seconds.
+
+When the time for one kind runs out, the pass skips that kind and goes on measuring the other. A candidate it doesn't reach keeps axe's question open and marks the page view with reason `cap` (below); it is never counted as a pass.
 
 **Gaps are reported, not hidden.** Text the measurement can't handle is not passed silently. When the page shows outlined text (a transparent fill with no background clipped to the text), a fill painted over a background clipped to the text, or a text color the engine can't read, the page view is marked incomplete for this rule ([ADR 0026](../../adr/0026-run-analytics-v2.md), reason `incomplete`). When candidates are left after the cap and its extra time, it is marked with reason `cap`. Reports, diffs and retests then don't count findings missing there as fixed.
 
