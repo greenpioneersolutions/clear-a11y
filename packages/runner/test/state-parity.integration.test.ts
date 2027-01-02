@@ -26,20 +26,28 @@ describe('keyboard parity across the state graph (integration, #193)', () => {
   it('reports a click-only menu on a div and a hover-only submenu on a span', async () => {
     const result = await scanPage('keyboard/pointer-only-state.html');
     const account = parityOn(result.findings, '#account-toggle');
-    expect(account?.tier).toBe('violation');
+    // Ships at likely until the benchmark has measured it (#193); never a violation of its own.
+    expect(account?.tier).toBe('likely');
     expect(account?.page.state).toBe('default');
     const products = parityOn(result.findings, '#products-label');
-    expect(products?.tier).toBe('violation');
-    const own = result.findings.find((f) => f.ruleId === RULE);
-    const data = own?.evidence.data as
+    expect(products?.tier).toBe('likely');
+    expect(result.findings.filter((f) => f.ruleId === RULE && f.tier === 'violation')).toEqual([]);
+    // On the span, nothing else reports the same selector, so the parity finding is its own.
+    const data = (
+      products?.ruleId === RULE
+        ? products.evidence.data
+        : products?.evidence.data?.['keyboardParity']
+    ) as
       | {
           reason: string;
+          proven: boolean;
           pointerPath: { action: string; selector: string }[];
           keyboardPath: { entry: string; tabWalk: string };
           parity: { reached: number; checked: number };
         }
       | undefined;
     expect(data?.reason).toBe('not-focusable');
+    expect(data?.proven).toBe(true);
     expect(data?.pointerPath[0]?.action).toBe('click');
     expect(data?.keyboardPath).toMatchObject({ entry: 'none', tabWalk: 'complete' });
     expect(data?.parity.reached).toBe(0);

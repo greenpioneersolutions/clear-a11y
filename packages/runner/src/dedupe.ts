@@ -91,14 +91,30 @@ export const STATE_PARITY_OVERLAPS: readonly string[] = [
  * Collapses a `keyboard/pointer-only-state` finding and a finding of one of
  * `STATE_PARITY_OVERLAPS` on the same page, state, viewport and selector into one, as
  * `mergeOverlappingRules` does for a group of two: the most severe tier wins, the other rule is
- * listed in `evidence.data.alsoReportedBy`, and the criteria are joined.
+ * listed in `evidence.data.alsoReportedBy`, and the criteria are joined. When the other rule's
+ * finding is kept (an equal tier keeps it), the parity check's own evidence goes with it whole in
+ * `evidence.data.keyboardParity` (both paths, the Tab walk, `proven` and the page's "N of M"), so
+ * its keys can't be overwritten by the other rule's fields of the same name.
  */
 export function mergeStateParityOverlaps(findings: readonly Finding[]): Finding[] {
-  if (!findings.some((f) => f.ruleId === STATE_PARITY_RULE)) return [...findings];
-  return STATE_PARITY_OVERLAPS.reduce<Finding[]>(
+  const parity = findings.filter((f) => f.ruleId === STATE_PARITY_RULE);
+  if (!parity.length) return [...findings];
+  const merged = STATE_PARITY_OVERLAPS.reduce<Finding[]>(
     (acc, rule) => mergeOverlappingRules(acc, [[rule, STATE_PARITY_RULE]], []),
     [...findings],
   );
+  const where = (f: Finding) =>
+    JSON.stringify([f.page.url, f.page.state, f.page.viewport, f.target.selector]);
+  const parityData = new Map(parity.map((f) => [where(f), f.evidence.data]));
+  return merged.map((f) => {
+    const also = f.evidence.data?.['alsoReportedBy'];
+    if (f.ruleId === STATE_PARITY_RULE || !Array.isArray(also) || !also.includes(STATE_PARITY_RULE))
+      return f;
+    const data = parityData.get(where(f));
+    return data
+      ? { ...f, evidence: { ...f.evidence, data: { ...f.evidence.data, keyboardParity: data } } }
+      : f;
+  });
 }
 
 /**

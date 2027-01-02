@@ -3,12 +3,12 @@ id: keyboard/pointer-only-state
 title: Content only a mouse can open
 engine: engine-keyboard
 wcag: [2.1.1]
-tier: violation
+tier: likely
 ---
 
 # Content only a mouse can open
 
-**Rule:** `keyboard/pointer-only-state` · **WCAG:** 2.1.1 · **Tier:** `violation` when a key press proves it, `likely` when the keyboard path was a guess, `needs-review` for tooltips and partial matches · **Engine:** `engine-keyboard` (with `engine-states`, joined by the runner)
+**Rule:** `keyboard/pointer-only-state` · **WCAG:** 2.1.1 · **Tier:** `likely`, or `needs-review` for tooltips and partial matches · **Engine:** `engine-keyboard` (with `engine-states`, joined by the runner)
 
 ## What it catches
 
@@ -25,10 +25,14 @@ Keyboard-only users, switch users and many voice control and screen reader users
 
 [2.1.1 Keyboard](https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html) requires all functionality to be operable through a keyboard (failures [F54](https://www.w3.org/WAI/WCAG22/Techniques/failures/F54) and [F42](https://www.w3.org/WAI/WCAG22/Techniques/failures/F42)).
 
-- **`violation`** only when the check is deterministic:
+- **`likely`** for every state only the pointer opened, apart from the two cases below. Some of these findings are deterministic, and `evidence.data.proven` is `true` for them:
   - the trigger can't take focus, nothing around or inside it can, no other control names the content (`aria-controls`, `href="#id"`, `popovertarget`, `data-target`), and a Tab walk over the whole page never showed the content or landed in it; or
   - the trigger itself takes focus, every key its role expects was pressed, and none of them (nor focus itself) opened the content the pointer opened.
-- **`likely`** when the keyboard path was a guess: the control around or inside the trigger, the field a label labels, or another control that names the content took focus but the keys did nothing; a key the role expects couldn't be pressed safely (Enter on a link to another page); or the Tab walk stopped at its limit.
+
+  The others are guesses about the keyboard path: the control around or inside the trigger, the field a label labels, or another control that names the content took focus but the keys did nothing; a key the role expects couldn't be pressed safely (Enter on a link to another page); or the Tab walk stopped at its limit.
+
+  The rule ships at `likely`, so it never fails CI on its own. Promoting the `proven` cases to `violation` is proposed once the benchmark shows their precision on the seeded and external suites is at least 0.95.
+
 - **`needs-review`** when a key changed the page but the check couldn't find the same content open (a partial match), and for tooltips: their text is often already on screen or in the control's accessible description, which a person has to judge.
 
 ## How to fix
@@ -75,7 +79,7 @@ Left out, so they are never reported:
 
 While it runs, as in the overlay probe, requests other than GET and HEAD are aborted, navigations to another document get an empty `204` and `window.open` does nothing.
 
-A finding on the same trigger as [`keyboard/click-not-focusable`](click-not-focusable.md), [`keyboard/hover-link-unreachable`](hover-link-unreachable.md), [`keyboard/hover-only-content`](hover-only-content.md) or one of engine-widgets' keyboard contracts (custom controls, disclosures, menus, navigation menus, unmarked widgets) is merged with it into one finding: the more severe tier is kept and the other rule is listed in `evidence.data.alsoReportedBy`.
+A finding on the same trigger as [`keyboard/click-not-focusable`](click-not-focusable.md), [`keyboard/hover-link-unreachable`](hover-link-unreachable.md), [`keyboard/hover-only-content`](hover-only-content.md) or one of engine-widgets' keyboard contracts (custom controls, disclosures, menus, navigation menus, unmarked widgets) is merged with it into one finding: the more severe tier is kept and the other rule is listed in `evidence.data.alsoReportedBy`. On an equal tier the other rule's finding is kept, so this rule never changes an existing finding's tier or id, and the parity check's evidence goes with it in `evidence.data.keyboardParity`.
 
 ## Cost and limits
 

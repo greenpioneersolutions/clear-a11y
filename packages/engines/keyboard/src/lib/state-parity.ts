@@ -491,7 +491,7 @@ async function checkStates(
         wcag: pointerOnlyStateRule.wcag,
         tier: v.tier,
         // Just under the rules it overlaps with, so theirs is kept on an equal tier (dedupe.ts).
-        confidence: v.tier === 'violation' ? 0.85 : v.tier === 'likely' ? 0.7 : 0.5,
+        confidence: v.tier === 'likely' ? (v.proven ? 0.75 : 0.7) : 0.5,
         engine: ENGINE_NAME,
         page: { url: ctx.url, state: ctx.state, viewport: ctx.viewport.name },
         target: {
@@ -505,6 +505,8 @@ async function checkStates(
           ...(c.info.html ? { html: c.info.html } : {}),
           data: {
             reason: v.reason,
+            // A deterministic case, measured before any promotion to `violation` (#193).
+            proven: v.proven,
             state: c.state.id,
             stateLabel: c.state.label,
             kind: c.state.kind,

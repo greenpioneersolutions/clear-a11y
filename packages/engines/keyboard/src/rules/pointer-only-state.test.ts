@@ -40,7 +40,7 @@ describe('keyboard/pointer-only-state', () => {
   it('has rule metadata', () => {
     expect(pointerOnlyStateRule.id).toBe('keyboard/pointer-only-state');
     expect(pointerOnlyStateRule.wcag).toEqual(['2.1.1']);
-    expect(pointerOnlyStateRule.tier).toBe('violation');
+    expect(pointerOnlyStateRule.tier).toBe('likely');
   });
 
   describe('parityKeys', () => {
@@ -91,12 +91,25 @@ describe('keyboard/pointer-only-state', () => {
   });
 
   describe('parityVerdict', () => {
-    it('is a violation when the trigger takes focus and every standard key did nothing', () => {
+    it('is likely, and proven, when the trigger takes focus and every standard key did nothing', () => {
       expect(parityVerdict(facts())).toEqual({
         outcome: 'pointer-only',
-        tier: 'violation',
+        tier: 'likely',
         reason: 'keys-no-effect',
+        proven: true,
       });
+    });
+
+    it('never reports a violation, whatever the facts (ships at likely until measured)', () => {
+      const cases: Partial<ParityFacts>[] = [
+        {},
+        { entry: 'none', keysTried: [], walk: 'complete' },
+        { entry: 'none', keysTried: [], walk: 'capped' },
+        { entry: 'ancestor' },
+        { changedBy: 'Enter' },
+      ];
+      for (const c of cases)
+        expect(parityVerdict(facts(c))).not.toMatchObject({ tier: 'violation' });
     });
 
     it('is likely when a standard key could not be pressed safely', () => {
@@ -104,20 +117,22 @@ describe('keyboard/pointer-only-state', () => {
         outcome: 'pointer-only',
         tier: 'likely',
         reason: 'keys-no-effect',
+        proven: false,
       });
     });
 
     it('is likely when the keyboard path was a guess', () => {
       for (const entry of ['ancestor', 'descendant', 'label-control', 'alternative'] as const) {
-        expect(parityVerdict(facts({ entry }))).toMatchObject({ tier: 'likely' });
+        expect(parityVerdict(facts({ entry }))).toMatchObject({ tier: 'likely', proven: false });
       }
     });
 
-    it('is a violation when nothing takes focus and a complete Tab walk never showed it', () => {
+    it('is likely, and proven, when nothing takes focus and a complete Tab walk never showed it', () => {
       expect(parityVerdict(facts({ entry: 'none', keysTried: [], walk: 'complete' }))).toEqual({
         outcome: 'pointer-only',
-        tier: 'violation',
+        tier: 'likely',
         reason: 'not-focusable',
+        proven: true,
       });
     });
 
@@ -126,6 +141,7 @@ describe('keyboard/pointer-only-state', () => {
         outcome: 'pointer-only',
         tier: 'likely',
         reason: 'not-focusable',
+        proven: false,
       });
     });
 
@@ -159,6 +175,7 @@ describe('keyboard/pointer-only-state', () => {
         outcome: 'pointer-only',
         tier: 'needs-review',
         reason: 'partial',
+        proven: false,
       });
     });
 
@@ -190,7 +207,7 @@ describe('keyboard/pointer-only-state', () => {
       parityTally([
         { outcome: 'reached', via: 'Enter' },
         { outcome: 'reached', via: 'focus' },
-        { outcome: 'pointer-only', tier: 'violation', reason: 'not-focusable' },
+        { outcome: 'pointer-only', tier: 'likely', reason: 'not-focusable', proven: true },
         { outcome: 'unjudged', reason: 'widget' },
       ]),
     ).toEqual({ checked: 4, reached: 2, pointerOnly: 1, unjudged: 1 });

@@ -4,7 +4,7 @@ export const pointerOnlyStateRule: RuleMeta = {
   id: 'keyboard/pointer-only-state',
   engine: 'engine-keyboard',
   wcag: ['2.1.1'],
-  tier: 'violation',
+  tier: 'likely',
   title: 'Content only a mouse can open',
   description:
     "Clicking or hovering this control opens something, such as a menu, a dialog, a panel or a tooltip, but the keyboard can't open it: the control can't take focus and nothing else opens the same content, or it takes focus and Enter and Space on it do nothing. Keyboard-only, switch and voice control users never get to what it shows.",
@@ -109,19 +109,28 @@ export type ParityReason = 'not-focusable' | 'keys-no-effect' | 'partial';
 
 export type ParityVerdict =
   | { outcome: 'reached'; via: ParityKey | 'focus' | 'tab' | 'shown' }
-  | { outcome: 'pointer-only'; tier: Tier; reason: ParityReason }
+  | {
+      outcome: 'pointer-only';
+      tier: Tier;
+      reason: ParityReason;
+      /**
+       * The case was deterministic: nothing could take focus and a complete Tab walk never
+       * showed it, or the trigger itself took focus and every standard key did nothing. Kept in
+       * the evidence so a later promotion to `violation` can be measured first.
+       */
+      proven: boolean;
+    }
   | { outcome: 'unjudged'; reason: 'missing' | 'widget' | 'unsafe' };
 
 /**
  * Pure analysis for keyboard/pointer-only-state (2.1.1): can keyboard users open what the pointer
  * opened?
  *
- * - `violation` only when the check is deterministic: no Tab stop leads to the trigger, no other
- *   control names the content, and a complete Tab walk never showed it; or the trigger itself
- *   takes focus, every standard key of its role was pressed, and none changed anything.
- * - `likely` when the keyboard path was a guess (a control around or inside the trigger, a
- *   label's field, another control naming the content), a standard key couldn't be pressed
- *   safely, or the Tab walk didn't finish.
+ * - `likely` for every state only the pointer opened, except the ones below. `proven` marks the
+ *   deterministic cases: no Tab stop leads to the trigger, no other control names the content,
+ *   and a complete Tab walk never showed it; or the trigger itself takes focus, every standard
+ *   key of its role was pressed, and none changed anything. The rule ships at `likely` until the
+ *   benchmark measures those cases' precision on the seeded and external suites (#193).
  * - `needs-review` when a key changed the page but the state as recorded didn't show (a partial
  *   match), and for tooltips: their text is often on screen already or in the control's
  *   accessible description, which needs a person to judge.
@@ -135,17 +144,30 @@ export function parityVerdict(f: ParityFacts): ParityVerdict {
   const tooltip = f.kind === 'tooltip';
   if (f.entry === 'none') {
     if (f.walk === 'revealed') return { outcome: 'reached', via: 'tab' };
-    const tier: Tier = tooltip ? 'needs-review' : f.walk === 'complete' ? 'violation' : 'likely';
-    return { outcome: 'pointer-only', tier, reason: 'not-focusable' };
+    return {
+      outcome: 'pointer-only',
+      tier: tooltip ? 'needs-review' : 'likely',
+      reason: 'not-focusable',
+      proven: !tooltip && f.walk === 'complete',
+    };
   }
   if (!f.keysTried.length) return { outcome: 'unjudged', reason: 'unsafe' };
-  if (f.changedBy) return { outcome: 'pointer-only', tier: 'needs-review', reason: 'partial' };
-  if (tooltip) return { outcome: 'pointer-only', tier: 'needs-review', reason: 'keys-no-effect' };
-  const proven = f.entry === 'self' && f.keysSkipped.length === 0;
+  if (f.changedBy) {
+    return { outcome: 'pointer-only', tier: 'needs-review', reason: 'partial', proven: false };
+  }
+  if (tooltip) {
+    return {
+      outcome: 'pointer-only',
+      tier: 'needs-review',
+      reason: 'keys-no-effect',
+      proven: false,
+    };
+  }
   return {
     outcome: 'pointer-only',
-    tier: proven ? 'violation' : 'likely',
+    tier: 'likely',
     reason: 'keys-no-effect',
+    proven: f.entry === 'self' && f.keysSkipped.length === 0,
   };
 }
 

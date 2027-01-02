@@ -127,7 +127,7 @@ describe('createStateParityCheck', () => {
   it('hands the states to engine-keyboard with the cap and budget, and logs N of M', async () => {
     const deps: StateParityDeps = {
       check: vi.fn(async () => ({
-        findings: [finding(STATE_PARITY_RULE_ID, 'violation')],
+        findings: [finding(STATE_PARITY_RULE_ID, 'likely')],
         tally: { checked: 2, reached: 1, pointerOnly: 1, unjudged: 0 },
       })),
     };
@@ -190,29 +190,56 @@ describe('stateParityCheckEnabled', () => {
 });
 
 describe('mergeStateParityOverlaps', () => {
-  it('keeps the more severe finding and lists the other rule', () => {
-    const merged = mergeStateParityOverlaps([
-      finding('keyboard/click-not-focusable', 'likely', '#account-toggle', 0.8),
-      finding(STATE_PARITY_RULE_ID, 'violation', '#account-toggle', 0.85),
-    ]);
-    expect(merged).toHaveLength(1);
-    expect(merged[0]?.ruleId).toBe(STATE_PARITY_RULE_ID);
-    expect(merged[0]?.evidence.data?.['alsoReportedBy']).toEqual(['keyboard/click-not-focusable']);
+  const withData = (f: Finding, data: Record<string, unknown>): Finding => ({
+    ...f,
+    evidence: { ...f.evidence, data },
   });
 
-  it("keeps the existing rule's finding on an equal tier", () => {
+  it("keeps the existing rule's finding on an equal tier, with the parity evidence", () => {
+    const parityData = {
+      reason: 'not-focusable',
+      proven: true,
+      parity: { reached: 0, checked: 2 },
+    };
+    const merged = mergeStateParityOverlaps([
+      withData(finding('keyboard/click-not-focusable', 'likely', '#account-toggle', 0.8), {
+        reason: 'click-listener',
+      }),
+      withData(finding(STATE_PARITY_RULE_ID, 'likely', '#account-toggle', 0.75), parityData),
+    ]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]?.ruleId).toBe('keyboard/click-not-focusable');
+    expect(merged[0]?.tier).toBe('likely');
+    expect(merged[0]?.evidence.data?.['alsoReportedBy']).toEqual([STATE_PARITY_RULE_ID]);
+    // The kept rule's own fields stay; the parity evidence is there whole.
+    expect(merged[0]?.evidence.data?.['reason']).toBe('click-listener');
+    expect(merged[0]?.evidence.data?.['keyboardParity']).toEqual(parityData);
+  });
+
+  it('never raises an existing finding: a violation stays, a likely parity finding folds into it', () => {
     const merged = mergeStateParityOverlaps([
       finding('widgets/custom-control-keyboard', 'violation', '#notify', 0.9),
-      finding(STATE_PARITY_RULE_ID, 'violation', '#notify', 0.85),
+      finding(STATE_PARITY_RULE_ID, 'likely', '#notify', 0.75),
     ]);
-    expect(merged.map((f) => f.ruleId)).toEqual(['widgets/custom-control-keyboard']);
+    expect(merged.map((f) => [f.ruleId, f.tier])).toEqual([
+      ['widgets/custom-control-keyboard', 'violation'],
+    ]);
+  });
+
+  it('keeps the parity finding when it is more severe than a question', () => {
+    const merged = mergeStateParityOverlaps([
+      finding('keyboard/hover-only-content', 'needs-review', '#tip', 0.55),
+      finding(STATE_PARITY_RULE_ID, 'likely', '#tip', 0.75),
+    ]);
+    expect(merged.map((f) => f.ruleId)).toEqual([STATE_PARITY_RULE_ID]);
+    expect(merged[0]?.evidence.data?.['alsoReportedBy']).toEqual(['keyboard/hover-only-content']);
   });
 
   it('never merges the overlapping rules with each other', () => {
     const findings: Finding[] = [
       finding('widgets/disclosure-keyboard', 'violation', '#returns-toggle'),
       finding('widgets/custom-control-keyboard', 'violation', '#returns-toggle'),
-      finding(STATE_PARITY_RULE_ID, 'violation', '#elsewhere'),
+      finding(STATE_PARITY_RULE_ID, 'likely', '#elsewhere'),
     ];
     expect(mergeStateParityOverlaps(findings)).toEqual(findings);
     expect(STATE_PARITY_OVERLAPS).not.toContain(STATE_PARITY_RULE_ID);
@@ -221,7 +248,7 @@ describe('mergeStateParityOverlaps', () => {
   it('leaves findings on other elements alone', () => {
     const findings = [
       finding('keyboard/click-not-focusable', 'likely', '#wishlist'),
-      finding(STATE_PARITY_RULE_ID, 'violation', '#account-toggle'),
+      finding(STATE_PARITY_RULE_ID, 'likely', '#account-toggle'),
     ];
     expect(mergeStateParityOverlaps(findings)).toHaveLength(2);
   });
