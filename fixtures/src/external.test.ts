@@ -9,7 +9,10 @@ import {
   autocompleteOf,
   buildExternalExpected,
   LAYER_BY_SC,
+  PACE_SAMPLE,
+  paceScope,
   parseBadReport,
+  parseCsv,
   setAutocomplete,
 } from '../scripts/external-expected.mjs';
 import { externalDir, externalExpectedDir } from './index.js';
@@ -213,6 +216,63 @@ describe('external suites', () => {
     // Long adversarial input: plain index scans, no backtracking.
     const long = `<input id="a"${' autocomplete'.repeat(20000)}>`;
     expect(autocompleteOf(long, 'a')).toBe(null);
+  });
+
+  it("scores the PACE sample on its schema checks scored 0, with Table B.1's criteria (#502)", () => {
+    const suite = ExternalSuiteSchema.parse(JSON.parse(built['pace'] as string));
+    const map = JSON.parse(readFileSync(join(externalDir, 'pace', 'wcag-map.json'), 'utf-8'))
+      .checks as Record<string, { wcag: string[]; kind?: string }>;
+    expect(PACE_SAMPLE).toEqual({ condition: 'Unguided', variant: 'Unspecified', rep: 1 });
+    expect(suite.pages.length).toBeGreaterThan(250);
+    for (const page of suite.pages) {
+      expect(page.page, 'sampled path').toMatch(
+        /^[a-z0-9.-]+\/[^/]+\/cond_001\/G1\/C\d\d\/rep_01\//,
+      );
+      expect(page.scope?.length, page.page).toBeGreaterThan(0);
+      expect(page.source).toBe('https://doi.org/10.5281/zenodo.21303068');
+      for (const issue of page.issues) {
+        const check = issue.id.split('/').pop()?.toUpperCase().replace(/-/g, '_') ?? '';
+        expect(map[check]?.wcag, issue.id).toEqual(issue.wcag);
+        expect(issue.selector, 'the per-check file names no element').toBe('*');
+        expect(issue.description, issue.id).toContain('scored 0');
+        expect(issue.kind).toBe(map[check]?.kind);
+      }
+    }
+    // Never scored: checks Table B.1 maps to no criterion, partial scores, and not-applicable 2s.
+    const ids = suite.pages.flatMap((p) => p.issues.map((i) => i.id));
+    expect(ids.some((id) => /doc-valid-html|id-uniqueness/.test(id))).toBe(false);
+    expect(suite.excluded.some((e) => e.item.startsWith('DOC_VALID_HTML'))).toBe(true);
+    expect(suite.excluded.some((e) => e.item.includes('scored 1'))).toBe(true);
+    expect(suite.excluded.some((e) => e.item.includes(', not applicable ('))).toBe(true);
+  });
+
+  it('scopes a PACE output to its checks, leaving out criteria a partial check shares', () => {
+    expect(
+      paceScope([
+        { score: 2, wcag: ['4.1.2'] },
+        { score: 1, wcag: ['3.3.2', '1.3.1'] },
+        { score: 2, wcag: ['1.3.1', '4.1.2'] },
+      ]),
+    ).toEqual(['4.1.2']);
+    expect(
+      paceScope([
+        { score: 0, wcag: ['1.3.1', '3.3.2', '4.1.2'] },
+        { score: 1, wcag: ['3.3.2', '1.3.1'] },
+      ]),
+    ).toEqual(['1.3.1', '3.3.2', '4.1.2']);
+    expect(paceScope([{ score: 1, wcag: ['3.3.2'] }])).toEqual([]);
+  });
+
+  it('parses CSV with quoted fields, doubled quotes and CRLF, one character at a time', () => {
+    expect(parseCsv('\ufeffa,b,c\r\n1,"x, ""y""",\n"multi\nline",2,3')).toEqual([
+      ['a', 'b', 'c'],
+      ['1', 'x, "y"', ''],
+      ['multi\nline', '2', '3'],
+    ]);
+    expect(() => parseCsv('a,"open')).toThrow(/unterminated/);
+    // Long adversarial input: a linear scan, no backtracking.
+    const long = `${'"",'.repeat(50000)}\n`;
+    expect(parseCsv(long)[0]).toHaveLength(50001);
   });
 
   it("keeps only an ACT rule's A/AA conformance requirements", () => {

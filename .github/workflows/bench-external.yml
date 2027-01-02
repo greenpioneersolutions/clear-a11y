@@ -3,9 +3,10 @@ name: External benchmark
 # Runs the external benchmark suite (ADR 0024, docs/benchmark-external.md): the vendored GDS audit
 # pages, the W3C Before and After Demonstration, the W3C ACT Rules test cases and the GOV.UK Design
 # System input-purpose patterns in fixtures/external, scored against each source's own published
-# issue list. A benchmark refresh PR takes bench-results/external/ from this workflow's
-# `bench-results-external` artifact, and the seeded results from ci.yml's `bench-results`
-# artifact, so nobody has to run either locally.
+# issue list. The PACE dataset sample is scored in a run of its own and written to
+# bench-results/external/pace/, apart from the external total (#502). A benchmark refresh PR takes
+# bench-results/external/ from this workflow's `bench-results-external` artifact, and the seeded
+# results from ci.yml's `bench-results` artifact, so nobody has to run either locally.
 #
 # A run started by hand can measure one layer under a label (`-f engines=static -f label=axe-only`
 # for the axe-core-only comparison row). It writes external/<label>.* next to latest.*, uploads
@@ -86,7 +87,8 @@ jobs:
     name: External benchmark
     runs-on: ubuntu-latest
     # About 700 pages with every engine. It took 36 minutes on main at 3cbefda (December 2026).
-    timeout-minutes: 60
+    # The PACE sample (#502) adds 286 small fragments.
+    timeout-minutes: 90
     steps:
       # The inputs reach the shell only through env, never inline in a script.
       - name: Check the engines and label inputs
@@ -158,6 +160,13 @@ jobs:
               echo
               cat bench-results/external/bypass-diagnostic.md
             fi
+            # Sources reported apart from the external total (#502), each in its own folder.
+            for f in bench-results/external/*/latest.md; do
+              if [ -f "$f" ]; then
+                echo
+                cat "$f"
+              fi
+            done
           } >> "$GITHUB_STEP_SUMMARY"
 
       # The full run keeps the plain name that benchmark refresh PRs download.
