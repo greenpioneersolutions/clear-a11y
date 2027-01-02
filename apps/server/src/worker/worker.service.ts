@@ -19,6 +19,7 @@ import {
   type ScanJobPayload,
   type ScanJobResult,
 } from '@clear-a11y/queue';
+import { AtlasService } from '../atlas/atlas.service.js';
 import type { ServerConfig } from '../config.js';
 import { APP_SCANS_OFF, ScansService } from '../scans/scans.service.js';
 import { ScheduleRunsService } from '../schedules/schedule-runs.service.js';
@@ -60,8 +61,8 @@ export function appScanConfig(payload: AppScanJobPayload, appiumUrl: string): Cl
 /**
  * In-process worker: claims scan jobs, runs `scan` (URL jobs) or `scanApp` (app jobs, only when
  * `CLEAR_A11Y_ALLOW_APP_SCANS` is on) from @clear-a11y/runner, stores the ScanResult and records a
- * small summary as the job result. `CLEAR_A11Y_WORKERS` sets the concurrency (0 = no worker in
- * this process). Closes the queue on shutdown.
+ * small summary as the job result, then adds the scan to Atlas. `CLEAR_A11Y_WORKERS` sets the
+ * concurrency (0 = no worker in this process). Closes the queue on shutdown.
  */
 @Injectable()
 export class WorkerService implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -78,6 +79,7 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
     @Inject(ScheduleRunsService) private readonly scheduled: ScheduleRunsService,
     @Inject(DNS_LOOKUP) private readonly lookup: Lookup,
     @Optional() @Inject(SCAN_APP_FN) scanAppFn?: ScanAppFn,
+    @Optional() @Inject(AtlasService) private readonly atlas?: AtlasService,
   ) {
     this.scanApp = scanAppFn ?? scanApp;
   }
@@ -186,6 +188,8 @@ export class WorkerService implements OnApplicationBootstrap, OnApplicationShutd
   ): Promise<ScanJobResult> {
     const resultRef = await this.store.save(job.id, result);
     await this.scheduled.onSucceeded(job, result);
+    // Never throws: Atlas problems are logged and the scan still succeeds.
+    await this.atlas?.ingestJob(job, result);
     return {
       resultRef,
       summary: result.summary,

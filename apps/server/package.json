@@ -57,6 +57,7 @@
   },
   "dependencies": {
     "@clear-a11y/ai": "workspace:*",
+    "@clear-a11y/atlas": "workspace:*",
     "@clear-a11y/browser": "workspace:*",
     "@clear-a11y/core": "workspace:*",
     "@clear-a11y/mcp-tools": "workspace:*",

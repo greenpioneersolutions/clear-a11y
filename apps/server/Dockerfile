@@ -24,6 +24,7 @@
 #   CLEAR_A11Y_WORKERS    scans at once in this container (default 1; 0 = API only)
 #   ALLOWED_TARGETS       comma-separated origins scans may target
 #   RATE_LIMIT_PER_MINUTE scan submissions per client IP per minute (default 30)
+#   ATLAS_OPEN_READ       on: Atlas read routes need no token (anyone who can reach the server reads every stored URL)
 
 ARG PLAYWRIGHT_IMAGE=mcr.microsoft.com/playwright:v1.61.1-noble
 

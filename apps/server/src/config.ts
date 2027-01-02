@@ -68,6 +68,13 @@ export interface ServerConfig {
   allowAppScans: boolean;
   /** The Appium server app scans use. Requests cannot choose another one. */
   appiumUrl: string;
+  /** The Atlas database (RFC 0003): `<dataDir>/atlas.db`. */
+  atlasDbPath: string;
+  /**
+   * `ATLAS_OPEN_READ`: Atlas read routes answer without the token (RFC 0003, "Access"). Admin
+   * routes and every other route still need it. Off by default.
+   */
+  atlasOpenRead: boolean;
 }
 
 const LOOPBACK_NAMES = new Set(['localhost', 'ip6-localhost', 'ip6-loopback']);
@@ -128,6 +135,7 @@ const EnvSchema = z.object({
       }
     }, 'CLEAR_A11Y_APPIUM_URL must be an http:// or https:// URL, e.g. http://127.0.0.1:4723')
     .default('http://127.0.0.1:4723'),
+  ATLAS_OPEN_READ: z.enum(['true', 'false', '1', '0', 'on', 'off']).default('off'),
 });
 
 const list = (value: string) =>
@@ -237,5 +245,7 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     mcpMaxConcurrent: e.CLEAR_A11Y_MCP_MAX_CONCURRENT,
     allowAppScans: ['true', '1', 'on'].includes(e.CLEAR_A11Y_ALLOW_APP_SCANS),
     appiumUrl: trimTrailingSlashes(e.CLEAR_A11Y_APPIUM_URL),
+    atlasDbPath: join(dataDir, 'atlas.db'),
+    atlasOpenRead: ['true', '1', 'on'].includes(e.ATLAS_OPEN_READ),
   };
 }

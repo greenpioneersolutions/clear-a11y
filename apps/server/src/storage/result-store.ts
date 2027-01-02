@@ -34,6 +34,21 @@ export class ResultStore {
     return `scans/${jobId}/${REPORT_FILE}`;
   }
 
+  /** Where a job's `report.json` is (it may not exist yet). */
+  reportPath(jobId: string): string {
+    return join(this.dirFor(jobId), REPORT_FILE);
+  }
+
+  /** The `report.json` text exactly as written (Atlas hashes it), or undefined when there is none. */
+  async loadText(jobId: string): Promise<string | undefined> {
+    try {
+      return await readFile(this.reportPath(jobId), 'utf8');
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+      throw err;
+    }
+  }
+
   async load(jobId: string): Promise<ScanResult | undefined> {
     try {
       return parseScanResult(await readFile(join(this.dirFor(jobId), REPORT_FILE), 'utf8'));

@@ -1,3 +1,5 @@
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import {
   Inject,
   Logger,
@@ -9,9 +11,12 @@ import {
   type Type,
 } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
+import { openAtlasStore } from '@clear-a11y/atlas';
 import { createBullQueue, createScheduleStore, createSqliteQueue } from '@clear-a11y/queue';
 import type { ScanJobPayload, ScanJobResult } from '@clear-a11y/queue';
 import { scan } from '@clear-a11y/runner';
+import { AtlasController } from './atlas/atlas.controller.js';
+import { AtlasService } from './atlas/atlas.service.js';
 import type { ServerConfig } from './config.js';
 import { HealthController } from './health.controller.js';
 import { RunsController } from './runs/runs.controller.js';
@@ -29,6 +34,7 @@ import { systemLookup } from '@clear-a11y/browser';
 import { ResultStore } from './storage/result-store.js';
 import { RunStore } from './storage/run-store.js';
 import {
+  ATLAS_STORE,
   DNS_LOOKUP,
   JOB_QUEUE,
   MCP_LAUNCH,
@@ -124,6 +130,15 @@ export class AppModule implements OnModuleInit, OnModuleDestroy {
         inject: [DNS_LOOKUP],
       },
       { provide: RUN_STORE, useFactory: () => RunStore.open(config.analyticsDbPath) },
+      {
+        // Atlas (RFC 0003): closed by AtlasService on shutdown.
+        provide: ATLAS_STORE,
+        useFactory: () => {
+          mkdirSync(dirname(config.atlasDbPath), { recursive: true });
+          return openAtlasStore(config.atlasDbPath);
+        },
+      },
+      AtlasService,
       { provide: APP_GUARD, useClass: AuthGuard },
       ScanRateLimitGuard,
       ScansService,
@@ -136,6 +151,7 @@ export class AppModule implements OnModuleInit, OnModuleDestroy {
       ScansController,
       SchedulesController,
       RunsController,
+      AtlasController,
     ];
     if (config.mcp) {
       // The remote MCP endpoint exists only when turned on (CLEAR_A11Y_MCP=on).
