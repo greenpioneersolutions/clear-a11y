@@ -340,6 +340,143 @@ describe('createRedactionSet', () => {
     expect(createRedactionSet([]).redact('anything')).toBe('anything');
   });
 
+  describe('keys and other objects (#565)', () => {
+    it('redacts a value inside an object key', () => {
+      const out = set.redactDeep({ data: { 'Hello tester@example.test': 1, plain: 2 } });
+      expect(out).toEqual({ data: { [`Hello ${REDACTED}`]: 1, plain: 2 } });
+      expect(JSON.stringify(out)).not.toContain('tester@example.test');
+    });
+
+    it('keeps every key when keys become the same after redaction, in order', () => {
+      const out = set.redactDeep({
+        'correct horse': 'a',
+        'tester@example.test': 'b',
+        [REDACTED]: 'c',
+        'CORRECT HORSE': 'd',
+      });
+      // The key redaction didn't change keeps its name; the others take the next free suffix.
+      expect(Object.entries(out)).toEqual([
+        [`${REDACTED}#2`, 'a'],
+        [`${REDACTED}#3`, 'b'],
+        [REDACTED, 'c'],
+        [`${REDACTED}#4`, 'd'],
+      ]);
+    });
+
+    it('treats a __proto__ key as data, never as the prototype', () => {
+      const parsed = JSON.parse('{"__proto__": {"x": "correct horse"}, "y": 1}') as object;
+      const out = set.redactDeep(parsed) as Record<string, unknown>;
+      expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+      expect(Object.keys(out)).toEqual(['__proto__', 'y']);
+      expect(JSON.stringify(out)).toBe(`{"__proto__":{"x":"${REDACTED}"},"y":1}`);
+    });
+
+    it('walks Map keys and values, keeping keys that collide apart', () => {
+      const key = { id: 'correct horse' };
+      const map = new Map<unknown, unknown>([
+        ['correct horse', 'tester@example.test'],
+        ['tester@example.test', 1],
+        ['plain', ['correct horse']],
+        [key, 'x'],
+      ]);
+      const out = set.redactDeep(map);
+      expect(out).toBeInstanceOf(Map);
+      expect([...out.entries()]).toEqual([
+        [REDACTED, REDACTED],
+        [`${REDACTED}#2`, 1],
+        ['plain', [REDACTED]],
+        [{ id: REDACTED }, 'x'],
+      ]);
+      expect(map.get('correct horse')).toBe('tester@example.test');
+    });
+
+    it('walks Set values, keeping its size', () => {
+      const out = set.redactDeep(
+        new Set<unknown>(['correct horse', 'tester@example.test', 'ok', { a: 'correct horse' }]),
+      );
+      expect(out).toBeInstanceOf(Set);
+      expect([...out]).toEqual([REDACTED, `${REDACTED}#2`, 'ok', { a: REDACTED }]);
+    });
+
+    it('keeps a cycle through keys, Maps and Sets a cycle, and ends', () => {
+      const loop: Record<string, unknown> = {};
+      const inner = new Map<unknown, unknown>([['back', loop]]);
+      loop['correct horse'] = inner;
+      loop['set'] = new Set([loop]);
+      const out = set.redactDeep(loop);
+      const copy = out[REDACTED] as Map<unknown, unknown>;
+      expect(copy.get('back')).toBe(out);
+      expect([...(out['set'] as Set<unknown>)][0]).toBe(out);
+    });
+
+    it('turns a class instance into plain data, with its keys and values redacted', () => {
+      class Probe {
+        label = 'Signed in as tester@example.test';
+        readonly byName: Record<string, number> = { 'correct horse': 1 };
+        describe(): string {
+          return this.label;
+        }
+      }
+      const out = set.redactDeep({ probe: new Probe() }) as { probe: unknown };
+      expect(Object.getPrototypeOf(out.probe)).toBe(Object.prototype);
+      expect(out.probe).toEqual({
+        label: `Signed in as ${REDACTED}`,
+        byName: { [REDACTED]: 1 },
+      });
+    });
+
+    it('uses toJSON for a class instance that has one', () => {
+      const out = set.redactDeep({ url: new URL('https://x.test/?u=tester%40example.test') });
+      expect(out).toEqual({ url: `https://x.test/?u=${REDACTED}` });
+    });
+
+    it('copies an Error with its message, stack and cause redacted', () => {
+      const error = new TypeError('bad value correct horse', {
+        cause: new Error('tester@example.test'),
+      });
+      const out = set.redactDeep({ error }).error;
+      expect(out).toBeInstanceOf(TypeError);
+      expect(out).not.toBe(error);
+      expect(out.message).toBe(`bad value ${REDACTED}`);
+      expect(out.stack ?? '').not.toContain('correct horse');
+      expect(out.stack).toContain(`bad value ${REDACTED}`);
+      expect((out.cause as Error).message).toBe(REDACTED);
+      expect(error.message).toBe('bad value correct horse');
+    });
+
+    it('copies dates, leaves binary data alone and redacts a RegExp only when it holds a value', () => {
+      const when = new Date('2027-01-02T00:00:00Z');
+      const bytes = new TextEncoder().encode('correct horse');
+      const pattern = /item-\d+/g;
+      const out = set.redactDeep({ when, bytes, pattern, leak: /correct horse/i });
+      expect(out.when).toBeInstanceOf(Date);
+      expect(out.when).not.toBe(when);
+      expect(out.when.getTime()).toBe(when.getTime());
+      expect(out.bytes).toBe(bytes);
+      expect(out.pattern).toBe(pattern);
+      expect(out.leak).toBe(`/${REDACTED}/i`);
+    });
+
+    it('turns a boxed string into its redacted primitive', () => {
+      expect(set.redactDeep({ s: new String('correct horse') })).toEqual({ s: REDACTED });
+    });
+
+    it('leaves plain data with nothing to redact the same shape and values', () => {
+      const data = {
+        selector: '#main > p',
+        counts: { a: 1, b: [1, 2, { c: null }] },
+        flags: [true, false],
+        empty: {},
+        nothing: undefined,
+      };
+      const out = set.redactDeep(data);
+      expect(out).not.toBe(data);
+      expect(out).toStrictEqual(data);
+      expect(Object.keys(out)).toEqual(Object.keys(data));
+      expect(JSON.stringify(out)).toBe(JSON.stringify(data));
+    });
+  });
+
   describe('other forms of a value', () => {
     it('matches a mixed-case value in text whose lower case changes length', () => {
       const mixed = createRedactionSet([{ placeholder: 'p', value: 'Hunter22' }]);

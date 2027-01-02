@@ -299,7 +299,12 @@ export interface RedactionSet {
   readonly shortPlaceholders: readonly string[];
   /** `text` with every value, in every form `redactionForms` lists, replaced by `[redacted]`. */
   redact(text: string): string;
-  /** A copy of `value` with every string inside it redacted (objects and arrays, deeply). */
+  /**
+   * A deep copy of `value` with every string inside it redacted: in values and in object and Map
+   * keys, through arrays, plain objects, Maps, Sets and Errors. Keys that become the same keep
+   * apart as `[redacted]`, `[redacted]#2`. Class instances come out as plain data (their `toJSON()`
+   * or own properties); dates are copied and binary data is left as it is.
+   */
   redactDeep<T>(value: T): T;
 }
 
@@ -578,6 +583,30 @@ export function createRedactionSet(
   return { fieldValues, shortPlaceholders, redact, redactDeep };
 }
 
+/**
+ * A deep copy of `value` with every string redacted, in values and in keys (ADR 0036, section 4).
+ * Findings and the scan result are JSON data, so everything comes out as what `JSON.stringify`
+ * would write, except that the types below are kept:
+ * - strings are redacted; other primitives and functions are returned as they are;
+ * - arrays and plain objects are copied; object keys are redacted too, and keys that become the
+ *   same after redaction are all kept (`[redacted]`, `[redacted]#2`, in the original order);
+ * - a Map becomes a new Map with its keys and values walked (string keys as object keys are); a Set
+ *   becomes a new Set with its values walked (strings that become the same are kept apart the same
+ *   way, so the Set keeps its size);
+ * - a Date is copied: it holds a number, never text;
+ * - binary data (an ArrayBuffer, a Buffer, a typed array, a DataView) is returned unchanged:
+ *   nothing in a scan decodes it as text, screenshots are masked when they are taken, and
+ *   replacing bytes would corrupt an image without proving the value is gone;
+ * - a RegExp is returned unchanged unless its text holds a value, when it becomes the redacted
+ *   text (`/[redacted]/i`): a redacted pattern could fail to compile or match something else;
+ * - an Error is copied with the same prototype, its own `name`, `message`, `stack` and `cause`
+ *   redacted (they aren't enumerable, so a plain walk would miss them);
+ * - a boxed string, number or boolean becomes its primitive, redacted;
+ * - any other object (a class instance) becomes a plain object: its `toJSON()` result when it has
+ *   one (a URL becomes its redacted `href`), otherwise its own enumerable properties, walked.
+ * An object met again (shared, or a cycle) maps to the same copy, so a cycle stays a cycle and the
+ * walk ends.
+ */
 function walk(
   value: unknown,
   redact: (s: string) => string,
@@ -594,10 +623,160 @@ function walk(
     return out;
   }
   const proto: unknown = Object.getPrototypeOf(value);
-  if (proto !== Object.prototype && proto !== null) return value;
+  if (proto === Object.prototype || proto === null) {
+    const out: Record<string, unknown> = {};
+    seen.set(value, out);
+    copyEntries(value, out, redact, seen);
+    return out;
+  }
+  if (value instanceof Map) return walkMap(value, redact, seen);
+  if (value instanceof Set) return walkSet(value, redact, seen);
+  if (value instanceof Date) {
+    const out = new Date(value.getTime());
+    seen.set(value, out);
+    return out;
+  }
+  if (isBinary(value)) return value;
+  if (value instanceof RegExp) {
+    const text = String(value);
+    const redacted = redact(text);
+    return redacted === text ? value : redacted;
+  }
+  if (value instanceof Error) return walkError(value, redact, seen);
+  if (value instanceof String || value instanceof Number || value instanceof Boolean) {
+    return walk(value.valueOf(), redact, seen);
+  }
+  const toJSON: unknown = (value as { toJSON?: unknown }).toJSON;
+  if (typeof toJSON === 'function') {
+    let json: unknown = value;
+    try {
+      json = (toJSON as () => unknown).call(value);
+    } catch {
+      // Fall back to the own properties below.
+    }
+    if (json !== value) {
+      const out = walk(json, redact, seen);
+      if (typeof out === 'object' && out !== null) seen.set(value, out);
+      return out;
+    }
+  }
   const out: Record<string, unknown> = {};
   seen.set(value, out);
-  for (const [k, v] of Object.entries(value)) out[k] = walk(v, redact, seen);
+  copyEntries(value, out, redact, seen);
+  return out;
+}
+
+/** Binary data: returned unchanged by `walk` (see there). */
+function isBinary(value: object): boolean {
+  return (
+    ArrayBuffer.isView(value) ||
+    value instanceof ArrayBuffer ||
+    (typeof SharedArrayBuffer !== 'undefined' && value instanceof SharedArrayBuffer)
+  );
+}
+
+/**
+ * The redacted form of each of `names` (distinct strings, such as an object's keys), kept
+ * distinct: a name redaction didn't change keeps its place, and a redacted name that is taken gets
+ * the first free `#2`, `#3`, ... suffix, in the order given.
+ */
+function redactNames(names: readonly string[], redact: (s: string) => string): string[] {
+  const out = names.map(redact);
+  if (out.every((name, i) => name === names[i])) return out;
+  const taken = new Set(out.filter((name, i) => name === names[i]));
+  return out.map((name, i) => {
+    if (name === names[i]) return name;
+    let unique = name;
+    for (let n = 2; taken.has(unique); n++) unique = `${name}#${n}`;
+    taken.add(unique);
+    return unique;
+  });
+}
+
+/** Copies the own enumerable properties of `from` into `to`, keys and values redacted. */
+function copyEntries(
+  from: object,
+  to: Record<string, unknown>,
+  redact: (s: string) => string,
+  seen: WeakMap<object, unknown>,
+): void {
+  const entries = Object.entries(from);
+  const keys = redactNames(
+    entries.map(([k]) => k),
+    redact,
+  );
+  entries.forEach(([, v], i) => {
+    const key = keys[i] ?? '';
+    const copy = walk(v, redact, seen);
+    // A `__proto__` key (from JSON.parse) is data: assigning it would set the prototype.
+    if (key === '__proto__') {
+      Object.defineProperty(to, key, {
+        value: copy,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+    } else to[key] = copy;
+  });
+}
+
+function walkMap(
+  value: Map<unknown, unknown>,
+  redact: (s: string) => string,
+  seen: WeakMap<object, unknown>,
+): Map<unknown, unknown> {
+  const out = new Map<unknown, unknown>();
+  seen.set(value, out);
+  const entries = [...value.entries()];
+  const names = redactNames(
+    entries.flatMap(([k]) => (typeof k === 'string' ? [k] : [])),
+    redact,
+  );
+  let s = 0;
+  for (const [k, v] of entries) {
+    const key = typeof k === 'string' ? names[s++] : walk(k, redact, seen);
+    out.set(key, walk(v, redact, seen));
+  }
+  return out;
+}
+
+function walkSet(
+  value: Set<unknown>,
+  redact: (s: string) => string,
+  seen: WeakMap<object, unknown>,
+): Set<unknown> {
+  const out = new Set<unknown>();
+  seen.set(value, out);
+  const items = [...value];
+  const names = redactNames(
+    items.flatMap((item) => (typeof item === 'string' ? [item] : [])),
+    redact,
+  );
+  let s = 0;
+  for (const item of items)
+    out.add(typeof item === 'string' ? names[s++] : walk(item, redact, seen));
+  return out;
+}
+
+function walkError(
+  value: Error,
+  redact: (s: string) => string,
+  seen: WeakMap<object, unknown>,
+): Error {
+  const out = Object.create(Object.getPrototypeOf(value) as object | null) as Error;
+  seen.set(value, out);
+  for (const prop of ['name', 'message', 'stack', 'cause']) {
+    if (!Object.hasOwn(value, prop)) continue;
+    // V8 makes `stack` an accessor: read it, and store the redacted text as a plain property.
+    const text: unknown = (value as unknown as Record<string, unknown>)[prop];
+    Object.defineProperty(out, prop, {
+      value: walk(text, redact, seen),
+      enumerable: false,
+      writable: true,
+      configurable: true,
+    });
+  }
+  copyEntries(value, out as unknown as Record<string, unknown>, redact, seen);
   return out;
 }
 
