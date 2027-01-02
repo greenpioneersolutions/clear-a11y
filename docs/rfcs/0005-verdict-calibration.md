@@ -1,6 +1,6 @@
 # RFC 0005: Reviewer verdicts tune tiers locally, and fewer needs-review questions
 
-- Status: Draft
+- Status: Accepted (2027-01-01)
 - Author(s): Clear A11Y maintainers
 - Date: 2027-01-01
 - Issue: #117
@@ -14,7 +14,7 @@ Every time a tester agrees or disagrees with a finding, in guided review or in t
 - **Part C.** The biggest sources of pointless `needs-review` questions on pages that are fine get fixed in the engines, each as its own issue with a fixture and the benchmark.
 - **Part D.** We measure how long a tester spends per item, per rule, and run one real session to get the first real number.
 
-This changes trust policy (what may lower a tier), so it needs the maintainer's decision before any of it is built.
+This changes trust policy (what may lower a tier). The maintainer accepted it on 2027-01-01, including the answer to the first open question: a person may lower or turn off a `violation` rule by hand, with a warning on every run.
 
 ## Hard rules
 
@@ -166,7 +166,7 @@ Trust has to be auditable: anyone reading a report can see what the engine found
 **CI and `--fail-on`.** The gate uses the tier after overrides, because that's the team's decision. So:
 
 - A `likely` rule lowered to `needs-review` no longer fails `--fail-on likely`.
-- If a local override lowers or turns off a rule whose findings were `violation`s, the scan prints a warning naming it on every run. `calibrate` never suggests that (hard rule 4), but a person can still write it by hand; see Unresolved questions.
+- If a local override lowers or turns off a rule whose findings were `violation`s, the scan prints a warning naming it on every run. `calibrate` never suggests that (hard rule 4), but a person can still write it by hand (decided 2027-01-01; see Unresolved questions).
 - `--no-overrides` runs with engine tiers only, for audits and for checking what an override hides.
 - The benchmark always scores engine tiers. Its runs take no user config, and the scorer reads the original tier from `overrides` if one is ever present.
 
@@ -271,7 +271,7 @@ Small pull requests, each linking this RFC:
 
 ## Unresolved questions
 
-- **Can a person lower or turn off a `violation` rule by hand?** We recommend yes, with a warning on every run and `--no-overrides` for audits, because teams that can't will switch the tool off instead. The alternative is to refuse it in the schema and make every such case a bug report.
+- **Can a person lower or turn off a `violation` rule by hand?** Decided 2027-01-01: yes. The scan prints a warning naming the rule on every run, and `--no-overrides` gives audits the engine tiers. Teams that couldn't would switch the tool off instead. `calibrate` still never suggests it (hard rule 4).
 - **Per-page scope.** Should an override apply to some URLs only (for example `match: ["/legacy/**"]`)? We recommend not in this version: one config per project is simpler to audit.
 - **Expiry.** Should overrides carry a review date, after which the scan warns? Useful against forgotten overrides, but more to manage.
 - **Analytics.** Should run events count tiers before or after overrides? Before keeps organisation dashboards comparable across teams; after matches what the team sees.
