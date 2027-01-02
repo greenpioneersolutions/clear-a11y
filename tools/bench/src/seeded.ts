@@ -15,6 +15,12 @@ import {
   type PdfBenchmarkResult,
   type RepoBenchmarkResult,
 } from '@clear-a11y/runner';
+import { breakdownsToMarkdown, insertAfterSection, type Breakdowns } from './breakdowns.js';
+import {
+  targetSizeDisagreementsLine,
+  targetSizeDisagreementsToMarkdown,
+  type TargetSizeDisagreementList,
+} from './target-size-disagreements.js';
 import {
   tabWalkTimingLine,
   tabWalkTimingToMarkdown,
@@ -35,6 +41,29 @@ export interface SeededRun {
   ai?: boolean;
   /** What the runner's Tab walk at 320 px and 200% text cost (#507). Timing only, never scored. */
   tabWalk?: TabWalkTimingSummary;
+  /** 4.1.2 by kind and 1.3.2 by technique, Clear A11Y and the axe-core layer (#562). Reporting only. */
+  breakdowns?: Breakdowns;
+  /** Where the two target-size rules disagree (#562), written to its own files. Never scored. */
+  targetSize?: TargetSizeDisagreementList;
+}
+
+/** File names of the target-size disagreement list, next to `latest.*`. */
+export const TARGET_SIZE_DISAGREEMENTS_FILE = 'target-size-disagreements';
+
+/** Writes the target-size disagreement list as `target-size-disagreements.{json,md}` in `dir`. */
+export async function writeTargetSizeDisagreements(
+  dir: string,
+  list: TargetSizeDisagreementList,
+): Promise<void> {
+  await mkdir(dir, { recursive: true });
+  await writeFile(
+    join(dir, `${TARGET_SIZE_DISAGREEMENTS_FILE}.json`),
+    JSON.stringify(list, null, 2) + '\n',
+  );
+  await writeFile(
+    join(dir, `${TARGET_SIZE_DISAGREEMENTS_FILE}.md`),
+    targetSizeDisagreementsToMarkdown(list),
+  );
 }
 
 /** One console line for the gap tally (ADR 0026, decision 54). */
@@ -99,7 +128,7 @@ export async function writeResults(
 
 /** `latest.json` and `latest.md` of a seeded run. A sharded run writes these from `bench:merge`. */
 export function seededFiles(run: SeededRun): { json: string; md: string } {
-  const { result, repo, pdf, flash, ocr, native, tabWalk } = run;
+  const { result, repo, pdf, flash, ocr, native, tabWalk, breakdowns } = run;
   const json =
     JSON.stringify(
       {
@@ -110,6 +139,7 @@ export function seededFiles(run: SeededRun): { json: string; md: string } {
         ...(ocr ? { ocr } : {}),
         ...(native ? { native } : {}),
         ...(tabWalk ? { timing: { tabWalk } } : {}),
+        ...(breakdowns ? { breakdowns } : {}),
       },
       null,
       2,
@@ -118,7 +148,11 @@ export function seededFiles(run: SeededRun): { json: string; md: string } {
     ? '\n> AI layer: mock provider answering from the synthetic recordings in `packages/test-utils/recordings/ai/`. This measures the plumbing (candidate selection, mapping, hardening), not model quality.\n'
     : '';
   const md =
-    benchmarkToMarkdown(result).replace(/\n\n/, `\n${aiNote}\n`) +
+    insertAfterSection(
+      benchmarkToMarkdown(result).replace(/\n\n/, `\n${aiNote}\n`),
+      'Recall by kind',
+      breakdownsToMarkdown(breakdowns),
+    ) +
     (repo ? `\n${repoBenchmarkToMarkdown(repo)}` : '') +
     (pdf ? `\n${pdfBenchmarkToMarkdown(pdf)}` : '') +
     (flash ? `\n${flashBenchmarkToMarkdown(flash)}` : '') +
@@ -141,6 +175,7 @@ export function logSeededSummary(run: SeededRun, outDir: string): void {
   if (tierLine) console.log(tierLine);
   if (result.gaps) console.log(gapsLine(result.gaps));
   if (run.tabWalk) console.log(tabWalkTimingLine(run.tabWalk));
+  if (run.targetSize) console.log(targetSizeDisagreementsLine(run.targetSize));
   if (repo) {
     console.log(
       `Repo layer: recall ${(repo.recall * 100).toFixed(1)}% (${repo.matchedIssues}/${repo.expectedIssues}) · ` +

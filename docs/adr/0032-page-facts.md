@@ -1,11 +1,13 @@
 # ADR 0032: Page facts in the scan result
 
-- Status: Proposed
+- Status: Proposed, deferred (2027-01-01)
 - Date: 2026-12-09
+
+> **Deferred.** [RFC 0003](../rfcs/0003-atlas.md) was narrowed on 2027-01-01 (#123): Atlas v1 is the accessibility core only, and it doesn't need page facts. This ADR stays on record, unchanged, as the starting point for a later RFC on technology, SEO, network and freshness facts, once Atlas v1 is in use. Until then `ScanResult` gains no `facts` field, no `@clear-a11y/facts` package is built, and the runner doesn't change. If that later RFC keeps only some fact layers (for example freshness or framework detection), this ADR is revised to match before it's accepted.
 
 ## Context
 
-[RFC 0003](../rfcs/0003-atlas.md) proposes Atlas, a place to see every scan across sites, clients and versions. For each page, Atlas shows more than accessibility findings: what the page is built with and whether that is end-of-life, basic SEO metadata, the hosts and API paths it calls, and how fresh it is. Users want to search across all of this ("pages that haven't changed in two years", "pages still on jQuery 1.x").
+The first draft of [RFC 0003](../rfcs/0003-atlas.md) proposed Atlas, a place to see every scan across sites, clients and versions. For each page, Atlas shows more than accessibility findings: what the page is built with and whether that is end-of-life, basic SEO metadata, the hosts and API paths it calls, and how fresh it is. Users want to search across all of this ("pages that haven't changed in two years", "pages still on jQuery 1.x").
 
 That information is cheap to collect while the runner already has the page open, and impossible to recover afterwards from `report.json`. `ScanResult` has no place for it today: `pages` holds only the URL, viewport, states, title and error of each page.
 
