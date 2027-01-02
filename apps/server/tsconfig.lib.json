@@ -32,6 +32,9 @@
       "path": "../../packages/browser/tsconfig.lib.json"
     },
     {
+      "path": "../../packages/atlas/tsconfig.lib.json"
+    },
+    {
       "path": "../../packages/ai/tsconfig.lib.json"
     },
     {

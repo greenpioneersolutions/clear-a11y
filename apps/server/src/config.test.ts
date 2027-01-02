@@ -185,4 +185,43 @@ describe('loadServerConfig', () => {
     ).toBe('http://appium.internal:4723/wd/hub');
     expect(loadServerConfig({ CLEAR_A11Y_APPIUM_URL: '' }).appiumUrl).toBe('http://127.0.0.1:4723');
   });
+
+  it('keeps Atlas in DATA_DIR, with open read off by default', () => {
+    const c = loadServerConfig({ DATA_DIR: '/srv/clear-a11y' });
+    expect(c.atlasDbPath).toBe(join(resolve('/srv/clear-a11y'), 'atlas.db'));
+    expect(c.atlasOpenRead).toBe(false);
+    expect(loadServerConfig({ ATLAS_OPEN_READ: '' }).atlasOpenRead).toBe(false);
+  });
+
+  it.each([
+    ['1', true],
+    ['true', true],
+    ['on', true],
+    ['0', false],
+    ['false', false],
+    ['off', false],
+  ])('reads ATLAS_OPEN_READ=%s as %s', (value, expected) => {
+    expect(loadServerConfig({ ATLAS_OPEN_READ: value }).atlasOpenRead).toBe(expected);
+  });
+
+  it('limits anonymous Atlas reads to 120 a minute by default', () => {
+    expect(loadServerConfig({}).atlasOpenReadPerMinute).toBe(120);
+    expect(loadServerConfig({ ATLAS_OPEN_READ_PER_MINUTE: '0' }).atlasOpenReadPerMinute).toBe(0);
+    expect(() => loadServerConfig({ ATLAS_OPEN_READ_PER_MINUTE: '-1' })).toThrow(ConfigError);
+  });
+
+  it('refuses other ATLAS_OPEN_READ values', () => {
+    expect(() => loadServerConfig({ ATLAS_OPEN_READ: 'yes' })).toThrow(ConfigError);
+    expect(() => loadServerConfig({ ATLAS_OPEN_READ: 'yes' })).toThrow(/ATLAS_OPEN_READ/);
+  });
+
+  it('still requires the token beyond loopback with ATLAS_OPEN_READ on', () => {
+    expect(() => loadServerConfig({ HOST: '0.0.0.0', ATLAS_OPEN_READ: 'true' })).toThrow(
+      /CLEAR_A11Y_TOKEN/,
+    );
+    expect(
+      loadServerConfig({ HOST: '0.0.0.0', ATLAS_OPEN_READ: 'true', CLEAR_A11Y_TOKEN: TOKEN })
+        .atlasOpenRead,
+    ).toBe(true);
+  });
 });

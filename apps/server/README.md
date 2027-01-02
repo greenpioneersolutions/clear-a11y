@@ -40,6 +40,7 @@ All responses are JSON unless noted. When `CLEAR_A11Y_TOKEN` is set, every endpo
 | `GET /runs/export?format=csv\|json&kind=runs\|findings` | Runs or finding histories as JSON or CSV.                                     |
 | `DELETE /runs/:runId`                                   | Delete one run and its findings.                                              |
 | `DELETE /runs?repo=&before=`                            | Delete runs by repo and/or age (one filter required).                         |
+| `/atlas/*`                                              | Atlas: stored scans, page history and search. See [Atlas](#atlas).            |
 | `POST /mcp`                                             | Remote MCP endpoint (Streamable HTTP), when `CLEAR_A11Y_MCP=on`.              |
 | `GET /health`                                           | `{ "status": "ok", "version", "queue" }`. No token needed.                    |
 
@@ -464,6 +465,63 @@ curl -s -H "Authorization: Bearer $TOKEN" -o runs.csv \
 - Finding histories are computed from the stored runs on every request, so deleting runs also removes them from the lifecycle.
 - A new server migrates an existing `analytics.db` on its first start (new columns, timestamps rewritten to UTC). Back the file up before upgrading. Upgrade the server before the clients: older servers refuse version 2 events, and servers older than the `extension` and `mcp` sources refuse events from them.
 
+## Atlas
+
+Atlas ([RFC 0003](../../docs/rfcs/0003-atlas.md)) keeps every scan this server has run in one store at `$DATA_DIR/atlas.db`, with each page's history, finding statuses (open, fixed, not re-checked), a site map and search. Its routes are under `/atlas`. Uploads from other clients and the Atlas screens come in later releases.
+
+### How scans get into Atlas
+
+- Each scan is added when it finishes, sent by the client `server` ("Server scans"). At start-up the server also adds the newest 1,000 finished scans Atlas doesn't have yet, so an existing `DATA_DIR` fills Atlas on the first start. Adding a scan twice changes nothing.
+- **Scheduled scans** carry an index entry with source `schedule`, the same description run analytics uses. So a later scheduled scan that covers a page in full can mark a finding fixed on it.
+- **Scans started with `POST /scans`** carry no index entry. They open and reopen findings, but never mark one fixed. A later scan that doesn't show a finding leaves it visible as "not re-checked".
+- Atlas never fails a scan. If a scan can't be added, the server logs a warning and adds it at the next start-up.
+
+### Routes
+
+Routes marked _admin_ change data. Everything else is _read_. Lists are paged with `limit` (1 to 1000, default 100) and `offset`, and answer with `total`, `limit` and `offset`. Pass `:origin` URL-encoded, for example `/atlas/sites/https%3A%2F%2Fexample.com/map`. Give each query parameter once: a repeated parameter gets `400`.
+
+| Method and path                                        | Does                                                                                                                 |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `GET /atlas/info`                                      | `{ "openRead", "schemaVersion" }`. A UI shows the open-read banner from `openRead`.                                  |
+| `GET /atlas/sites`                                     | Sites, with page counts and their maximum scan age.                                                                  |
+| `GET /atlas/sites/:origin/map?maxAgeDays=`             | The site map: every known page, scanned or not, with coverage statuses and open findings. `404` for an unknown site. |
+| `PATCH /atlas/sites/:origin` _admin_                   | Body `{ "displayName"?, "maxAgeDays"? }`. `maxAgeDays` is 1 to 3650, or `null` for the default (90).                 |
+| `POST /atlas/sites/:origin/pages` _admin_              | Body `{ "urls": [...], "discoveredBy": "sitemap" \| "crawl" \| "link" }`. Every URL must be on that site.            |
+| `GET /atlas/pages?site=`                               | Pages, optionally of one site.                                                                                       |
+| `GET /atlas/pages/history?url=&viewport=`              | One page's versions, newest first: one per scan and viewport.                                                        |
+| `GET /atlas/findings?url=&site=&status=&tier=`         | Finding statuses. `status` is `open`, `fixed` or `not-rechecked`.                                                    |
+| `GET /atlas/scans?actor=`                              | Scans, newest first.                                                                                                 |
+| `GET /atlas/scans/:id`                                 | One scan. Scan ids are the SHA-256 of its `report.json`.                                                             |
+| `GET /atlas/scans/:id/findings?url=&viewport=`         | The findings one scan reported, optionally for one page.                                                             |
+| `DELETE /atlas/scans/:id` _admin_                      | Removes a scan from Atlas and rebuilds the statuses of its pages. The report file stays.                             |
+| `GET /atlas/compare?baseline=&current=&url=&viewport=` | Compares two scans, whole or for one page.                                                                           |
+| `GET /atlas/search?q=&kind=findings\|pages\|all`       | Search with tokens such as `tier:violation`, `wcag:1.4.3`, `status:never-scanned` and `scanned:>90d`.                |
+| `GET /atlas/search.csv?q=&kind=findings\|pages`        | The same search as CSV (`atlas-findings.csv` or `atlas-pages.csv`). At most 10,000 rows; see below.                  |
+| `GET /atlas/saved-searches`                            | Saved searches, built-in ones first.                                                                                 |
+| `POST /atlas/saved-searches` _admin_                   | Body `{ "name", "query" }`. `201`, or `200` when it replaces one. At most 500 saved searches.                        |
+| `DELETE /atlas/saved-searches/:name` _admin_           | Deletes a saved search. Built-in searches can't be deleted (`400`).                                                  |
+
+Bad input gets `400` with a message, an unknown site, page, scan or saved search gets `404`, and a known path with the wrong method gets `405` with an `Allow` header. Bodies must be `application/json` (`415` otherwise).
+
+The CSV export writes at most 10,000 rows. `X-Atlas-Total` gives the number of matches. When there are more, `X-Atlas-Truncated` says so (`first 10000 of 12345 rows`): narrow the search, or page through `GET /atlas/search`. Cells that a spreadsheet would run as a formula start with `'`.
+
+```sh
+curl -H "Authorization: Bearer $CLEAR_A11Y_TOKEN" \
+  "http://127.0.0.1:3000/atlas/search?q=tier:violation%20wcag:1.4.3&kind=findings"
+```
+
+### Read-only sharing (`ATLAS_OPEN_READ`)
+
+Without a token (loopback only), every route is open to the machine itself. With `CLEAR_A11Y_TOKEN` set, Atlas needs the token like every other route.
+
+`ATLAS_OPEN_READ=true` lets a team share Atlas before sign-in exists: the _read_ routes above answer without the token. Nothing else opens. Atlas _admin_ routes and every other route (`/scans`, `/schedules`, `/runs`, `/mcp`) still need the token.
+
+> **Privacy:** with `ATLAS_OPEN_READ` on, anyone who can reach the server can read every uploaded URL, selector and screenshot, and every finding message. Turn it on only on a network where everyone who can reach the server may see all of that. `GET /atlas/info` reports `openRead: true`, so a UI can show a banner saying so.
+
+### Where Atlas lives
+
+Atlas is one SQLite file, `$DATA_DIR/atlas.db`, migrated forward at start-up. Back it up with the rest of `DATA_DIR`. Deleting it is safe: the server rebuilds it from the newest 1,000 finished scans at the next start-up. With several server processes (BullMQ), they share the file through `DATA_DIR`, which SQLite supports only when they run on the same host.
+
 ## Remote MCP endpoint
 
 With `CLEAR_A11Y_MCP=on`, the server also serves Clear A11Y's MCP tools at `POST /mcp` (Streamable HTTP, stateless), so coding agents can scan the sites your team allows without installing anything:
@@ -484,36 +542,38 @@ The tools are the same code as the local `@clear-a11y/mcp` server ([`@clear-a11y
 
 ## Environment variables
 
-| Variable                              | Default                   | Meaning                                                                                                                                                          |
-| ------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `HOST`                                | `127.0.0.1`               | Address to bind. Anything but loopback requires `CLEAR_A11Y_TOKEN`.                                                                                              |
-| `PORT`                                | `3000`                    | Port.                                                                                                                                                            |
-| `CLEAR_A11Y_TOKEN`                    | (none)                    | Bearer token, at least 16 characters. `CLEAR_A11Y_API_TOKEN` is accepted as an alias.                                                                            |
-| `DATA_DIR`                            | `./.clear-a11y/server`    | Scan results (`scans/<id>/report.json` plus screenshot crops) and the default SQLite file.                                                                       |
-| `CLEAR_A11Y_DB`                       | `$DATA_DIR/clear-a11y.db` | SQLite queue file.                                                                                                                                               |
-| `CLEAR_A11Y_ANALYTICS_DB`             | `$DATA_DIR/analytics.db`  | SQLite file for run analytics (`/runs`). Migrated in place on upgrade; back it up first.                                                                         |
-| `CLEAR_A11Y_ANALYTICS_RETENTION_DAYS` | `0`                       | Delete run analytics older than this many days, at start-up and every 24 hours (0 to 36500). `0` keeps everything.                                               |
-| `REDIS_URL`                           | (none)                    | `redis://` or `rediss://` URL. When set, the queue is BullMQ on Redis instead of SQLite.                                                                         |
-| `CLEAR_A11Y_WORKERS`                  | `1`                       | Scans this process runs at once (0 to 16). `0` = API only; run workers elsewhere (BullMQ).                                                                       |
-| `ALLOWED_TARGETS`                     | (none)                    | Comma-separated origins scans may target, e.g. `https://example.com,https://*.example.org,http://localhost:8080`.                                                |
-| `CLEAR_A11Y_MAX_TARGETS`              | `20`                      | Targets per scan (`targets` plus `config.targets`).                                                                                                              |
-| `CLEAR_A11Y_MAX_PAGES`                | `50`                      | Upper bound for `config.crawl.maxPages`.                                                                                                                         |
-| `CLEAR_A11Y_MAX_TIMEOUT_MS`           | `120000`                  | Upper bound for `config.timeoutMs`.                                                                                                                              |
-| `CLEAR_A11Y_MAX_FLOW_REPLAYS`         | `3`                       | Upper bound for `config.flows.maxReplaysPerScan` (0 to 50): each replay repeats a recorded flow's journey, sign-in included. Requests asking for more get `400`. |
-| `RATE_LIMIT_PER_MINUTE`               | `30`                      | `POST /scans` per client IP per minute; `0` turns it off.                                                                                                        |
-| `CLEAR_A11Y_MAX_BODY_BYTES`           | `100000`                  | Largest accepted request body. Run analytics events stay under 95 000 bytes, so keep it at 100000 or more.                                                       |
-| `CLEAR_A11Y_AI_KEY_ENVS`              | (none)                    | Environment variable names a request may reference as `ai.apiKeyEnv` (anthropic, openai). Empty = requests can only use `ai.provider: none` or `mock`.           |
-| `TRUST_PROXY`                         | `false`                   | Set `true` behind a reverse proxy so rate limits see the client IP.                                                                                              |
-| `CLEAR_A11Y_SCHEDULER`                | `on`                      | Run due schedules from this process (`on`/`off`). Turn it off on all but one container if they don't share the SQLite file.                                      |
-| `CLEAR_A11Y_MAX_SCHEDULES`            | `50`                      | Most schedules this server keeps.                                                                                                                                |
-| `CLEAR_A11Y_MIN_SCHEDULE_MINUTES`     | `15`                      | Shortest allowed gap between two runs of a schedule.                                                                                                             |
-| `ALLOWED_WEBHOOKS`                    | (none)                    | Comma-separated origins webhooks may call. Without it, any host that resolves only to public addresses.                                                          |
-| `CLEAR_A11Y_WEBHOOK_SECRET`           | (none)                    | At least 16 characters. Signs webhook bodies (`X-Clear-A11y-Signature`).                                                                                         |
-| `CLEAR_A11Y_MCP`                      | `off`                     | `on` serves the MCP tools at `/mcp`. Needs `CLEAR_A11Y_TOKEN`, and `ALLOWED_TARGETS` when `HOST` is not loopback.                                                |
-| `CLEAR_A11Y_MCP_ALLOWED_ORIGINS`      | (none)                    | Comma-separated browser origins allowed to call `/mcp`. Requests with any other `Origin` header get `403`.                                                       |
-| `CLEAR_A11Y_MCP_MAX_CONCURRENT`       | `1`                       | Scans and keyboard walks `/mcp` runs at once (1 to 16).                                                                                                          |
-| `CLEAR_A11Y_ALLOW_APP_SCANS`          | `off`                     | `on` (also `true` or `1`) accepts native app scans (`kind: "app"`). See [Native app scans](#native-app-scans).                                                   |
-| `CLEAR_A11Y_APPIUM_URL`               | `http://127.0.0.1:4723`   | The Appium server app scans drive (an `http://` or `https://` URL). Requests cannot change it.                                                                   |
+| Variable                              | Default                   | Meaning                                                                                                                                                                                   |
+| ------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `HOST`                                | `127.0.0.1`               | Address to bind. Anything but loopback requires `CLEAR_A11Y_TOKEN`.                                                                                                                       |
+| `PORT`                                | `3000`                    | Port.                                                                                                                                                                                     |
+| `CLEAR_A11Y_TOKEN`                    | (none)                    | Bearer token, at least 16 characters. `CLEAR_A11Y_API_TOKEN` is accepted as an alias.                                                                                                     |
+| `DATA_DIR`                            | `./.clear-a11y/server`    | Scan results (`scans/<id>/report.json` plus screenshot crops) and the default SQLite file.                                                                                                |
+| `CLEAR_A11Y_DB`                       | `$DATA_DIR/clear-a11y.db` | SQLite queue file.                                                                                                                                                                        |
+| `CLEAR_A11Y_ANALYTICS_DB`             | `$DATA_DIR/analytics.db`  | SQLite file for run analytics (`/runs`). Migrated in place on upgrade; back it up first.                                                                                                  |
+| `CLEAR_A11Y_ANALYTICS_RETENTION_DAYS` | `0`                       | Delete run analytics older than this many days, at start-up and every 24 hours (0 to 36500). `0` keeps everything.                                                                        |
+| `REDIS_URL`                           | (none)                    | `redis://` or `rediss://` URL. When set, the queue is BullMQ on Redis instead of SQLite.                                                                                                  |
+| `CLEAR_A11Y_WORKERS`                  | `1`                       | Scans this process runs at once (0 to 16). `0` = API only; run workers elsewhere (BullMQ).                                                                                                |
+| `ALLOWED_TARGETS`                     | (none)                    | Comma-separated origins scans may target, e.g. `https://example.com,https://*.example.org,http://localhost:8080`.                                                                         |
+| `CLEAR_A11Y_MAX_TARGETS`              | `20`                      | Targets per scan (`targets` plus `config.targets`).                                                                                                                                       |
+| `CLEAR_A11Y_MAX_PAGES`                | `50`                      | Upper bound for `config.crawl.maxPages`.                                                                                                                                                  |
+| `CLEAR_A11Y_MAX_TIMEOUT_MS`           | `120000`                  | Upper bound for `config.timeoutMs`.                                                                                                                                                       |
+| `CLEAR_A11Y_MAX_FLOW_REPLAYS`         | `3`                       | Upper bound for `config.flows.maxReplaysPerScan` (0 to 50): each replay repeats a recorded flow's journey, sign-in included. Requests asking for more get `400`.                          |
+| `RATE_LIMIT_PER_MINUTE`               | `30`                      | `POST /scans` per client IP per minute; `0` turns it off.                                                                                                                                 |
+| `CLEAR_A11Y_MAX_BODY_BYTES`           | `100000`                  | Largest accepted request body. Run analytics events stay under 95 000 bytes, so keep it at 100000 or more.                                                                                |
+| `CLEAR_A11Y_AI_KEY_ENVS`              | (none)                    | Environment variable names a request may reference as `ai.apiKeyEnv` (anthropic, openai). Empty = requests can only use `ai.provider: none` or `mock`.                                    |
+| `TRUST_PROXY`                         | `false`                   | Set `true` behind a reverse proxy so rate limits see the client IP.                                                                                                                       |
+| `CLEAR_A11Y_SCHEDULER`                | `on`                      | Run due schedules from this process (`on`/`off`). Turn it off on all but one container if they don't share the SQLite file.                                                               |
+| `CLEAR_A11Y_MAX_SCHEDULES`            | `50`                      | Most schedules this server keeps.                                                                                                                                                         |
+| `CLEAR_A11Y_MIN_SCHEDULE_MINUTES`     | `15`                      | Shortest allowed gap between two runs of a schedule.                                                                                                                                      |
+| `ALLOWED_WEBHOOKS`                    | (none)                    | Comma-separated origins webhooks may call. Without it, any host that resolves only to public addresses.                                                                                   |
+| `CLEAR_A11Y_WEBHOOK_SECRET`           | (none)                    | At least 16 characters. Signs webhook bodies (`X-Clear-A11y-Signature`).                                                                                                                  |
+| `CLEAR_A11Y_MCP`                      | `off`                     | `on` serves the MCP tools at `/mcp`. Needs `CLEAR_A11Y_TOKEN`, and `ALLOWED_TARGETS` when `HOST` is not loopback.                                                                         |
+| `CLEAR_A11Y_MCP_ALLOWED_ORIGINS`      | (none)                    | Comma-separated browser origins allowed to call `/mcp`. Requests with any other `Origin` header get `403`.                                                                                |
+| `CLEAR_A11Y_MCP_MAX_CONCURRENT`       | `1`                       | Scans and keyboard walks `/mcp` runs at once (1 to 16).                                                                                                                                   |
+| `CLEAR_A11Y_ALLOW_APP_SCANS`          | `off`                     | `on` (also `true` or `1`) accepts native app scans (`kind: "app"`). See [Native app scans](#native-app-scans).                                                                            |
+| `CLEAR_A11Y_APPIUM_URL`               | `http://127.0.0.1:4723`   | The Appium server app scans drive (an `http://` or `https://` URL). Requests cannot change it.                                                                                            |
+| `ATLAS_OPEN_READ_PER_MINUTE`          | `120`                     | Atlas reads without the token, per client IP per minute, while `ATLAS_OPEN_READ` is on; `0` turns it off. Requests with the token are never limited.                                      |
+| `ATLAS_OPEN_READ`                     | `off`                     | `on` (also `true` or `1`) lets Atlas read routes answer without the token. Admin routes and every other route still need it. See [Read-only sharing](#read-only-sharing-atlas_open_read). |
 
 ## Security model
 
@@ -525,6 +585,7 @@ The tools are the same code as the local `@clear-a11y/mcp` server ([`@clear-a11y
 - **Limits.** Body size, targets, pages, timeout and a per-IP rate limit on scan creation (also applied to creating, changing and manually running schedules). At most `CLEAR_A11Y_MAX_SCHEDULES` schedules, each at most once every `CLEAR_A11Y_MIN_SCHEDULE_MINUTES`. HTTP request timeout is 30 s; scans run in the worker, so `POST /scans` returns at once.
 - **Run analytics.** `POST /runs` accepts only the strict run-event schema: counts, a repo name, a commit hash, and finding ids with rule id and tier. There is no field for URLs, selectors, page text or user names. `POST /scans` refuses `analytics.endpoint`, so a request can't make the server post anywhere.
 - **Native app scans.** Off unless `CLEAR_A11Y_ALLOW_APP_SCANS` is on, because they drive a device on the server's machine. Requests choose the app id, platform and deep links, never the Appium server, a build file or a source folder.
+- **Atlas.** Reads and writes need the token like every other route. `ATLAS_OPEN_READ` opens only the Atlas read routes, never a write, a scan or an existing route; with it on, anyone who can reach the server can read every stored URL, selector and finding. Query strings and bodies are checked before they reach the store, and every list is paged or capped.
 - **Reports.** HTML reports are self-contained and served with `Content-Security-Policy: default-src 'none'; img-src data:; ...; frame-ancestors 'none'`, plus `X-Content-Type-Options: nosniff`.
 
 - **Remote MCP.** `/mcp` is off by default. When on, it always needs the token, checks the `Origin` header against `CLEAR_A11Y_MCP_ALLOWED_ORIGINS` (DNS rebinding), and offers only tools that take URLs: nothing that reads the server's files or runs code. Off the loopback, `ALLOWED_TARGETS` is mandatory, so a leaked token can only scan the sites you listed.

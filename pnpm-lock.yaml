@@ -488,6 +488,9 @@ importers:
       '@clear-a11y/ai':
         specifier: workspace:*
         version: link:../../packages/ai
+      '@clear-a11y/atlas':
+        specifier: workspace:*
+        version: link:../../packages/atlas
       '@clear-a11y/browser':
         specifier: workspace:*
         version: link:../../packages/browser

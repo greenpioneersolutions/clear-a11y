@@ -355,7 +355,8 @@ export async function openAtlasStore(path: string): Promise<AtlasStore> {
   const { DatabaseSync: Database } = await import('node:sqlite');
   const db: DatabaseSync = new Database(path);
   db.exec('PRAGMA foreign_keys = ON');
-  if (path !== ':memory:') db.exec('PRAGMA journal_mode = WAL');
+  // A server's worker and API share the file: wait for a write lock instead of failing at once.
+  if (path !== ':memory:') db.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
   migrate(db);
   return new SqliteAtlasStore(db);
 }

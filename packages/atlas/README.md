@@ -1,6 +1,6 @@
 # @clear-a11y/atlas
 
-The Atlas store ([RFC 0003](../../docs/rfcs/0003-atlas.md)): every scan from every client in one SQLite database, with page history and the status of each finding (open, fixed or not re-checked). It is private and used by the Clear A11Y server. Route handlers build on it in a later step.
+The Atlas store ([RFC 0003](../../docs/rfcs/0003-atlas.md)): every scan from every client in one SQLite database, with page history and the status of each finding (open, fixed or not re-checked). It is private and used by the Clear A11Y server, which mounts its route handlers under `/atlas`.
 
 It needs Node's built-in `node:sqlite` (Node 22.13 or later). Reports stay files; the store keeps what history, the lifecycle and search need.
 
@@ -48,6 +48,17 @@ store.close();
 
 - **Saved searches** (`listSavedSearches`, `saveSearch`, `deleteSavedSearch`): named queries, stored in canonical form (`formatQuery`). Four are built in and can't be changed or deleted: "Has violations" (`tier:violation`), "Never scanned" (`status:never-scanned`), "Stale scan" (`scanned:>90d`) and "Open questions" (`tier:needs-review`).
 - **CSV export** (`findingHitsToCsv`, `pageHitsToCsv`): a header row, RFC 4180 quoting and CRLF line ends. Page text is untrusted, so a text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'` and opens in a spreadsheet as text, not as a formula.
+- **Route handlers** (`createAtlasRoutes`, `dispatchAtlas`): the `/atlas/*` HTTP routes with no HTTP framework code. Each handler takes plain inputs (path parameters, the query object, the JSON body and the time) and returns a status, a body and any headers. Each route declares its access, `read` or `admin`, so the server can apply its rules (`ATLAS_OPEN_READ` opens only `read` routes). Every input is checked by hand before it reaches the store, bad input gets `400` and an unknown site, page, scan or saved search `404`, and every list is paged (`limit` at most 1000) or capped (the CSV export at 10,000 rows, saved searches at 500). The routes are listed in the [server README](../../apps/server/README.md#atlas).
+
+  ```ts
+  const routes = createAtlasRoutes(store, { openRead: false });
+  const res = await dispatchAtlas(routes, 'GET', '/atlas/search', {
+    query: { q: 'tier:violation' },
+    now: new Date(),
+  });
+  // res: { status: 200, body: { findings, pages, ... } }
+  ```
+
 - **Imports**: `importIndex` loads a project's scan index and its reports. `importReportFolder` loads report folders from before the index existed. Those scans open findings but never mark one fixed. Importing the index later upgrades them.
 
 Nothing here produces findings or changes tiers.
