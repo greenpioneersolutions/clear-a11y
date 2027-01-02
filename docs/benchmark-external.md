@@ -21,7 +21,7 @@ Other outside test sets we looked at and haven't added, with the reason for each
 
 ### Latest run
 
-Deterministic engines, no AI provider (the default), 2027-01-01, `main` at `dae944c` (the External benchmark workflow's `bench-results-external` artifact, committed in `bench-results/external/latest.md`):
+Deterministic engines, no AI provider (the default), 2027-01-02, `main` at `4b70b1a` (the External benchmark workflow's `bench-results-external` artifact, committed in `bench-results/external/latest.md`):
 
 | Source              | Pages (passing) | Recall (any tier)   | Precision of `violation`      | Noise on passing pages         |
 | ------------------- | --------------- | ------------------- | ----------------------------- | ------------------------------ |
@@ -32,7 +32,7 @@ Deterministic engines, no AI provider (the default), 2027-01-01, `main` at `dae9
 | **All external**    | 705 (339)       | **92.1% (410/445)** | **100% (403/403)**            | 6 of 339 pages (7 findings)    |
 | axe-core layer only | 705 (339)       | 51.2% (228/445)     | 100% (409/409)                | 12 of 339 pages (137 findings) |
 
-The axe-core-only row is a labelled run of the same workflow on `ecb3ce7` (which adds only a decision record, ADR 0037, to `dae944c`) and the same four sources (`engines=static`, `label=axe-only`; artifact `bench-results-external-axe-only`, committed in `bench-results/external/axe-only.md`), so every row covers the same pages. By source, the axe-core layer alone finds 65.8% (179/272) of the ACT issues, 35.8% (29/81) of GDS, 27.4% (20/73) of BAD and none of the 19 GOV.UK patterns issues: it checks that an `autocomplete` token is valid, not that it is there or names the right purpose.
+The axe-core-only row is a labelled run of the same workflow on the same commit and the same four sources (`engines=static`, `label=axe-only`; artifact `bench-results-external-axe-only`, committed in `bench-results/external/axe-only.md`), so every row covers the same pages. By source, the axe-core layer alone finds 65.8% (179/272) of the ACT issues, 35.8% (29/81) of GDS, 27.4% (20/73) of BAD and none of the 19 GOV.UK patterns issues: it checks that an `autocomplete` token is valid, not that it is there or names the right purpose.
 
 ### Run of 7 December 2026
 
@@ -260,13 +260,13 @@ The "Recall by kind" table also splits 4.1.2 Name, Role, Value into which part a
 - **GDS:** the eight 4.1.2 items (empty button, missing or broken labels, iframe titles) are `name`, from `kind` in `fixtures/external/alphagov/wcag-map.json`.
 - **W3C BAD:** the report's 4.1.2 entry on each "before" page lists F68 and F89 (missing names) and F79 (focus state). It is one page-level issue, so it takes the kind two of its three failures share, `name` (`BAD_KINDS` in the generator).
 
-In the latest run all 61 are found: 50 `name` and 11 `role`. States and values (stale `aria-expanded`, `aria-checked`, `aria-pressed`, `aria-valuenow`) come only from the seeded fixtures, where all 26 are found (24 `state`, 2 `value`). No external source here tests them.
+In the latest run all 61 are found: 50 `name` and 11 `role`. States and values (stale `aria-expanded`, `aria-checked`, `aria-pressed`, `aria-valuenow`) come only from the seeded fixtures, where all 29 are found (27 `state`, 2 `value`). No external source here tests them.
 
 ### Against the axe-core layer
 
 A second table, "4.1.2 by kind: Clear A11Y and the axe-core layer" (#189, #562), counts every issue that lists 4.1.2, including the ten that list it after another criterion (image buttons under 1.1.1, fake buttons under 2.1.1, blank links under 2.4.4), and shows for each kind how many Clear A11Y found and how many an axe-core rule (`static/`) found in the same run. Those ten have no 4.1.2 `kind`, so their kind is read from the description ("role=button", "fake button" and "aria-hidden" are `role`; "alt", "label" and "link text" are `name`), then the rule id; anything left is `other` and listed by id for a person to tag. The JSON has the same in `breakdowns.kind412`.
 
-Recomputed from the committed results (`bench-results/external/latest.json`, main on 2027-01-01):
+Recomputed from the committed results (`bench-results/external/latest.json`, main on 2027-01-02):
 
 | Kind      | Expected | Clear A11Y | axe-core layer |
 | --------- | -------- | ---------- | -------------- |
@@ -274,13 +274,13 @@ Recomputed from the committed results (`bench-results/external/latest.json`, mai
 | `role`    | 13       | 13         | 11             |
 | All 4.1.2 | 71       | 71         | 68             |
 
-The axe-core column matches the separate axe-only run (`axe-only.json`: 68/71, the same three issues missed): GDS's uninformative alt text on an image button (`name`), and the fake button and the `role="button"` link that Space doesn't activate (`role`). On the seeded fixtures the same table shows where the rest of the gap is: of 110 4.1.2 issues, Clear A11Y finds 109 and the axe-core rules 47, with `role` at 30 against 7, `state` at 24 against 5 and `value` at 2 against 0.
+The axe-core column matches the separate axe-only run (`axe-only.json`: 68/71, the same three issues missed): GDS's uninformative alt text on an image button (`name`), and the fake button and the `role="button"` link that Space doesn't activate (`role`). On the seeded fixtures the same table shows where the rest of the gap is: of 115 4.1.2 issues, Clear A11Y finds 114 and the axe-core rules 48, with `role` at 30 against 7, `state` at 27 against 5 and `value` at 2 against 0.
 
 ## 1.3.2 by technique
 
 The report also splits 1.3.2 Meaningful Sequence by the failure or technique of [Understanding 1.3.2](https://www.w3.org/WAI/WCAG22/Understanding/meaningful-sequence.html) each issue is about (#199, #562): F1 (meaning changed by positioning with CSS), F32 (spaces inside a word), F33 (spaces making columns), F34 (spaces making a table), F49 (a layout table that doesn't make sense linearized), and H34 and H56 (mixed-direction text with no direction marks or `dir`). The technique comes from the entry's optional `techniques` tag, else the codes its description names, else its rule's technique; an issue about two techniques counts in both rows, and one with none is `other` and listed. The JSON has the same in `breakdowns.technique132`.
 
-W3C BAD's report names its failures, so its home and news pages count under both F1 and F49. Its tickets and survey entries say only "fail", and the GDS item says only that the source order is wrong, so those three are `other`. In the committed results all five are found, and the axe-core layer finds none; on the seeded fixtures Clear A11Y finds all 20 scored 1.3.2 issues (F1 9, F32 2, F33 1, F34 1, F49 4, H34 1, H56 2) and the axe-core layer none.
+W3C BAD's report names its failures, so its home and news pages count under both F1 and F49. Its tickets and survey entries say only "fail", and the GDS item says only that the source order is wrong, so those three are `other`. In the committed results all five are found, and the axe-core layer finds none; on the seeded fixtures Clear A11Y finds all 22 scored 1.3.2 issues (F1 11, F32 2, F33 1, F34 1, F49 4, H34 1, H56 2) and the axe-core layer none.
 
 ## Gaps
 
