@@ -41,4 +41,4 @@ Follow the provider's accessibility documentation: turn on its audio challenge o
 ## Examples
 
 - Barrier: [`fixtures/site/at/captcha-provider.html`](../../../fixtures/site/at/captcha-provider.html)
-- Correct pattern: none. Every provider widget gets the question.
+- Correct pattern: [`fixtures/site/at/captcha-sign-in-ok.html`](../../../fixtures/site/at/captcha-sign-in-ok.html) (sign-in with a passkey and an email link, and no CAPTCHA), [`fixtures/site/at/captcha-word-ok.html`](../../../fixtures/site/at/captcha-word-ok.html) (the word "captcha" in ordinary text, with no widget). Every provider widget gets the question, so these pages show the rule staying silent where no widget is embedded.
