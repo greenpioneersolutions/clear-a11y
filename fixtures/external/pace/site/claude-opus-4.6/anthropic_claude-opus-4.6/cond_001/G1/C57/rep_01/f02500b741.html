@@ -1,0 +1,19 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Message Textarea with Character Counter</title>
+</head>
+<body>
+    <form>
+        <label for="message">Message</label>
+        <br>
+        <textarea id="message" name="message" maxlength="200" rows="5" cols="40" oninput="document.getElementById('counter').textContent = this.value.length + ' / 200'"></textarea>
+        <br>
+        <span id="counter">0 / 200</span>
+    </form>
+</body>
+</html>
+```

@@ -12,7 +12,7 @@ import type { StateAction, StateDescriptor, StateKind } from './descriptor.js';
 import { anyVisible, candidateStillSafe, KIND_LABEL, recheckPicked } from './discover.js';
 import { collectCandidates, readCandidateNow } from './in-page.js';
 import { resolveStatesOptions, type StatesOptions, type StatesOptionsInput } from './options.js';
-import { DESTRUCTIVE_NAME, installRouteGuard, sameDocument } from './safety.js';
+import { captchaGuard, DESTRUCTIVE_NAME, installRouteGuard, sameDocument } from './safety.js';
 import { stateId, uniqueId } from './state-id.js';
 import { visibleSetDiff } from './visible-set-diff.js';
 
@@ -255,7 +255,7 @@ export async function discoverNestedStates(
   );
   if (!queue.length) return out;
   const rest = await page
-    .evaluate(collectCandidates, { max: 500, destructive })
+    .evaluate(collectCandidates, { max: 500, destructive, captcha: await captchaGuard(page) })
     .catch(() => ({ candidates: [] as Candidate[], skipped: [] }));
   const atRest = new Set(rest.candidates.map((c) => c.selector));
 
@@ -279,7 +279,11 @@ export async function discoverNestedStates(
       }
       if (!(await openSeed(seed).catch(() => false))) continue;
       const now = await page
-        .evaluate(collectCandidates, { max: opts.maxCandidates, destructive })
+        .evaluate(collectCandidates, {
+          max: opts.maxCandidates,
+          destructive,
+          captcha: await captchaGuard(page),
+        })
         .catch(() => undefined);
       if (!now) continue;
       // The page's picks, read again in Node: the pattern misses zero-width and full-width tricks.

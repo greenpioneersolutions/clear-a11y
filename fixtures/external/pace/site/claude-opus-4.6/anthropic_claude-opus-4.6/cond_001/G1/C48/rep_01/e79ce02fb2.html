@@ -1,0 +1,19 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Upload Files</title>
+</head>
+<body>
+    <form action="/upload" method="post" enctype="multipart/form-data">
+        <label for="file-upload">Upload Files</label>
+        <br>
+        <input type="file" id="file-upload" name="files" multiple accept=".pdf,.docx,.txt,.png,.jpg,.gif,.svg">
+        <br>
+        <button type="submit">Upload</button>
+    </form>
+</body>
+</html>
+```

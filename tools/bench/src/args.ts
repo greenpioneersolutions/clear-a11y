@@ -31,7 +31,10 @@ export interface BenchArgs {
   tools?: SuiteToolId[];
   /** Criterion suites only: the IBM Equal Access engine file (`ace.js`) for its adapter. */
   ibmEngine?: string;
-  /** External suite only: these source ids (alphagov, w3c-bad, act-rules, govuk-patterns). */
+  /**
+   * External suite only: these source ids (alphagov, w3c-bad, act-rules, govuk-patterns, pace).
+   * `pace` is reported separately, in external/pace/ (SEPARATE_SOURCES in external-sources.ts).
+   */
   sources?: string[];
   /**
    * Seeded suite only: scan one share of the pages (`--shard=2/3`) and write a shard file instead
