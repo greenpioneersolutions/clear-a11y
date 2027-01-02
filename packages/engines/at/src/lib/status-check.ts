@@ -1,5 +1,5 @@
 import {
-  installHelpers,
+  ensureHelpers,
   type ElementHandle,
   type Page,
   type PageContext,
@@ -236,7 +236,7 @@ export async function checkStatusMessages(
   perform: () => Promise<unknown>,
   options: StatusCheckOptions = {},
 ): Promise<StatusCheckResult> {
-  await page.evaluate(installHelpers);
+  await ensureHelpers(page);
   await page.evaluate(installAtRecorder);
   await page.evaluate(installTransientWatcher);
   const trigger = options.trigger ?? null;

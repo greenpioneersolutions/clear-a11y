@@ -1,12 +1,334 @@
 ---
-// Placeholder until its own ticket writes the page (see src/site/pages.ts for its summary).
-import PlaceholderPage from '../components/site/PlaceholderPage.astro';
+/**
+ * Why it matters now (#220): the stakes, for people who need a reason to care before they need a
+ * tool. Who is affected, what the law asks and when, the lawsuit trend, the state of the web, why
+ * fixing late costs more, and what a team can start this quarter.
+ *
+ * Every figure links to its source and carries a date. Sources and dates were checked on
+ * 1 January 2027; laws and compliance dates change, so check them again whenever this page is
+ * edited (the ADA Title II dates moved once already, by the interim final rule of 20 April 2026).
+ * The percentages are outside figures, allowed in scripts/lib/bench-guard.ts with their sources.
+ *
+ * Planted problems (ADR 0033): this page carries two, each marked `data-planted` and listed with its
+ * reason in src/site/planted.ts: the NIST link in "Fixing late costs more" is told apart from the
+ * text around it by color only, and the "Start small" strip puts white text on a light gradient.
+ * The dogfood scan fails unless it finds exactly those.
+ */
+import Band from '../components/brand/Band.astro';
+import ButtonLink from '../components/brand/ButtonLink.astro';
+import Card from '../components/brand/Card.astro';
+import Hero from '../components/brand/Hero.astro';
+import Stat from '../components/brand/Stat.astro';
 import MarketingLayout from '../layouts/MarketingLayout.astro';
-import { marketingPage } from '../site/pages.ts';
+import { DOCS_LINKS, marketingPage } from '../site/pages.ts';
 
 const page = marketingPage('why-it-matters/');
+const howItWorks = marketingPage('how-it-works/');
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const to = (path: string) => `${base}${path}`;
+
+const src = {
+  who: 'https://www.who.int/news-room/fact-sheets/detail/disability-and-health',
+  eaa: 'https://eur-lex.europa.eu/eli/dir/2019/882/oj',
+  adaRule: 'https://www.ada.gov/title-ii-web-rule/',
+  adaIfr: 'https://www.govinfo.gov/content/pkg/FR-2026-04-20/html/2026-07663.htm',
+  s508: 'https://www.access-board.gov/ict/',
+  uk: 'https://www.gov.uk/guidance/accessibility-requirements-for-public-sector-websites-and-apps',
+  canada:
+    'https://www.canada.ca/en/employment-social-development/programs/accessible-canada/act-summary.html',
+  seyfarth:
+    'https://www.adatitleiii.com/2026/03/federal-court-website-accessibility-lawsuit-filings-bounce-back-in-2025/',
+  webaim: 'https://webaim.org/projects/million/',
+  nist: 'https://www.nist.gov/document/report02-3pdf',
+  wai: 'https://www.w3.org/WAI/business-case/',
+  register: 'https://www.theregister.com/2021/07/22/bugs_expense_bs/',
+};
 ---
 
 <MarketingLayout page={page}>
-  <PlaceholderPage page={page} />
+  <Hero
+    title="Why it matters now"
+    lead="About one in six people live with a significant disability. Laws in Europe and North America now set dates for accessible websites and apps. Yet almost every popular home page still fails checks a computer can run. Here is what is at stake, with a source for every figure, and what your team can start this quarter."
+  >
+    <Fragment slot="actions">
+      <ButtonLink href="#start" variant="primary">What to do this quarter</ButtonLink>
+      <ButtonLink href={to(howItWorks.path)}>See how Clear A11Y helps</ButtonLink>
+    </Fragment>
+  </Hero>
+
+  <Band
+    tone="surface"
+    title="It affects more people than you think."
+    lead="People use the web with screen readers, keyboards, voice control, magnification and captions. Many more have a temporary or situational limit: a broken wrist, bright sunlight, a noisy train. A site that works for them works better for everyone."
+  >
+    <div class="grid stats">
+      <Stat
+        value="16%"
+        label="of the world's people, about 1.3 billion, live with a significant disability."
+      >
+        <Fragment slot="source">
+          Source: <a href={src.who}>World Health Organization, Disability fact sheet</a>, 1 December
+          2026.
+        </Fragment>
+      </Stat>
+    </div>
+  </Band>
+
+  <Band
+    title="The law now sets dates."
+    lead="Accessibility has moved from good practice to a legal duty in many places. These are the rules most teams ask about, with the dates that apply today."
+  >
+    <ul class="grid cards">
+      <li>
+        <Card title="European Union: European Accessibility Act">
+          <p>
+            Applies from 28 June 2025 to many products and services sold to consumers in the EU,
+            including online shops, consumer banking, e-books, passenger transport services and
+            access to audiovisual media. Microenterprises that provide services are exempt. Each
+            member state sets its own penalties.
+          </p>
+          <p class="source">
+            Source: <a href={src.eaa}>Directive (EU) 2019/882, EUR-Lex</a>, dated 17 April 2019.
+          </p>
+        </Card>
+      </li>
+      <li>
+        <Card title="United States: state and local government (ADA Title II)">
+          <p>
+            A Department of Justice rule from 2024 requires the websites and mobile apps of state
+            and local governments to follow WCAG 2.1 Level AA. An interim rule of 20 April 2026
+            moved the deadlines: 26 April 2027 for governments serving 50,000 people or more, and
+            26 April 2028 for smaller governments and special districts.
+          </p>
+          <p class="source">
+            Sources: <a href={src.adaRule}>ADA.gov, the Title II web rule</a>, and the{' '}
+            <a href={src.adaIfr}>interim final rule in the Federal Register</a>, 20 April 2026.
+          </p>
+        </Card>
+      </li>
+      <li>
+        <Card title="United States: federal agencies (Section 508)">
+          <p>
+            Since 18 January 2018, the technology federal agencies build, buy or use, including
+            websites and documents, must follow WCAG 2.0 Levels A and AA.
+          </p>
+          <p class="source">
+            Source: <a href={src.s508}>U.S. Access Board, the ICT Standards and Guidelines</a>.
+          </p>
+        </Card>
+      </li>
+      <li>
+        <Card title="United Kingdom: public sector">
+          <p>
+            Public sector websites and apps must meet WCAG 2.2 Level AA and publish an
+            accessibility statement, under regulations in force since 23 September 2018.
+          </p>
+          <p class="source">
+            Source: <a href={src.uk}>GOV.UK, accessibility requirements for public sector websites
+            and apps</a>, updated 30 September 2024.
+          </p>
+        </Card>
+      </li>
+      <li>
+        <Card title="Canada: Accessible Canada Act">
+          <p>
+            In force since 11 July 2019 for federally regulated organisations, with a goal of a
+            barrier-free Canada by 1 January 2040 and penalties of up to $250,000 per violation.
+          </p>
+          <p class="source">
+            Source: <a href={src.canada}>Government of Canada, summary of the Act</a>, updated 10
+            November 2026.
+          </p>
+        </Card>
+      </li>
+    </ul>
+    <p class="legal">
+      This page is a plain summary, not legal advice. Laws and dates change: check the source, and
+      ask a lawyer about your own situation. Sources checked on 1 January 2027.
+    </p>
+  </Band>
+
+  <Band
+    tone="surface"
+    title="Lawsuits keep coming."
+    lead="In the United States, businesses are sued under the Americans with Disabilities Act when their websites shut disabled customers out."
+  >
+    <div class="grid stats">
+      <Stat
+        value="3,117"
+        label="website accessibility lawsuits were filed in US federal courts in 2025, up from 2,452 in 2024."
+      >
+        <Fragment slot="source">
+          Source: <a href={src.seyfarth}>Seyfarth Shaw, ADA Title III blog</a>, 25 March 2026.
+          Federal courts only; counts that add state courts are higher.
+        </Fragment>
+      </Stat>
+    </div>
+  </Band>
+
+  <Band
+    title="Most of the web still fails the easy checks."
+    lead="Every year WebAIM tests the home pages of the top million websites with an automated tool. The failures it finds are the ones software can detect, such as low-contrast text, images with no text alternative and form fields with no label. The harder problems, like where keyboard focus goes, aren't in these numbers at all."
+  >
+    <div class="grid stats">
+      <Stat
+        value="95.9%"
+        label="of the top million home pages had failures an automated tool could detect."
+      >
+        <Fragment slot="source">
+          Source: <a href={src.webaim}>The WebAIM Million</a>, tested February 2026.
+        </Fragment>
+      </Stat>
+      <Stat value="56.1" label="errors on the average home page.">
+        <Fragment slot="source">
+          Source: <a href={src.webaim}>The WebAIM Million</a>, tested February 2026.
+        </Fragment>
+      </Stat>
+    </div>
+  </Band>
+
+  <Band
+    tone="surface"
+    title="Fixing late costs more."
+    lead="The longer a defect stays in software, the more it costs to fix. That holds for accessibility too. A missing label caught in a pull request is a one-line change. The same label found in an audit after launch becomes a ticket, a fix in code that has moved on, a retest, and sometimes a redesign."
+  >
+    <p class="note">
+      A study for the US National Institute of Standards and Technology found that defects cost more
+      to fix the later they are found, and that finding them closer to where they are introduced
+      would save billions a year ({/* Planted problem why-color-only-link (ADR 0033, src/site/planted.ts). */}<a
+        class="planted-plain-link"
+        id="planted-why-color-only-link"
+        data-planted="why-color-only-link"
+        href={src.nist}>NIST Planning Report 02-3</a
+      >, May 2002). The
+      W3C’s business case for accessibility points to savings when accessibility is built into
+      existing development cycles (<a href={src.wai}>W3C Web Accessibility Initiative</a>, updated 15
+      July 2024). We don’t quote a multiplier: the popular “100 times” figure{' '}
+      <a href={src.register}>can’t be traced to a study</a> (The Register, 22 July 2021).
+    </p>
+  </Band>
+
+  <Band
+    id="start"
+    title="What good looks like, starting this quarter."
+    lead="You don’t need a big budget to make real progress. You need a habit."
+  >
+    <ol class="steps">
+      <li>
+        <h3 class="steps__title">Pick the journeys that matter most</h3>
+        <p>Sign up, sign in, search, check out, contact us. Start where failure costs the most.</p>
+      </li>
+      <li>
+        <h3 class="steps__title">Scan them, and fix what is certain first</h3>
+        <p>
+          Fix the findings that are measured in code before anything else. They are the quickest
+          wins and the least argued.
+        </p>
+      </li>
+      <li>
+        <h3 class="steps__title">Check every pull request</h3>
+        <p>
+          Fail a pull request only on certain problems, so the check stays trusted and new barriers
+          stop reaching your users.
+        </p>
+      </li>
+      <li>
+        <h3 class="steps__title">Give the judgment calls to a person</h3>
+        <p>
+          Some questions need a human: does this text make sense, does this image need a
+          description? Answer a few each sprint.
+        </p>
+      </li>
+      <li>
+        <h3 class="steps__title">Keep the human audit, and make it count</h3>
+        <p>
+          No tool finds everything. Book an expert audit for what tools can’t judge, and retest your
+          fixes before it, so the auditor’s time goes on the hard problems.
+        </p>
+      </li>
+    </ol>
+    {/* Planted problem why-gradient-text (ADR 0033, src/site/planted.ts): white on a light gradient. */}
+    <p class="planted-gradient" id="planted-why-gradient-text" data-planted="why-gradient-text">
+      Start small: one journey this week is better than a perfect plan next year.
+    </p>
+    <div class="actions">
+      <ButtonLink href={to(DOCS_LINKS.start.path)} variant="primary">Get started</ButtonLink>
+      <ButtonLink href={to('blog/top-25-wcag-failures/')}>The failures audits find most</ButtonLink>
+    </div>
+  </Band>
 </MarketingLayout>
+
+<style>
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    gap: var(--ca-space-6);
+    margin: 0;
+    padding: 0;
+  }
+  .cards {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+    gap: var(--ca-space-5);
+    list-style: none;
+  }
+  .cards > li {
+    display: grid;
+  }
+  .cards p + p {
+    margin-top: var(--ca-space-3);
+  }
+  .source {
+    font-size: var(--ca-text-sm);
+  }
+  .legal {
+    max-width: var(--ca-measure);
+    margin-top: var(--ca-space-6);
+    padding-inline-start: var(--ca-space-4);
+    border-inline-start: var(--ca-path-width) solid var(--ca-color-focus);
+    font-size: var(--ca-text-md);
+  }
+  .note {
+    max-width: var(--ca-measure);
+    font-size: var(--ca-text-md);
+  }
+  /* Planted problem why-color-only-link: no underline, and a color under 3:1 from the text. */
+  .note .planted-plain-link {
+    color: #2d5a8c;
+    text-decoration: none;
+  }
+  :global([data-theme='dark']) .note .planted-plain-link {
+    color: #a9c4ee;
+  }
+  /* Planted problem why-gradient-text: white text on a light gradient, about 2:1 or less. */
+  .planted-gradient {
+    max-width: var(--ca-measure);
+    margin-top: var(--ca-space-6);
+    padding: var(--ca-space-4) var(--ca-space-5);
+    border-radius: var(--ca-radius-md);
+    background: linear-gradient(90deg, #7fb0ff, #a8e0c8);
+    color: #ffffff;
+    font-size: var(--ca-text-md);
+  }
+  .steps {
+    display: grid;
+    gap: var(--ca-space-5);
+    max-width: var(--ca-measure);
+    margin: 0;
+    padding-inline-start: var(--ca-space-6);
+  }
+  .steps > li::marker {
+    font-weight: var(--ca-weight-heading);
+  }
+  .steps__title {
+    font-size: var(--ca-text-md);
+  }
+  .steps > li > p {
+    margin-top: var(--ca-space-1);
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ca-space-3);
+    margin-top: var(--ca-space-7);
+  }
+</style>

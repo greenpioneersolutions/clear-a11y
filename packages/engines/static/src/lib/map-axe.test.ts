@@ -85,6 +85,66 @@ describe('mapAxeResults', () => {
     expect(mapAxeResults(asViolation, page)[0]?.evidence.data).not.toHaveProperty('axeReason');
   });
 
+  it('suggests the nearest passing color for a contrast violation, and none for a question', () => {
+    const contrast = rule(
+      'color-contrast',
+      ['wcag2aa', 'wcag143'],
+      [{ target: ['.note'], html: '<p class="note">' }],
+    );
+    contrast.nodes[0]!.any = [
+      {
+        id: 'color-contrast',
+        data: {
+          fgColor: '#777777',
+          bgColor: '#ffffff',
+          contrastRatio: 4.48,
+          fontSize: '12.0pt (16px)',
+          fontWeight: 'normal',
+          messageKey: null,
+          expectedContrastRatio: '4.5:1',
+        },
+      },
+    ] as never;
+    const asViolation = { violations: [contrast], incomplete: [] } as unknown as AxeResults;
+    const [f] = mapAxeResults(asViolation, page);
+    expect(f?.tier).toBe('violation');
+    expect(f?.fix).toMatch(/^Change the text color .* is #767676, darker: 4\.54:1\. /);
+    expect(f?.fix).toContain('https://dequeuniversity.com/rules/axe/4.14/color-contrast');
+    expect(f?.evidence.data).toMatchObject({
+      axeRule: 'color-contrast',
+      suggestedColor: '#767676',
+      suggestedRatio: 4.54,
+    });
+
+    const asQuestion = { violations: [], incomplete: [contrast] } as unknown as AxeResults;
+    const [q] = mapAxeResults(asQuestion, page);
+    expect(q?.fix).toBe(
+      'color-contrast description See https://dequeuniversity.com/rules/axe/4.14/color-contrast',
+    );
+    expect(q?.evidence.data).not.toHaveProperty('suggestedColor');
+    // The suggestion doesn't change what identifies the finding.
+    expect(q?.id).toBe(f?.id);
+  });
+
+  it('gives other rules no suggestion', () => {
+    const other = rule(
+      'link-in-text-block',
+      ['wcag2a', 'wcag141'],
+      [{ target: ['a'], html: '<a>' }],
+    );
+    other.nodes[0]!.any = [
+      {
+        id: 'link-in-text-block',
+        data: { fgColor: '#777777', bgColor: '#ffffff', expectedContrastRatio: '4.5:1' },
+      },
+    ] as never;
+    const [f] = mapAxeResults(
+      { violations: [other], incomplete: [] } as unknown as AxeResults,
+      page,
+    );
+    expect(f?.evidence.data).not.toHaveProperty('suggestedColor');
+  });
+
   it('reads the reason from any check list, and skips checks without one', () => {
     expect(
       axeReason({

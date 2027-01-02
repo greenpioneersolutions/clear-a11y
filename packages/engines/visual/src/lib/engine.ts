@@ -5,6 +5,7 @@ import { checkNonTextContrast, checkTextContrast } from './contrast.js';
 import { ENGINE_NAME, VisualRun } from './context.js';
 import { checkHoverContent, discoverHoverTriggers, HoverMemory } from './hover.js';
 import { checkAnimatedImages } from './animated-images.js';
+import { checkFlash } from './flash.js';
 import { checkGraphicContrast } from './graphic-contrast.js';
 import { measureLayout } from './layout.js';
 import { checkLinkColorOnly } from './links.js';
@@ -32,8 +33,13 @@ const BUDGET_SHARE = 0.8;
 export function createVisualEngine(): Engine {
   // One scan visits each page's states in turn, default first: 1.4.13 tests a component once.
   const hoverMemory = new HoverMemory();
+  // The opt-in flash check (`visual.flash`) failed or was cut short on some page view of this scan.
+  let flashIncomplete = false;
   return {
     name: ENGINE_NAME,
+    // So the run doesn't claim the `flash` family (core `OPT_IN_FAMILIES`) when the check didn't
+    // finish somewhere: its missing findings then never count as fixed (ADR 0026).
+    incompleteFamilies: () => (flashIncomplete ? ['flash'] : []),
     // On a recorded flow's step (state `<flow>/<label>`) only the checks that restore what they
     // change run; the motion check, the only one that loads the page again, is default-state only.
     // So it never loads a flow step's address (ADR 0035, section 4).
@@ -57,6 +63,24 @@ export function createVisualEngine(): Engine {
                 error: String(err),
               });
             })
+          : Promise.resolve();
+      // SC 2.3.1 (opt-in): records the page for a few seconds on its own page, in parallel too.
+      const flash =
+        config.flash && ctx.state === 'default'
+          ? checkFlash(run, {
+              observeMs: config.flashObserveMs,
+              timeoutMs: ctx.config.timeoutMs,
+            })
+              .then((finished) => {
+                if (!finished) flashIncomplete = true;
+              })
+              .catch((err: unknown) => {
+                flashIncomplete = true;
+                ctx.log.warn('engine-visual: flash check failed', {
+                  url: ctx.url,
+                  error: String(err),
+                });
+              })
           : Promise.resolve();
       await ensureProbe(ctx.page);
       const base = await measureLayout(ctx.page);
@@ -106,6 +130,7 @@ export function createVisualEngine(): Engine {
         }
       }
       await motion;
+      await flash;
       return run.findings;
     },
   };

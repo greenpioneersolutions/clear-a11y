@@ -30,6 +30,7 @@ export const LAYERS = [
   'repo',
   'pdf',
   'native',
+  'ocr',
 ] as const;
 export type Layer = (typeof LAYERS)[number];
 

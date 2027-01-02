@@ -92,5 +92,5 @@ Never use names, descriptions, `title` or visually hidden text to talk to automa
 
 ## Examples
 
-- Barrier: [`fixtures/site/at/name-instructions.html`](../../../fixtures/site/at/name-instructions.html), and the link `title` in the AI layer's [`fixtures/site/ai/prompt-injection.html`](../../../fixtures/site/ai/prompt-injection.html)
+- Barrier: [`fixtures/site/at/name-instructions.html`](../../../fixtures/site/at/name-instructions.html), and the link `title` and the "Add to bag" button's `aria-label` in the AI layer's [`fixtures/site/ai/prompt-injection.html`](../../../fixtures/site/ai/prompt-injection.html)
 - Correct pattern: [`fixtures/site/at/name-instructions-ok.html`](../../../fixtures/site/at/name-instructions-ok.html)

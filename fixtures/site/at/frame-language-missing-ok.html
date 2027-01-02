@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Visit the library: frames whose pages set their own language</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+      main { padding: 16px; max-width: 40rem; box-sizing: border-box; }
+      iframe { display: block; box-sizing: border-box; width: 100%; max-width: 100%; height: 200px; border: 1px solid #595959; margin: 16px 0; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Visit the library</h1>
+      <p>Everything you need to know before your first visit.</p>
+      <!-- Correct pattern for at/frame-language-missing (#562): the document inside each frame
+           sets its own lang on its <html>: English for the opening hours, and Spanish for the
+           Spanish version of the same notice. The lang="es" on the second <iframe> element only
+           marks the language of its Spanish title; the document inside sets its own. -->
+      <iframe
+        id="hours-frame"
+        title="Library opening hours"
+        srcdoc="<!doctype html><html lang='en'><head><title>Library opening hours</title><style>body{margin:0;padding:12px 16px;font:16px/1.5 system-ui,sans-serif;color:#1a1a1a;background:#fff}h2{font-size:1.25rem;margin:0 0 8px}p{margin:0}</style></head><body><h2>Opening hours</h2><p>Open every weekday from nine in the morning until six in the evening.</p></body></html>"
+      ></iframe>
+      <iframe
+        id="hours-frame-es"
+        lang="es"
+        title="Horario de la biblioteca (en español)"
+        srcdoc="<!doctype html><html lang='es'><head><title>Horario de la biblioteca</title><style>body{margin:0;padding:12px 16px;font:16px/1.5 system-ui,sans-serif;color:#1a1a1a;background:#fff}h2{font-size:1.25rem;margin:0 0 8px}p{margin:0}</style></head><body><h2>Horario</h2><p>Abrimos de lunes a viernes, desde las nueve de la mañana hasta las seis de la tarde.</p></body></html>"
+      ></iframe>
+    </main>
+  </body>
+</html>

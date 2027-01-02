@@ -82,7 +82,29 @@ The website speaks for the project, to people who may know nothing about accessi
 
 `docs:test-integration` serves the built site and scans a representative set of pages (the website's home page and marketing pages, the docs home, getting started, the CLI guide and reference, a rule page, the rules indexes, the coverage page, the Top 25 WCAG failures post, the design system and the open search dialog) with every engine at desktop and mobile sizes. It fails on any finding, of any tier. It also checks every internal link and anchor in the built site and makes sure no page requests anything from another origin.
 
-The website's marketing pages (the home page, Why it matters now, How it works, Vision, What we believe and Scan this page) are the one exception to "any finding fails" ([ADR 0033](/architecture/adr/0033-website-demo-target/)). They carry a few disclosed, planted problems as a live demo, and their scan must match a committed list of expected findings exactly: an unlisted finding fails, and so does a listed one that is no longer found. The link, origin, script error and 320 px checks apply to them unchanged. Every other page on this site stays at zero findings of any tier. Until that check exists (#225), nothing is planted and the marketing pages are scanned with the docs pages, at zero findings of any tier.
+The website's marketing pages (the home page, Why it matters now, How it works, Vision, What we believe and Scan this page) are the one exception to "any finding fails" ([ADR 0033](/architecture/adr/0033-website-demo-target/)). They carry a few disclosed, planted problems as a live demo, and their scan must match a committed list of expected findings exactly: an unlisted finding fails, and so does a listed one that is no longer found. The link, origin, script error and 320 px checks apply to them unchanged. Every other page on this site stays at zero findings of any tier.
+
+### Planted problems on the marketing pages
+
+The list lives in `apps/docs/src/site/planted.ts`:
+
+- `DEMO_PAGES` names the marketing pages, the only pages allowed any finding. It must match the site map in `src/site/pages.ts`, and adding a page to it means amending ADR 0033.
+- `PLANTED` has one entry per planted problem: its page, the WCAG criteria it fails, its rank in the [Top 25 WCAG failures](/blog/top-25-wcag-failures/), what is wrong and why it is there, whether Clear A11Y finds it, and the findings it produces (rule, tier and target selector). [Scan this page](/scan-this-page/) is built from the same list, and every page with a planted problem shows the disclosure line.
+
+The dogfood test scans each marketing page at 1280 and 320 CSS px and compares its findings, as `tier ruleId selector`, with the list. It fails on:
+
+- **`unexpected`**: a finding nobody planted. Fix the page. Never add an entry just to make CI pass.
+- **`missing`**: a listed finding that wasn't produced, or was produced at another tier. Either the plant was removed or changed, or a detection change stopped finding it.
+- **`nowFound`**: a problem listed as not found (`found: false`) is now found. Detection caught up: set `found: true` and list its findings.
+
+To add, change or remove a planted problem:
+
+1. Pick a common failure from the Top 25. It must stay _imperfect, never unusable_: every piece of content, link and control stays reachable and understandable by keyboard and screen reader. It can make something harder; it can't hide content, trap focus, or remove the only way to do something.
+2. Mark the element in the page: give it `id="planted-<id>"` and `data-planted="<id>"`, with a comment that names the entry. On a `Band` heading, pass `planted="<id>"`. The id keeps the finding's selector stable.
+3. Add or change its entry in `PLANTED`, with the reason. Build the site and scan the page locally (`node apps/cli/dist/main.js scan <url> --viewport desktop,reflow --color-scheme light,dark`) to see which findings it really produces, and list each of them.
+4. Say so in the pull request: a change to the planted problems is reviewed like any other change.
+
+A detection change that alters a marketing-page finding (a new rule, a changed tier, a fixed false negative) updates `PLANTED` in the same pull request. That is intended: it makes the change visible.
 
 ## Deploying
 

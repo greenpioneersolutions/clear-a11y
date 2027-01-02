@@ -3,8 +3,15 @@ import { isAbsolute, join } from 'node:path';
 import { loadExpected } from '@clear-a11y/runner';
 import { findWorkspaceRoot, fixturesExpectedDir } from '@clear-a11y/test-utils';
 import { parseMergeArgs } from './args.js';
-import { logSeededSummary, seededFiles, writeResults } from './seeded.js';
-import { isShardFile, mergeShards, type BenchShardFile } from './shards.js';
+import { computeBreakdowns, loadSeededBreakdownIssues } from './breakdowns.js';
+import {
+  logSeededSummary,
+  seededFiles,
+  writeResults,
+  writeTargetSizeDisagreements,
+} from './seeded.js';
+import { findingsOfShards, isShardFile, mergeShards, type BenchShardFile } from './shards.js';
+import { listTargetSizeDisagreements } from './target-size-disagreements.js';
 
 /** Every `shard-*.json` under `dir` (artifact downloads may nest them in folders). */
 async function shardFiles(dir: string): Promise<string[]> {
@@ -39,16 +46,27 @@ async function main() {
     (p) => !filter || p.page.startsWith(filter),
   );
   const merged = mergeShards(expected, shards, { label: args.label });
+  // Reporting only (#562): never changes what matched.
+  const breakdowns = computeBreakdowns(
+    await loadSeededBreakdownIssues(fixturesExpectedDir()),
+    merged.result,
+  );
+  const targetSize = listTargetSizeDisagreements(findingsOfShards(shards), expected);
   const run = {
     result: merged.result,
     repo: merged.repo,
     pdf: merged.pdf,
+    flash: merged.flash,
+    ocr: merged.ocr,
     native: merged.native,
     ai: merged.options.ai === 'mock',
     ...(merged.tabWalk ? { tabWalk: merged.tabWalk } : {}),
+    ...(breakdowns ? { breakdowns } : {}),
+    targetSize,
   };
   const { json, md } = seededFiles(run);
   await writeResults(outDir, args.label, json, md);
+  await writeTargetSizeDisagreements(outDir, targetSize);
   logSeededSummary(run, outDir);
 }
 

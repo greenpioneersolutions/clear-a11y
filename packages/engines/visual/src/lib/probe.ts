@@ -1,4 +1,4 @@
-import { ensureHelpers, installHelpers, type Page } from '@clear-a11y/browser';
+import { ensureFrameHelpers, ensureHelpers, type Page } from '@clear-a11y/browser';
 import type { ClipMeasure } from './clipping.js';
 import { installComposedTree } from './composed.js';
 import { installShadowWalk } from './shadow-walk.js';
@@ -1115,7 +1115,7 @@ export function installVisualProbe(): void {
   const openedByControl = (el: Element): boolean => {
     if (!el.id) return false;
     try {
-      const sel = `[aria-expanded="true"][aria-controls~="${CSS.escape(el.id)}"]`;
+      const sel = `[aria-expanded="true"][aria-controls~="${H.escape(el.id)}"]`;
       return !!C.root(el).querySelector(sel);
     } catch {
       return false;
@@ -3647,10 +3647,10 @@ export function installVisualProbe(): void {
       if (H.isVisible(tip)) continue;
       const id = tip.id;
       const root = rootOf(tip);
-      if (id && root.querySelector(`[aria-describedby~="${CSS.escape(id)}"]`)) continue;
+      if (id && root.querySelector(`[aria-describedby~="${H.escape(id)}"]`)) continue;
       const named = id
         ? root.querySelector(
-            `[aria-labelledby~="${CSS.escape(id)}"], [aria-controls~="${CSS.escape(id)}"], [aria-details="${CSS.escape(id)}"]`,
+            `[aria-labelledby~="${H.escape(id)}"], [aria-controls~="${H.escape(id)}"], [aria-details="${H.escape(id)}"]`,
           )
         : null;
       const prev = tip.previousElementSibling;
@@ -4110,7 +4110,7 @@ export function installVisualProbe(): void {
       if (title && title.trim()) titles.push(title);
       if (!controller && n.id) {
         try {
-          const sel = `[aria-expanded][aria-controls~="${CSS.escape(n.id)}"]`;
+          const sel = `[aria-expanded][aria-controls~="${H.escape(n.id)}"]`;
           const c = C.root(n).querySelector(sel);
           const selector = c && H.isVisible(c) && isRendered(c) ? C.selector(c) : '';
           if (c && selector) controller = { selector, text: normText(c.textContent).slice(0, 200) };
@@ -4216,9 +4216,10 @@ export function installVisualProbe(): void {
 
   const SPACING_ID = 'ca11y-visual-text-spacing';
   // WCAG 1.4.12 metrics, as in the W3C-referenced text spacing bookmarklet.
+  // The same text as TEXT_SPACING_CSS (text-spacing-style.ts), which the runner injects into
+  // replays of a recorded flow; this copy runs in the page, and a unit test keeps them equal.
   const SPACING_CSS =
-    '*,*::before,*::after{line-height:1.5!important;letter-spacing:0.12em!important;word-spacing:0.16em!important}' +
-    'p{margin-bottom:2em!important}';
+    '*,*::before,*::after{line-height:1.5!important;letter-spacing:0.12em!important;word-spacing:0.16em!important}p{margin-bottom:2em!important}';
   /** The same values, for style attributes that set a property with !important ([property, value, only on]). */
   const SPACING_INLINE: [string, string, string?][] = [
     ['line-height', '1.5'],
@@ -4675,7 +4676,7 @@ export async function ensureProbe(page: Page): Promise<void> {
     page
       .frames()
       .filter((f) => f !== page.mainFrame())
-      .map((f) => f.evaluate(installHelpers).catch(() => undefined)),
+      .map((f) => ensureFrameHelpers(f).catch(() => undefined)),
   );
   await page.evaluate(installComposedTree);
   await installShadowWalk(page);

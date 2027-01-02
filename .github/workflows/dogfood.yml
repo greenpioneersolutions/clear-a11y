@@ -46,6 +46,8 @@ jobs:
             run: pnpm nx run cli:test-integration -- report-dogfood
           - name: documentation site
             # Builds the site, then scans every dogfood page (one test per page) and checks links.
+            # Docs pages must have zero findings; the marketing pages must have exactly the planted
+            # problems in apps/docs/src/site/planted.ts (ADR 0033).
             run: pnpm nx run docs:test-integration -- dogfood
           - name: desktop app renderer
             # Builds the renderer, then scans every view.

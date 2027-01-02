@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Correct pattern: a carousel with buttons and a slide picker that follows the slide</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      .carousel { margin: 16px 0; padding: 12px; border: 1px solid #595959; border-radius: 6px; }
+      .slide { min-height: 6rem; padding: 12px; background: #eef3f8; }
+      .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+      button { font: inherit; min-width: 44px; min-height: 44px; padding: 8px 12px; color: #fff; background: #1a5fb4; border: 0; border-radius: 4px; cursor: pointer; }
+      button[aria-current="true"] { outline: 3px solid #1a1a1a; font-weight: 700; text-decoration: underline; }
+      :focus-visible { outline: 3px solid #f6d32d; outline-offset: 2px; box-shadow: 0 0 0 6px #1a5fb4; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct pattern, rewritten from the ARIA Authoring Practices carousel pattern
+         (https://www.w3.org/WAI/ARIA/apg/patterns/carousel/): a region with
+         aria-roledescription="carousel", slides as named groups, native previous and next buttons,
+         and slide picker buttons whose aria-current follows the shown slide. It doesn't rotate by
+         itself, so it needs no rotation control. -->
+    <main>
+      <h1>Ridgeline Trips</h1>
+      <section id="trips" class="carousel" aria-roledescription="carousel" aria-label="Featured trips">
+        <div class="slides" aria-live="polite">
+          <div class="slide" role="group" aria-roledescription="slide" aria-label="1 of 3"><h2>Three days on the north ridge</h2><p>Guided, with huts booked.</p></div>
+          <div class="slide" role="group" aria-roledescription="slide" aria-label="2 of 3" hidden><h2>Lakes loop in a weekend</h2><p>Forty kilometres, no climbing.</p></div>
+          <div class="slide" role="group" aria-roledescription="slide" aria-label="3 of 3" hidden><h2>Winter skills course</h2><p>Crampons and ice axe included.</p></div>
+        </div>
+        <div class="controls">
+          <button id="trips-prev" type="button">Previous trip</button>
+          <button id="trip-dot-1" type="button" data-slide-to="0" aria-current="true">Trip 1</button>
+          <button id="trip-dot-2" type="button" data-slide-to="1">Trip 2</button>
+          <button id="trip-dot-3" type="button" data-slide-to="2">Trip 3</button>
+          <button id="trips-next" type="button">Next trip</button>
+        </div>
+      </section>
+    </main>
+    <script>
+      const root = document.getElementById('trips');
+      const slides = Array.from(root.querySelectorAll('[aria-roledescription="slide"]'));
+      const dots = Array.from(root.querySelectorAll('[data-slide-to]'));
+      let index = 0;
+      const show = (i) => {
+        index = (i + slides.length) % slides.length;
+        slides.forEach((s, n) => (s.hidden = n !== index));
+        dots.forEach((d, n) => {
+          if (n === index) d.setAttribute('aria-current', 'true');
+          else d.removeAttribute('aria-current');
+        });
+      };
+      document.getElementById('trips-prev').addEventListener('click', () => show(index - 1));
+      document.getElementById('trips-next').addEventListener('click', () => show(index + 1));
+      dots.forEach((d, n) => d.addEventListener('click', () => show(n)));
+    </script>
+  </body>
+</html>

@@ -9,6 +9,7 @@ import { startStaticServer, type StaticServer } from '@clear-a11y/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkLinks, type BuiltPage } from '../scripts/lib/links.ts';
 import { ESSAYS, SITE_PAGES } from '../src/site/pages.ts';
+import { comparePlanted, DEMO_PAGES } from '../src/site/planted.ts';
 
 /**
  * Practice what we test: the built docs site must pass Clear A11Y. Serves apps/docs/dist (under
@@ -24,17 +25,20 @@ const base = `/${(process.env['DOCS_BASE'] ?? '').replace(/^\/+|\/+$/g, '')}/`.r
 );
 
 /**
- * The website's marketing pages (the home page at the root and the pages in src/site/pages.ts),
- * then the docs home, getting started, a guide, both generated references, a rule page, the rule
- * indexes, the benchmark page, the Top 25 WCAG failures post (a 7-column table at 320 px) and the
- * design system (every brand token and component, in both themes).
+ * Two standards (ADR 0033):
  *
- * Marketing pages are held to zero findings of any tier, like the docs, until the exact-match
- * check of ADR 0033 exists (#225). The site root must never drop out of both checks.
+ * - The website's marketing pages (DEMO_PAGES in src/site/planted.ts, the home page at the root
+ *   included) carry planted problems on purpose. Their scan must find exactly the findings listed
+ *   there: an unlisted finding fails, and so does a listed one that is no longer found.
+ * - Every other page scanned here keeps zero findings of any tier: the docs home, getting started,
+ *   a guide, both generated references, a rule page, the rule indexes, the benchmark page, the Top
+ *   25 WCAG failures post (a 7-column table at 320 px) and the design system (every brand token and
+ *   component, in both themes).
+ *
+ * The site root must never drop out of both checks.
  */
 const MARKETING = SITE_PAGES.map((p) => p.path);
 const PAGES = [
-  ...MARKETING,
   'docs/',
   'getting-started/',
   'guides/cli/',
@@ -138,7 +142,7 @@ describe('docs site dogfood (integration)', () => {
           if (!r.url().startsWith(server.origin)) external.push(r.url());
         });
         opened.page.on('pageerror', (e) => errors.push(e.message));
-        for (const path of [...PAGES, 'guides/desktop/']) {
+        for (const path of [...MARKETING, ...PAGES, 'guides/desktop/']) {
           const response = await opened.page.goto(url(path), { waitUntil: 'networkidle' });
           expect(response?.status(), path).toBe(200);
         }
@@ -194,6 +198,12 @@ describe('docs site dogfood (integration)', () => {
     expect(titles.size).toBe(MARKETING.length);
   });
 
+  it('checks every marketing page, and only those, against the planted problems', () => {
+    expect([...DEMO_PAGES].sort()).toEqual([...MARKETING].sort());
+    expect(DEMO_PAGES).toContain('');
+    expect(PAGES.filter((p) => DEMO_PAGES.includes(p))).toEqual([]);
+  });
+
   // One test per page, each with its own time limit, so adding a page adds a test instead of
   // stretching one test past its limit. Vitest runs at most `maxConcurrency` of them at a time
   // (vitest.integration.config.mts) on the shared browser; each page gets its own context.
@@ -215,6 +225,34 @@ describe('docs site dogfood (integration)', () => {
         result.pages.filter((p) => p.error).map((p) => `${p.url} [${p.viewport}]: ${p.error}`),
       ).toEqual([]);
       expect(summary).toEqual([]);
+    },
+    PAGE_SCAN_TIMEOUT_MS,
+  );
+
+  // The marketing pages: exactly the planted problems, at both sizes (ADR 0033).
+  it.concurrent.each(DEMO_PAGES)(
+    'finds exactly the planted problems on /%s at desktop and mobile sizes',
+    async (path) => {
+      const result = await scan({
+        targets: [url(path)],
+        session,
+        config: { viewports: VIEWPORTS },
+      });
+      await writeFile(
+        join(outDir, 'findings', `${path.replace(/\/+$/, '').replaceAll('/', '_') || 'home'}.json`),
+        JSON.stringify(result, null, 2),
+      );
+      expect(result.errors.map(describeError)).toEqual([]);
+      expect(
+        result.pages.filter((p) => p.error).map((p) => `${p.url} [${p.viewport}]: ${p.error}`),
+      ).toEqual([]);
+      // Keys are "tier ruleId selector". `unexpected`: fix the page, don't list the finding.
+      // `missing`: a plant was removed or detection regressed. `nowFound`: mark it found.
+      expect(comparePlanted(path, result.findings)).toEqual({
+        unexpected: [],
+        missing: [],
+        nowFound: [],
+      });
     },
     PAGE_SCAN_TIMEOUT_MS,
   );

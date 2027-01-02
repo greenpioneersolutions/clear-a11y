@@ -1,6 +1,6 @@
 # Clear A11Y external benchmark: axe-only
 
-Generated 2027-01-01T15:41:12.488Z. Test material we did not write: 4 source(s), 705 scored pages (339 passing examples), 445 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
+Generated 2027-01-02T02:51:15.031Z. Test material we did not write: 4 source(s), 705 scored pages (339 passing examples), 445 expected issues taken from each source's own published issue list. Scanned offline. Seeded results are reported separately (`bench-results/latest.md`).
 
 | Source | Pages (passing) | Recall (any tier) | Precision of `violation` | Noise on passing pages | Findings outside the source's scope | Excluded list items |
 |---|---|---|---|---|---|---|
@@ -16,8 +16,8 @@ Findings: 580 counted (violation 409, likely 4, needs-review 167).
 
 | Layer | Recall | Matched / expected |
 |---|---|---|
-| ai | 23.2% | 16/69 |
-| at | 60.4% | 99/164 |
+| ai | 22.5% | 16/71 |
+| at | 61.1% | 99/162 |
 | keyboard | 7.7% | 3/39 |
 | states | 0.0% | 0/11 |
 | static | 57.8% | 52/90 |
@@ -138,6 +138,37 @@ Recall of a criterion split by the `kind` its expected entries are tagged with i
 | 1.3.5 | Identify Input Purpose | Invalid token (`invalid`) | 100.0% | 10/10 |
 | 4.1.2 | Name, Role, Value | Name or description missing or wrong (`name`) | 100.0% | 50/50 |
 | 4.1.2 | Name, Role, Value | Role missing, wrong or hidden (`role`) | 100.0% | 11/11 |
+
+## 4.1.2 by kind: Clear A11Y and the axe-core layer
+
+Every expected issue that lists 4.1.2 Name, Role, Value, at any position, split by the part assistive technology gets wrong. An issue whose first criterion is 4.1.2 takes its `kind` tag (the "Recall by kind" table counts only these); an issue that lists 4.1.2 after another criterion takes its kind from its description, then its rule id, or counts as "other". Found means matched by a finding that cites 4.1.2. The axe-core column counts the issues an axe-core rule (`static/`) matched in the same run. It can differ slightly from a separate axe-only run (`--engines=static`), where no other engine opens menus or dialogs first. Reporting only.
+
+| Kind | Expected | Clear A11Y | axe-core layer |
+|---|---|---|---|
+| Name or description missing or wrong (`name`) | 58 | 98.3% (57/58) | 98.3% (57/58) |
+| Role missing, wrong or hidden (`role`) | 13 | 84.6% (11/13) | 84.6% (11/13) |
+| **All 4.1.2** | 71 | 95.8% (68/71) | 95.8% (68/71) |
+
+Kind from: the `kind` tag 61 · the description 10.
+
+## 1.3.2 by technique: Clear A11Y and the axe-core layer
+
+Every expected issue that lists 1.3.2 Meaningful Sequence, split by the failure or sufficient technique of Understanding 1.3.2 it is about. The technique comes from the entry's optional `techniques` tag, else the codes its description names, else its rule id; an issue about two techniques counts in both rows, so the rows can add up to more than the total. H34 and H56 rows are text whose direction needs marks or `dir` and has neither. Found means matched by a finding that cites 1.3.2; the axe-core column counts issues an axe-core rule matched in the same run. Reporting only.
+
+| Technique | What it is about | Expected | Clear A11Y | axe-core layer |
+|---|---|---|---|---|
+| F1 | Changing the meaning of content by positioning information with CSS | 2 | 0.0% (0/2) | 0.0% (0/2) |
+| F49 | An HTML layout table that does not make sense when linearized | 2 | 0.0% (0/2) | 0.0% (0/2) |
+| Other | no technique named | 3 | 0.0% (0/3) | 0.0% (0/3) |
+| **All 1.3.2** | each issue once | 5 | 0.0% (0/5) | 0.0% (0/5) |
+
+Technique from: the description 2 · nothing (other) 3.
+
+Not classified (3), counted as "other"; tag them to move them to a technique:
+
+- `alphagov/content-content-is-not-in-correct-reading-order-in-source-code`: Content: Content is not in correct reading order in source code
+- `w3c-bad/before-tickets/1.3.2`: 1.3.2 Meaningful Sequence: fail
+- `w3c-bad/before-survey/1.3.2`: 1.3.2 Meaningful Sequence: fail
 
 ## Reporting-only metrics (all sources)
 
