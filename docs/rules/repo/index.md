@@ -4,7 +4,7 @@ engine: repo-eslint
 
 # Repo rules (static source lint)
 
-The repo static layer lints a source repository's components with [eslint-plugin-jsx-a11y](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y) (React family), [eslint-plugin-vuejs-accessibility](https://github.com/vue-a11y/eslint-plugin-vuejs-accessibility) (Vue), the Svelte compiler's accessibility warnings (Svelte and SvelteKit, when `svelte` is installed next to Clear A11Y), our own React Native rules (repos that depend on `react-native`), our own input-purpose, page-language, context-change and images-of-text rules and, when you opt in, the Angular template accessibility rules. It runs under a fixed configuration and never runs code or config from the repo.
+The repo static layer lints a source repository's components with [eslint-plugin-jsx-a11y](https://github.com/jsx-eslint/eslint-plugin-jsx-a11y) (React family), [eslint-plugin-vuejs-accessibility](https://github.com/vue-a11y/eslint-plugin-vuejs-accessibility) (Vue), the Svelte compiler's accessibility warnings (Svelte and SvelteKit, when `svelte` is installed next to Clear A11Y), our own React Native rules (repos that depend on `react-native`), our own input-purpose, page-language, context-change, images-of-text and auth-paste rules and, when you opt in, the Angular template accessibility rules. It runs under a fixed configuration and never runs code or config from the repo.
 
 Rule ids are `repo/<plugin>/<rule>`, for example `repo/jsx-a11y/alt-text`, `repo/vuejs-accessibility/form-control-has-label`, `repo/svelte/a11y_missing_attribute`, `repo/react-native/pressable-label`, `repo/input-purpose/autocomplete-missing` or `repo/angular-template/alt-text`. The engine is `repo-eslint`. Every finding has `source.file`, `source.line` and `source.column`.
 
@@ -72,6 +72,12 @@ Two rules of our own read the change and focus handlers of JSX and Vue templates
 One rule of our own reads `<img>`, `<input type="image">` and next/image's `<Image>` in JSX, Vue and Angular templates, finds the image file their source names, and uses the markup signals of the runtime rule [`at/image-of-text`](../at/image-of-text.md) that source can show. See [Images of text in source](images-of-text.md).
 
 - `repo/images-of-text/image-of-text` (1.4.5, `needs-review`): an SVG file in the repo that draws words, the only content of a link, button or heading with a file name that says text, alt text that is a printed sentence on a heading or button image, or a file name that says text (`btn-subscribe.png`, `heading-offers.png`). Logos, photos, icons and charts are left out.
+
+## Paste blocked on sign-in fields (3.3.8)
+
+One rule of our own reads the paste handlers of password and one-time code fields in JSX and Vue templates, and follows them into the file's own functions, up to three calls deep. It is the source counterpart of the runtime rule [`at/auth-paste-blocked`](../at/auth-paste-blocked.md). See [Paste blocked on password and code fields in source](auth-paste.md).
+
+- `repo/auth-paste/paste-blocked` (3.3.8, `likely`): a password or one-time code field whose `onPaste` handler calls `preventDefault()`, or whose Vue `@paste` has `.prevent`, without reading the pasted text (failure F109). A handler that reads `clipboardData` to fill split code boxes is left alone, and so are handlers from props or other modules.
 
 ## Why lint isn't enough on its own
 

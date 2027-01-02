@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Set up two-step sign-in: a setup key people can copy</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      a { color: #1a4f8b; }
+      button { font: inherit; }
+      * { box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .field { display: flex; flex-direction: column; max-width: 280px; margin-bottom: 12px; }
+      input { font: inherit; border: 2px solid #767676; padding: 4px; max-width: 100%; }
+      fieldset { border: 1px solid #595959; margin: 0 0 12px; padding: 8px 12px 12px; max-width: 100%; }
+      legend { font-weight: 600; }
+      .boxes { display: flex; flex-wrap: wrap; gap: 8px; }
+      .box { display: flex; flex-direction: column; }
+      .box label { font-size: 0.875rem; }
+      .box input { width: 3rem; min-height: 44px; font-size: 1.25rem; text-align: center; }
+      .actions button { min-height: 44px; padding: 4px 16px; border: 2px solid #1a4f8b; background: #1a4f8b; color: #fff; border-radius: 4px; }
+      .key { font: 1.25rem/1.4 ui-monospace, monospace; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <!-- Correct pattern: the setup key is plain text that people can select and copy. -->
+      <h1>Set up two-step sign-in</h1>
+      <section aria-labelledby="key-heading">
+        <h2 id="key-heading">Add your account to an authenticator app</h2>
+        <p>Open your authenticator app, choose to add an account by entering a setup key, and enter this key:</p>
+        <p id="setup-key" class="key">JBSW Y3DP EHPK 3PXP</p>
+        <p>Then enter the 6-digit code the app shows on the next page.</p>
+      </section>
+    </main>
+  </body>
+</html>

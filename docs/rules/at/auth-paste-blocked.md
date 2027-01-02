@@ -36,3 +36,5 @@ Never cancel paste on password or code fields, and use the right tokens:
 
 - Barrier: [`fixtures/site/wcag/3-3-8-accessible-authentication.html`](../../../fixtures/site/wcag/3-3-8-accessible-authentication.html)
 - Correct pattern: [`fixtures/site/wcag/3-3-8-accessible-authentication-ok.html`](../../../fixtures/site/wcag/3-3-8-accessible-authentication-ok.html)
+
+The same pattern in source, with file and line: [`repo/auth-paste/paste-blocked`](../repo/auth-paste.md). Other sign-in checks: [CAPTCHA and sign-in](captcha.md#sign-in-without-a-captcha).

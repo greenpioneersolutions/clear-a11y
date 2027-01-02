@@ -10,6 +10,7 @@
     "src/components/ProductCardOk.tsx",
     "src/components/PostListOk.tsx",
     "src/components/SignupFormOk.tsx",
+    "src/components/SignInFormOk.tsx",
     "src/components/ProductCard.test.tsx"
   ],
   "issues": [
@@ -147,6 +148,24 @@
       "wcag": ["2.4.4"],
       "layer": "repo",
       "description": "Every post card's link says only \"Read more\", and nothing around it in source says which post it opens. Screen reader users who list the links hear \"Read more\" once per post."
+    },
+    {
+      "id": "react-sample#password-paste-blocked",
+      "file": "src/components/SignInForm.tsx",
+      "line": 15,
+      "rule": "auth-paste/paste-blocked",
+      "wcag": ["3.3.8"],
+      "layer": "repo",
+      "description": "The sign-in password field's onPaste handler calls preventDefault(), so people can't paste their password from a password manager and must remember and retype it."
+    },
+    {
+      "id": "react-sample#code-paste-blocked",
+      "file": "src/components/SignInForm.tsx",
+      "line": 23,
+      "rule": "auth-paste/paste-blocked",
+      "wcag": ["3.3.8"],
+      "layer": "repo",
+      "description": "The verification code field's onPaste handler (the file's blockPaste function) cancels paste, so people can't paste the code from a text message or an authenticator app."
     }
   ]
 }

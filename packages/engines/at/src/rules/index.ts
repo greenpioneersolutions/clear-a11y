@@ -1,4 +1,9 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { codeCopyBlockedRule } from './code-copy-blocked.js';
+import { usernameAutocompleteOffRule } from './username-autocomplete-off.js';
+import { passwordFieldNonstandardRule } from './password-field-nonstandard.js';
+import { splitCodePasteRule } from './split-code-paste.js';
+import { partialPasswordRule } from './partial-password.js';
 import { captchaSignInRule } from './captcha-sign-in.js';
 import { captchaProviderRule } from './captcha-provider.js';
 import { captchaNoAlternativeRule } from './captcha-no-alternative.js';
@@ -83,6 +88,11 @@ import { nameNotUpdatedRule } from './name-not-updated.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  codeCopyBlockedRule,
+  usernameAutocompleteOffRule,
+  passwordFieldNonstandardRule,
+  splitCodePasteRule,
+  partialPasswordRule,
   captchaSignInRule,
   captchaProviderRule,
   captchaNoAlternativeRule,

@@ -1,0 +1,15 @@
+{
+  "page": "at/code-copy-blocked.html",
+  "title": "Set up two-step sign-in: a setup key that cannot be copied",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/code-copy-blocked#1",
+      "wcag": ["3.3.8"],
+      "selector": "#setup-key",
+      "layer": "at",
+      "description": "The authenticator setup key cannot be selected (user-select: none) and copying it is cancelled, so people must transcribe it into their app.",
+      "ruleId": "at/code-copy-blocked"
+    }
+  ]
+}

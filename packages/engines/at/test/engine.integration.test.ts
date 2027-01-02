@@ -1,6 +1,8 @@
 import type { Page } from '@clear-a11y/browser';
 import { expectFinding, expectNoFinding } from '@clear-a11y/test-utils';
+import type { Finding } from '@clear-a11y/core';
 import { createAtEngine } from '../src/index.js';
+import { pasteIntoBoxes } from '../src/lib/sign-in-probes.js';
 import { atFixtures } from './at-fixtures.js';
 
 // engine-at's checks, part 1 of 2 (part 2 is engine-reading.integration.test.ts). The sweep over
@@ -324,6 +326,92 @@ describe('engine-at (integration)', () => {
         await createAtEngine().run(fx.ctx);
         expect({ path, touched }).toEqual({ path, touched: [] });
       }
+    });
+
+    it('finds sign-in steps password managers and paste cannot get through (#232 item 4)', async () => {
+      const SIGN_IN = [
+        'at/partial-password',
+        'at/split-code-paste',
+        'at/password-field-nonstandard',
+        'at/username-autocomplete-off',
+        'at/code-copy-blocked',
+      ];
+      const signIn = (findings: readonly Finding[]) =>
+        findings
+          .filter((f) => SIGN_IN.includes(f.ruleId))
+          .map((f) => `${f.ruleId} ${f.target.selector} ${f.tier}`);
+      expect(signIn(await scan('at/partial-password.html'))).toEqual([
+        'at/partial-password #password-characters likely',
+      ]);
+      const split = await scan('at/split-code-paste.html');
+      expect(signIn(split)).toEqual(['at/split-code-paste #code-boxes likely']);
+      expect(split.find((f) => f.ruleId === 'at/split-code-paste')?.evidence.data).toMatchObject({
+        filled: 1,
+        pasted: 6,
+      });
+      expect(signIn(await scan('at/password-field-nonstandard.html'))).toEqual([
+        'at/password-field-nonstandard #passcode needs-review',
+      ]);
+      const username = await scan('at/username-autocomplete-off.html');
+      expect(signIn(username)).toEqual(['at/username-autocomplete-off #username needs-review']);
+      expect(signIn(await scan('at/code-copy-blocked.html'))).toEqual([
+        'at/code-copy-blocked #setup-key needs-review',
+      ]);
+      const copy = expectFinding(await scan('at/code-copy-blocked.html'), {
+        ruleId: 'at/code-copy-blocked',
+        selector: '#setup-key',
+      });
+      expect(copy.evidence.data?.['problems']).toEqual(['select-none', 'copy-cancelled']);
+      for (const f of [...split, ...username]) {
+        if (SIGN_IN.includes(f.ruleId)) expect(f.tier).not.toBe('violation');
+        if (f.tier === 'needs-review') expect(f.question).toMatch(/\?$/);
+      }
+      for (const ok of [
+        'at/partial-password-ok.html',
+        'at/split-code-paste-ok.html',
+        'at/split-code-one-time-code-ok.html',
+        'at/password-field-nonstandard-ok.html',
+        'at/username-autocomplete-off-ok.html',
+        'at/code-copy-blocked-ok.html',
+      ]) {
+        expect({ ok, findings: await scan(ok) }).toEqual({ ok, findings: [] });
+      }
+    });
+
+    it('pastes into split code boxes without ever submitting or sending the code (#232)', async () => {
+      const fx = await harness.open('at/split-code-paste-ok.html');
+      const sent: string[] = [];
+      await fx.page.context().route('**/*', async (route) => {
+        if (route.request().method() !== 'GET') sent.push(route.request().method());
+        await route.continue();
+      });
+      // A page that sends the code and submits as soon as every box is filled.
+      await fx.page.evaluate(() => {
+        const w = window as unknown as { __submitted: number };
+        w.__submitted = 0;
+        const form = document.getElementById('verify') as HTMLFormElement;
+        form.addEventListener('submit', () => {
+          w.__submitted += 1;
+        });
+        document.addEventListener(
+          'paste',
+          () =>
+            setTimeout(() => {
+              void fetch('/verify', { method: 'POST', body: 'code' }).catch(() => undefined);
+              form.requestSubmit();
+              form.submit();
+            }, 10),
+          true,
+        );
+      });
+      const boxes = [1, 2, 3, 4, 5, 6].map((i) => `#digit-${i}`);
+      const filled = await fx.page.evaluate(pasteIntoBoxes, { boxes, code: '314159', wait: 120 });
+      expect(filled).toBe(6);
+      expect(
+        await fx.page.evaluate(() => (window as unknown as { __submitted: number }).__submitted),
+      ).toBe(0);
+      expect(fx.page.url()).toContain('split-code-paste-ok.html');
+      expect(sent).toEqual([]);
     });
 
     it('asks about instructions that point at something only by position, shape or sound (#460)', async () => {

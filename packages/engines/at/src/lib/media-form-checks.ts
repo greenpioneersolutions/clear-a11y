@@ -567,6 +567,9 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
           h.isVisible(el) &&
           !el.disabled &&
           !el.readOnly &&
+          // One box of a split code or a partial-password prompt holds one character, not the
+          // user's data: 1.3.5 doesn't apply (at/partial-password and at/split-code-paste do).
+          !(el instanceof HTMLInputElement && el.maxLength === 1) &&
           !closestDeep(el, '[aria-hidden=true], [inert], [role=search], search') &&
           // Custom comboboxes turn browser autofill off on purpose: it would fight their own popup.
           el.getAttribute('role') !== 'combobox' &&

@@ -3,6 +3,7 @@ import { IMAGE_OF_TEXT_QUESTION } from '@clear-a11y/engine-at/images-of-text';
 import { routeTitleFix, routeTitleParts } from './page-title/message.js';
 import { defaultTitleParts } from './page-title/template.js';
 import type { ElementInfo } from './element.js';
+import { authPasteParts } from './auth-paste/plugin.js';
 import { contextChangeParts } from './context-change/plugin.js';
 import { imageOfTextParts } from './images-of-text/plugin.js';
 import { expectedToken } from './input-purpose/plugin.js';
@@ -21,6 +22,7 @@ export const LINT_PLUGINS = [
   'page-language',
   'context-change',
   'images-of-text',
+  'auth-paste',
   'svelte',
 ] as const;
 export type LintPlugin = (typeof LINT_PLUGINS)[number];
@@ -697,6 +699,33 @@ const imageOfTextInSource: RepoRuleEntry = {
   },
 };
 
+/** A password or one-time code field whose paste handler cancels the paste (./auth-paste/). */
+const authPasteBlocked: RepoRuleEntry = {
+  wcag: ['3.3.8'],
+  title: 'Password or code field blocks paste',
+  message:
+    "This password or one-time code field cancels paste. People who use a password manager, or who copy a code from a text message, an email or an authenticator app, can't paste it in and must remember and retype it. That is hard or impossible for many people with memory, dyslexia, dyscalculia or motor disabilities, and it makes signing in a memory test.",
+  fix: 'Remove the code that cancels paste on this field: the preventDefault() call in its paste handler, or Vue\'s .prevent modifier on @paste. If the handler spreads a pasted code over split boxes, read the pasted text with event.clipboardData.getData("text") and fill the boxes with it instead of dropping it. Give the field the right autocomplete token: current-password, new-password or one-time-code.',
+  tier: 'likely',
+  fixFor: (ctx) => {
+    const { field, handler } = authPasteParts(ctx.lintMessage);
+    if (!field || !handler) return undefined;
+    const token = field === 'password' ? 'current-password (or new-password)' : 'one-time-code';
+    const remove = handler.startsWith('@')
+      ? `the .prevent modifier from ${handler}`
+      : `${handler} from the paste handler`;
+    return `Remove ${remove}, so pasted text reaches the field. If the handler fills split code boxes, read the text with event.clipboardData.getData("text") and put it in the boxes. Give the field autocomplete="${token}".`;
+  },
+  dataFor: (ctx): Record<string, string | number> => {
+    const { field, handler, handlerLine } = authPasteParts(ctx.lintMessage);
+    return {
+      ...(field ? { field } : {}),
+      ...(handler ? { handler } : {}),
+      ...(handlerLine ? { handlerLine } : {}),
+    };
+  },
+};
+
 // ---------------------------------------------------------------------------------------------
 // Svelte compiler accessibility warnings (./svelte/), Svelte 4 codes normalized to Svelte 5's.
 // Each mapping follows the jsx-a11y rule the Svelte check was ported from (most share its name);
@@ -906,6 +935,9 @@ export const RULE_MAP: Readonly<Record<string, RepoRuleEntry>> = {
 
   // Our images-of-text plugin (./images-of-text/plugin.ts): engine-at's 1.4.5 markup signals
   'images-of-text/image-of-text': imageOfTextInSource,
+
+  // Our auth-paste plugin (./auth-paste/plugin.ts): paste blocked on password and code fields
+  'auth-paste/paste-blocked': authPasteBlocked,
 
   // The Svelte compiler's accessibility warnings (./svelte/), when svelte is installed next to
   // Clear A11Y. Keys are Svelte 5 codes; Svelte 4's hyphenated codes are normalized to them.

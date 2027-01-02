@@ -23,6 +23,27 @@ No CAPTCHA finding is ever a `violation`. A missing `alt` on a CAPTCHA image is 
 
 The word "captcha" in ordinary text, or in a product photo's file name, is not a CAPTCHA and is never reported.
 
+## Sign-in without a CAPTCHA
+
+A sign-in step can be a cognitive function test with no CAPTCHA at all: remembering a password, counting through it, or transcribing a code. WCAG 3.3.8 allows it only with another method or a mechanism that helps, and the most common mechanisms are password managers and paste. These checks find the steps that shut them out. None of them is ever a `violation`.
+
+| Rule                                                             | What it finds                                                                                               | Tier           |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------- |
+| [`at/auth-paste-blocked`](auth-paste-blocked.md)                 | A password or one-time-code field cancels paste, or the login password has `autocomplete="off"`             | `likely`       |
+| [`at/partial-password`](partial-password.md)                     | "Characters 2, 5 and 8 of your password" in one-character boxes                                             | `likely`       |
+| [`at/split-code-paste`](split-code-paste.md)                     | A code split into boxes, with no `autocomplete="one-time-code"`, that a pasted code doesn't fill (F109)     | `likely`       |
+| [`at/password-field-nonstandard`](password-field-nonstandard.md) | A password field that isn't `type="password"`, or is read-only behind an on-screen keypad                   | `needs-review` |
+| [`at/username-autocomplete-off`](username-autocomplete-off.md)   | `autocomplete="off"` on the username of a sign-in form (H100)                                               | `needs-review` |
+| [`at/code-copy-blocked`](code-copy-blocked.md)                   | A sign-in code shown on screen that can't be selected or copied                                             | `needs-review` |
+| [`repo/auth-paste/paste-blocked`](../repo/auth-paste.md)         | `onPaste={(e) => e.preventDefault()}` and similar on password and code fields in source, with file and line | `likely`       |
+
+Two of them dispatch events, on a fresh load and never in or near a CAPTCHA:
+
+- **Split code boxes:** engine-at pastes a made-up code into the first box with a synthetic, cancelable `paste` event, the same way `at/auth-paste-blocked` tests paste, then counts the boxes that filled. While it does, the page's forms can't submit and requests other than GET are refused, so a page that sends the code when the last box fills sends nothing. The page is loaded again afterwards.
+- **Shown codes:** a cancelable `copy` event is dispatched on a code next to sign-in words ("verification code", "backup codes", "setup key"), and `user-select` is read around it.
+
+The other checks only read the page, so they also run on the steps of a [recorded flow](../../flows.md), which is how most second steps (a code, a recovery page) are reached.
+
 ## What Clear A11Y never does
 
 Clear A11Y never tries to solve, get past or farm out a CAPTCHA.

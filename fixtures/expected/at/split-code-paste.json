@@ -1,0 +1,15 @@
+{
+  "page": "at/split-code-paste.html",
+  "title": "Check it is you: a code split into boxes",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/split-code-paste#1",
+      "wcag": ["3.3.8"],
+      "selector": "#code-boxes | #digit-1",
+      "layer": "at",
+      "description": "The one-time code is split into six boxes with no autocomplete=\"one-time-code\", and pasting the code fills only the first box, so people must transcribe it box by box (F109).",
+      "ruleId": "at/split-code-paste"
+    }
+  ]
+}

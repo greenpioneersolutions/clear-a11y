@@ -11,6 +11,8 @@ import { runMediaAndFormChecks } from './media-form-checks.js';
 import { runStructureChecks } from './structure-checks.js';
 import { runSensoryChecks } from './sensory-checks.js';
 import { runCaptchaChecks } from './captcha-checks.js';
+import { runSignInChecks } from './sign-in-checks.js';
+import { probeSignIn } from './sign-in-probes.js';
 import { runSequenceChecks } from './sequence-checks.js';
 import { runLanguageChecks } from './language-checks.js';
 import {
@@ -69,7 +71,10 @@ export function phasesFor(ctx: Pick<PageContext, 'state' | 'stateMeta'>): {
  *    sensory checks ask about sentences that point at something only by its position, shape,
  *    size or a sound ("the menu on the right") and don't name it; CAPTCHA checks read the host
  *    page only (never a provider's frame, never a click) for CAPTCHAs without purpose text or an
- *    alternative, CAPTCHA services to ask about, and puzzles in sign-in forms;
+ *    alternative, CAPTCHA services to ask about, and puzzles in sign-in forms; sign-in checks read
+ *    partial-password prompts, password fields that aren't type="password" or are read-only
+ *    behind a keypad, and autocomplete="off" on a sign-in username (a probe later pastes a code
+ *    into split code boxes and tries to copy a sign-in code shown on the page);
  *    structure checks compare computed styles with the markup (text styled as a heading or a list,
  *    a header row made of data cells, a hint not linked to its field, text inserted with CSS);
  *    sequence checks read words spelled with spaces between their letters, columns and tables
@@ -116,6 +121,7 @@ export function createAtEngine(): Engine {
       findings.push(...(await runContentChecks(ctx)));
       findings.push(...(await runSensoryChecks(ctx)));
       findings.push(...(await runCaptchaChecks(ctx)).findings);
+      findings.push(...(await runSignInChecks(ctx)));
       const alternatives = await runHiddenAlternativeChecks(ctx);
       findings.push(...alternatives.findings);
       findings.push(...(await runImageOfTextChecks(ctx)));
@@ -165,6 +171,8 @@ export function createAtEngine(): Engine {
         if (phases.replay) findings.push(...(await prober.probeReplay()));
         if (phases.buttons && !prober.outOfTime())
           findings.push(...(await prober.probeInteractions()));
+        // Split code boxes that ignore a pasted code, and sign-in codes that can't be copied.
+        if (phases.buttons && !prober.outOfTime()) findings.push(...(await probeSignIn(prober)));
         if (phases.buttons && !prober.outOfTime())
           findings.push(...(await probeTransientMessages(prober, config)));
         if (phases.buttons && !prober.outOfTime()) findings.push(...(await prober.probeFields()));
