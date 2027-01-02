@@ -7,6 +7,7 @@ import {
   ringContrast,
 } from './pixels.js';
 import type { RgbaImage } from './png.js';
+import { detectFocusIndicatorContrast } from '../rules/focus-indicator-contrast.js';
 
 /** A width x height image filled with one color, with optional per-pixel overrides. */
 function image(
@@ -264,5 +265,114 @@ describe('ringContrast', () => {
 
   it('rejects images of different sizes', () => {
     expect(() => ringContrast(image(2, 2, WHITE), image(3, 2, WHITE), BOX)).toThrow(/sizes differ/);
+  });
+
+  /** Whether keyboard/focus-indicator-contrast would report this ring on the 8 x 8 box. */
+  const reported = (ring: ReturnType<typeof ringContrast>) =>
+    detectFocusIndicatorContrast({
+      ring,
+      shortSide: BOX.width,
+      outlineAuto: false,
+      inFrame: false,
+      onlyShift: false,
+    });
+
+  it('lets the best-contrast tone of a two-tone ring count (Understanding 1.4.11 and 2.4.7)', () => {
+    // A 1 px dark ring (box-shadow) right outside the box, with a 2 px light-gray outline around
+    // it. The gray is most of the ring and has 1.6:1, but the dark part has over 3:1 against the
+    // page, and any part of the indicator with enough contrast is enough.
+    const rings = { ...ringAt(1, DARK), ...ringAt(2, GRAY), ...ringAt(3, GRAY) };
+    const r = ringContrast(control(WHITE, WHITE), control(WHITE, WHITE, rings), BOX);
+    expect(r.ring).toEqual(GRAY);
+    expect(r.contrasting).toBe(44);
+    expect(r.changed).toBe(44 + 52 + 60);
+    expect(reported(r)).toBe(false);
+  });
+
+  it('reports a two-tone ring when neither tone reaches 3:1', () => {
+    const PALE: Color = [0xe4, 0xe4, 0xe4];
+    const rings = { ...ringAt(1, GRAY), ...ringAt(2, PALE), ...ringAt(3, PALE) };
+    const r = ringContrast(control(WHITE, WHITE), control(WHITE, WHITE, rings), BOX);
+    expect(r.contrasting).toBe(0);
+    expect(reported(r)).toBe(true);
+  });
+
+  it('names the dominant ring color, not the anti-aliased corner pixels', () => {
+    // A 2 px ring whose eight corner pixels are blended with the page, as rounded corners are.
+    const BLEND: Color = [0x8c, 0xaf, 0xd9];
+    const rings = { ...ringAt(1, BLUE), ...ringAt(2, BLUE) };
+    for (const d of [1, 2]) {
+      const x0 = BOX.x - d - 1;
+      const y0 = BOX.y - d - 1;
+      const x1 = BOX.x + BOX.width + d;
+      const y1 = BOX.y + BOX.height + d;
+      for (const [x, y] of [
+        [x0, y0],
+        [x1, y0],
+        [x0, y1],
+        [x1, y1],
+      ] as const) {
+        rings[y * W + x] = BLEND;
+      }
+    }
+    const r = ringContrast(control(WHITE, WHITE), control(WHITE, WHITE, rings), BOX);
+    expect(r.ring).toEqual(BLUE);
+    expect(r.outsideRatio).toBeGreaterThanOrEqual(3);
+    // The blended corners have under 3:1, but the rest of the ring is plenty.
+    expect(r.contrasting).toBe(r.changed - 8);
+    expect(reported(r)).toBe(false);
+  });
+
+  it('keeps a faint anti-aliased ring reported, with the dominant color in the numbers', () => {
+    const SOFT: Color = [0xe8, 0xe8, 0xe8];
+    const rings = { ...ringAt(1, GRAY), ...ringAt(2, GRAY) };
+    const corner = (BOX.y - 3) * W + (BOX.x - 3);
+    rings[corner] = SOFT;
+    const r = ringContrast(control(WHITE, WHITE), control(WHITE, WHITE, rings), BOX);
+    expect(r.ring).toEqual(GRAY);
+    expect(r.outsideRatio).toBe(1.6);
+    expect(reported(r)).toBe(true);
+  });
+
+  /** A box at the crop's left edge: its ring's left side is off the screen. */
+  const EDGE_BOX = { x: 0, y: 6, width: 8, height: 8 };
+  function edgeRing(color: Color): Record<number, Color> {
+    const out: Record<number, Color> = {};
+    // A 1 px ring 1 px outside the box: its top and bottom rows run from the crop's edge (x 0 to
+    // 9), and its right column fills the rows between them (y 5 to 14).
+    const right = EDGE_BOX.width + 1;
+    for (let x = 0; x <= right; x++) {
+      out[(EDGE_BOX.y - 2) * W + x] = color;
+      out[(EDGE_BOX.y + EDGE_BOX.height + 1) * W + x] = color;
+    }
+    for (let y = EDGE_BOX.y - 1; y <= EDGE_BOX.y + EDGE_BOX.height; y++) {
+      out[y * W + right] = color;
+    }
+    return out;
+  }
+  function edgeControl(extra: Record<number, Color> = {}) {
+    const px: Record<number, Color> = {};
+    for (let y = EDGE_BOX.y; y < EDGE_BOX.y + EDGE_BOX.height; y++)
+      for (let x = 0; x < EDGE_BOX.width; x++) px[y * W + x] = WHITE;
+    return image(W, W, WHITE, { ...px, ...extra });
+  }
+
+  it('measures the visible sides of a ring that is partly off the screen', () => {
+    const faint = ringContrast(edgeControl(), edgeControl(edgeRing(GRAY)), EDGE_BOX);
+    expect(faint.changed).toBe(10 + 10 + 10);
+    expect(faint.contrasting).toBe(0);
+    expect(reported(faint)).toBe(true);
+    const dark = ringContrast(edgeControl(), edgeControl(edgeRing(BLUE)), EDGE_BOX);
+    expect(dark.contrasting).toBe(dark.changed);
+    expect(reported(dark)).toBe(false);
+  });
+
+  it('leaves a ring with too few pixels on the screen to the focus-visible question', () => {
+    // Only three pixels of the ring are in the crop: too few to call it an indicator, so
+    // keyboard/focus-not-visible decides (and asks, when the change is weak).
+    const px = { [5 * W]: GRAY, [5 * W + 1]: GRAY, [5 * W + 2]: GRAY };
+    const r = ringContrast(edgeControl(), edgeControl(px), EDGE_BOX);
+    expect(r.changed).toBe(3);
+    expect(reported(r)).toBe(false);
   });
 });

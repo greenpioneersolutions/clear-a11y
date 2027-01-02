@@ -208,6 +208,27 @@ describe('engine-widgets (integration)', () => {
     });
   });
 
+  describe('widgets/carousel-keyboard', () => {
+    it('finds slides no key changes and a picker that marks the wrong slide', async () => {
+      const findings = await scan('widgets/carousel-keyboard.html');
+      expect(
+        expectFinding(findings, { ruleId: 'widgets/carousel-keyboard', selector: '#trips' }),
+      ).toMatchObject({ tier: 'violation', wcag: ['2.1.1'] });
+      const picker = expectFinding(findings, {
+        ruleId: 'widgets/carousel-keyboard',
+        selector: '#review-dot-2',
+      });
+      expect(picker).toMatchObject({ tier: 'violation', wcag: ['4.1.2'] });
+      expect(picker.message).toContain('#review-dot-1');
+      // The review buttons are native: Enter changes the review, so no 2.1.1 there.
+      expectNoFinding(findings, { ruleId: 'widgets/carousel-keyboard', selector: '#reviews' });
+    });
+
+    it('accepts the APG carousel with a picker that follows the slide', async () => {
+      expect(await scan('widgets/carousel-keyboard-ok.html')).toEqual([]);
+    });
+  });
+
   describe('widgets/disclosure-keyboard', () => {
     it('finds a click-only toggle and a stale aria-expanded', async () => {
       const findings = await scan('widgets/disclosure-keyboard.html');
@@ -428,6 +449,65 @@ describe('engine-widgets (integration)', () => {
       });
       expectNoFinding(await scan('wcag/2-5-7-dragging-movements-ok.html'), {
         ruleId: 'widgets/drag-keyboard',
+      });
+    });
+  });
+
+  describe('widgets/consent-banner-keyboard', () => {
+    it('finds a cookie wall keyboard users reach only after the page behind it', async () => {
+      const findings = await scan('widgets/consent-banner-keyboard.html');
+      const f = expectFinding(findings, {
+        ruleId: 'widgets/consent-banner-keyboard',
+        wcag: '2.4.3',
+        selector: '#consent',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.message).toContain('6 controls hidden behind it');
+    });
+
+    it('accepts a banner that comes first in the page', async () => {
+      expectNoFinding(await scan('widgets/consent-banner-keyboard-ok.html'), {
+        ruleId: 'widgets/consent-banner-keyboard',
+      });
+    });
+  });
+
+  describe('widgets/treegrid-keyboard', () => {
+    it('finds a click-only row, a stale aria-expanded and rows Down Arrow never reaches', async () => {
+      const findings = await scan('widgets/treegrid-keyboard.html');
+      const rule = 'widgets/treegrid-keyboard';
+      expect(
+        expectFinding(findings, { ruleId: rule, wcag: '2.1.1', selector: '#thread-1' }).tier,
+      ).toBe('violation');
+      expect(
+        expectFinding(findings, { ruleId: rule, wcag: '4.1.2', selector: '#folder-src' }).tier,
+      ).toBe('violation');
+      expect(
+        expectFinding(findings, { ruleId: rule, wcag: '2.1.1', selector: '#budget' }).message,
+      ).toContain('#budget-venue');
+    });
+
+    it('accepts row focus with Right Arrow and cell-only focus with Enter', async () => {
+      expectNoFinding(await scan('widgets/treegrid-keyboard-ok.html'), {
+        ruleId: 'widgets/treegrid-keyboard',
+      });
+    });
+  });
+
+  describe('widgets/feed-keyboard', () => {
+    it('finds a feed that keeps loading so Tab never reaches the footer', async () => {
+      const f = expectFinding(await scan('widgets/feed-keyboard.html'), {
+        ruleId: 'widgets/feed-keyboard',
+        wcag: '2.1.1',
+        selector: '#news',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.message).toContain('#footer-about');
+    });
+
+    it('accepts a feed that loads more only with a button', async () => {
+      expectNoFinding(await scan('widgets/feed-keyboard-ok.html'), {
+        ruleId: 'widgets/feed-keyboard',
       });
     });
   });

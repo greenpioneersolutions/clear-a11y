@@ -1,0 +1,15 @@
+{
+  "page": "flow/permit-details.html",
+  "title": "Parking permit flow, step 2: a Continue link covered under text spacing",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "flow/permit-details#1",
+      "wcag": ["1.4.12"],
+      "selector": "#continue | #permit-note",
+      "layer": "visual",
+      "description": "The permit note is positioned over the panel and the Continue link sits at a fixed offset under it. With the WCAG line height of 1.5 the note grows over the whole link, so the link can't be clicked. On its own page engine-visual finds it; in fixtures/flows/permit-renewal.flow.json the runner's text spacing journey check finds that the flow's Continue step fails only with the spacing (visual/text-spacing-step-blocked, checked by the runner's integration test with a raised replay limit, not scored by the benchmark).",
+      "ruleId": "visual/text-spacing-control-lost"
+    }
+  ]
+}

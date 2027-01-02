@@ -107,6 +107,38 @@ export const MARKETING_PAGES: readonly MarketingPage[] = [
   },
 ];
 
+/**
+ * An essay in What we believe (#223, #224): a page in the marketing layout, set with the essay
+ * layout. Essays are not marketing pages under ADR 0033: they carry no planted problems and stay
+ * in the docs dogfood scan's zero-findings list, like the docs.
+ */
+export interface EssayPage extends SitePage {
+  /** The line under the title. */
+  dek: string;
+  /** First published, ISO (2027-01-01). */
+  date: string;
+}
+
+/** The essays in What we believe, newest first. */
+export const ESSAYS: readonly EssayPage[] = [
+  {
+    path: 'what-we-believe/top-25-accessibility-failures/',
+    label: 'The accessibility failures audits find most',
+    title: 'The accessibility failures audits find most',
+    description:
+      'The WCAG success criteria accessibility audits fail most often, what it takes to catch each kind, and where Clear A11Y stands.',
+    dek: 'Most of them are the ones a rules scanner can’t see. Here is the list, what it takes to catch each kind, and where Clear A11Y stands on every one.',
+    date: '2027-01-01',
+  },
+];
+
+/** The essay at `path`; throws at build time for a path that isn't in the list. */
+export function essayPage(path: string): EssayPage {
+  const page = ESSAYS.find((p) => p.path === path);
+  if (!page) throw new Error(`No essay at "${path}" in src/site/pages.ts.`);
+  return page;
+}
+
 /** Docs pages the shared header and footer link to. */
 export const DOCS_LINKS = {
   home: { path: 'docs/', label: 'Docs' },

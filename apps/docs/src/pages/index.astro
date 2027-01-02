@@ -22,14 +22,14 @@ import Stat from '../components/brand/Stat.astro';
 import TierBadge from '../components/brand/TierBadge.astro';
 import MarketingLayout from '../layouts/MarketingLayout.astro';
 import { repoUrl } from '../site/links.ts';
-import { DOCS_LINKS, HOME, marketingPage } from '../site/pages.ts';
+import { DOCS_LINKS, HOME, essayPage, marketingPage } from '../site/pages.ts';
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
 const to = (path: string) => `${base}${path}`;
 const howItWorks = marketingPage('how-it-works/');
 const whatWeBelieve = marketingPage('what-we-believe/');
 const scanThisPage = marketingPage('scan-this-page/');
-const top25 = 'blog/top-25-wcag-failures/';
+const top25 = essayPage('what-we-believe/top-25-accessibility-failures/');
 const repo = repoUrl(process.env['DOCS_REPO_URL']);
 
 const sources = {
@@ -168,9 +168,9 @@ const sources = {
   >
     <ul class="grid cards">
       <li>
-        <Card title="The Top 25 WCAG failures" href={to(top25)}>
-          The failures audits find most often, where Clear A11Y stands on each one, and what the
-          rest of the market does.
+        <Card title={top25.title} href={to(top25.path)}>
+          Most of them are the ones a rules scanner can’t see. The list, and where Clear A11Y
+          stands on each one.
         </Card>
       </li>
       <li>

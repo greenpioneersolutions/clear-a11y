@@ -8,7 +8,7 @@ import { scan } from '@clear-a11y/runner';
 import { startStaticServer, type StaticServer } from '@clear-a11y/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkLinks, type BuiltPage } from '../scripts/lib/links.ts';
-import { SITE_PAGES } from '../src/site/pages.ts';
+import { ESSAYS, SITE_PAGES } from '../src/site/pages.ts';
 import { comparePlanted, DEMO_PAGES } from '../src/site/planted.ts';
 
 /**
@@ -48,6 +48,8 @@ const PAGES = [
   'reference/rules/by-wcag/',
   'concepts/coverage/',
   'blog/top-25-wcag-failures/',
+  // Essays in What we believe: marketing layout, docs standard (no planted problems, ADR 0033).
+  ...ESSAYS.map((p) => p.path),
   'contributing/design-system/',
 ];
 /** Time limit for the full scan of one page (every engine, both viewports, explored states). */

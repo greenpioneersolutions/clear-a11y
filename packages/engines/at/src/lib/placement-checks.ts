@@ -276,7 +276,7 @@ export async function runPlacementChecks(ctx: PageContext): Promise<Finding[]> {
           .map((x) => x.id)
           .filter(Boolean);
         for (const id of ids) {
-          const e = CSS.escape(id);
+          const e = h.escape(id);
           for (const f of Array.from(
             document.querySelectorAll(`[aria-errormessage~="${e}"]`),
           ).slice(0, 5))

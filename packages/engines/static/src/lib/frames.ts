@@ -37,8 +37,8 @@ export function collectFrames(selectors: readonly string[]): FrameRead {
     return `${s.length}:${x >>> 0}`;
   };
   const localSelector = (el: Element, root: Document | ShadowRoot): string => {
-    if (el.id && root.querySelectorAll(`#${CSS.escape(el.id)}`).length === 1)
-      return `#${CSS.escape(el.id)}`;
+    if (el.id && root.querySelectorAll(`#${h.escape(el.id)}`).length === 1)
+      return `#${h.escape(el.id)}`;
     const parts: string[] = [];
     for (let e: Element | null = el; e && e.parentNode; e = e.parentElement) {
       const tag = e.tagName.toLowerCase();

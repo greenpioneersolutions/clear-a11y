@@ -194,13 +194,13 @@ export function judgeStatusMessages(
 
 /**
  * at/status-message-politeness for one action: questions about announcements whose politeness
- * doesn't fit how urgent their text reads. Used after presses, typing and changes, and after a
- * form submit.
+ * doesn't fit how urgent their text reads. Used after presses, typing and changes, after a form
+ * submit, and for what page timers announce with no action (`judgeTimedMessages`).
  */
 export function judgePoliteness(
   ctx: Pick<PageContext, 'url' | 'state' | 'viewport'>,
   announcements: readonly Announcement[],
-  action: { selector: string; kind: StatusAction['kind'] | 'submit'; phrase: string },
+  action: { selector: string; kind: StatusAction['kind'] | 'submit' | 'timer'; phrase: string },
 ): Finding[] {
   return detectStatusMessagePoliteness(announcements).map(({ announcement: a, urgency }) => {
     const said = quote(a.text);

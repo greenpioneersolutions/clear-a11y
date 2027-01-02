@@ -1,0 +1,23 @@
+{
+  "page": "at/frame-language-missing.html",
+  "title": "Visit the library: frames whose pages set no language",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/frame-language-missing#hours-frame",
+      "wcag": ["3.1.1"],
+      "selector": "#hours-frame",
+      "layer": "at",
+      "description": "The page says lang=\"en\", but the document inside the opening-hours frame has no lang, and a frame doesn't take the page's language, so screen readers read its text with the user's default voice.",
+      "ruleId": "at/frame-language-missing"
+    },
+    {
+      "id": "at/frame-language-missing#parking-frame",
+      "wcag": ["3.1.1"],
+      "selector": "#parking-frame",
+      "layer": "at",
+      "description": "lang=\"en\" is on the <iframe> element, which doesn't reach the document inside it: that document has no lang, so screen readers read the frame's text with the user's default voice.",
+      "ruleId": "at/frame-language-missing"
+    }
+  ]
+}

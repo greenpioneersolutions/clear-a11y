@@ -242,6 +242,8 @@ export const RELATIONSHIP_REQUIREMENTS: Readonly<
   slider: [],
   radiogroup: activeDescendant('radiogroup'),
   tree: activeDescendant('tree'),
+  treegrid: activeDescendant('treegrid'),
+  feed: [],
   'custom-control': [],
   'unmarked-tabs': [],
   'unmarked-accordion': [],
@@ -249,4 +251,6 @@ export const RELATIONSHIP_REQUIREMENTS: Readonly<
   drag: [],
   'nav-menu': [],
   lightbox: [],
+  carousel: [],
+  'consent-banner': [],
 });
