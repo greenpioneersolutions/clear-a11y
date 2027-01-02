@@ -25,6 +25,8 @@
         from { background-position: 0% 50%; }
         to { background-position: 100% 50%; }
       }
+      /* On the dark scrim, the focus ring is white, so it stands out (the blue one wouldn't). */
+      .scrim :focus-visible { outline-color: #ffffff; }
       .scrim { padding: 16px; box-sizing: border-box; background: rgba(20, 24, 32, 0.75); border-radius: 4px; }
       #hero-title { margin: 0 0 8px; color: #ffffff; }
       #hero-caption { margin: 0 0 16px; color: #ffffff; font-size: 18px; }
