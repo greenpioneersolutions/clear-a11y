@@ -151,12 +151,7 @@ export function mergeShards(
 
   // A finding is keyed by the page it was reported on, which is normally the scanned page but can
   // be a page of another shard: join the lists rather than replace them.
-  const byPage = new Map<string, Finding[]>();
-  for (const s of [...shards].sort((a, b) => a.shard.index - b.shard.index))
-    for (const [page, findings] of Object.entries(s.findingsByPage))
-      byPage.set(page, [...(byPage.get(page) ?? []), ...findings]);
-
-  const scored = scoreBenchmark(expected, byPage, options);
+  const scored = scoreBenchmark(expected, findingsOfShards(shards), options);
   const carrier = shards.find((s) => s.repo || s.pdf || s.flash || s.ocr || s.native);
   const tabWalk = mergeTabWalkTiming(shards);
   return {
@@ -169,6 +164,19 @@ export function mergeShards(
     ...(carrier?.native ? { native: carrier.native } : {}),
     ...(tabWalk ? { tabWalk } : {}),
   };
+}
+
+/**
+ * Every shard's findings, keyed by page. A finding is keyed by the page it was reported on, which
+ * is normally the scanned page but can be a page of another shard: the lists are joined rather
+ * than replaced, in shard order.
+ */
+export function findingsOfShards(shards: readonly BenchShardFile[]): Map<string, Finding[]> {
+  const byPage = new Map<string, Finding[]>();
+  for (const s of [...shards].sort((a, b) => a.shard.index - b.shard.index))
+    for (const [page, findings] of Object.entries(s.findingsByPage))
+      byPage.set(page, [...(byPage.get(page) ?? []), ...findings]);
+  return byPage;
 }
 
 /**

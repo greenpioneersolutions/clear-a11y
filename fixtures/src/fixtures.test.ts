@@ -11,6 +11,9 @@ import {
   siteDir,
 } from './index.js';
 
+/** The 1.3.2 techniques the benchmark splits recall by (TECHNIQUES_132 in tools/bench). */
+const TECHNIQUES_132 = ['F1', 'F32', 'F33', 'F34', 'F49', 'H34', 'H56'];
+
 const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)],
@@ -69,6 +72,17 @@ describe('fixtures', () => {
           );
       }
       expect(page.group, `${page.page}: seeded pages have no group`).toBeUndefined();
+      // 1.3.2 technique tags (#562): optional, read by the benchmark's per-technique table only.
+      const raw = JSON.parse(readFileSync(file, 'utf-8')) as {
+        issues: Array<{ id: string; wcag: string[]; techniques?: unknown }>;
+      };
+      for (const issue of raw.issues) {
+        if (issue.techniques === undefined) continue;
+        expect(issue.wcag, `${issue.id}: techniques are for 1.3.2 issues`).toContain('1.3.2');
+        expect(Array.isArray(issue.techniques) && issue.techniques.length > 0, issue.id).toBe(true);
+        for (const t of issue.techniques as unknown[])
+          expect(TECHNIQUES_132, `${issue.id}: technique "${String(t)}"`).toContain(t);
+      }
     },
   );
 
