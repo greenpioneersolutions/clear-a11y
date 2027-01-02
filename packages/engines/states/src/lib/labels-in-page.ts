@@ -33,9 +33,20 @@ export interface FieldInstructions {
   idName: string;
 }
 
-/** Empty, enabled, editable text fields that are visible, in document order. */
-export function collectTypingFields(args: { max: number }): TypingField[] {
+/**
+ * Empty, enabled, editable text fields that are visible, in document order. Fields in or near a
+ * CAPTCHA (`captcha`, a selector list from `captchaGuard`) are left out (#232).
+ */
+export function collectTypingFields(args: { max: number; captcha: string }): TypingField[] {
   const H = window.__clearA11y as PageHelpers; // installed by ensureHelpers
+  // #232: never type into a CAPTCHA, or into any field of a form that holds one.
+  const nearCaptcha = (el: Element): boolean => {
+    try {
+      return !!el.closest(args.captcha) || !!el.closest('form')?.querySelector(args.captcha);
+    } catch {
+      return true;
+    }
+  };
   const types = new Set(['', 'text', 'search', 'email', 'tel', 'url', 'password', 'number']);
   const out: TypingField[] = [];
   const all = document.querySelectorAll('input, textarea');
@@ -47,7 +58,8 @@ export function collectTypingFields(args: { max: number }): TypingField[] {
       el.disabled ||
       el.readOnly ||
       el.value !== '' ||
-      el.closest('[inert], [aria-hidden="true"]')
+      el.closest('[inert], [aria-hidden="true"]') ||
+      nearCaptcha(el)
     )
       continue;
     if (

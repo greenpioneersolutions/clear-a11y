@@ -37,6 +37,7 @@ import { installListenerSpy } from './listener-spy.js';
 import { controlChanged, snapshotControl, type ControlSnapshot } from './control-snapshot.js';
 import { actionLeftPage } from './left-page.js';
 import { installAtRecorder, type ChangedElement, type ProbeReport } from './recorder.js';
+import { keepAwayFromCaptcha } from './captcha-guard.js';
 import { settleStatus } from './status-check.js';
 import { judgePoliteness, judgeStatusMessages, type StatusObservation } from './status-messages.js';
 import { keepSafeToProbe, UNSAFE_CONTROL_NAME } from './safe-controls.js';
@@ -352,7 +353,12 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
     if (this.config.probeButtons === 0) return [];
     const findings: Finding[] = [];
     await this.fresh();
-    const buttons = await this.buttons(this.config.probeButtons);
+    // #232: also leaves out buttons in a form whose text field asks a CAPTCHA question.
+    const buttons = await keepAwayFromCaptcha(
+      this.page,
+      await this.buttons(this.config.probeButtons),
+      (b) => b.selector,
+    );
     const cdp = await Cdp.open(this.page).catch(() => undefined);
     try {
       let dirty = false;
@@ -666,7 +672,12 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
     if (this.config.probeForms === 0) return [];
     const findings: Finding[] = [];
     await this.fresh();
-    const forms = await this.forms(this.config.probeForms);
+    // #232: also leaves out forms whose text field asks a CAPTCHA question ("What is 3 + 4?").
+    const forms = await keepAwayFromCaptcha(
+      this.page,
+      await this.forms(this.config.probeForms),
+      (f) => f.selector,
+    );
     for (const form of forms) {
       // A form skipped anyway is not work the budget cut, so check that first.
       if (!form.submitter || form.nativeValidation) continue;

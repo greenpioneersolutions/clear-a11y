@@ -5,6 +5,7 @@ import {
   detectToggleStateNotUpdated,
   toggleStateNotUpdatedRule,
 } from '../rules/toggle-state-not-updated.js';
+import { keepAwayFromCaptcha } from './captcha-guard.js';
 import { Cdp } from './cdp.js';
 import { snapshotControl, type ControlSnapshot } from './control-snapshot.js';
 import { atFinding, quote } from './findings.js';
@@ -202,7 +203,12 @@ export async function probeToggles(d: ToggleDriver, enabled: boolean): Promise<F
   const any = await d.page.evaluate(listToggleTargets, MAX_TOGGLES).catch(() => []);
   if (!any.length) return [];
   await d.fresh();
-  const targets = await d.page.evaluate(listToggleTargets, MAX_TOGGLES);
+  // #232: nothing in a CAPTCHA, or in a form that holds one, is pressed.
+  const targets = await keepAwayFromCaptcha(
+    d.page,
+    await d.page.evaluate(listToggleTargets, MAX_TOGGLES),
+    (t) => t.selector,
+  );
   const findings: Finding[] = [];
   const cdp = await Cdp.open(d.page).catch(() => undefined);
   if (!cdp) return [];

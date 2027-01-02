@@ -1679,7 +1679,14 @@ async function checkTypedLabels(ex: Explorer): Promise<void> {
   await fresh(ex);
   let fields: TypingField[];
   try {
-    fields = await ex.page.evaluate(collectTypingFields, { max: MAX_TYPED_FIELDS });
+    // #232: never type into a CAPTCHA, a form that holds one, or a field that asks a CAPTCHA
+    // question outside a form.
+    fields = (
+      await ex.page.evaluate(collectTypingFields, {
+        max: MAX_TYPED_FIELDS,
+        captcha: await captchaGuard(ex.page),
+      })
+    ).filter((f) => !isCaptchaQuestion(f.name));
   } catch (err) {
     ex.ctx.log.debug('states: could not collect text fields', { error: String(err) });
     return;

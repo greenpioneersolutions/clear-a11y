@@ -397,7 +397,7 @@ export async function discoverStates(
   const pageLang = languageTarget ? await page.evaluate(readDocumentLang).catch(() => '') : '';
   const selectOptions: SelectSwitchControl[] = languageTarget
     ? await page
-        .evaluate(readLanguageSelects, { maxSelects: 10, maxOptions: 100, destructive })
+        .evaluate(readLanguageSelects, { maxSelects: 10, maxOptions: 100, destructive, captcha })
         .then((list) =>
           recheckNames(list, (o) => [o.name, ...(o.tested ?? [])]).kept.map(
             ({ tested: _tested, ...o }) => o,
@@ -508,6 +508,7 @@ export async function discoverStates(
           roots: content,
           max: MAX_MENU_CONTROLS,
           destructive,
+          captcha,
         })
         .then((list) => recheckNames(list, (c) => [c.name]).kept)
         .catch(() => []);

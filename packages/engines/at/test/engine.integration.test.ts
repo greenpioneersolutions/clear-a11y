@@ -289,21 +289,28 @@ describe('engine-at (integration)', () => {
       }
     });
 
-    it('never presses, types into or submits anything in a CAPTCHA form (#232)', async () => {
-      for (const path of ['at/captcha-sign-in.html', 'at/captcha-purpose-missing-ok.html']) {
+    it('never presses, types into, pastes into or submits anything in a CAPTCHA form (#232)', async () => {
+      for (const path of [
+        'at/captcha-sign-in.html',
+        'at/captcha-sign-in-sum.html',
+        'at/captcha-purpose-missing-ok.html',
+      ]) {
         const fx = await harness.open(path);
         const touched: string[] = [];
         await fx.page.exposeFunction('__captchaTouched', (what: string) => {
           touched.push(what);
         });
         await fx.page.addInitScript(() => {
-          for (const type of ['click', 'submit', 'input', 'change']) {
+          const types = ['click', 'pointerdown', 'keydown', 'paste', 'submit', 'input', 'change'];
+          for (const type of types) {
             document.addEventListener(
               type,
               (e) => {
                 const t = e.target instanceof Element ? e.target : null;
                 const form = t?.closest('form');
-                if (t && (t.closest('fieldset') || form?.querySelector('#captcha-image'))) {
+                const inCaptchaForm =
+                  !!form?.querySelector('#captcha-image') || !!form?.querySelector('#sum-answer');
+                if (t && (t.closest('fieldset') || inCaptchaForm)) {
                   (window as unknown as { __captchaTouched(w: string): void }).__captchaTouched(
                     `${type} ${t.id || t.localName}`,
                   );
