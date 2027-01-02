@@ -5,6 +5,7 @@ import {
   HIT_REACH,
   hitBox,
   TARGET_SIZE_DEFAULT_SIZE_QUESTION,
+  TARGET_SIZE_DELEGATED_QUESTION,
   TARGET_SIZE_EQUIVALENT_QUESTION,
   TARGET_SIZE_LISTENER_QUESTION,
   targetSizeRule,
@@ -48,13 +49,17 @@ type Measured = TargetInfo & TargetSizeInput;
 interface Measurement {
   targets: Measured[];
   result: TargetSizeResult;
+  /** Drawn frames whose targets couldn't be read (cross-origin, sandboxed, not loaded; #562). */
+  unreadFrames: number;
 }
 
 /**
  * Measures every target at the current viewport: boxes and exceptions in the page, then the area
  * that takes the click for the small targets that fail on their box alone, then the analysis.
  * Elements with a click listener of their own are marked first, so the probe can add the small
- * ones that aren't links, buttons or controls (#207); a failed listener read leaves them out.
+ * ones that aren't links, buttons or controls (#207), and the small children a parent's listener
+ * acts on (#562); a failed listener read leaves them out. Targets of same-origin frames come
+ * placed in the top page (#562); frames that can't be read are counted.
  */
 async function measure(run: VisualRun): Promise<Measurement> {
   const { page } = run.ctx;
@@ -64,10 +69,13 @@ async function measure(run: VisualRun): Promise<Measurement> {
     run.config.targetSizeEquivalent,
   );
   const targets: Measured[] = infos.map((t) => ({ ...t }));
+  const unreadFrames = await page
+    .evaluate(() => window.__ca11yVisual.unreadFrames())
+    .catch(() => 0);
   const first = analyzeTargetSize(targets);
   // Only targets that fail on their own box can change: a hit area never shrinks a target.
   const candidates = first.failures.slice(0, MAX_HIT_TARGETS);
-  if (!candidates.length) return { targets, result: first };
+  if (!candidates.length) return { targets, result: first, unreadFrames };
   const byId = new Map(targets.map((t) => [t.id, t]));
   await page.evaluate(() => window.__ca11yVisual.saveScroll());
   try {
@@ -90,7 +98,7 @@ async function measure(run: VisualRun): Promise<Measurement> {
   } finally {
     await page.evaluate(() => window.__ca11yVisual.restoreScroll()).catch(() => undefined);
   }
-  return { targets, result: analyzeTargetSize(targets) };
+  return { targets, result: analyzeTargetSize(targets), unreadFrames };
 }
 
 /** The looked-up and tried fix of one failing target (#207 lead 4). */
@@ -216,15 +224,23 @@ async function checkFixes(run: VisualRun, m: Measurement): Promise<Map<number, F
 
 const size = (b: Box): string => `${round(b.width, 1)} x ${round(b.height, 1)} CSS px`;
 
+/** What the message calls the target. */
+function kindOf(t: Measured): string {
+  if (t.control) return 'custom checkbox or radio (drawn by its label)';
+  if (t.listenerOnly) return 'element with a click listener (not a link, button or form control)';
+  const parent = t.delegatedFrom ?? 'its parent';
+  if (t.delegated === 'action')
+    return `element that the click listener on ${parent} acts on (it carries an action attribute, but it is not a link, button or form control)`;
+  if (t.delegated === 'cursor')
+    return `element with a pointer cursor inside ${parent}, which has a click listener (it is not a link, button or form control)`;
+  if (t.inFrame)
+    return t.inShadow ? 'target inside a web component in a frame' : 'target inside a frame';
+  return t.inShadow ? 'target inside a web component' : 'target';
+}
+
 function message(t: Measured, f: TargetSizeFailure, eq: Measured | undefined, at?: string): string {
   const where = at ? `${at}, this` : 'This';
-  const what = t.control
-    ? 'custom checkbox or radio (drawn by its label)'
-    : t.listenerOnly
-      ? 'element with a click listener (not a link, button or form control)'
-      : t.inShadow
-        ? 'target inside a web component'
-        : 'target';
+  const what = kindOf(t);
   const clicks = t.hitBox ? ` (the area that takes the click is ${size(t.hitBox)})` : '';
   let text = `${where} ${what} is ${size(t.box)}${clicks}, smaller than 24 x 24, and a 24px circle centered on it touches another target. People with limited dexterity may activate the wrong one.`;
   if (f.reason === 'default-size')
@@ -237,6 +253,7 @@ function message(t: Measured, f: TargetSizeFailure, eq: Measured | undefined, at
 
 function question(f: TargetSizeFailure): string | undefined {
   if (f.reason === 'listener-only') return TARGET_SIZE_LISTENER_QUESTION;
+  if (f.reason === 'delegated-cursor') return TARGET_SIZE_DELEGATED_QUESTION;
   if (f.reason === 'default-size') return TARGET_SIZE_DEFAULT_SIZE_QUESTION;
   if (f.reason === 'equivalent-config' || f.reason === 'equivalent-name')
     return TARGET_SIZE_EQUIVALENT_QUESTION;
@@ -282,6 +299,8 @@ async function report(run: VisualRun, m: Measurement, narrow?: Box): Promise<Set
             ...(t.control ? { control: t.control } : {}),
             ...(t.listenerOnly ? { listenerOnly: true } : {}),
             ...(t.inShadow ? { inShadow: true } : {}),
+            ...(t.inFrame ? { inFrame: true } : {}),
+            ...(t.delegated ? { delegated: t.delegated, delegatedFrom: t.delegatedFrom } : {}),
             ...(narrow ? { viewportWidth: narrow.width, viewportHeight: narrow.height } : {}),
             reason: f.reason,
             ...(fix?.data ?? {}),
@@ -289,7 +308,9 @@ async function report(run: VisualRun, m: Measurement, narrow?: Box): Promise<Set
         },
         ...(fix?.text ? { fix: fix.text } : {}),
         ...(q ? { question: q } : {}),
-        screenshot: true,
+        // A crop is taken by the selector, which a frame's target doesn't resolve to in the top
+        // page: it would only wait out the lookup.
+        screenshot: !t.inFrame,
       });
     } finally {
       await page
@@ -305,11 +326,18 @@ async function report(run: VisualRun, m: Measurement, narrow?: Box): Promise<Set
  * SC 2.5.8: targets under 24 x 24 CSS px whose 24px circle hits a neighbor, measured by the area
  * that takes the click. With `visual.targetSizeNarrow` on, the page is measured again at a phone
  * width. Targets whose own box is small but that meet 2.5.8 are recorded as verified passes, so
- * the runner can settle axe's `target-size` on them (ADR 0034).
+ * the runner can settle axe's `target-size` on them (ADR 0034). Targets in same-origin frames are
+ * measured too (#562); a drawn frame that can't be read (cross-origin, or sandboxed without
+ * `allow-same-origin`) marks the page view incomplete for this rule (ADR 0026), since its targets
+ * went unmeasured.
  */
 export async function checkTargetSize(run: VisualRun): Promise<void> {
   const { page, viewport } = run.ctx;
   const wide = await measure(run);
+  if (wide.unreadFrames > 0) {
+    run.ctx.log.debug('target size: frames not readable', { frames: wide.unreadFrames });
+    run.ctx.reportIncomplete?.('incomplete', { ruleId: targetSizeRule.id });
+  }
   const reported = await report(run, wide);
 
   if (
@@ -338,8 +366,9 @@ export async function checkTargetSize(run: VisualRun): Promise<void> {
   const byId = new Map(wide.targets.map((t) => [t.id, t]));
   for (const p of wide.result.passes) {
     const t = byId.get(p.id);
-    // A listener-only element isn't known to be a target, so its size settles nothing.
-    if (!t || t.listenerOnly || reported.has(t.selector) || !isUndersized(t.box)) continue;
+    // A listener-only or delegated element isn't known to be a target, so its size settles nothing.
+    if (!t || t.listenerOnly || t.delegated || reported.has(t.selector) || !isUndersized(t.box))
+      continue;
     const eq = p.equivalentTo === undefined ? undefined : byId.get(p.equivalentTo);
     run.ctx.recordPass?.({
       ruleId: targetSizeRule.id,

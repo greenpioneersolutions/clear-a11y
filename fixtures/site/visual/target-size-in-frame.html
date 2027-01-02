@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Support ticket: a reply editor frame with tiny toolbar buttons</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* The frame has a border and padding, so its content starts 10px in from its box: the
+         probe must add both (and the frame's place on the page) to put the buttons where people
+         see them. */
+      iframe {
+        display: block; box-sizing: border-box; width: 100%; height: 160px;
+        margin: 16px 0; border: 2px solid #1a1a1a; padding: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Ticket 4821: printer offline</h1>
+      <p>Write your reply to the customer below.</p>
+      <!-- Seeded barrier (#562, #207 lead 1): a same-origin frame (srcdoc) holds the reply
+           editor's toolbar. Its undo, redo and clear buttons are 16 x 16 CSS px and 2px apart
+           (2.5.8). Links, buttons and controls in frames were not measured before. Expected:
+           visual/target-size on #reply-frame >>> #undo, #redo and #clear. -->
+      <iframe
+        id="reply-frame"
+        title="Reply editor"
+        srcdoc="<!doctype html><html lang='en'><head><meta charset='utf-8'><title>Reply editor</title><style>body{margin:0;padding:6px;font:16px/1.5 system-ui,sans-serif;color:#1a1a1a}.tools{display:flex;flex-wrap:wrap;gap:2px;margin:0 0 8px}.tools button{width:16px;height:16px;padding:0;border:0;background:none;color:#1a1a1a;cursor:pointer}.tools svg{display:block}button:focus-visible{outline:3px solid #1a5fb4;outline-offset:2px}p{margin:0}</style></head><body><div class='tools'><button id='undo' type='button' aria-label='Undo'><svg aria-hidden='true' focusable='false' width='16' height='16' viewBox='0 0 16 16'><path d='M5 2 1 6l4 4M1 6h9a4 4 0 0 1 0 8H7' stroke='currentColor' stroke-width='2' fill='none'/></svg></button><button id='redo' type='button' aria-label='Redo'><svg aria-hidden='true' focusable='false' width='16' height='16' viewBox='0 0 16 16'><path d='M11 2l4 4-4 4M15 6H6a4 4 0 0 0 0 8h3' stroke='currentColor' stroke-width='2' fill='none'/></svg></button><button id='clear' type='button' aria-label='Clear formatting'><svg aria-hidden='true' focusable='false' width='16' height='16' viewBox='0 0 16 16'><path d='M3 3l10 10M13 3 3 13' stroke='currentColor' stroke-width='2'/></svg></button></div><p>Hello, thanks for writing in.</p></body></html>"
+      ></iframe>
+      <p>Replies are sent from the support address.</p>
+    </main>
+  </body>
+</html>

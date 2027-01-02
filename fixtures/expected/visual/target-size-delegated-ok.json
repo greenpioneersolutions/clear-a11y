@@ -1,0 +1,6 @@
+{
+  "page": "visual/target-size-delegated-ok.html",
+  "title": "Correct pattern: reactions and colour labels as 28px buttons under one listener",
+  "correctPattern": true,
+  "issues": []
+}
