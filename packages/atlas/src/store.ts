@@ -31,6 +31,18 @@ import {
   type SiteMapOptions,
   type SiteMapPage,
 } from './site-map.js';
+import { formatQuery, ftsMatchExpression, parseQuery, type ParsedQuery } from './query.js';
+import {
+  buildSearchSql,
+  MAX_SAVED_SEARCH_NAME,
+  SEARCH_KINDS,
+  type FindingHit,
+  type PageHit,
+  type SavedSearch,
+  type SearchOptions,
+  type SearchResult,
+  type SqlFilter,
+} from './search.js';
 import { normalizeUrl } from './url.js';
 
 /** Who sent a scan (RFC 0003). People arrive with SSO; until then clients and `anonymous`. */
@@ -217,6 +229,24 @@ export interface AtlasStore {
    * `options.maxAgeDays`, else the site's setting, else 90 days. `undefined` for an unknown site.
    */
   siteMap(origin: string, options: SiteMapOptions): SiteMap | undefined;
+  /**
+   * Searches findings and pages with the Atlas query language (`parseQuery`): filter tokens AND
+   * together, the values of one key OR, and free text is a prefix search over the search index.
+   * A `ParsedQuery` is re-read in canonical form first. RangeError for an invalid `now` or `kind`.
+   */
+  search(query: string | ParsedQuery, options: SearchOptions): SearchResult;
+  /** Rebuilds the search index from `finding_status` and `page`. It's derived, so this is safe. */
+  rebuildSearchIndex(): void;
+  /** Built-in searches first (in the RFC's order), then the others by name. */
+  listSavedSearches(): SavedSearch[];
+  /**
+   * Saves a search under `name` (trimmed, 1 to 100 characters, case-insensitive), with the query
+   * in canonical form. Replaces a saved search of the same name; RangeError for a built-in's name,
+   * a bad name or an empty query.
+   */
+  saveSearch(name: string, query: string, createdBy?: string): SavedSearch;
+  /** Deletes a saved search. False when there's none by that name; RangeError for a built-in. */
+  deleteSavedSearch(name: string): boolean;
   close(): void;
 }
 
@@ -226,6 +256,53 @@ export const MAX_LIMIT = 1000;
 
 const clampLimit = (n: number | undefined) =>
   Math.max(1, Math.min(MAX_LIMIT, Math.floor(n ?? DEFAULT_LIMIT)));
+
+/**
+ * A finding's search-index rowid is `page_id * FTS_PAGE_SPAN + n` (migration 3), so one page's
+ * rows are one rowid range that can be dropped without scanning the index.
+ */
+const FTS_PAGE_SPAN = 16_777_216;
+
+/** Fills `finding_fts` from `finding_status`, for every page or, with `WHERE fs.page_id = ?`, one. */
+const insertFindingFts = (where: string): string =>
+  `INSERT INTO finding_fts (rowid, rule_id, wcag, message, selector, name, role, url,
+                           page_id, viewport, finding_id)
+   SELECT page_id * ${FTS_PAGE_SPAN} + n - 1, rule_id, wcag, message, selector, name, role, url,
+          page_id, viewport, finding_id
+   FROM (
+     SELECT ROW_NUMBER() OVER (PARTITION BY fs.page_id ORDER BY fs.viewport, fs.finding_id) AS n,
+            fs.rule_id,
+            COALESCE((SELECT group_concat(w.value, ' ') FROM json_each(fs.wcag) w), '') AS wcag,
+            COALESCE(json_extract(fs.finding, '$.message'), '') AS message,
+            COALESCE(json_extract(fs.finding, '$.target.selector'), '') AS selector,
+            COALESCE(json_extract(fs.finding, '$.target.name'), '') AS name,
+            COALESCE(json_extract(fs.finding, '$.target.role'), '') AS role,
+            p.url, fs.page_id, fs.viewport, fs.finding_id
+     FROM finding_status fs JOIN page p ON p.id = fs.page_id
+     ${where}
+   ) WHERE n <= ${FTS_PAGE_SPAN}`;
+
+const INSERT_FINDING_FTS_ALL = insertFindingFts('');
+const INSERT_FINDING_FTS_PAGE = insertFindingFts('WHERE fs.page_id = ?');
+const INSERT_PAGE_FTS_ALL = `INSERT INTO page_fts (rowid, url, path, site_name)
+   SELECT p.id, p.url,
+          CASE WHEN s.origin IS NOT NULL AND substr(p.url, 1, length(s.origin)) = s.origin
+               THEN substr(p.url, length(s.origin) + 1) ELSE p.url END,
+          COALESCE(s.display_name, '')
+   FROM page p LEFT JOIN site s ON s.id = p.site_id`;
+
+const TIER_ORDER = `CASE fs.tier WHEN 'violation' THEN 0 WHEN 'likely' THEN 1 ELSE 2 END`;
+
+const whereSql = (f: SqlFilter): string =>
+  f.where.length > 0 ? `WHERE ${f.where.join(' AND ')}` : '';
+
+/** Re-reads a caller's parsed query through its canonical text, so only valid filters remain. */
+function reparse(q: ParsedQuery): ParsedQuery {
+  const again = parseQuery(formatQuery(q));
+  const warnings = [...(Array.isArray(q.warnings) ? q.warnings : [])];
+  for (const w of again.warnings) if (!warnings.includes(w)) warnings.push(w);
+  return { ...again, warnings };
+}
 
 /** The longest site display name `setSiteSettings` accepts. */
 const MAX_DISPLAY_NAME = 200;
@@ -740,6 +817,221 @@ class SqliteAtlasStore implements AtlasStore {
     };
   }
 
+  search(query: string | ParsedQuery, options: SearchOptions): SearchResult {
+    if (!(options.now instanceof Date) || Number.isNaN(options.now.getTime())) {
+      throw new RangeError('search needs a valid `now` date.');
+    }
+    const kind = options.kind ?? 'all';
+    if (!(SEARCH_KINDS as readonly string[]).includes(kind)) {
+      throw new RangeError(`kind must be one of ${SEARCH_KINDS.join(', ')}, not ${String(kind)}.`);
+    }
+    const limit = clampLimit(options.limit);
+    const offset = Math.max(0, Math.floor(options.offset ?? 0));
+    const parsed = typeof query === 'string' ? parseQuery(query) : reparse(query);
+    const { match, ignored } = ftsMatchExpression(parsed.text);
+    const warnings = [
+      ...parsed.warnings,
+      ...ignored.map((t) => `Ignored "${t}": it has no letters or digits to search for.`),
+    ];
+    const sql = buildSearchSql(parsed, options.now, match);
+
+    const findings: SearchResult['findings'] = { total: 0, items: [] };
+    if (kind !== 'pages' && sql.findings) {
+      const from = `FROM finding_status fs JOIN page p ON p.id = fs.page_id
+                    LEFT JOIN site s ON s.id = p.site_id ${whereSql(sql.findings)}`;
+      findings.total = Number(
+        this.get<{ n: number }>(`SELECT COUNT(*) AS n ${from}`, ...sql.findings.params)?.n ?? 0,
+      );
+      if (findings.total > offset) {
+        findings.items = this.all<{
+          url: string;
+          origin: string | null;
+          viewport: string;
+          state: string;
+          finding_id: string;
+          rule_id: string;
+          tier: Tier;
+          wcag: string;
+          status: FindingStatus;
+          message: string | null;
+          selector: string | null;
+          last_seen_at: string;
+          fixed_in_scan: string | null;
+        }>(
+          `SELECT p.url, s.origin, fs.viewport, fs.state, fs.finding_id, fs.rule_id, fs.tier,
+                  fs.wcag, fs.status, json_extract(fs.finding, '$.message') AS message,
+                  json_extract(fs.finding, '$.target.selector') AS selector, fs.last_seen_at,
+                  fs.fixed_in_scan
+           ${from}
+           ORDER BY ${TIER_ORDER}, p.url, fs.rule_id, fs.viewport, fs.state, fs.finding_id
+           LIMIT ? OFFSET ?`,
+          ...sql.findings.params,
+          limit,
+          offset,
+        ).map((r): FindingHit => ({
+          url: r.url,
+          ...(r.origin ? { site: r.origin } : {}),
+          viewport: r.viewport,
+          state: r.state,
+          findingId: r.finding_id,
+          ruleId: r.rule_id,
+          tier: r.tier,
+          wcag: JSON.parse(r.wcag) as string[],
+          status: r.status,
+          message: r.message ?? '',
+          selector: r.selector ?? '',
+          lastSeenAt: r.last_seen_at,
+          ...(r.fixed_in_scan ? { fixedInScan: r.fixed_in_scan } : {}),
+        }));
+      }
+    }
+
+    const pages: SearchResult['pages'] = { total: 0, items: [] };
+    if (kind !== 'findings') {
+      const from = `FROM page p LEFT JOIN site s ON s.id = p.site_id ${whereSql(sql.pages)}`;
+      pages.total = Number(
+        this.get<{ n: number }>(`SELECT COUNT(*) AS n ${from}`, ...sql.pages.params)?.n ?? 0,
+      );
+      if (pages.total > offset) {
+        const rows = this.all<{
+          id: number;
+          url: string;
+          origin: string | null;
+          last_scanned: string | null;
+          scanned: number;
+        }>(
+          `SELECT p.id, p.url, s.origin, p.last_scanned,
+                  EXISTS (SELECT 1 FROM scan_view v WHERE v.page_id = p.id) AS scanned
+           ${from}
+           ORDER BY p.url LIMIT ? OFFSET ?`,
+          ...sql.pages.params,
+          limit,
+          offset,
+        );
+        const counts = new Map<number, { open: PageHit['open']; notRechecked: number }>();
+        for (const r of this.all<{ page_id: number; status: string; tier: Tier; n: number }>(
+          `SELECT page_id, status, tier, COUNT(*) AS n FROM finding_status
+           WHERE page_id IN (SELECT value FROM json_each(?)) AND status IN ('open', 'not-rechecked')
+           GROUP BY page_id, status, tier`,
+          JSON.stringify(rows.map((r) => Number(r.id))),
+        )) {
+          const id = Number(r.page_id);
+          let c = counts.get(id);
+          if (!c) {
+            c = { open: { violation: 0, likely: 0, needsReview: 0 }, notRechecked: 0 };
+            counts.set(id, c);
+          }
+          const n = Number(r.n);
+          if (r.status === 'not-rechecked') c.notRechecked += n;
+          else if (r.tier === 'violation') c.open.violation += n;
+          else if (r.tier === 'likely') c.open.likely += n;
+          else c.open.needsReview += n;
+        }
+        pages.items = rows.map((r): PageHit => {
+          const c = counts.get(Number(r.id));
+          return {
+            url: r.url,
+            ...(r.origin ? { site: r.origin } : {}),
+            ...(r.last_scanned ? { lastScanned: r.last_scanned } : {}),
+            neverScanned: Number(r.scanned) === 0,
+            open: c?.open ?? { violation: 0, likely: 0, needsReview: 0 },
+            notRechecked: c?.notRechecked ?? 0,
+          };
+        });
+      }
+    }
+    return { query: parsed, findings, pages, warnings };
+  }
+
+  rebuildSearchIndex(): void {
+    this.tx(() => {
+      this.run('DELETE FROM finding_fts');
+      this.run('DELETE FROM page_fts');
+      this.run(INSERT_FINDING_FTS_ALL);
+      this.run(INSERT_PAGE_FTS_ALL);
+    });
+  }
+
+  listSavedSearches(): SavedSearch[] {
+    return this.all<{
+      name: string;
+      query: string;
+      created_by: string | null;
+      built_in: number;
+      created_at: string;
+    }>(
+      `SELECT name, query, created_by, built_in, created_at FROM saved_search
+       ORDER BY built_in DESC, CASE WHEN built_in = 1 THEN id END, name COLLATE NOCASE, name`,
+    ).map((r) => ({
+      name: r.name,
+      query: r.query,
+      ...(r.created_by !== null ? { createdBy: r.created_by } : {}),
+      builtIn: Number(r.built_in) === 1,
+      createdAt: r.created_at,
+    }));
+  }
+
+  saveSearch(name: string, query: string, createdBy?: string): SavedSearch {
+    const trimmed = typeof name === 'string' ? name.trim() : '';
+    if (trimmed.length === 0 || trimmed.length > MAX_SAVED_SEARCH_NAME) {
+      throw new RangeError(`A saved search name must be 1 to ${MAX_SAVED_SEARCH_NAME} characters.`);
+    }
+    const canonical = formatQuery(parseQuery(typeof query === 'string' ? query : ''));
+    if (canonical === '') throw new RangeError('A saved search needs a query.');
+    const createdAt = new Date().toISOString();
+    return this.tx(() => {
+      const existing = this.get<{ id: number; built_in: number }>(
+        'SELECT id, built_in FROM saved_search WHERE name = ?',
+        trimmed,
+      );
+      if (existing && Number(existing.built_in) === 1) {
+        throw new RangeError(`"${trimmed}" is a built-in search; choose another name.`);
+      }
+      if (existing) {
+        this.run(
+          'UPDATE saved_search SET name = ?, query = ?, created_by = ?, created_at = ? WHERE id = ?',
+          trimmed,
+          canonical,
+          createdBy ?? null,
+          createdAt,
+          existing.id,
+        );
+      } else {
+        this.run(
+          `INSERT INTO saved_search (name, query, created_by, built_in, created_at)
+           VALUES (?, ?, ?, 0, ?)`,
+          trimmed,
+          canonical,
+          createdBy ?? null,
+          createdAt,
+        );
+      }
+      return {
+        name: trimmed,
+        query: canonical,
+        ...(createdBy !== undefined ? { createdBy } : {}),
+        builtIn: false,
+        createdAt,
+      };
+    });
+  }
+
+  deleteSavedSearch(name: string): boolean {
+    const trimmed = typeof name === 'string' ? name.trim() : '';
+    return this.tx(() => {
+      const existing = this.get<{ id: number; built_in: number }>(
+        'SELECT id, built_in FROM saved_search WHERE name = ?',
+        trimmed,
+      );
+      if (!existing) return false;
+      if (Number(existing.built_in) === 1) {
+        throw new RangeError(`"${trimmed}" is a built-in search and can't be deleted.`);
+      }
+      this.run('DELETE FROM saved_search WHERE id = ?', existing.id);
+      return true;
+    });
+  }
+
   close(): void {
     this.db.close();
   }
@@ -962,9 +1254,17 @@ class SqliteAtlasStore implements AtlasStore {
     return baseline && current ? compareSlices(baseline, current) : undefined;
   }
 
-  /** Replays every scan of one page, per viewport, and rewrites its `finding_status` rows. */
+  /**
+   * Replays every scan of one page, per viewport, and rewrites its `finding_status` rows and their
+   * search-index rows.
+   */
   private rebuildPage(pageId: number): void {
     this.run('DELETE FROM finding_status WHERE page_id = ?', pageId);
+    this.run(
+      `DELETE FROM finding_fts WHERE rowid >= ? * ${FTS_PAGE_SPAN} AND rowid < (? + 1) * ${FTS_PAGE_SPAN}`,
+      pageId,
+      pageId,
+    );
     const byViewport = new Map<string, PageScan[]>();
     for (const view of this.loadViews('v.page_id = ?', pageId)) {
       const list = byViewport.get(view.viewport) ?? [];
@@ -994,5 +1294,6 @@ class SqliteAtlasStore implements AtlasStore {
         );
       }
     }
+    this.run(INSERT_FINDING_FTS_PAGE, pageId);
   }
 }

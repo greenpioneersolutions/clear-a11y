@@ -1,7 +1,13 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { ScanResult } from '@clear-a11y/core';
+import type { ScanResult, Tier } from '@clear-a11y/core';
+import { MIGRATIONS } from './migrations.js';
+import { parseQuery } from './query.js';
+import type { SearchOptions } from './search.js';
 import { MAX_ADD_PAGES } from './site-map.js';
-import { openAtlasStore, type AtlasStore } from './store.js';
+import { openAtlasStore, type ActorInput, type AtlasStore } from './store.js';
 import { entry, finding, result } from './test/factories.js';
 
 const a = finding({ id: 'a' });
@@ -454,5 +460,404 @@ describe('Atlas site map', () => {
     expect(store.listSites()[0]).toMatchObject({ displayName: 'Example shop', maxAgeDays: 90 });
     expect(() => store.siteMap(origin, { now: new Date('nope') })).toThrow(RangeError);
     expect(() => store.siteMap(origin, { now: SOON, maxAgeDays: 0 })).toThrow(RangeError);
+  });
+});
+
+describe('Atlas search', () => {
+  const origin = 'https://example.com';
+  const home = 'https://example.com/';
+  const shoes = 'https://example.com/shop/shoes';
+  const about = 'https://example.com/about';
+  // Scans finish on 2027-01-01. A day later they are recent; by June they are over 90 days old.
+  const NOW = new Date('2027-01-02T00:00:00.000Z');
+  const LATER = new Date('2027-06-01T00:00:00.000Z');
+  const onShoes = { url: shoes, state: 'default', viewport: 'desktop' };
+  const kb = finding({
+    id: 'k',
+    ruleId: 'keyboard/focus-order-backward',
+    wcag: ['2.4.3'],
+    tier: 'likely',
+    message: 'Focus jumps backward.',
+    page: onShoes,
+    target: { selector: '#buy', name: 'Buy now', role: 'button' },
+  });
+  const ct = finding({
+    id: 'c',
+    ruleId: 'visual/contrast',
+    wcag: ['1.4.3'],
+    message: 'Text contrast is too low.',
+  });
+  const q = finding({
+    id: 'q',
+    ruleId: 'at/heading-order',
+    wcag: ['1.3.1'],
+    tier: 'needs-review',
+    message: 'Is this heading level right?',
+  });
+  const both = [{ url: home }, { url: shoes }];
+  const heron: ActorInput = {
+    id: 'c1',
+    kind: 'client',
+    clientType: 'cli',
+    displayName: 'Swift Heron',
+  };
+  const otter: ActorInput = {
+    id: 'c2',
+    kind: 'client',
+    clientType: 'mcp',
+    displayName: 'Calm Otter',
+  };
+
+  const send = (r: ScanResult, actor?: ActorInput) =>
+    store.ingest({
+      reportJson: JSON.stringify(r),
+      entry: entry(r),
+      receivedAt: r.finishedAt,
+      ...(actor ? { actor } : {}),
+    });
+  /** a, c and q on the home page, k on the shoes page, all from Swift Heron at 10:01. */
+  const seed = () => send(at(result([a, ct, q, kb], both), 1), heron);
+  const search = (query: string, options: Partial<SearchOptions> = {}) =>
+    store.search(query, { now: NOW, ...options });
+  const ids = (query: string, options: Partial<SearchOptions> = {}) =>
+    search(query, options).findings.items.map((f) => f.findingId);
+  const urls = (query: string, options: Partial<SearchOptions> = {}) =>
+    search(query, options).pages.items.map((p) => p.url);
+
+  it('finds findings by rule word, rule prefix, WCAG number, message, name, role and URL path', () => {
+    seed();
+    expect(ids('')).toEqual(['a', 'c', 'k', 'q']);
+    expect(ids('focus')).toEqual(['k']);
+    expect(ids('focus-order')).toEqual(['k']);
+    expect(ids('keyboard/focus')).toEqual(['k']);
+    expect(ids('foc')).toEqual(['k']);
+    expect(ids('1.4.3')).toEqual(['c']);
+    expect(ids('contrast')).toEqual(['c']);
+    expect(ids('alternative')).toEqual(['a']);
+    expect(ids('Buy')).toEqual(['k']);
+    expect(ids('button')).toEqual(['k']);
+    expect(ids('shop')).toEqual(['k']);
+    expect(ids('"text contrast"')).toEqual(['c']);
+    expect(ids('focus contrast')).toEqual([]);
+    expect(urls('shoes')).toEqual([shoes]);
+    expect(urls('shop/sho')).toEqual([shoes]);
+  });
+
+  it('returns finding and page details', () => {
+    seed();
+    const found = search('focus');
+    expect(found.findings).toEqual({
+      total: 1,
+      items: [
+        {
+          url: shoes,
+          site: origin,
+          viewport: 'desktop',
+          state: 'default',
+          findingId: 'k',
+          ruleId: 'keyboard/focus-order-backward',
+          tier: 'likely',
+          wcag: ['2.4.3'],
+          status: 'open',
+          message: 'Focus jumps backward.',
+          selector: '#buy',
+          lastSeenAt: '2027-01-01T10:01:00.000Z',
+        },
+      ],
+    });
+    expect(search('').pages.items[0]).toEqual({
+      url: home,
+      site: origin,
+      lastScanned: '2027-01-01T10:01:00.000Z',
+      neverScanned: false,
+      open: { violation: 2, likely: 0, needsReview: 1 },
+      notRechecked: 0,
+    });
+    expect(found.query.text).toEqual(['focus']);
+    expect(found.warnings).toEqual([]);
+  });
+
+  it('filters by tier, WCAG criterion, rule and site, ANDing keys and ORing values', () => {
+    seed();
+    expect(ids('tier:violation')).toEqual(['a', 'c']);
+    expect(ids('tier:likely tier:needs-review')).toEqual(['k', 'q']);
+    expect(ids('wcag:1.4.3')).toEqual(['c']);
+    expect(ids('wcag:1.4.3 wcag:2.4.3')).toEqual(['c', 'k']);
+    expect(ids('rule:keyboard/')).toEqual(['k']);
+    expect(ids('rule:keyboard*')).toEqual(['k']);
+    expect(ids('rule:visual/contrast')).toEqual(['c']);
+    expect(ids('rule:visual')).toEqual([]);
+    expect(ids('tier:violation contrast')).toEqual(['c']);
+    expect(ids('tier:violation wcag:2.4.3')).toEqual([]);
+    expect(ids('site:example.com')).toEqual(['a', 'c', 'k', 'q']);
+    expect(ids('site:https://example.com')).toHaveLength(4);
+    expect(ids('site:http://example.com')).toEqual([]);
+    expect(ids('site:other.example')).toEqual([]);
+    expect(urls('tier:violation')).toEqual([home]);
+    expect(urls('rule:keyboard/')).toEqual([shoes]);
+    expect(urls('wcag:1.3.1 wcag:2.4.3')).toEqual([home, shoes]);
+    expect(urls('site:other.example')).toEqual([]);
+  });
+
+  it('leaves fixed findings out unless status:fixed asks for them', () => {
+    seed();
+    const second = send(at(result([a, q, kb], both), 2));
+    expect(ids('')).toEqual(['a', 'k', 'q']);
+    expect(ids('contrast')).toEqual([]);
+    expect(ids('status:fixed')).toEqual(['c']);
+    expect(ids('contrast status:fixed')).toEqual(['c']);
+    expect(ids('status:fixed status:open')).toEqual(['a', 'c', 'k', 'q']);
+    expect(search('status:fixed').findings.items[0]).toMatchObject({
+      status: 'fixed',
+      fixedInScan: second.scanId,
+    });
+    expect(urls('status:fixed')).toEqual([home]);
+    expect(urls('status:fixed rule:keyboard/')).toEqual([]);
+  });
+
+  it('keeps the index right after a scan is deleted', () => {
+    seed();
+    const second = send(at(result([a, q, kb], both), 2));
+    expect(ids('contrast')).toEqual([]);
+    expect(store.deleteScan(second.scanId)).toBe(true);
+    expect(ids('contrast')).toEqual(['c']);
+    expect(ids('status:fixed')).toEqual([]);
+    expect(ids('focus')).toEqual(['k']);
+  });
+
+  it('finds never-scanned pages, and only pages', () => {
+    seed();
+    store.addPages([about], 'sitemap');
+    const never = search('status:never-scanned');
+    expect(never.findings).toEqual({ total: 0, items: [] });
+    expect(never.pages.items).toEqual([
+      {
+        url: about,
+        site: origin,
+        neverScanned: true,
+        open: { violation: 0, likely: 0, needsReview: 0 },
+        notRechecked: 0,
+      },
+    ]);
+    expect(urls('')).toEqual([home, about, shoes]);
+    expect(urls('about')).toEqual([about]);
+    expect(urls('status:never-scanned tier:violation')).toEqual([]);
+    expect(urls('status:never-scanned status:open')).toEqual([home, about, shoes]);
+    expect(ids('status:never-scanned status:open')).toEqual(['a', 'c', 'k', 'q']);
+  });
+
+  it('measures scanned:>Nd and scanned:<Nd from now, never matching unscanned pages', () => {
+    seed();
+    store.addPages([about], 'sitemap');
+    expect(urls('scanned:>90d')).toEqual([]);
+    expect(urls('scanned:>90d', { now: LATER })).toEqual([home, shoes]);
+    expect(urls('scanned:<7d')).toEqual([home, shoes]);
+    expect(urls('scanned:<7d', { now: LATER })).toEqual([]);
+    expect(ids('scanned:>90d', { now: LATER })).toEqual(['a', 'c', 'k', 'q']);
+    expect(ids('scanned:>90d')).toEqual([]);
+    expect(urls('scanned:>90d scanned:<7d')).toEqual([home, shoes]);
+  });
+
+  it("filters by client: a page any of the client's scans looked at, a finding it last saw", () => {
+    seed();
+    send(at(result([kb], [{ url: shoes }]), 2), otter);
+    expect(ids('client:c1')).toEqual(['a', 'c', 'q']);
+    expect(ids('client:"calm otter"')).toEqual(['k']);
+    expect(ids('client:c1 client:c2')).toEqual(['a', 'c', 'k', 'q']);
+    expect(ids('client:nobody')).toEqual([]);
+    expect(urls('client:c1')).toEqual([home, shoes]);
+    expect(urls('client:c2')).toEqual([shoes]);
+    expect(urls('client:"Swift Heron"')).toEqual([home, shoes]);
+  });
+
+  it('pages each list and counts every match', () => {
+    seed();
+    store.addPages([about], 'sitemap');
+    const first = search('', { limit: 2 });
+    expect(first.findings.total).toBe(4);
+    expect(first.findings.items.map((f) => f.findingId)).toEqual(['a', 'c']);
+    expect(first.pages.total).toBe(3);
+    expect(first.pages.items.map((p) => p.url)).toEqual([home, about]);
+    expect(ids('', { limit: 2, offset: 2 })).toEqual(['k', 'q']);
+    const past = search('', { offset: 10 });
+    expect(past.findings).toEqual({ total: 4, items: [] });
+    expect(past.pages).toEqual({ total: 3, items: [] });
+    expect(ids('', { limit: 0 })).toEqual(['a']);
+    expect(search('', { kind: 'findings' }).pages).toEqual({ total: 0, items: [] });
+    expect(search('', { kind: 'pages' }).findings).toEqual({ total: 0, items: [] });
+  });
+
+  it('never runs user text as FTS syntax and never throws on it', () => {
+    seed();
+    for (const text of [
+      '"',
+      '""',
+      '*',
+      'NEAR(',
+      'NEAR(focus contrast)',
+      'focus OR contrast',
+      'focus NOT contrast',
+      '-',
+      '-focus',
+      ':',
+      'rule_id:focus',
+      '{rule_id message}: focus',
+      '^focus',
+      '"focus',
+      'focus"',
+      '(',
+      ')',
+      "'); DROP TABLE page; --",
+      '\u0000',
+      '"'.repeat(5000),
+    ]) {
+      expect(() => search(text)).not.toThrow();
+    }
+    expect(ids('focus OR contrast')).toEqual([]);
+    expect(ids('-focus')).toEqual(['k']);
+    expect(ids('rule_id:focus')).toEqual([]);
+    expect(store.listPages()).toHaveLength(2);
+    const dashes = search('- ***');
+    expect(dashes.findings.total).toBe(4);
+    expect(dashes.warnings).toEqual([
+      'Ignored "-": it has no letters or digits to search for.',
+      'Ignored "***": it has no letters or digits to search for.',
+    ]);
+  });
+
+  it('takes a parsed query, re-reading it so only valid filters remain', () => {
+    seed();
+    expect(
+      store
+        .search(parseQuery('tier:violation'), { now: NOW })
+        .findings.items.map((f) => f.findingId),
+    ).toEqual(['a', 'c']);
+    const bogus = store.search({ ...parseQuery(''), tiers: ['bogus' as Tier] }, { now: NOW });
+    expect(bogus.query.tiers).toEqual([]);
+    expect(bogus.query.text).toEqual(['tier:bogus']);
+    expect(bogus.warnings[0]).toMatch(/^"tier:bogus"/);
+    expect(bogus.findings.total).toBe(0);
+  });
+
+  it('checks its options', () => {
+    expect(() => store.search('', { now: new Date('nope') })).toThrow(RangeError);
+    expect(() => store.search('', { now: NOW, kind: 'rules' as never })).toThrow(RangeError);
+  });
+
+  it('gives the same results after rebuilding the index', () => {
+    seed();
+    send(at(result([a, q, kb], both), 2));
+    store.addPages([about], 'sitemap');
+    const queries = ['', 'focus', '1.4.3', 'contrast status:fixed', 'shoes', 'about', 'example'];
+    const before = queries.map((text) => search(text));
+    store.rebuildSearchIndex();
+    expect(queries.map((text) => search(text))).toEqual(before);
+  });
+
+  it('finds pages by site name, following a rename', () => {
+    seed();
+    expect(urls('acme')).toEqual([]);
+    store.setSiteSettings(origin, { displayName: 'Acme Shop' });
+    expect(urls('acme')).toEqual([home, shoes]);
+    expect(urls('"acme shop"')).toEqual([home, shoes]);
+  });
+
+  it('fills the search index when it migrates a version 2 database', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'atlas-search-'));
+    try {
+      const path = join(dir, 'atlas.db');
+      const { DatabaseSync } = await import('node:sqlite');
+      const old = new DatabaseSync(path);
+      old.exec(MIGRATIONS[0] as string);
+      old.exec(MIGRATIONS[1] as string);
+      old.exec('PRAGMA user_version = 2');
+      old.exec(`
+        INSERT INTO site (id, origin, display_name, created_at)
+          VALUES (1, 'https://example.com', 'example.com', '2027-01-01T10:00:00.000Z');
+        INSERT INTO page (id, site_id, url, discovered_by, first_seen, last_scanned)
+          VALUES (7, 1, 'https://example.com/shop/shoes', 'scan', '2027-01-01T10:00:00.000Z',
+                  '2027-01-01T10:00:00.000Z');
+      `);
+      old
+        .prepare(
+          `INSERT INTO finding_status VALUES (7, 'desktop', 'default', 'k', ?, 'likely', '["2.4.3"]',
+             'open', 's1', '2027-01-01T10:00:00.000Z', 's1', '2027-01-01T10:00:00.000Z', NULL, ?)`,
+        )
+        .run(kb.ruleId, JSON.stringify(kb));
+      old.close();
+
+      const migrated = await openAtlasStore(path);
+      try {
+        const found = migrated.search('buy', { now: NOW });
+        expect(found.findings.items.map((f) => [f.url, f.findingId])).toEqual([[shoes, 'k']]);
+        expect(migrated.search('shoes', { now: NOW }).pages.items.map((p) => p.url)).toEqual([
+          shoes,
+        ]);
+        expect(migrated.listSavedSearches()).toHaveLength(4);
+      } finally {
+        migrated.close();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  describe('saved searches', () => {
+    it('starts with the four built-ins, in order', () => {
+      const list = store.listSavedSearches();
+      expect(list.map((s) => [s.name, s.query, s.builtIn])).toEqual([
+        ['Has violations', 'tier:violation', true],
+        ['Never scanned', 'status:never-scanned', true],
+        ['Stale scan', 'scanned:>90d', true],
+        ['Open questions', 'tier:needs-review', true],
+      ]);
+      expect(list[0]?.createdBy).toBeUndefined();
+      expect(list[0]?.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+      seed();
+      expect(ids(list[0]?.query ?? '')).toEqual(['a', 'c']);
+      expect(ids(list[3]?.query ?? '')).toEqual(['q']);
+    });
+
+    it('saves a search in canonical form, and replaces one of the same name', () => {
+      const saved = store.saveSearch('  Keyboard work ', 'RULE:keyboard/*   TIER:Likely', 'c1');
+      expect(saved).toMatchObject({
+        name: 'Keyboard work',
+        query: 'tier:likely rule:keyboard/',
+        createdBy: 'c1',
+        builtIn: false,
+      });
+      store.saveSearch('alpha', 'focus');
+      expect(store.listSavedSearches().map((s) => s.name)).toEqual([
+        'Has violations',
+        'Never scanned',
+        'Stale scan',
+        'Open questions',
+        'alpha',
+        'Keyboard work',
+      ]);
+      const replaced = store.saveSearch('KEYBOARD WORK', 'tier:violation');
+      expect(replaced).toMatchObject({ name: 'KEYBOARD WORK', query: 'tier:violation' });
+      expect(replaced.createdBy).toBeUndefined();
+      const list = store.listSavedSearches();
+      expect(list).toHaveLength(6);
+      expect(list.at(-1)).toMatchObject({ name: 'KEYBOARD WORK', query: 'tier:violation' });
+    });
+
+    it('protects built-ins and checks names and queries', () => {
+      expect(() => store.saveSearch('has violations', 'tier:likely')).toThrow(RangeError);
+      expect(() => store.saveSearch('   ', 'tier:likely')).toThrow(RangeError);
+      expect(() => store.saveSearch('x'.repeat(101), 'tier:likely')).toThrow(RangeError);
+      expect(() => store.saveSearch('Empty', '   ')).toThrow(RangeError);
+      expect(store.saveSearch('x'.repeat(100), 'tier:likely').name).toHaveLength(100);
+      expect(() => store.deleteSavedSearch('Never scanned')).toThrow(RangeError);
+      expect(store.listSavedSearches().filter((s) => s.builtIn)).toHaveLength(4);
+    });
+
+    it('deletes a saved search by name', () => {
+      store.saveSearch('Mine', 'focus');
+      expect(store.deleteSavedSearch(' mine ')).toBe(true);
+      expect(store.deleteSavedSearch('Mine')).toBe(false);
+      expect(store.listSavedSearches()).toHaveLength(4);
+    });
   });
 });
