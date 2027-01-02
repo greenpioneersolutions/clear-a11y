@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SITE_PAGES } from './pages.ts';
@@ -11,8 +11,12 @@ import {
 } from './planted.ts';
 
 const pagesDir = join(import.meta.dirname, '..', 'pages');
-const pageSource = (path: string) =>
-  readFileSync(join(pagesDir, path === '' ? 'index.astro' : `${path.slice(0, -1)}.astro`), 'utf-8');
+/** The page's source: `<name>.astro`, or `<name>/index.astro` for a section with pages under it. */
+const pageSource = (path: string) => {
+  if (path === '') return readFileSync(join(pagesDir, 'index.astro'), 'utf-8');
+  const flat = join(pagesDir, `${path.slice(0, -1)}.astro`);
+  return readFileSync(existsSync(flat) ? flat : join(pagesDir, path, 'index.astro'), 'utf-8');
+};
 
 const finding = (ruleId: string, tier: string, selector: string): ScannedFinding => ({
   ruleId,
