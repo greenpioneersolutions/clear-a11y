@@ -1,5 +1,6 @@
 export { createVisualEngine, ENGINE_NAME } from './lib/engine.js';
 export { VisualConfigSchema, parseVisualConfig, type VisualConfig } from './lib/config.js';
+export { TEXT_SPACING_CSS } from './lib/text-spacing-style.js';
 export {
   blend,
   contrastRatio,
@@ -56,6 +57,14 @@ export {
   type ImageAnimation,
   type ImageFormat,
 } from './lib/image-frames.js';
+export {
+  analyzeFlashes,
+  AREA_LIMIT_PX,
+  FLASH,
+  type CellRecording,
+  type FlashMeasure,
+} from './lib/flash-analysis.js';
+export { decodeGif, gifFrameAt, type DecodedGif } from './lib/gif-decode.js';
 export {
   coverConfirmed,
   gapBetween,

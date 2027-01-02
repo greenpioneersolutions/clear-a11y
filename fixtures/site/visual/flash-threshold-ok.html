@@ -1,0 +1,46 @@
+<!doctype html>
+<!--
+  Correct pattern (WCAG 2.3.1): two animations below the flash thresholds, each stopping within
+  five seconds (so SC 2.2.2 doesn't ask for a pause control).
+  - A 176 x 176 CSS px square pulses between #595959 and #808080 once a second (two transitions a
+    second, one flash), four times: below three flashes a second.
+  - A wide panel changes between #767676 and #858585 five times a second for four seconds: a large
+    area, but its relative luminance changes by 0.054, below the 0.1 of a general flash.
+  With `visual.flash` on, the flash check must report nothing here.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flash sale banner with a slow pulse and a soft shimmer</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0; }
+      main { padding: 16px; max-width: 48rem; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .pulse { width: 176px; max-width: 100%; height: 176px; box-sizing: border-box; background: #595959; animation: pulse 1s steps(1, end) 4 both; }
+      .shimmer { width: 100%; height: 200px; box-sizing: border-box; background: #767676; margin-top: 16px; animation: shimmer 200ms steps(1, end) 20 both; }
+      @keyframes pulse {
+        0% { background: #595959; }
+        50% { background: #808080; }
+        100% { background: #808080; }
+      }
+      @keyframes shimmer {
+        0% { background: #767676; }
+        50% { background: #858585; }
+        100% { background: #858585; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pulse, .shimmer { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Flash sale</h1>
+      <p>Everything in the shop is 30% off until Sunday.</p>
+      <div class="pulse" id="sale-pulse" aria-hidden="true"></div>
+      <div class="shimmer" id="sale-shimmer" aria-hidden="true"></div>
+      <p>Prices shown at checkout include the discount.</p>
+    </main>
+  </body>
+</html>

@@ -68,6 +68,7 @@ export default defineConfig({
             'guides/playwright',
             'guides/extension',
             'guides/pdf',
+            'guides/ocr',
             'guides/native',
             'guides/mcp',
             'guides/copilot',

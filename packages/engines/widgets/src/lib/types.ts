@@ -14,12 +14,17 @@ export const WIDGET_KINDS = [
   'slider',
   'radiogroup',
   'tree',
+  'treegrid',
+  'feed',
   'custom-control',
   'unmarked-tabs',
   'unmarked-accordion',
   'unmarked-menu',
   'drag',
   'nav-menu',
+  'lightbox',
+  'carousel',
+  'consent-banner',
 ] as const;
 export type WidgetKind = (typeof WIDGET_KINDS)[number];
 
@@ -36,7 +41,7 @@ export interface Widget {
    * trigger, submenu of a navigation menu.
    */
   related?: string;
-  /** For dialogs: the control that opens it. */
+  /** For dialogs and lightboxes: the control that opens it. */
   trigger?: string;
   /** For custom controls: the explicit role (absent when the element has none). */
   role?: string;
@@ -49,6 +54,10 @@ export interface Widget {
   pairs?: RevealPair[];
   /** For drag groups: the dragged items, their handle and what a keyboard user has near them. */
   drag?: DragGroup;
+  /** For carousels: the slides, the next control and the slide pickers (in slide order). */
+  carousel?: { slides: string[]; next: string | null; pickers: string[] };
+  /** For consent banners: it blocks the page (a backdrop, aria-modal or a modal dialog). */
+  blocking?: boolean;
 }
 
 /** One control of an unmarked widget and the content it shows. */

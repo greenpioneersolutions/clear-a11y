@@ -51,6 +51,21 @@ export const ALLOWED_NUMBERS: readonly AllowedNumber[] = [
     why: 'The WebAIM Million 2026 (https://webaim.org/projects/million/, tested February 2026): share of the top million home pages with detected WCAG failures. Not our benchmark.',
   },
   {
+    file: 'src/pages/why-it-matters.astro',
+    text: 'value="16%"',
+    why: 'WHO Disability fact sheet (https://www.who.int/news-room/fact-sheets/detail/disability-and-health, 1 December 2026): share of the world population with a significant disability. Not our benchmark.',
+  },
+  {
+    file: 'src/pages/why-it-matters.astro',
+    text: 'value="95.9%"',
+    why: 'The WebAIM Million 2026 (https://webaim.org/projects/million/, tested February 2026): share of the top million home pages with detected WCAG failures. Not our benchmark.',
+  },
+  {
+    file: 'src/pages/why-it-matters.astro',
+    text: 'Directive (EU) 2019/882',
+    why: 'The European Accessibility Act: the directive number, not a ratio.',
+  },
+  {
     file: 'src/pages/vision.astro',
     text: 'finds 80% or more of what a human accessibility audit finds',
     why: 'The recall target from AGENTS.md ("Mission"), stated as the goal on the Vision page.',

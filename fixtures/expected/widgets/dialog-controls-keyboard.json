@@ -1,0 +1,23 @@
+{
+  "page": "widgets/dialog-controls-keyboard.html",
+  "title": "Storm shell jacket: a lightbox and a share dialog with controls Tab skips",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "widgets/dialog-controls-keyboard#1",
+      "wcag": ["2.1.1"],
+      "selector": "#lb-prev | #lb-next",
+      "layer": "widgets",
+      "description": "The photo lightbox keeps focus on its Close button: the Previous and Next buttons have tabindex=\"-1\" and the arrow keys do nothing, so keyboard users can only see the photo they opened.",
+      "ruleId": "widgets/dialog-controls-keyboard"
+    },
+    {
+      "id": "widgets/dialog-controls-keyboard#2",
+      "wcag": ["2.1.1"],
+      "selector": "#share-close | #share",
+      "layer": "widgets",
+      "description": "The Share dialog keeps Tab between its two share buttons, its Close button has tabindex=\"-1\" and Escape does nothing, so keyboard users cannot close it.",
+      "ruleId": "widgets/dialog-controls-keyboard"
+    }
+  ]
+}

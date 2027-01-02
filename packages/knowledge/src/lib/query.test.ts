@@ -226,7 +226,14 @@ describe('ariaPattern', () => {
     expect(ariaPattern('autocomplete')?.related).toEqual(['listbox']);
     expect(ariaPattern('Navigation menu')?.kind).toBe('nav-menu');
     expect(ariaPattern('dropdown navigation')?.related).toEqual(['disclosure', 'menubar']);
-    expect(ariaPattern('carousel')).toBeUndefined();
+    expect(ariaPattern('photo viewer')?.kind).toBe('lightbox');
+    expect(ariaPattern('modal')?.related).toEqual(['lightbox']);
+    expect(ariaPattern('Cookie banner')?.kind).toBe('consent-banner');
+    expect(ariaPattern('cookie wall')?.related).toEqual(['dialog']);
+    expect(ariaPattern('Slideshow')?.kind).toBe('carousel');
+    expect(ariaPattern('Tree grid')?.kind).toBe('treegrid');
+    expect(ariaPattern('Infinite scroll')?.kind).toBe('feed');
+    expect(ariaPattern('spinner wheel')).toBeUndefined();
   });
 });
 

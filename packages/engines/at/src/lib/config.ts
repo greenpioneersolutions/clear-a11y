@@ -32,6 +32,13 @@ export const AtConfigSchema = z.object({
   lateMessageMs: z.number().int().nonnegative().default(3_000),
   /** Total time per page view spent listening for late messages (ms). */
   lateBudgetMs: z.number().int().nonnegative().default(6_000),
+  /**
+   * After a fresh load, with no user action, watch this long (ms after the load event) for status
+   * messages the page's own timers show or announce (a session warning, an autosave "Saved", a
+   * "3 new results" notice). The probe waits only while a page timer is due in that window.
+   * 0 disables.
+   */
+  timedMessageMs: z.number().int().nonnegative().default(2_000),
   /** Submit up to this many forms empty per page to check error messages. 0 disables. */
   probeForms: z.number().int().nonnegative().default(3),
   /**

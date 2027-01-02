@@ -66,12 +66,16 @@ const pressedMissing = () =>
     message: 'The "Favourite" button switches its look on and off, but has no aria-pressed.',
   });
 
-const tabs = () =>
+/** `implicitSelection`: no tab carries aria-selected, so Chrome guesses the focused one. */
+const tabs = (implicitSelection?: boolean) =>
   atFinding(ctx, stateMissingRule, {
     selector: '#plans',
     role: 'tablist',
     confidence: 0.9,
     message: 'None of the 3 tabs in this tablist has aria-selected="true".',
+    ...(implicitSelection === undefined
+      ? {}
+      : { evidence: { data: { missing: 'aria-selected', implicitSelection } } }),
   });
 
 const stale = (role: string, attribute: string, values: (string | null)[], press = 1) =>
@@ -263,11 +267,40 @@ describe('what the real reader said, against the finding', () => {
     expect(judgeReaderTranscript(p, t(['Favourite  button'], ['pressed']))).toBe('contradicted');
   });
 
-  it('selected: a tab said to be selected contradicts; "not selected" confirms', () => {
-    const p = plan(tabs());
+  it('selected: with every tab marked, a tab said to be selected contradicts; "not selected" confirms', () => {
+    // Every tab carries aria-selected="false": Chrome's guess from focus is off.
+    const p = plan(tabs(false));
+    expect(p.implicitSelection).toBe(false);
     expect(judgeReaderTranscript(p, t(['Monthly, tab, 1 of 3']))).toBe('confirmed');
     expect(judgeReaderTranscript(p, t(['Monthly  tab  not selected  1 of 3']))).toBe('confirmed');
     expect(judgeReaderTranscript(p, t(['selected, Monthly, tab, 1 of 3']))).toBe('contradicted');
+    expect(judgeReaderTranscript(p, t(['Monthly selected tab 1 of 2']))).toBe('contradicted');
+  });
+
+  it('selected: Chrome calling the focused tab selected, with no aria-selected anywhere, proves nothing', () => {
+    // What VoiceOver said in run 53163466406 on at/state-missing.html: Chrome exposes the
+    // focused tab as selected while no tab in the tablist carries aria-selected.
+    for (const f of [tabs(true), tabs()]) {
+      const p = plan(f);
+      expect(p.implicitSelection).toBe(true);
+      expect(judgeReaderTranscript(p, t(['Monthly selected tab 1 of 2']))).toBe('inconclusive');
+      expect(judgeReaderTranscript(p, t(['selected, Monthly, tab, 1 of 3']))).toBe('inconclusive');
+      // No "selected" even so: the reader agrees with the finding.
+      expect(judgeReaderTranscript(p, t(['Monthly, tab, 1 of 3']))).toBe('confirmed');
+      expect(judgeReaderTranscript(p, t(['Monthly  tab  not selected  1 of 3']))).toBe('confirmed');
+      // Nothing heard: no evidence either way.
+      expect(judgeReaderTranscript(p, t([]))).toBe('inconclusive');
+    }
+    // An inconclusive reading leaves the violation exactly as it was: no contradiction recorded.
+    const f = tabs(true);
+    const out = confirmByActions(
+      [f],
+      planReaderActions([f]),
+      [t(['Monthly selected tab 1 of 2'])],
+      'voiceover',
+    );
+    expect(out[0]).toBe(f);
+    expect(out[0]!.evidence.data?.['contradictedBy']).toBeUndefined();
   });
 
   it('toggle-state: the old state said (or nothing new) confirms, the shown state contradicts', () => {
