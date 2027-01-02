@@ -232,6 +232,7 @@ describe('ariaPattern', () => {
     expect(ariaPattern('cookie wall')?.related).toEqual(['dialog']);
     expect(ariaPattern('Slideshow')?.kind).toBe('carousel');
     expect(ariaPattern('Tree grid')?.kind).toBe('treegrid');
+    expect(ariaPattern('Infinite scroll')?.kind).toBe('feed');
     expect(ariaPattern('spinner wheel')).toBeUndefined();
   });
 });

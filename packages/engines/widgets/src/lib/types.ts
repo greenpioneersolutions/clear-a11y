@@ -15,6 +15,7 @@ export const WIDGET_KINDS = [
   'radiogroup',
   'tree',
   'treegrid',
+  'feed',
   'custom-control',
   'unmarked-tabs',
   'unmarked-accordion',

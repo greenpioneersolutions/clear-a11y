@@ -112,12 +112,14 @@ describe('classifyWidgets', () => {
       el({ selector: '#delivery', role: 'radiogroup' }),
       el({ selector: '#files', tag: 'ul', role: 'tree' }),
       el({ selector: '#threads', tag: 'table', role: 'treegrid' }),
+      el({ selector: '#news', role: 'feed' }),
     ]);
     expect(d.widgets).toEqual([
       { kind: 'slider', selector: '#volume' },
       { kind: 'radiogroup', selector: '#delivery' },
       { kind: 'tree', selector: '#files' },
       { kind: 'treegrid', selector: '#threads' },
+      { kind: 'feed', selector: '#news' },
     ]);
   });
 

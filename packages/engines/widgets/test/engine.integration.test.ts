@@ -494,6 +494,24 @@ describe('engine-widgets (integration)', () => {
     });
   });
 
+  describe('widgets/feed-keyboard', () => {
+    it('finds a feed that keeps loading so Tab never reaches the footer', async () => {
+      const f = expectFinding(await scan('widgets/feed-keyboard.html'), {
+        ruleId: 'widgets/feed-keyboard',
+        wcag: '2.1.1',
+        selector: '#news',
+      });
+      expect(f.tier).toBe('likely');
+      expect(f.message).toContain('#footer-about');
+    });
+
+    it('accepts a feed that loads more only with a button', async () => {
+      expectNoFinding(await scan('widgets/feed-keyboard-ok.html'), {
+        ruleId: 'widgets/feed-keyboard',
+      });
+    });
+  });
+
   describe('widgets/widget-relationships', () => {
     it('finds popups, active descendants and tab panels with the wrong roles', async () => {
       const findings = await scan('widgets/widget-relationships.html');
