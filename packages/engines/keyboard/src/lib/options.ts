@@ -66,6 +66,20 @@ export const KeyboardOptionsSchema = z.object({
    * check off.
    */
   maxStateParityChecks: z.number().int().nonnegative().default(10),
+  /**
+   * Most pointer steps in one path the keyboard parity check replays (#193): states the pointer
+   * reaches through others, such as a menu inside a tab panel (2 steps). The runner looks inside
+   * opened states for controls that open more, up to this depth. An exploration cap: reaching it
+   * is not reported. `1` keeps one-step states only.
+   */
+  maxStateParityDepth: z.number().int().min(1).max(5).default(3),
+  /**
+   * Most states found past the first step per page (#193), looked for only while
+   * `maxStateParityChecks` has room for them (one-step states come first), so they never cause
+   * its `cap`. An exploration cap, like `states.maxStates`: reaching it is not reported. `0`
+   * turns the multi-step search off.
+   */
+  maxStateParityPaths: z.number().int().nonnegative().default(5),
 });
 export type KeyboardOptions = z.infer<typeof KeyboardOptionsSchema>;
 

@@ -10,6 +10,18 @@ export {
   type SkippedControl,
 } from './lib/discover.js';
 export {
+  contentSignature,
+  discoverNestedStates,
+  isDismissName,
+  MAX_TRIES_PER_STATE,
+  nestedCandidates,
+  nestedLabel,
+  type NestedOptions,
+  type NestedResult,
+  type NestedSeed,
+  type PointerStepAction,
+} from './lib/nested.js';
+export {
   planSwitches,
   switchedText,
   MAX_SWITCH_TRIES,

@@ -17,6 +17,8 @@ A menu, dialog, accordion panel, tab panel, tooltip, disclosure or popover that 
 - The trigger is a `<div>` or `<span>` with a click listener or a `:hover` rule, and no `tabindex`, so Tab never gets to it. Bootstrap-style `<div data-toggle="dropdown">` menus and navigation labels with hover-only submenus are typical.
 - The trigger takes focus, but Enter and Space on it do nothing, because the script listens only to `click`, `mousedown` or `pointerdown` on an element that isn't a native button, or the content shows only on `:hover`.
 
+It also follows paths several steps deep, such as a menu inside a tab panel: a mouse clicks the tab, then the menu's trigger in the panel. The keyboard gets through each step in turn, and the finding names the step where it got stuck.
+
 ## Who it affects
 
 Keyboard-only users, switch users and many voice control and screen reader users can't open the content, so they never get to the links, controls or information in it.
@@ -34,6 +36,8 @@ Keyboard-only users, switch users and many voice control and screen reader users
   The rule ships at `likely`, so it never fails CI on its own. Promoting the `proven` cases to `violation` is proposed once the benchmark shows their precision on the seeded and external suites is at least 0.95.
 
 - **`needs-review`** when a key changed the page but the check couldn't find the same content open (a partial match), and for tooltips: their text is often already on screen or in the control's accessible description, which a person has to judge.
+
+Paths several steps deep use the same tiers. On an earlier step, a partial match means a key changed the page without showing the next step's trigger. A later step that has no way in is `likely` with `proven: false`, because the Tab walk runs only from a fresh load, where the earlier steps aren't done.
 
 ## How to fix
 
@@ -66,13 +70,34 @@ Two engines each do half, and the runner joins them, because engines never impor
    - the state counts as reached when engine-states' own check sees it open, within 600 ms of the key.
    - states with no entry point share one Tab walk from the top of the page (at most 150 presses): a Tab stop that shows the content or lands in it counts as reached.
 
-For a state reached in several steps (a sequence of clicks), each step is replayed with keys, in order. Today the explorer records single-step states.
+A trigger that is a tab in a tab list is reached the way the [tab pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/) expects: focus goes to the tab Tab stops on, then the arrow key along the list moves to the trigger, then Enter and Space are pressed if moving focus didn't already show its panel. If the list doesn't work that way, the state is left to [`widgets/tabs-keyboard`](../widgets/tabs-keyboard.md) and not reported here.
 
-Each finding's `evidence.data` holds both paths: `pointerPath` (what the pointer did) and `keyboardPath` (entry point, keys tried and skipped, whether focus showed it, how the Tab walk ended), plus `parity`, the page's "N of M" count of pointer-opened states the keyboard reached. The runner also logs that count for every page view (`keyboard parity: pointer-opened states the keyboard reached`).
+### Paths several steps deep
+
+The explorer records states one step from a fresh load. Before the keyboard check, the runner asks engine-states to look inside those states for controls that open more:
+
+1. On the page as loaded, it counts the controls inside each state's content (buttons, summaries, tabs, toggles, controls that name a popup or the content they control). Only states with at least one are opened, so most pages skip this step.
+2. For each of them, on a fresh load, it replays the clicks and hovers that open the state. It then tries up to 4 of the controls that appeared inside the state's content: a click, or a hover then a click when the control names a popup. Tooltips and close buttons ("Close", "Cancel", "Dismiss" and the like) are skipped, as are destructive names, with the same route guard as the explorer.
+3. Whatever a control reveals becomes a state whose path is the earlier steps plus this one. States found this way are looked inside in turn, up to the depth cap.
+
+No other engine scans these states: they exist only for this check.
+
+engine-keyboard then replays each path with keys only, from a fresh load, step by step. An earlier step counts as done when the next step's trigger shows (within 600 ms of the key), and the last step when the state opens. A step that is already done when the check gets to it is skipped. The steps before the one being tried are replayed with the same keys after every reload. When a later step has no entry point, the controls that name what it shows are tried, except the earlier steps' own controls (the tab that names the panel the menu sits in already did its job).
+
+### Evidence
+
+Each finding's `evidence.data` holds both paths:
+
+- `pointerPath`: every step the pointer took, in order (`action` and `selector`).
+- `keyboardPath`: `stuckAtStep`, the step the keyboard got stuck on, counted from 1. `stepsDone` lists the steps before it: the trigger, how it was reached (`entry`: an entry point or `tablist`), the element that got focus, the keys pressed, and whether focus alone or keys did it. It also holds the stuck step's entry point, keys tried and skipped, whether focus showed it, and how the Tab walk ended.
+- `alsoBlocks`: other states whose paths got stuck on the same trigger. Each trigger gets one finding, the one from the shortest path.
+- `parity`: the page's "N of M" count of pointer-opened states the keyboard reached.
+
+The runner also logs that count for every page view (`keyboard parity: pointer-opened states the keyboard reached`). It puts the page's full metric in its per-page scan result as `keyboardParity` (`PageKeyboardParity`). The metric holds `mouseReachable` (M), `checked`, `reached` (N), `pointerOnly` and `unjudged`, the same counts for paths of two steps or more under `multiStep`, the longest path (`maxDepth`), and `complete`, which is false when a cap or the time budget left states unchecked. The seeded benchmark prints the sum as one console line. The metric isn't part of the JSON report yet.
 
 Left out, so they are never reported:
 
-- Triggers that are items of composite widgets (tabs, menu items, options, tree items, grid cells, radios), sit inside one (tab lists, menubars, menus, trees, grids, listboxes, radio groups, toolbars), or are comboboxes and editable fields. Their keyboard contracts (arrow keys, roving focus) are checked by engine-widgets (for example [`widgets/tabs-keyboard`](../widgets/tabs-keyboard.md) and [`widgets/combobox-keyboard`](../widgets/combobox-keyboard.md)).
+- Triggers that are items of composite widgets (menu items, options, tree items, grid cells, radios, and tabs whose list doesn't respond to the arrow keys, Enter or Space as above), sit inside one (tab lists, menubars, menus, trees, grids, listboxes, radio groups, toolbars), or are comboboxes and editable fields. Their keyboard contracts (arrow keys, roving focus) are checked by engine-widgets (for example [`widgets/tabs-keyboard`](../widgets/tabs-keyboard.md) and [`widgets/combobox-keyboard`](../widgets/combobox-keyboard.md)).
 - Form states (reached by submitting) and language switches.
 - Content that already shows on a fresh load.
 - Controls whose keys can't be pressed safely at all (a link to another page with no popup, a submit button, names like "Sign out" or "Accept").
@@ -84,8 +109,12 @@ A finding on the same trigger as [`keyboard/click-not-focusable`](click-not-focu
 ## Cost and limits
 
 - The check runs once per page view in the default state, when both the `keyboard` and `states` engines are on, and only on pages where the explorer opened something with the pointer.
-- At most `keyboard.maxStateParityChecks` states per page (default 10, the same as `states.maxStates`). More are reported as not fully checked for this rule (`incompletePages`, reason `cap`, [ADR 0026](../../adr/0026-run-analytics-v2.md)); `0` turns the check off.
-- Its time budget is a quarter of `timeoutMs`, at most 20 seconds. When it runs out, the rule is reported as not fully checked for the page (`time-budget`) instead of guessing.
+- At most `keyboard.maxStateParityChecks` states per page (default 10, the same as `states.maxStates`), one-step states first. More are reported as not fully checked for this rule (`incompletePages`, reason `cap`, [ADR 0026](../../adr/0026-run-analytics-v2.md)); `0` turns the check off.
+- Paths several steps deep are bounded by two exploration caps. Reaching them isn't reported, the same as `states.maxStates`:
+  - `keyboard.maxStateParityDepth` (default 3, at most 5): most pointer steps in one path. `1` keeps one-step states only.
+  - `keyboard.maxStateParityPaths` (default 5): most states found past the first step per page. They are looked for only while `maxStateParityChecks` has room after the one-step states, so they never cause its `cap`. `0` turns the search off, which counts as narrowing the run in analytics.
+  - The search also tries at most 4 controls inside each opened state.
+- Its time budget is a quarter of `timeoutMs`, at most 20 seconds. The search for deeper states gets up to half of that again, before the check starts. When either runs out, the rule is reported as not fully checked for the page (`time-budget`) instead of guessing.
 - Not run on recorded flows' steps or in live (Playwright) scans yet.
 - The explorer only finds triggers with a hint that they open something (`aria-expanded`, `aria-haspopup`, `aria-controls`, `popovertarget`, a `data-*toggle*` attribute, a tab, a button, a `summary`, a tooltip). Clickable `<div>`s with no such hint are found by [`keyboard/click-not-focusable`](click-not-focusable.md) instead.
 
@@ -93,3 +122,5 @@ A finding on the same trigger as [`keyboard/click-not-focusable`](click-not-focu
 
 - Barrier: [`fixtures/site/keyboard/pointer-only-state.html`](../../../fixtures/site/keyboard/pointer-only-state.html) (a hover-only submenu on a `<span>`, a click-only `<div data-toggle="dropdown">` menu)
 - Correct pattern: [`fixtures/site/keyboard/pointer-only-state-ok.html`](../../../fixtures/site/keyboard/pointer-only-state-ok.html) (a button-triggered menu, a keyboard-operable disclosure)
+- Barrier, two steps deep: [`fixtures/site/keyboard/pointer-only-state-nested.html`](../../../fixtures/site/keyboard/pointer-only-state-nested.html) (a working tab list whose second panel holds a click-only `<div data-toggle="dropdown">` menu)
+- Correct pattern, two steps deep: [`fixtures/site/keyboard/pointer-only-state-nested-ok.html`](../../../fixtures/site/keyboard/pointer-only-state-nested-ok.html) (the same tab list, with a disclosure button for the menu)

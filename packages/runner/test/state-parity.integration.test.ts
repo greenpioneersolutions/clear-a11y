@@ -1,5 +1,5 @@
 import { expectNoFinding, fixtureHarness } from '@clear-a11y/test-utils';
-import { scan } from '../src/index.js';
+import { createScanner, scan } from '../src/index.js';
 
 const harness = fixtureHarness();
 afterAll(() => harness.close());
@@ -86,5 +86,86 @@ describe('keyboard parity across the state graph (integration, #193)', () => {
   it('needs the states engine: scanning with the keyboard engine alone skips the check', async () => {
     const result = await scanPage('keyboard/pointer-only-state.html', ['keyboard']);
     expectNoFinding(result.findings, { ruleId: RULE });
+  });
+});
+
+describe('keyboard parity for paths several steps deep (integration, #193)', () => {
+  /** The page's parity metric from the runner's per-page result. */
+  const parityOf = async (page: string) => {
+    const scanner = await createScanner({
+      only: ['keyboard', 'states'],
+      config: { output: { screenshots: false } },
+    });
+    try {
+      return await scanner.scanUrl(new URL(page, await harness.baseUrl()).href);
+    } finally {
+      await scanner.close();
+    }
+  };
+
+  it('replays a menu inside a tab panel with keys and reports the step the keyboard got stuck on', async () => {
+    const result = await parityOf('keyboard/pointer-only-state-nested.html');
+    const finding = result.findings.find(
+      (f) =>
+        f.ruleId === RULE && f.page.state === 'default' && f.target.selector === '#returns-actions',
+    );
+    expect(finding?.tier).toBe('likely');
+    const data = finding?.evidence.data as
+      | {
+          reason: string;
+          proven: boolean;
+          pointerPath: { action: string; selector: string }[];
+          keyboardPath: {
+            stuckAtStep: number;
+            stepsDone: { step: number; entry: string; keys: string[]; via: string }[];
+            entry: string;
+            tabWalk: string;
+          };
+        }
+      | undefined;
+    // Both paths: two clicks for the mouse; Right Arrow in the tab list, then stuck on the div.
+    expect(data?.pointerPath.map((s) => s.selector)).toEqual(['#tab-returns', '#returns-actions']);
+    expect(data?.keyboardPath.stuckAtStep).toBe(2);
+    expect(data?.keyboardPath.stepsDone).toEqual([
+      expect.objectContaining({ step: 1, entry: 'tablist', keys: ['ArrowRight'], via: 'keys' }),
+    ]);
+    expect(data?.keyboardPath).toMatchObject({ entry: 'none', tabWalk: 'not-run' });
+    expect(data?.reason).toBe('not-focusable');
+    // No Tab walk ran for a later step, so the case isn't marked proven.
+    expect(data?.proven).toBe(false);
+    expect(finding?.message).toMatch(
+      /^After clicking "Returns", clicking "Return options" opens a menu/,
+    );
+    expect(result.findings.filter((f) => f.ruleId === RULE && f.tier === 'violation')).toEqual([]);
+    const [parity] = result.keyboardParity ?? [];
+    expect(parity).toMatchObject({ state: 'default', maxDepth: 2, complete: true });
+    expect(parity?.multiStep).toMatchObject({ mouseReachable: 1, reached: 0, pointerOnly: 1 });
+    // The Returns tab panel itself opens with Right Arrow.
+    expect(parity?.reached).toBe(1);
+    expect(parity?.mouseReachable).toBe(2);
+  });
+
+  it('counts a menu button inside a tab panel as reached, and reports nothing', async () => {
+    const result = await parityOf('keyboard/pointer-only-state-nested-ok.html');
+    expectNoFinding(result.findings, { ruleId: RULE });
+    const [parity] = result.keyboardParity ?? [];
+    expect(parity).toMatchObject({ mouseReachable: 2, reached: 2, pointerOnly: 0, complete: true });
+    expect(parity?.multiStep).toMatchObject({ mouseReachable: 1, reached: 1 });
+  });
+
+  it('keeps to one-step states with keyboard.maxStateParityPaths at 0', async () => {
+    const scanner = await createScanner({
+      only: ['keyboard', 'states'],
+      config: { output: { screenshots: false }, keyboard: { maxStateParityPaths: 0 } },
+    });
+    try {
+      const result = await scanner.scanUrl(
+        new URL('keyboard/pointer-only-state-nested.html', await harness.baseUrl()).href,
+      );
+      expectNoFinding(result.findings, { ruleId: RULE });
+      expect(result.keyboardParity?.[0]?.multiStep.mouseReachable).toBe(0);
+    } finally {
+      await scanner.close();
+    }
   });
 });

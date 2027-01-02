@@ -6,6 +6,7 @@ import type { PageLinksView } from '../incoming-link-titles.js';
 import type { PageControlNames } from '../repeated-blocks.js';
 import type { PageConsistencyView } from '../consistency.js';
 import type { PageFormView } from '../form-journey.js';
+import type { PageKeyboardParity } from '../state-parity.js';
 import { createGapTally } from './gaps.js';
 import { loadExpected } from './load.js';
 import { pagePathOf } from './match.js';
@@ -55,6 +56,11 @@ export interface FixtureFindings {
    * keyed by fixture page. Never scored; the target-size disagreement list reads it.
    */
   targetSizeSettled: Map<string, SettledTargetSize[]>;
+  /**
+   * Reporting only (#193): keyboard parity per page view ("N of M mouse-reachable states reached
+   * by keyboard"), keyed by fixture page, for pages where the parity step ran. Never scored.
+   */
+  keyboardParity: Map<string, PageKeyboardParity[]>;
 }
 
 /** Serves a fixture site on 127.0.0.1, scans every expected page and scores the result. */
@@ -105,6 +111,8 @@ export async function collectFixtureFindings(
     const forms = new Map<string, PageFormView[]>();
     // axe-core target-size findings engine-visual measured and passed (reporting only, #562).
     const settled = new Map<string, SettledTargetSize[]>();
+    // Keyboard parity per page view (reporting only, #193).
+    const parity = new Map<string, PageKeyboardParity[]>();
     const byPage = await collectFindings({
       expected,
       baseUrl: base,
@@ -118,6 +126,7 @@ export async function collectFixtureFindings(
         if (scan.consistencyViews?.length)
           consistency.set(pagePathOf(url, base), scan.consistencyViews);
         if (scan.formViews?.length) forms.set(pagePathOf(url, base), scan.formViews);
+        if (scan.keyboardParity?.length) parity.set(pagePathOf(url, base), scan.keyboardParity);
         addSettledTargetSizes(
           settled,
           settledTargetSizes(scan.resolved ?? [], (u) => pagePathOf(u, base)),
@@ -140,6 +149,7 @@ export async function collectFixtureFindings(
       ),
       gaps: tally.summary(),
       targetSizeSettled: settled,
+      keyboardParity: parity,
     };
   } finally {
     await scanner.close();

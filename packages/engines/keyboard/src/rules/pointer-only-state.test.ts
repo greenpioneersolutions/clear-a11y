@@ -200,6 +200,52 @@ describe('keyboard/pointer-only-state', () => {
         reason: 'missing',
       });
     });
+
+    describe('paths several steps deep (#193)', () => {
+      it('leaves a path unjudged when a Tab stop only showed the next step', () => {
+        expect(
+          parityVerdict(facts({ entry: 'none', keysTried: [], walk: 'revealed', lastStep: false })),
+        ).toEqual({ outcome: 'unjudged', reason: 'path-unfinished' });
+      });
+
+      it('is likely, never proven, when a later step has no way in and no walk ran', () => {
+        expect(
+          parityVerdict(facts({ entry: 'none', keysTried: [], walk: 'not-run', lastStep: true })),
+        ).toEqual({
+          outcome: 'pointer-only',
+          tier: 'likely',
+          reason: 'not-focusable',
+          proven: false,
+        });
+      });
+
+      it('is likely when an earlier step takes focus and its keys do nothing', () => {
+        expect(parityVerdict(facts({ lastStep: false }))).toEqual({
+          outcome: 'pointer-only',
+          tier: 'likely',
+          reason: 'keys-no-effect',
+          proven: true,
+        });
+      });
+
+      it('asks a person when a key changed the page but did not show the next step', () => {
+        expect(parityVerdict(facts({ lastStep: false, changedBy: 'Enter' }))).toMatchObject({
+          tier: 'needs-review',
+          reason: 'partial',
+        });
+      });
+
+      it('never reports a violation for a path', () => {
+        for (const f of [
+          facts({ lastStep: false }),
+          facts({ lastStep: false, entry: 'none', keysTried: [], walk: 'complete' }),
+          facts({ lastStep: true, entry: 'none', keysTried: [], walk: 'complete' }),
+        ]) {
+          const v = parityVerdict(f);
+          expect(v.outcome === 'pointer-only' && v.tier).not.toBe('violation');
+        }
+      });
+    });
   });
 
   it('tallies "N of M" for the page', () => {
@@ -241,10 +287,42 @@ describe('keyboard/pointer-only-state', () => {
       );
     });
 
+    it('names the steps before the one the keyboard got stuck on', () => {
+      const path = {
+        earlier: [{ pointer: 'click' as const, who: '"Returns"' }],
+        step: 2,
+        steps: 2,
+      };
+      expect(parityMessage(input({ triggerName: 'Return options', path }))).toBe(
+        `After clicking "Returns", clicking "Return options" opens a menu, but the keyboard can't open it: "Return options" can't take keyboard focus, nothing around or inside it can, and no other control on the page opens it. Keyboard-only, switch and voice control users never get to what it shows.`,
+      );
+    });
+
+    it('says which step of the path the keyboard got stuck on, when it is not the last', () => {
+      const path = { earlier: [], step: 1, steps: 3 };
+      expect(parityMessage(input({ triggerName: 'Returns', path }))).toMatch(
+        /^Clicking "Returns" is step 1 of 3 a mouse takes to open a menu, but the keyboard can't open it/,
+      );
+    });
+
+    it('reads a one-step path like a state with no path', () => {
+      const path = { earlier: [], step: 1, steps: 1 };
+      expect(parityMessage(input({ path }))).toBe(parityMessage(input()));
+    });
+
     it('ends every question with the question mark', () => {
       for (const reason of ['partial', 'keys-no-effect', 'not-focusable'] as const) {
         const q = parityQuestion(input({ reason, kind: 'tooltip', changedBy: 'Enter' }));
         expect(q.endsWith('?')).toBe(true);
+        const deep = parityQuestion(
+          input({
+            reason,
+            kind: 'tooltip',
+            changedBy: 'Enter',
+            path: { earlier: [{ pointer: 'hover', who: '#nav' }], step: 2, steps: 2 },
+          }),
+        );
+        expect(deep.endsWith('?')).toBe(true);
       }
     });
   });

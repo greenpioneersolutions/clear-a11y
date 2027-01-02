@@ -100,7 +100,11 @@ import {
   stepsWorthRunning,
   type CrossEngineStep,
 } from './hover-links.js';
-import { createStateParityCheck, stateParityCheckEnabled } from './state-parity.js';
+import {
+  createStateParityCheck,
+  stateParityCheckEnabled,
+  type PageKeyboardParity,
+} from './state-parity.js';
 import { expandStatesIncomplete } from './states-incomplete.js';
 import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
 import { runEngine, takeDocuments } from './run-engine.js';
@@ -240,6 +244,14 @@ export interface PageScanResult {
    * from page to page (`formJourneyPass`: 3.3.7, 3.3.4, #119); `runFlows` follows a flow's steps.
    */
   formViews?: PageFormView[];
+  /**
+   * Keyboard parity per page view (#193): "N of M mouse-reachable states reached by keyboard",
+   * with the states reached through others counted apart (`PageKeyboardParity`). Present when the
+   * parity step ran (the states and keyboard engines are on and the page view had a state the
+   * pointer opened). Default state only. Runner data for the benchmark and reports; not part of
+   * core's `ScanResult`.
+   */
+  keyboardParity?: PageKeyboardParity[];
 }
 
 /** What `scanFlowStep` adds to a page scan: what didn't run and what exploring leaves alone. */
@@ -546,7 +558,9 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
       if (shared !== base) await shared.close();
     }
     // Keyboard parity (#193): the pointer-opened states, tried again with keys from a fresh load.
-    const parity = parityChecks ? createStateParityCheck(states) : undefined;
+    const parity = parityChecks
+      ? createStateParityCheck(states, undefined, (p) => (out.keyboardParity ??= []).push(p))
+      : undefined;
     if (parity) {
       const fresh = await open(url, viewport).catch(() => undefined);
       if (fresh) {

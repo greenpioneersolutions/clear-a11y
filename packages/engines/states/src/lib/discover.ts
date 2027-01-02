@@ -54,7 +54,7 @@ import {
 import { stateId, uniqueId } from './state-id.js';
 import { visibleSetDiff } from './visible-set-diff.js';
 
-const KIND_LABEL: Record<StateKind, string> = {
+export const KIND_LABEL: Record<StateKind, string> = {
   menu: 'Menu',
   dialog: 'Dialog',
   accordion: 'Accordion panel',
@@ -279,7 +279,7 @@ export async function tryCandidate(
   return { dirty };
 }
 
-const anyVisible = async (page: Page, selectors: readonly string[]): Promise<boolean> => {
+export const anyVisible = async (page: Page, selectors: readonly string[]): Promise<boolean> => {
   for (const sel of selectors.slice(0, 3)) {
     if (
       await page
