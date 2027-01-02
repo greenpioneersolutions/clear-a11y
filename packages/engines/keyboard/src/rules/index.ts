@@ -1,4 +1,5 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { pointerOnlyStateRule } from './pointer-only-state.js';
 import { focusIndicatorContrastRule } from './focus-indicator-contrast.js';
 import { titleOnlyContentRule } from './title-only-content.js';
 import { focusNotVisibleForcedColorsRule } from './focus-not-visible-forced-colors.js';
@@ -26,6 +27,7 @@ import { focusOrderBackwardRule } from './focus-order-backward.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  pointerOnlyStateRule,
   focusIndicatorContrastRule,
   titleOnlyContentRule,
   focusNotVisibleForcedColorsRule,

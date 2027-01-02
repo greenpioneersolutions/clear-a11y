@@ -24,6 +24,23 @@ export {
   keysToTry,
   type HoverLinkFacts,
 } from './rules/hover-link-unreachable.js';
+export {
+  checkStateParity,
+  type PointerState,
+  type PointerStep,
+  type StateParityOptions,
+  type StateParityResult,
+} from './lib/state-parity.js';
+export {
+  parityKeys,
+  parityTally,
+  parityVerdict,
+  type ParityEntry,
+  type ParityFacts,
+  type ParityKey,
+  type ParityTally,
+  type ParityVerdict,
+} from './rules/pointer-only-state.js';
 export { delegatedSelectors } from './lib/delegation.js';
 export { pageChange, sameResult, type PageChange, type PageSignature } from './lib/page-change.js';
 export { SCROLL_REGION_REACHED } from './lib/scroll-regions.js';

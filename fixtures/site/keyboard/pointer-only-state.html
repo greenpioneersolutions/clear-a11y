@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fernhill Outdoor: menus only a mouse can open</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      header { padding: 8px 16px; border-bottom: 1px solid #595959; }
+      .site-nav > ul { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 24px; list-style: none; margin: 0; padding: 0; }
+      .site-nav a { display: inline-block; padding: 8px 4px; color: #1a5fb4; }
+      .site-nav ul ul { list-style: none; margin: 0; padding: 0 0 0 12px; }
+      .nav-label, .dropdown-toggle { display: inline-block; padding: 8px 4px; color: #1a5fb4; cursor: pointer; }
+      /* Barrier 1: the Products submenu is shown only while the pointer is over its item. */
+      .has-sub > .sub { display: none; }
+      .has-sub:hover > .sub { display: block; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Seeded barriers (SC 2.1.1), both in a Bootstrap-style navigation bar:
+         1. "Products" is a span: resting the pointer on its item (or clicking it, which moves the
+            pointer there) shows the submenu, but the span can't take focus, nothing around or
+            inside it can, and the submenu is hidden with display: none, so Tab never reaches it.
+         2. "Account" is a div with data-toggle="dropdown" and a click listener: clicking it opens
+            the account menu, but it has no tabindex, so the keyboard can't get to it, and no
+            other control opens the menu.
+         Both menus sit in the page flow, so they push content down instead of covering it. -->
+    <header>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li class="has-sub" id="nav-products">
+            <span class="nav-label" id="products-label" aria-haspopup="true">Products</span>
+            <ul class="sub">
+              <li><a href="/products/tents/">Tents</a></li>
+              <li><a href="/products/sleeping-bags/">Sleeping bags</a></li>
+              <li><a href="/products/stoves/">Camping stoves</a></li>
+            </ul>
+          </li>
+          <li><a href="/stores/">Stores</a></li>
+          <li>
+            <div class="dropdown-toggle" id="account-toggle" data-toggle="dropdown">Account</div>
+            <ul class="dropdown-menu" id="account-menu" hidden>
+              <li><a href="/account/orders/">Your orders</a></li>
+              <li><a href="/account/saved/">Saved items</a></li>
+              <li><a href="/account/addresses/">Addresses</a></li>
+            </ul>
+          </li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Gear for camping and hiking</h1>
+      <p>Tents, sleeping bags and stoves, tested on the hills before they reach our shelves.</p>
+    </main>
+    <script>
+      const toggle = document.getElementById('account-toggle');
+      const menu = document.getElementById('account-menu');
+      toggle.addEventListener('click', () => {
+        menu.hidden = !menu.hidden;
+      });
+    </script>
+  </body>
+</html>

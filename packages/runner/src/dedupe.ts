@@ -66,6 +66,57 @@ export const OVERLAPPING_RULES: readonly (readonly string[])[] = [
   ['visual/symbol-contrast', 'static/color-contrast'],
 ];
 
+/** engine-keyboard's keyboard parity rule (`state-parity.ts`). */
+const STATE_PARITY_RULE = 'keyboard/pointer-only-state';
+
+/**
+ * Rules that can report the same 2.1.1 barrier on the same trigger as
+ * `keyboard/pointer-only-state` (#193): a control only the mouse can use. Each is merged with the
+ * parity finding pairwise (`mergeStateParityOverlaps`), never with each other, so findings these
+ * rules already gave separately stay as they were. The existing rule comes first in each pair, so
+ * its finding id stays the same when both agree on the tier.
+ */
+export const STATE_PARITY_OVERLAPS: readonly string[] = [
+  'keyboard/click-not-focusable',
+  'keyboard/hover-link-unreachable',
+  'keyboard/hover-only-content',
+  'widgets/custom-control-keyboard',
+  'widgets/disclosure-keyboard',
+  'widgets/menu-keyboard',
+  'widgets/nav-menu-keyboard',
+  'widgets/unmarked-widget-keyboard',
+];
+
+/**
+ * Collapses a `keyboard/pointer-only-state` finding and a finding of one of
+ * `STATE_PARITY_OVERLAPS` on the same page, state, viewport and selector into one, as
+ * `mergeOverlappingRules` does for a group of two: the most severe tier wins, the other rule is
+ * listed in `evidence.data.alsoReportedBy`, and the criteria are joined. When the other rule's
+ * finding is kept (an equal tier keeps it), the parity check's own evidence goes with it whole in
+ * `evidence.data.keyboardParity` (both paths, the Tab walk, `proven` and the page's "N of M"), so
+ * its keys can't be overwritten by the other rule's fields of the same name.
+ */
+export function mergeStateParityOverlaps(findings: readonly Finding[]): Finding[] {
+  const parity = findings.filter((f) => f.ruleId === STATE_PARITY_RULE);
+  if (!parity.length) return [...findings];
+  const merged = STATE_PARITY_OVERLAPS.reduce<Finding[]>(
+    (acc, rule) => mergeOverlappingRules(acc, [[rule, STATE_PARITY_RULE]], []),
+    [...findings],
+  );
+  const where = (f: Finding) =>
+    JSON.stringify([f.page.url, f.page.state, f.page.viewport, f.target.selector]);
+  const parityData = new Map(parity.map((f) => [where(f), f.evidence.data]));
+  return merged.map((f) => {
+    const also = f.evidence.data?.['alsoReportedBy'];
+    if (f.ruleId === STATE_PARITY_RULE || !Array.isArray(also) || !also.includes(STATE_PARITY_RULE))
+      return f;
+    const data = parityData.get(where(f));
+    return data
+      ? { ...f, evidence: { ...f.evidence, data: { ...f.evidence.data, keyboardParity: data } } }
+      : f;
+  });
+}
+
 /**
  * Rules that settle their overlap group (ADR 0034): deterministic rules that measure the whole
  * requirement, exceptions included, on every element their peers check. When one reports an
