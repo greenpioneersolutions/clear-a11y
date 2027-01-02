@@ -43,6 +43,7 @@ import {
 } from './language-switches.js';
 import { resolveStatesOptions, type StatesOptions, type StatesOptionsInput } from './options.js';
 import {
+  captchaGuard,
   DESTRUCTIVE_NAME,
   installRouteGuard,
   isCommitLikeName,
@@ -50,6 +51,7 @@ import {
   isSafeToActivateOnFlow,
   recheckNames,
   sameDocument,
+  withoutCaptchaForms,
 } from './safety.js';
 import { stateId, uniqueId } from './state-id.js';
 import { visibleSetDiff } from './visible-set-diff.js';
@@ -201,9 +203,14 @@ export async function surveyFlowControls(
   const { page } = ctx;
   await ensureHelpers(page);
   const destructive = DESTRUCTIVE_NAME.source;
-  const list = await page.evaluate(collectCandidates, { max: opts.maxCandidates, destructive });
-  const forms = await page.evaluate(collectForms, { max: opts.maxForms, destructive });
-  const picked = recheckPicked(list.candidates, forms.forms);
+  const captcha = await captchaGuard(page);
+  const list = await page.evaluate(collectCandidates, {
+    max: opts.maxCandidates,
+    destructive,
+    captcha,
+  });
+  const forms = await page.evaluate(collectForms, { max: opts.maxForms, destructive, captcha });
+  const picked = recheckPicked(list.candidates, withoutCaptchaForms(forms.forms));
   const commit = withoutCommitLike(picked.candidates).skipped;
   const formCommit = withoutCommitLike(
     picked.forms.map((f) => ({ selector: f.submit, name: f.submitName })),
@@ -355,13 +362,20 @@ export async function discoverStates(
   const baseline = ctx.flowStep ? await snapshot(page, opts.maxElements) : undefined;
 
   const destructive = DESTRUCTIVE_NAME.source;
+  // Nothing in a CAPTCHA or in a form that holds one is ever pressed or submitted (#232).
+  const captcha = await captchaGuard(page);
   const collected = await page.evaluate(collectCandidates, {
     max: opts.maxCandidates,
     destructive,
+    captcha,
   });
-  const collectedForms = await page.evaluate(collectForms, { max: opts.maxForms, destructive });
+  const collectedForms = await page.evaluate(collectForms, {
+    max: opts.maxForms,
+    destructive,
+    captcha,
+  });
   // The page's picks, read again in Node: the pattern misses zero-width and full-width tricks.
-  const picked = recheckPicked(collected.candidates, collectedForms.forms);
+  const picked = recheckPicked(collected.candidates, withoutCaptchaForms(collectedForms.forms));
   // On a flow page (possibly signed in) commit-like controls are never activated either (ADR 0035).
   const flowCandidates = ctx.flowStep ? withoutCommitLike(picked.candidates) : undefined;
   const flowForms = ctx.flowStep

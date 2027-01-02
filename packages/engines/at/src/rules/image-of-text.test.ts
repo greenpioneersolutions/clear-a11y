@@ -311,6 +311,9 @@ describe('at/image-of-text', () => {
         true,
       );
       expect(isExempt({ alt: null, title: '', fileName: 'sales-chart.svg', hints: '' })).toBe(true);
+      expect(isExempt({ alt: 'Code', title: '', fileName: 'x.png', hints: 'captcha-image' })).toBe(
+        true,
+      );
       expect(isExempt({ alt: 'Sale', title: '', fileName: 'x.png', hints: 'site-branding' })).toBe(
         true,
       );

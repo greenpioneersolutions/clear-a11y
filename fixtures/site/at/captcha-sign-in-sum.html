@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign-in that asks a sum</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; margin: 0 16px; }
+      *, *::before, *::after { box-sizing: border-box; }
+      a { color: #1a4f8b; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      img { max-width: 100%; height: auto; }
+      .field { display: flex; flex-direction: column; max-width: 360px; margin-bottom: 12px; }
+      input, textarea { font: inherit; border: 2px solid #767676; padding: 4px; max-width: 100%; }
+      fieldset { border: 2px solid #767676; margin: 0 0 12px; padding: 8px 12px; max-width: 100%; }
+      button { font: inherit; min-height: 44px; padding: 8px 16px; border: 2px solid #1a4f8b; border-radius: 4px; background: #fff; color: #1a4f8b; }
+      button[type='submit'] { background: #1a4f8b; color: #fff; }
+      .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sign in</h1>
+      <!-- Seeded barrier (WCAG 3.3.8): signing in asks people to solve a sum, a cognitive function
+           test, and the page offers no other way to sign in. -->
+      <form id="login" action="#">
+        <div class="field">
+          <label for="username">Email address</label>
+          <input id="username" type="email" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" type="password" autocomplete="current-password" required />
+        </div>
+        <div class="field">
+          <label for="sum-answer">What is 3 + 4?</label>
+          <input id="sum-answer" type="text" inputmode="numeric" required />
+        </div>
+        <button type="submit">Sign in</button>
+      </form>
+      <p>Forgot your password? <a href="?reset=1">Reset it</a>.</p>
+    </main>
+  </body>
+</html>

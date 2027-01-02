@@ -13,7 +13,14 @@ import {
   type Page,
   type PageContext,
 } from '@clear-a11y/browser';
-import { createFinding, hueName, type Finding, type RuleMeta, type Tier } from '@clear-a11y/core';
+import {
+  createFinding,
+  hueName,
+  isCaptchaQuestion,
+  type Finding,
+  type RuleMeta,
+  type Tier,
+} from '@clear-a11y/core';
 import { describe, performAction, reload, snapshot } from './actions.js';
 import { classifyState, significant, type Candidate } from './classify.js';
 import { formAction, submitAndObserve, type FormMode, type SubmitObservation } from './forms.js';
@@ -51,11 +58,13 @@ import {
 } from './in-page.js';
 import { resolveStatesOptions, type StatesOptions } from './options.js';
 import {
+  captchaGuard,
   DESTRUCTIVE_NAME,
   DESTRUCTIVE_NAME_CHECK,
   installRouteGuard,
   recheckNames,
   sameDocument,
+  withoutCaptchaForms,
 } from './safety.js';
 import { NoFreshPage, pressableHere, stateLabel, unlessNoFreshPage } from './flow-step.js';
 import { valueForEvidence } from './field-values.js';
@@ -1279,11 +1288,12 @@ async function checkForms(ex: Explorer): Promise<void> {
   const collected = await ex.page.evaluate(collectForms, {
     max: ex.opts.maxForms,
     destructive: DESTRUCTIVE_NAME.source,
+    captcha: await captchaGuard(ex.page),
   });
   // Read again in Node (zero-width and full-width names pass the in-page pattern). On a flow page a
   // form whose submit control is commit-like ("Place order") is never submitted.
   const forms = pressableHere(
-    recheckNames(collected.forms, (f) => [f.submitName]).kept,
+    recheckNames(withoutCaptchaForms(collected.forms), (f) => [f.submitName]).kept,
     ex.ctx.flowStep,
     (f) => f.submitName,
   );
@@ -1801,6 +1811,7 @@ async function readControls(
     .evaluate(collectInputs, {
       max: INPUT_READ_LIMIT,
       destructive: DESTRUCTIVE_NAME.source,
+      captcha: await captchaGuard(ex.page),
       ...(within ? { within } : {}),
     })
     .catch((err) => {
@@ -1823,7 +1834,8 @@ async function readControls(
           INPUT_READ_LIMIT,
         ),
         (c) => [c.name, c.valueLabel, c.arrow?.label],
-      ).kept,
+        // A CAPTCHA answer field ("What is 3 + 4?") is never typed into (#232).
+      ).kept.filter((c) => !isCaptchaQuestion(c.name)),
       ex.ctx.flowStep,
       (c) => c.name,
     ),
@@ -2010,6 +2022,7 @@ async function probeOpenedStates(ex: Explorer, run: InputRun): Promise<ProbeEnd>
     .evaluate(collectCandidates, {
       max: ex.opts.maxCandidates,
       destructive: DESTRUCTIVE_NAME.source,
+      captcha: await captchaGuard(ex.page),
     })
     .catch(() => ({ candidates: [] as Candidate[] }))
     // Read again in Node; on a flow page a commit-like control is never pressed to open a state.
@@ -2136,6 +2149,7 @@ export function createStatesEngine(): Engine {
       const collected = await page.evaluate(collectCandidates, {
         max: opts.maxCandidates,
         destructive: DESTRUCTIVE_NAME.source,
+        captcha: await captchaGuard(page),
       });
       // Read again in Node (the in-page pattern misses zero-width and full-width names). On a flow
       // page (possibly signed in) commit-like controls are never pressed (ADR 0035).

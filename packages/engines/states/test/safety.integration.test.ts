@@ -85,6 +85,63 @@ describe('state exploration safety (integration)', () => {
     await fx.close();
   });
 
+  it('never clicks, types into or submits anything in a CAPTCHA or a form that holds one (#232)', async () => {
+    const pages = [
+      'at/captcha-sign-in.html',
+      'at/captcha-sign-in-sum.html',
+      'at/captcha-provider.html',
+      'at/captcha-purpose-missing-ok.html',
+      'at/captcha-image-selection-ok.html',
+    ];
+    for (const path of pages) {
+      requests.length = 0;
+      const { page, close } = await session.newPage(VIEWPORTS.desktop);
+      const touched: string[] = [];
+      await page.exposeFunction('__captchaTouched', (what: string) => {
+        touched.push(what);
+      });
+      // Before the page's own scripts, on every load the explorer makes: report any click, key,
+      // input, change or submit that lands in a CAPTCHA, in a form that holds one, or on the sum.
+      await page.addInitScript(() => {
+        const hint = '[id*="captcha" i], [class*="captcha" i], [name*="captcha" i], [data-sitekey]';
+        const inCaptcha = (el: Element): boolean => {
+          if (el.closest(hint) || el.id === 'sum-answer') return true;
+          const form = el instanceof HTMLFormElement ? el : el.closest('form');
+          return !!form && (!!form.querySelector(hint) || !!form.querySelector('#sum-answer'));
+        };
+        for (const type of ['click', 'pointerdown', 'keydown', 'input', 'change', 'submit']) {
+          document.addEventListener(
+            type,
+            (e) => {
+              const t = e.target instanceof Element ? e.target : null;
+              // A submit of the sum form counts too: its CAPTCHA is in a text field.
+              if (t && inCaptcha(t)) {
+                (window as unknown as { __captchaTouched(w: string): void }).__captchaTouched(
+                  `${type} ${t.id || t.localName}`,
+                );
+              }
+            },
+            true,
+          );
+        }
+      });
+      const url = base + path;
+      await gotoAndSettle(page, url);
+      const ctx = createPageContext({
+        page,
+        url,
+        viewport: VIEWPORTS.desktop,
+        config: resolveConfig(),
+      });
+      await discoverStates(ctx);
+      await gotoAndSettle(page, url);
+      await createStatesEngine().run(ctx);
+      expect({ path, touched }).toEqual({ path, touched: [] });
+      expect(requests.filter((r) => !r.startsWith('GET '))).toEqual([]);
+      await close();
+    }
+  });
+
   it('never lets a navigation caused by changing a form control reach the server', async () => {
     requests.length = 0;
     const fx = await open('states/context-change-on-input.html');

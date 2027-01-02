@@ -40,6 +40,7 @@ Choosing the text:
 - **An image that is the only content of a link** gets alt text that says where the link goes, not what the picture shows: `alt="Trail Shop home"` for a logo that links to the home page.
 - **Charts and diagrams** get a short alt with the main point, and the full data in nearby text or a table.
 - **Empty is not the same as missing.** `alt=""` says "skip this". No `alt` at all says nothing, and screen readers guess.
+- **A CAPTCHA image** gets alt text that says what it is for, never its characters: `alt="CAPTCHA security check: type the characters in this image. An audio version is below."` Put an audio version or another way past it next to the image. See [CAPTCHA and sign-in](../at/captcha.md).
 
 **React:** the attribute is `alt`, as in HTML. In your own image component, make `alt` a required prop, and pass `alt=""` on purpose for decoration. Next.js's `<Image>` already requires it. **Vue:** nothing differs; use `:alt` when the text comes from data.
 

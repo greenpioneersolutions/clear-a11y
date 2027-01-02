@@ -1,0 +1,6 @@
+{
+  "page": "at/captcha-sign-in-ok.html",
+  "title": "Sign in with a passkey or an email link; the CAPTCHA is on the contact form",
+  "correctPattern": true,
+  "issues": []
+}

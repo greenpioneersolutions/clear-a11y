@@ -1,0 +1,15 @@
+{
+  "page": "at/captcha-alt-answer.html",
+  "title": "Comment form whose CAPTCHA alt text gives the answer",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/captcha-alt-answer#1",
+      "wcag": ["1.1.1"],
+      "selector": "#captcha-image",
+      "layer": "at",
+      "description": "The CAPTCHA image's alt text is the answer itself (\"x7K9pQ\"): it lets bots through and doesn't say what the image is for.",
+      "ruleId": "at/captcha-alt-answer"
+    }
+  ]
+}

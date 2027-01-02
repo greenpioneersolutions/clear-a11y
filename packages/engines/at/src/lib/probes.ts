@@ -40,6 +40,7 @@ import { installAtRecorder, type ChangedElement, type ProbeReport } from './reco
 import { settleStatus } from './status-check.js';
 import { judgePoliteness, judgeStatusMessages, type StatusObservation } from './status-messages.js';
 import { keepSafeToProbe, UNSAFE_CONTROL_NAME } from './safe-controls.js';
+import { CAPTCHA_HINT_SELECTOR } from '@clear-a11y/core';
 import { probeStatusFields, type StatusFieldDriver } from './status-triggers.js';
 import { judgeStaleName, judgeToggleState } from './toggle-probes.js';
 import { installTransientWatcher } from './transient-messages.js';
@@ -286,9 +287,17 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
    */
   private async buttons(max: number): Promise<ButtonInfo[]> {
     const found = await this.page.evaluate(
-      ([limit, unsafeSource]) => {
+      ([limit, unsafeSource, captcha]) => {
         const h = window.__clearA11y!;
         const unsafe = new RegExp(unsafeSource, 'i');
+        // Never press anything in a CAPTCHA or in a form that holds one (#232).
+        const nearCaptcha = (el: Element) => {
+          try {
+            return !!el.closest(captcha) || !!el.closest('form')?.querySelector(captcha);
+          } catch {
+            return true;
+          }
+        };
         const composite =
           'dialog, [role=dialog], [role=alertdialog], [role=menu], [role=menubar], [role=listbox], [role=tablist], [role=tree], [role=grid], [role=combobox]';
         return Array.from(document.querySelectorAll('button, [role=button], input[type=button]'))
@@ -300,6 +309,7 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
             if (el instanceof HTMLButtonElement && el.type !== 'button' && el.form) return false;
             if ((el.getAttribute('aria-haspopup') ?? 'false') !== 'false') return false;
             if (el.closest(composite)) return false;
+            if (nearCaptcha(el)) return false;
             // The name may come from aria-label, the text or an input's value: test them all,
             // bounded (names are short and the pattern runs on page text).
             const said = `${el.getAttribute('aria-label') ?? ''} ${(el as HTMLElement).innerText ?? ''} ${(el as HTMLInputElement).value ?? ''}`;
@@ -320,7 +330,7 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
             controls: el.hasAttribute('aria-controls'),
           }));
       },
-      [max, UNSAFE_CONTROL_NAME.source] as const,
+      [max, UNSAFE_CONTROL_NAME.source, CAPTCHA_HINT_SELECTOR] as const,
     );
     // Read again in Node: the in-page pattern misses zero-width and full-width names.
     return keepSafeToProbe(found, (b) => [b.name, ...b.tested]).map(
@@ -513,25 +523,37 @@ export class Prober implements ProbeDriver, StatusFieldDriver {
   }
 
   private forms(max: number): Promise<FormInfo[]> {
-    return this.page.evaluate((limit) => {
-      const h = window.__clearA11y!;
-      return Array.from(document.forms)
-        .filter((f) => h.isVisible(f) && f.querySelector('input, select, textarea'))
-        .slice(0, limit)
-        .map((f) => {
-          const submitter =
-            Array.from(
-              f.querySelectorAll<HTMLElement>(
-                'button:not([type]), button[type=submit], input[type=submit], input[type=image]',
-              ),
-            ).find((b) => h.isVisible(b)) ?? null;
-          return {
-            selector: h.selector(f),
-            submitter: submitter ? h.selector(submitter) : null,
-            nativeValidation: !f.noValidate && !f.checkValidity(),
-          };
-        });
-    }, max);
+    return this.page.evaluate(
+      ([limit, captcha]) => {
+        const h = window.__clearA11y!;
+        // A form that holds a CAPTCHA is never submitted (#232).
+        const hasCaptcha = (f: HTMLFormElement) => {
+          try {
+            return f.querySelector(captcha) !== null;
+          } catch {
+            return true;
+          }
+        };
+        return Array.from(document.forms)
+          .filter((f) => h.isVisible(f) && f.querySelector('input, select, textarea'))
+          .filter((f) => !hasCaptcha(f))
+          .slice(0, limit)
+          .map((f) => {
+            const submitter =
+              Array.from(
+                f.querySelectorAll<HTMLElement>(
+                  'button:not([type]), button[type=submit], input[type=submit], input[type=image]',
+                ),
+              ).find((b) => h.isVisible(b)) ?? null;
+            return {
+              selector: h.selector(f),
+              submitter: submitter ? h.selector(submitter) : null,
+              nativeValidation: !f.noValidate && !f.checkValidity(),
+            };
+          });
+      },
+      [max, CAPTCHA_HINT_SELECTOR] as const,
+    );
   }
 
   /** Per-field state: aria-invalid, a style signature, focus, and the text AT exposes for it. */

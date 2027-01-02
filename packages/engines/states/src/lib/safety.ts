@@ -1,5 +1,10 @@
-import { isUnsafeToActivate, NEVER_PRESS_PATTERN } from '@clear-a11y/core';
-import type { Page } from '@clear-a11y/browser';
+import {
+  CAPTCHA_HINT_SELECTOR,
+  isCaptchaQuestion,
+  isUnsafeToActivate,
+  NEVER_PRESS_PATTERN,
+} from '@clear-a11y/core';
+import { ensureHelpers, type Page } from '@clear-a11y/browser';
 
 /**
  * Accessible names of controls the explorer never activates. Exploring must not change data on
@@ -8,6 +13,76 @@ import type { Page } from '@clear-a11y/browser';
  * the page as `.source` (`new RegExp(source, 'i')`).
  */
 export const DESTRUCTIVE_NAME: RegExp = NEVER_PRESS_PATTERN;
+
+/**
+ * What the explorer never touches because it may be a CAPTCHA (#232): the in-page collectors skip
+ * every control inside an element this selector matches, and every control and submit of a form
+ * that holds one. Sent into the page as a string. Exploring must never click a CAPTCHA checkbox,
+ * open its challenge, type an answer or submit its form.
+ */
+export const CAPTCHA_GUARD: string = CAPTCHA_HINT_SELECTOR;
+
+/**
+ * Runs in the page: each form's selector with the labels of its text fields. Self-contained;
+ * expects `ensureHelpers(page)` to have run.
+ */
+function readFormQuestions(): { selector: string; labels: string[] }[] {
+  const H = window.__clearA11y;
+  if (!H) return [];
+  const TEXT_TYPES = ['', 'text', 'search', 'tel', 'number'];
+  return Array.from(document.forms)
+    .slice(0, 50)
+    .map((form) => ({
+      selector: H.selector(form),
+      labels: Array.from(form.querySelectorAll('input, textarea'))
+        .filter(
+          (f) =>
+            f instanceof HTMLTextAreaElement ||
+            (f instanceof HTMLInputElement && TEXT_TYPES.includes(f.type.toLowerCase())),
+        )
+        .slice(0, 20)
+        .map((f) => {
+          const labels = (f as HTMLInputElement).labels;
+          return [
+            labels
+              ? Array.from(labels)
+                  .map((l) => l.textContent ?? '')
+                  .join(' ')
+              : '',
+            f.getAttribute('aria-label') ?? '',
+            f.getAttribute('placeholder') ?? '',
+          ]
+            .join(' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 200);
+        }),
+    }));
+}
+
+/**
+ * The selector the in-page collectors stay off (#232): `CAPTCHA_GUARD`, plus every form whose
+ * text field asks a CAPTCHA question ("What is 3 + 4?"), which no selector can see. Read fresh
+ * for each collection, because the explorer reloads the page between steps.
+ */
+export async function captchaGuard(page: Page): Promise<string> {
+  await ensureHelpers(page);
+  const forms = await page.evaluate(readFormQuestions).catch(() => []);
+  const questions = forms
+    .filter((f) => f.labels.some((label) => isCaptchaQuestion(label)))
+    .map((f) => f.selector);
+  return [CAPTCHA_GUARD, ...questions].join(', ');
+}
+
+/**
+ * The forms the page picked, without those whose text field asks a CAPTCHA question ("What is
+ * 3 + 4?", "Enter the characters shown"), which the in-page selector can't see. Pure.
+ */
+export function withoutCaptchaForms<F extends { fieldLabels?: readonly string[] }>(
+  forms: readonly F[],
+): F[] {
+  return forms.filter((f) => !(f.fieldLabels ?? []).some((label) => isCaptchaQuestion(label)));
+}
 
 /** True when a control's name holds a never-press phrase (`isUnsafeToActivate`). Pure. */
 export function isDestructiveName(name: string): boolean {

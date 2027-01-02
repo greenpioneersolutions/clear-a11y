@@ -32,6 +32,8 @@ export interface FormInfo {
   submitName: string;
   noValidate: boolean;
   fields: FieldInfo[];
+  /** Labels of the form's text fields, so Node can spot a CAPTCHA question ("What is 3 + 4?"). */
+  fieldLabels?: string[];
 }
 
 export interface CandidateList {
@@ -200,9 +202,21 @@ export function readCandidateNow(el: Element): CandidateNow {
 }
 
 /** Controls worth activating, in priority order. Never returns links to other documents. */
-export function collectCandidates(args: { max: number; destructive: string }): CandidateList {
+export function collectCandidates(args: {
+  max: number;
+  destructive: string;
+  /** `CAPTCHA_HINT_SELECTOR`: nothing in a CAPTCHA, or in a form that holds one, is pressed (#232). */
+  captcha: string;
+}): CandidateList {
   const H = window.__clearA11y as PageHelpers; // installed by ensureHelpers
   const destructive = new RegExp(args.destructive, 'i');
+  const nearCaptcha = (el: Element): boolean => {
+    try {
+      return !!el.closest(args.captcha) || !!el.closest('form')?.querySelector(args.captcha);
+    } catch {
+      return true;
+    }
+  };
   const nameOf = (el: Element): string => {
     const label = el.getAttribute('aria-label')?.trim();
     if (label) return label;
@@ -288,6 +302,7 @@ export function collectCandidates(args: { max: number; destructive: string }): C
     if (isField && reason !== 'tooltip' && reason !== 'toggle') continue;
     if (tag === 'a' && has('href') && !sameDocument(el.getAttribute('href') ?? '')) continue;
     if (!visible(el)) continue;
+    if (nearCaptcha(el)) continue;
     const selector = H.selector(el);
     if (seen.has(selector)) continue;
     seen.add(selector);
@@ -326,12 +341,24 @@ export function collectCandidates(args: { max: number; destructive: string }): C
 }
 
 /** Visible forms that have a submit control whose name is not destructive. */
-export function collectForms(args: { max: number; destructive: string }): {
+export function collectForms(args: {
+  max: number;
+  destructive: string;
+  /** `CAPTCHA_HINT_SELECTOR`: a form that holds a CAPTCHA is never submitted (#232). */
+  captcha: string;
+}): {
   forms: FormInfo[];
   skipped: { selector: string; name: string }[];
 } {
   const H = window.__clearA11y as PageHelpers; // installed by ensureHelpers
   const destructive = new RegExp(args.destructive, 'i');
+  const hasCaptcha = (form: HTMLFormElement): boolean => {
+    try {
+      return form.querySelector(args.captcha) !== null;
+    } catch {
+      return true;
+    }
+  };
   const visible = (el: Element): boolean => {
     if (
       typeof el.checkVisibility === 'function' &&
@@ -345,7 +372,7 @@ export function collectForms(args: { max: number; destructive: string }): {
   const skipped: { selector: string; name: string }[] = [];
   for (const form of Array.from(document.forms)) {
     if (forms.length >= args.max) break;
-    if (!visible(form) || form.method === 'dialog') continue;
+    if (!visible(form) || form.method === 'dialog' || hasCaptcha(form)) continue;
     const elements = Array.from(form.elements) as HTMLElement[];
     const submit = elements.find(
       (e) =>
@@ -394,6 +421,21 @@ export function collectForms(args: { max: number; destructive: string }): {
       });
     }
     if (fields.length === 0) continue;
+    const fieldLabels = fields
+      .map((f) => {
+        const el = document.querySelector(f.selector) as HTMLInputElement | null;
+        const labels = el?.labels ? Array.from(el.labels).map((l) => l.textContent ?? '') : [];
+        return [
+          ...labels,
+          el?.getAttribute('aria-label') ?? '',
+          el?.getAttribute('placeholder') ?? '',
+        ]
+          .join(' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 200);
+      })
+      .filter(Boolean);
     forms.push({
       selector: H.selector(form),
       id: form.id || form.getAttribute('name') || '',
@@ -401,6 +443,7 @@ export function collectForms(args: { max: number; destructive: string }): {
       submitName,
       noValidate: form.noValidate,
       fields,
+      fieldLabels,
     });
   }
   return { forms, skipped };

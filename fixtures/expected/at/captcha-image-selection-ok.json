@@ -1,0 +1,6 @@
+{
+  "page": "at/captcha-image-selection-ok.html",
+  "title": "Sign-in with an image-selection check, purpose text and an audio option",
+  "correctPattern": true,
+  "issues": []
+}

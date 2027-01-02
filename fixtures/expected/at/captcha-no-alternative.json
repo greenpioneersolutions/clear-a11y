@@ -1,0 +1,15 @@
+{
+  "page": "at/captcha-no-alternative.html",
+  "title": "Newsletter form whose CAPTCHA has no audio version",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/captcha-no-alternative#1",
+      "wcag": ["1.1.1"],
+      "selector": "#captcha-image",
+      "layer": "at",
+      "description": "The CAPTCHA says what it is for but has no audio version and no other way past it, so blind users can't join the list.",
+      "ruleId": "at/captcha-no-alternative"
+    }
+  ]
+}

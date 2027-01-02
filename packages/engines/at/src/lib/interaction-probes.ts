@@ -1,5 +1,5 @@
 import type { Page, PageContext } from '@clear-a11y/browser';
-import type { Finding } from '@clear-a11y/core';
+import { CAPTCHA_HINT_SELECTOR, type Finding } from '@clear-a11y/core';
 import { authPasteBlockedRule, detectAuthPasteBlocked } from '../rules/auth-paste-blocked.js';
 import {
   characterKeyShortcutRule,
@@ -480,9 +480,17 @@ function readToggles(
 
 /** Visible buttons and disclosure summaries (not form submit buttons), with their names. */
 function readButtons(page: Page): Promise<PageControl[]> {
-  return page.evaluate(() => {
+  return page.evaluate((captcha: string) => {
     const h = window.__clearA11y;
     if (!h) return [];
+    // Never a control in a CAPTCHA or in a form that holds one (#232).
+    const nearCaptcha = (el: Element) => {
+      try {
+        return !!el.closest(captcha) || !!el.closest('form')?.querySelector(captcha);
+      } catch {
+        return true;
+      }
+    };
     const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
     return Array.from(
       document.querySelectorAll<HTMLElement>(
@@ -494,7 +502,8 @@ function readButtons(page: Page): Promise<PageControl[]> {
           h.isVisible(el) &&
           !el.closest('[aria-hidden=true], [inert]') &&
           // A button with no type submits its form.
-          !(el instanceof HTMLButtonElement && el.type === 'submit' && el.form),
+          !(el instanceof HTMLButtonElement && el.type === 'submit' && el.form) &&
+          !nearCaptcha(el),
       )
       .map((el) => {
         const selector = h.selector(el);
@@ -505,7 +514,7 @@ function readButtons(page: Page): Promise<PageControl[]> {
         ).slice(0, 80);
         return { selector, name, click: selector };
       });
-  });
+  }, CAPTCHA_HINT_SELECTOR);
 }
 
 /**

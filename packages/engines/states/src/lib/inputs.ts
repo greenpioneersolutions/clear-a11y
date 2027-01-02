@@ -37,7 +37,13 @@ export type { InputCandidate } from './custom-controls.js';
  * legend, group label and title, and the text before and after it in reading order in its form or
  * container (plus the element just before a form), visually hidden text and icon names included.
  */
-export function collectInputs(args: { max: number; destructive: string; within?: string[] }): {
+export function collectInputs(args: {
+  max: number;
+  destructive: string;
+  within?: string[];
+  /** `CAPTCHA_HINT_SELECTOR`: no control in a CAPTCHA, or in a form that holds one, is changed (#232). */
+  captcha: string;
+}): {
   inputs: (InputCandidate & { order: number })[];
   custom: CustomControlRaw[];
   skipped: { selector: string; name: string }[];
@@ -61,6 +67,13 @@ export function collectInputs(args: { max: number; destructive: string; within?:
   /** Characters of text kept before and after a control. */
   const SIDE = 600;
   const destructive = new RegExp(args.destructive, 'i');
+  const nearCaptcha = (el: Element): boolean => {
+    try {
+      return !!el.closest(args.captcha) || !!el.closest('form')?.querySelector(args.captcha);
+    } catch {
+      return true;
+    }
+  };
   const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
   const roots = (args.within ?? [])
     .map((sel) => {
@@ -319,6 +332,7 @@ export function collectInputs(args: { max: number; destructive: string; within?:
       continue;
     }
     if (!usable(el, !nativeControl)) continue;
+    if (nearCaptcha(el)) continue;
     const name = nameOf(el, !nativeControl && role !== 'listbox' && role !== 'combobox');
     const selector = H.selector(el);
     if (destructive.test(name)) {

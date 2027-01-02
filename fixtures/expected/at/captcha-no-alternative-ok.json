@@ -1,0 +1,6 @@
+{
+  "page": "at/captcha-no-alternative-ok.html",
+  "title": "Newsletter form whose CAPTCHA offers another way for people who can't see it",
+  "correctPattern": true,
+  "issues": []
+}
