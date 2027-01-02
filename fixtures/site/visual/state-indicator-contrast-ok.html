@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rain jacket: clear selected tab and switches</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; max-width: 40rem; }
+      [role='tablist'] { display: flex; flex-wrap: wrap; gap: 8px; }
+      [role='tab'] {
+        padding: 8px 16px; border: 0; border-bottom: 4px solid transparent;
+        background: #ffffff; color: #1a1a1a; font: inherit; cursor: pointer;
+      }
+      /* Correct pattern: the selected tab's underline is #1a5fb4, 6.4:1 against the white page. */
+      [role='tab'][aria-selected='true'] { border-bottom-color: #1a5fb4; }
+      [role='tabpanel'] { margin-top: 16px; }
+      .settings { list-style: none; margin: 0; padding: 0; }
+      .settings li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 48px; }
+      .switch {
+        appearance: none; position: relative; box-sizing: border-box; flex: none;
+        width: 52px; height: 30px; margin: 0; padding: 0;
+        border: 2px solid #595959; border-radius: 15px; background: #ffffff; cursor: pointer;
+      }
+      /* Correct pattern: the thumb is #595959, 7:1 against the white track, so where it sits (on or
+         off) can be seen. */
+      .switch::after {
+        content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+        border-radius: 50%; background: #595959;
+      }
+      .switch[aria-checked='true']::after { left: 25px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Rain jacket</h1>
+      <div role="tablist" aria-label="Product details">
+        <button role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview" tabindex="0">Overview</button>
+        <button role="tab" id="tab-sizes" aria-selected="false" aria-controls="panel-sizes" tabindex="-1">Sizes</button>
+        <button role="tab" id="tab-reviews" aria-selected="false" aria-controls="panel-reviews" tabindex="-1">Reviews</button>
+      </div>
+      <div role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" tabindex="0"><p>A light, packable jacket with taped seams.</p></div>
+      <div role="tabpanel" id="panel-sizes" aria-labelledby="tab-sizes" tabindex="0" hidden><p>Sizes run from extra small to extra large.</p></div>
+      <div role="tabpanel" id="panel-reviews" aria-labelledby="tab-reviews" tabindex="0" hidden><p>Customers say it keeps them dry on long walks.</p></div>
+      <h2>Notifications</h2>
+      <ul class="settings">
+        <li>
+          <span id="email-alerts-label">Email alerts</span>
+          <button id="email-alerts" class="switch" type="button" role="switch" aria-checked="true" aria-labelledby="email-alerts-label"></button>
+        </li>
+        <li>
+          <span id="text-alerts-label">Text message alerts</span>
+          <button id="text-alerts" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="text-alerts-label"></button>
+        </li>
+      </ul>
+    </main>
+    <script>
+      const tabs = [...document.querySelectorAll('[role=tab]')];
+      function activate(tab) {
+        for (const t of tabs) {
+          const selected = t === tab;
+          t.setAttribute('aria-selected', String(selected));
+          t.tabIndex = selected ? 0 : -1;
+          document.getElementById(t.getAttribute('aria-controls')).hidden = !selected;
+        }
+      }
+      tabs.forEach((tab, i) => {
+        tab.addEventListener('click', () => activate(tab));
+        tab.addEventListener('keydown', (event) => {
+          const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[event.key];
+          if (next === undefined) return;
+          event.preventDefault();
+          const target = tabs[(next + tabs.length) % tabs.length];
+          for (const t of tabs) t.tabIndex = t === target ? 0 : -1;
+          target.focus();
+        });
+      });
+      for (const toggle of document.querySelectorAll('.switch')) {
+        toggle.addEventListener('click', () => {
+          toggle.setAttribute('aria-checked', String(toggle.getAttribute('aria-checked') !== 'true'));
+        });
+      }
+    </script>
+  </body>
+</html>

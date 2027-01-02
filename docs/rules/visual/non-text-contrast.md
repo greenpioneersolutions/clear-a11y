@@ -54,7 +54,7 @@ For these boxes the engine also measures what is drawn inside: the 99th-percenti
 
 It's `likely`, not `violation`, because SC 1.4.11 accepts other ways to identify a control (a visible label next to an unbordered field can be enough in some designs), which the engine can't judge.
 
-**Limits.** Disabled controls (`disabled` or `aria-disabled="true"`) are skipped, since inactive components are exempt. Blurring a focused field can run the page's own blur handlers (for example, validation that shows an error), and focusing it again doesn't undo them. A custom box drawn by an inline `::before` (not absolutely positioned) isn't measured, because its place can't be read from computed styles. A selected tab isn't measured yet. Informative icons and charts are measured by [`visual/graphic-contrast`](graphic-contrast.md). Measurement assumes device scale factor 1, which is what the runner uses.
+**Limits.** Disabled controls (`disabled` or `aria-disabled="true"`) are skipped, since inactive components are exempt. Blurring a focused field can run the page's own blur handlers (for example, validation that shows an error), and focusing it again doesn't undo them. A custom box drawn by an inline `::before` (not absolutely positioned) isn't measured, because its place can't be read from computed styles. The state of a selected tab, an ARIA switch or checkbox, a pressed toggle button or a current link is measured by [`visual/state-indicator-contrast`](state-indicator-contrast.md). Informative icons and charts are measured by [`visual/graphic-contrast`](graphic-contrast.md). Measurement assumes device scale factor 1, which is what the runner uses.
 
 ## How to fix
 

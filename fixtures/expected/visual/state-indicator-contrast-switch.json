@@ -1,0 +1,15 @@
+{
+  "page": "visual/state-indicator-contrast-switch.html",
+  "title": "Notifications: pale switch thumb",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/state-indicator-contrast-switch#thumb",
+      "wcag": ["1.4.11"],
+      "selector": "#email-alerts | #text-alerts",
+      "layer": "visual",
+      "description": "Only the position of a #d6d6d6 thumb, about 1.5:1 against the white track, shows whether a switch is on, so people with low vision can't tell on from off. The second id covers states where the switches were toggled.",
+      "ruleId": "visual/state-indicator-contrast"
+    }
+  ]
+}
