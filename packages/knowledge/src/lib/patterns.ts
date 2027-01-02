@@ -71,6 +71,9 @@ const ALIASES: Record<string, string> = {
   'tree grid': 'treegrid',
   'tree-grid': 'treegrid',
   'tree table': 'treegrid',
+  'infinite scroll': 'feed',
+  'infinite feed': 'feed',
+  'news feed': 'feed',
 };
 
 const RELATED: Record<string, string[]> = {

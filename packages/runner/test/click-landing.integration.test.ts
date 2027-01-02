@@ -69,6 +69,11 @@ async function openWith(html: string, spaced: boolean): Promise<OpenedPage> {
 /**
  * Replays `flow` on `html`. It records the element each click landed on (`leaves`), as the live
  * run does; with `clickLeaves` each click must land on that element, as a text spacing replay's.
+ *
+ * A page that changes itself from a `ResizeObserver` callback sets `window.ready` to false before
+ * it observes, and to true at the end of each callback. Before each step the replay waits until
+ * it isn't false, so the page has reached its final state when the step runs, whatever the frame
+ * timing (#575). Pages without the flag don't wait.
  */
 async function replay(
   html: string,
@@ -89,6 +94,14 @@ async function replay(
       },
       onClickLeaf: (i, leaf) => {
         leaves.set(i, leaf);
+      },
+      // Reads only: the runner's hook must not change the page.
+      beforeStep: async () => {
+        await opened.page.waitForFunction(
+          () => (window as unknown as { ready?: boolean }).ready !== false,
+          undefined,
+          { timeout: 5_000 },
+        );
       },
       ...(clickLeaves ? { clickLeaves } : {}),
     });
@@ -550,25 +563,25 @@ const round7: LiveCase[] = [
   },
   {
     name: 'a listener added to the live run’s element when the spacing applies',
-    html: `${FLEX_HEAD}<script>window.log=[];document.addEventListener('click',(e)=>{if(e.target.closest('.card'))window.log.push('open')})</script><div class="card" role="button" tabindex="0"><div class="big"></div><div class="small"></div></div><script>const L=document.querySelector('.big');new ResizeObserver(()=>{if(getComputedStyle(L).letterSpacing!=='normal'&&!L.x){L.x=1;L.addEventListener('click',()=>window.log.push('ACT:inner'))}}).observe(L)</script>${TAIL}`,
+    html: `${FLEX_HEAD}<script>window.log=[];document.addEventListener('click',(e)=>{if(e.target.closest('.card'))window.log.push('open')})</script><div class="card" role="button" tabindex="0"><div class="big"></div><div class="small"></div></div><script>const L=document.querySelector('.big');window.ready=false;new ResizeObserver(()=>{if(getComputedStyle(L).letterSpacing!=='normal'&&!L.x){L.x=1;L.addEventListener('click',()=>window.log.push('ACT:inner'))};window.ready=true}).observe(L)</script>${TAIL}`,
     flow: clickFlowAt({ css: '.card' }),
   },
   {
     // The same tag at the same place, but another delegated action after a re-order.
     name: 'a re-order that puts another action at the live run’s position',
-    html: `${FLEX_HEAD}${DOC_LISTENER}<div class="card" role="button" tabindex="0" aria-label="Blue mug"><div class="t">Blue mug</div><div class="rm" data-k="remove">Remove</div></div><script>const c=document.querySelector('.card');new ResizeObserver(()=>{const t=c.querySelector('.t');if(getComputedStyle(t).letterSpacing!=='normal'){const r=c.querySelector('[data-k=remove]');if(c.firstElementChild!==r){c.prepend(r);r.className='t';t.className='rm'}}}).observe(c.querySelector('.t'))</script>${TAIL}`,
+    html: `${FLEX_HEAD}${DOC_LISTENER}<div class="card" role="button" tabindex="0" aria-label="Blue mug"><div class="t">Blue mug</div><div class="rm" data-k="remove">Remove</div></div><script>const c=document.querySelector('.card');window.ready=false;new ResizeObserver(()=>{const t=c.querySelector('.t');if(getComputedStyle(t).letterSpacing!=='normal'){const r=c.querySelector('[data-k=remove]');if(c.firstElementChild!==r){c.prepend(r);r.className='t';t.className='rm'}};window.ready=true}).observe(c.querySelector('.t'))</script>${TAIL}`,
     flow: clickFlowAt({ css: '.card' }),
   },
   {
     // An unkeyed re-render: the same node keeps its place, but its action changes.
     name: 'an unkeyed re-render that changes the element’s action',
-    html: `${FLEX_HEAD}${DOC_LISTENER}<div class="card" role="button" tabindex="0" aria-label="Blue mug"><div class="t">Blue mug</div><div class="rm">x</div></div><script>const c=document.querySelector('.card');new ResizeObserver(()=>{const t=c.children[0];if(getComputedStyle(t).letterSpacing!=='normal'){t.dataset.k='remove';t.textContent='Remove'}}).observe(c.children[0])</script>${TAIL}`,
+    html: `${FLEX_HEAD}${DOC_LISTENER}<div class="card" role="button" tabindex="0" aria-label="Blue mug"><div class="t">Blue mug</div><div class="rm">x</div></div><script>const c=document.querySelector('.card');window.ready=false;new ResizeObserver(()=>{const t=c.children[0];if(getComputedStyle(t).letterSpacing!=='normal'){t.dataset.k='remove';t.textContent='Remove'};window.ready=true}).observe(c.children[0])</script>${TAIL}`,
     flow: clickFlowAt({ css: '.card' }),
   },
   {
     // An icon-only delegated action that a measured layout moves first under the spacing.
     name: 'an icon-only action moved to the live run’s position',
-    html: `${FLEX_HEAD}${DOC_LISTENER}<div class="card" role="button" tabindex="0"><div class="big"><span>Blue mug</span></div><div class="small" data-k="remove" aria-hidden="true"></div></div><script>const c=document.querySelector('.card');new ResizeObserver(()=>{const t=c.querySelector('span');if(t.offsetWidth>80){const r=c.querySelector('[data-k]');if(c.firstElementChild!==r){c.prepend(r);r.className='big';c.children[1].className='small'}}}).observe(c.querySelector('span'))</script>${TAIL}`,
+    html: `${FLEX_HEAD}${DOC_LISTENER}<div class="card" role="button" tabindex="0"><div class="big"><span>Blue mug</span></div><div class="small" data-k="remove" aria-hidden="true"></div></div><script>const c=document.querySelector('.card');window.ready=false;new ResizeObserver(()=>{const t=c.querySelector('span');if(t.offsetWidth>80){const r=c.querySelector('[data-k]');if(c.firstElementChild!==r){c.prepend(r);r.className='big';c.children[1].className='small'}};window.ready=true}).observe(c.querySelector('span'))</script>${TAIL}`,
     flow: clickFlowAt({ css: '.card' }),
   },
 ];
@@ -814,7 +827,7 @@ const SLOT_PAGE = (body: string, script: string): string =>
   `<script>window.log=[]</script>${body}</main><script>${script}</script></body></html>`;
 /** A card whose shadow tree wraps its slot in a Delete button once the spacing applies. */
 const RERENDER = (mode: 'open' | 'closed'): string =>
-  `customElements.define('x-k',class extends HTMLElement{constructor(){super();const r=this.attachShadow({mode:'${mode}'});r.innerHTML='<span id=w style="display:inline-block;padding:10px"><slot></slot></span>';this.addEventListener('click',()=>window.log.push('open'));const w=r.getElementById('w');new ResizeObserver(()=>{if(getComputedStyle(w).letterSpacing!=='normal'&&!w.x){w.x=1;w.innerHTML='<button style="font:inherit;padding:10px;border:0"><slot></slot></button>';w.querySelector('button').addEventListener('click',(e)=>{e.stopPropagation();window.log.push('DELETE')})}}).observe(w)}});`;
+  `customElements.define('x-k',class extends HTMLElement{constructor(){super();const r=this.attachShadow({mode:'${mode}'});r.innerHTML='<span id=w style="display:inline-block;padding:10px"><slot></slot></span>';this.addEventListener('click',()=>window.log.push('open'));const w=r.getElementById('w');window.ready=false;new ResizeObserver(()=>{if(getComputedStyle(w).letterSpacing!=='normal'&&!w.x){w.x=1;w.innerHTML='<button style="font:inherit;padding:10px;border:0"><slot></slot></button>';w.querySelector('button').addEventListener('click',(e)=>{e.stopPropagation();window.log.push('DELETE')})};window.ready=true}).observe(w)}});`;
 const PAD = Array.from({ length: 250 }, () => '<i slot="none"></i>').join('');
 const slotCases: LiveCase[] = [
   {
@@ -903,7 +916,7 @@ const sigCases: LiveCase[] = [
     name: 'a second click listener of a type the element already had',
     html: GROW_CARD(
       '<span id="b" style="display:block;height:60px">Blue mug</span>',
-      `card.addEventListener('click',()=>window.log.push('open'));const b=document.getElementById('b');b.addEventListener('click',()=>{});let on=0;new ResizeObserver(()=>{if(${GROWN}&&!on){on=1;b.addEventListener('click',(e)=>{e.stopPropagation();window.log.push('DELETE')})}}).observe(card);`,
+      `card.addEventListener('click',()=>window.log.push('open'));const b=document.getElementById('b');b.addEventListener('click',()=>{});let on=0;window.ready=false;new ResizeObserver(()=>{if(${GROWN}&&!on){on=1;b.addEventListener('click',(e)=>{e.stopPropagation();window.log.push('DELETE')})};window.ready=true}).observe(card);`,
     ),
     flow: clickFlowAt({ css: '#card' }),
   },
@@ -911,15 +924,20 @@ const sigCases: LiveCase[] = [
     name: 'an onclick property swapped for another handler',
     html: GROW_CARD(
       '<span id="b" style="display:block;height:60px">Blue mug</span>',
-      `card.addEventListener('click',()=>window.log.push('open'));const b=document.getElementById('b');b.onclick=()=>window.log.push('sel');new ResizeObserver(()=>{b.onclick=${GROWN}?(e)=>{e.stopPropagation();window.log.push('DELETE')}:()=>window.log.push('sel')}).observe(card);`,
+      `card.addEventListener('click',()=>window.log.push('open'));const b=document.getElementById('b');b.onclick=()=>window.log.push('sel');window.ready=false;new ResizeObserver(()=>{b.onclick=${GROWN}?(e)=>{e.stopPropagation();window.log.push('DELETE')}:()=>window.log.push('sel');window.ready=true}).observe(card);`,
     ),
     flow: clickFlowAt({ css: '#card' }),
   },
   {
+    // The attribute is set again only when its text changes. Chromium gives a listener made from
+    // an `onclick` attribute the parser's position while the document is still loading, and 0:0
+    // after the load event, so setting the same text from every callback gave the live run and
+    // the control replay different signatures when one's first callback came before the load
+    // event and the other's after it (#575).
     name: 'an onclick attribute rewritten',
     html: GROW_CARD(
       `<span id="b" onclick="window.log.push('sel')" style="display:block;height:60px">Blue mug</span>`,
-      `card.addEventListener('click',()=>window.log.push('open'));const b=document.getElementById('b');new ResizeObserver(()=>{b.setAttribute('onclick',${GROWN}?"event.stopPropagation();window.log.push('DELETE')":"window.log.push('sel')")}).observe(card);`,
+      `card.addEventListener('click',()=>window.log.push('open'));const b=document.getElementById('b');window.ready=false;new ResizeObserver(()=>{const v=${GROWN}?"event.stopPropagation();window.log.push('DELETE')":"window.log.push('sel')";if(b.getAttribute('onclick')!==v)b.setAttribute('onclick',v);window.ready=true}).observe(card);`,
     ),
     flow: clickFlowAt({ css: '#card' }),
   },
@@ -927,7 +945,7 @@ const sigCases: LiveCase[] = [
     name: 'a capture listener added to the target itself',
     html: GROW_CARD(
       '<span id="b" style="display:block;height:60px">Blue mug</span>',
-      `card.addEventListener('click',()=>window.log.push('open'));let on=0;new ResizeObserver(()=>{if(${GROWN}&&!on){on=1;card.addEventListener('click',(e)=>{e.stopImmediatePropagation();window.log.push('DELETE')},{capture:true})}}).observe(card);`,
+      `card.addEventListener('click',()=>window.log.push('open'));let on=0;window.ready=false;new ResizeObserver(()=>{if(${GROWN}&&!on){on=1;card.addEventListener('click',(e)=>{e.stopImmediatePropagation();window.log.push('DELETE')},{capture:true})};window.ready=true}).observe(card);`,
     ),
     flow: clickFlowAt({ css: '#card' }),
   },
@@ -935,7 +953,7 @@ const sigCases: LiveCase[] = [
     name: 'a delegated listener reading the target’s data attribute',
     html: GROW_CARD(
       '<span style="display:block;height:60px">Blue mug</span>',
-      `card.dataset.act='open';document.addEventListener('click',(e)=>{const c=e.target.closest('[data-act]');if(c)window.log.push(c.dataset.act.toUpperCase())});new ResizeObserver(()=>{card.dataset.act=${GROWN}?'delete':'open'}).observe(card);`,
+      `card.dataset.act='open';document.addEventListener('click',(e)=>{const c=e.target.closest('[data-act]');if(c)window.log.push(c.dataset.act.toUpperCase())});window.ready=false;new ResizeObserver(()=>{card.dataset.act=${GROWN}?'delete':'open';window.ready=true}).observe(card);`,
     ),
     flow: clickFlowAt({ css: '#card' }),
   },

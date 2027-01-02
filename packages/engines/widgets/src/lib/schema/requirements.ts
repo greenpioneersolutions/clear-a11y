@@ -243,6 +243,7 @@ export const RELATIONSHIP_REQUIREMENTS: Readonly<
   radiogroup: activeDescendant('radiogroup'),
   tree: activeDescendant('tree'),
   treegrid: activeDescendant('treegrid'),
+  feed: [],
   'custom-control': [],
   'unmarked-tabs': [],
   'unmarked-accordion': [],

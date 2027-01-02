@@ -79,6 +79,7 @@ export function classifyWidgets(raw: readonly RawElement[]): Detection {
     else if (e.role === 'radiogroup') widgets.push({ kind: 'radiogroup', selector: e.selector });
     else if (e.role === 'tree') widgets.push({ kind: 'tree', selector: e.selector });
     else if (e.role === 'treegrid') widgets.push({ kind: 'treegrid', selector: e.selector });
+    else if (e.role === 'feed') widgets.push({ kind: 'feed', selector: e.selector });
     // A menubar item that opens a submenu works like a menu button (APG menubar pattern).
     else if (
       e.role === 'menuitem' &&
@@ -192,6 +193,7 @@ function collectRaw(): RawElement[] {
         'radiogroup',
         'tree',
         'treegrid',
+        'feed',
       ].includes(role ?? '');
     if (!relevant) continue;
     const target = byId(el.getAttribute('aria-controls'));
