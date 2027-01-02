@@ -11,6 +11,12 @@ import {
   type CssSource,
   type CssSourceOptions,
 } from './css-rules.js';
+import {
+  isDesignTokenCandidate,
+  loadDesignTokens,
+  withDesignTokens,
+  type DesignTokenIndex,
+} from './design-tokens.js';
 import { normalizeRepoPath, toPosix } from './paths.js';
 import { fileFromReactSource, type ReactDebugSource } from './react-fiber.js';
 import { cluesFromFinding, scoreCandidates, searchClues, type SourceCandidate } from './search.js';
@@ -41,6 +47,14 @@ export interface MapFindingsOptions {
    * (the global `fetch`); `false` turns it off.
    */
   css?: CssSourceOptions | false;
+  /**
+   * Names the design token behind a contrast finding's failing color (`evidence.data.designTokens`
+   * and a sentence in the fix; see design-tokens.ts). On by default: the repo's token definitions
+   * are read on first use, once per call, and only when a contrast finding is present. Pass an
+   * index, or a shared loader (`createDesignTokenLoader`) to read the repo once across calls;
+   * `false` turns it off.
+   */
+  designTokens?: DesignTokenIndex | (() => Promise<DesignTokenIndex>) | false;
 }
 
 export type MappingStrategy =
@@ -179,6 +193,10 @@ function withCssSource(f: Finding, css: CssSource | undefined): Finding {
  * `source` or not. When the element itself can't be located, that stylesheet line becomes the
  * finding's `source` (strategy `css-rule`): it is where the fix goes. An existing or element
  * `source` is never replaced.
+ *
+ * A contrast finding whose failing color is the color of a design token in the repo (a CSS custom
+ * property, a Sass variable or a W3C Design Tokens JSON token) also gets
+ * `evidence.data.designTokens` and a sentence in its fix naming the token (design-tokens.ts).
  */
 export async function mapFindingsToSource(
   findings: readonly Finding[],
@@ -189,11 +207,25 @@ export async function mapFindingsToSource(
   const index = new SourceIndex(repoPath, options.files);
   const cssResolver =
     options.css === false ? undefined : createCssSourceResolver(repoPath, options.css ?? {});
+  const tokenOption = options.designTokens;
+  let tokens: Promise<DesignTokenIndex | undefined> | undefined;
+  const tokenIndex = () =>
+    (tokens ??=
+      tokenOption === false
+        ? Promise.resolve(undefined)
+        : typeof tokenOption === 'function'
+          ? tokenOption().catch(() => undefined)
+          : tokenOption
+            ? Promise.resolve(tokenOption)
+            : loadDesignTokens(repoPath).catch(() => undefined));
   const out: Finding[] = [];
   for (const original of findings) {
     const ref = cssResolver ? cssRuleRefOf(original) : undefined;
     const css = ref && cssResolver ? await cssResolver(ref, original.page.url) : undefined;
-    const f = withCssSource(original, css);
+    const styled = withCssSource(original, css);
+    const f = isDesignTokenCandidate(styled)
+      ? withDesignTokens(styled, await tokenIndex())
+      : styled;
     if (f.source) {
       out.push(f);
       continue;
