@@ -16,6 +16,16 @@ export const ADAPTIVE_SHARE = 0.25;
 export const ADAPTIVE_MAX_MS = 20_000;
 
 /**
+ * Share of the time left when the pass starts that measuring text axe-core asks about
+ * (`candidateRank` 0) past the configured number may use (#574). Each such candidate left
+ * unmeasured leaves a `static/color-contrast` question open, so it gets more room than the other
+ * kinds: on BAD's ticket page the 83 candidates took about as long as `ADAPTIVE_SHARE` allowed,
+ * and the last list item was measured in some runs and not in others. Half the time left keeps
+ * the pass well clear of its limit there, and the checks after it keep the other half.
+ */
+export const SETTLE_SHARE = 0.5;
+
+/**
  * Pure: the order kinds of candidates are measured in.
  * 0. Text whose background axe-core can't determine (an image, a gradient, an overlap): each is
  *    an open `static/color-contrast` question that a measured pass settles.
@@ -75,18 +85,46 @@ export function planContrast(candidates: readonly ContrastCandidate[]): Contrast
   return { order: keyed.map((k) => k.p) };
 }
 
+/** Until when the pass may measure past the configured number, by kind of candidate. */
+export interface MeasureWindow {
+  /** `visual.maxContrastCandidates`: always measured, the run's time budget permitting. */
+  base: number;
+  /** For text no rules scanner measures and symbols (`extraTimeUntil`). */
+  extraUntil: number;
+  /** For text axe-core asks about, which a measured pass settles (`settleTimeUntil`). */
+  settleUntil: number;
+}
+
 /**
- * Pure: whether the candidate at `index` (0-based, in plan order) may be measured. The first
- * `base` (`visual.maxContrastCandidates`) always may: the run's time budget guards them. Past
- * them, up to `ADAPTIVE_FACTOR` times `base`, only while the pass is inside its extra time
- * (`now < extraUntil`).
+ * Pure: whether a candidate of `rank` (`candidateRank`) may be measured when `index` candidates
+ * were measured before it. The first `base` always may: the run's time budget guards them. Past
+ * them, up to `ADAPTIVE_FACTOR` times `base`, only while the pass is inside the time for its kind:
+ * `settleUntil` for text axe-core asks about (rank 0), `extraUntil` for the rest.
  */
-export function mayMeasure(index: number, base: number, now: number, extraUntil: number): boolean {
-  if (index < base) return true;
-  return index < base * ADAPTIVE_FACTOR && now < extraUntil;
+export function mayMeasure(index: number, rank: 0 | 1 | 2, now: number, w: MeasureWindow): boolean {
+  if (index < w.base) return true;
+  if (index >= w.base * ADAPTIVE_FACTOR) return false;
+  return now < (rank === 0 ? w.settleUntil : w.extraUntil);
+}
+
+/**
+ * Pure: whether nothing left in the plan can be measured any more, so the pass can stop: the
+ * count is at its ceiling, or both windows are closed.
+ */
+export function measureWindowClosed(index: number, now: number, w: MeasureWindow): boolean {
+  if (index < w.base) return false;
+  return index >= w.base * ADAPTIVE_FACTOR || (now >= w.settleUntil && now >= w.extraUntil);
 }
 
 /** Pure: until when the pass may measure past `base`, given the time left when it starts. */
 export function extraTimeUntil(start: number, timeLeftMs: number): number {
   return start + Math.max(0, Math.min(ADAPTIVE_MAX_MS, timeLeftMs * ADAPTIVE_SHARE));
+}
+
+/**
+ * Pure: until when the pass may measure text axe-core asks about past `base` (#574): half the time
+ * left when it starts. No ceiling in ms: `ADAPTIVE_FACTOR` caps the count.
+ */
+export function settleTimeUntil(start: number, timeLeftMs: number): number {
+  return start + Math.max(0, timeLeftMs * SETTLE_SHARE);
 }
