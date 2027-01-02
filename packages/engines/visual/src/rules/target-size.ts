@@ -43,7 +43,17 @@ export interface TargetSizeInput {
    * is `needs-review`, and it never makes a known target fail as its neighbor.
    */
   listenerOnly?: boolean;
+  /**
+   * A child with no listener of its own that a parent's click listener acts on (#562): `action`
+   * when it carries an action attribute (`data-action`, `data-cmd`...), `cursor` when only a
+   * pointer cursor its parent lacks (shared with a sibling) says so. Like `listenerOnly`, it is
+   * unproven: it never makes a known target fail as its neighbor.
+   */
+  delegated?: 'action' | 'cursor';
 }
+
+/** Found by a listener (its own or its parent's) rather than by its tag or role. */
+const unproven = (t: TargetSizeInput): boolean => !!t.listenerOnly || !!t.delegated;
 
 /**
  * Why a failing target got its tier:
@@ -52,9 +62,17 @@ export interface TargetSizeInput {
  * - `equivalent-config`: listed in `visual.targetSizeEquivalent`.
  * - `equivalent-name`: another target that passes has the same role and accessible name.
  * - `listener-only`: found only by its click listener (no link, button or control role).
+ * - `delegated-action`: a child with an action attribute that a parent's listener acts on.
+ * - `delegated-cursor`: a child with only a pointer cursor that a parent's listener acts on.
  */
 export type TargetSizeReason =
-  'measured' | 'default-size' | 'equivalent-config' | 'equivalent-name' | 'listener-only';
+  | 'measured'
+  | 'default-size'
+  | 'equivalent-config'
+  | 'equivalent-name'
+  | 'listener-only'
+  | 'delegated-action'
+  | 'delegated-cursor';
 
 export interface TargetSizeFailure {
   id: number;
@@ -138,10 +156,15 @@ export function findEquivalent(
  * button the browser drew at its default size for its text is `needs-review`: the user-agent
  * exception ("determined by the user agent and not modified by the author") is debatable there.
  * An element found only by its click listener is `needs-review`: the listener may be delegation
- * or do nothing a person would call activating it.
+ * or do nothing a person would call activating it. A child a parent's listener acts on (#562) is
+ * `likely` when it carries an action attribute (a strong sign the page treats it as a
+ * control of its own), and `needs-review` when only a pointer cursor says so. Neither is ever a
+ * `violation`: no listener of its own proves the spot is a separate target.
  */
 export function targetSizeTier(t: TargetSizeInput): { tier: Tier; reason: TargetSizeReason } {
   if (t.listenerOnly) return { tier: 'needs-review', reason: 'listener-only' };
+  if (t.delegated === 'action') return { tier: 'likely', reason: 'delegated-action' };
+  if (t.delegated === 'cursor') return { tier: 'needs-review', reason: 'delegated-cursor' };
   if (t.equivalent) return { tier: 'needs-review', reason: 'equivalent-config' };
   if (t.authorSized === false) return { tier: 'needs-review', reason: 'default-size' };
   return { tier: 'violation', reason: 'measured' };
@@ -153,8 +176,9 @@ export function targetSizeTier(t: TargetSizeInput): { tier: Tier; reason: Target
  * by the area that takes the click (`hitBox`) when known. Exempt targets still count as neighbors.
  * A target that fails but has an equivalent control (same `href`) is cleared; one with the same
  * role and name as a passing control becomes `needs-review` and names that control.
- * A listener-only target is measured against every target, but is never the neighbor that makes
- * a known target fail, and never the passing control that clears or names another.
+ * A listener-only or delegated target (`unproven`) is measured against every target, but is never
+ * the neighbor that makes a known target fail, and never the passing control that clears or names
+ * another.
  */
 export function analyzeTargetSize(targets: readonly TargetSizeInput[]): TargetSizeResult {
   const failing: { t: TargetSizeInput; neighbor: number }[] = [];
@@ -173,7 +197,7 @@ export function analyzeTargetSize(targets: readonly TargetSizeInput[]): TargetSi
         o.id !== t.id &&
         !t.ancestors.includes(o.id) &&
         !o.ancestors.includes(t.id) &&
-        (t.listenerOnly || !o.listenerOnly),
+        (unproven(t) || !unproven(o)),
     );
     const hit = spacingConflict(
       clickBox(t),
@@ -186,10 +210,10 @@ export function analyzeTargetSize(targets: readonly TargetSizeInput[]): TargetSi
     failing.push({ t, neighbor: others[hit]?.id ?? -1 });
   }
   const failed = new Set(failing.map((f) => f.t.id));
-  const passing = targets.filter((o) => !failed.has(o.id) && !o.exempt && !o.listenerOnly);
+  const passing = targets.filter((o) => !failed.has(o.id) && !o.exempt && !unproven(o));
   const failures: TargetSizeFailure[] = [];
   for (const { t, neighbor } of failing) {
-    const eq = t.equivalent || t.listenerOnly ? undefined : findEquivalent(t, passing);
+    const eq = t.equivalent || unproven(t) ? undefined : findEquivalent(t, passing);
     if (eq?.by === 'href') {
       passes.push({ id: t.id, reason: 'equivalent-href', equivalentTo: eq.id });
       continue;
@@ -271,6 +295,9 @@ export const TARGET_SIZE_EQUIVALENT_QUESTION =
 
 export const TARGET_SIZE_DEFAULT_SIZE_QUESTION =
   "This plain link or button is drawn at the browser's default size for its text, and the page's CSS doesn't change that size. Did the page make it this small or this crowded some other way (its font, or packing targets together outside a sentence), so the user-agent exception of 2.5.8 doesn't apply?";
+
+export const TARGET_SIZE_DELEGATED_QUESTION =
+  'This element shows a pointer cursor and its parent has a click listener, but it has no listener, role or action attribute of its own, so nothing in the markup says it is a separate target. Does clicking or tapping it do something of its own, so it needs to be at least 24 by 24 CSS px or spaced from the targets around it?';
 
 export const TARGET_SIZE_LISTENER_QUESTION =
   'This element has a click listener of its own but is not a link, button or form control, so nothing in the markup says it is a target. Does clicking or tapping it do something, so it needs to be at least 24 by 24 CSS px or spaced from the targets around it?';

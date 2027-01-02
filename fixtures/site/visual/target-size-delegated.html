@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Team chat: reactions and colour labels handled by one listener on their parent</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      .message { max-width: 100%; box-sizing: border-box; border: 1px solid #1a1a1a; padding: 12px; margin: 0 0 24px; }
+      .message p { margin: 0; }
+      /* Seeded barrier (#562, #207 lead 1): one click listener on the list acts on each reaction
+         by its data-action attribute (event delegation). The reactions are 16 x 16 CSS px list
+         items, 2px apart (2.5.8), with no listener of their own. They also can't be reached with
+         a keyboard (2.1.1). */
+      .reactions { display: flex; flex-wrap: wrap; gap: 2px; margin: 8px 0 0; padding: 4px 0; list-style: none; }
+      .reactions li { width: 16px; height: 16px; color: #1a1a1a; cursor: pointer; }
+      .reactions svg { display: block; }
+      /* Seeded barrier (#562): one click listener on the row acts on each colour swatch. The
+         swatches are 14 x 14 CSS px, 2px apart, and only their pointer cursor (which the row
+         doesn't have) says each one is clickable, so a person confirms it (2.5.8). They can't be
+         reached with a keyboard either (2.1.1). */
+      .labels { display: flex; flex-wrap: wrap; gap: 2px; padding: 5px 0; }
+      .swatch { display: block; width: 14px; height: 14px; cursor: pointer; }
+      #swatch-red { background: #a51d2d; }
+      #swatch-green { background: #1a7f37; }
+      #swatch-blue { background: #1a5fb4; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Design team</h1>
+      <div class="message">
+        <p>The new icons are ready for review.</p>
+        <ul id="reactions" class="reactions">
+          <li id="react-up" data-action="react" data-label="thumbs up">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M2 7h3v8H2zM6 15V7l3-6c1.5 0 2 1 2 2l-1 3h4.5c1 0 1.6 1 1.3 2l-1.6 5.5c-.3.9-1 1.5-2 1.5z" fill="currentColor" /></svg>
+          </li>
+          <li id="react-heart" data-action="react" data-label="heart">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M8 14S1 10 1 5.5A3.2 3.2 0 0 1 8 4a3.2 3.2 0 0 1 7 1.5C15 10 8 14 8 14z" fill="currentColor" /></svg>
+          </li>
+          <li id="react-laugh" data-action="react" data-label="laughing face">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.5" fill="none" /><path d="M4.5 9h7a3.5 3.5 0 0 1-7 0z" fill="currentColor" /></svg>
+          </li>
+        </ul>
+      </div>
+      <h2>Label this thread</h2>
+      <div id="labels" class="labels">
+        <span id="swatch-red" class="swatch" data-name="Urgent"></span>
+        <span id="swatch-green" class="swatch" data-name="Done"></span>
+        <span id="swatch-blue" class="swatch" data-name="In review"></span>
+      </div>
+      <p id="status" role="status"></p>
+    </main>
+    <script>
+      const status = document.getElementById('status');
+      document.getElementById('reactions').addEventListener('click', (event) => {
+        const item = event.target.closest('[data-action]');
+        if (item) status.textContent = 'Reacted with ' + item.dataset.label + '.';
+      });
+      document.getElementById('labels').addEventListener('click', (event) => {
+        const swatch = event.target.closest('.swatch');
+        if (swatch) status.textContent = 'Labelled ' + swatch.dataset.name + '.';
+      });
+    </script>
+  </body>
+</html>

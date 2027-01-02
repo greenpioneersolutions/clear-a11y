@@ -1,0 +1,6 @@
+{
+  "page": "visual/target-size-in-frame-ok.html",
+  "title": "Correct pattern: a reply editor frame with 28px toolbar buttons",
+  "correctPattern": true,
+  "issues": []
+}

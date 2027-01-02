@@ -1,0 +1,39 @@
+{
+  "page": "visual/target-size-delegated.html",
+  "title": "Team chat: reactions and colour labels handled by one listener on their parent",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/target-size-delegated#reactions",
+      "wcag": ["2.5.8"],
+      "selector": "#react-up | #react-heart | #react-laugh",
+      "layer": "visual",
+      "description": "The reactions are 16 by 16 CSS px list items, 2px apart, that one click listener on their list acts on by their data-action attribute: smaller than 24 by 24 CSS px with no spacing. They have no listener of their own, so the finding is likely, not a violation.",
+      "ruleId": "visual/target-size"
+    },
+    {
+      "id": "visual/target-size-delegated#swatches",
+      "wcag": ["2.5.8"],
+      "selector": "#swatch-red | #swatch-green | #swatch-blue",
+      "layer": "visual",
+      "description": "The colour swatches are 14 by 14 CSS px, 2px apart, under one click listener on their row. Only their pointer cursor says each is clickable, so a person confirms it.",
+      "ruleId": "visual/target-size"
+    },
+    {
+      "id": "visual/target-size-delegated#keyboard-reactions",
+      "wcag": ["2.1.1", "4.1.2"],
+      "selector": "#reactions | #react-up | #react-heart | #react-laugh",
+      "layer": "keyboard",
+      "description": "The reactions are list items that a click listener on their list acts on: they can't be reached or activated with a keyboard, and voice software gives them no number.",
+      "ruleId": "keyboard/click-not-focusable"
+    },
+    {
+      "id": "visual/target-size-delegated#keyboard-swatches",
+      "wcag": ["2.1.1", "4.1.2"],
+      "selector": "#labels | #swatch-red | #swatch-green | #swatch-blue",
+      "layer": "keyboard",
+      "description": "The colour swatches are spans that a click listener on their row acts on: they can't be reached or activated with a keyboard, and voice software gives them no number.",
+      "ruleId": "keyboard/click-not-focusable"
+    }
+  ]
+}

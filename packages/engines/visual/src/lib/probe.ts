@@ -2,6 +2,7 @@ import { ensureFrameHelpers, ensureHelpers, type Page } from '@clear-a11y/browse
 import type { ClipMeasure } from './clipping.js';
 import { installComposedTree } from './composed.js';
 import { installShadowWalk } from './shadow-walk.js';
+import { installTargetPage } from './target-page.js';
 import type { Box, TextBox } from './geometry.js';
 import type { FontMeasure } from './text-size.js';
 import type { TruncationFacts } from './truncation-answer.js';
@@ -97,6 +98,19 @@ export interface TargetInfo {
   listenerOnly?: true;
   /** Inside an open shadow root (a web component). */
   inShadow?: true;
+  /**
+   * In a same-origin frame (#562): `box` is placed in the top page, and `selector` is the
+   * frame's selector and the target's, joined with ` >>> `.
+   */
+  inFrame?: true;
+  /**
+   * A child with no listener of its own that its parent's click listener acts on (#562): `action`
+   * (an action attribute such as `data-action`) or `cursor` (only a pointer cursor the parent
+   * lacks).
+   */
+  delegated?: 'action' | 'cursor';
+  /** For `delegated`: the selector of the parent with the click listener. */
+  delegatedFrom?: string;
   html: string;
 }
 
@@ -459,9 +473,17 @@ export interface VisualProbe {
   /**
    * SC 2.5.8 targets (#207): links, buttons and controls in the top document and in open shadow
    * roots (`__ca11yShadowWalk`), the labels that draw hidden checkboxes and radios, and the
-   * small elements `markClickListeners` marked that are none of those (`listenerOnly`).
+   * small elements `markClickListeners` marked that are none of those (`listenerOnly`). Also
+   * (#562) the links, buttons and controls of same-origin frames (`inFrame`, placed in the top
+   * page; only those the frame shows in full), and the small children a parent's own click
+   * listener acts on (`delegated`).
    */
   targets(equivalentSelectors: string[]): TargetInfo[];
+  /**
+   * How many drawn frames (at least 24 by 24 CSS px) can't be read (#562): cross-origin, sandboxed
+   * without `allow-same-origin`, or not loaded. Their targets are not measured.
+   */
+  unreadFrames(): number;
   /**
    * Scrolls the target into view and tests points `step` px apart, up to `reach` px around its
    * box, with `document.elementFromPoint`. Each sample is `[dx, dy, hit]`, relative to the
@@ -1885,7 +1907,8 @@ export function installVisualProbe(): void {
     host.setAttribute('style', 'all: initial; position: absolute; left: -9999px; top: 0;');
     const root = host.attachShadow({ mode: 'open' });
     const probe = document.createElement(el.tagName.toLowerCase());
-    if (el instanceof HTMLInputElement) probe.setAttribute('type', el.type);
+    // Not `instanceof`: an input in a frame belongs to the frame's realm (#562).
+    if (el.localName === 'input') probe.setAttribute('type', (el as HTMLInputElement).type);
     root.appendChild(probe);
     document.body.appendChild(host);
     const r = probe.getBoundingClientRect();
@@ -1925,7 +1948,7 @@ export function installVisualProbe(): void {
     if (by) {
       const text = by
         .split(/\s+/)
-        .map((ref) => (ref ? (document.getElementById(ref)?.textContent ?? '') : ''))
+        .map((ref) => (ref ? (el.ownerDocument.getElementById(ref)?.textContent ?? '') : ''))
         .join(' ')
         .trim();
       if (text) return text;
@@ -1976,7 +1999,7 @@ export function installVisualProbe(): void {
         n.removeAttribute('id');
       }
       const wrap = document.createElement('div');
-      const family = el.parentElement ? getComputedStyle(el.parentElement).fontFamily : '';
+      const family = el.parentElement ? C.style(el.parentElement).fontFamily : '';
       if (family) wrap.style.fontFamily = family;
       wrap.appendChild(copy);
       root.appendChild(wrap);
@@ -2040,28 +2063,95 @@ export function installVisualProbe(): void {
     return out;
   };
 
+  /** Most children a parent's click listener acts on taken as targets per measurement (#562). */
+  const MAX_DELEGATED = 60;
+  /** Children of one parent examined at most (#562). */
+  const MAX_DELEGATED_KIDS = 200;
+  /**
+   * Children a parent's own click listener acts on (#562): for each parent `markClickListeners`
+   * kept (`__ca11yClickDelegates`; never `<html>`, `<body>` or `document`), its element children
+   * that have no listener of their own, aren't links, buttons, controls or labels and hold none,
+   * are drawn, and look like separate actions (`delegatedKinds`: an action attribute, or a pointer
+   * cursor the parent lacks on two or more of them). Only undersized ones are kept, like
+   * listener-only targets. A parent that is a control or inside one is passed over: its
+   * listener acts on that control.
+   */
+  const delegatedTargets = (
+    known: Set<Element>,
+    listened: Set<Element>,
+    G: NonNullable<Window['__ca11yTargetPage']>,
+  ): Map<Element, { kind: 'action' | 'cursor'; parent: Element }> => {
+    const out = new Map<Element, { kind: 'action' | 'cursor'; parent: Element }>();
+    const parents = window.__ca11yClickDelegates;
+    if (!parents) return out;
+    const control = `${INTERACTIVE}, label`;
+    for (const p of parents) {
+      if (out.size >= MAX_DELEGATED) break;
+      if (!p.isConnected || p.ownerDocument !== document) continue;
+      if (C.closest(p, control) || !H.isVisible(p) || !isRendered(p)) continue;
+      const kids = Array.from(p.children)
+        .slice(0, MAX_DELEGATED_KIDS)
+        .filter(
+          (k) =>
+            !known.has(k) &&
+            !listened.has(k) &&
+            !parents.has(k) &&
+            !k.matches(control) &&
+            !holdsControl(k) &&
+            usableTarget(k),
+        );
+      const kinds = G.delegatedKinds(
+        C.style(p).cursor === 'pointer',
+        kids.map((k) => ({
+          action: G.hasActionAttribute(k.getAttributeNames()),
+          pointer: C.style(k).cursor === 'pointer',
+        })),
+      );
+      kids.forEach((k, i) => {
+        const kind = kinds[i];
+        if (!kind || out.has(k) || out.size >= MAX_DELEGATED) return;
+        const r = k.getBoundingClientRect();
+        if (r.width >= 24 && r.height >= 24) return;
+        out.set(k, { kind, parent: p });
+      });
+    }
+    return out;
+  };
+
   const targets = (equivalentSelectors: string[]): TargetInfo[] => {
     renderCache.clear();
+    // The pure placement and delegation functions (target-page.ts); without them (a probe
+    // installed on its own) frames and delegated children are left out, as before #562.
+    const G = window.__ca11yTargetPage;
     const labelFor = hiddenControlLabels();
-    // Open shadow roots too (#207): a web component's buttons are targets like any other.
+    // Open shadow roots too (#207): a web component's buttons are targets like any other. Then
+    // same-origin frames and their open shadow roots (#562), placed in the top page below.
     const known = [
       ...S.elements(document.body, INTERACTIVE).filter(usableTarget),
       ...labelFor.keys(),
+      ...(G ? C.frameDocuments() : []).flatMap((doc) =>
+        S.elements(doc, INTERACTIVE).filter(usableTarget),
+      ),
     ];
-    const listened = listenerTargets(new Set(known));
+    const knownSet = new Set(known);
+    const listened = listenerTargets(knownSet);
     const listenerOnly = new Set(listened);
-    const els = [...known, ...listened];
+    const delegated = G
+      ? delegatedTargets(knownSet, listenerOnly, G)
+      : new Map<Element, { kind: 'action' | 'cursor'; parent: Element }>();
+    const els = [...known, ...listened, ...delegated.keys()];
     const set = new Set(els);
     const blockOf = (el: Element): Element => {
       for (let n = S.parent(el); n; n = S.parent(n)) {
-        if (!getComputedStyle(n).display.startsWith('inline')) return n;
+        if (!C.style(n).display.startsWith('inline')) return n;
       }
-      return document.body;
+      return el.ownerDocument.body;
     };
     /** Text in the surrounding block that is not inside a target: "inline in a sentence". */
     const inSentence = (el: Element): boolean => {
       const block = blockOf(el);
-      const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+      // The element's own document: it may be in a frame.
+      const walker = el.ownerDocument.createTreeWalker(block, NodeFilter.SHOW_TEXT);
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
         if (!(n.textContent ?? '').trim()) continue;
         const p = n.parentElement;
@@ -2076,9 +2166,24 @@ export function installVisualProbe(): void {
       return r.width < 24 || r.height < 24;
     };
     const plain = defaultSized(els.filter((el) => small(el) && isPlainText(el)));
-    return els.map((el) => {
-      const cs = getComputedStyle(el);
+    const scroll = { x: window.scrollX, y: window.scrollY };
+    const out: TargetInfo[] = [];
+    for (const el of els) {
       const r = el.getBoundingClientRect();
+      const inFrame = el.ownerDocument !== document;
+      // A frame's target is placed in the top page, and only when the frame shows all of it.
+      const box =
+        inFrame && G
+          ? G.frameTargetBox(
+              { x: r.x, y: r.y, width: r.width, height: r.height },
+              C.frame(el),
+              scroll,
+            )
+          : pageBox(r);
+      // `#frame >>> path` in a frame; `host >>> path` inside a shadow root; else plain.
+      const selector = inFrame ? C.selector(el) : H.deepSelector(el);
+      if (!box || !selector) continue;
+      const cs = C.style(el);
       const input = labelFor.get(el);
       let exempt: TargetInfo['exempt'];
       if (cs.display === 'inline' && inSentence(el)) exempt = 'inline';
@@ -2093,11 +2198,11 @@ export function installVisualProbe(): void {
       const href = hrefOf(el);
       const role = input ? roleOf(input) : roleOf(el);
       const name = (input ? nameOf(input) : nameOf(el)).slice(0, 200);
-      return {
+      const via = delegated.get(el);
+      out.push({
         id,
-        // `host >>> path` inside a shadow root; the plain selector in the top document.
-        selector: H.deepSelector(el),
-        box: pageBox(r),
+        selector,
+        box,
         ancestors,
         ...(exempt ? { exempt } : {}),
         equivalent: [el, ...(input ? [input] : [])].some((x) =>
@@ -2116,9 +2221,31 @@ export function installVisualProbe(): void {
         ...(input ? { control: H.selector(input) } : {}),
         ...(listenerOnly.has(el) ? { listenerOnly: true as const } : {}),
         ...(S.inShadow(el) ? { inShadow: true as const } : {}),
+        ...(inFrame ? { inFrame: true as const } : {}),
+        ...(via ? { delegated: via.kind, delegatedFrom: H.deepSelector(via.parent) } : {}),
         html: H.snippet(el, 160),
-      };
-    });
+      });
+    }
+    return out;
+  };
+
+  const unreadFrames = (): number => {
+    renderCache.clear();
+    let n = 0;
+    for (const f of C.elements()) {
+      if (f.localName !== 'iframe' && f.localName !== 'frame') continue;
+      if (!H.isVisible(f) || !isRendered(f)) continue;
+      const r = f.getBoundingClientRect();
+      if (r.width < 24 || r.height < 24) continue;
+      let doc: Document | null = null;
+      try {
+        doc = (f as HTMLIFrameElement).contentDocument;
+      } catch {
+        doc = null;
+      }
+      if (!doc || !doc.body) n++;
+    }
+    return n;
   };
 
   const hitSamples = (
@@ -2136,8 +2263,9 @@ export function installVisualProbe(): void {
     }
     el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
     const r = el.getBoundingClientRect();
-    const vw = document.documentElement.clientWidth;
-    const vh = document.documentElement.clientHeight;
+    // The element's own viewport: a frame's (#562), where its points are tested.
+    const vw = el.ownerDocument.documentElement.clientWidth;
+    const vh = el.ownerDocument.documentElement.clientHeight;
     const hitRoot = el.getRootNode() as Document | ShadowRoot;
     const out: [number, number, number][] = [];
     for (let y = r.top - reach + step / 2; y < r.bottom + reach; y += step) {
@@ -2331,7 +2459,7 @@ export function installVisualProbe(): void {
   const targetFixFacts = (id: number): TargetFixFacts | undefined => {
     const el = byId.get(id);
     if (!el || !el.isConnected) return undefined;
-    const cs = getComputedStyle(el);
+    const cs = C.style(el);
     const n = (v: string) => parseFloat(v) || 0;
     const replaced = REPLACED.has(el.localName);
     return {
@@ -2346,6 +2474,14 @@ export function installVisualProbe(): void {
         (cs.getPropertyValue('translate') || 'none') === 'none',
     };
   };
+  /** A target's page box now; a frame's target placed in the top page (#562), null when cut. */
+  const targetBoxNow = (e: Element): Box | null => {
+    const r = e.getBoundingClientRect();
+    const G = window.__ca11yTargetPage;
+    if (e.ownerDocument === document || !G) return pageBox(r);
+    const local = { x: r.x, y: r.y, width: r.width, height: r.height };
+    return G.frameTargetBox(local, C.frame(e), { x: window.scrollX, y: window.scrollY }) ?? null;
+  };
   const targetFixTrial = (
     id: number,
     declarations: [string, string][],
@@ -2359,7 +2495,7 @@ export function installVisualProbe(): void {
       for (const [p, v] of declarations) el.style.setProperty(p, v, 'important');
       return ids.map((i) => {
         const e = byId.get(i);
-        return e && e.isConnected ? pageBox(e.getBoundingClientRect()) : null;
+        return e && e.isConnected ? targetBoxNow(e) : null;
       });
     } finally {
       // The old values come back with transitions still off, so no transition starts from the
@@ -4605,6 +4741,7 @@ export function installVisualProbe(): void {
     tallFixedElements,
     pinnedBars,
     targets,
+    unreadFrames,
     hitSamples,
     controlHits,
     overflowingNow,
@@ -4680,5 +4817,6 @@ export async function ensureProbe(page: Page): Promise<void> {
   );
   await page.evaluate(installComposedTree);
   await installShadowWalk(page);
+  await installTargetPage(page);
   await page.evaluate(installVisualProbe);
 }

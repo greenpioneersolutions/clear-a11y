@@ -143,6 +143,10 @@ const OK_PAGES = [
   'visual/target-size-user-agent-ok.html',
   // #207 lead 1: a delegated listener on a row of real buttons, and buttons in a web component.
   'visual/target-size-click-listeners-ok.html',
+  // #562: 28px toolbar buttons in a same-origin frame, and 28px buttons inside the children of a
+  // list whose one click listener acts on them.
+  'visual/target-size-in-frame-ok.html',
+  'visual/target-size-delegated-ok.html',
   // #207 lead 4: the seeded chips with the size token at 24px, and 24px corner buttons 8px apart.
   'visual/target-size-chips-ok.html',
   'visual/target-size-card-corner-ok.html',
@@ -1753,6 +1757,106 @@ describe('engine-visual (integration)', () => {
         fixCheck: { width: 24, height: 24, clears: true, overlaps: [] },
       });
       expect(favorite.evidence.data?.['spacingFix']).toBeUndefined();
+    });
+
+    it('fails tiny toolbar buttons inside a same-origin frame, placed in the top page (#562)', async () => {
+      const findings = await scan('visual/target-size-in-frame.html');
+      for (const id of ['#undo', '#redo', '#clear']) {
+        const f = expectFinding(findings, {
+          ruleId: 'visual/target-size',
+          selector: `#reply-frame >>> ${id}`,
+          tier: 'violation',
+        });
+        expect(f.evidence.data).toMatchObject({ width: 16, height: 16, inFrame: true });
+        expect(f.message).toContain('inside a frame');
+      }
+    });
+
+    it("places a frame's targets by its border, padding and place on the page (#562)", async () => {
+      const fx = await harness.open('visual/target-size-in-frame.html');
+      const findings = await createVisualEngine().run(fx.ctx);
+      // The probe is installed now: read the targets as the rule saw them, and where the frame's
+      // own document draws the undo button (the frame's 2px border and 8px padding, its body's
+      // 6px padding).
+      const seen = await fx.page.evaluate(() => {
+        const frame = document.getElementById('reply-frame') as HTMLIFrameElement;
+        const r = frame.getBoundingClientRect();
+        const undo = window.__ca11yVisual
+          .targets([])
+          .find((t) => t.selector === '#reply-frame >>> #undo');
+        return {
+          box: undo?.box,
+          inFrame: undo?.inFrame,
+          expected: { x: r.x + window.scrollX + 10 + 6, y: r.y + window.scrollY + 10 + 6 },
+        };
+      });
+      await fx.close();
+      expect(seen.inFrame).toBe(true);
+      expect(seen.box?.x).toBeCloseTo(seen.expected.x, 0);
+      expect(seen.box?.y).toBeCloseTo(seen.expected.y, 0);
+      const undo = expectFinding(findings, {
+        ruleId: 'visual/target-size',
+        selector: '#reply-frame >>> #undo',
+      });
+      // The circle touches the redo button 18px to the right, in the same frame.
+      expect(undo.evidence.data).toMatchObject({ neighbor: '#reply-frame >>> #redo' });
+    });
+
+    it('skips a sandboxed frame it cannot read and marks the page view incomplete for the rule (#562)', async () => {
+      const fx = await harness.open('blank.html', {
+        config: {
+          visual: { ...Object.fromEntries(OTHER_CHECKS.map((c) => [c, false])), targetSize: true },
+        },
+      });
+      await fx.page.setContent(
+        `<!doctype html><html lang="en"><head><title>Sandboxed frame</title></head><body><main>` +
+          `<h1>Embedded tools</h1><iframe id="tools-frame" title="Tools" sandbox="allow-scripts" ` +
+          `style="width: 240px; height: 80px" srcdoc="<button id='a' style='width:12px;height:12px'>a</button>` +
+          `<button id='b' style='width:12px;height:12px'>b</button>"></iframe></main></body></html>`,
+      );
+      const gaps: string[] = [];
+      const findings = await createVisualEngine().run({
+        ...fx.ctx,
+        reportIncomplete: (reason, options) => {
+          if (options?.ruleId === 'visual/target-size') gaps.push(reason);
+        },
+      });
+      await fx.close();
+      expect(findings.filter((f) => f.target.selector.includes('>>>'))).toEqual([]);
+      expect(gaps).toEqual(['incomplete']);
+    });
+
+    it('measures tiny children a parent listener acts on: likely with an action attribute, asked with a pointer only (#562)', async () => {
+      const findings = await scan('visual/target-size-delegated.html');
+      for (const id of ['#react-up', '#react-heart', '#react-laugh']) {
+        const f = expectFinding(findings, { ruleId: 'visual/target-size', selector: id });
+        expect(f.tier).toBe('likely');
+        expect(f.evidence.data).toMatchObject({
+          width: 16,
+          height: 16,
+          reason: 'delegated-action',
+          delegated: 'action',
+          delegatedFrom: '#reactions',
+        });
+        expect(f.question).toBeUndefined();
+        expect(f.message).toContain('#reactions');
+      }
+      for (const id of ['#swatch-red', '#swatch-green', '#swatch-blue']) {
+        const f = expectFinding(findings, { ruleId: 'visual/target-size', selector: id });
+        expect(f.tier).toBe('needs-review');
+        expect(f.evidence.data).toMatchObject({
+          reason: 'delegated-cursor',
+          delegated: 'cursor',
+          delegatedFrom: '#labels',
+        });
+        expect(f.question).toMatch(/pointer cursor/);
+      }
+      // The parents themselves are 24px tall or more and hold the children: not targets.
+      expectNoFinding(findings, { ruleId: 'visual/target-size', selector: '#reactions' });
+      expectNoFinding(findings, { ruleId: 'visual/target-size', selector: '#labels' });
+      expect(
+        findings.filter((f) => f.ruleId === 'visual/target-size').map((f) => f.tier),
+      ).not.toContain('violation');
     });
 
     it.each([
