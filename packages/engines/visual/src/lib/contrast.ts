@@ -73,6 +73,16 @@ import {
   sideSpan,
   stateChange,
 } from './non-text.js';
+import {
+  FRAME_WINDOW_MS,
+  type FrameCapture,
+  frameEvidence,
+  MAX_MOVING_CANDIDATES,
+  measureMovingFrames,
+  type MovingMeasure,
+  movingCandidates,
+  movingTimeUntil,
+} from './moving-frames.js';
 import { decodePng } from './png.js';
 import type { ContrastCandidate, ContrastCandidates, HidePart, NonTextCandidate } from './probe.js';
 
@@ -152,10 +162,18 @@ export function viewportClip(box: Box, pad: number, bounds: Box): Box | undefine
  */
 const HIDE_CARET = 'input, textarea, [contenteditable] { caret-color: transparent !important; }';
 
-/** A region of the viewport as it is on screen, in viewport coordinates. */
-export async function viewportShot(page: Page, clip: Box): Promise<RgbaImage> {
+/**
+ * A region of the viewport as it is on screen, in viewport coordinates. `animations: 'allow'`
+ * captures an animation frame the caller paused (#188); Playwright's default here, `'disabled'`,
+ * cancels infinite animations for the shot and restarts them afterwards.
+ */
+export async function viewportShot(
+  page: Page,
+  clip: Box,
+  animations: 'allow' | 'disabled' = 'disabled',
+): Promise<RgbaImage> {
   return decodePng(
-    await page.screenshot({ clip, animations: 'disabled', caret: 'initial', style: HIDE_CARET }),
+    await page.screenshot({ clip, animations, caret: 'initial', style: HIDE_CARET }),
   );
 }
 
@@ -233,6 +251,22 @@ async function measureTextContrast(run: VisualRun): Promise<void> {
   let unreadableColors = 0;
   let truncated = found.truncated;
   let measured = 0;
+  // Text over something that moves (video, a carousel, an animated gradient) is measured in
+  // several stepped frames instead of one shot (#188 lead 3), within its own share of the time.
+  // Looked up once, when the first candidate is really measured: a pass the budget stops before
+  // its first measurement reads nothing more from the page.
+  let moving: Set<number> | undefined;
+  const findMoving = async (): Promise<Set<number>> => {
+    const ids = plan.order
+      .filter(({ candidate: c }) => !c.part && !c.symbols)
+      .map(({ candidate: c }) => c.id);
+    if (!ids.length) return new Set();
+    const found: unknown = await page
+      .evaluate(movingCandidates, { ids, max: MAX_MOVING_CANDIDATES, windowMs: FRAME_WINDOW_MS })
+      .catch(() => []);
+    return new Set(Array.isArray(found) ? (found as number[]) : []);
+  };
+  const movingUntil = movingTimeUntil(start, timeLeft);
   try {
     for (const { candidate: c, copies } of plan.order) {
       const fg = c.part === 'gradient' ? undefined : parseCssColor(c.color);
@@ -255,6 +289,35 @@ async function measureTextContrast(run: VisualRun): Promise<void> {
         break;
       }
       measured++;
+      // About 18 screenshots: not started when the run is close to its end.
+      const framesFit = Date.now() < movingUntil && run.timeLeft() > 8_000;
+      moving ??= await findMoving();
+      if (fg && !copies.length && moving.has(c.id) && framesFit) {
+        const frames = await measureMovingFrames(
+          run,
+          textContrastThreshold(c.fontSize, c.fontWeight),
+          true,
+          frameCapture(page, c, fg),
+        ).catch((err: unknown) => {
+          run.ctx.log.debug('engine-visual: moving background frames failed', {
+            selector: c.selector,
+            error: String(err),
+          });
+          return undefined;
+        });
+        // A background that is the same in every frame, or frames that couldn't be taken: the
+        // single shot measures it, as before.
+        if (frames && frames !== 'static') {
+          const screenshot = frames.png
+            ? await run.saveShot(
+                `${contrastOverBackgroundRule.id.replace('/', '-')}-frame`,
+                frames.png,
+              )
+            : undefined;
+          settleMoving(run, c, frames, pending, screenshot);
+          continue;
+        }
+      }
       const m = await measureCandidate(run, c, fg);
       if (!m) continue;
       settle(run, c, m, pending);
@@ -286,13 +349,14 @@ export async function hiddenShot(
   id: number,
   part: HidePart | undefined,
   clip: Box,
+  animations: 'allow' | 'disabled' = 'disabled',
 ): Promise<RgbaImage> {
   await page.evaluate(({ id, part }) => window.__ca11yVisual.setHidden(id, true, part), {
     id,
     part,
   });
   try {
-    return await viewportShot(page, clip);
+    return await viewportShot(page, clip, animations);
   } finally {
     await page.evaluate(({ id, part }) => window.__ca11yVisual.setHidden(id, false, part), {
       id,
@@ -335,8 +399,23 @@ async function measureCandidate(
     return { glyphs, complete: isVerifiedPass(glyphs, clip, at.text), backgrounds: [] };
   }
   if (!fg) return undefined;
-  const shown = await viewportShot(page, clip);
-  const hidden = await hiddenShot(page, c.id, c.part, clip);
+  return captureText(page, c, fg, clip, at.text);
+}
+
+/**
+ * Text with a known color: shown, then with only that part's glyphs transparent. The difference
+ * is the glyph mask, the second shot the background under every glyph pixel.
+ */
+async function captureText(
+  page: Page,
+  c: ContrastCandidate,
+  fg: Rgba,
+  clip: Box,
+  text: Box,
+  animations: 'allow' | 'disabled' = 'disabled',
+): Promise<(Measured & { hidden: RgbaImage }) | undefined> {
+  const shown = await viewportShot(page, clip, animations);
+  const hidden = await hiddenShot(page, c.id, c.part, clip, animations);
   if (shown.width !== hidden.width || shown.height !== hidden.height) return undefined;
   const diff = diffMask(shown, hidden);
   const fill = c.ownFill ? parseCssColor(c.ownFill) : undefined;
@@ -344,9 +423,30 @@ async function measureCandidate(
   const glyphs = glyphContrast(mask, hidden, fg, c.opacity);
   return {
     glyphs,
-    complete: isVerifiedPass(glyphs, clip, at.text),
+    complete: isVerifiedPass(glyphs, clip, text),
     fg,
     backgrounds: glyphBackgrounds(mask, hidden),
+    hidden,
+  };
+}
+
+/**
+ * The candidate's own text as the page shows it now, for one frame of a moving background
+ * (#188): animations are captured as the caller paused them.
+ */
+function frameCapture(page: Page, c: ContrastCandidate, fg: Rgba): FrameCapture {
+  return async () => {
+    const at = await page.evaluate(
+      ({ id }) => ({
+        text: window.__ca11yVisual.textViewportBox(id),
+        viewport: window.__ca11yVisual.viewportSize(),
+      }),
+      { id: c.id },
+    );
+    const clip = at.text && clampClip(at.text, 2, at.viewport);
+    if (!at.text || !clip) return undefined;
+    const m = await captureText(page, c, fg, clip, at.text, 'allow');
+    return m ? { ...m, text: at.text } : undefined;
   };
 }
 
@@ -508,6 +608,90 @@ function settleText(
       threshold,
       worst: round(measured.worst),
       ...(c.part ? { part: c.part } : {}),
+      ...(suggestion ? { suggestion } : {}),
+    },
+  });
+}
+
+/**
+ * SC 1.4.3 for text over a moving background (#188 lead 3), from its frames: a `violation` when
+ * every stepped frame fails, `likely` when some do (`detectContrastOverMovingBackground`), and a
+ * verified pass (ADR 0003) when every frame was captured whole and passes, which settles axe's
+ * question about the element the same way a single shot does. The evidence lists each frame's
+ * ratios; the numbers at the top are the worst frame's, and so is the crop.
+ */
+function settleMoving(
+  run: VisualRun,
+  c: ContrastCandidate,
+  m: MovingMeasure,
+  pending: PendingReport[],
+  screenshot: string | undefined,
+): void {
+  const threshold = textContrastThreshold(c.fontSize, c.fontWeight);
+  const { verdict } = m;
+  const worst = verdict.worst === undefined ? undefined : m.frames[verdict.worst];
+  if (!worst?.glyphs) return;
+  const frames = frameEvidence(m);
+  if (!verdict.tier) {
+    if (m.frames.every((f) => f.complete)) {
+      run.ctx.recordPass?.({
+        ruleId: contrastOverBackgroundRule.id,
+        wcag: contrastOverBackgroundRule.wcag,
+        selector: c.selector,
+        evidence: {
+          data: {
+            ...measurement(worst.glyphs),
+            threshold,
+            color: c.color,
+            background: c.reason,
+            ...frames,
+          },
+        },
+      });
+    }
+    return;
+  }
+  const count = m.frames.length;
+  const seconds = FRAME_WINDOW_MS / 1000;
+  const where = whereText(c.reason);
+  const best = Math.max(...m.frames.map((f) => f.glyphs?.median ?? 0));
+  const message =
+    verdict.tier === 'violation'
+      ? `Text "${c.text}" over ${where} that moves has a median contrast under ${threshold}:1 in all ${count} frames measured over ${seconds} seconds of its animation (from ${round(worst.glyphs.median)}:1 to ${round(best)}:1 against the real pixels behind it). Whichever frame people with low vision see, most of the text is hard to read.`
+      : `Text "${c.text}" over ${where} that moves drops below ${threshold}:1 in ${verdict.failing} of ${count} frames measured over ${seconds} seconds (the worst, ${round(worst.atMs / 1000, 1)} seconds in, has a median of ${round(worst.glyphs.median)}:1 against the real pixels behind it). People with low vision can't read it while those frames show.${m.controlled ? '' : ' Part of the motion runs on a clock the engine cannot step (a script or a canvas), so these frames were sampled as they played.'}`;
+  // A color that passes over every frame's background, not only the worst one's.
+  const fg = parseCssColor(c.color);
+  const backgrounds = sampleEvenly(
+    m.frames.flatMap((f) => f.backgrounds),
+    2000,
+  );
+  const suggestion = suggestionFor(c, { ...(fg ? { fg } : {}), backgrounds }, threshold);
+  pending.push({
+    rule: contrastOverBackgroundRule,
+    c,
+    input: {
+      selector: c.selector,
+      tier: verdict.tier,
+      message,
+      evidence: {
+        ...(screenshot ? { screenshot } : {}),
+        data: {
+          ...measurement(worst.glyphs),
+          threshold,
+          color: c.color,
+          fontSize: c.fontSize,
+          fontWeight: c.fontWeight,
+          background: c.reason,
+          ...frames,
+          ...suggestionData(suggestion),
+        },
+      },
+      // The crop at emit time would show whichever frame is on screen then.
+      screenshot: !screenshot,
+    },
+    fix: {
+      threshold,
+      worst: round(worst.glyphs.worst),
       ...(suggestion ? { suggestion } : {}),
     },
   });

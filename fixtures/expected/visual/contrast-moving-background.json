@@ -1,0 +1,23 @@
+{
+  "page": "visual/contrast-moving-background.html",
+  "title": "Autumn sale: white heading over a drifting pale gradient",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/contrast-moving-background#title",
+      "wcag": ["1.4.3"],
+      "selector": "#hero-title",
+      "layer": "visual",
+      "description": "White heading over a pale gradient that drifts forever: about 1.1:1 to 1.3:1 against the real pixels behind the letters in every frame of the animation (needs 3:1 for large text).",
+      "ruleId": "visual/contrast-over-background"
+    },
+    {
+      "id": "visual/contrast-moving-background#caption",
+      "wcag": ["1.4.3"],
+      "selector": "#hero-caption",
+      "layer": "visual",
+      "description": "White caption over the same drifting pale gradient: under 1.5:1 in every frame (needs 4.5:1).",
+      "ruleId": "visual/contrast-over-background"
+    }
+  ]
+}

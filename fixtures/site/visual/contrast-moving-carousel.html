@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Home: white caption over rotating slides, one of them pale</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; max-width: 48rem; box-sizing: border-box; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+      /* Seeded barrier (1.4.3, #188 lead 3): a white caption over a slideshow of three
+         backgrounds, each shown for 3 seconds. On the dark blue and plum slides the text has
+         about 9:1; on the pale slide about 1.1:1, so for a third of the time it can't be read.
+         One screenshot would pass or fail depending on when it was taken. The slides change
+         every 3 seconds (no flashes), and the button next to them pauses the slideshow (2.2.2).
+         It keeps rotating when reduced motion is asked for, as many real sites do. */
+      .promo { position: relative; padding: 32px 24px; box-sizing: border-box; }
+      .promo-backdrop {
+        position: absolute;
+        inset: 0;
+        background-image: linear-gradient(160deg, #1f3a5f, #2b4d7a);
+        animation: slides 9s steps(1, end) infinite;
+      }
+      .promo.paused .promo-backdrop { animation-play-state: paused; }
+      @keyframes slides {
+        0% { background-image: linear-gradient(160deg, #1f3a5f, #2b4d7a); }
+        33.333% { background-image: linear-gradient(160deg, #f4f7fb, #e6eef7); }
+        66.667% { background-image: linear-gradient(160deg, #4a2545, #5c2f56); }
+        100% { background-image: linear-gradient(160deg, #4a2545, #5c2f56); }
+      }
+      .promo-text { position: relative; }
+      #promo-title { margin: 0 0 8px; color: #ffffff; }
+      #promo-caption { margin: 0 0 16px; color: #ffffff; font-size: 18px; }
+      button { position: relative; font: inherit; min-height: 44px; padding: 8px 12px; color: #ffffff; background: #1a1a1a; border: 2px solid #ffffff; border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Outdoor shop</h1>
+      <section class="promo" id="promo" aria-labelledby="promo-title">
+        <div class="promo-backdrop" aria-hidden="true"></div>
+        <div class="promo-text">
+          <h2 id="promo-title">New season, new trails</h2>
+          <p id="promo-caption">Walking boots and rain jackets are in stock now.</p>
+        </div>
+        <button type="button" id="pause-promo" aria-pressed="false">Pause slideshow</button>
+      </section>
+      <p>Free returns within 30 days on everything in the shop.</p>
+    </main>
+    <script>
+      const promo = document.getElementById('promo');
+      const pause = document.getElementById('pause-promo');
+      pause.addEventListener('click', () => {
+        const paused = promo.classList.toggle('paused');
+        pause.setAttribute('aria-pressed', String(paused));
+      });
+    </script>
+  </body>
+</html>
