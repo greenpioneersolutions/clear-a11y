@@ -102,6 +102,10 @@ const EXEMPT = new Set([
   'portrait',
   'screenshot',
   'screenshots',
+  // A CAPTCHA's distorted characters can't be real text (1.1.1's CAPTCHA exception); the
+  // at/captcha-* rules ask about its purpose text and alternatives instead (#232).
+  'captcha',
+  'captchas',
 ]);
 
 /** Words an alt text uses to describe a picture rather than to repeat the words in it. */

@@ -1,5 +1,5 @@
 import type { Page, PageContext } from '@clear-a11y/browser';
-import type { Finding } from '@clear-a11y/core';
+import { CAPTCHA_HINT_SELECTOR, type Finding } from '@clear-a11y/core';
 import { authPasteBlockedRule, detectAuthPasteBlocked } from '../rules/auth-paste-blocked.js';
 import {
   characterKeyShortcutRule,
@@ -30,6 +30,7 @@ import {
   isPointerDownCandidate,
   pointerDownActionRule,
 } from '../rules/pointer-down-action.js';
+import { keepAwayFromCaptcha } from './captcha-guard.js';
 import { atFinding, quote } from './findings.js';
 import type { WatchEffects } from './listener-spy.js';
 import { isSafeToProbe } from './safe-controls.js';
@@ -83,6 +84,14 @@ export async function probeInteractions(d: ProbeDriver): Promise<Finding[]> {
   const findings: Finding[] = [];
   await d.fresh();
   const read = await readPage(d.page);
+  // Password and one-time-code fields: does a cancelable paste get cancelled? Never tried in a
+  // CAPTCHA or a form that holds one (#232).
+  const pasteable = await keepAwayFromCaptcha(d.page, read.auth, (f) => f.selector);
+  const blocked = await readPasteBlocked(
+    d.page,
+    pasteable.map((f) => f.selector),
+  );
+  read.auth = read.auth.map((f) => ({ ...f, pasteBlocked: blocked.has(f.selector) }));
 
   // at/motion-actuation
   const motion = detectMotionActuation({ windowListeners: read.windowListeners });
@@ -269,12 +278,7 @@ function readPage(page: Page): Promise<ReadResult> {
     )
       .filter(live)
       .map((el) => {
-        const paste = new ClipboardEvent('paste', {
-          bubbles: true,
-          cancelable: true,
-          clipboardData: new DataTransfer(),
-        });
-        const notCancelled = el.dispatchEvent(paste);
+        // The paste itself is tried later, only on fields away from a CAPTCHA (#232).
         const ac = (
           el.getAttribute('autocomplete') ??
           el.form?.getAttribute('autocomplete') ??
@@ -282,7 +286,7 @@ function readPage(page: Page): Promise<ReadResult> {
         ).toLowerCase();
         return {
           selector: h.selector(el),
-          pasteBlocked: !notCancelled || paste.defaultPrevented,
+          pasteBlocked: false,
           autocompleteOff: ac.trim() === 'off',
           loginPassword:
             el.type === 'password' &&
@@ -314,8 +318,40 @@ function readPage(page: Page): Promise<ReadResult> {
   });
 }
 
+/** Fires a cancelable paste at each field; returns the selectors of the fields that cancelled it. */
+async function readPasteBlocked(page: Page, selectors: readonly string[]): Promise<Set<string>> {
+  if (selectors.length === 0) return new Set();
+  const list = await page
+    .evaluate(
+      (sels: string[]) => {
+        const out: string[] = [];
+        for (const sel of sels) {
+          const el = document.querySelector(sel);
+          if (!el) continue;
+          const paste = new ClipboardEvent('paste', {
+            bubbles: true,
+            cancelable: true,
+            clipboardData: new DataTransfer(),
+          });
+          const notCancelled = el.dispatchEvent(paste);
+          if (!notCancelled || paste.defaultPrevented) out.push(sel);
+        }
+        return out;
+      },
+      [...selectors],
+    )
+    .catch(() => [] as string[]);
+  return new Set(list);
+}
+
+/** True when the control is away from any CAPTCHA (#232), so a probe may press or click it. */
+async function awayFromCaptcha(d: ProbeDriver, selector: string): Promise<boolean> {
+  return (await keepAwayFromCaptcha(d.page, [selector], (s) => s)).length === 1;
+}
+
 /** Presses (without releasing) the centre of the element, then releases far away. */
 async function pressDown(d: ProbeDriver, selector: string): Promise<WatchEffects | undefined> {
+  if (!(await awayFromCaptcha(d, selector))) return undefined;
   const box = await d.page
     .locator(selector)
     .first()
@@ -480,9 +516,17 @@ function readToggles(
 
 /** Visible buttons and disclosure summaries (not form submit buttons), with their names. */
 function readButtons(page: Page): Promise<PageControl[]> {
-  return page.evaluate(() => {
+  return page.evaluate((captcha: string) => {
     const h = window.__clearA11y;
     if (!h) return [];
+    // Never a control in a CAPTCHA or in a form that holds one (#232).
+    const nearCaptcha = (el: Element) => {
+      try {
+        return !!el.closest(captcha) || !!el.closest('form')?.querySelector(captcha);
+      } catch {
+        return true;
+      }
+    };
     const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
     return Array.from(
       document.querySelectorAll<HTMLElement>(
@@ -494,7 +538,8 @@ function readButtons(page: Page): Promise<PageControl[]> {
           h.isVisible(el) &&
           !el.closest('[aria-hidden=true], [inert]') &&
           // A button with no type submits its form.
-          !(el instanceof HTMLButtonElement && el.type === 'submit' && el.form),
+          !(el instanceof HTMLButtonElement && el.type === 'submit' && el.form) &&
+          !nearCaptcha(el),
       )
       .map((el) => {
         const selector = h.selector(el);
@@ -505,7 +550,7 @@ function readButtons(page: Page): Promise<PageControl[]> {
         ).slice(0, 80);
         return { selector, name, click: selector };
       });
-  });
+  }, CAPTCHA_HINT_SELECTOR);
 }
 
 /**
@@ -514,6 +559,7 @@ function readButtons(page: Page): Promise<PageControl[]> {
  * it could not be clicked or the click left the page.
  */
 async function clickControl(d: ProbeDriver, selector: string): Promise<boolean> {
+  if (!(await awayFromCaptcha(d, selector))) return false;
   const ok = await d.page
     .locator(selector)
     .first()

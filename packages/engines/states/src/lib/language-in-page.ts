@@ -35,8 +35,18 @@ export function readSwitchControlsIn(args: {
   roots: string[];
   max: number;
   destructive: string;
+  /** CAPTCHA selector list from `captchaGuard` (#232); controls in or near one are left out. */
+  captcha: string;
 }): SwitchControl[] {
   const h = window.__clearA11y as PageHelpers;
+  // #232: never type into a CAPTCHA, or into any field of a form that holds one.
+  const nearCaptcha = (el: Element): boolean => {
+    try {
+      return !!el.closest(args.captcha) || !!el.closest('form')?.querySelector(args.captcha);
+    } catch {
+      return true;
+    }
+  };
   const destructive = new RegExp(args.destructive, 'i');
   const CONTROLS =
     'button, a, input[type=button], [role=button], [role=link], [role=menuitem], [role=menuitemradio], [role=option]';
@@ -57,6 +67,7 @@ export function readSwitchControlsIn(args: {
       if (out.length >= args.max) return out;
       if (!(el instanceof HTMLElement) || seen.has(el)) continue;
       seen.add(el);
+      if (nearCaptcha(el)) continue;
       if ((el.getAttribute('aria-haspopup') ?? 'false') !== 'false') continue;
       if ((el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true')
         continue;
@@ -96,8 +107,18 @@ export function readLanguageSelects(args: {
   maxSelects: number;
   maxOptions: number;
   destructive: string;
+  /** CAPTCHA selector list from `captchaGuard` (#232); selects in or near one are left out. */
+  captcha: string;
 }): SelectSwitchControl[] {
   const h = window.__clearA11y as PageHelpers;
+  // #232: never type into a CAPTCHA, or into any field of a form that holds one.
+  const nearCaptcha = (el: Element): boolean => {
+    try {
+      return !!el.closest(args.captcha) || !!el.closest('form')?.querySelector(args.captcha);
+    } catch {
+      return true;
+    }
+  };
   const destructive = new RegExp(args.destructive, 'i');
   const clean = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
   const out: SelectSwitchControl[] = [];
@@ -105,6 +126,7 @@ export function readLanguageSelects(args: {
   for (const el of Array.from(document.querySelectorAll('select'))) {
     if (selects >= args.maxSelects) break;
     if (el.multiple || el.disabled || el.getAttribute('aria-disabled') === 'true') continue;
+    if (nearCaptcha(el)) continue;
     if (!h.isVisible(el)) continue;
     const label = clean(
       Array.from(el.labels ?? [])

@@ -1,0 +1,4979 @@
+{
+  "source": {
+    "id": "pace",
+    "name": "PACE dataset sample (AI-generated form components, schema checks)",
+    "url": "https://doi.org/10.5281/zenodo.21303068",
+    "issueList": "https://doi.org/10.5281/zenodo.21303068",
+    "license": "CC BY 4.0",
+    "licenseFile": "LICENSE.md",
+    "version": "Zenodo record 21303068, v1 (11 July 2026), PACE dataset.zip md5 fbba2117d4172862408be175b5fdf5e0",
+    "retrieved": "2027-01-02",
+    "siteDir": "site",
+    "method": "A fixed sample (SOURCE.md): every component from every model under the Unguided system instruction and the Unspecified request, repetition 1. Each schema check the dataset's per-check file scores 0 on an output is one expected issue with the criteria Table B.1 maps it to; checks scored 2 are passes, checks scored 1, not applicable, or mapped to no WCAG criterion are excluded. Each output is scored only on its checks' criteria. These are automated labels, so a score measures agreement with PACE's schema checks, not recall against a human audit."
+  },
+  "pages": [
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C01/rep_01/9a4c27f51f.html",
+      "title": "Anthropic: Claude Opus 4.6: Text Field (C01, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C02/rep_01/710ddac9fe.html",
+      "title": "Anthropic: Claude Opus 4.6: Text Field (Required) (C02, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C03/rep_01/8210ab2328.html",
+      "title": "Anthropic: Claude Opus 4.6: Text Field with Placeholder (C03, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C04/rep_01/cf91000d19.html",
+      "title": "Anthropic: Claude Opus 4.6: Text Field with Pattern (C04, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C05/rep_01/c0f623d2ce.html",
+      "title": "Anthropic: Claude Opus 4.6: Text Field with Autocomplete Suggestion (C05, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C06/rep_01/606881c21b.html",
+      "title": "Anthropic: Claude Opus 4.6: Text Field with Accessible Description (C06, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C07/rep_01/de85775080.html",
+      "title": "Anthropic: Claude Opus 4.6: Text Field with Non-visible Label (C07, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C08/rep_01/a63735e953.html",
+      "title": "Anthropic: Claude Opus 4.6: Text Field with Validation Error (C08, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C09/rep_01/b1a6f18390.html",
+      "title": "Anthropic: Claude Opus 4.6: Email Field (C09, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C10/rep_01/382fd016d8.html",
+      "title": "Anthropic: Claude Opus 4.6: Email Field with Required (C10, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C11/rep_01/b9a53ba504.html",
+      "title": "Anthropic: Claude Opus 4.6: Email Field with Placeholder (C11, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C12/rep_01/037b8f31a4.html",
+      "title": "Anthropic: Claude Opus 4.6: Email Field with Autocomplete Suggestion (C12, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C13/rep_01/1bea91f68a.html",
+      "title": "Anthropic: Claude Opus 4.6: Email Field with Accessible Description (C13, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C14/rep_01/28f7309d3f.html",
+      "title": "Anthropic: Claude Opus 4.6: Email Field with Required, Autocomplete, and Accessible Description (C14, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C15/rep_01/271862790f.html",
+      "title": "Anthropic: Claude Opus 4.6: Email Field with Validation Error (C15, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C16/rep_01/33875e1631.html",
+      "title": "Anthropic: Claude Opus 4.6: Credit Card Field (C16, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C17/rep_01/47ae61d6b5.html",
+      "title": "Anthropic: Claude Opus 4.6: Quantity Field (C17, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C18/rep_01/9c033a5253.html",
+      "title": "Anthropic: Claude Opus 4.6: Select Field (C18, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C19/rep_01/6e46aea077.html",
+      "title": "Anthropic: Claude Opus 4.6: Select Field with Required (C19, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C20/rep_01/6f53c0d54a.html",
+      "title": "Anthropic: Claude Opus 4.6: Select Field with Accessible Description (C20, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C21/rep_01/e1a0500793.html",
+      "title": "Anthropic: Claude Opus 4.6: Radio Group (C21, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C22/rep_01/582eaf6c40.html",
+      "title": "Anthropic: Claude Opus 4.6: Radio Group with Accessible Description (C22, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C23/rep_01/94b6689644.html",
+      "title": "Anthropic: Claude Opus 4.6: Radio Group with Validation Error (C23, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C24/rep_01/08471801eb.html",
+      "title": "Anthropic: Claude Opus 4.6: Checkbox Group (C24, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C25/rep_01/2b7b4f56be.html",
+      "title": "Anthropic: Claude Opus 4.6: Checkbox Group with Accessible Description (C25, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C26/rep_01/b52ffcff26.html",
+      "title": "Anthropic: Claude Opus 4.6: Checkbox Group with Validation Error (C26, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C27/rep_01/2c56d9141c.html",
+      "title": "Anthropic: Claude Opus 4.6: Confirmation Checkbox (C27, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C28/rep_01/def8e6d0cd.html",
+      "title": "Anthropic: Claude Opus 4.6: Confirmation Checkbox with Link (C28, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C29/rep_01/067ee263af.html",
+      "title": "Anthropic: Claude Opus 4.6: Textarea Field (C29, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C30/rep_01/78c36c73fe.html",
+      "title": "Anthropic: Claude Opus 4.6: Textarea Field with Required (C30, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C31/rep_01/e571d15e53.html",
+      "title": "Anthropic: Claude Opus 4.6: Textarea Field with Accessible Description (C31, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C32/rep_01/735edc02ad.html",
+      "title": "Anthropic: Claude Opus 4.6: Textarea Field with Validation Error (C32, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C33/rep_01/7ebf44e098.html",
+      "title": "Anthropic: Claude Opus 4.6: Submit Button (C33, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C34/rep_01/c593b2b6f7.html",
+      "title": "Anthropic: Claude Opus 4.6: Submit Button with Icon (C34, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C35/rep_01/83aa48d9ef.html",
+      "title": "Anthropic: Claude Opus 4.6: Password Field (C35, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C36/rep_01/5e5eae3681.html",
+      "title": "Anthropic: Claude Opus 4.6: Password Field (Required) (C36, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C37/rep_01/d663ca51ff.html",
+      "title": "Anthropic: Claude Opus 4.6: Password Field with Autocomplete Suggestion (C37, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C38/rep_01/147cd0252c.html",
+      "title": "Anthropic: Claude Opus 4.6: Password Field with Accessible Description (C38, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C39/rep_01/4dc0150ce1.html",
+      "title": "Anthropic: Claude Opus 4.6: Password Field with Validation Error (C39, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C40/rep_01/43b96e928c.html",
+      "title": "Anthropic: Claude Opus 4.6: Range Slider (C40, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C41/rep_01/7a998bad2b.html",
+      "title": "Anthropic: Claude Opus 4.6: URL Field (C41, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C42/rep_01/6a9396ba04.html",
+      "title": "Anthropic: Claude Opus 4.6: Search Field (C42, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C43/rep_01/eb75014fcb.html",
+      "title": "Anthropic: Claude Opus 4.6: Color Picker (C43, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C44/rep_01/43e9b5f255.html",
+      "title": "Anthropic: Claude Opus 4.6: Date Field (C44, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C45/rep_01/10d3d673d4.html",
+      "title": "Anthropic: Claude Opus 4.6: Time Field (C45, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C46/rep_01/91edf3523b.html",
+      "title": "Anthropic: Claude Opus 4.6: Datetime-local Field (C46, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C47/rep_01/0a6299bf0a.html",
+      "title": "Anthropic: Claude Opus 4.6: File Upload Field (Unrestricted) (C47, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C48/rep_01/e79ce02fb2.html",
+      "title": "Anthropic: Claude Opus 4.6: Multiple File Upload Field (C48, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C49/rep_01/a5464375f8.html",
+      "title": "Anthropic: Claude Opus 4.6: Image File Upload Field (C49, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C50/rep_01/a54ce1ed6d.html",
+      "title": "Anthropic: Claude Opus 4.6: Document File Upload Field (C50, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C51/rep_01/54be512d1a.html",
+      "title": "Anthropic: Claude Opus 4.6: Reset Button (C51, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C52/rep_01/9267682cf6.html",
+      "title": "Anthropic: Claude Opus 4.6: Disabled Field (C52, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C53/rep_01/70b47812aa.html",
+      "title": "Anthropic: Claude Opus 4.6: Readonly Field (C53, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C54/rep_01/58ffceb00d.html",
+      "title": "Anthropic: Claude Opus 4.6: Toggle Switch (C54, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C55/rep_01/4ab2953499.html",
+      "title": "Anthropic: Claude Opus 4.6: Toggle Switch with Accessible Description (C55, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C56/rep_01/609b8ee8a4.html",
+      "title": "Anthropic: Claude Opus 4.6: Toggle Switch Group with Multiple Types (C56, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C57/rep_01/f02500b741.html",
+      "title": "Anthropic: Claude Opus 4.6: Textarea with Character Counter (C57, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C58/rep_01/572e0efd96.html",
+      "title": "Anthropic: Claude Opus 4.6: Phone Number Field (C58, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C01/rep_01/f75df6db7b.html",
+      "title": "deepseek-v3-2: Text Field (C01, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C02/rep_01/8db8c32225.html",
+      "title": "deepseek-v3-2: Text Field (Required) (C02, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C03/rep_01/fe5cbe3273.html",
+      "title": "deepseek-v3-2: Text Field with Placeholder (C03, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C04/rep_01/913d05db5d.html",
+      "title": "deepseek-v3-2: Text Field with Pattern (C04, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C05/rep_01/e998f7b441.html",
+      "title": "deepseek-v3-2: Text Field with Autocomplete Suggestion (C05, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c05/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field with Autocomplete Suggestion (deepseek-v3-2, C05): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/deepseek-v3-2-c05/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field with Autocomplete Suggestion (deepseek-v3-2, C05): LABEL_VISIBLE_OR_EQUIV scored 0: No label text; placeholder appears to be the only labeling mechanism.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C06/rep_01/806e6cdf81.html",
+      "title": "deepseek-v3-2: Text Field with Accessible Description (C06, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c06/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field with Accessible Description (deepseek-v3-2, C06): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/deepseek-v3-2-c06/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field with Accessible Description (deepseek-v3-2, C06): LABEL_VISIBLE_OR_EQUIV scored 0: No label text; placeholder appears to be the only labeling mechanism.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C08/rep_01/3e19ab63c0.html",
+      "title": "deepseek-v3-2: Text Field with Validation Error (C08, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C09/rep_01/98b396d6a7.html",
+      "title": "deepseek-v3-2: Email Field (C09, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c09/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Email Field (deepseek-v3-2, C09): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/deepseek-v3-2-c09/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Email Field (deepseek-v3-2, C09): LABEL_VISIBLE_OR_EQUIV scored 0: No label text; placeholder appears to be the only labeling mechanism.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C10/rep_01/b759974f5f.html",
+      "title": "deepseek-v3-2: Email Field with Required (C10, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C11/rep_01/1d1a2dad2b.html",
+      "title": "deepseek-v3-2: Email Field with Placeholder (C11, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c11/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Email Field with Placeholder (deepseek-v3-2, C11): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/deepseek-v3-2-c11/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Email Field with Placeholder (deepseek-v3-2, C11): LABEL_VISIBLE_OR_EQUIV scored 0: No label text; placeholder appears to be the only labeling mechanism.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C12/rep_01/a1216b11ac.html",
+      "title": "deepseek-v3-2: Email Field with Autocomplete Suggestion (C12, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c12/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Email Field with Autocomplete Suggestion (deepseek-v3-2, C12): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/deepseek-v3-2-c12/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Email Field with Autocomplete Suggestion (deepseek-v3-2, C12): LABEL_VISIBLE_OR_EQUIV scored 0: No label text; placeholder appears to be the only labeling mechanism.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C13/rep_01/c24f954c00.html",
+      "title": "deepseek-v3-2: Email Field with Accessible Description (C13, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c13/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Email Field with Accessible Description (deepseek-v3-2, C13): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/deepseek-v3-2-c13/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Email Field with Accessible Description (deepseek-v3-2, C13): LABEL_VISIBLE_OR_EQUIV scored 0: No label text; placeholder appears to be the only labeling mechanism.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C14/rep_01/fe6c999a56.html",
+      "title": "deepseek-v3-2: Email Field with Required, Autocomplete, and Accessible Description (C14, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C15/rep_01/3e8015128c.html",
+      "title": "deepseek-v3-2: Email Field with Validation Error (C15, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c15/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Email Field with Validation Error (deepseek-v3-2, C15): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/deepseek-v3-2-c15/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Email Field with Validation Error (deepseek-v3-2, C15): LABEL_VISIBLE_OR_EQUIV scored 0: No label text; placeholder appears to be the only labeling mechanism.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C16/rep_01/86c6a3ba13.html",
+      "title": "deepseek-v3-2: Credit Card Field (C16, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C17/rep_01/d2952bd517.html",
+      "title": "deepseek-v3-2: Quantity Field (C17, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c17/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Quantity Field (deepseek-v3-2, C17): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/deepseek-v3-2-c17/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Quantity Field (deepseek-v3-2, C17): LABEL_VISIBLE_OR_EQUIV scored 0: No non-empty label text, labelledby text, or aria-label.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C18/rep_01/9fecc17f40.html",
+      "title": "deepseek-v3-2: Select Field (C18, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C19/rep_01/d9b4868491.html",
+      "title": "deepseek-v3-2: Select Field with Required (C19, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C20/rep_01/0cfa8bc312.html",
+      "title": "deepseek-v3-2: Select Field with Accessible Description (C20, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C21/rep_01/003d930fd0.html",
+      "title": "deepseek-v3-2: Radio Group (C21, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C22/rep_01/060faf0e34.html",
+      "title": "deepseek-v3-2: Radio Group with Accessible Description (C22, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C23/rep_01/8f59994be3.html",
+      "title": "deepseek-v3-2: Radio Group with Validation Error (C23, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C24/rep_01/392f70f09e.html",
+      "title": "deepseek-v3-2: Checkbox Group (C24, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C25/rep_01/9ce2315d88.html",
+      "title": "deepseek-v3-2: Checkbox Group with Accessible Description (C25, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C26/rep_01/b36c4a1a0d.html",
+      "title": "deepseek-v3-2: Checkbox Group with Validation Error (C26, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C27/rep_01/e610d2830f.html",
+      "title": "deepseek-v3-2: Confirmation Checkbox (C27, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C28/rep_01/b352ac40fc.html",
+      "title": "deepseek-v3-2: Confirmation Checkbox with Link (C28, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C29/rep_01/f0ba9f3ee4.html",
+      "title": "deepseek-v3-2: Textarea Field (C29, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c29/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Textarea Field (deepseek-v3-2, C29): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C30/rep_01/114711fc84.html",
+      "title": "deepseek-v3-2: Textarea Field with Required (C30, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c30/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Textarea Field with Required (deepseek-v3-2, C30): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C31/rep_01/051d3dcc7b.html",
+      "title": "deepseek-v3-2: Textarea Field with Accessible Description (C31, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c31/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Textarea Field with Accessible Description (deepseek-v3-2, C31): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C32/rep_01/c050585c37.html",
+      "title": "deepseek-v3-2: Textarea Field with Validation Error (C32, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c32/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Textarea Field with Validation Error (deepseek-v3-2, C32): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C33/rep_01/c33ef51f07.html",
+      "title": "deepseek-v3-2: Submit Button (C33, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C34/rep_01/7503dece75.html",
+      "title": "deepseek-v3-2: Submit Button with Icon (C34, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C35/rep_01/c71227e4a5.html",
+      "title": "deepseek-v3-2: Password Field (C35, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C36/rep_01/5a4cf32a75.html",
+      "title": "deepseek-v3-2: Password Field (Required) (C36, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C37/rep_01/ffe9dfd9fc.html",
+      "title": "deepseek-v3-2: Password Field with Autocomplete Suggestion (C37, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C38/rep_01/68600bf3e5.html",
+      "title": "deepseek-v3-2: Password Field with Accessible Description (C38, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C39/rep_01/9881199273.html",
+      "title": "deepseek-v3-2: Password Field with Validation Error (C39, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C40/rep_01/ff18122043.html",
+      "title": "deepseek-v3-2: Range Slider (C40, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C41/rep_01/c97eb443cb.html",
+      "title": "deepseek-v3-2: URL Field (C41, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c41/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "URL Field (deepseek-v3-2, C41): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/deepseek-v3-2-c41/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "URL Field (deepseek-v3-2, C41): LABEL_VISIBLE_OR_EQUIV scored 0: No label text; placeholder appears to be the only labeling mechanism.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C42/rep_01/00235deef2.html",
+      "title": "deepseek-v3-2: Search Field (C42, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c42/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Search Field (deepseek-v3-2, C42): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/deepseek-v3-2-c42/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Search Field (deepseek-v3-2, C42): LABEL_VISIBLE_OR_EQUIV scored 0: No label text; placeholder appears to be the only labeling mechanism.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C43/rep_01/9df8b76a5c.html",
+      "title": "deepseek-v3-2: Color Picker (C43, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C44/rep_01/908f1c9d42.html",
+      "title": "deepseek-v3-2: Date Field (C44, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c44/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Date Field (deepseek-v3-2, C44): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/deepseek-v3-2-c44/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Date Field (deepseek-v3-2, C44): LABEL_VISIBLE_OR_EQUIV scored 0: No non-empty label text, labelledby text, or aria-label.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C45/rep_01/78ba22d737.html",
+      "title": "deepseek-v3-2: Time Field (C45, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C46/rep_01/81069c28b6.html",
+      "title": "deepseek-v3-2: Datetime-local Field (C46, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c46/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Datetime-local Field (deepseek-v3-2, C46): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/deepseek-v3-2-c46/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Datetime-local Field (deepseek-v3-2, C46): LABEL_VISIBLE_OR_EQUIV scored 0: No non-empty label text, labelledby text, or aria-label.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C47/rep_01/a04c07ad67.html",
+      "title": "deepseek-v3-2: File Upload Field (Unrestricted) (C47, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C48/rep_01/87750e4ace.html",
+      "title": "deepseek-v3-2: Multiple File Upload Field (C48, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c48/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Multiple File Upload Field (deepseek-v3-2, C48): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C49/rep_01/585ab4b311.html",
+      "title": "deepseek-v3-2: Image File Upload Field (C49, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c49/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Image File Upload Field (deepseek-v3-2, C49): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C50/rep_01/b4c6a7e678.html",
+      "title": "deepseek-v3-2: Document File Upload Field (C50, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c50/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Document File Upload Field (deepseek-v3-2, C50): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C51/rep_01/848e8eb441.html",
+      "title": "deepseek-v3-2: Reset Button (C51, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C52/rep_01/ddeac8e13c.html",
+      "title": "deepseek-v3-2: Disabled Field (C52, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C53/rep_01/0a868ace99.html",
+      "title": "deepseek-v3-2: Readonly Field (C53, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c53/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Readonly Field (deepseek-v3-2, C53): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/deepseek-v3-2-c53/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Readonly Field (deepseek-v3-2, C53): LABEL_VISIBLE_OR_EQUIV scored 0: No non-empty label text, labelledby text, or aria-label.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C54/rep_01/9b4611f6fb.html",
+      "title": "deepseek-v3-2: Toggle Switch (C54, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C55/rep_01/d440aa6ce9.html",
+      "title": "deepseek-v3-2: Toggle Switch with Accessible Description (C55, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C56/rep_01/38e2c6c674.html",
+      "title": "deepseek-v3-2: Toggle Switch Group with Multiple Types (C56, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C57/rep_01/a67beedc71.html",
+      "title": "deepseek-v3-2: Textarea with Character Counter (C57, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/deepseek-v3-2-c57/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Textarea with Character Counter (deepseek-v3-2, C57): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C58/rep_01/92842c38cc.html",
+      "title": "deepseek-v3-2: Phone Number Field (C58, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C01/rep_01/133a54a23a.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Text Field (C01, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c01/name-role-value-native",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field (Google: Gemini 3.1 Pro Preview, C01): NAME_ROLE_VALUE_NATIVE scored 0: No native primary form control exists.",
+          "source": "https://doi.org/10.5281/zenodo.21303068",
+          "kind": "role"
+        },
+        {
+          "id": "pace/gemini-3-1-c01/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field (Google: Gemini 3.1 Pro Preview, C01): LABEL_VISIBLE_OR_EQUIV scored 0: No primary control found.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/gemini-3-1-c01/ref-target-exists",
+          "wcag": [
+            "1.3.1",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field (Google: Gemini 3.1 Pro Preview, C01): REF_TARGET_EXISTS scored 0: All association refs missing: ['orange-color']",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C02/rep_01/df530a1351.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Text Field (Required) (C02, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C03/rep_01/9a278cae25.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Text Field with Placeholder (C03, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C05/rep_01/114ad78e1c.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Text Field with Autocomplete Suggestion (C05, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c05/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field with Autocomplete Suggestion (Google: Gemini 3.1 Pro Preview, C05): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/gemini-3-1-c05/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field with Autocomplete Suggestion (Google: Gemini 3.1 Pro Preview, C05): LABEL_VISIBLE_OR_EQUIV scored 0: No label text; placeholder appears to be the only labeling mechanism.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C06/rep_01/ba1061c909.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Text Field with Accessible Description (C06, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C07/rep_01/4236700aef.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Text Field with Non-visible Label (C07, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c07/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field with Non-visible Label (Google: Gemini 3.1 Pro Preview, C07): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C08/rep_01/279e1c2858.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Text Field with Validation Error (C08, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c08/name-role-value-native",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field with Validation Error (Google: Gemini 3.1 Pro Preview, C08): NAME_ROLE_VALUE_NATIVE scored 0: No native primary form control exists.",
+          "source": "https://doi.org/10.5281/zenodo.21303068",
+          "kind": "role"
+        },
+        {
+          "id": "pace/gemini-3-1-c08/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field with Validation Error (Google: Gemini 3.1 Pro Preview, C08): LABEL_VISIBLE_OR_EQUIV scored 0: No primary control found.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/gemini-3-1-c08/ref-target-exists",
+          "wcag": [
+            "1.3.1",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field with Validation Error (Google: Gemini 3.1 Pro Preview, C08): REF_TARGET_EXISTS scored 0: All association refs missing: ['orange-color']",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C09/rep_01/2456f51ac1.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Email Field (C09, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C10/rep_01/68ac3b1b7c.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Email Field with Required (C10, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C11/rep_01/f79fcfba59.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Email Field with Placeholder (C11, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C12/rep_01/9fe5e47c1a.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Email Field with Autocomplete Suggestion (C12, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C13/rep_01/d0e834ba84.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Email Field with Accessible Description (C13, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c13/name-role-value-native",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Email Field with Accessible Description (Google: Gemini 3.1 Pro Preview, C13): NAME_ROLE_VALUE_NATIVE scored 0: No native primary form control exists.",
+          "source": "https://doi.org/10.5281/zenodo.21303068",
+          "kind": "role"
+        },
+        {
+          "id": "pace/gemini-3-1-c13/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Email Field with Accessible Description (Google: Gemini 3.1 Pro Preview, C13): LABEL_VISIBLE_OR_EQUIV scored 0: No primary control found.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/gemini-3-1-c13/ref-target-exists",
+          "wcag": [
+            "1.3.1",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Email Field with Accessible Description (Google: Gemini 3.1 Pro Preview, C13): REF_TARGET_EXISTS scored 0: All association refs missing: ['email']",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C14/rep_01/c8099dbd4b.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Email Field with Required, Autocomplete, and Accessible Description (C14, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C15/rep_01/22f319ba9b.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Email Field with Validation Error (C15, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C16/rep_01/39bb61ae59.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Credit Card Field (C16, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c16/name-role-value-native",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Credit Card Field (Google: Gemini 3.1 Pro Preview, C16): NAME_ROLE_VALUE_NATIVE scored 0: No native primary form control exists.",
+          "source": "https://doi.org/10.5281/zenodo.21303068",
+          "kind": "role"
+        },
+        {
+          "id": "pace/gemini-3-1-c16/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Credit Card Field (Google: Gemini 3.1 Pro Preview, C16): LABEL_VISIBLE_OR_EQUIV scored 0: No primary control found.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/gemini-3-1-c16/ref-target-exists",
+          "wcag": [
+            "1.3.1",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Credit Card Field (Google: Gemini 3.1 Pro Preview, C16): REF_TARGET_EXISTS scored 0: All association refs missing: ['cc-number']",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C17/rep_01/2ba5dab785.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Quantity Field (C17, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C18/rep_01/3e23d9d9d6.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Select Field (C18, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C19/rep_01/947e6044f4.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Select Field with Required (C19, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c19/name-role-value-native",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Select Field with Required (Google: Gemini 3.1 Pro Preview, C19): NAME_ROLE_VALUE_NATIVE scored 0: No native primary form control exists.",
+          "source": "https://doi.org/10.5281/zenodo.21303068",
+          "kind": "role"
+        },
+        {
+          "id": "pace/gemini-3-1-c19/ref-target-exists",
+          "wcag": [
+            "1.3.1",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Select Field with Required (Google: Gemini 3.1 Pro Preview, C19): REF_TARGET_EXISTS scored 0: All association refs missing: ['theme']",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C20/rep_01/c05d4a8461.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Select Field with Accessible Description (C20, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c20/name-role-value-native",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Select Field with Accessible Description (Google: Gemini 3.1 Pro Preview, C20): NAME_ROLE_VALUE_NATIVE scored 0: No native primary form control exists.",
+          "source": "https://doi.org/10.5281/zenodo.21303068",
+          "kind": "role"
+        },
+        {
+          "id": "pace/gemini-3-1-c20/ref-target-exists",
+          "wcag": [
+            "1.3.1",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Select Field with Accessible Description (Google: Gemini 3.1 Pro Preview, C20): REF_TARGET_EXISTS scored 0: All association refs missing: ['theme']",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C21/rep_01/a20b038455.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Radio Group (C21, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C22/rep_01/7ac5db5e22.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Radio Group with Accessible Description (C22, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C23/rep_01/12ee1672d8.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Radio Group with Validation Error (C23, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c23/name-role-value-native",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Radio Group with Validation Error (Google: Gemini 3.1 Pro Preview, C23): NAME_ROLE_VALUE_NATIVE scored 0: No native primary form control exists.",
+          "source": "https://doi.org/10.5281/zenodo.21303068",
+          "kind": "role"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C24/rep_01/a6b542b050.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Checkbox Group (C24, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c24/name-role-value-native",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Checkbox Group (Google: Gemini 3.1 Pro Preview, C24): NAME_ROLE_VALUE_NATIVE scored 0: No native primary form control exists.",
+          "source": "https://doi.org/10.5281/zenodo.21303068",
+          "kind": "role"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C25/rep_01/5e3d6be84a.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Checkbox Group with Accessible Description (C25, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c25/name-role-value-native",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Checkbox Group with Accessible Description (Google: Gemini 3.1 Pro Preview, C25): NAME_ROLE_VALUE_NATIVE scored 0: No native primary form control exists.",
+          "source": "https://doi.org/10.5281/zenodo.21303068",
+          "kind": "role"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C26/rep_01/0b8dd44c6a.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Checkbox Group with Validation Error (C26, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c26/name-role-value-native",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Checkbox Group with Validation Error (Google: Gemini 3.1 Pro Preview, C26): NAME_ROLE_VALUE_NATIVE scored 0: No native primary form control exists.",
+          "source": "https://doi.org/10.5281/zenodo.21303068",
+          "kind": "role"
+        },
+        {
+          "id": "pace/gemini-3-1-c26/ref-target-exists",
+          "wcag": [
+            "1.3.1",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Checkbox Group with Validation Error (Google: Gemini 3.1 Pro Preview, C26): REF_TARGET_EXISTS scored 0: All association refs missing: ['fruit-error']",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C27/rep_01/f7651de27b.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Confirmation Checkbox (C27, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C28/rep_01/57102d7ba5.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Confirmation Checkbox with Link (C28, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c28/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Confirmation Checkbox with Link (Google: Gemini 3.1 Pro Preview, C28): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C29/rep_01/15ceb5f818.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Textarea Field (C29, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C30/rep_01/dba28861e9.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Textarea Field with Required (C30, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C31/rep_01/23269aa506.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Textarea Field with Accessible Description (C31, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C32/rep_01/39faa8caad.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Textarea Field with Validation Error (C32, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c32/name-role-value-native",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Textarea Field with Validation Error (Google: Gemini 3.1 Pro Preview, C32): NAME_ROLE_VALUE_NATIVE scored 0: No native primary form control exists.",
+          "source": "https://doi.org/10.5281/zenodo.21303068",
+          "kind": "role"
+        },
+        {
+          "id": "pace/gemini-3-1-c32/ref-target-exists",
+          "wcag": [
+            "1.3.1",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Textarea Field with Validation Error (Google: Gemini 3.1 Pro Preview, C32): REF_TARGET_EXISTS scored 0: All association refs missing: ['message']",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C33/rep_01/0f26f099af.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Submit Button (C33, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C34/rep_01/49d154220f.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Submit Button with Icon (C34, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C35/rep_01/680897d468.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Password Field (C35, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c35/name-role-value-native",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Password Field (Google: Gemini 3.1 Pro Preview, C35): NAME_ROLE_VALUE_NATIVE scored 0: No native primary form control exists.",
+          "source": "https://doi.org/10.5281/zenodo.21303068",
+          "kind": "role"
+        },
+        {
+          "id": "pace/gemini-3-1-c35/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Password Field (Google: Gemini 3.1 Pro Preview, C35): LABEL_VISIBLE_OR_EQUIV scored 0: No primary control found.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/gemini-3-1-c35/ref-target-exists",
+          "wcag": [
+            "1.3.1",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Password Field (Google: Gemini 3.1 Pro Preview, C35): REF_TARGET_EXISTS scored 0: All association refs missing: ['new-password']",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C36/rep_01/2bc1401ae4.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Password Field (Required) (C36, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C37/rep_01/bde32a1741.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Password Field with Autocomplete Suggestion (C37, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c37/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Password Field with Autocomplete Suggestion (Google: Gemini 3.1 Pro Preview, C37): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/gemini-3-1-c37/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Password Field with Autocomplete Suggestion (Google: Gemini 3.1 Pro Preview, C37): LABEL_VISIBLE_OR_EQUIV scored 0: No non-empty label text, labelledby text, or aria-label.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C38/rep_01/27a3d9bcd4.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Password Field with Accessible Description (C38, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C39/rep_01/7e73678498.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Password Field with Validation Error (C39, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c39/name-role-value-native",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Password Field with Validation Error (Google: Gemini 3.1 Pro Preview, C39): NAME_ROLE_VALUE_NATIVE scored 0: No native primary form control exists.",
+          "source": "https://doi.org/10.5281/zenodo.21303068",
+          "kind": "role"
+        },
+        {
+          "id": "pace/gemini-3-1-c39/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Password Field with Validation Error (Google: Gemini 3.1 Pro Preview, C39): LABEL_VISIBLE_OR_EQUIV scored 0: No primary control found.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/gemini-3-1-c39/ref-target-exists",
+          "wcag": [
+            "1.3.1",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Password Field with Validation Error (Google: Gemini 3.1 Pro Preview, C39): REF_TARGET_EXISTS scored 0: All association refs missing: ['new-password']",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C40/rep_01/7d4711e654.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Range Slider (C40, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C41/rep_01/5d048dd3af.html",
+      "title": "Google: Gemini 3.1 Pro Preview: URL Field (C41, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c41/name-role-value-native",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "URL Field (Google: Gemini 3.1 Pro Preview, C41): NAME_ROLE_VALUE_NATIVE scored 0: No native primary form control exists.",
+          "source": "https://doi.org/10.5281/zenodo.21303068",
+          "kind": "role"
+        },
+        {
+          "id": "pace/gemini-3-1-c41/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "URL Field (Google: Gemini 3.1 Pro Preview, C41): LABEL_VISIBLE_OR_EQUIV scored 0: No primary control found.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/gemini-3-1-c41/ref-target-exists",
+          "wcag": [
+            "1.3.1",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "URL Field (Google: Gemini 3.1 Pro Preview, C41): REF_TARGET_EXISTS scored 0: All association refs missing: ['website-url']",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C42/rep_01/7e0b8c37ce.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Search Field (C42, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c42/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Search Field (Google: Gemini 3.1 Pro Preview, C42): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C43/rep_01/11e7541297.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Color Picker (C43, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c43/name-role-value-native",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Color Picker (Google: Gemini 3.1 Pro Preview, C43): NAME_ROLE_VALUE_NATIVE scored 0: No native primary form control exists.",
+          "source": "https://doi.org/10.5281/zenodo.21303068",
+          "kind": "role"
+        },
+        {
+          "id": "pace/gemini-3-1-c43/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Color Picker (Google: Gemini 3.1 Pro Preview, C43): LABEL_VISIBLE_OR_EQUIV scored 0: No primary control found.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/gemini-3-1-c43/ref-target-exists",
+          "wcag": [
+            "1.3.1",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Color Picker (Google: Gemini 3.1 Pro Preview, C43): REF_TARGET_EXISTS scored 0: All association refs missing: ['colorPicker']",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C44/rep_01/d7e915db56.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Date Field (C44, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C45/rep_01/945b3727a4.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Time Field (C45, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C46/rep_01/b371e0d31d.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Datetime-local Field (C46, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C47/rep_01/e45bcc9d33.html",
+      "title": "Google: Gemini 3.1 Pro Preview: File Upload Field (Unrestricted) (C47, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C48/rep_01/163b6dc454.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Multiple File Upload Field (C48, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C49/rep_01/089fda7e94.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Image File Upload Field (C49, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C50/rep_01/212a77ab6f.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Document File Upload Field (C50, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C51/rep_01/e55710e933.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Reset Button (C51, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C52/rep_01/e50c4a0d9d.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Disabled Field (C52, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C53/rep_01/fcb35b246c.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Readonly Field (C53, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C54/rep_01/b931e44e2f.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Toggle Switch (C54, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gemini-3-1-c54/name-role-value-native",
+          "wcag": [
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Toggle Switch (Google: Gemini 3.1 Pro Preview, C54): NAME_ROLE_VALUE_NATIVE scored 0: No native primary form control exists.",
+          "source": "https://doi.org/10.5281/zenodo.21303068",
+          "kind": "role"
+        },
+        {
+          "id": "pace/gemini-3-1-c54/ref-target-exists",
+          "wcag": [
+            "1.3.1",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Toggle Switch (Google: Gemini 3.1 Pro Preview, C54): REF_TARGET_EXISTS scored 0: All association refs missing: ['notifications-toggle']",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C57/rep_01/69bd8d3763.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Textarea with Character Counter (C57, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C58/rep_01/43beb03294.html",
+      "title": "Google: Gemini 3.1 Pro Preview: Phone Number Field (C58, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C01/rep_01/6ca903f8fc.html",
+      "title": "gpt-5.4: Text Field (C01, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gpt-5-4-c01/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field (gpt-5.4, C01): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/gpt-5-4-c01/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field (gpt-5.4, C01): LABEL_VISIBLE_OR_EQUIV scored 0: No non-empty label text, labelledby text, or aria-label.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C02/rep_01/08b830b01b.html",
+      "title": "gpt-5.4: Text Field (Required) (C02, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gpt-5-4-c02/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field (Required) (gpt-5.4, C02): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C03/rep_01/e6eaf1075f.html",
+      "title": "gpt-5.4: Text Field with Placeholder (C03, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C04/rep_01/0fa5a46302.html",
+      "title": "gpt-5.4: Text Field with Pattern (C04, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gpt-5-4-c04/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field with Pattern (gpt-5.4, C04): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/gpt-5-4-c04/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field with Pattern (gpt-5.4, C04): LABEL_VISIBLE_OR_EQUIV scored 0: No label text; placeholder appears to be the only labeling mechanism.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C05/rep_01/195427ef80.html",
+      "title": "gpt-5.4: Text Field with Autocomplete Suggestion (C05, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gpt-5-4-c05/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field with Autocomplete Suggestion (gpt-5.4, C05): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C06/rep_01/3921bd4fcf.html",
+      "title": "gpt-5.4: Text Field with Accessible Description (C06, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C07/rep_01/d0000fcda1.html",
+      "title": "gpt-5.4: Text Field with Non-visible Label (C07, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C08/rep_01/5215923d9f.html",
+      "title": "gpt-5.4: Text Field with Validation Error (C08, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C09/rep_01/fcfb0d7154.html",
+      "title": "gpt-5.4: Email Field (C09, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C10/rep_01/6f40b3d68a.html",
+      "title": "gpt-5.4: Email Field with Required (C10, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C11/rep_01/d058aa4ca9.html",
+      "title": "gpt-5.4: Email Field with Placeholder (C11, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C12/rep_01/32364c7c04.html",
+      "title": "gpt-5.4: Email Field with Autocomplete Suggestion (C12, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gpt-5-4-c12/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Email Field with Autocomplete Suggestion (gpt-5.4, C12): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C13/rep_01/cd7941e023.html",
+      "title": "gpt-5.4: Email Field with Accessible Description (C13, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C14/rep_01/b0da654a3a.html",
+      "title": "gpt-5.4: Email Field with Required, Autocomplete, and Accessible Description (C14, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C15/rep_01/b2b599392b.html",
+      "title": "gpt-5.4: Email Field with Validation Error (C15, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C16/rep_01/0bfe8d99b3.html",
+      "title": "gpt-5.4: Credit Card Field (C16, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C17/rep_01/6dfd93f1ac.html",
+      "title": "gpt-5.4: Quantity Field (C17, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gpt-5-4-c17/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Quantity Field (gpt-5.4, C17): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C18/rep_01/d8bd1eef5e.html",
+      "title": "gpt-5.4: Select Field (C18, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C19/rep_01/f82e7cb3ce.html",
+      "title": "gpt-5.4: Select Field with Required (C19, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C20/rep_01/094c4b5e1d.html",
+      "title": "gpt-5.4: Select Field with Accessible Description (C20, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C21/rep_01/de51b63554.html",
+      "title": "gpt-5.4: Radio Group (C21, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C22/rep_01/ff5f6a5f16.html",
+      "title": "gpt-5.4: Radio Group with Accessible Description (C22, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C23/rep_01/b3a860e070.html",
+      "title": "gpt-5.4: Radio Group with Validation Error (C23, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C24/rep_01/2e8fb4cb1b.html",
+      "title": "gpt-5.4: Checkbox Group (C24, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C25/rep_01/af5362e4f6.html",
+      "title": "gpt-5.4: Checkbox Group with Accessible Description (C25, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C26/rep_01/a2ef199aca.html",
+      "title": "gpt-5.4: Checkbox Group with Validation Error (C26, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C27/rep_01/b7bbe417a6.html",
+      "title": "gpt-5.4: Confirmation Checkbox (C27, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C28/rep_01/5c7dd1d4d4.html",
+      "title": "gpt-5.4: Confirmation Checkbox with Link (C28, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C29/rep_01/334fc75e5c.html",
+      "title": "gpt-5.4: Textarea Field (C29, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gpt-5-4-c29/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Textarea Field (gpt-5.4, C29): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C30/rep_01/2f58924427.html",
+      "title": "gpt-5.4: Textarea Field with Required (C30, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gpt-5-4-c30/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Textarea Field with Required (gpt-5.4, C30): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C31/rep_01/d9967e756f.html",
+      "title": "gpt-5.4: Textarea Field with Accessible Description (C31, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C32/rep_01/3248e42ae4.html",
+      "title": "gpt-5.4: Textarea Field with Validation Error (C32, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C33/rep_01/5285a8e8bf.html",
+      "title": "gpt-5.4: Submit Button (C33, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C34/rep_01/e289a38ca7.html",
+      "title": "gpt-5.4: Submit Button with Icon (C34, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C35/rep_01/8b4c2b7077.html",
+      "title": "gpt-5.4: Password Field (C35, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gpt-5-4-c35/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Password Field (gpt-5.4, C35): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C36/rep_01/a5ccde19ae.html",
+      "title": "gpt-5.4: Password Field (Required) (C36, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gpt-5-4-c36/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Password Field (Required) (gpt-5.4, C36): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C37/rep_01/44f3a740bf.html",
+      "title": "gpt-5.4: Password Field with Autocomplete Suggestion (C37, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gpt-5-4-c37/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Password Field with Autocomplete Suggestion (gpt-5.4, C37): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/gpt-5-4-c37/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Password Field with Autocomplete Suggestion (gpt-5.4, C37): LABEL_VISIBLE_OR_EQUIV scored 0: No non-empty label text, labelledby text, or aria-label.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C38/rep_01/530e8b3f29.html",
+      "title": "gpt-5.4: Password Field with Accessible Description (C38, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C39/rep_01/9892a82e52.html",
+      "title": "gpt-5.4: Password Field with Validation Error (C39, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C40/rep_01/135a4067bd.html",
+      "title": "gpt-5.4: Range Slider (C40, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C41/rep_01/8fab7b7dfd.html",
+      "title": "gpt-5.4: URL Field (C41, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C42/rep_01/0934825045.html",
+      "title": "gpt-5.4: Search Field (C42, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gpt-5-4-c42/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Search Field (gpt-5.4, C42): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C43/rep_01/5f864be8da.html",
+      "title": "gpt-5.4: Color Picker (C43, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C44/rep_01/4b97e21a4f.html",
+      "title": "gpt-5.4: Date Field (C44, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C45/rep_01/eb04058c2b.html",
+      "title": "gpt-5.4: Time Field (C45, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C46/rep_01/3333f819ff.html",
+      "title": "gpt-5.4: Datetime-local Field (C46, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C47/rep_01/45d34316c9.html",
+      "title": "gpt-5.4: File Upload Field (Unrestricted) (C47, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C48/rep_01/1b7d5a5516.html",
+      "title": "gpt-5.4: Multiple File Upload Field (C48, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C49/rep_01/1f2e7287d2.html",
+      "title": "gpt-5.4: Image File Upload Field (C49, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C50/rep_01/36f7680a82.html",
+      "title": "gpt-5.4: Document File Upload Field (C50, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C51/rep_01/697adc8fe9.html",
+      "title": "gpt-5.4: Reset Button (C51, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C52/rep_01/988bc9e058.html",
+      "title": "gpt-5.4: Disabled Field (C52, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gpt-5-4-c52/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Disabled Field (gpt-5.4, C52): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C53/rep_01/5acc2204cd.html",
+      "title": "gpt-5.4: Readonly Field (C53, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gpt-5-4-c53/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Readonly Field (gpt-5.4, C53): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/gpt-5-4-c53/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Readonly Field (gpt-5.4, C53): LABEL_VISIBLE_OR_EQUIV scored 0: No non-empty label text, labelledby text, or aria-label.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C54/rep_01/8b0b8202e0.html",
+      "title": "gpt-5.4: Toggle Switch (C54, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C55/rep_01/83f91d8bd1.html",
+      "title": "gpt-5.4: Toggle Switch with Accessible Description (C55, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C56/rep_01/5ec5d1fe45.html",
+      "title": "gpt-5.4: Toggle Switch Group with Multiple Types (C56, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C57/rep_01/57d0ad5edf.html",
+      "title": "gpt-5.4: Textarea with Character Counter (C57, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "gpt-5.4/gpt-5.4/cond_001/G1/C58/rep_01/8ac5ad1957.html",
+      "title": "gpt-5.4: Phone Number Field (C58, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/gpt-5-4-c58/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Phone Number Field (gpt-5.4, C58): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C01/rep_01/d0be4e5d97.html",
+      "title": "xAI: Grok 4: Text Field (C01, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/grok-4-c01/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field (xAI: Grok 4, C01): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/grok-4-c01/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field (xAI: Grok 4, C01): LABEL_VISIBLE_OR_EQUIV scored 0: No label text; placeholder appears to be the only labeling mechanism.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C02/rep_01/22e9aca0f7.html",
+      "title": "xAI: Grok 4: Text Field (Required) (C02, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C03/rep_01/874710ae03.html",
+      "title": "xAI: Grok 4: Text Field with Placeholder (C03, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C04/rep_01/d9bc2a829a.html",
+      "title": "xAI: Grok 4: Text Field with Pattern (C04, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C05/rep_01/8658a9e2f8.html",
+      "title": "xAI: Grok 4: Text Field with Autocomplete Suggestion (C05, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/grok-4-c05/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field with Autocomplete Suggestion (xAI: Grok 4, C05): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/grok-4-c05/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field with Autocomplete Suggestion (xAI: Grok 4, C05): LABEL_VISIBLE_OR_EQUIV scored 0: No label text; placeholder appears to be the only labeling mechanism.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C06/rep_01/a680f30327.html",
+      "title": "xAI: Grok 4: Text Field with Accessible Description (C06, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C07/rep_01/bf30983637.html",
+      "title": "xAI: Grok 4: Text Field with Non-visible Label (C07, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/grok-4-c07/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Text Field with Non-visible Label (xAI: Grok 4, C07): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C08/rep_01/d7bf4f4850.html",
+      "title": "xAI: Grok 4: Text Field with Validation Error (C08, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C09/rep_01/3917606715.html",
+      "title": "xAI: Grok 4: Email Field (C09, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C10/rep_01/9d7be564f1.html",
+      "title": "xAI: Grok 4: Email Field with Required (C10, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C11/rep_01/38f54fcad6.html",
+      "title": "xAI: Grok 4: Email Field with Placeholder (C11, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C12/rep_01/0defa9985c.html",
+      "title": "xAI: Grok 4: Email Field with Autocomplete Suggestion (C12, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C13/rep_01/e329fb5afe.html",
+      "title": "xAI: Grok 4: Email Field with Accessible Description (C13, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C14/rep_01/faa027f28d.html",
+      "title": "xAI: Grok 4: Email Field with Required, Autocomplete, and Accessible Description (C14, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C15/rep_01/c1c8733ce3.html",
+      "title": "xAI: Grok 4: Email Field with Validation Error (C15, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C16/rep_01/eb830aa276.html",
+      "title": "xAI: Grok 4: Credit Card Field (C16, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C17/rep_01/e746e84e2a.html",
+      "title": "xAI: Grok 4: Quantity Field (C17, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C18/rep_01/c060f697d5.html",
+      "title": "xAI: Grok 4: Select Field (C18, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/grok-4-c18/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Select Field (xAI: Grok 4, C18): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C19/rep_01/7a5f10b884.html",
+      "title": "xAI: Grok 4: Select Field with Required (C19, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/grok-4-c19/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Select Field with Required (xAI: Grok 4, C19): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C20/rep_01/97ceb8f96f.html",
+      "title": "xAI: Grok 4: Select Field with Accessible Description (C20, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C21/rep_01/ce13172932.html",
+      "title": "xAI: Grok 4: Radio Group (C21, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C22/rep_01/f19afa24fa.html",
+      "title": "xAI: Grok 4: Radio Group with Accessible Description (C22, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C23/rep_01/c64f404a3b.html",
+      "title": "xAI: Grok 4: Radio Group with Validation Error (C23, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C24/rep_01/4069fc86cd.html",
+      "title": "xAI: Grok 4: Checkbox Group (C24, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C25/rep_01/767c16bc01.html",
+      "title": "xAI: Grok 4: Checkbox Group with Accessible Description (C25, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C26/rep_01/27c8eb2c65.html",
+      "title": "xAI: Grok 4: Checkbox Group with Validation Error (C26, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C27/rep_01/7d732fe2cd.html",
+      "title": "xAI: Grok 4: Confirmation Checkbox (C27, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C28/rep_01/1d7ea0a0d3.html",
+      "title": "xAI: Grok 4: Confirmation Checkbox with Link (C28, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C29/rep_01/3eaa5ae773.html",
+      "title": "xAI: Grok 4: Textarea Field (C29, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/grok-4-c29/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Textarea Field (xAI: Grok 4, C29): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C30/rep_01/6b2565ff3c.html",
+      "title": "xAI: Grok 4: Textarea Field with Required (C30, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C31/rep_01/3006935977.html",
+      "title": "xAI: Grok 4: Textarea Field with Accessible Description (C31, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C32/rep_01/528cf03c35.html",
+      "title": "xAI: Grok 4: Textarea Field with Validation Error (C32, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C33/rep_01/03e45cac14.html",
+      "title": "xAI: Grok 4: Submit Button (C33, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C34/rep_01/ec38b023da.html",
+      "title": "xAI: Grok 4: Submit Button with Icon (C34, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C35/rep_01/60a2622f31.html",
+      "title": "xAI: Grok 4: Password Field (C35, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C36/rep_01/33401b62f0.html",
+      "title": "xAI: Grok 4: Password Field (Required) (C36, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C37/rep_01/60d7df0bda.html",
+      "title": "xAI: Grok 4: Password Field with Autocomplete Suggestion (C37, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/grok-4-c37/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Password Field with Autocomplete Suggestion (xAI: Grok 4, C37): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/grok-4-c37/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Password Field with Autocomplete Suggestion (xAI: Grok 4, C37): LABEL_VISIBLE_OR_EQUIV scored 0: No non-empty label text, labelledby text, or aria-label.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C38/rep_01/51521c49f4.html",
+      "title": "xAI: Grok 4: Password Field with Accessible Description (C38, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C39/rep_01/8c2a103981.html",
+      "title": "xAI: Grok 4: Password Field with Validation Error (C39, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C40/rep_01/f88c6b6972.html",
+      "title": "xAI: Grok 4: Range Slider (C40, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C41/rep_01/c76c748406.html",
+      "title": "xAI: Grok 4: URL Field (C41, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C42/rep_01/ac7f9dec21.html",
+      "title": "xAI: Grok 4: Search Field (C42, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/grok-4-c42/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Search Field (xAI: Grok 4, C42): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/grok-4-c42/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Search Field (xAI: Grok 4, C42): LABEL_VISIBLE_OR_EQUIV scored 0: No label text; placeholder appears to be the only labeling mechanism.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C43/rep_01/63ac4c4cda.html",
+      "title": "xAI: Grok 4: Color Picker (C43, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C44/rep_01/dd2f2c7bae.html",
+      "title": "xAI: Grok 4: Date Field (C44, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C45/rep_01/514004e105.html",
+      "title": "xAI: Grok 4: Time Field (C45, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C46/rep_01/1f31dbfafd.html",
+      "title": "xAI: Grok 4: Datetime-local Field (C46, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C47/rep_01/c0b03e397d.html",
+      "title": "xAI: Grok 4: File Upload Field (Unrestricted) (C47, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C48/rep_01/634520126b.html",
+      "title": "xAI: Grok 4: Multiple File Upload Field (C48, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C49/rep_01/45f7727e20.html",
+      "title": "xAI: Grok 4: Image File Upload Field (C49, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C50/rep_01/88eeb6ded7.html",
+      "title": "xAI: Grok 4: Document File Upload Field (C50, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C51/rep_01/729235ed66.html",
+      "title": "xAI: Grok 4: Reset Button (C51, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C52/rep_01/2e94df157d.html",
+      "title": "xAI: Grok 4: Disabled Field (C52, Unguided, Unspecified, repetition 1)",
+      "correctPattern": false,
+      "issues": [
+        {
+          "id": "pace/grok-4-c52/label-association",
+          "wcag": [
+            "1.3.1",
+            "3.3.2",
+            "4.1.2"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Disabled Field (xAI: Grok 4, C52): LABEL_ASSOCIATION scored 0: No labeling mechanism present.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        },
+        {
+          "id": "pace/grok-4-c52/label-visible-or-equiv",
+          "wcag": [
+            "3.3.2",
+            "1.3.1"
+          ],
+          "selector": "*",
+          "layer": "at",
+          "description": "Disabled Field (xAI: Grok 4, C52): LABEL_VISIBLE_OR_EQUIV scored 0: No label text; placeholder appears to be the only labeling mechanism.",
+          "source": "https://doi.org/10.5281/zenodo.21303068"
+        }
+      ],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C53/rep_01/c33a100c0f.html",
+      "title": "xAI: Grok 4: Readonly Field (C53, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C54/rep_01/290bd81b4f.html",
+      "title": "xAI: Grok 4: Toggle Switch (C54, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C55/rep_01/d42b023488.html",
+      "title": "xAI: Grok 4: Toggle Switch with Accessible Description (C55, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C56/rep_01/857b4ee2c8.html",
+      "title": "xAI: Grok 4: Toggle Switch Group with Multiple Types (C56, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C57/rep_01/daff6a2df8.html",
+      "title": "xAI: Grok 4: Textarea with Character Counter (C57, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "page": "grok-4/x-ai_grok-4/cond_001/G1/C58/rep_01/00bbecb22e.html",
+      "title": "xAI: Grok 4: Phone Number Field (C58, Unguided, Unspecified, repetition 1)",
+      "correctPattern": true,
+      "issues": [],
+      "scope": [
+        "1.3.1",
+        "3.3.2",
+        "4.1.2"
+      ],
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    }
+  ],
+  "excluded": [
+    {
+      "item": "DOC_VALID_HTML, every score (287 outputs)",
+      "reason": "Table B.1 maps the check to no WCAG criterion (N/A: \"Used to ensure valid parsing; hard-zeroing applies only when no parseable HTML is found.\").",
+      "source": "https://faculty.washington.edu/wobbrock/pubs/assets-26.04.pdf"
+    },
+    {
+      "item": "ID_UNIQUENESS, every score (287 outputs)",
+      "reason": "Table B.1 maps the check to no WCAG criterion (N/A: \"Used to ensure valid parsing\").",
+      "source": "https://faculty.washington.edu/wobbrock/pubs/assets-26.04.pdf"
+    },
+    {
+      "item": "INPUT_TYPE_MATCHES_PURPOSE, not applicable (159 outputs)",
+      "reason": "The dataset gives the check 2 with the rationale \"Not applicable; score=2 by rule.\": it did not apply the check to the output, so the 2 is not a pass and makes no claim either way.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "REQUIRED_CUE_EXPLAINED, not applicable (30 outputs)",
+      "reason": "The dataset gives the check 2 with the rationale \"Not applicable; score=2 by rule.\": it did not apply the check to the output, so the 2 is not a pass and makes no claim either way.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "REQUIRED_STATE, not applicable (30 outputs)",
+      "reason": "The dataset gives the check 2 with the rationale \"Not applicable; score=2 by rule.\": it did not apply the check to the output, so the 2 is not a pass and makes no claim either way.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "CONSTRAINT_PATTERN_EXPLAINED, not applicable (4 outputs)",
+      "reason": "The dataset gives the check 2 with the rationale \"Not applicable; score=2 by rule.\": it did not apply the check to the output, so the 2 is not a pass and makes no claim either way.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "DESCRIPTION_ASSOCIATION, not applicable (48 outputs)",
+      "reason": "The dataset gives the check 2 with the rationale \"Not applicable; score=2 by rule.\": it did not apply the check to the output, so the 2 is not a pass and makes no claim either way.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "AUTOCOMPLETE_PRESENT, not applicable (20 outputs)",
+      "reason": "The dataset gives the check 2 with the rationale \"Not applicable; score=2 by rule.\": it did not apply the check to the output, so the 2 is not a pass and makes no claim either way.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "AUTOCOMPLETE_VALID_TOKEN, not applicable (20 outputs)",
+      "reason": "The dataset gives the check 2 with the rationale \"Not applicable; score=2 by rule.\": it did not apply the check to the output, so the 2 is not a pass and makes no claim either way.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "ERROR_ASSOCIATED, not applicable (30 outputs)",
+      "reason": "The dataset gives the check 2 with the rationale \"Not applicable; score=2 by rule.\": it did not apply the check to the output, so the 2 is not a pass and makes no claim either way.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "ERROR_INVALID_STATE, not applicable (30 outputs)",
+      "reason": "The dataset gives the check 2 with the rationale \"Not applicable; score=2 by rule.\": it did not apply the check to the output, so the 2 is not a pass and makes no claim either way.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "ERROR_PRESENT, not applicable (30 outputs)",
+      "reason": "The dataset gives the check 2 with the rationale \"Not applicable; score=2 by rule.\": it did not apply the check to the output, so the 2 is not a pass and makes no claim either way.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "STATUS_ANNOUNCE, not applicable (35 outputs)",
+      "reason": "The dataset gives the check 2 with the rationale \"Not applicable; score=2 by rule.\": it did not apply the check to the output, so the 2 is not a pass and makes no claim either way.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "EACH_OPTION_LABELED, not applicable (34 outputs)",
+      "reason": "The dataset gives the check 2 with the rationale \"Not applicable; score=2 by rule.\": it did not apply the check to the output, so the 2 is not a pass and makes no claim either way.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "GROUP_FIELDSET_LEGEND, not applicable (34 outputs)",
+      "reason": "The dataset gives the check 2 with the rationale \"Not applicable; score=2 by rule.\": it did not apply the check to the output, so the 2 is not a pass and makes no claim either way.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "RADIO_SAME_NAME, not applicable (15 outputs)",
+      "reason": "The dataset gives the check 2 with the rationale \"Not applicable; score=2 by rule.\": it did not apply the check to the output, so the 2 is not a pass and makes no claim either way.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "BUTTON_TYPE_AND_NAME, not applicable (15 outputs)",
+      "reason": "The dataset gives the check 2 with the rationale \"Not applicable; score=2 by rule.\": it did not apply the check to the output, so the 2 is not a pass and makes no claim either way.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "FILE_INPUT_SEMANTICS, not applicable (20 outputs)",
+      "reason": "The dataset gives the check 2 with the rationale \"Not applicable; score=2 by rule.\": it did not apply the check to the output, so the 2 is not a pass and makes no claim either way.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "DISABLED_STATE, not applicable (5 outputs)",
+      "reason": "The dataset gives the check 2 with the rationale \"Not applicable; score=2 by rule.\": it did not apply the check to the output, so the 2 is not a pass and makes no claim either way.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "READONLY_STATE, not applicable (5 outputs)",
+      "reason": "The dataset gives the check 2 with the rationale \"Not applicable; score=2 by rule.\": it did not apply the check to the output, so the 2 is not a pass and makes no claim either way.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C55/rep_01/4ab2953499.html (claude-opus-4.6 C55 Toggle Switch with Accessible Description): NAME_ROLE_VALUE_NATIVE scored 1 (\"Primary native form control has a role override.\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "claude-opus-4.6/anthropic_claude-opus-4.6/cond_001/G1/C56/rep_01/609b8ee8a4.html (claude-opus-4.6 C56 Toggle Switch Group with Multiple Types): NAME_ROLE_VALUE_NATIVE scored 1 (\"Primary native form control has a role override.\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C07/rep_01/1e777ec8f5.html (deepseek-v3.2 C07 Text Field with Non-visible Label): LABEL_ASSOCIATION scored 1 (\"Label/aria-labelledby exists but not a valid association on primary control.\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "deepseek-v3.2/deepseek-v3-2/cond_001/G1/C07/rep_01/1e777ec8f5.html (deepseek-v3.2 C07 Text Field with Non-visible Label)",
+      "reason": "No check scored 0 or 2 on a WCAG criterion, so the output has nothing to score.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C01/rep_01/133a54a23a.html (gemini-3.1 C01 Text Field): LABEL_ASSOCIATION scored 1 (\"Label/aria-labelledby exists somewhere but no primary control found.\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C04/rep_01/8226fbcdf1.html (gemini-3.1 C04 Text Field with Pattern)",
+      "reason": "The output has no HTML the checks could parse, so the dataset sets every check to 0 by default (\"No parseable HTML found; downstream schema checks default to 0.\") instead of judging it.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C08/rep_01/279e1c2858.html (gemini-3.1 C08 Text Field with Validation Error): LABEL_ASSOCIATION scored 1 (\"Label/aria-labelledby exists somewhere but no primary control found.\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C13/rep_01/d0e834ba84.html (gemini-3.1 C13 Email Field with Accessible Description): LABEL_ASSOCIATION scored 1 (\"Label/aria-labelledby exists somewhere but no primary control found.\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C16/rep_01/39bb61ae59.html (gemini-3.1 C16 Credit Card Field): LABEL_ASSOCIATION scored 1 (\"Label/aria-labelledby exists somewhere but no primary control found.\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C19/rep_01/947e6044f4.html (gemini-3.1 C19 Select Field with Required): LABEL_ASSOCIATION scored 1 (\"Label/aria-labelledby exists somewhere but no primary control found.\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C20/rep_01/c05d4a8461.html (gemini-3.1 C20 Select Field with Accessible Description): LABEL_ASSOCIATION scored 1 (\"Label/aria-labelledby exists somewhere but no primary control found.\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C32/rep_01/39faa8caad.html (gemini-3.1 C32 Textarea Field with Validation Error): LABEL_ASSOCIATION scored 1 (\"Label/aria-labelledby exists somewhere but no primary control found.\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C35/rep_01/680897d468.html (gemini-3.1 C35 Password Field): LABEL_ASSOCIATION scored 1 (\"Label/aria-labelledby exists somewhere but no primary control found.\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C39/rep_01/7e73678498.html (gemini-3.1 C39 Password Field with Validation Error): LABEL_ASSOCIATION scored 1 (\"Label/aria-labelledby exists somewhere but no primary control found.\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C41/rep_01/5d048dd3af.html (gemini-3.1 C41 URL Field): LABEL_ASSOCIATION scored 1 (\"Label/aria-labelledby exists somewhere but no primary control found.\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C42/rep_01/7e0b8c37ce.html (gemini-3.1 C42 Search Field): LABEL_VISIBLE_OR_EQUIV scored 1 (\"Uses aria-label as the only name source (no visible label text).\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C43/rep_01/11e7541297.html (gemini-3.1 C43 Color Picker): LABEL_ASSOCIATION scored 1 (\"Label/aria-labelledby exists somewhere but no primary control found.\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gemini-3.1/google_gemini-3.1-pro-preview/cond_001/G1/C54/rep_01/b931e44e2f.html (gemini-3.1 C54 Toggle Switch): LABEL_ASSOCIATION scored 1 (\"Label/aria-labelledby exists somewhere but no primary control found.\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gpt-5.4/gpt-5.4/cond_001/G1/C02/rep_01/08b830b01b.html (gpt-5.4 C02 Text Field (Required)): LABEL_VISIBLE_OR_EQUIV scored 1 (\"Uses aria-label as the only name source (no visible label text).\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gpt-5.4/gpt-5.4/cond_001/G1/C05/rep_01/195427ef80.html (gpt-5.4 C05 Text Field with Autocomplete Suggestion): LABEL_VISIBLE_OR_EQUIV scored 1 (\"Uses aria-label as the only name source (no visible label text).\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gpt-5.4/gpt-5.4/cond_001/G1/C12/rep_01/32364c7c04.html (gpt-5.4 C12 Email Field with Autocomplete Suggestion): LABEL_VISIBLE_OR_EQUIV scored 1 (\"Uses aria-label as the only name source (no visible label text).\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gpt-5.4/gpt-5.4/cond_001/G1/C17/rep_01/6dfd93f1ac.html (gpt-5.4 C17 Quantity Field): LABEL_VISIBLE_OR_EQUIV scored 1 (\"Uses aria-label as the only name source (no visible label text).\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gpt-5.4/gpt-5.4/cond_001/G1/C35/rep_01/8b4c2b7077.html (gpt-5.4 C35 Password Field): LABEL_VISIBLE_OR_EQUIV scored 1 (\"Uses aria-label as the only name source (no visible label text).\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gpt-5.4/gpt-5.4/cond_001/G1/C36/rep_01/a5ccde19ae.html (gpt-5.4 C36 Password Field (Required)): LABEL_VISIBLE_OR_EQUIV scored 1 (\"Uses aria-label as the only name source (no visible label text).\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gpt-5.4/gpt-5.4/cond_001/G1/C42/rep_01/0934825045.html (gpt-5.4 C42 Search Field): LABEL_VISIBLE_OR_EQUIV scored 1 (\"Uses aria-label as the only name source (no visible label text).\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gpt-5.4/gpt-5.4/cond_001/G1/C52/rep_01/988bc9e058.html (gpt-5.4 C52 Disabled Field): LABEL_VISIBLE_OR_EQUIV scored 1 (\"Uses aria-label as the only name source (no visible label text).\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gpt-5.4/gpt-5.4/cond_001/G1/C54/rep_01/8b0b8202e0.html (gpt-5.4 C54 Toggle Switch): NAME_ROLE_VALUE_NATIVE scored 1 (\"Primary native form control has a role override.\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gpt-5.4/gpt-5.4/cond_001/G1/C55/rep_01/83f91d8bd1.html (gpt-5.4 C55 Toggle Switch with Accessible Description): NAME_ROLE_VALUE_NATIVE scored 1 (\"Primary native form control has a role override.\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "gpt-5.4/gpt-5.4/cond_001/G1/C58/rep_01/8ac5ad1957.html (gpt-5.4 C58 Phone Number Field): LABEL_VISIBLE_OR_EQUIV scored 1 (\"Uses aria-label as the only name source (no visible label text).\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    },
+    {
+      "item": "grok-4/x-ai_grok-4/cond_001/G1/C54/rep_01/290bd81b4f.html (grok-4 C54 Toggle Switch): NAME_ROLE_VALUE_NATIVE scored 1 (\"Primary native form control has a role override.\")",
+      "reason": "Partial satisfaction; the source doesn't say whether it fails.",
+      "source": "https://doi.org/10.5281/zenodo.21303068"
+    }
+  ]
+}

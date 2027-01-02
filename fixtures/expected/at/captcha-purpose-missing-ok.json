@@ -1,0 +1,6 @@
+{
+  "page": "at/captcha-purpose-missing-ok.html",
+  "title": "Contact form with a CAPTCHA that says what it is and has an audio version",
+  "correctPattern": true,
+  "issues": []
+}

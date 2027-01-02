@@ -26,3 +26,4 @@ export * from './color-family.js';
 export * from './color-contrast.js';
 export * from './instance-key.js';
 export * from './link-phrases.js';
+export * from './captcha.js';

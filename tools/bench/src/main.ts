@@ -32,6 +32,7 @@ import {
   recordingsDir,
 } from '@clear-a11y/test-utils';
 import { parseArgs, runsBypassDiagnostic, type BenchArgs } from './args.js';
+import { planExternalRuns, separateSourceMarkdown, type ExternalRun } from './external-sources.js';
 import {
   breakdownsToMarkdown,
   computeBreakdowns,
@@ -58,40 +59,65 @@ import {
   targetSizeDisagreementsLine,
 } from './target-size-disagreements.js';
 
-/** Test material we did not write: scored on its own, written to <out>/external/. */
+/**
+ * Test material we did not write: scored on its own, written to <out>/external/. Sources in
+ * SEPARATE_SOURCES (#502) run on their own and write <out>/external/<id>/, outside the total.
+ */
 async function external(args: BenchArgs, outDir: string) {
+  const all = (await loadExternalSuites(fixturesExternalExpectedDir())).map((s) => s.source.id);
+  const runs = planExternalRuns(all, args);
+  if (!runs.length)
+    throw new Error(`no external source has pages matching --filter=${args.filter}`);
+  for (const run of runs) await externalRun(args, outDir, run);
+}
+
+async function externalRun(args: BenchArgs, outDir: string, run: ExternalRun) {
+  const separate = run.separate;
+  if (separate) console.log(`\n${run.sources.join(', ')}, reported separately: ${separate}`);
   const { targetSize: targetSizeInputs, ...result } = await runExternalBenchmark({
     externalDir: fixturesExternalDir(),
     expectedDir: fixturesExternalExpectedDir(),
-    sources: args.sources,
+    sources: run.sources,
     label: args.label,
     filter: args.filter,
     concurrency: args.concurrency,
     only: args.engines,
     onPage: (page, n) => console.log(`  ${page}: ${n} finding(s)`),
     // Reporting only (#562): the target-size disagreement list's inputs, kept out of latest.json.
-    collectTargetSize: true,
+    collectTargetSize: !separate,
   });
-  const dir = join(outDir, 'external');
+  const dir = join(outDir, run.dir);
   // Reporting only (#562): 4.1.2 by kind and 1.3.2 by technique, Clear A11Y and the axe-core layer.
   const breakdowns = computeBreakdowns(
     await loadExternalBreakdownIssues(fixturesExternalExpectedDir()),
     result.overall,
   );
+  const md = insertAfterSection(
+    externalBenchmarkToMarkdown(result),
+    'Recall by kind',
+    breakdownsToMarkdown(breakdowns),
+  );
   await writeResults(
     dir,
     args.label,
-    JSON.stringify({ ...result, ...(breakdowns ? { breakdowns } : {}) }, null, 2) + '\n',
-    insertAfterSection(
-      externalBenchmarkToMarkdown(result),
-      'Recall by kind',
-      breakdownsToMarkdown(breakdowns),
-    ),
+    JSON.stringify(
+      {
+        ...result,
+        ...(separate ? { reportedSeparately: separate } : {}),
+        ...(breakdowns ? { breakdowns } : {}),
+      },
+      null,
+      2,
+    ) + '\n',
+    separate ? separateSourceMarkdown(md, run.sources.join(', '), separate) : md,
   );
   console.log('');
   for (const s of [
-    ...result.sources.map((x) => ({ name: x.source.id, r: x.result })),
-    { name: 'all external', r: result.overall },
+    ...result.sources.map((x) => ({
+      name: separate ? `${x.source.id} (reported separately)` : x.source.id,
+      r: x.result,
+    })),
+    ...(separate ? [] : [{ name: 'all external', r: result.overall }]),
   ]) {
     console.log(
       `${s.name}: recall ${pct(s.r.recall)} (${s.r.matchedIssues}/${s.r.expectedIssues}) · ` +
@@ -103,11 +129,11 @@ async function external(args: BenchArgs, outDir: string) {
   for (const x of result.sources)
     for (const line of groupLines(x.source.id, x.result)) console.log(line);
   const tierLine = tierSummaryLine(result.overall);
-  if (tierLine) console.log(`all external: ${tierLine}`);
+  if (tierLine) console.log(`${separate ? run.sources.join(', ') : 'all external'}: ${tierLine}`);
   if (result.overall.gaps) console.log(gapsLine(result.overall.gaps));
   // Reporting only (#562): where the two target-size rules disagree, in their own files.
   if (targetSizeInputs) {
-    const suites = await loadExternalSuites(fixturesExternalExpectedDir(), args.sources);
+    const suites = await loadExternalSuites(fixturesExternalExpectedDir(), run.sources);
     const targetSize = listTargetSizeDisagreements(
       targetSizeInputs.findingsByPage,
       externalExpectedPages(suites),
@@ -117,7 +143,7 @@ async function external(args: BenchArgs, outDir: string) {
     console.log(targetSizeDisagreementsLine(targetSize));
   }
   console.log(`Report: ${join(dir, 'latest.md')}`);
-  if (runsBypassDiagnostic(args)) await bypassDiagnostic(args, dir);
+  if (!separate && runsBypassDiagnostic(args)) await bypassDiagnostic(args, dir);
 }
 
 /**

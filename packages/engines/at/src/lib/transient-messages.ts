@@ -10,6 +10,7 @@ import {
   readingTimeMs,
   WORD_PATTERN,
 } from '../rules/message-disappears-too-quickly.js';
+import { keepAwayFromCaptcha } from './captcha-guard.js';
 import type { AtConfig } from './config.js';
 import { atFinding, quote } from './findings.js';
 import type { ProbeDriver } from './interaction-probes.js';
@@ -485,8 +486,13 @@ export async function probeTransientMessages(
   await d.page.evaluate(installTransientWatcher);
   // Buttons read again in Node with every string the page tested, uncut: the in-page pattern
   // misses zero-width and full-width names. Fields are only focused, never changed.
-  const targets = keepSafeToProbe(await d.page.evaluate(listTargets, max), (t) =>
-    t.kind === 'button' ? [t.name, ...(t.tested ?? [])] : [],
+  // #232: nothing in a CAPTCHA, or in a form that holds one, is focused or pressed.
+  const targets = await keepAwayFromCaptcha(
+    d.page,
+    keepSafeToProbe(await d.page.evaluate(listTargets, max), (t) =>
+      t.kind === 'button' ? [t.name, ...(t.tested ?? [])] : [],
+    ),
+    (t) => t.selector,
   );
   const reported = new Set<string>();
   const cut = () =>

@@ -694,11 +694,253 @@ export function buildGovukPatterns(dir = join(EXTERNAL_DIR, 'govuk-patterns')) {
   };
 }
 
+// ---------------------------------------------------------------------------------------------
+// PACE dataset (#502): a fixed sample of LLM-generated form components, scored on the dataset's
+// own per-check schema results (per-check/) with Table B.1's WCAG mappings (wcag-map.json).
+// Its numbers are reported apart from the external total (tools/bench, SEPARATE_SOURCES).
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Parses CSV text (RFC 4180: quoted fields, doubled quotes, CRLF or LF) into rows of fields, one
+ * character at a time, so no regex can backtrack on untrusted input. A leading BOM is dropped.
+ */
+export function parseCsv(input) {
+  const s = input.charCodeAt(0) === 0xfeff ? input.slice(1) : input;
+  const rows = [];
+  let row = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quoted) {
+      if (c !== '"') field += c;
+      else if (s[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else quoted = false;
+    } else if (c === '"' && field === '') quoted = true;
+    else if (c === ',') {
+      row.push(field);
+      field = '';
+    } else if (c === '\n' || c === '\r') {
+      if (c === '\r' && s[i + 1] === '\n') i++;
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else field += c;
+  }
+  if (quoted) throw new Error('csv: unterminated quoted field');
+  if (field !== '' || row.length) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows;
+}
+
+/** CSV rows as objects keyed by the header row. */
+function csvRecords(text) {
+  const [header, ...rows] = parseCsv(text);
+  if (!header) return [];
+  return rows.map((r) => {
+    if (r.length !== header.length)
+      throw new Error(`csv: a row has ${r.length} fields, the header ${header.length}`);
+    return Object.fromEntries(header.map((h, i) => [h, r[i]]));
+  });
+}
+
+const PACE_DOI = 'https://doi.org/10.5281/zenodo.21303068';
+/** The sample rule (SOURCE.md): this system instruction, request variant and repetition. */
+export const PACE_SAMPLE = { condition: 'Unguided', variant: 'Unspecified', rep: 1 };
+/** The rationale the dataset gives a check it did not apply to the output ("score=2 by rule"). */
+const PACE_NOT_APPLICABLE = 'Not applicable; score=2 by rule.';
+/** The rationale of every check on an output with no HTML to check: all scores default to 0. */
+const PACE_NO_HTML = 'No parseable HTML found; downstream schema checks default to 0.';
+
+/** Every file under `dir`, as paths relative to it with forward slashes. */
+function filesUnder(dir, prefix = '') {
+  return readdirSync(join(dir, prefix), { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory()
+      ? filesUnder(dir, `${prefix}${e.name}/`)
+      : e.isFile()
+        ? [`${prefix}${e.name}`]
+        : [],
+  );
+}
+
+/**
+ * Scope of a PACE output: the criteria of the checks scored 0, and of the checks scored 2 unless a
+ * check scored 1 (partial) shares them, because the source doesn't say whether a partial check
+ * fails, so a finding on its criteria can't be called a false positive.
+ */
+export function paceScope(checks) {
+  const of = (score) => new Set(checks.filter((c) => c.score === score).flatMap((c) => c.wcag));
+  const [zero, partial, met] = [of(0), of(1), of(2)];
+  const scope = new Set([...zero, ...[...met].filter((sc) => !partial.has(sc))]);
+  return [...scope].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+}
+
+export function buildPace(dir = join(EXTERNAL_DIR, 'pace')) {
+  const site = join(dir, 'site');
+  const { checks: map, paper: tableB1 } = readJson(join(dir, 'wcag-map.json'));
+  const paper = tableB1.url;
+  for (const [id, m] of Object.entries(map)) {
+    if (!m.wcag.length && !m.na) throw new Error(`pace: ${id} has no criteria and no N/A note`);
+    for (const sc of m.wcag) if (!AAA.has(sc)) layerOf(sc);
+  }
+  const pageFiles = filesUnder(site).filter((f) => f.endsWith('.html'));
+  // model folder -> output file name -> page path (relative to site/)
+  const byModel = new Map();
+  for (const page of pageFiles) {
+    const [model] = page.split('/');
+    const names = byModel.get(model) ?? new Map();
+    if (names.has(basename(page))) throw new Error(`pace: two sampled outputs named ${page}`);
+    names.set(basename(page), page);
+    byModel.set(model, names);
+  }
+  // page path -> its sampled per-check rows
+  const rowsOf = new Map();
+  const csvDir = join(dir, 'per-check');
+  for (const model of readdirSync(csvDir).sort()) {
+    for (const file of readdirSync(join(csvDir, model)).filter((f) => f.endsWith('.csv'))) {
+      for (const r of csvRecords(readFileSync(join(csvDir, model, file), 'utf-8'))) {
+        const where = `pace: per-check/${model}/${file} ${r.component_id} ${r.check_id}`;
+        if (
+          r.condition_name !== PACE_SAMPLE.condition ||
+          r.variant_label !== PACE_SAMPLE.variant ||
+          Number(r.rep_idx) !== PACE_SAMPLE.rep
+        )
+          throw new Error(`${where}: row is outside the sample rule`);
+        const page = byModel.get(model)?.get(basename(r.output_file));
+        if (!page) throw new Error(`${where}: no sampled output ${r.output_file}`);
+        if (!page.includes(`/cond_001/G1/${r.component_id}/rep_01/`))
+          throw new Error(`${where}: ${page} is not at the sampled path`);
+        // The Claude file names the score column `score`, the other four `check_score`.
+        const score = Number(r.score ?? r.check_score);
+        if (![0, 1, 2].includes(score)) throw new Error(`${where}: score "${score}"`);
+        if (!map[r.check_id]) throw new Error(`${where}: check not in wcag-map.json`);
+        rowsOf.set(page, [...(rowsOf.get(page) ?? []), { ...r, score }]);
+      }
+    }
+  }
+  for (const page of pageFiles)
+    if (!rowsOf.has(page)) throw new Error(`pace: ${page} has no per-check rows`);
+
+  const pages = [];
+  const excluded = [];
+  const tally = new Map();
+  const count = (item, reason, source) => {
+    const e = tally.get(item) ?? { item, reason, source, n: 0 };
+    e.n++;
+    tally.set(item, e);
+  };
+  for (const page of [...pageFiles].sort()) {
+    const rows = rowsOf.get(page);
+    const first = rows[0];
+    const model = page.split('/')[0];
+    const label = `${model} ${first.component_id} ${first.component_title}`;
+    if (rows.some((r) => r.rationale === PACE_NO_HTML)) {
+      excluded.push({
+        item: `${page} (${label})`,
+        reason: `The output has no HTML the checks could parse, so the dataset sets every check to 0 by default ("${PACE_NO_HTML}") instead of judging it.`,
+        source: PACE_DOI,
+      });
+      continue;
+    }
+    const checks = [];
+    for (const r of rows) {
+      const m = map[r.check_id];
+      if (r.rationale === PACE_NOT_APPLICABLE) {
+        count(
+          `${r.check_id}, not applicable`,
+          `The dataset gives the check 2 with the rationale "${PACE_NOT_APPLICABLE}": it did not apply the check to the output, so the 2 is not a pass and makes no claim either way.`,
+          PACE_DOI,
+        );
+        continue;
+      }
+      if (!m.wcag.length) {
+        count(
+          `${r.check_id}, every score`,
+          `Table B.1 maps the check to no WCAG criterion (N/A: "${m.na}").`,
+          paper,
+        );
+        continue;
+      }
+      if (m.wcag.every((sc) => AAA.has(sc))) {
+        count(
+          `${r.check_id}, every score`,
+          `Maps only to Level AAA criteria; Clear A11Y targets A and AA.`,
+          paper,
+        );
+        continue;
+      }
+      const wcag = m.wcag.filter((sc) => !AAA.has(sc));
+      if (r.score === 1)
+        excluded.push({
+          item: `${page} (${label}): ${r.check_id} scored 1 ("${r.rationale}")`,
+          reason: "Partial satisfaction; the source doesn't say whether it fails.",
+          source: PACE_DOI,
+        });
+      checks.push({ ...r, wcag, kind: m.kind });
+    }
+    const scope = paceScope(checks);
+    if (!scope.length) {
+      excluded.push({
+        item: `${page} (${label})`,
+        reason: 'No check scored 0 or 2 on a WCAG criterion, so the output has nothing to score.',
+        source: PACE_DOI,
+      });
+      continue;
+    }
+    const issues = checks
+      .filter((c) => c.score === 0)
+      .map((c) => ({
+        id: `pace/${slug(`${model} ${c.component_id}`)}/${slug(c.check_id)}`,
+        wcag: c.wcag,
+        selector: '*',
+        layer: layerOf(c.wcag[0]),
+        description: `${c.component_title} (${c.model_name}, ${c.component_id}): ${c.check_id} scored 0: ${c.rationale}`,
+        source: PACE_DOI,
+        ...(c.kind ? { kind: c.kind } : {}),
+      }));
+    pages.push({
+      page,
+      title: `${first.model_name}: ${first.component_title} (${first.component_id}, ${PACE_SAMPLE.condition}, ${PACE_SAMPLE.variant}, repetition ${PACE_SAMPLE.rep})`,
+      correctPattern: issues.length === 0,
+      issues,
+      scope,
+      source: PACE_DOI,
+    });
+  }
+  excluded.unshift(
+    ...[...tally.values()].map(({ n, ...e }) => ({ ...e, item: `${e.item} (${n} outputs)` })),
+  );
+  return {
+    source: {
+      id: 'pace',
+      name: 'PACE dataset sample (AI-generated form components, schema checks)',
+      url: PACE_DOI,
+      issueList: PACE_DOI,
+      license: 'CC BY 4.0',
+      licenseFile: 'LICENSE.md',
+      version:
+        'Zenodo record 21303068, v1 (11 July 2026), PACE dataset.zip md5 fbba2117d4172862408be175b5fdf5e0',
+      retrieved: '2027-01-02',
+      siteDir: 'site',
+      method:
+        "A fixed sample (SOURCE.md): every component from every model under the Unguided system instruction and the Unspecified request, repetition 1. Each schema check the dataset's per-check file scores 0 on an output is one expected issue with the criteria Table B.1 maps it to; checks scored 2 are passes, checks scored 1, not applicable, or mapped to no WCAG criterion are excluded. Each output is scored only on its checks' criteria. These are automated labels, so a score measures agreement with PACE's schema checks, not recall against a human audit.",
+    },
+    pages,
+    excluded,
+  };
+}
+
 export const EXTERNAL_BUILDERS = {
   alphagov: buildAlphagov,
   'w3c-bad': buildBad,
   'act-rules': buildAct,
   'govuk-patterns': buildGovukPatterns,
+  pace: buildPace,
 };
 
 /** Every external suite, keyed by source id, as the JSON text it should have on disk. */

@@ -10,6 +10,7 @@ import { runLabelChecks } from './label-checks.js';
 import { runMediaAndFormChecks } from './media-form-checks.js';
 import { runStructureChecks } from './structure-checks.js';
 import { runSensoryChecks } from './sensory-checks.js';
+import { runCaptchaChecks } from './captcha-checks.js';
 import { runSequenceChecks } from './sequence-checks.js';
 import { runLanguageChecks } from './language-checks.js';
 import {
@@ -66,7 +67,9 @@ export function phasesFor(ctx: Pick<PageContext, 'state' | 'stateMeta'>): {
  * 1. Tree checks read the CDP accessibility tree of the page in its current state; content checks
  *    flag alt text and link text that code can judge on its own (file names, generic duplicates);
  *    sensory checks ask about sentences that point at something only by its position, shape,
- *    size or a sound ("the menu on the right") and don't name it;
+ *    size or a sound ("the menu on the right") and don't name it; CAPTCHA checks read the host
+ *    page only (never a provider's frame, never a click) for CAPTCHAs without purpose text or an
+ *    alternative, CAPTCHA services to ask about, and puzzles in sign-in forms;
  *    structure checks compare computed styles with the markup (text styled as a heading or a list,
  *    a header row made of data cells, a hint not linked to its field, text inserted with CSS);
  *    sequence checks read words spelled with spaces between their letters, columns and tables
@@ -112,6 +115,7 @@ export function createAtEngine(): Engine {
       }
       findings.push(...(await runContentChecks(ctx)));
       findings.push(...(await runSensoryChecks(ctx)));
+      findings.push(...(await runCaptchaChecks(ctx)).findings);
       const alternatives = await runHiddenAlternativeChecks(ctx);
       findings.push(...alternatives.findings);
       findings.push(...(await runImageOfTextChecks(ctx)));

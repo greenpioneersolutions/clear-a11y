@@ -1,0 +1,15 @@
+{
+  "page": "at/captcha-provider.html",
+  "title": "Newsletter form with a CAPTCHA service widget",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "at/captcha-provider#1",
+      "wcag": ["1.1.1"],
+      "selector": "#newsletter-captcha",
+      "layer": "at",
+      "description": "The form embeds a CAPTCHA service widget; whether it has an audio or other non-visual option and works with a keyboard and screen reader depends on its settings, which a person checks against the provider's accessibility documentation.",
+      "ruleId": "at/captcha-provider"
+    }
+  ]
+}
