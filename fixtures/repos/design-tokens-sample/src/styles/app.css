@@ -1,0 +1,16 @@
+/* Component rules: they use the tokens, they don't define them. */
+.note {
+  color: var(--color-text-muted);
+}
+.caption {
+  color: var(--color-caption);
+}
+.body {
+  color: var(--color-text-secondary);
+}
+input::placeholder {
+  color: var(--color-placeholder);
+}
+.content::before {
+  content: '--not-a-token: #777777;';
+}

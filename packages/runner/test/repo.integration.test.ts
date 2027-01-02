@@ -104,6 +104,18 @@ describe('scanRepo with a built Storybook (integration)', () => {
       component: 'Components/Card',
     });
     expect(card?.evidence.data?.['sourceMatch']).toMatchObject({ strategy: 'story-file' });
+    // Its #aaaaaa text is the value of the library's --color-text-faint token (#188, #562).
+    expect(card?.evidence.data?.['designTokens']).toMatchObject({
+      color: '#aaaaaa',
+      part: 'text',
+      match: 'value',
+      tokens: [{ name: '--color-text-faint', file: 'src/styles/tokens.css', line: 5 }],
+      total: 1,
+    });
+    expect(card?.fix).toContain(
+      'The text color #aaaaaa is the value of the design token `--color-text-faint` in src/styles/tokens.css:5; the suggested passing color is #',
+    );
+    expect(card?.tier).toBe('violation');
   });
 
   it('caps and filters stories, with a notice', async () => {

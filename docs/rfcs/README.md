@@ -29,3 +29,4 @@ You don't need one for a new rule (agree on it in a "Rule proposal" issue), a bu
 | [0002](0002-scan-index-and-coverage.md) | Local scan index and coverage map | Accepted |
 | [0003](0003-atlas.md)                   | Atlas, and a redesigned report    | Accepted |
 | [0004](0004-guided-assessment.md)       | Guided assessment and draft ACR   | Accepted |
+| [0005](0005-verdict-calibration.md)     | Verdicts tune tiers locally       | Accepted |

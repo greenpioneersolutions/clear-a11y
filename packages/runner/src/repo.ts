@@ -25,6 +25,7 @@ import { browserLinkSource, crawl } from '@clear-a11y/crawler';
 import {
   assertLocalStorybookUrl,
   chooseRuntime,
+  createDesignTokenLoader,
   fetchStoryIndex,
   linkHandlerSources,
   mapFindingsToSource,
@@ -41,6 +42,7 @@ import {
   storybookProjectDirs,
   storyExportLine,
   storyIframeUrl,
+  type DesignTokenIndex,
   type FetchLike,
   type RepoConfig,
   type RepoConfigInput,
@@ -195,9 +197,12 @@ async function collectSourceHints(
   return hints;
 }
 
-/** Runtime findings -> source: attributes / React debug info / literal search (S09). */
+/**
+ * Runtime findings -> source: attributes / React debug info / literal search (S09), and the design
+ * tokens behind contrast findings' colors, read once per repo scan (`designTokens`, #188).
+ */
 async function mapToSource(
-  root: string,
+  ctx: Pick<Context, 'root' | 'designTokens'>,
   scanner: Scanner,
   url: string,
   findings: readonly Finding[],
@@ -205,7 +210,10 @@ async function mapToSource(
 ): Promise<Finding[]> {
   if (!findings.length) return [];
   const hints = await collectSourceHints(scanner, url, findings, prepare);
-  return mapFindingsToSource(findings, root, { hints: (f) => hints.get(f.target.selector) });
+  return mapFindingsToSource(findings, ctx.root, {
+    hints: (f) => hints.get(f.target.selector),
+    designTokens: ctx.designTokens,
+  });
 }
 
 interface Context {
@@ -217,6 +225,8 @@ interface Context {
   log: Logger;
   out: RuntimeOutput;
   summary: RepoRuntimeSummary;
+  /** The repo's design tokens, read on first use and shared by every page and story. */
+  designTokens: () => Promise<DesignTokenIndex>;
 }
 
 const scannerOptions = (ctx: Context, extra: Partial<ScannerOptions> = {}): ScannerOptions => ({
@@ -316,7 +326,7 @@ async function scanStorybook(ctx: Context, source: StorybookSource): Promise<voi
       log.info(`scanning story ${story.id}`);
       const r = await open.scanUrl(url);
       const fallback = await storyFallback(ctx, story, source);
-      const mapped = (await mapToSource(root, open, url, r.findings, prepare)).map(fallback);
+      const mapped = (await mapToSource(ctx, open, url, r.findings, prepare)).map(fallback);
       out.findings.push(...mapped.map((f) => withPageUrl(f, rebase(f.page.url))));
       out.pages.push(...r.pages.map((p): ScannedPage => ({ ...p, url: rebase(p.url) })));
       out.errors.push(...r.errors.map((e): ScanError => ({ ...e, url: rebase(e.url) })));
@@ -387,7 +397,7 @@ async function scanDevServer(ctx: Context): Promise<void> {
     const run = await forEachWithinBudget(urls, deadline, async (url) => {
       log.info(`scanning ${url}`);
       const r = await open.scanUrl(url);
-      out.findings.push(...(await mapToSource(root, open, url, r.findings)));
+      out.findings.push(...(await mapToSource(ctx, open, url, r.findings)));
       out.pages.push(...r.pages);
       out.errors.push(...r.errors);
       out.resolved?.push(...(r.resolved ?? []));
@@ -455,6 +465,7 @@ export async function scanRepo(options: RepoScanOptions): Promise<FullRepoScanRe
     log,
     out,
     summary,
+    designTokens: createDesignTokenLoader(root),
   };
   try {
     if (plan.mode === 'storybook') await scanStorybook(ctx, plan.source);

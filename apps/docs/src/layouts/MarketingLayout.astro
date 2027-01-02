@@ -9,15 +9,18 @@
  * Everything is self-hosted: the typeface comes from @fontsource-variable/figtree through the
  * brand styles, and the page makes no requests to other origins.
  *
- * Held to the docs standard until the exact-match check of ADR 0033 exists (#225): the dogfood
- * scan (test/dogfood.integration.test.ts) scans every page in src/site/pages.ts and fails on any
- * finding of any tier.
+ * Marketing pages are the demo target of ADR 0033: a page with planted problems (src/site/planted.ts)
+ * gets the disclosure line first thing in <main>, so a screen reader user hears it first, and
+ * after the skip link too. The dogfood scan (test/dogfood.integration.test.ts) requires exactly
+ * the planted findings on these pages, and zero findings on every other page.
  */
 import '../styles/brand/index.css';
+import DisclosureLine from '../components/brand/DisclosureLine.astro';
 import Footer from '../components/brand/Footer.astro';
 import Header from '../components/brand/Header.astro';
 import { basePath, footerGroups, headerNav, repoUrl } from '../site/links.ts';
-import { HOME, documentTitle, type SitePage } from '../site/pages.ts';
+import { HOME, documentTitle, marketingPage, type SitePage } from '../site/pages.ts';
+import { plantedOn } from '../site/planted.ts';
 
 interface Props {
   page: SitePage;
@@ -29,6 +32,8 @@ const to = (path: string) => `${base}${path}`;
 // The header and footer links come from src/site/links.ts, which the docs pages' footer reads too.
 const navItems = headerNav(to);
 const groups = footerGroups(to, repoUrl(process.env['DOCS_REPO_URL']));
+const planted = plantedOn(page.path).length > 0;
+const scanThisPage = marketingPage('scan-this-page/');
 const canonical = Astro.site ? new URL(to(page.path), Astro.site).href : undefined;
 ---
 
@@ -65,6 +70,7 @@ const canonical = Astro.site ? new URL(to(page.path), Astro.site).href : undefin
     <a class="site-skip" href="#main">Skip to main content</a>
     <Header homeHref={to(HOME.path)} items={navItems} current={to(page.path)} />
     <main id="main" class="site-main">
+      {planted && <DisclosureLine href={to(scanThisPage.path)} />}
       <slot />
     </main>
     <Footer homeHref={to(HOME.path)} groups={groups} />

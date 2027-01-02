@@ -18,9 +18,14 @@ interface Props {
   /** The last band on the path: the line ends here in a focus ring. */
   end?: boolean;
   id?: string;
+  /**
+   * Marks the heading as a planted problem on a marketing page (ADR 0033, src/site/planted.ts):
+   * gives it `id="planted-<id>"` and `data-planted="<id>"`.
+   */
+  planted?: string;
 }
 
-const { title, lead, level = 2, tone = 'plain', stop, end = false, id } = Astro.props;
+const { title, lead, level = 2, tone = 'plain', stop, end = false, id, planted } = Astro.props;
 const Heading = `h${level}` as const;
 const onPath = stop !== undefined || end;
 ---
@@ -48,7 +53,13 @@ const onPath = stop !== undefined || end;
       )
     }
     <div class="ca-band__body">
-      <Heading class="ca-band__title">{title}</Heading>
+      <Heading
+        class="ca-band__title"
+        id={planted ? `planted-${planted}` : undefined}
+        data-planted={planted}
+      >
+        {title}
+      </Heading>
       {lead && <p class="ca-band__lead">{lead}</p>}
       {
         Astro.slots.has('default') && (

@@ -74,6 +74,8 @@ Watch for these causes too:
 
 **React and Vue:** nothing differs; the fix is in the CSS. When colors come from a design system or a theme (for example a "muted" or "secondary" text token), fix the token once so every component that uses it passes.
 
+**The finding names the design token.** In a repo scan (`clear-a11y scan <repo path>` with Storybook or `--boot`), when the failing text color is the value of a design token in the repo, the fix names it: a CSS custom property, a Sass variable or a token in a W3C Design Tokens JSON file, with its file and line. For example: "The text color #777777 is the value of the design token `--color-text-muted` in src/styles/tokens.css:10; the suggested passing color is #767676." Change the token, and every element that uses it gets the fix. axe reports only the color, not the CSS rule, so this is a value match: when several tokens share the color, the fix lists them (up to five) and says so, and you pick the one the element uses. The same data is in `evidence.data.designTokens`. See [Repo scanning](../../repo-scanning.md#design-tokens-the-token-behind-a-failing-color).
+
 ## Correct pattern
 
 A pricing card where every piece of text passes. The large price uses the 3:1 large-text threshold; everything else reaches 4.5:1 or more.
