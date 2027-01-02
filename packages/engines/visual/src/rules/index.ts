@@ -1,4 +1,5 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { stateIndicatorContrastRule } from './state-indicator-contrast.js';
 import { flashThresholdRule } from './flash-threshold.js';
 import { graphicContrastRule } from './graphic-contrast.js';
 import { hoverContentOffScreenRule } from './hover-content-off-screen.js';
@@ -37,6 +38,7 @@ import { reflowHorizontalScrollRule } from './reflow-horizontal-scroll.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  stateIndicatorContrastRule,
   flashThresholdRule,
   graphicContrastRule,
   hoverContentOffScreenRule,

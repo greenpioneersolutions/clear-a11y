@@ -28,7 +28,7 @@ It compares the two screenshots pixel by pixel within the box and 2px around it.
 
 It's `likely`, not `violation`, because the change is made without events. A page that draws the checked state with a script (for example a class set in a change handler) shows no change at all and is not measured. A page that draws a faint change with CSS and the real mark with a script could be reported even though people see the mark.
 
-**Limits.** Custom controls built with ARIA roles (`role="checkbox"`, `role="switch"`) aren't measured here: their state can only change through their own scripts. A selected tab, an informative icon and chart lines aren't measured yet. Measurement assumes device scale factor 1, which is what the runner uses.
+**Limits.** Custom controls built with ARIA roles (`role="checkbox"`, `role="switch"`), selected tabs, pressed toggle buttons and current links are measured by [`visual/state-indicator-contrast`](state-indicator-contrast.md), which sets their ARIA state instead of `checked`. Informative icons and charts are measured by [`visual/graphic-contrast`](graphic-contrast.md). Measurement assumes device scale factor 1, which is what the runner uses.
 
 ## How to fix
 

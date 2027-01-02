@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Notifications: pale switch thumb</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; max-width: 40rem; }
+      .settings { list-style: none; margin: 0; padding: 0; }
+      .settings li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 48px; }
+      /* A switch drawn by the page: a white pill with a clear #595959 edge (7:1 against the page). */
+      .switch {
+        appearance: none; position: relative; box-sizing: border-box; flex: none;
+        width: 52px; height: 30px; margin: 0; padding: 0;
+        border: 2px solid #595959; border-radius: 15px; background: #ffffff; cursor: pointer;
+      }
+      /* Seeded barrier: the thumb is #d6d6d6, about 1.5:1 against the white track, and only its
+         position shows whether the switch is on. Nothing else changes, so people with low vision
+         can't tell on from off (1.4.11 asks 3:1 of a state's indicator). */
+      .switch::after {
+        content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+        border-radius: 50%; background: #d6d6d6;
+      }
+      .switch[aria-checked='true']::after { left: 25px; }
+      .switch:focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Notifications</h1>
+      <ul class="settings">
+        <li>
+          <span id="email-alerts-label">Email alerts</span>
+          <button id="email-alerts" class="switch" type="button" role="switch" aria-checked="true" aria-labelledby="email-alerts-label"></button>
+        </li>
+        <li>
+          <span id="text-alerts-label">Text message alerts</span>
+          <button id="text-alerts" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="text-alerts-label"></button>
+        </li>
+      </ul>
+    </main>
+    <script>
+      for (const toggle of document.querySelectorAll('.switch')) {
+        toggle.addEventListener('click', () => {
+          toggle.setAttribute('aria-checked', String(toggle.getAttribute('aria-checked') !== 'true'));
+        });
+      }
+    </script>
+  </body>
+</html>

@@ -131,6 +131,26 @@
       "pattern": "Custom checkbox whose checked state is easy to see"
     },
     {
+      "page": "visual/state-indicator-contrast.html",
+      "group": "state",
+      "pattern": "Selected tab marked only by a faint underline"
+    },
+    {
+      "page": "visual/state-indicator-contrast-switch.html",
+      "group": "state",
+      "pattern": "ARIA switch whose on state is only a faint thumb's position"
+    },
+    {
+      "page": "visual/state-indicator-contrast-ok.html",
+      "group": "state",
+      "pattern": "Selected tab with a clear underline and switches with a clear thumb"
+    },
+    {
+      "page": "visual/state-indicator-contrast-modal-ok.html",
+      "group": "state",
+      "pattern": "Current page link with a clear underline, dimmed behind an open modal dialog"
+    },
+    {
       "page": "keyboard/focus-low-contrast.html",
       "group": "focus",
       "pattern": "Faint 1px focus outline on links"

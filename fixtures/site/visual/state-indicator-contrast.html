@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rain jacket: pale selected tab</title>
+    <style>
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #ffffff; }
+      main { padding: 16px; max-width: 40rem; }
+      [role='tablist'] { display: flex; flex-wrap: wrap; gap: 8px; }
+      [role='tab'] {
+        padding: 8px 16px; border: 0; border-bottom: 4px solid transparent;
+        background: #ffffff; color: #1a1a1a; font: inherit; cursor: pointer;
+      }
+      /* Seeded barrier: the selected tab's underline is #d9d9d9, about 1.4:1 against the white page
+         and the white tab. Nothing else changes (same text color, weight and background), so people
+         with low vision can't tell which tab is selected (1.4.11 asks 3:1 of a state's indicator). */
+      [role='tab'][aria-selected='true'] { border-bottom-color: #d9d9d9; }
+      [role='tabpanel'] { margin-top: 16px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Rain jacket</h1>
+      <div role="tablist" aria-label="Product details">
+        <button role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview" tabindex="0">Overview</button>
+        <button role="tab" id="tab-sizes" aria-selected="false" aria-controls="panel-sizes" tabindex="-1">Sizes</button>
+        <button role="tab" id="tab-reviews" aria-selected="false" aria-controls="panel-reviews" tabindex="-1">Reviews</button>
+      </div>
+      <div role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" tabindex="0"><p>A light, packable jacket with taped seams.</p></div>
+      <div role="tabpanel" id="panel-sizes" aria-labelledby="tab-sizes" tabindex="0" hidden><p>Sizes run from extra small to extra large.</p></div>
+      <div role="tabpanel" id="panel-reviews" aria-labelledby="tab-reviews" tabindex="0" hidden><p>Customers say it keeps them dry on long walks.</p></div>
+    </main>
+    <script>
+      const tabs = [...document.querySelectorAll('[role=tab]')];
+      function activate(tab) {
+        for (const t of tabs) {
+          const selected = t === tab;
+          t.setAttribute('aria-selected', String(selected));
+          t.tabIndex = selected ? 0 : -1;
+          document.getElementById(t.getAttribute('aria-controls')).hidden = !selected;
+        }
+      }
+      tabs.forEach((tab, i) => {
+        tab.addEventListener('click', () => activate(tab));
+        tab.addEventListener('keydown', (event) => {
+          const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[event.key];
+          if (next === undefined) return;
+          event.preventDefault();
+          const target = tabs[(next + tabs.length) % tabs.length];
+          for (const t of tabs) t.tabIndex = t === target ? 0 : -1;
+          target.focus();
+        });
+      });
+    </script>
+  </body>
+</html>
