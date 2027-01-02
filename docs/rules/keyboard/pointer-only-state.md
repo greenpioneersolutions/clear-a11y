@@ -77,7 +77,7 @@ Left out, so they are never reported:
 - Content that already shows on a fresh load.
 - Controls whose keys can't be pressed safely at all (a link to another page with no popup, a submit button, names like "Sign out" or "Accept").
 
-While it runs, as in the overlay probe, requests other than GET and HEAD are aborted, navigations to another document get an empty `204` and `window.open` does nothing.
+While it runs, as in the overlay probe, requests other than GET and HEAD are aborted, navigations to another document get an empty `204` and `window.open` does nothing. A page that declares its own global `open` function (as some menu buttons do, `function open(index)`) keeps it: only the browser's own `window.open` is replaced, so the page's handlers still work.
 
 A finding on the same trigger as [`keyboard/click-not-focusable`](click-not-focusable.md), [`keyboard/hover-link-unreachable`](hover-link-unreachable.md), [`keyboard/hover-only-content`](hover-only-content.md) or one of engine-widgets' keyboard contracts (custom controls, disclosures, menus, navigation menus, unmarked widgets) is merged with it into one finding: the more severe tier is kept and the other rule is listed in `evidence.data.alsoReportedBy`. On an equal tier the other rule's finding is kept, so this rule never changes an existing finding's tier or id, and the parity check's evidence goes with it in `evidence.data.keyboardParity`.
 

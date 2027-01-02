@@ -375,12 +375,12 @@ export async function checkStateParity(
   const url = page.url();
   const guard = pressGuard(page, url);
   await page.route('**/*', guard);
+  // Before the page's scripts run, `window.open` is always the browser's: a page that declares its
+  // own global `open` (a menu's `function open(index)`) replaces the stub, as it should.
   await page.addInitScript(() => {
     window.open = () => null;
   });
-  await page.evaluate(() => {
-    window.open = () => null;
-  });
+  await stubWindowOpen(page);
   try {
     return await checkStates(ctx, states, {
       url,
@@ -533,6 +533,30 @@ async function checkStates(
 
 async function fresh(page: Page, run: Run, ctx: PageContext): Promise<void> {
   await gotoAndSettle(page, run.url, ctx.config.timeoutMs);
+  await stubWindowOpen(page);
+}
+
+/**
+ * True when a function's source (its last 200 characters) is the browser's own, as
+ * `Function.prototype.toString` prints it: `function open() { [native code] }`. Pure.
+ */
+export function isNativeCode(source: string): boolean {
+  return /\{\s*\[native code\]\s*\}$/.test(source.slice(-200).trim());
+}
+
+/**
+ * Makes `window.open` do nothing on a loaded page, only while it is still the browser's own. A
+ * page whose script declares a global `function open(...)` owns that name: replacing it would
+ * break the page's own handlers (an APG menu button whose click calls `open(0)`), and keys would
+ * look like they do nothing.
+ */
+async function stubWindowOpen(page: Page): Promise<void> {
+  const source = await page
+    .evaluate(() =>
+      typeof window.open === 'function' ? Function.prototype.toString.call(window.open) : '',
+    )
+    .catch(() => '');
+  if (!isNativeCode(source)) return;
   await page.evaluate(() => {
     window.open = () => null;
   });
