@@ -1,6 +1,6 @@
 # RFC 0004: Guided assessment, with a draft ACR and EU accessibility statement
 
-- Status: Draft
+- Status: Accepted (2027-01-01)
 - Author(s): Clear A11Y maintainers
 - Date: 2027-01-01
 - Issue: #118
@@ -248,6 +248,8 @@ Output: HTML and Markdown, with `--export-statement <dir>`. English only in v1.
 - **Build it in Atlas first.** Rejected: Atlas v1 has no review sessions, and a single tester needs this on one machine first.
 
 ## Unresolved questions
+
+The RFC was accepted with these still open. Each is settled in the pull request it affects, and the maintainer decides the ITI and EU questions before the ACR and statement renderers.
 
 - **ITI VPAT terms.** Can we reproduce the VPAT 2.x WCAG edition layout and use the name "VPAT" in output? Which VPAT revision do we follow? Needs a check of ITI's current terms before the ACR renderer PR.
 - **EU statement scope.** The model statement comes from the Web Accessibility Directive (public sector). What do EAA services need beyond it, and which countries' variants matter first? English only in v1, or the 24 EU languages' section headings?
