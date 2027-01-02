@@ -4,6 +4,7 @@ import {
   detectTargetSize,
   findEquivalent,
   hitBox,
+  TARGET_SIZE_DELEGATED_QUESTION,
   TARGET_SIZE_LISTENER_QUESTION,
   targetSizeRule,
   targetSizeTier,
@@ -308,6 +309,79 @@ describe('visual/target-size listener-only targets (#207)', () => {
     expect(TARGET_SIZE_LISTENER_QUESTION.endsWith('?')).toBe(true);
     expect(TARGET_SIZE_LISTENER_QUESTION.indexOf('?')).toBe(
       TARGET_SIZE_LISTENER_QUESTION.length - 1,
+    );
+  });
+});
+
+describe('visual/target-size delegated children (#562)', () => {
+  it('fails tiny children with an action attribute as likely, and pointer-only ones as needs-review', () => {
+    const out = detectTargetSize([
+      t(1, 0, 16, { delegated: 'action' }),
+      t(2, 18, 16, { delegated: 'action' }),
+      t(3, 200, 14, { delegated: 'cursor' }),
+      t(4, 216, 14, { delegated: 'cursor' }),
+    ]);
+    expect(out.map((f) => [f.id, f.tier, f.reason])).toEqual([
+      [1, 'likely', 'delegated-action'],
+      [2, 'likely', 'delegated-action'],
+      [3, 'needs-review', 'delegated-cursor'],
+      [4, 'needs-review', 'delegated-cursor'],
+    ]);
+  });
+
+  it('never makes a known target fail as its only neighbor, but is measured against it', () => {
+    const result = analyzeTargetSize([t(1, 0, 14), t(2, 16, 14, { delegated: 'action' })]);
+    expect(result.failures.map((f) => [f.id, f.neighbor])).toEqual([[2, 1]]);
+    expect(result.passes).toEqual([{ id: 1, reason: 'spacing' }]);
+  });
+
+  it('is measured against listener-only targets, and they against it', () => {
+    const out = detectTargetSize([
+      t(1, 0, 14, { delegated: 'cursor' }),
+      t(2, 16, 14, { listenerOnly: true }),
+    ]);
+    expect(out.map((f) => f.reason)).toEqual(['delegated-cursor', 'listener-only']);
+  });
+
+  it('does not flag delegated children that are large enough or spaced apart', () => {
+    expect(
+      detectTargetSize([
+        t(1, 0, 28, { delegated: 'action' }),
+        t(2, 32, 28, { delegated: 'action' }),
+        t(3, 100, 16, { delegated: 'action' }),
+        t(4, 140, 16, { delegated: 'action' }),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('never borrows or lends a same-name equivalent', () => {
+    const lent = analyzeTargetSize([
+      t(1, 0, 14, { role: 'button', name: 'Like' }),
+      t(2, 16, 14, { role: 'button', name: 'Like' }),
+      t(3, 200, 40, { role: 'button', name: 'Like', delegated: 'action' }),
+    ]);
+    expect(lent.failures.map((f) => f.reason)).toEqual(['measured', 'measured']);
+    const borrowed = analyzeTargetSize([
+      t(1, 0, 14, { href: 'https://example.com/a', delegated: 'action' }),
+      t(2, 16, 14, { delegated: 'action' }),
+      t(3, 200, 40, { href: 'https://example.com/a' }),
+    ]);
+    expect(borrowed.failures.map((f) => f.reason)).toEqual([
+      'delegated-action',
+      'delegated-action',
+    ]);
+  });
+
+  it('keeps the listener-only tier when a child has its own listener too', () => {
+    expect(targetSizeTier(t(1, 0, 14, { listenerOnly: true, delegated: 'action' }))).toEqual({
+      tier: 'needs-review',
+      reason: 'listener-only',
+    });
+  });
+
+  it('asks its question last, ending with a question mark', () => {
+    expect(TARGET_SIZE_DELEGATED_QUESTION.indexOf('?')).toBe(
+      TARGET_SIZE_DELEGATED_QUESTION.length - 1,
     );
   });
 });

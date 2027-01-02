@@ -1,0 +1,15 @@
+{
+  "page": "visual/target-size-in-frame.html",
+  "title": "Support ticket: a reply editor frame with tiny toolbar buttons",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "visual/target-size-in-frame#toolbar",
+      "wcag": ["2.5.8"],
+      "selector": "#reply-frame >>> #undo | #reply-frame >>> #redo | #reply-frame >>> #clear",
+      "layer": "visual",
+      "description": "The undo, redo and clear-formatting buttons inside the same-origin reply editor frame are 16 by 16 CSS px and 2px apart: smaller than 24 by 24 CSS px with no spacing.",
+      "ruleId": "visual/target-size"
+    }
+  ]
+}

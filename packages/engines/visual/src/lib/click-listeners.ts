@@ -7,6 +7,11 @@ declare global {
   interface Window {
     /** Elements with a click-like listener of their own, marked by `markClickListeners`. */
     __ca11yClickListened?: Set<Element>;
+    /**
+     * Every drawn element of the top document (open shadow roots too) with a click-like listener
+     * of its own, big ones included: the parents whose children a listener may act on (#562).
+     */
+    __ca11yClickDelegates?: Set<Element>;
   }
 }
 
@@ -14,7 +19,9 @@ declare global {
  * Called on each listener target (as `this`, through the DevTools protocol): marks it when it is
  * an element of the top document (not `<html>` or `<body>`) that is drawn and smaller than half
  * the viewport. A listener on a big container is delegation: it doesn't say which spot inside
- * takes the click. Returns whether it was marked.
+ * takes the click. Every drawn element it sees, big or small, is also kept as a possible
+ * delegating parent (#562), whose children the probe may take as targets. Returns whether it was
+ * marked as a target.
  */
 const MARK_TARGET = `function () {
   if (!(this instanceof Element)) return false;
@@ -26,6 +33,7 @@ const MARK_TARGET = `function () {
   }
   var r = this.getBoundingClientRect();
   if (r.width <= 0 || r.height <= 0) return false;
+  (window.__ca11yClickDelegates || (window.__ca11yClickDelegates = new Set())).add(this);
   if (r.width * r.height > (window.innerWidth * window.innerHeight) / 2) return false;
   (window.__ca11yClickListened || (window.__ca11yClickListened = new Set())).add(this);
   return true;
@@ -37,7 +45,8 @@ const MARK_TARGET = `function () {
  * included; listeners on `window`, `document`, `<html>` and `<body>` are delegation
  * and are ignored). The marks of an earlier call are cleared first, so they follow the page as it
  * is now. The visual probe's `targets()` turns marked elements that aren't links, buttons or
- * controls into listener-only targets. `failed` when the DevTools read did not work: the
+ * controls into listener-only targets, and reads `window.__ca11yClickDelegates` for the children
+ * a parent's listener acts on (#562). `failed` when the DevTools read did not work: the
  * interactive-element targets are still measured.
  */
 export async function markClickListeners(
@@ -46,6 +55,7 @@ export async function markClickListeners(
 ): Promise<{ marked: number; failed: boolean }> {
   await page.evaluate(() => {
     window.__ca11yClickListened = new Set();
+    window.__ca11yClickDelegates = new Set();
   });
   const { marked, failed } = await markListenedElements(page, {
     events: CLICK_EVENTS,
