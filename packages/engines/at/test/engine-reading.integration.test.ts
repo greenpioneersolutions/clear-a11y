@@ -624,6 +624,28 @@ describe('engine-at (integration, reading)', () => {
       expect(await scan('at/page-language-script-short-ok.html')).toEqual([]);
     });
 
+    it('finds a Spanish page built from an English template that kept lang="en"', async () => {
+      const findings = await scan('at/page-language-template-copied.html');
+      const f = expectFinding(findings, { ruleId: 'at/page-language-mismatch', selector: 'html' });
+      expect(f.tier).toBe('likely');
+      expect(f.evidence.data).toMatchObject({ basis: 'detector', declared: 'en', detected: 'es' });
+      expect(findings.filter((x) => x.ruleId === 'at/part-language-mismatch')).toEqual([]);
+      expect(await scan('at/page-language-template-copied-ok.html')).toEqual([]);
+    });
+
+    it('asks about same-origin frames whose document has no lang', async () => {
+      const findings = await scan('at/frame-language-missing.html');
+      for (const selector of ['#hours-frame', '#parking-frame']) {
+        const f = expectFinding(findings, { ruleId: 'at/frame-language-missing', selector });
+        expect(f.tier).toBe('needs-review');
+        expect(f.wcag).toEqual(['3.1.1']);
+        expect(f.question).toMatch(/\?$/);
+        expect(f.evidence.data).toMatchObject({ frameUrl: 'about:srcdoc', pageLang: 'en' });
+      }
+      expect(findings.filter((x) => x.ruleId === 'at/frame-language-missing')).toHaveLength(2);
+      expect(await scan('at/frame-language-missing-ok.html')).toEqual([]);
+    });
+
     it.each([
       ['page-language-fallback', 'en', 'sw', 'unsure'],
       ['page-language-fallback-declared', 'id', 'en', 'unsupported-language'],
