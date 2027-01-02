@@ -1,6 +1,6 @@
 import type { Page, PageContext, StateMeta } from '@clear-a11y/browser';
 import { loadLanguageSwitchPicker } from '@clear-a11y/engine-at';
-import { discoverStates, type DiscoverHooks } from '@clear-a11y/engine-states';
+import { discoverStates, type DiscoverHooks, type StateAction } from '@clear-a11y/engine-states';
 
 export interface DiscoveredState {
   /** e.g. "dialog:open#settings-dialog". */
@@ -10,6 +10,11 @@ export interface DiscoveredState {
   label?: string;
   /** True when the replayed state really is open. States that fail verification are skipped. */
   verify?: (page: Page) => Promise<boolean>;
+  /**
+   * How the explorer reached it from a fresh load (a click, a hover, a sequence of steps). The
+   * keyboard parity check replays pointer actions with keys only (`state-parity.ts`, #193).
+   */
+  action?: StateAction;
 }
 
 /** What the runner adds when it explores a recorded flow's step (ADR 0035, Amendment 2). */
@@ -62,6 +67,7 @@ export function createStateExplorer(options: StateExplorerOptions = {}): StateDi
         replay: (page: Page) => d.open(page),
       },
       verify: (page: Page) => d.verify(page),
+      action: d.action,
     }));
   };
   // engine-states' explorer resets a flow step only through `ctx.restore` (`reloadPageView`).

@@ -66,6 +66,7 @@ import {
   finalizeFindings,
   groupDefaultSizeTargets,
   mergeOverlappingRules,
+  mergeStateParityOverlaps,
   settleOverlapsWithPasses,
 } from './dedupe.js';
 import { settleScrollRegions } from './scroll-regions.js';
@@ -99,6 +100,7 @@ import {
   stepsWorthRunning,
   type CrossEngineStep,
 } from './hover-links.js';
+import { createStateParityCheck, stateParityCheckEnabled } from './state-parity.js';
 import { expandStatesIncomplete } from './states-incomplete.js';
 import { incompleteFamiliesField, incompleteFamiliesOf } from './incomplete-families.js';
 import { runEngine, takeDocuments } from './run-engine.js';
@@ -339,6 +341,9 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
   const formChecks = formJourneyCheckEnabled(engines);
   // Menus opened at 320 px with engine-states to settle or raise visual's lost-content questions (#197).
   const reflowMenus = reflowMenuCheckEnabled(engines, statesEnabled);
+  // States the explorer opened with the pointer, opened again with keys only (states + keyboard,
+  // #193): run once per page view after the states, on a fresh load, when some state needs it.
+  const parityChecks = stateParityCheckEnabled(engines, statesEnabled);
   const crossEngine: CrossEngineStep[] = [
     ...(hoverLinkCheckEnabled(engines, statesEnabled) ? [createHoverLinkCheck()] : []),
     ...(titleChecks ? [createRouteTitleCheck()] : []),
@@ -534,6 +539,16 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
         observations,
       );
       if (shared !== base) await shared.close();
+    }
+    // Keyboard parity (#193): the pointer-opened states, tried again with keys from a fresh load.
+    const parity = parityChecks ? createStateParityCheck(states) : undefined;
+    if (parity) {
+      const fresh = await open(url, viewport).catch(() => undefined);
+      if (fresh) {
+        observations = [];
+        await runEngine(parity, ctxFor(fresh.page, DEFAULT_STATE), out, { config, log });
+        await fresh.close();
+      }
     }
     // engine-states' findings carry the states it opened; its budget cut on default covers them.
     if (out.incompletePages)
@@ -1174,7 +1189,9 @@ export async function createScanner(options: ScannerOptions = {}): Promise<Scann
         : { findings: folded, resolved: [] };
       // A dark-scheme finding that repeats its light finding word for word is dropped (#504).
       const scroll = settleScrollRegions(
-        mergeOverlappingRules(dropSchemeDuplicates(dropStateDuplicates(menus.findings))),
+        mergeStateParityOverlaps(
+          mergeOverlappingRules(dropSchemeDuplicates(dropStateDuplicates(menus.findings))),
+        ),
         passes,
       );
       // A deterministic pass from a settling rule (ADR 0034) resolves an overlapping rule's

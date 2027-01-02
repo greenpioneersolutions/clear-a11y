@@ -1,0 +1,23 @@
+{
+  "page": "keyboard/pointer-only-state.html",
+  "title": "Fernhill Outdoor: menus only a mouse can open",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/pointer-only-state#products",
+      "wcag": ["2.1.1", "4.1.2"],
+      "selector": "#products-label | #nav-products",
+      "layer": "keyboard",
+      "description": "The Products submenu (Tents, Sleeping bags, Camping stoves) opens only while the pointer rests on its item. Products is a span that can't take focus, and the submenu is hidden with display: none, so keyboard users never reach it.",
+      "ruleId": "keyboard/pointer-only-state"
+    },
+    {
+      "id": "keyboard/pointer-only-state#account",
+      "wcag": ["2.1.1", "4.1.2"],
+      "selector": "#account-toggle",
+      "layer": "keyboard",
+      "description": "Account is a div with data-toggle=\"dropdown\" and a click listener. Clicking it opens the account menu, but it has no tabindex and no other control opens the menu, so keyboard users can't open it.",
+      "ruleId": "keyboard/pointer-only-state"
+    }
+  ]
+}

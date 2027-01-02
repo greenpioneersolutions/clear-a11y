@@ -58,6 +58,14 @@ export const KeyboardOptionsSchema = z.object({
    * reported. `0` turns the check off.
    */
   maxHoverContentProbes: z.number().int().nonnegative().default(8),
+  /**
+   * Most states opened by a click or hover (engine-states' explorer) checked per page from the
+   * keyboard (keyboard/pointer-only-state, #193), default state only, each on a fresh load. The
+   * same as engine-states' `maxStates` by default, so every state it keeps is checked. A read cap:
+   * a page with more such states is reported (reason `cap`, for that rule only). `0` turns the
+   * check off.
+   */
+  maxStateParityChecks: z.number().int().nonnegative().default(10),
 });
 export type KeyboardOptions = z.infer<typeof KeyboardOptionsSchema>;
 

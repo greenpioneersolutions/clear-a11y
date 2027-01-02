@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fernhill Outdoor: menus the keyboard can open</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      header { padding: 8px 16px; border-bottom: 1px solid #595959; }
+      .site-nav > ul { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 24px; list-style: none; margin: 0; padding: 0; }
+      .site-nav a { display: inline-block; padding: 8px 4px; color: #1a5fb4; }
+      .site-nav button { font: inherit; padding: 8px 4px; color: #1a5fb4; background: none; border: 0; cursor: pointer; }
+      .site-nav ul ul { list-style: none; margin: 0; padding: 0 0 0 12px; }
+      main { padding: 16px; max-width: 40rem; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Correct patterns (SC 2.1.1):
+         1. "Products" opens on hover and from a native disclosure button, which Tab reaches and
+            Enter or Space press (ARIA Authoring Practices disclosure navigation menu). Escape
+            closes it and returns focus to the button.
+         2. "Account" is a native button with aria-expanded: the account menu opens with a click,
+            Enter or Space. -->
+    <header>
+      <nav class="site-nav" aria-label="Main">
+        <ul>
+          <li id="nav-products">
+            <button id="products-toggle" type="button" aria-expanded="false" aria-controls="sub-products">Products</button>
+            <ul id="sub-products" hidden>
+              <li><a href="/products/tents/">Tents</a></li>
+              <li><a href="/products/sleeping-bags/">Sleeping bags</a></li>
+              <li><a href="/products/stoves/">Camping stoves</a></li>
+            </ul>
+          </li>
+          <li><a href="/stores/">Stores</a></li>
+          <li id="nav-account">
+            <button id="account-toggle" type="button" aria-expanded="false" aria-controls="account-menu">Account</button>
+            <ul id="account-menu" hidden>
+              <li><a href="/account/orders/">Your orders</a></li>
+              <li><a href="/account/saved/">Saved items</a></li>
+              <li><a href="/account/addresses/">Addresses</a></li>
+            </ul>
+          </li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Gear for camping and hiking</h1>
+      <p>Tents, sleeping bags and stoves, tested on the hills before they reach our shelves.</p>
+    </main>
+    <script>
+      // Products: opens on hover, and from the button (click, Enter or Space). Opened with the
+      // button, it stays open until the button or Escape closes it.
+      const item = document.getElementById('nav-products');
+      const productsToggle = document.getElementById('products-toggle');
+      const submenu = document.getElementById('sub-products');
+      let pinned = false;
+      const setProducts = (open) => {
+        submenu.hidden = !open;
+        productsToggle.setAttribute('aria-expanded', String(open));
+      };
+      productsToggle.addEventListener('click', () => {
+        pinned = !pinned || submenu.hidden;
+        setProducts(pinned);
+      });
+      item.addEventListener('mouseenter', () => setProducts(true));
+      item.addEventListener('mouseleave', () => {
+        if (!pinned && !item.contains(document.activeElement)) setProducts(false);
+      });
+      item.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || submenu.hidden) return;
+        pinned = false;
+        setProducts(false);
+        productsToggle.focus();
+      });
+
+      // Account: a disclosure button. Escape closes the menu and returns focus to the button.
+      const accountItem = document.getElementById('nav-account');
+      const accountToggle = document.getElementById('account-toggle');
+      const accountMenu = document.getElementById('account-menu');
+      const setAccount = (open) => {
+        accountMenu.hidden = !open;
+        accountToggle.setAttribute('aria-expanded', String(open));
+      };
+      accountToggle.addEventListener('click', () => setAccount(accountMenu.hidden));
+      accountItem.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || accountMenu.hidden) return;
+        setAccount(false);
+        accountToggle.focus();
+      });
+    </script>
+  </body>
+</html>

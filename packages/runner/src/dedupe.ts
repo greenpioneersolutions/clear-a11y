@@ -66,6 +66,41 @@ export const OVERLAPPING_RULES: readonly (readonly string[])[] = [
   ['visual/symbol-contrast', 'static/color-contrast'],
 ];
 
+/** engine-keyboard's keyboard parity rule (`state-parity.ts`). */
+const STATE_PARITY_RULE = 'keyboard/pointer-only-state';
+
+/**
+ * Rules that can report the same 2.1.1 barrier on the same trigger as
+ * `keyboard/pointer-only-state` (#193): a control only the mouse can use. Each is merged with the
+ * parity finding pairwise (`mergeStateParityOverlaps`), never with each other, so findings these
+ * rules already gave separately stay as they were. The existing rule comes first in each pair, so
+ * its finding id stays the same when both agree on the tier.
+ */
+export const STATE_PARITY_OVERLAPS: readonly string[] = [
+  'keyboard/click-not-focusable',
+  'keyboard/hover-link-unreachable',
+  'keyboard/hover-only-content',
+  'widgets/custom-control-keyboard',
+  'widgets/disclosure-keyboard',
+  'widgets/menu-keyboard',
+  'widgets/nav-menu-keyboard',
+  'widgets/unmarked-widget-keyboard',
+];
+
+/**
+ * Collapses a `keyboard/pointer-only-state` finding and a finding of one of
+ * `STATE_PARITY_OVERLAPS` on the same page, state, viewport and selector into one, as
+ * `mergeOverlappingRules` does for a group of two: the most severe tier wins, the other rule is
+ * listed in `evidence.data.alsoReportedBy`, and the criteria are joined.
+ */
+export function mergeStateParityOverlaps(findings: readonly Finding[]): Finding[] {
+  if (!findings.some((f) => f.ruleId === STATE_PARITY_RULE)) return [...findings];
+  return STATE_PARITY_OVERLAPS.reduce<Finding[]>(
+    (acc, rule) => mergeOverlappingRules(acc, [[rule, STATE_PARITY_RULE]], []),
+    [...findings],
+  );
+}
+
 /**
  * Rules that settle their overlap group (ADR 0034): deterministic rules that measure the whole
  * requirement, exceptions included, on every element their peers check. When one reports an
