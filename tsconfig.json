@@ -122,6 +122,9 @@
     },
     {
       "path": "./packages/engines/ocr"
+    },
+    {
+      "path": "./packages/atlas"
     }
   ],
   "compilerOptions": {}
