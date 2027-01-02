@@ -1,0 +1,61 @@
+## 2027-01-02: Outside test sets re-checked: a verdict for each source in #502, and a plan for a PACE sample
+
+- **Decision:** Every source named in #502 now has a verdict, re-checked on 2 January 2027 against the sources themselves. Nothing is vendored in this change. The [decision of 1 January 2027](2027-01-01-external-expert-sources.md) stays in force; this file confirms it, corrects two points (Mishra's page captures exist but aren't released; PACE's schema checks were reviewed by experts and are usable labels), and adds a follow-up plan for a PACE sample.
+
+  | Source        | Published?             | Licence                                              | HTML we could serve offline?            | Labels                                                               | Verdict                                                                                                                         |
+  | ------------- | ---------------------- | ---------------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+  | InterA11y     | Yes, code and data     | None                                                 | Yes, saved pages, but unlicensed        | 682 conformance cases and 197 expert cases                           | Not vendored: no licence. See the [decision of 1 January 2027](2027-01-01-external-expert-sources.md).                          |
+  | Mishra et al. | Yes, labels only       | CC BY 4.0 on the arXiv submission                    | No: the captures are withheld           | 250 page-criterion rows from commissioned vendor audits              | Not vendored. What to do next is a maintainer decision: [Mishra live-page options](2027-01-02-mishra-live-pages.md) (proposed). |
+  | PACE          | Yes, dataset on Zenodo | CC BY 4.0 (dataset and paper); testbed code has none | Yes: 26,100 generated HTML outputs      | axe-core results plus deterministic schema checks with WCAG mappings | Can be vendored. A follow-up PR may add a small sample scored on the schema checks only (plan below).                           |
+  | AIMAC         | Code only              | MIT (code); site "All rights reserved"               | No: pages aren't published as a dataset | axe-core only                                                        | Not vendored.                                                                                                                   |
+
+- **InterA11y.** Already decided on 1 January 2027 ([decision](2027-01-01-external-expert-sources.md)). Re-checked today: the GitHub API still reports no licence for [jszh/InterA11y](https://github.com/jszh/InterA11y) (`license: null`, and [the licence endpoint](https://api.github.com/repos/jszh/InterA11y/license) returns 404), though the repository was last pushed on 28 December 2026. Its [`THIRD_PARTY.md`](https://github.com/jszh/InterA11y/blob/main/THIRD_PARTY.md) lists the licences of the tools it wraps, not a licence for its own datasets. The README describes `datasets/expert/pages/` (saved web pages) and an `elements.csv` per dataset, with 682 conformance cases and 197 expert cases. It stays "no licence; a maintainer may ask the owner for CC BY 4.0 or MIT". We haven't contacted the owner.
+
+- **Mishra et al.** ([arXiv 2609.09379](https://arxiv.org/abs/2609.09379), "Agentic Web Accessibility Auditing: A Criterion-Specific Framework for Translating WCAG Requirements into Assessments", v2 of 10 September 2026). The abstract page lists CC BY 4.0. The [ancillary files](https://arxiv.org/src/2609.09379v2/anc) hold labels, model predictions, scripts and prompts, but **no HTML**. Their [README](https://arxiv.org/src/2609.09379v2/anc/README.txt) says: "These artifacts exclude LAA reports, report prose, and captured webpages." The 1 January decision called the rows pointers to live sites with no saved copies. In fact the authors did save captures (the paper says each page maps to "a self-contained HTML capture" taken with SingleFile, and [`snapshot_hashes.csv`](https://arxiv.org/src/2609.09379v2/anc/snapshot_hashes.csv) lists their file paths and SHA-256 hashes), but they didn't release them. The rows name a platform and a page ("OpenStax, Landing page"), not a URL. Options and a recommendation are in [a separate proposed decision](2027-01-02-mishra-live-pages.md), because choosing one is up to a maintainer.
+
+- **PACE** ("Prompt and Circumstance: Evaluating Accessibility in LLM-Generated HTML Form Components", Ma, Wobbrock, Devon, Gustafson, Fairchild, Mankoff and Potluri, ASSETS '26; [paper](https://faculty.washington.edu/wobbrock/pubs/assets-26.04.pdf)). Re-checked facts:
+  - The paper carries "This work is licensed under a Creative Commons Attribution 4.0 International License."
+  - The dataset ([Zenodo 10.5281/zenodo.21303068](https://doi.org/10.5281/zenodo.21303068), "PACE dataset", v1, 11 July 2026) is CC BY 4.0 and open access. It is one file, `PACE dataset.zip`, 137.7 MB. The record describes `outputs/` as raw generated HTML, one `.html` and one `.axe.json` per repetition, organised by model, condition, component and repetition. Analysis data is in `combined_results.csv`, and per-check schema results are in `[model]_per_check.csv`.
+  - The testbed code ([momentine/pace](https://github.com/momentine/pace)) still has no licence (the GitHub API reports `license: null`), so `data/score.json` and `bench/scoring.py` can't be copied.
+  - **Correction to 1 January.** The labels aren't only axe-core. The paper reports two measures. One is a node-level axe pass rate over a fixed subset of 26 axe rules (§3.1.1). The other is a normalised schema score from "a predefined set of deterministic, widget-level checks derived from WCAG-relevant requirements", each scored 0 (missing or wrong), 1 (partial) or 2 (met) (§3.1.2). The paper says the schema "was also cross-checked with expert industry partner-authors". Table B.1 of the CC BY paper lists every check, its decision rule for each score, and its WCAG mapping. The axe results are circular for us, because our static layer is axe-core. The schema checks aren't: they were written in advance, independently of us, and they check widget semantics axe doesn't (the paper's point is that components can pass axe and still fail the schema). They are still automated labels, applied without a person's verdict on each output, so a score against them measures agreement with PACE's checks, not recall against a human audit.
+  - **Verdict:** clearly licensed, offline (static HTML fragments), and small enough once sampled. A sample can be vendored in a follow-up PR (plan below). Not done here.
+  - **Not verified:** the exact columns of `[model]_per_check.csv`, whether it names the failing element, and the byte size of a sample. Zenodo refused our download with HTTP 429 (rate limit), so we read only the record page and the paper. Also not verified: whether any output references external resources (the egress guard blocks them anyway, per ADR 0012).
+
+- **AIMAC** ([GAAD-Foundation/AIMAC](https://github.com/GAAD-Foundation/AIMAC), [aimac.pages.dev](https://aimac.pages.dev/)). Re-checked facts:
+  - The code is MIT (the GitHub API reports `MIT`).
+  - The repository holds code and schemas only. `aimac collect` generates pages through OpenRouter into a local `output/` folder, and no generated pages are committed.
+  - The site shows a gallery of generated pages but offers no download ("We haven't implemented it yet", about Datasette), and its only legal text is "Copyright © 2025 GAAD Foundation. All rights reserved."
+  - Scoring is axe-core only (serious and critical violations, weighted and dampened).
+  - **Verdict:** not vendored. There are no published pages we may copy, and its only labels are axe-core results, which are circular for us. Generating pages ourselves would need a paid key and the network, and the pages would have no labels that aren't ours or axe's.
+
+- **Follow-up plan: a PACE sample** (for a separate `feat(fixtures)` PR, the same route as `govuk-patterns` in #405; not started):
+  1. **Pages.** Pick the sample by a fixed rule written in `SOURCE.md` before anything is scanned, so nobody can pick pages we do well on. Proposal: every one of the 58 components, from each of the 5 models, under the "Unguided" system instruction and the "Unspecified" request variant, repetition 1. That's 290 HTML files. Measure the size first, and cut to one model (58 files) if the sample is over about 2 MB. Copy the files unmodified into `fixtures/external/pace/`, with the CC BY 4.0 licence text as `LICENSE.md` and a `SOURCE.md` giving the DOI, version v1, retrieval date, the sample rule, and "no changes".
+  2. **Expected findings** (`fixtures/expected/external/pace.json`, generated by `fixtures/scripts/external-expected.mjs` from the dataset's own `[model]_per_check.csv`; our output is never an input):
+     - Each schema check scored **0** on a sampled output is one expected issue on that page, with the WCAG criteria Table B.1 maps the check to. Use selector `*`, unless the per-check file names an element (not verified).
+     - Checks scored **2** count as passes, for noise.
+     - Checks scored **1** (partial) are `excluded` with the reason "partial satisfaction; the source doesn't say whether it fails".
+     - Checks Table B.1 marks N/A for WCAG (such as `DOC_VALID_HTML`), and checks mapped only to AAA criteria, are `excluded` with reasons.
+     - The `.axe.json` results aren't used, because they would grade our axe-core layer against itself.
+     - Each page's `scope` is the criteria of the checks that apply to its component, because the outputs are fragments (like ACT examples), so findings outside those criteria count as `outsideScope`.
+  3. **Reporting.** Run it as source `pace` under `bench:run -- --suite=external`, with its numbers reported separately, not in the external total at first (#502's "Done when"). `docs/benchmark-external.md` labels them "agreement with PACE's schema checks on AI-generated form components", not recall against an audit. The head-to-head with axe-only that #189 lead 3, #202 lead 3 and #212 lead 3 ask for reads off the same run.
+  4. **NOTICE entry:**
+
+     ```
+     PACE dataset, sample (fixtures/external/pace)
+       Copyright (c) 2026 Yumeng Ma, Jacob O. Wobbrock, Joe Devon, Aaron Gustafson,
+       Michael Fairchild, Jennifer Mankoff and Venkatesh Potluri.
+       Licensed under the Creative Commons Attribution 4.0 International License
+       (fixtures/external/pace/LICENSE.md). A sample of the generated HTML outputs
+       and their schema-check results, copied unmodified; the sample rule is in
+       fixtures/external/pace/SOURCE.md. Source: https://doi.org/10.5281/zenodo.21303068
+       Schema check WCAG mappings from Table B.1 of "Prompt and Circumstance:
+       Evaluating Accessibility in LLM-Generated HTML Form Components" (ASSETS '26),
+       CC BY 4.0.
+     ```
+
+- **Why:** #502 is done when each source has a recorded verdict. ADR 0024 vendors only pages we may redistribute and scan offline, scored against the source's own list of what's wrong. InterA11y fails the licence test, Mishra fails the offline test (the captures are withheld), and AIMAC has no pages to copy and no labels beyond axe-core. PACE passes the licence and offline tests. Its schema checks are a published, independent list of what's wrong, so it's the one source worth a follow-up PR, as long as its numbers are labelled for what they are.
+- **Alternatives:**
+  - **Vendor the whole PACE dataset (26,100 outputs, 138 MB zipped).** It would bloat every clone for little gain over a fixed sample.
+  - **Score against PACE's axe results too.** That measures how closely we agree with axe-core, which the axe-only run already shows.
+  - **Port PACE's `score.json` to re-score outputs ourselves.** The code has no licence, and the dataset already holds each output's per-check result.
+  - **Write seeded pages from InterA11y's cases without copying them.** The 1 January decision rules this out until there's a licence, because pages modelled on unlicensed cases would still derive from them.

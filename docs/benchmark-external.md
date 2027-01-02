@@ -15,7 +15,16 @@ The [latest run](#latest-run) is updated by each benchmark refresh. The [run of 
 
 All four are vendored in `fixtures/external/` with their licenses, and scanned offline: only the local fixture server can be reached, so embedded YouTube players, web fonts and analytics never load.
 
-Other outside test sets we looked at and haven't added, with the reason for each (InterA11y has no license; Mishra et al. point at live sites; PACE's and AIMAC's labels come from axe-core and other automated checks), are in the [decision of 1 January 2027](decisions/2027-01-01-external-expert-sources.md).
+### Candidate sources not added yet
+
+We checked four other outside test sets (#502) and haven't added any of them. The reasons are in the [decision of 1 January 2027](decisions/2027-01-01-external-expert-sources.md), re-checked in the [decision of 2 January 2027](decisions/2027-01-02-outside-corpora-verdicts.md).
+
+| Source                                            | Licence                                        | Verdict                                                                                                                                                                                                                |
+| ------------------------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [InterA11y](https://github.com/jszh/InterA11y)    | None                                           | Not added: with no licence we can't copy it. A maintainer may ask the owner for CC BY 4.0 or MIT.                                                                                                                      |
+| [Mishra et al.](https://arxiv.org/abs/2609.09379) | CC BY 4.0 (the paper and its labels)           | Not added: the audited pages' captures aren't released, and the live sites have changed since the audits. What to do next is a maintainer decision, [proposed here](decisions/2027-01-02-mishra-live-pages.md).        |
+| [PACE](https://doi.org/10.5281/zenodo.21303068)   | CC BY 4.0 (dataset); the testbed code has none | Can be added. A follow-up PR may vendor a small sample scored on PACE's schema checks (not its axe-core results), with its numbers reported separately as agreement with those checks, not as recall against an audit. |
+| [AIMAC](https://github.com/GAAD-Foundation/AIMAC) | MIT (code only)                                | Not added: no generated pages are published to copy, and its only labels are axe-core results.                                                                                                                         |
 
 ## Results
 
