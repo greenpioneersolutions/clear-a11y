@@ -103,6 +103,12 @@ export interface ParityFacts {
    * state or landed in its content, `not-run` when no walk was needed.
    */
   walk: 'complete' | 'capped' | 'revealed' | 'not-run';
+  /**
+   * The keyboard got stuck on the state's last step (default). False when it got stuck on an
+   * earlier step of a path several steps deep (#193): that step's job was to show the next step's
+   * trigger, not the state itself.
+   */
+  lastStep?: boolean;
 }
 
 export type ParityReason = 'not-focusable' | 'keys-no-effect' | 'partial';
@@ -120,7 +126,7 @@ export type ParityVerdict =
        */
       proven: boolean;
     }
-  | { outcome: 'unjudged'; reason: 'missing' | 'widget' | 'unsafe' };
+  | { outcome: 'unjudged'; reason: 'missing' | 'widget' | 'unsafe' | 'path-unfinished' };
 
 /**
  * Pure analysis for keyboard/pointer-only-state (2.1.1): can keyboard users open what the pointer
@@ -143,6 +149,10 @@ export function parityVerdict(f: ParityFacts): ParityVerdict {
   if (f.shownOnFocus) return { outcome: 'reached', via: 'focus' };
   const tooltip = f.kind === 'tooltip';
   if (f.entry === 'none') {
+    // A Tab stop showed the next step's trigger, but the rest of the path wasn't followed.
+    if (f.walk === 'revealed' && f.lastStep === false) {
+      return { outcome: 'unjudged', reason: 'path-unfinished' };
+    }
     if (f.walk === 'revealed') return { outcome: 'reached', via: 'tab' };
     return {
       outcome: 'pointer-only',
@@ -179,7 +189,10 @@ export interface ParityTally {
   reached: number;
   /** Of those, the ones only the pointer opened (findings). */
   pointerOnly: number;
-  /** Of those, the ones the check couldn't judge (a widget's contract, unsafe keys, trigger gone). */
+  /**
+   * Of those, the ones the check couldn't judge (a widget's contract, unsafe keys, trigger gone, or
+   * a path whose rest wasn't followed).
+   */
   unjudged: number;
 }
 
@@ -229,13 +242,41 @@ export interface ParityMessageInput {
   entry: ParityEntry;
   keysTried: readonly ParityKey[];
   changedBy: ParityKey | null;
+  /**
+   * For a path several steps deep (#193): the steps before the one the keyboard got stuck on (the
+   * pointer action and the trigger's name or selector, page text quoted as data), this step's
+   * number from 1, and how many steps the path has. Absent for one-step states.
+   */
+  path?: {
+    earlier: readonly { pointer: 'click' | 'hover'; who: string }[];
+    step: number;
+    steps: number;
+  };
 }
 
-const opens = (i: Pick<ParityMessageInput, 'kind' | 'pointer' | 'triggerName' | 'trigger'>) => {
+const gerund = (pointer: 'click' | 'hover'): string =>
+  pointer === 'hover' ? 'resting the pointer on' : 'clicking';
+
+const opens = (
+  i: Pick<ParityMessageInput, 'kind' | 'pointer' | 'triggerName' | 'trigger' | 'path'>,
+) => {
   const who = i.triggerName ? `"${i.triggerName}"` : i.trigger;
   const noun = KIND_NOUN[i.kind] ?? 'content';
   const verb = i.pointer === 'hover' ? 'Resting the pointer on' : 'Clicking';
-  return { who, text: `${verb} ${who} opens ${noun}` };
+  const path = i.path && i.path.steps > 1 ? i.path : undefined;
+  if (!path) return { who, text: `${verb} ${who} opens ${noun}` };
+  if (path.step < path.steps) {
+    // Stuck before the last step: this step shows the way to the state.
+    return {
+      who,
+      text: `${verb} ${who} is step ${path.step} of ${path.steps} a mouse takes to open ${noun}`,
+    };
+  }
+  const before = path.earlier.map((e) => `${gerund(e.pointer)} ${e.who}`).join(', then ');
+  return {
+    who,
+    text: `After ${before || 'the earlier steps'}, ${gerund(i.pointer)} ${who} opens ${noun}`,
+  };
 };
 
 /** The finding's message. Pure. */

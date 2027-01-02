@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fernhill Outdoor: a menu only a mouse can open, inside a tab panel</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      main { padding: 16px; max-width: 40rem; }
+      a { color: #1a5fb4; }
+      [role='tablist'] { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #595959; }
+      [role='tab'] { font: inherit; padding: 8px 16px; color: #1a1a1a; background: #fff; border: 1px solid #595959; border-bottom: 0; cursor: pointer; }
+      /* The selected tab is bold with a thick bar under its name, not only a different colour. */
+      [role='tab'][aria-selected='true'] { font-weight: 700; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
+      [role='tabpanel'] { padding: 12px 0; }
+      .menu-toggle { display: inline-block; padding: 8px 4px; color: #1a5fb4; cursor: pointer; }
+      .actions-menu { list-style: none; margin: 0; padding: 0 0 0 12px; }
+      .actions-menu a { display: inline-block; padding: 8px 4px; }
+      :focus-visible { outline: 3px solid #1a5fb4; outline-offset: 2px; }
+    </style>
+  </head>
+  <body>
+    <!-- Seeded barrier (SC 2.1.1), two steps deep: the "Returns" tab is a working ARIA Authoring
+         Practices tab (Tab reaches the selected tab, Left and Right Arrow move between tabs and
+         show their panels), and its panel holds "Return options", a div with data-toggle="dropdown"
+         and a click listener. Clicking it opens a menu of return actions, but it has no tabindex,
+         nothing around or inside it takes focus, and no other control opens the menu, so a
+         keyboard user who opens the Returns panel still can't open the menu. The state explorer
+         reaches the menu with two clicks (the tab, then the div); the keyboard replay gets through
+         the first step with Right Arrow and stops at the second. -->
+    <main>
+      <h1>Your orders</h1>
+      <div role="tablist" aria-label="Order tools">
+        <button type="button" role="tab" id="tab-orders" aria-selected="true" aria-controls="panel-orders" tabindex="0">Orders</button>
+        <button type="button" role="tab" id="tab-returns" aria-selected="false" aria-controls="panel-returns" tabindex="-1">Returns</button>
+      </div>
+      <div role="tabpanel" id="panel-orders" aria-labelledby="tab-orders">
+        <p>Two orders on their way. <a href="/orders/track/">Track your parcels</a>.</p>
+      </div>
+      <div role="tabpanel" id="panel-returns" aria-labelledby="tab-returns" hidden>
+        <p>Returns are free for 60 days. <a href="/returns/policy/">Read the returns policy</a>.</p>
+        <div class="menu-toggle" id="returns-actions" data-toggle="dropdown">Return options</div>
+        <ul class="actions-menu" id="returns-menu" hidden>
+          <li><a href="/returns/start/">Start a return</a></li>
+          <li><a href="/returns/label/">Print a returns label</a></li>
+          <li><a href="/returns/status/">Check a return</a></li>
+        </ul>
+      </div>
+    </main>
+    <script>
+      // Tabs with automatic activation (ARIA Authoring Practices): roving tabindex, Left and Right
+      // Arrow, Home and End.
+      const tabs = [...document.querySelectorAll('[role=tab]')];
+      function select(tab) {
+        for (const t of tabs) {
+          const selected = t === tab;
+          t.setAttribute('aria-selected', String(selected));
+          t.tabIndex = selected ? 0 : -1;
+          document.getElementById(t.getAttribute('aria-controls')).hidden = !selected;
+        }
+        tab.focus();
+      }
+      tabs.forEach((tab, i) => {
+        tab.addEventListener('click', () => select(tab));
+        tab.addEventListener('keydown', (event) => {
+          const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[event.key];
+          if (next === undefined) return;
+          event.preventDefault();
+          select(tabs[(next + tabs.length) % tabs.length]);
+        });
+      });
+
+      // The barrier: a click listener on a div that can't take focus.
+      const toggle = document.getElementById('returns-actions');
+      const menu = document.getElementById('returns-menu');
+      toggle.addEventListener('click', () => {
+        menu.hidden = !menu.hidden;
+      });
+    </script>
+  </body>
+</html>

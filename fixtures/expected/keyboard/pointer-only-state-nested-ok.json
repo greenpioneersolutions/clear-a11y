@@ -1,0 +1,6 @@
+{
+  "page": "keyboard/pointer-only-state-nested-ok.html",
+  "title": "Fernhill Outdoor: a menu the keyboard can open, inside a tab panel",
+  "correctPattern": true,
+  "issues": []
+}

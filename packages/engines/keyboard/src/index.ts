@@ -26,6 +26,8 @@ export {
 } from './rules/hover-link-unreachable.js';
 export {
   checkStateParity,
+  type KeyStep,
+  type ParityOutcome,
   type PointerState,
   type PointerStep,
   type StateParityOptions,
@@ -38,6 +40,7 @@ export {
   type ParityEntry,
   type ParityFacts,
   type ParityKey,
+  type ParityMessageInput,
   type ParityTally,
   type ParityVerdict,
 } from './rules/pointer-only-state.js';

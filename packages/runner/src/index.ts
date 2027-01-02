@@ -80,6 +80,7 @@ export {
   measureStepTarget,
 } from './text-spacing-journey-page.js';
 export { addReplayStyle, installReplayStyle, REPLAY_STYLE_ID } from './replay-style.js';
+export { parityMetric, type PageKeyboardParity } from './state-parity.js';
 export type {
   FlowStepJourney,
   FlowStepScanResult,

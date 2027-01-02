@@ -52,6 +52,7 @@ import {
 import { runCriterionSuiteCli } from './suites/main.js';
 import { SHARD_KIND, SHARD_VERSION, shardFileName, type BenchShardFile } from './shards.js';
 import { createTabWalkTimingLog, summarizeTabWalkTiming } from './tab-walk-timing.js';
+import { keyboardParityLine, summarizeKeyboardParity } from './keyboard-parity.js';
 import {
   listTargetSizeDisagreements,
   targetSizeDisagreementsLine,
@@ -190,6 +191,10 @@ async function main() {
     `Site scan: ${site.expected.length} page(s) in ${Math.round(siteScanMs / 1000)} s` +
       (args.colorSchemes ? ` (colour schemes: ${args.colorSchemes.join(', ')})` : ''),
   );
+  // "N of M mouse-reachable states reached by keyboard" over the pages scanned (#193). Reporting
+  // only; a sharded run prints its own shard's line.
+  const parityLine = keyboardParityLine(summarizeKeyboardParity(site.keyboardParity));
+  if (parityLine) console.log(parityLine);
   // The layers below are scored on their own. In a sharded run only shard 1 runs them.
   const layers = !args.shard || args.shard.index === 1;
   // Repo layer: static lint of fixtures/repos/*, scored separately (site numbers are unchanged).

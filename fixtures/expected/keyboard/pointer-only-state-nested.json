@@ -1,0 +1,15 @@
+{
+  "page": "keyboard/pointer-only-state-nested.html",
+  "title": "Fernhill Outdoor: a menu only a mouse can open, inside a tab panel",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "keyboard/pointer-only-state-nested#returns-actions",
+      "wcag": ["2.1.1", "4.1.2"],
+      "selector": "#returns-actions",
+      "layer": "keyboard",
+      "description": "The Returns tab panel holds \"Return options\", a div with data-toggle=\"dropdown\" and a click listener. A mouse opens its menu of return actions with two clicks (the Returns tab, then the div). The keyboard opens the Returns panel with Right Arrow, but the div has no tabindex and no other control opens the menu, so keyboard users can't open it.",
+      "ruleId": "keyboard/pointer-only-state"
+    }
+  ]
+}

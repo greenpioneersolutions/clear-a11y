@@ -3,11 +3,15 @@ import { createFinding, type Finding, type Tier } from '@clear-a11y/core';
 import { mergeStateParityOverlaps, STATE_PARITY_OVERLAPS } from './dedupe.js';
 import {
   createStateParityCheck,
+  nestedRoom,
+  nestedSeedsOf,
+  parityMetric,
   pointerStatesOf,
   pointerStepsOf,
   STATE_PARITY_RULE_ID,
   stateParityBudgetMs,
   stateParityCheckEnabled,
+  type PageKeyboardParity,
   type StateParityDeps,
 } from './state-parity.js';
 import type { DiscoveredState } from './states.js';
@@ -168,6 +172,166 @@ describe('createStateParityCheck', () => {
       expect.any(Array),
       expect.objectContaining({ maxStates: 3 }),
     );
+  });
+});
+
+describe('multi-step paths (#193)', () => {
+  const nested = state({
+    id: 'menu:open#returns',
+    label:
+      'Menu opened by click on "Return options", after: Tab panel opened by click on "Returns"',
+    meta: {
+      kind: 'menu',
+      triggerSelector: '#returns-actions',
+      contentSelectors: ['#returns-menu'],
+    },
+    action: {
+      type: 'sequence',
+      steps: [
+        { type: 'click', selector: '#tab-returns' },
+        { type: 'click', selector: '#returns-actions' },
+      ],
+    },
+  });
+  const tally = { checked: 2, reached: 1, pointerOnly: 1, unjudged: 0 };
+
+  it('hands engine-states the one-step states as seeds', () => {
+    expect(nestedSeedsOf(pointerStatesOf([state()]))).toEqual([
+      {
+        id: 'menu:open#account',
+        kind: 'menu',
+        label: 'Menu opened by click on "Account"',
+        steps: [{ type: 'click', selector: '#account-toggle' }],
+        content: ['#account-menu'],
+      },
+    ]);
+  });
+
+  it('looks for deeper states only while the check cap has room', () => {
+    const opts = { maxStateParityChecks: 10, maxStateParityPaths: 5, maxStateParityDepth: 3 };
+    expect(nestedRoom(opts, 2)).toBe(5);
+    expect(nestedRoom(opts, 7)).toBe(3);
+    expect(nestedRoom(opts, 10)).toBe(0);
+    expect(nestedRoom(opts, 12)).toBe(0);
+    expect(nestedRoom({ ...opts, maxStateParityPaths: 0 }, 2)).toBe(0);
+    expect(nestedRoom({ ...opts, maxStateParityDepth: 1 }, 2)).toBe(0);
+  });
+
+  it('checks the deeper states after the one-step ones, with the depth, room and half the budget', async () => {
+    const deps: StateParityDeps = {
+      deepen: vi.fn(async () => ({ states: [nested], cut: false })),
+      check: vi.fn(async () => ({
+        findings: [],
+        tally,
+        outcomes: [
+          { state: 'menu:open#account', steps: 1, outcome: 'reached' as const },
+          { state: 'menu:open#returns', steps: 2, outcome: 'pointer-only' as const },
+        ],
+      })),
+    };
+    const seen: PageKeyboardParity[] = [];
+    const step = createStateParityCheck([state()], deps, (p) => seen.push(p)) as Engine;
+    const ctx = ctxWith();
+    await step.run(ctx);
+    expect(deps.deepen).toHaveBeenCalledWith(ctx, expect.any(Array), {
+      maxDepth: 3,
+      maxPaths: 5,
+      budgetMs: 10_000,
+    });
+    const checked = (deps.check as ReturnType<typeof vi.fn>).mock.calls[0]?.[1] as {
+      id: string;
+      steps: unknown[];
+    }[];
+    expect(checked.map((s) => [s.id, s.steps.length])).toEqual([
+      ['menu:open#account', 1],
+      ['menu:open#returns', 2],
+    ]);
+    expect(seen).toEqual([
+      {
+        url: 'https://a.test/',
+        viewport: 'desktop',
+        state: 'default',
+        mouseReachable: 2,
+        checked: 2,
+        reached: 1,
+        pointerOnly: 1,
+        unjudged: 0,
+        multiStep: { mouseReachable: 1, checked: 1, reached: 0, pointerOnly: 1 },
+        maxDepth: 2,
+        complete: true,
+      },
+    ]);
+    expect(ctx.reportIncomplete).not.toHaveBeenCalled();
+  });
+
+  it('reports the rule as cut short when the search ran out of time, and the metric as incomplete', async () => {
+    const deps: StateParityDeps = {
+      deepen: vi.fn(async () => ({ states: [], cut: true })),
+      check: vi.fn(async () => ({
+        findings: [],
+        tally: { checked: 1, reached: 1, pointerOnly: 0, unjudged: 0 },
+      })),
+    };
+    const seen: PageKeyboardParity[] = [];
+    const step = createStateParityCheck([state()], deps, (p) => seen.push(p)) as Engine;
+    const ctx = ctxWith();
+    await step.run(ctx);
+    expect(ctx.reportIncomplete).toHaveBeenCalledWith('time-budget', {
+      ruleId: STATE_PARITY_RULE_ID,
+    });
+    expect(seen[0]?.complete).toBe(false);
+  });
+
+  it('goes on with the one-step states when the search fails', async () => {
+    const deps: StateParityDeps = {
+      deepen: vi.fn(async () => {
+        throw new Error('boom');
+      }),
+      check: vi.fn(async () => ({
+        findings: [],
+        tally: { checked: 1, reached: 1, pointerOnly: 0, unjudged: 0 },
+      })),
+    };
+    const step = createStateParityCheck([state()], deps) as Engine;
+    const ctx = ctxWith();
+    await step.run(ctx);
+    expect(deps.check).toHaveBeenCalled();
+    expect(ctx.reportIncomplete).toHaveBeenCalledWith('incomplete', {
+      ruleId: STATE_PARITY_RULE_ID,
+    });
+  });
+
+  it('does not search when the one-step states fill the cap, or with maxStateParityPaths at 0', async () => {
+    const deps: StateParityDeps = {
+      deepen: vi.fn(async () => ({ states: [], cut: false })),
+      check: vi.fn(async () => ({
+        findings: [],
+        tally: { checked: 1, reached: 1, pointerOnly: 0, unjudged: 0 },
+      })),
+    };
+    const step = createStateParityCheck([state()], deps) as Engine;
+    await step.run(ctxWith({ maxStateParityChecks: 1 }));
+    await step.run(ctxWith({ maxStateParityPaths: 0 }));
+    expect(deps.deepen).not.toHaveBeenCalled();
+  });
+
+  it('builds the metric from the tally, counting unchecked states as incomplete', () => {
+    const states = pointerStatesOf([state(), nested]);
+    const m = parityMetric({
+      url: 'https://a.test/',
+      viewport: 'desktop',
+      states,
+      result: { tally: { checked: 1, reached: 1, pointerOnly: 0, unjudged: 0 } },
+      searchCut: false,
+    });
+    expect(m).toMatchObject({
+      mouseReachable: 2,
+      checked: 1,
+      reached: 1,
+      multiStep: { mouseReachable: 1, checked: 0, reached: 0, pointerOnly: 0 },
+      maxDepth: 2,
+      complete: false,
+    });
   });
 });
 

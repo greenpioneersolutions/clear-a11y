@@ -19,6 +19,7 @@ import {
   type ParityEntry,
   type ParityFacts,
   type ParityKey,
+  type ParityMessageInput,
   type ParityTally,
   type ParityVerdict,
 } from '../rules/pointer-only-state.js';
@@ -69,6 +70,33 @@ export interface StateParityResult {
   findings: Finding[];
   /** "N of M" for the page: how many pointer-opened states the keyboard reached. */
   tally: ParityTally;
+  /** Each checked state's outcome and path length, in check order (for the runner's metric). */
+  outcomes?: ParityOutcome[];
+}
+
+/** What the check decided for one state. */
+export interface ParityOutcome {
+  /** The state's id. */
+  state: string;
+  /** Pointer steps in its path (1 for a state one step deep). */
+  steps: number;
+  outcome: ParityVerdict['outcome'];
+}
+
+/** One step of a path the keyboard did, for the finding's evidence (#193). */
+export interface KeyStep {
+  /** The step's number, from 1. */
+  step: number;
+  /** The pointer step's trigger. */
+  trigger: string;
+  /** How keyboard users got to it: an entry point, or the arrow keys of its tab list. */
+  entry: ParityEntry | 'tablist';
+  /** The element that got focus, or null when nothing was needed. */
+  entrySelector: string | null;
+  /** Focus alone did it, keys did, or its result was already showing. */
+  via: 'focus' | 'keys' | 'shown';
+  /** Keys pressed, in order ("ArrowRight", "Enter", "Space", "ArrowDown"). */
+  keys: string[];
 }
 
 /** Roles of items in composite widgets, and of fields: engine-widgets checks their contracts. */
@@ -127,14 +155,17 @@ interface EntryInfo {
  * Runs in the page (self-contained; needs `ensureHelpers`). Where keyboard users would start to
  * use the trigger: the trigger when Tab stops on it, the control around it, the first control in
  * it, or the field its `<label>` labels. With none, the focusable controls elsewhere that name the
- * state's content (`aria-controls`, `href="#id"`, `popovertarget`, `data-target`). Also says
- * whether the trigger belongs to a composite widget or is a field (engine-widgets' contracts).
+ * state's content (`aria-controls`, `href="#id"`, `popovertarget`, `data-target`), other than the
+ * `exclude`d ones. Also says whether the trigger belongs to a composite widget or is a field
+ * (engine-widgets' contracts).
  */
 export function parityEntry(args: {
   trigger: string;
   content: string[];
   widgetRoles: string[];
   containers: string[];
+  /** Controls never taken as another way in: the earlier steps' triggers and entry points. */
+  exclude?: string[];
 }): EntryInfo {
   const H = window.__clearA11y as PageHelpers;
   const empty: EntryInfo = {
@@ -278,9 +309,11 @@ export function parityEntry(args: {
       }
       return out;
     };
+    // An earlier step's control (a tab naming the panel the content sits in) already did its job.
+    const excluded = (args.exclude ?? []).map((sel) => H.query(sel)).filter(Boolean);
     for (const c of Array.from(document.querySelectorAll(controls))) {
       if (alternatives.length >= 2) break;
-      if (c === el || el.contains(c) || !usable(c)) continue;
+      if (c === el || el.contains(c) || excluded.includes(c) || !usable(c)) continue;
       if (!names(c).some((id) => ids.has(id))) continue;
       alternatives.push({
         selector: H.selector(c),
@@ -343,7 +376,66 @@ export function walkProbe(contents: string[][]): { active: string; hits: boolean
   };
 }
 
-const keyName = (k: ParityKey): string => (k === 'Space' ? ' ' : k);
+/** Runs in the page (needs `ensureHelpers`). True when the element at `selector` is showing. */
+export function shownNow(selector: string): boolean {
+  const H = window.__clearA11y as PageHelpers;
+  const el = H.query(selector);
+  return !!el && H.isVisible(el);
+}
+
+/** Runs in the page (needs `ensureHelpers`). True when the element at `selector` has focus. */
+export function focusedNow(selector: string): boolean {
+  const H = window.__clearA11y as PageHelpers;
+  const el = H.query(selector);
+  return !!el && H.deepActive() === el;
+}
+
+/**
+ * Runs in the page (self-contained; needs `ensureHelpers`). For a `tab` trigger in a `tablist`:
+ * the tab Tab stops on (roving `tabindex`), how many tabs are showing, and whether the list is
+ * vertical. `entry` is null when the trigger isn't a tab in a list or no tab takes focus.
+ */
+export function tabListEntry(trigger: string): {
+  entry: string | null;
+  tabs: number;
+  vertical: boolean;
+  /** Enter or Space on the trigger could submit a form (a `<button role="tab">` in a form). */
+  submits: boolean;
+  /** The trigger's name, to keep away from destructive names (page text: untrusted). */
+  name: string;
+} {
+  const H = window.__clearA11y as PageHelpers;
+  const none = { entry: null, tabs: 0, vertical: false, submits: false, name: '' };
+  const el = H.query(trigger);
+  if (!(el instanceof HTMLElement)) return none;
+  if ((el.getAttribute('role') ?? '').trim().toLowerCase() !== 'tab') return none;
+  const list = el.closest('[role="tablist"]');
+  if (!list) return none;
+  const tabs = Array.from(list.querySelectorAll('[role="tab"]')).filter(
+    (t): t is HTMLElement => t instanceof HTMLElement && H.isVisible(t),
+  );
+  const usable = (t: HTMLElement) =>
+    t.tabIndex >= 0 && !(t as HTMLButtonElement).disabled && !t.closest('[inert]');
+  // The trigger itself when Tab stops on it, else the tab the list's roving tabindex leaves in.
+  const entry = tabs.includes(el) && usable(el) ? el : (tabs.find(usable) ?? null);
+  const form = (el as HTMLButtonElement).form ?? null;
+  return {
+    entry: entry ? H.selector(entry) : null,
+    tabs: tabs.length,
+    vertical: (list.getAttribute('aria-orientation') ?? '').trim().toLowerCase() === 'vertical',
+    submits:
+      !!form &&
+      ((el instanceof HTMLButtonElement && el.type === 'submit') ||
+        (el instanceof HTMLInputElement && (el.type === 'submit' || el.type === 'image'))),
+    name: (el.getAttribute('aria-label') ?? el.textContent ?? '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 80),
+  };
+}
+
+/** The key Playwright presses for a key name of the evidence. */
+const keyName = (k: string): string => (k === 'Space' ? ' ' : k);
 
 /**
  * Checks from the keyboard the states another engine opened with a click or a hover
@@ -412,8 +504,24 @@ interface Checked {
   state: PointerState;
   /** The step the keyboard got stuck on (or the last one). */
   step: PointerStep;
+  /** Its index in the state's steps. */
+  stepIndex: number;
   info: EntryInfo;
   facts: ParityFacts;
+  /** The steps before it that the keyboard did, in order. */
+  path: DoneStep[];
+  /**
+   * What the shared Tab walk looks for when the step has no way in: the state's content on its
+   * last step, or the next step's trigger on an earlier one.
+   */
+  walkContent: string[];
+}
+
+/** One finding per trigger: later states stuck on the same trigger are listed in its evidence. */
+interface FindingGroup {
+  c: Checked;
+  v: Extract<ParityVerdict, { outcome: 'pointer-only' }>;
+  also: string[];
 }
 
 async function checkStates(
@@ -454,13 +562,24 @@ async function checkStates(
     }
   }
 
-  // States with no way in from their trigger share one Tab walk over the whole page.
+  // Steps with no way in share one Tab walk over the whole page, from a fresh load. Only first
+  // steps take it: a later step's trigger needs the earlier steps done first, which a walk from a
+  // fresh load doesn't do, so those stay `not-run` (never `proven`).
   const walkers = checked.filter(
-    (c) => !c.facts.missing && !c.facts.shownAtRest && !c.facts.widget && c.facts.entry === 'none',
+    (c) =>
+      !c.facts.missing &&
+      !c.facts.shownAtRest &&
+      !c.facts.widget &&
+      c.facts.entry === 'none' &&
+      c.stepIndex === 0,
   );
   if (walkers.length) {
     if (dirty || !isSameDocument(page.url(), run.url)) await fresh(page, run, ctx);
-    const walk = await tabWalk(ctx, walkers, run).catch(() => undefined);
+    const walk = await tabWalk(
+      ctx,
+      walkers.map((c) => c.walkContent),
+      run,
+    ).catch(() => undefined);
     walkers.forEach((c, i) => {
       c.facts.walk = walk ? (walk.revealed[i] ? 'revealed' : walk.end) : 'capped';
     });
@@ -468,11 +587,24 @@ async function checkStates(
 
   const verdicts: ParityVerdict[] = checked.map((c) => parityVerdict(c.facts));
   const tally = parityTally(verdicts);
-  const findings: Finding[] = [];
+  const outcomes: ParityOutcome[] = checked.map((c, i) => ({
+    state: c.state.id,
+    steps: c.state.steps.length,
+    outcome: verdicts[i]?.outcome ?? 'unjudged',
+  }));
+  // One finding per trigger: a path stuck on a trigger another state is already stuck on (its
+  // one-step state, or a shorter path) adds its state to that finding instead of a second one.
+  const groups = new Map<string, FindingGroup>();
   checked.forEach((c, i) => {
     const v = verdicts[i];
     if (v?.outcome !== 'pointer-only') return;
-    const message = {
+    const group = groups.get(c.step.selector);
+    if (group) group.also.push(c.state.id);
+    else groups.set(c.step.selector, { c, v, also: [] });
+  });
+  const findings: Finding[] = [...groups.values()].map(({ c, v, also }) => {
+    const multi = c.state.steps.length > 1;
+    const message: ParityMessageInput = {
       kind: c.state.kind,
       pointer: c.step.action,
       triggerName: c.info.triggerName,
@@ -481,51 +613,66 @@ async function checkStates(
       entry: c.facts.entry,
       keysTried: c.facts.keysTried,
       changedBy: c.facts.changedBy,
-    };
-    findings.push(
-      createFinding({
-        ruleId,
-        wcag: pointerOnlyStateRule.wcag,
-        tier: v.tier,
-        // Just under the rules it overlaps with, so theirs is kept on an equal tier (dedupe.ts).
-        confidence: v.tier === 'likely' ? (v.proven ? 0.75 : 0.7) : 0.5,
-        engine: ENGINE_NAME,
-        page: { url: ctx.url, state: ctx.state, viewport: ctx.viewport.name },
-        target: {
-          selector: c.step.selector,
-          ...(c.info.triggerName ? { name: c.info.triggerName } : {}),
-        },
-        message: parityMessage(message),
-        ...(v.tier === 'needs-review' ? { question: parityQuestion(message) } : {}),
-        fix: pointerOnlyStateRule.fix,
-        evidence: {
-          ...(c.info.html ? { html: c.info.html } : {}),
-          data: {
-            reason: v.reason,
-            // A deterministic case, measured before any promotion to `violation` (#193).
-            proven: v.proven,
-            state: c.state.id,
-            stateLabel: c.state.label,
-            kind: c.state.kind,
-            // Both paths: what the pointer did, and what the keyboard tried.
-            pointerPath: c.state.steps.map((s) => ({ action: s.action, selector: s.selector })),
-            keyboardPath: {
-              entry: c.facts.entry,
-              entrySelector: c.info.selector,
-              focusShowedIt: c.facts.shownOnFocus,
-              keysTried: c.facts.keysTried,
-              keysSkipped: c.facts.keysSkipped,
-              changedBy: c.facts.changedBy,
-              tabWalk: c.facts.walk,
+      ...(multi
+        ? {
+            path: {
+              earlier: c.state.steps.slice(0, c.stepIndex).map((s, j) => ({
+                pointer: s.action,
+                who: c.path[j]?.triggerName ? `"${c.path[j]?.triggerName}"` : s.selector,
+              })),
+              step: c.stepIndex + 1,
+              steps: c.state.steps.length,
             },
-            // "N of M" for the page: pointer-opened states the keyboard reached.
-            parity: { reached: tally.reached, checked: tally.checked },
+          }
+        : {}),
+    };
+    return createFinding({
+      ruleId,
+      wcag: pointerOnlyStateRule.wcag,
+      tier: v.tier,
+      // Just under the rules it overlaps with, so theirs is kept on an equal tier (dedupe.ts).
+      confidence: v.tier === 'likely' ? (v.proven ? 0.75 : 0.7) : 0.5,
+      engine: ENGINE_NAME,
+      page: { url: ctx.url, state: ctx.state, viewport: ctx.viewport.name },
+      target: {
+        selector: c.step.selector,
+        ...(c.info.triggerName ? { name: c.info.triggerName } : {}),
+      },
+      message: parityMessage(message),
+      ...(v.tier === 'needs-review' ? { question: parityQuestion(message) } : {}),
+      fix: pointerOnlyStateRule.fix,
+      evidence: {
+        ...(c.info.html ? { html: c.info.html } : {}),
+        data: {
+          reason: v.reason,
+          // A deterministic case, measured before any promotion to `violation` (#193).
+          proven: v.proven,
+          state: c.state.id,
+          stateLabel: c.state.label,
+          kind: c.state.kind,
+          // Both paths: what the pointer did, and what the keyboard did up to the step it got
+          // stuck on (`stuckAtStep`, from 1; `stepsDone` are the steps before it).
+          pointerPath: c.state.steps.map((s) => ({ action: s.action, selector: s.selector })),
+          keyboardPath: {
+            stuckAtStep: c.stepIndex + 1,
+            stepsDone: c.path.map(({ triggerName: _name, ...step }) => step),
+            entry: c.facts.entry,
+            entrySelector: c.info.selector,
+            focusShowedIt: c.facts.shownOnFocus,
+            keysTried: c.facts.keysTried,
+            keysSkipped: c.facts.keysSkipped,
+            changedBy: c.facts.changedBy,
+            tabWalk: c.facts.walk,
           },
+          // Other states whose path got stuck on the same trigger.
+          ...(also.length ? { alsoBlocks: also } : {}),
+          // "N of M" for the page: pointer-opened states the keyboard reached.
+          parity: { reached: tally.reached, checked: tally.checked },
         },
-      }),
-    );
+      },
+    });
   });
-  return { findings, tally };
+  return { findings, tally, outcomes };
 }
 
 async function fresh(page: Page, run: Run, ctx: PageContext): Promise<void> {
@@ -540,17 +687,17 @@ async function settleClean(page: Page, settleMs: number): Promise<void> {
   if (settleMs > 0) await page.waitForTimeout(settleMs);
 }
 
-/** Polls `verify` until it holds or `waitMs` passes. */
-async function opensWithin(page: Page, state: PointerState, waitMs: number): Promise<boolean> {
+/** Polls `check` until it holds or `waitMs` passes. */
+async function holdsWithin(check: () => Promise<boolean>, page: Page, waitMs: number) {
   const until = Date.now() + waitMs;
   for (;;) {
-    if (await state.verify(page).catch(() => false)) return true;
+    if (await check().catch(() => false)) return true;
     if (Date.now() >= until) return false;
     await page.waitForTimeout(100);
   }
 }
 
-const blankFacts = (kind: string): ParityFacts => ({
+const blankFacts = (kind: string, lastStep: boolean): ParityFacts => ({
   kind,
   missing: false,
   shownAtRest: false,
@@ -562,52 +709,170 @@ const blankFacts = (kind: string): ParityFacts => ({
   openedBy: null,
   changedBy: null,
   walk: 'not-run',
+  lastStep,
 });
 
+/** A step the keyboard did, with the trigger's name for the message (page text: untrusted). */
+type DoneStep = KeyStep & { triggerName: string };
+
 /**
- * One state: each pointer step replayed with keys only. An earlier step counts as done when a
- * key changed the page; the last when the state opened. Stops at the first step the keyboard
- * can't do and returns that step's facts.
+ * A step whose trigger is a tab in a tab list, done the way the ARIA Authoring Practices tab
+ * pattern expects: focus the tab Tab stops on, then the arrow key along the list until the trigger
+ * has focus, then Enter and Space when moving focus didn't already show the step's result
+ * (manual activation). Returns the keys and what did it, or null when the list doesn't work that
+ * way (engine-widgets checks the tab contract, so the step is left unjudged).
+ */
+async function tabListStep(
+  ctx: PageContext,
+  trigger: string,
+  done: () => Promise<boolean>,
+  run: Run,
+): Promise<{ entry: string; keys: string[]; by: 'focus' | ParityKey } | null> {
+  const page = ctx.page;
+  const list = await page.evaluate(tabListEntry, trigger);
+  if (!list.entry || !list.tabs) return null;
+  if (!(await page.evaluate(focusOn, list.entry))) return null;
+  if (run.settleMs > 0) await page.waitForTimeout(run.settleMs);
+  const arrow = list.vertical ? 'ArrowDown' : 'ArrowRight';
+  const keys: string[] = [];
+  for (let i = 0; i <= list.tabs; i++) {
+    if (pastDeadline(ctx, run.deadline)) throw new ParityCut();
+    if (await page.evaluate(focusedNow, trigger)) {
+      if (await holdsWithin(done, page, run.openWaitMs))
+        return { entry: list.entry, keys, by: 'focus' };
+      // Manual activation, unless pressing could submit a form or the name says it isn't safe.
+      if (list.submits || unsafeToPress(list.name)) return null;
+      for (const key of ['Enter', 'Space'] as const) {
+        await page.keyboard.press(keyName(key));
+        keys.push(key);
+        if (run.settleMs > 0) await page.waitForTimeout(run.settleMs);
+        if (!isSameDocument(page.url(), run.url)) return null;
+        if (await holdsWithin(done, page, run.openWaitMs))
+          return { entry: list.entry, keys, by: key };
+      }
+      return null;
+    }
+    await page.keyboard.press(arrow);
+    keys.push(arrow);
+    if (run.settleMs > 0) await page.waitForTimeout(run.settleMs);
+    if (!isSameDocument(page.url(), run.url)) return null;
+  }
+  return null;
+}
+
+/**
+ * One state: each pointer step replayed with keys only (#193). An earlier step counts as done
+ * when its result shows the next step's trigger; the last when the state opened as engine-states'
+ * own check sees it. A tab in a tab list is reached with its arrow keys; any other trigger through
+ * its keyboard entry point (or, with none, a control that names what the step shows). Stops at the
+ * first step the keyboard can't do and returns that step's facts, with the steps done before it.
  */
 async function checkState(ctx: PageContext, state: PointerState, run: Run): Promise<Checked> {
   const page = ctx.page;
   const last = state.steps.length - 1;
   const lastStep = state.steps[last];
   if (!lastStep) throw new Error(`state ${state.id} has no steps`);
-  /** Keys that did the earlier steps, replayed after each reload. */
-  const done: { selector: string; key: ParityKey | 'focus' }[] = [];
+  /** Focus and keys that did the earlier steps, replayed after each reload. */
+  const replays: { selector: string; keys: string[] }[] = [];
+  const path: DoneStep[] = [];
   const replayDone = async (): Promise<void> => {
     await fresh(page, run, ctx);
     await ensureHelpers(page);
     await settleClean(page, 0);
-    for (const d of done) {
-      await page.evaluate(focusOn, d.selector);
-      if (d.key !== 'focus') await page.keyboard.press(keyName(d.key));
+    for (const r of replays) {
+      await page.evaluate(focusOn, r.selector);
       if (run.settleMs > 0) await page.waitForTimeout(run.settleMs);
+      for (const key of r.keys) {
+        await page.keyboard.press(keyName(key));
+        if (run.settleMs > 0) await page.waitForTimeout(run.settleMs);
+      }
     }
   };
   await ensureHelpers(page);
   await settleClean(page, run.settleMs);
-  const facts = blankFacts(state.kind);
+  const facts = blankFacts(state.kind, last === 0);
+  const stuck = (i: number, step: PointerStep, info: EntryInfo, walkContent: string[]) => ({
+    state,
+    step,
+    stepIndex: i,
+    info,
+    facts,
+    path: [...path],
+    walkContent,
+  });
   if (await state.verify(page).catch(() => false)) {
     facts.shownAtRest = true;
-    return { state, step: lastStep, info: emptyInfo(), facts };
+    facts.lastStep = true;
+    return stuck(last, lastStep, emptyInfo(), []);
   }
 
   for (const [i, step] of state.steps.entries()) {
     const isLast = i === last;
-    Object.assign(facts, blankFacts(state.kind));
+    const next = state.steps[i + 1];
+    Object.assign(facts, blankFacts(state.kind, isLast));
+    /** This step's result: the state open (last step), else the next step's trigger showing. */
+    const doneNow = (): Promise<boolean> =>
+      isLast || !next
+        ? state.verify(page).catch(() => false)
+        : page.evaluate(shownNow, next.selector).catch(() => false);
+    const done = (): Promise<boolean> => holdsWithin(doneNow, page, run.openWaitMs);
+    const walkContent = isLast || !next ? [...state.content] : [next.selector];
+    // An earlier step whose result already shows isn't needed.
+    if (!isLast && (await doneNow())) {
+      path.push({
+        step: i + 1,
+        trigger: step.selector,
+        triggerName: '',
+        entry: 'none',
+        entrySelector: null,
+        via: 'shown',
+        keys: [],
+      });
+      continue;
+    }
     const info = await page.evaluate(parityEntry, {
       trigger: step.selector,
-      content: isLast ? [...state.content] : [],
+      content: walkContent,
       widgetRoles: WIDGET_ROLES,
       containers: COMPOSITE_CONTAINERS,
+      exclude: [
+        ...state.steps.slice(0, i).map((s) => s.selector),
+        ...replays.map((r) => r.selector),
+      ],
     });
-    if (!info.found) return { state, step, info, facts: { ...facts, missing: true } };
-    if (info.widget) return { state, step, info, facts: { ...facts, widget: true } };
+    if (!info.found) {
+      facts.missing = true;
+      return stuck(i, step, info, walkContent);
+    }
+    if (info.widget) {
+      // A tab in a tab list: its arrow keys, as the tab pattern expects. Other widgets' keyboard
+      // contracts belong to engine-widgets, so the state is left unjudged.
+      const tab = await tabListStep(ctx, step.selector, doneNow, run);
+      if (!tab) {
+        facts.widget = true;
+        return stuck(i, step, info, walkContent);
+      }
+      replays.push({ selector: tab.entry, keys: tab.keys });
+      if (isLast) {
+        if (tab.by === 'focus') facts.shownOnFocus = true;
+        else facts.openedBy = tab.by;
+        facts.keysTried = tab.by === 'focus' ? [] : [tab.by];
+        return stuck(i, step, info, walkContent);
+      }
+      path.push({
+        step: i + 1,
+        trigger: step.selector,
+        triggerName: info.triggerName,
+        entry: 'tablist',
+        entrySelector: tab.entry,
+        via: 'keys',
+        keys: tab.keys,
+      });
+      continue;
+    }
     facts.entry = info.entry;
 
-    // The ways in, in order: the entry point, else (last step only) controls naming the content.
+    // The ways in, in order: the entry point, else controls naming what the step shows.
     const ways: { selector: string; role: Parameters<typeof parityKeys>[0]; entry: ParityEntry }[] =
       [];
     if (info.selector) {
@@ -624,7 +889,7 @@ async function checkState(ctx: PageContext, state: PointerState, run: Run): Prom
           unsafe: unsafeToPress(info.name),
         },
       });
-    } else if (isLast) {
+    } else {
       for (const alt of info.alternatives) {
         ways.push({
           selector: alt.selector,
@@ -641,26 +906,23 @@ async function checkState(ctx: PageContext, state: PointerState, run: Run): Prom
         });
       }
     }
-    // No way in at all: the Tab walk decides (last step), or the state can't be reached.
-    if (!ways.length) return { state, step, info, facts };
+    // No way in at all: the Tab walk decides (first steps only), or the state can't be reached.
+    if (!ways.length) return stuck(i, step, info, walkContent);
 
     let reached: ParityKey | 'focus' | null = null;
+    let reachedWay: string | null = null;
     const tried: ParityKey[] = [];
     const skipped: ParityKey[] = [];
     for (const way of ways) {
       if (reached) break;
       facts.entry = way.entry;
-      const opened = async (): Promise<boolean> =>
-        isLast ? opensWithin(page, state, run.openWaitMs) : false;
       // Focus alone (a `:focus-within` rule or a focus listener) may show it.
-      const before = await page.evaluate(drawnSignature);
       if (!(await page.evaluate(focusOn, way.selector))) continue;
       if (run.settleMs > 0) await page.waitForTimeout(run.settleMs);
-      const afterFocus = await page.evaluate(drawnSignature);
-      if (isLast ? await state.verify(page).catch(() => false) : afterFocus !== before) {
+      if (await doneNow()) {
         facts.shownOnFocus = true;
         reached = 'focus';
-        done.push({ selector: way.selector, key: 'focus' });
+        reachedWay = way.selector;
         break;
       }
       const { keys, skipped: notPressed } = parityKeys(way.role);
@@ -681,33 +943,37 @@ async function checkState(ctx: PageContext, state: PointerState, run: Run): Prom
           facts.changedBy ??= key;
           continue;
         }
-        if (await opened()) {
+        if (await done()) {
           reached = key;
-          done.push({ selector: way.selector, key });
+          reachedWay = way.selector;
           break;
         }
         const now = await page.evaluate(drawnSignature).catch(() => sig);
         if (now !== sig) {
+          // The key changed the page, but not as the pointer did: a partial match.
           pageDirty = true;
-          if (isLast) facts.changedBy ??= key;
-          else {
-            reached = key;
-            done.push({ selector: way.selector, key });
-            break;
-          }
+          facts.changedBy ??= key;
         }
       }
     }
     facts.keysTried = tried;
     facts.keysSkipped = skipped;
     if (reached && reached !== 'focus') facts.openedBy = reached;
-    // The keyboard got stuck here: this step's facts decide.
-    if (!reached) return { state, step, info, facts };
-    if (isLast) return { state, step, info, facts };
-    facts.changedBy = null;
+    // The keyboard got stuck here, or this was the last step: this step's facts decide.
+    if (!reached || !reachedWay || isLast) return stuck(i, step, info, walkContent);
+    replays.push({ selector: reachedWay, keys: reached === 'focus' ? [] : [reached] });
+    path.push({
+      step: i + 1,
+      trigger: step.selector,
+      triggerName: info.triggerName,
+      entry: facts.entry,
+      entrySelector: reachedWay,
+      via: reached === 'focus' ? 'focus' : 'keys',
+      keys: reached === 'focus' ? [] : [reached],
+    });
   }
   // Unreachable: the loop returns on the last step.
-  return { state, step: lastStep, info: emptyInfo(), facts };
+  return stuck(last, lastStep, emptyInfo(), []);
 }
 
 function emptyInfo(): EntryInfo {
@@ -736,20 +1002,22 @@ function emptyInfo(): EntryInfo {
  */
 async function tabWalk(
   ctx: PageContext,
-  states: readonly Checked[],
+  contents: readonly string[][],
   run: Run,
 ): Promise<{ end: 'complete' | 'capped'; revealed: boolean[] }> {
   const page = ctx.page;
   await ensureHelpers(page);
   await settleClean(page, run.settleMs);
-  const contents = states.map((c) => [...c.state.content]);
-  const revealed = states.map(() => false);
+  const revealed = contents.map(() => false);
   let first = '';
   for (let i = 0; i < run.maxWalkStops; i++) {
     if (pastDeadline(ctx, run.deadline)) return { end: 'capped', revealed };
     await page.keyboard.press('Tab');
     if (!isSameDocument(page.url(), run.url)) return { end: 'capped', revealed };
-    const probe = await page.evaluate(walkProbe, contents);
+    const probe = await page.evaluate(
+      walkProbe,
+      contents.map((c) => [...c]),
+    );
     probe.hits.forEach((hit, j) => {
       if (hit) revealed[j] = true;
     });
