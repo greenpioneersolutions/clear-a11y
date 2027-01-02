@@ -676,7 +676,7 @@ export async function runMediaAndFormChecks(ctx: PageContext): Promise<Finding[]
             : `The field ${what} seems to ask for the user's own ${token} but turns autofill off with autocomplete="off", so its purpose is not identified in code.`,
         ...(tier === 'needs-review'
           ? {
-              question: `Does this field collect the user's own ${token}, with no good reason to turn autofill off (as there is for one-time codes or fields about someone else)? If so, it needs autocomplete="${token}" instead of "off".`,
+              question: `Does this field collect the user's own ${token}, with no good reason to turn autofill off (as there is for one-time codes or fields about someone else), so it needs autocomplete="${token}" instead of "off"?`,
             }
           : {}),
         fix: notForwarded
