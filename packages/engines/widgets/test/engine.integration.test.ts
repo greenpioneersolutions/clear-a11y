@@ -472,6 +472,28 @@ describe('engine-widgets (integration)', () => {
     });
   });
 
+  describe('widgets/treegrid-keyboard', () => {
+    it('finds a click-only row, a stale aria-expanded and rows Down Arrow never reaches', async () => {
+      const findings = await scan('widgets/treegrid-keyboard.html');
+      const rule = 'widgets/treegrid-keyboard';
+      expect(
+        expectFinding(findings, { ruleId: rule, wcag: '2.1.1', selector: '#thread-1' }).tier,
+      ).toBe('violation');
+      expect(
+        expectFinding(findings, { ruleId: rule, wcag: '4.1.2', selector: '#folder-src' }).tier,
+      ).toBe('violation');
+      expect(
+        expectFinding(findings, { ruleId: rule, wcag: '2.1.1', selector: '#budget' }).message,
+      ).toContain('#budget-venue');
+    });
+
+    it('accepts row focus with Right Arrow and cell-only focus with Enter', async () => {
+      expectNoFinding(await scan('widgets/treegrid-keyboard-ok.html'), {
+        ruleId: 'widgets/treegrid-keyboard',
+      });
+    });
+  });
+
   describe('widgets/widget-relationships', () => {
     it('finds popups, active descendants and tab panels with the wrong roles', async () => {
       const findings = await scan('widgets/widget-relationships.html');

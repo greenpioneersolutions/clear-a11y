@@ -1,0 +1,32 @@
+{
+  "page": "widgets/treegrid-keyboard.html",
+  "title": "Team workspace: treegrids keyboard users can't fully use",
+  "correctPattern": false,
+  "issues": [
+    {
+      "id": "widgets/treegrid-keyboard#1",
+      "wcag": ["2.1.1"],
+      "selector": "#thread-1",
+      "layer": "widgets",
+      "description": "The first mail thread opens with a mouse click, but Right Arrow, Enter and Space do nothing, so keyboard users cannot reach the reply inside.",
+      "ruleId": "widgets/treegrid-keyboard"
+    },
+    {
+      "id": "widgets/treegrid-keyboard#2",
+      "wcag": ["4.1.2"],
+      "kind": "state",
+      "selector": "#folder-src",
+      "layer": "widgets",
+      "description": "Right Arrow shows the files in the src folder, but its row keeps aria-expanded=\"false\", so screen readers announce it as closed.",
+      "ruleId": "widgets/treegrid-keyboard"
+    },
+    {
+      "id": "widgets/treegrid-keyboard#3",
+      "wcag": ["2.1.1"],
+      "selector": "#budget",
+      "layer": "widgets",
+      "description": "Only the first budget row is in the Tab sequence and Down Arrow does nothing, so keyboard users cannot reach the Venue and Food rows.",
+      "ruleId": "widgets/treegrid-keyboard"
+    }
+  ]
+}

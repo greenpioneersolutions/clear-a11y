@@ -68,6 +68,9 @@ const ALIASES: Record<string, string> = {
   'consent banner': 'consent-banner',
   'consent dialog': 'consent-banner',
   'gdpr banner': 'consent-banner',
+  'tree grid': 'treegrid',
+  'tree-grid': 'treegrid',
+  'tree table': 'treegrid',
 };
 
 const RELATED: Record<string, string[]> = {

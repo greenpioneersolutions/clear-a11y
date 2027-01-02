@@ -17,6 +17,7 @@ import { RADIO_GROUP_CONTRACT } from './radio-group.js';
 import { SLIDER_CONTRACT } from './slider.js';
 import { TABS_CONTRACT } from './tabs.js';
 import { TREE_CONTRACT } from './tree.js';
+import { TREEGRID_CONTRACT } from './treegrid.js';
 import {
   UNMARKED_ACCORDION_CONTRACT,
   UNMARKED_MENU_CONTRACT,
@@ -57,6 +58,7 @@ export const KEYBOARD_CONTRACTS: Readonly<Record<WidgetKind, KeyboardContract>> 
   slider: withRelationships(SLIDER_CONTRACT),
   radiogroup: withRelationships(RADIO_GROUP_CONTRACT),
   tree: withRelationships(TREE_CONTRACT),
+  treegrid: withRelationships(TREEGRID_CONTRACT),
   'custom-control': withRelationships(CUSTOM_CONTROL_CONTRACT),
   'unmarked-tabs': withRelationships(UNMARKED_TABS_CONTRACT),
   'unmarked-accordion': withRelationships(UNMARKED_ACCORDION_CONTRACT),
