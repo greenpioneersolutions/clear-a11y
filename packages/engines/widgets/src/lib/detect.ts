@@ -1,5 +1,6 @@
 import type { Page } from '@clear-a11y/browser';
 import { classifyCarousels, collectCarousels } from './contracts/carousel.js';
+import { classifyConsentBanners, collectConsentBanners } from './contracts/consent-banner.js';
 import { classifyCustomControls, collectCustomControls } from './contracts/custom-control.js';
 import { classifyLightboxes, collectLightboxes } from './contracts/dialog-controls.js';
 import { detectDrag } from './contracts/drag.js';
@@ -77,6 +78,7 @@ export function classifyWidgets(raw: readonly RawElement[]): Detection {
       widgets.push({ kind: 'slider', selector: e.selector });
     else if (e.role === 'radiogroup') widgets.push({ kind: 'radiogroup', selector: e.selector });
     else if (e.role === 'tree') widgets.push({ kind: 'tree', selector: e.selector });
+    else if (e.role === 'treegrid') widgets.push({ kind: 'treegrid', selector: e.selector });
     // A menubar item that opens a submenu works like a menu button (APG menubar pattern).
     else if (
       e.role === 'menuitem' &&
@@ -189,6 +191,7 @@ function collectRaw(): RawElement[] {
         'slider',
         'radiogroup',
         'tree',
+        'treegrid',
       ].includes(role ?? '');
     if (!relevant) continue;
     const target = byId(el.getAttribute('aria-controls'));
@@ -241,7 +244,8 @@ export function withNavMenus(detection: Detection, navMenus: readonly Widget[]):
 /**
  * Finds the widgets on the current page: those that declare an ARIA role first (a navigation
  * trigger's submenu replaces its disclosure or menu-button entry), then custom controls, then components recognized by structure (unmarked tabs, accordions and menus), then
- * drag groups (sortable lists, boards, drag handles and drop zones), then carousels (by
+ * drag groups (sortable lists, boards, drag handles and drop zones), then a cookie or consent
+ * banner shown at load, then carousels (by
  * aria-roledescription or carousel library markup), then lightbox triggers
  * (image links and lightbox script markup). A control tested as a custom
  * control is not tested again as part of an unmarked component.
@@ -260,8 +264,17 @@ export async function detectWidgets(page: Page): Promise<Detection> {
   const drag = await detectDrag(page).catch(() => []);
   const lightboxes = classifyLightboxes(await page.evaluate(collectLightboxes));
   const carousels = classifyCarousels(await page.evaluate(collectCarousels));
+  const banners = classifyConsentBanners(await page.evaluate(collectConsentBanners));
   return {
     ...detection,
-    widgets: [...detection.widgets, ...controls, ...unmarked, ...drag, ...lightboxes, ...carousels],
+    widgets: [
+      ...detection.widgets,
+      ...controls,
+      ...unmarked,
+      ...drag,
+      ...lightboxes,
+      ...banners,
+      ...carousels,
+    ],
   };
 }

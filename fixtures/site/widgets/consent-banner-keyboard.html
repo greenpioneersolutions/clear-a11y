@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Valley Gazette: a cookie wall keyboard users reach last</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; }
+      header, main { padding: 16px; max-width: 40rem; }
+      nav ul { display: flex; flex-wrap: wrap; gap: 8px 16px; list-style: none; margin: 0; padding: 0; }
+      a { color: #1a5fb4; }
+      .backdrop { position: fixed; inset: 0; z-index: 20; background: rgb(0 0 0 / 0.7); }
+      .consent { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 21; max-width: 32rem; margin: 0 auto; padding: 16px; background: #fff; border-radius: 6px; }
+      .consent .bar { display: flex; flex-wrap: wrap; gap: 8px; }
+      button { font: inherit; padding: 8px 12px; color: #fff; background: #1a5fb4; border: 0; border-radius: 4px; cursor: pointer; }
+      :focus-visible { outline: 3px solid #f6d32d; outline-offset: 2px; box-shadow: 0 0 0 6px #1a5fb4; }
+    </style>
+  </head>
+  <body>
+    <!-- Seeded barrier for widgets/consent-banner-keyboard: a cookie wall covers the whole page
+         with a backdrop and says aria-modal="true", but it is the last thing in the page and
+         focus doesn't move into it, so keyboard users tab through every link hidden behind the
+         backdrop before they can answer it (2.4.3). The links it hides take focus out of sight
+         (2.4.11, keyboard/focus-obscured). -->
+    <header>
+      <nav aria-label="Sections">
+        <ul>
+          <li><a id="nav-news" href="/news/">News</a></li>
+          <li><a id="nav-sport" href="/sport/">Sport</a></li>
+          <li><a id="nav-weather" href="/weather/">Weather</a></li>
+          <li><a id="nav-letters" href="/letters/">Letters</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main>
+      <h1>Footbridge over the river reopens</h1>
+      <p>The bridge closed in March for repairs. <a id="link-repairs" href="/news/bridge-repairs/">Read about the repairs</a>.</p>
+      <p>Cyclists are asked to walk across. <a id="link-cycling" href="/news/cycling-rules/">See the cycling rules</a>.</p>
+    </main>
+    <div class="backdrop"></div>
+    <div id="consent" class="consent" role="dialog" aria-modal="true" aria-labelledby="consent-title">
+      <h2 id="consent-title">Your cookie choices</h2>
+      <p>We use cookies to count visits and show local adverts.</p>
+      <div class="bar">
+        <button id="consent-accept" type="button">Accept all</button>
+        <button id="consent-reject" type="button">Reject all</button>
+      </div>
+    </div>
+  </body>
+</html>

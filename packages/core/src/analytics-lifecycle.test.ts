@@ -221,6 +221,24 @@ describe('computeLifecycle', () => {
       expect(after(['persona'])).toBe('fixed');
     });
 
+    it('flash findings need a run with visual.flash on; other visual findings do not', () => {
+      const after = (optIn: LifecycleRun['optIn']) =>
+        computeLifecycle([
+          run({
+            timestamp: T1,
+            optIn: ['flash'],
+            findings: [
+              { ...f('flash'), ruleId: 'visual/flash-threshold' },
+              { ...f('reflow'), ruleId: 'visual/reflow' },
+            ],
+          }),
+          run({ timestamp: T2, ...(optIn ? { optIn } : {}) }),
+        ]).findings.reduce<Record<string, string>>((m, x) => ({ ...m, [x.id]: x.status }), {});
+      expect(after(undefined)).toEqual({ flash: 'open', reflow: 'fixed' });
+      expect(after(['ocr'])).toEqual({ flash: 'open', reflow: 'fixed' });
+      expect(after(['flash'])).toEqual({ flash: 'fixed', reflow: 'fixed' });
+    });
+
     it('are still fixed by a retest that lists them, families on or not', () => {
       const r = computeLifecycle([
         run({ timestamp: T1, optIn: ['ai', 'pdf'], findings: [ai('a'), pdf('b')] }),

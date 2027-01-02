@@ -5,6 +5,7 @@ import {
   type BenchmarkGaps,
   type BenchmarkResult,
   type BenchmarkShard,
+  type FlashBenchmarkResult,
   type NativeBenchmarkResult,
   type OcrBenchmarkResult,
   type PdfBenchmarkResult,
@@ -44,6 +45,7 @@ export interface BenchShardFile {
   gaps: BenchmarkGaps;
   repo?: RepoBenchmarkResult;
   pdf?: PdfBenchmarkResult;
+  flash?: FlashBenchmarkResult;
   ocr?: OcrBenchmarkResult;
   native?: NativeBenchmarkResult;
   /**
@@ -75,6 +77,7 @@ export interface MergedBenchmark {
   options: ShardRunOptions;
   repo?: RepoBenchmarkResult;
   pdf?: PdfBenchmarkResult;
+  flash?: FlashBenchmarkResult;
   ocr?: OcrBenchmarkResult;
   native?: NativeBenchmarkResult;
   /** The Tab walk timing of every shard together, when every shard recorded it (#507). */
@@ -146,14 +149,17 @@ export function mergeShards(
     );
   }
 
+  // A finding is keyed by the page it was reported on, which is normally the scanned page but can
+  // be a page of another shard: join the lists rather than replace them.
   const scored = scoreBenchmark(expected, findingsOfShards(shards), options);
-  const carrier = shards.find((s) => s.repo || s.pdf || s.ocr || s.native);
+  const carrier = shards.find((s) => s.repo || s.pdf || s.flash || s.ocr || s.native);
   const tabWalk = mergeTabWalkTiming(shards);
   return {
     result: { ...scored, gaps: mergeGaps(shards.map((s) => s.gaps)) },
     options: first.options,
     ...(carrier?.repo ? { repo: carrier.repo } : {}),
     ...(carrier?.pdf ? { pdf: carrier.pdf } : {}),
+    ...(carrier?.flash ? { flash: carrier.flash } : {}),
     ...(carrier?.ocr ? { ocr: carrier.ocr } : {}),
     ...(carrier?.native ? { native: carrier.native } : {}),
     ...(tabWalk ? { tabWalk } : {}),

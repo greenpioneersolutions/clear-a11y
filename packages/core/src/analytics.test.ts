@@ -3,6 +3,7 @@ import {
   OPT_IN_FAMILIES,
   familyOfEngine,
   optInFamilyOf,
+  OptInFamilySchema,
   RunEventSchema,
   RunEventTargetTypeSchema,
   RunEventV2Schema,
@@ -199,6 +200,24 @@ describe('run event v2', () => {
     expect(optInFamilyOf('ai')).toBeUndefined();
     expect(optInFamilyOf('/ai')).toBeUndefined();
     expect(optInFamilyOf('aim/x')).toBeUndefined();
+  });
+
+  it('maps the opt-in flash rule to flash, and no other visual rule', () => {
+    expect(OPT_IN_FAMILIES).toContain('flash');
+    // Appended: the stored order of the earlier families doesn't change.
+    expect(OPT_IN_FAMILIES.indexOf('flash')).toBe(OPT_IN_FAMILIES.length - 1);
+    expect(OptInFamilySchema.parse('flash')).toBe('flash');
+    expect(optInFamilyOf('visual/flash-threshold')).toBe('flash');
+    for (const rule of [
+      'visual/contrast',
+      'visual/reflow',
+      'visual/flash',
+      'visual/flash-threshold-x',
+    ])
+      expect(optInFamilyOf(rule)).toBeUndefined();
+    expect(optInFamilyOf('toString')).toBeUndefined();
+    // engine-visual is not an opt-in engine: its other findings and stops stay outside every family.
+    expect(familyOfEngine('engine-visual')).toBeUndefined();
   });
 
   it('maps opt-in engine names to their family', () => {

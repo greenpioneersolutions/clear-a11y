@@ -1,4 +1,5 @@
 import type { RuleMeta } from '@clear-a11y/core';
+import { timedMessageNotAnnouncedRule } from './timed-message-not-announced.js';
 import { sensoryReferenceRule } from './sensory-reference.js';
 import { templateTextLeftRule } from './template-text-left.js';
 import { nameInstructionsRule } from './name-instructions.js';
@@ -29,6 +30,7 @@ import { groupNotLabelledRule } from './group-not-labelled.js';
 import { messageDisappearsTooQuicklyRule } from './message-disappears-too-quickly.js';
 import { partLanguageMismatchRule } from './part-language-mismatch.js';
 import { pageLanguageMismatchRule } from './page-language-mismatch.js';
+import { frameLanguageMissingRule } from './frame-language-missing.js';
 import { cssGeneratedContentRule } from './css-generated-content.js';
 import { hintNotAssociatedRule } from './hint-not-associated.js';
 import { tableHeaderNotMarkedRule } from './table-header-not-marked.js';
@@ -76,6 +78,7 @@ import { nameNotUpdatedRule } from './name-not-updated.js';
 
 // `nx g @clear-a11y/workspace-plugin:rule` adds imports above and entries below.
 export const rules: RuleMeta[] = [
+  timedMessageNotAnnouncedRule,
   sensoryReferenceRule,
   templateTextLeftRule,
   nameInstructionsRule,
@@ -106,6 +109,7 @@ export const rules: RuleMeta[] = [
   messageDisappearsTooQuicklyRule,
   partLanguageMismatchRule,
   pageLanguageMismatchRule,
+  frameLanguageMissingRule,
   cssGeneratedContentRule,
   hintNotAssociatedRule,
   tableHeaderNotMarkedRule,

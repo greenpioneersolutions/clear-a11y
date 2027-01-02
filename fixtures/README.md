@@ -6,6 +6,7 @@ Seeded-barrier pages, correct-pattern pages and the expected findings the benchm
 site/<area>/<page>.html        A page with one seeded barrier (or a correct pattern: ok.html)
 expected/<area>/<page>.json    What a human auditor would log for that page
 expected-pdf/<name>.json       What a human auditor would log for each fixture PDF (site/pdf/*.pdf)
+expected-flash/<area>/<page>.json  The opt-in flash check's pages (`visual.flash`), scored in their own benchmark section
 expected-ocr/ocr/<page>.json   Expected findings of the opt-in OCR engine on site/ocr/ pages (scored on their own)
 native/app/                    Expo (React Native) app with one seeded native barrier per screen (not in the workspace)
 native/recorded/<platform>/<screen>/
@@ -49,6 +50,8 @@ The seeded suite (`site/` + `expected/`) and the external suite (`external/` + `
 - `layer`: the engine layer we expect to catch it: `static`, `keyboard`, `states`, `visual`, `at`, `widgets`, `ai`, `persona`, `repo`.
 - Correct-pattern pages have `"correctPattern": true` and no issues. Any finding on them is noise.
 - The benchmark scans every page with the default config. A barrier that only an opt-in setting finds (for example `visual/target-size-phone-toolbar.html`, found with `visual.targetSizeNarrow`) has no expected file, so it isn't a guaranteed miss. It is listed in `NOT_SCORED` in `src/fixtures.test.ts` and covered by its engine's integration test. `visual/contrast-dark-scheme.html` fails only in its dark palette, found with `colorSchemes: ["light", "dark"]`: it is covered by the runner's integration test (`packages/runner/test/color-scheme.integration.test.ts`), which runs the dark pass, and its correct pattern is scored.
+- `visual/flash-threshold.html` is found only with `visual.flash` (SC 2.3.1), so it is in `NOT_SCORED` too. Its benchmark section ("Flash layer") scans the pages in `expected-flash/` with `visual.flash` on and only engine-visual; its correct pattern (`visual/flash-threshold-ok.html`) is scored there and in the site benchmark.
+- **Warning: `visual/flash-threshold.html` flashes when opened.** A grey 176 x 176 px square flashes four times a second for three seconds after the page loads. It is kept as small, soft (grey, no red, a change just over the threshold) and short as the check allows, and it doesn't flash when your system asks for reduced motion. Don't open it if you are sensitive to flashing light. `wcag/2-3-1-three-flashes.html` flashes only after its button is pressed (see below).
 
 A finding counts toward recall when it is on the same page, shares a success criterion and matches the selector. A `violation` finding that matches no expected issue is a false positive.
 

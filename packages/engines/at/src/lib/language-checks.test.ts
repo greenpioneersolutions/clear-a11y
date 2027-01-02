@@ -96,6 +96,58 @@ describe('judgeLanguageRead', () => {
     expect(findings[0]!.tier).toBe('needs-review');
   });
 
+  it('reports a Spanish page built from an English template that kept lang="en" (#562)', async () => {
+    const d = await loadLanguageDetector();
+    const r = read({ html: { lang: 'en', page: true } }, [
+      ['header > p', 'Taller de Bicicletas Norte', 'html'],
+      ['nav li:nth-child(1)', 'Servicios', 'html'],
+      ['nav li:nth-child(2)', 'Precios', 'html'],
+      ['nav li:nth-child(3)', 'Contacto', 'html'],
+      ['h1', 'Reparaciones y revisiones', 'html'],
+      [
+        '#servicios > p',
+        'Arreglamos pinchazos, ajustamos los frenos y los cambios, y revisamos la bicicleta entera antes de que salgas de viaje. La mayoría de las reparaciones están listas el mismo día.',
+        'html',
+      ],
+      [
+        '#precios > p',
+        'Una revisión completa cuesta cuarenta euros e incluye la limpieza de la cadena. Si hace falta cambiar alguna pieza, te llamamos antes para decirte el precio.',
+        'html',
+      ],
+      ['footer > p', 'Taller de Bicicletas Norte. Todos los derechos reservados.', 'html'],
+    ]);
+    const findings = judgeLanguageRead(ctx, r, d);
+    expect(rules(findings)).toEqual(['at/page-language-mismatch html']);
+    expect(findings[0]!.tier).toBe('likely');
+    expect(findings[0]!.evidence.data).toMatchObject({
+      basis: 'detector',
+      declared: 'en',
+      detected: 'es',
+    });
+    // The same read with lang="es" is the correct pattern.
+    const ok = { ...r, langs: r.langs.map((l) => ({ ...l, lang: 'es' })) };
+    expect(judgeLanguageRead(ctx, ok, d)).toEqual([]);
+  });
+
+  it('leaves W3C ACT ucwvc8 Failed Examples 4 and 5 unreported: 18 letters are too close to call', async () => {
+    // The only text that takes the Dutch page's language is an English image name. On 18 letters
+    // eld scores Dutch at 0.86 of English, above the 0.85 margin, and franc waits for 80 letters
+    // (#562, docs/decisions/2027-01-01-lang-frames-and-act-ucwvc8.md). Pinned so a threshold
+    // change that reaches them is a deliberate one.
+    const d = await loadLanguageDetector();
+    // Failed Example 4: alt="Fireworks over Paris", then <p lang="nl">Gelukkig nieuwjaar!</p>.
+    const fe4 = read({ html: { lang: 'nl', page: true }, 'p[lang]': { lang: 'nl' } }, [
+      ['img', 'Fireworks over Paris', 'html', 'name'],
+      ['p[lang]', 'Gelukkig nieuwjaar!', 'p[lang]'],
+    ]);
+    expect(rules(judgeLanguageRead(ctx, fe4, d))).toEqual([]);
+    // Failed Example 5: the image is named by a hidden <p lang="en">, so only the name is read.
+    const fe5 = read({ html: { lang: 'nl', page: true } }, [
+      ['img', 'Fireworks over Paris!', 'html', 'name'],
+    ]);
+    expect(rules(judgeLanguageRead(ctx, fe5, d))).toEqual([]);
+  });
+
   it('reports an element whose lang names the wrong language, image names included', async () => {
     const d = await loadLanguageDetector();
     const r = read({ html: { lang: 'fr', page: true }, div: { lang: 'fr' } }, [

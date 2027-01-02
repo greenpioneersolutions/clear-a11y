@@ -13,6 +13,7 @@ fixtures/
   expected/<area>/<page>.json    What a human auditor would log for that page
   repos/<name>/                  Sample source repos for repo scanning, with expected.json
   site/pdf/, expected-pdf/       Fixture PDFs (built by scripts/build-pdfs.mjs) and their expected findings
+  expected-flash/                The opt-in flash check's pages (visual.flash), scored in their own section
   native/app/                    An Expo app with seeded barrier screens and correct-pattern screens
   native/recorded/               Committed Android and iOS screen captures, so the native layer runs with no device
   expected-native/               Expected findings for each native screen
@@ -72,10 +73,11 @@ It scans every fixture page with every deterministic engine (AI off) and writes 
 
 The report also has a "Gaps (ADR 0026)" section. It counts the page views where an engine reported it did not finish (a count cap, a time budget, a failed read) and how many of them would make a run `partial`, so you can see how often that happens. It is counting only: recall and precision are not affected.
 
-Two more layers are scored separately in the same report:
+Three more layers are scored separately in the same report:
 
 - **PDF** needs veraPDF and Java 11 or later. Without them the section says "Not measured on this machine"; don't commit that section, because CI measures it: benchmark shard 1 installs veraPDF, so the merged results include the PDF layer.
 - **Native** scores the committed recordings in `fixtures/native/recorded/`, so it needs no device. Run it alone with `pnpm nx run bench:run -- --filter=native`. Native rules are written by hand; the rule generator only makes web rules.
+- **Flash** scans the pages in `fixtures/expected-flash/` with the opt-in flash check on (`visual.flash`, SC 2.3.1) and only engine-visual, because the site scan has no per-page config. Its barrier page is left out of the site numbers (`NOT_SCORED` in `fixtures/src/fixtures.test.ts`). Run it alone with `pnpm nx run bench:run -- --filter=flash`. The barrier page flashes when opened: see the warning in `fixtures/README.md`.
 
 The rules a pull request must keep:
 
