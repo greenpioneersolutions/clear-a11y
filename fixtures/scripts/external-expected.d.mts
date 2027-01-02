@@ -26,6 +26,12 @@ export declare function autocompleteOf(html: string, id: string): string | null;
 export declare function setAutocomplete(html: string, id: string, token: string | null): string;
 /** Every govuk-patterns barrier copy as barriers.json describes it, keyed by page path. */
 export declare function govukBarrierPages(dir?: string): Record<string, string>;
+/** CSV text as rows of fields (RFC 4180 quoting, CRLF or LF, a leading BOM dropped). */
+export declare function parseCsv(input: string): string[][];
+/** The PACE sample rule: system instruction, request variant and repetition (#502). */
+export declare const PACE_SAMPLE: { condition: string; variant: string; rep: number };
+/** The scope of a PACE output from its WCAG-mapped checks and their scores (0, 1 or 2). */
+export declare function paceScope(checks: Array<{ score: number; wcag: string[] }>): string[];
 export declare const EXTERNAL_BUILDERS: Record<string, () => unknown>;
 /** Every external suite, keyed by source id, as the JSON text it should have on disk. */
 export declare function buildExternalExpected(): Record<string, string>;

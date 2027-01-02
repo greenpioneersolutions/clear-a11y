@@ -320,5 +320,16 @@ GOV.UK Design System patterns (fixtures/external/govuk-patterns)
   removed or changed are listed in fixtures/external/govuk-patterns/SOURCE.md.
   The GDS Transport font and GOV.UK crest are not included.
 
+PACE dataset, sample (fixtures/external/pace)
+  Copyright (c) 2026 Yumeng Ma, Jacob O. Wobbrock, Joe Devon, Aaron Gustafson,
+  Michael Fairchild, Jennifer Mankoff and Venkatesh Potluri.
+  Licensed under the Creative Commons Attribution 4.0 International License
+  (fixtures/external/pace/LICENSE.md). A sample of the generated HTML outputs
+  and their schema-check results, copied unmodified; the sample rule is in
+  fixtures/external/pace/SOURCE.md. Source: https://doi.org/10.5281/zenodo.21303068
+  Schema check WCAG mappings from Table B.1 of "Prompt and Circumstance:
+  Evaluating Accessibility in LLM-Generated HTML Form Components" (ASSETS '26),
+  CC BY 4.0.
+
 New runtime dependencies whose licenses require attribution must be added to
 this file in the same change that adds them.
